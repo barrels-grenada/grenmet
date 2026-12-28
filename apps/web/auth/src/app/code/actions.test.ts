@@ -268,33 +268,19 @@ describe("emailCodeAction and the one-time passkey prompt", () => {
   });
 });
 
-describe("emailCodeAction newsletter and the Continue link", () => {
-  it("asks for the newsletter only when the box is ticked, and remembers it for a resend", async () => {
+describe("emailCodeAction and the Continue link", () => {
+  it("keeps where to go on for the link, and never asks for the newsletter", async () => {
     authApiFetch.mockResolvedValueOnce({ message: "sent" });
-    const sent = await emailCodeAction(
+    await emailCodeAction(
       initialEmailCodeState,
       form({ email: "k@example.com", newsletter: "on", returnTo: "/apps" })
     );
     expect(authApiFetch.mock.calls[0]?.[3].body).toEqual({
       browser_nonce: NONCE,
       email: "k@example.com",
-      newsletter_opt_in: true,
       ...API_VERSIONS,
     });
     expect(startCodeBrowser).toHaveBeenCalledWith("/apps");
-    expect(sent.newsletter).toBe(true);
-  });
-
-  it("sends no newsletter field when the box is unticked", async () => {
-    authApiFetch.mockResolvedValueOnce({ message: "sent" });
-    const sent = await emailCodeAction(
-      initialEmailCodeState,
-      form({ email: "k@example.com" })
-    );
-    expect(authApiFetch.mock.calls[0]?.[3].body).not.toHaveProperty(
-      "newsletter_opt_in"
-    );
-    expect(sent.newsletter).toBeUndefined();
   });
 
   it("clears the browser cookie when the code signs in", async () => {

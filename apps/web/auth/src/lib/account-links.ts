@@ -17,6 +17,8 @@ export const ACCOUNT_PAGE_PATHS = [
   "/security/password",
   "/security/sessions",
   "/tickets",
+  "/welcome/work",
+  "/work",
 ] as const;
 
 export type AccountPagePath = (typeof ACCOUNT_PAGE_PATHS)[number];

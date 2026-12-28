@@ -8,6 +8,8 @@ vi.mock("@/lib/session", () => ({
   requireSession: vi.fn().mockResolvedValue({ accessToken: "access" }),
 }));
 vi.mock("@/lib/account-organisations", () => ({ listMyOrganisations }));
+const listMyWork = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
+vi.mock("@/lib/work", () => ({ listMyWork }));
 vi.mock("@/lib/org-rewards", () => ({ canManageRewards }));
 const listMyJoinRequests = vi.hoisted(() => vi.fn());
 const listJoinRequestsTo = vi.hoisted(() => vi.fn());

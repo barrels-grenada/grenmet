@@ -55,7 +55,7 @@ const CLASS_SEPARATOR = /\s+/u;
 const BARE_GRID_COLS_TWO = /(^|\s)grid-cols-2(\s|$)/u;
 const SUPERUSER_NAME = /superuser/iu;
 const NOT_ASSIGNED = /was not assigned/u;
-const IDENTITY_CONFIRMED = /I have confirmed this person's identity/u;
+const IDENTITY_CONFIRMED = /is here, and I know who they are/u;
 const SETUP_REASON = /^Reason/u;
 
 const ROLES: RolePublic[] = [
@@ -1692,7 +1692,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       const others = [
         second,
         "Save employment",
-        "Set up sign-in for this person",
+        "Help this person sign in",
       ].map((name) => screen.getByRole("button", { name }));
       fireEvent.click(screen.getByRole("button", { name: first }));
       await waitFor(() => expect(others[0]).toBeDisabled());
@@ -1767,13 +1767,15 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     renderDialog();
     await screen.findByRole("button", { name: "Save employment" });
     fireEvent.click(
-      screen.getByRole("button", { name: "Set up sign-in for this person" })
+      screen.getByRole("button", { name: "Help this person sign in" })
     );
     fireEvent.click(screen.getByRole("checkbox", { name: IDENTITY_CONFIRMED }));
     fireEvent.change(screen.getByLabelText(SETUP_REASON), {
       target: { value: "Their work mailbox is not live yet." },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show the code to scan" })
+    );
     await screen.findByLabelText("Authenticator code");
     const deactivate = screen.getByRole("button", {
       name: "Deactivate account",
@@ -2116,7 +2118,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     ["Deactivate account", "jcharles"],
     ["Assign", "jcharles (staff)"],
     ["Save CMS access", "jcharles"],
-    ["Create setup link", "jcharles@example.com"],
+    ["Show the code to scan", "jcharles@example.com"],
   ])(
     "says that nothing was made when Manage is closed while %s waits for its code",
     async (action, whom) => {
@@ -2139,9 +2141,9 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       await screen.findByRole("button", { name: "Revoke guide" });
       await screen.findByRole("button", { name: "Save employment" });
       fireEvent.click(screen.getByRole("checkbox", { name: "staff" }));
-      if (action === "Create setup link") {
+      if (action === "Show the code to scan") {
         fireEvent.click(
-          screen.getByRole("button", { name: "Set up sign-in for this person" })
+          screen.getByRole("button", { name: "Help this person sign in" })
         );
         fireEvent.click(
           screen.getByRole("checkbox", { name: IDENTITY_CONFIRMED })
@@ -2823,7 +2825,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
       const { show } = renderManage();
       await screen.findByRole("button", { name: "Save employment" });
       fireEvent.click(
-        screen.getByRole("button", { name: "Set up sign-in for this person" })
+        screen.getByRole("button", { name: "Help this person sign in" })
       );
       fireEvent.click(
         screen.getByRole("checkbox", { name: IDENTITY_CONFIRMED })
@@ -2832,7 +2834,7 @@ describe("ManageUserDialog — changes waiting for a code", () => {
         target: { value: "Their work mailbox is not live yet." },
       });
       fireEvent.click(
-        screen.getByRole("button", { name: "Create setup link" })
+        screen.getByRole("button", { name: "Show the code to scan" })
       );
       if (last === 2) {
         await screen.findByLabelText("Authenticator code");

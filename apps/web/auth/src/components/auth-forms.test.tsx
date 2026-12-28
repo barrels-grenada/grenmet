@@ -266,11 +266,8 @@ describe("EmailCodeForm (code first)", () => {
     expect(button.previousElementSibling).toBe(
       screen.getByText(BY_SELECTING_AGREE)
     );
-    // The only box is the unticked newsletter choice; continuing is the agreement.
-    const boxes = container.querySelectorAll('input[type="checkbox"]');
-    expect(boxes).toHaveLength(1);
-    expect((boxes[0] as HTMLInputElement).checked).toBe(false);
-    expect(boxes[0]?.getAttribute("name")).toBe("newsletter");
+    // One question here: the newsletter is asked in the account's own set-up.
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it("asks nothing about terms on the code step", () => {

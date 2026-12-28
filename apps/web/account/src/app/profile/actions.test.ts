@@ -67,6 +67,52 @@ beforeEach(() => {
   redirect.mockClear();
 });
 
+describe("the newsletter box of the first step", () => {
+  const TICKED = {
+    first_name: "Kezia",
+    last_name: "",
+    newsletter: "on",
+    onboarding: "1",
+  };
+  const calls = () => authApiFetch.mock.calls.map((call) => call[1]);
+
+  it("joins the newsletter after the name is saved", async () => {
+    authApiFetch.mockResolvedValue({});
+    await expect(saveNameAction(NAME_START, form(TICKED))).rejects.toThrow(
+      "REDIRECT /welcome?step=preferred"
+    );
+    expect(calls()).toEqual([
+      "/auth/users/me/profile",
+      "/auth/users/me/newsletter",
+    ]);
+    expect(authApiFetch.mock.calls[1]?.[3]).toMatchObject({
+      body: { opt_in: true },
+    });
+  });
+
+  it("changes nothing when it is not ticked, or on another page", async () => {
+    authApiFetch.mockResolvedValue({});
+    const { newsletter: _, ...unticked } = TICKED;
+    const { onboarding: __, ...elsewhere } = TICKED;
+    for (const fields of [unticked, elsewhere]) {
+      await expect(
+        saveNameAction(NAME_START, form(fields as Record<string, string>))
+      ).rejects.toThrow("REDIRECT");
+    }
+    expect(calls()).not.toContain("/auth/users/me/newsletter");
+  });
+
+  it("goes on when only the newsletter fails", async () => {
+    authApiFetch
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("down"));
+    await expect(saveNameAction(NAME_START, form(TICKED))).rejects.toThrow(
+      "REDIRECT /welcome?step=preferred"
+    );
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+});
+
 describe("onboarding steps (#3427)", () => {
   it("goes on to the preferred-name step after a name saved in the flow", async () => {
     authApiFetch.mockResolvedValue({});

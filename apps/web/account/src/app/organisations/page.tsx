@@ -14,6 +14,7 @@ import { canManageRewards } from "@/lib/org-rewards";
 import { readQueryParam } from "@/lib/query-param";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
+import { listMyWork } from "@/lib/work";
 
 export const metadata: Metadata = { title: "Organisations — Barrels" };
 export const dynamic = "force-dynamic";
@@ -40,21 +41,22 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** Requests are an extra on this page: when they cannot be read, the rest still shows. */
+/** Requests and work are an extra on this page: when they cannot be read, the rest still shows. */
 async function orEmpty<T>(rows: Promise<T[]>): Promise<T[]> {
   try {
     return await rows;
   } catch (error) {
-    reportError(error, "organisations-join-requests");
+    reportError(error, "organisations-extras");
     return [];
   }
 }
 
 export default async function OrganisationsPage({ searchParams }: PageProps) {
   const session = await requireSession("/organisations");
-  const [memberships, mine] = await Promise.all([
+  const [memberships, mine, work] = await Promise.all([
     listMyOrganisations(session.accessToken),
     orEmpty(listMyJoinRequests(session.accessToken)),
+    orEmpty(listMyWork(session.accessToken)),
   ]);
   const managed = memberships.filter(
     ({ organisation, role }) =>
@@ -107,6 +109,23 @@ export default async function OrganisationsPage({ searchParams }: PageProps) {
           requests={requests}
         />
       ))}
+      {work.length > 0 ? (
+        <SettingsSection title="Your work">
+          {work.map((place) => (
+            <SettingsRow
+              action={
+                <Link className={textLinkClass} href="/work">
+                  Where you work
+                  <span className="sr-only"> at {place.organisation_name}</span>
+                </Link>
+              }
+              description={place.department_name}
+              key={place.organisation_id}
+              title={place.organisation_name}
+            />
+          ))}
+        </SettingsSection>
+      ) : null}
       <SettingsSection title="Your organisations">
         {memberships.length === 0 ? (
           <p className="text-muted-foreground py-5 text-sm">

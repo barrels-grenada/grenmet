@@ -174,4 +174,36 @@ describe("AddPasswordForm", () => {
     );
     expect(screen.queryByText("Password added")).not.toBeInTheDocument();
   });
+
+  it("asks a new member of staff for 15 characters and then goes on", async () => {
+    vi.mocked(addAccountPassword).mockResolvedValue({ status: "added" });
+    const replace = vi.fn();
+    render(
+      <AppRouterContext
+        value={
+          { replace } as unknown as React.ContextType<typeof AppRouterContext>
+        }
+      >
+        <AddPasswordForm
+          doneHref="/work?new=1"
+          email="me@example.test"
+          minLength={15}
+          proofFresh
+        />
+      </AppRouterContext>,
+      onAnnsPage
+    );
+    fillPasswords("fourteen-chars");
+    fireEvent.submit(
+      screen.getByLabelText("New password").closest("form") as HTMLFormElement
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Use at least 15 characters."
+    );
+    expect(addAccountPassword).not.toHaveBeenCalled();
+
+    fillPasswords("fifteen-chars-x");
+    fireEvent.click(screen.getByRole("button", { name: "Add password" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/work?new=1"));
+  });
 });

@@ -44,7 +44,6 @@ vi.mock("@/components/EmailCodeForm", () => ({
     askWhenSignedIn,
     identity,
     intro,
-    newsletter = true,
     options,
     passwordHref,
     returnTo,
@@ -53,7 +52,6 @@ vi.mock("@/components/EmailCodeForm", () => ({
     askWhenSignedIn?: boolean;
     identity?: React.ReactNode;
     intro?: React.ReactNode;
-    newsletter?: boolean;
     options?: React.ReactNode;
     passwordHref?: string;
     returnTo: string | null;
@@ -63,7 +61,6 @@ vi.mock("@/components/EmailCodeForm", () => ({
       {intro}
       <div
         data-ask={String(askWhenSignedIn ?? false)}
-        data-newsletter={String(newsletter)}
         data-password-href={passwordHref ?? ""}
         data-testid="code-first-sign-in"
       >
@@ -144,10 +141,6 @@ it("shows a fresh sign-in despite an existing session when MFA reauthentication 
   expect(session).not.toHaveBeenCalled();
   // The same order as every other sign-in: the emailed code, not the password.
   expect(screen.getByTestId("code-first-sign-in")).toHaveTextContent(returnTo);
-  expect(screen.getByTestId("code-first-sign-in")).toHaveAttribute(
-    "data-newsletter",
-    "false"
-  );
   expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
   expect(
     screen.getByRole("heading", { name: "Sign in to GMS Admin" })

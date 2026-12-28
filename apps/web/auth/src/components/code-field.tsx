@@ -65,7 +65,9 @@ export function CodeField({
         <InputOTP
           autoComplete="one-time-code"
           autoFocus={autoFocus}
-          containerClassName="w-full"
+          // The field reaches past its box for a password manager's badge; after a phone
+          // is turned upright that would make the page wider than the screen.
+          containerClassName="w-full overflow-x-clip"
           id={id}
           inputMode="numeric"
           maxLength={6}

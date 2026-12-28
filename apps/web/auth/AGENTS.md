@@ -2,7 +2,7 @@
 
 Port **3000**. The sole sign-in/sign-up hub for the entire monorepo. Every other app redirects here for authentication. Does not handle any domain logic, only auth flows. It integrates directly with FastAPI's auth endpoints (all under `/api/v1/auth/`).
 
-This file holds the rules in short form. How each route and flow works (route map, passwordless sign-in, agreement line, sign-out landings, passkeys, newsletter box) is in [`docs/web/auth-reference.md`](../../../docs/web/auth-reference.md): read the section for the area you change before editing it, and update it in the same PR.
+This file holds the rules in short form. How each route and flow works (route map, passwordless sign-in, agreement line, sign-out landings, passkeys, newsletter confirmation, staff invitation) is in [`docs/web/auth-reference.md`](../../../docs/web/auth-reference.md): read the section for the area you change before editing it, and update it in the same PR.
 
 ## Invariants
 
@@ -23,7 +23,7 @@ This file holds the rules in short form. How each route and flow works (route ma
 - Passkeys (ADR-0082, #3093): ceremony tokens live in the `__Host-passkey_sign_in` and `__Host-passkey_register` cookies, set and cleared only by `app/passkeys/actions.ts`; the routes are called through `authApiFetch` with the api-client schemas.
 - Redis (production requirement): the emailed-code send cap and login lockout count in Redis (`REDIS_URL`). Unset, both fail open and nothing is limited. Confirm production sets it before relying on these limits.
 - Turnstile on the code start step (#959): `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`, off when empty (docs/env.md).
-- Continue link and newsletter box (#3976): `emailCodeAction` sends `newsletter_opt_in` only when ticked, and a `browser_nonce` from `lib/code-link-cookies.ts` (host cookie `code_browser`, 10 minutes, also `code_return_to`). `/code/link?token=` only shows a Continue button; `linkSignInAction` posts the token and the cookie value, so another device gets "open this on the device you started on" and nothing is spent. `/newsletter/confirm?token=` only shows the address and a "Confirm subscription" button (opening it subscribes nobody; the button is the POST). Cookies are `__Host-` in production; both pages send `no-referrer`. Never log or report a token.
+- Continue link and newsletter confirmation (#3976): `emailCodeAction` sends a `browser_nonce` from `lib/code-link-cookies.ts` (host cookie `code_browser`, 10 minutes, also `code_return_to`). `/code/link?token=` only shows a Continue button; `linkSignInAction` posts the token and the cookie value, so another device gets "open this on the device you started on" and nothing is spent. `/newsletter/confirm?token=` only shows the address and a "Confirm subscription" button (opening it subscribes nobody; the button is the POST). Cookies are `__Host-` in production; both pages send `no-referrer`. Never log or report a token.
 - `superuser-invite`: token read from the #fragment in the browser, POST body only, no-referrer (ADR-0059).
 - Signed-out pages never list other organisations' apps: `AuthShell` takes a `sidebar` only on signed-in account pages. In `components/front-door-apps.tsx`, only Barrels products have an entry: a GAA or GMS app, an unknown name or no app shows neither the app icon tile nor the "One Barrels account for" row, because signed-out pages never advertise other organisations' apps.
 - Host cookies (#3133): the Google `google_binding`, `google_challenge`, `google_return` and the reset `auth_reset_return` cookies are `__Host-` in production through `lib/host-cookie.ts` (bare name on http dev). Never read a bare Google cookie: a sibling subdomain could plant it.
@@ -43,7 +43,7 @@ This file holds the rules in short form. How each route and flow works (route ma
 | Pages and 308 redirects | Routes |
 | Email render | Email render endpoint |
 | `EmailCodeForm`, agreement line, passkeys, sign-out landings, `/continue` | Passwordless sign-up and sign-in |
-| Continue link, newsletter confirm | Continue link and newsletter box (#3976) |
+| Continue link, newsletter confirm | Continue link and newsletter confirmation (#3976) |
 | CSP, error monitoring, e2e, `first-load-js` budget | Key conventions |
 | Host cookies | end of the reference |
 

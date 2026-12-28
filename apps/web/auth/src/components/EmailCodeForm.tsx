@@ -38,19 +38,23 @@ interface EmailCodeFormProps {
   readonly agreement?: boolean;
   /** Ask who is signing in when a session already exists. */
   readonly askWhenSignedIn?: boolean;
+  /** Above the button of the email step: what the person should know before they go on. */
+  readonly before?: ReactNode;
   /** An address to start with (from the newsletter confirmation page). */
   readonly email?: string;
   /** The app being signed in to; it stays on every step. */
   readonly identity?: ReactNode;
   /** The heading of the email step; each later step has its own. */
   readonly intro?: ReactNode;
-  /** False on a reauthentication step, which asks for a sign-in and nothing else. */
-  readonly newsletter?: boolean;
+  /** An invitation names the address: the email step shows it on the button, with no field. */
+  readonly invitedEmail?: string;
   /** The other ways in (Google, a passkey, a password), on the email step only. */
   readonly options?: ReactNode;
   /** Where "Use a password instead" on the code step goes. */
   readonly passwordHref?: Route;
   readonly returnTo: string | null;
+  /** Counts the email and the code as steps 1 and 2 of this many. */
+  readonly steps?: number;
 }
 
 /**
@@ -256,19 +260,43 @@ function CodeActions({
   );
 }
 
+/** The one field of the email step, or the address an invitation already names. */
+function EmailStep({
+  email,
+  emailRef,
+  invitedEmail,
+}: {
+  email: string;
+  emailRef: React.RefObject<HTMLInputElement | null>;
+  invitedEmail?: string;
+}) {
+  return invitedEmail ? (
+    <input name="email" type="hidden" value={invitedEmail} />
+  ) : (
+    <EmailFields email={email} emailRef={emailRef} />
+  );
+}
+
+function continueLabel(pending: boolean, invitedEmail?: string): string {
+  if (pending) return "Please wait…";
+  return invitedEmail ? `Continue as ${invitedEmail}` : "Continue";
+}
+
 function EmailCodeStep({
   after,
   agreement = true,
   askWhenSignedIn = false,
+  before,
   email,
   focusEmail,
   identity,
   intro,
-  newsletter = true,
+  invitedEmail,
   onChangeEmail,
   options,
   passwordHref,
   returnTo,
+  steps,
 }: EmailCodeStepProps) {
   const [state, formAction, pending] = useActionState(
     emailCodeAction,
@@ -340,7 +368,6 @@ function EmailCodeStep({
     data.set("email", state.email);
     data.set("returnTo", returnTo ?? "");
     data.set(ASK_WHEN_SIGNED_IN, askWhenSignedIn ? "1" : "");
-    if (state.newsletter) data.set("newsletter", "on");
     check.attachToken(data);
     resendRequested.current = true;
     setNotice("");
@@ -357,6 +384,11 @@ function EmailCodeStep({
       intro={
         <>
           {identity}
+          {steps ? (
+            <p className="text-muted-foreground text-body font-bold">
+              Step {sent ? 2 : 1} of {steps}
+            </p>
+          ) : null}
           {state.step === "email" ? intro : <SentHeading step={state.step} />}
         </>
       }
@@ -371,7 +403,11 @@ function EmailCodeStep({
         ) : null}
 
         {state.step === "email" ? (
-          <EmailFields email={state.email} emailRef={emailRef} />
+          <EmailStep
+            email={state.email}
+            emailRef={emailRef}
+            invitedEmail={invitedEmail}
+          />
         ) : (
           <SentFields
             codeRef={codeRef}
@@ -393,27 +429,16 @@ function EmailCodeStep({
           </>
         ) : null}
 
-        {sent || !newsletter ? null : (
-          <label
-            className="text-body text-foreground flex min-h-11 items-center gap-3"
-            htmlFor="newsletter"
-          >
-            <input
-              className="accent-primary size-5 shrink-0"
-              id="newsletter"
-              name="newsletter"
-              type="checkbox"
-            />
-            <span>Send me the Barrels newsletter</span>
-          </label>
-        )}
+        {sent ? null : before}
         {sent || !agreement ? null : <AgreementLine />}
         <button
           className={primaryButtonClass}
           disabled={pending || !hydrated || (!sent && check.waiting)}
           type="submit"
         >
-          {pending ? "Please wait…" : "Continue"}
+          <span className="min-w-0 wrap-anywhere">
+            {continueLabel(pending, sent ? undefined : invitedEmail)}
+          </span>
         </button>
 
         {state.step === "code" ? (

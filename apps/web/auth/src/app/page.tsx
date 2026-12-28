@@ -280,7 +280,6 @@ function CodeScreen({
             <NoticeBanner notice={notice} />
           </>
         }
-        newsletter={!reauthenticating}
         options={
           <>
             <OrDivider />

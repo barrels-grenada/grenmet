@@ -45,8 +45,9 @@ export function AddStaffDialog() {
           <DialogTitle>Add staff</DialogTitle>
           <DialogDescription>
             One step: finds or creates the account, saves the department and
-            grade, grants the roles and approves access. The person gets one
-            email and signs in with an emailed code.
+            grade, grants the roles and approves access. A new person gets an
+            invitation by email that works for 7 days. They sign in with an
+            emailed code.
           </DialogDescription>
         </DialogHeader>
         {choices.length > 1 && (

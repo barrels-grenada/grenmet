@@ -65,7 +65,7 @@ export function PointPage({
         const seen = found ? print(found.point) : undefined;
         return (
           <>
-            <a className={LINK} href={base}>
+            <a className={`${LINK} max-w-full min-w-0`} href={base}>
               Back to {checklist.name}
             </a>
             <h1 className="text-2xl font-semibold break-words">

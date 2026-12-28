@@ -6,6 +6,7 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
 import { IncidentSafety } from "@/components/safety/incident-issues";
 import { Shell } from "@/components/shell";
@@ -20,8 +21,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Incident" };
 
-const CARD = "bg-card min-w-0 space-y-2 rounded-md border p-4 wrap-anywhere";
-const FIELD = "bg-background max-h-64 rounded-md";
+const CARD = "bg-card min-w-0 space-y-2 rounded-md border p-4";
+const FIELD = "bg-background max-h-64 rounded-md md:text-base lg:text-sm";
 
 function when(iso: string) {
   return new Date(iso).toLocaleString("en-GB", {
@@ -261,13 +262,13 @@ export default async function IncidentPage({
       title={`${result.organisationName}, ${incident.reference}`}
     >
       <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        className={`hover:bg-muted ${COMPACT_LINK}`}
         href={`${base}/incidents`}
       >
         All incidents
       </a>{" "}
       <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        className={`hover:bg-muted ${COMPACT_LINK}`}
         href={`${base}/actions?kind=incidents.incident&id=${encodeURIComponent(id)}#new`}
       >
         Write an action

@@ -17,8 +17,11 @@ vi.mock("@/lib/actions", () => ({
     Promise.resolve({
       kind: "ok",
       organisationName: "Example Airport",
-      logs: [],
-      logId: null,
+      logs: [
+        { id: "short", name: "Tower" },
+        { id: "long", name: "Operations".repeat(20) },
+      ],
+      logId: "short",
       page: null,
     }),
 }));
@@ -29,6 +32,21 @@ import LogPage from "./page";
 afterEach(cleanup);
 
 describe("the ops log page", () => {
+  it("allows a picker with a long log name to shrink within the filter row", async () => {
+    render(
+      await LogPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(
+      screen.getByRole("option", { name: "Operations".repeat(20) })
+    ).toBeInTheDocument();
+    const picker = screen.getByRole("combobox", { name: "Log" });
+    expect(picker.closest("label")).toHaveClass("min-w-0", "max-w-full");
+    expect(picker).toHaveClass("text-base", "lg:text-sm");
+  });
+
   it.each([
     [true, "/gaa/log/airports"],
     [false, undefined],
@@ -44,6 +62,7 @@ describe("the ops log page", () => {
       );
       const link = screen.queryByRole("link", { name: "Airports of the logs" });
       expect(link?.getAttribute("href")).toBe(href);
+      if (link) expect(link).toHaveClass("max-lg:min-h-11");
     }
   );
 });

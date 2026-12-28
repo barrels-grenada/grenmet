@@ -78,7 +78,7 @@ function Filter({
   const listed = !now || choices.some(({ value }) => value === now);
   return (
     <form action={base} className="flex flex-wrap items-end gap-3">
-      <label className="block min-w-60">
+      <label className="block max-w-full min-w-60">
         Place
         <select className={FIELD} defaultValue={now} key={now} name="place">
           <option value="">All places</option>

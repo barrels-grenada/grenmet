@@ -6,6 +6,12 @@ export const BUTTON =
 export const FIELD =
   "bg-background mt-1 block min-h-12 w-full rounded-md border px-3 py-2 text-base";
 
+/** The older desk controls keep their compact size from lg up. */
+export const COMPACT_LINK =
+  "inline-flex items-center rounded-md border px-3 py-1.5 text-sm max-lg:min-h-11";
+export const COMPACT_FIELD =
+  "bg-background rounded-md border px-2 py-1.5 text-base max-lg:min-h-11 lg:text-sm";
+
 /**
  * Short fields side by side where there is room, such as on a tablet. It follows
  * the room and not the screen (the menu takes some), so a form around it needs

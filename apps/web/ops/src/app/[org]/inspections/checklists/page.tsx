@@ -29,7 +29,7 @@ function Checklists({
       {checklists.map((checklist) => (
         <li className="space-y-1 py-4" key={checklist.id}>
           <a
-            className="inline-flex min-h-12 items-center text-lg font-semibold break-words underline underline-offset-2"
+            className="inline-flex min-h-12 max-w-full min-w-0 items-center text-lg font-semibold underline underline-offset-2"
             href={`${base}/${encodeURIComponent(checklist.id)}`}
           >
             {checklist.name}

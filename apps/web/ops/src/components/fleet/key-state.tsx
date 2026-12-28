@@ -42,7 +42,7 @@ export function KeyState({ item }: Readonly<{ item: KeyPublic }>) {
   const place = tenant ? "With a tenant" : KEY_WORDS[item.status];
   return (
     <div className="space-y-1">
-      <p className="inline-flex items-center gap-1.5 font-semibold break-words">
+      <p className="inline-flex items-center gap-1.5 font-semibold">
         <Icon aria-hidden="true" className="size-5 shrink-0" />
         {holder ? `With ${holder}` : place}
       </p>

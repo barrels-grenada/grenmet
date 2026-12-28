@@ -86,7 +86,7 @@ function Line({ base, line }: { base: string; line: OpsLogReportLine }) {
         )}
       </p>
       {facts.length > 0 || line.late ? (
-        <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm break-words whitespace-pre-wrap">
+        <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm whitespace-pre-wrap">
           {line.late ? <Late /> : null}
           {facts.join(" · ")}
         </p>

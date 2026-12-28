@@ -66,7 +66,7 @@ function Requests({
         {page.data.map((request) => (
           <li className="space-y-1 py-4" key={request.id}>
             <a
-              className="inline-flex min-h-12 items-center text-lg font-semibold break-words underline underline-offset-2"
+              className="inline-flex min-h-12 max-w-full min-w-0 items-center text-lg font-semibold underline underline-offset-2"
               href={`${base}/${encodeURIComponent(request.id)}`}
             >
               {request.reference}: {request.item}

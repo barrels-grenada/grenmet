@@ -261,7 +261,7 @@ function ActionRow({
             {action.text}
           </a>
         </p>
-        <p className="text-muted-foreground flex flex-wrap gap-x-4 break-words">
+        <p className="text-muted-foreground flex flex-wrap gap-x-4">
           <span>{who || "Nobody named"}</span>
           {action.airport ? <span>{airportName(action.airport)}</span> : null}
           {action.location ? <span>{action.location}</span> : null}

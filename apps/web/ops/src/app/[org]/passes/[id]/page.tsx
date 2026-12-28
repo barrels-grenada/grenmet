@@ -31,7 +31,7 @@ function Facts({ pass }: { pass: AccessPassPublic }) {
         value ? (
           <div className="contents" key={label}>
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="break-words whitespace-pre-wrap">{value}</dd>
+            <dd className="min-w-0 whitespace-pre-wrap">{value}</dd>
           </div>
         ) : null
       )}

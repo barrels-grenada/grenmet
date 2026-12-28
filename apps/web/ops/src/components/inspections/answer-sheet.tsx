@@ -90,8 +90,8 @@ export function AnswerSheet({
                   key={criterion.key}
                 >
                   <div className={BESIDE}>
-                    <div className="space-y-3">
-                      <h3 className="font-medium break-words">
+                    <div className="min-w-0 space-y-3">
+                      <h3 className="font-medium">
                         {criterion.label}
                         {criterion.required === false ? " (optional)" : ""}
                       </h3>

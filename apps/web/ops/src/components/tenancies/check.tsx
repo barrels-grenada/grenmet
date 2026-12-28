@@ -39,7 +39,7 @@ export function CheckForm({
       </datalist>
       {check.lines.map((line, index) => (
         <fieldset className={CARD} key={`${line.area}: ${line.item}`}>
-          <legend className="font-semibold break-words">
+          <legend className="max-w-full font-semibold">
             {line.area}: {line.item}
           </legend>
           <input name={`area.${index}`} type="hidden" value={line.area} />

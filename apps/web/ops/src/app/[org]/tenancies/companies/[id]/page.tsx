@@ -21,7 +21,7 @@ function Person({
 }: Readonly<{ person?: TenancyContact; row: number }>) {
   return (
     <fieldset className={CARD}>
-      <legend className="font-semibold break-words">
+      <legend className="max-w-full font-semibold">
         {person ? person.name : "Another person"}
       </legend>
       <Text

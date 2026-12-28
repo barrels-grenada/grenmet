@@ -77,6 +77,11 @@ async function shownNote(
 describe("the handover list page", () => {
   it("fills the form from this log's refused post", async () => {
     expect(await shownNote("olg_1")).toBe("Kept note");
+    expect(screen.getByRole("textbox", { name: NOTE_LABEL })).toHaveClass(
+      "min-h-11",
+      "text-base",
+      "lg:text-sm"
+    );
     expect(
       document.querySelector('form[method="post"] [name="writer"]')
     ).toHaveValue("user-a");

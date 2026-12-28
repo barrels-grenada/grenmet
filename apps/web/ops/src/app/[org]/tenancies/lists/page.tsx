@@ -78,7 +78,7 @@ export default async function ListsPage({
                   <label className="block">
                     Items, one on each line
                     <textarea
-                      className={FIELD}
+                      className={`${FIELD} placeholder:text-muted-foreground`}
                       defaultValue={source?.lines
                         .map(({ area, item }) => `${area}: ${item}`)
                         .join("\n")}

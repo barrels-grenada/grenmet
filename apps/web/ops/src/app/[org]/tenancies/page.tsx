@@ -125,7 +125,7 @@ export default async function TenanciesPage({
                 {page.data.map((lease) => (
                   <li className="space-y-1 py-4" key={lease.id}>
                     <a
-                      className="inline-flex min-h-12 items-center text-lg font-semibold break-words underline underline-offset-2"
+                      className="inline-flex min-h-12 max-w-full min-w-0 items-center text-lg font-semibold underline underline-offset-2"
                       href={`${base}/${encodeURIComponent(lease.id)}`}
                     >
                       {lease.unit_code} {lease.unit_name}, {lease.company_name}

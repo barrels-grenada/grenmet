@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -127,6 +133,38 @@ describe("ops shell", () => {
     expect(home).toHaveTextContent("OOps");
     expect(home?.querySelector("img, svg")).toBeNull();
   });
+
+  it.each(["Toggle Sidebar", "More"])(
+    "closes the phone sidebar with Escape after opening it from %s",
+    async (name) => {
+      vi.stubGlobal("innerWidth", 390);
+      try {
+        const { unmount } = render(
+          await Shell({ children: null, email: "a@b.test", title: "Ops" })
+        );
+        try {
+          const trigger = screen.getByRole("button", { name });
+          trigger.focus();
+          // jsdom does not perform the native click from Enter or move focus on Tab.
+          fireEvent.click(trigger, { detail: 0 });
+          const sidebar = screen.getByRole("dialog", { name: "Sidebar" });
+          const link = within(sidebar).getByRole("link", {
+            name: "Your organisations",
+          });
+          link.focus();
+          expect(link).toHaveFocus();
+
+          fireEvent.keyDown(link, { key: "Escape" });
+
+          await waitFor(() => expect(sidebar).not.toBeInTheDocument());
+        } finally {
+          unmount();
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
 
   it("keeps the wall screen free of chrome", async () => {
     render(

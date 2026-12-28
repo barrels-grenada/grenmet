@@ -40,7 +40,7 @@ function Check({
     <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
       <span className="flex min-w-0 items-start gap-2">
         <Icon aria-hidden="true" className="mt-1 size-4 shrink-0" />
-        <span className="break-words">
+        <span className="min-w-0">
           {check.label}
           {check.required === false ? " (optional)" : ""}
           <span className="text-muted-foreground block">

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const loads = vi.hoisted(() => ({
   loadChecks: vi.fn(),
   loadDraft: vi.fn(),
+  loadLists: vi.fn(),
   loadTenancies: vi.fn(),
   loadTenancy: vi.fn(),
 }));
@@ -30,6 +31,7 @@ vi.mock("@/lib/tenancies/data", () => loads);
 import { ReportFrame } from "@/components/report-frame";
 import ChecksPage from "./[id]/check/page";
 import TenancyPage from "./[id]/page";
+import ListsPage from "./lists/page";
 import DraftPage from "./new/page";
 import TenanciesPage from "./page";
 
@@ -105,6 +107,18 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it("uses the muted foreground token for the checklist example", async () => {
+  loads.loadLists.mockResolvedValue(
+    ok({ can: can("templates.create"), lists: [] })
+  );
+  await show(ListsPage({ params, searchParams: none }));
+  const lines = screen.getByPlaceholderText("Entrance: Door\nEntrance: Lock", {
+    normalizer: (text) => text,
+  });
+  expect(lines).toHaveValue("");
+  expect(lines).toHaveClass("placeholder:text-muted-foreground");
 });
 
 describe("a hand-over check", () => {

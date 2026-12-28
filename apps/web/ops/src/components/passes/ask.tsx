@@ -106,7 +106,7 @@ export function Ask({
           <div
             className={`rounded-md border px-4 py-3 ${answer && answer.good !== false ? "border-primary" : "border-destructive"}`}
           >
-            <p className="flex items-start gap-2 font-semibold break-words">
+            <p className="flex items-start gap-2 font-semibold">
               {answer?.good === undefined ? null : (
                 <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
               )}
@@ -117,7 +117,7 @@ export function Ask({
                 {answer.links.map(({ id, words }) => (
                   <li key={id}>
                     <a
-                      className="inline-flex min-h-12 items-center break-words underline underline-offset-2"
+                      className="inline-flex min-h-12 max-w-full min-w-0 items-center underline underline-offset-2"
                       href={`${base}/${encodeURIComponent(id)}`}
                     >
                       {words}

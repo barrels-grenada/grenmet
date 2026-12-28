@@ -162,7 +162,7 @@ function Team({
         {team.data.map((pass) => (
           <li className="space-y-2 py-4" key={pass.id}>
             <a
-              className="inline-flex min-h-12 items-center text-lg font-semibold break-words underline underline-offset-2"
+              className="inline-flex min-h-12 max-w-full min-w-0 items-center text-lg font-semibold underline underline-offset-2"
               href={`${base}/${encodeURIComponent(pass.id)}`}
             >
               {pass.applicant_name}, {pass.company}

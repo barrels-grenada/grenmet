@@ -42,7 +42,7 @@ export function Answered({
     <div className="space-y-1">
       <p className="flex items-start gap-1.5 font-medium">
         <Icon aria-hidden="true" className="mt-1 size-4 shrink-0" />
-        <span className="break-words whitespace-pre-wrap">
+        <span className="min-w-0 whitespace-pre-wrap">
           {answerWords(criterion, answer)}
         </span>
       </p>

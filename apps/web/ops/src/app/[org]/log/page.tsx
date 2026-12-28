@@ -1,6 +1,7 @@
 import type { OpsLogEntryPage } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { COMPACT_FIELD, COMPACT_LINK } from "@/components/controls";
 import { Shell } from "@/components/shell";
 import { loadLogScreen } from "@/lib/actions";
 import { mayChangeLogs } from "@/lib/log-airports";
@@ -11,8 +12,6 @@ import { requireSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Ops log" };
-
-const FIELD = "bg-background rounded-md border px-2 py-1.5 text-sm";
 
 function time(iso: string) {
   return new Date(iso).toLocaleTimeString("en-GB", {
@@ -35,7 +34,7 @@ function Entries({ base, page }: { base: string; page: OpsLogEntryPage }) {
               {time(entry.occurred_at)}
             </span>{" "}
             <a
-              className="underline-offset-2 hover:underline"
+              className="underline-offset-2 hover:underline max-lg:inline-block max-lg:min-h-11 max-lg:max-w-full max-lg:content-center"
               href={`${base}/log/entries/${encodeURIComponent(entry.id)}`}
             >
               {entry.text.length > 200
@@ -101,21 +100,18 @@ export default async function LogPage({
       }
     >
       <div className="flex flex-wrap gap-2">
-        <a
-          className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
-          href={base}
-        >
+        <a className={`hover:bg-muted ${COMPACT_LINK}`} href={base}>
           Back to Now
         </a>
         <a
-          className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+          className={`hover:bg-muted ${COMPACT_LINK}`}
           href={`${base}/log/handovers`}
         >
           Shift handover
         </a>
         {mayChange ? (
           <a
-            className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+            className={`hover:bg-muted ${COMPACT_LINK}`}
             href={`${base}/log/airports`}
           >
             Airports of the logs
@@ -130,10 +126,10 @@ export default async function LogPage({
             method="get"
           >
             {result.logs.length > 1 ? (
-              <label className="block text-sm">
+              <label className="block max-w-full min-w-0 text-sm">
                 Log
                 <select
-                  className={`${FIELD} block`}
+                  className={`${COMPACT_FIELD} block`}
                   defaultValue={result.logId ?? ""}
                   name="log"
                 >
@@ -145,26 +141,26 @@ export default async function LogPage({
                 </select>
               </label>
             ) : null}
-            <label className="block text-sm">
+            <label className="block max-w-full min-w-0 text-sm">
               Day
               <input
-                className={`${FIELD} block`}
+                className={`${COMPACT_FIELD} block`}
                 defaultValue={date}
                 name="date"
                 type="date"
               />
             </label>
-            <label className="block text-sm">
+            <label className="block max-w-full min-w-0 text-sm">
               Search
               <input
-                className={`${FIELD} block`}
+                className={`${COMPACT_FIELD} block`}
                 defaultValue={q}
                 maxLength={200}
                 name="q"
               />
             </label>
             <button
-              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium"
+              className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium max-lg:min-h-11"
               type="submit"
             >
               Show

@@ -37,7 +37,7 @@ function PointField({ last, point }: { last?: CheckPublic; point: Point }) {
   return (
     <li className="py-4">
       <fieldset className="group space-y-3">
-        <legend className="font-medium">{point.label}</legend>
+        <legend className="max-w-full font-medium">{point.label}</legend>
         <input
           name={`${LABEL_FIELD}${point.key}`}
           type="hidden"

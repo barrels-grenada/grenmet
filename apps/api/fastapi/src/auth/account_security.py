@@ -131,6 +131,15 @@ def recent_sign_in_required_error(message: str | None = None) -> AppException:
     return error
 
 
+def session_id_of(token: str) -> uuid.UUID | None:
+    """The session an access token was made for; None when it names none."""
+    try:
+        sid = decode_access_token(token).get("sid")
+        return uuid.UUID(str(sid)) if sid is not None else None
+    except jwt.InvalidTokenError, ValueError:
+        return None
+
+
 async def require_recent_sign_in(
     session: AsyncSession,
     user: User,
@@ -154,11 +163,7 @@ async def require_recent_sign_in(
     ``read_again=True`` reads the session row from the database even when this
     transaction has loaded it before, so a session that ended while the caller waited
     for a lock is seen as ended."""
-    try:
-        sid = decode_access_token(token).get("sid")
-        session_id = uuid.UUID(str(sid)) if sid is not None else None
-    except jwt.InvalidTokenError, ValueError:
-        session_id = None
+    session_id = session_id_of(token)
     if session_id is None:
         raise recent_sign_in_required_error(message)
     login_session = await session.get(
@@ -194,11 +199,7 @@ async def require_confirmation(
     ``session.identity_confirmed_at`` counts: not the admin authenticator step-up
     (``step_up_verified_at``, which a console session also holds) and not a passkey's
     stamp. ``message`` replaces the sentence in the 403 (the code is the same)."""
-    try:
-        sid = decode_access_token(token).get("sid")
-        session_id = uuid.UUID(str(sid)) if sid is not None else None
-    except jwt.InvalidTokenError, ValueError:
-        session_id = None
+    session_id = session_id_of(token)
     login_session = await session.get(LoginSession, session_id) if session_id else None
     if login_session is None or login_session.user_id != user.id:
         raise recent_sign_in_required_error(message)

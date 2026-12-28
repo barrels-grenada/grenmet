@@ -18,4 +18,8 @@ export type SecuritySessionPublic = {
    * Format: `date-time`
    */
   expires_at: string;
+  /**
+   * @default false
+   */
+  current_sign_in?: boolean;
 };

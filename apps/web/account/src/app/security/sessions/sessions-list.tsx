@@ -36,13 +36,20 @@ export function SessionsList({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const now = useMountedNow();
-  // This browser first, then most recently used.
-  const ordered = [...sessions].sort((a, b) => {
-    if (a.id === currentSessionId) return -1;
-    if (b.id === currentSessionId) return 1;
-    return b.last_used_at.localeCompare(a.last_used_at);
-  });
-  const others = sessions.filter((session) => session.id !== currentSessionId);
+  // One sign-in opens every staff app, so ending one of this browser's ends this page's
+  // own session too. An API from before the mark names only the session itself.
+  const isThisDevice = (session: SecuritySessionPublic) =>
+    session.id === currentSessionId || session.current_sign_in === true;
+  // This page's session first, then the rest of this browser, then most recently used.
+  const place = (session: SecuritySessionPublic) => {
+    if (session.id === currentSessionId) return 0;
+    return isThisDevice(session) ? 1 : 2;
+  };
+  const ordered = [...sessions].sort(
+    (a, b) =>
+      place(a) - place(b) || b.last_used_at.localeCompare(a.last_used_at)
+  );
+  const others = sessions.filter((session) => !isThisDevice(session));
 
   async function revoke(ids: readonly string[]) {
     const revoked = new Set<string>();
@@ -105,6 +112,7 @@ export function SessionsList({
         {ordered.map((session) => {
           const device = describeDevice(session.user_agent);
           const isCurrent = session.id === currentSessionId;
+          const here = isThisDevice(session);
           const lastActive =
             now === null ? null : formatRelative(session.last_used_at, now);
           const detail = [
@@ -121,7 +129,7 @@ export function SessionsList({
               <div className="min-w-0 flex-1">
                 <p className="text-foreground flex flex-wrap items-center gap-2 text-sm font-medium">
                   {device.label}
-                  {isCurrent ? (
+                  {here ? (
                     <StatusBadge tone="on">This device</StatusBadge>
                   ) : null}
                 </p>
@@ -129,7 +137,7 @@ export function SessionsList({
                   {detail}
                 </p>
               </div>
-              {isCurrent ? null : (
+              {here ? null : (
                 <button
                   // Names the device and its details so each button is unique
                   // to a screen reader user, not just "Sign out" nine times.

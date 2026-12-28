@@ -219456,6 +219456,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "current_sign_in": {
+            "type": "boolean",
+            "title": "Current Sign In",
+            "default": false
           }
         },
         "type": "object",

@@ -5,7 +5,8 @@ import { checkSignIn, SIGN_IN_OPEN_EVENT } from "../lib/session-lock";
 import { SignInWatch } from "./sign-in-watch";
 
 const MINUTE = 60;
-const api = vi.fn<(body: Record<string, unknown>) => Response>();
+const api =
+  vi.fn<(body: Record<string, unknown>) => Promise<Response> | Response>();
 const open = (locks: number, ends = 600 * MINUTE) =>
   Response.json({
     ends_in_seconds: ends,
@@ -408,6 +409,43 @@ describe("a form that is sent as the page locks", () => {
       screen.getByRole("button", { name: "Unlock" }).closest("form") as Element
     );
     document.removeEventListener("submit", sent);
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays, and says so, when the server does not answer; then it can go", async () => {
+    api.mockImplementationOnce(() => open(2 * MINUTE));
+    api.mockImplementation(() =>
+      Promise.reject(new TypeError("no connection"))
+    );
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    expect(screen.getByRole("alert")).toHaveTextContent("Not sent");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Remarks")).toHaveValue("typed words");
+
+    api.mockImplementation(() => open(60 * MINUTE));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await wait(1);
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("goes once when it is pressed again while it waits, whatever is known by then", async () => {
+    api.mockImplementationOnce(() => open(2 * MINUTE));
+    let answer: (response: Response) => void = () => undefined;
+    api.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        })
+    );
+    // Another question is answered first: the page is not near the lock any more.
+    api.mockImplementation(() => open(60 * MINUTE));
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    fireEvent.focus(window);
+    await wait(1);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    answer(open(60 * MINUTE));
+    await wait(1);
     expect(sent).toHaveBeenCalledTimes(1);
   });
 

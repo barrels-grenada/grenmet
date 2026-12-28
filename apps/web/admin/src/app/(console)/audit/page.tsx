@@ -26,7 +26,8 @@ export default async function AuditPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/audit");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const params = await searchParams;
   const raw: Record<string, string | undefined> = {

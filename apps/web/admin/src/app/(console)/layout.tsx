@@ -21,7 +21,7 @@ export default async function ConsoleLayout({
   if (gate.status !== "staff") {
     return (
       <PlainPage>
-        <StaffOnly email={gate.email} />
+        <StaffOnly account={gate.userId} email={gate.email} />
       </PlainPage>
     );
   }

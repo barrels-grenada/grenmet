@@ -411,6 +411,30 @@ async def test_ending_a_session_from_another_device_ends_the_sign_in_it_belongs_
     assert (await exchange(async_client, here)).status_code == 200
 
 
+async def test_the_list_of_devices_marks_what_belongs_to_the_sign_in_that_asks(
+    async_client, db_async, clock, person
+):
+    here = Browser(db_async, person)
+    _, account = await here.open(None)
+    await here.open("events")
+    advance(clock, seconds=5)
+    away = Browser(db_async, person)
+    await away.open("ops")
+    advance(clock, seconds=5)
+    await here.open("hr")  # the newest, so it stands before the other device
+    token = (await exchange(async_client, account)).json()["access_token"]
+
+    answer = await async_client.get(
+        "/api/v1/auth/users/me/security", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert answer.status_code == 200, answer.text
+    marked = {
+        row["app_name"]: row["current_sign_in"] for row in answer.json()["sessions"]
+    }
+    assert marked == {None: True, "events": True, "hr": True, "ops": False}
+
+
 async def test_ending_an_everyday_app_from_another_device_ends_only_that_app(
     async_client, db_async, person
 ):

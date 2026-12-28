@@ -87,6 +87,26 @@ describe("SessionsList", () => {
     expect(items[1]).toHaveTextContent("Safari on iOS");
   });
 
+  it("counts every app of this browser's sign-in as this device", async () => {
+    const hr = {
+      ...session("hr", CHROME_WINDOWS, "2026-09-23T11:00:00Z"),
+      app_name: "hr",
+      current_sign_in: true,
+    };
+    vi.mocked(revokeSecuritySession).mockResolvedValue(undefined as never);
+    render(
+      <SessionsList currentSessionId="current" sessions={[hr, ...sessions]} />
+    );
+    expect(screen.getAllByText("This device")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: SIGN_OUT_CHROME })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out the other 1 device" })
+    );
+    expect(await screen.findByText("Device signed out.")).toBeInTheDocument();
+    expect(vi.mocked(revokeSecuritySession).mock.calls).toEqual([["other"]]);
+  });
+
   it("removes a session once it is signed out", async () => {
     vi.mocked(revokeSecuritySession).mockResolvedValue(undefined as never);
     render(<SessionsList currentSessionId="current" sessions={sessions} />);

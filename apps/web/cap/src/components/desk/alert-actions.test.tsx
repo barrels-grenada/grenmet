@@ -1891,6 +1891,7 @@ describe("a self-approved warning awaiting review", () => {
   });
 });
 
+const OPEN_AGAIN = /The desk is open again\. The last step was not done/u;
 const TRY_HERE = /try again here/u;
 const AUDIT_NOTE = "Note for the audit history (optional)";
 describe("the desk was locked as a step was sent", () => {
@@ -1898,10 +1899,9 @@ describe("the desk was locked as a step was sent", () => {
     act(() => {
       window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
     });
-  const saysSo = () =>
-    screen.findByText(
-      "The desk was locked, so this was not done. Unlock it, then retry."
-    );
+  const LOCKED =
+    "The desk was locked, so this was not done. Unlock it, then retry.";
+  const saysSo = () => screen.findByText(LOCKED);
 
   it("keeps the page and the note, and reads it again once unlocked", async () => {
     api.capApproveAlert.mockReturnValue(
@@ -1917,6 +1917,8 @@ describe("the desk was locked as a step was sent", () => {
     expect(router.refresh).not.toHaveBeenCalled();
     unlock();
     expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.queryByText(LOCKED)).toBeNull();
+    expect(screen.getByText(OPEN_AGAIN)).toBeVisible();
     expect(screen.getByLabelText(AUDIT_NOTE)).toHaveValue(
       "Checked with the radar"
     );
@@ -1936,6 +1938,8 @@ describe("the desk was locked as a step was sent", () => {
     expect(await saysSo()).toBeVisible();
     expect(router.refresh).not.toHaveBeenCalled();
     unlock();
+    expect(screen.queryByText(LOCKED)).toBeNull();
+    expect(screen.getByText(OPEN_AGAIN)).toBeVisible();
     fireEvent.click(screen.getByText("Emergency publish"));
     expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
   });

@@ -511,6 +511,9 @@ function EmergencySection({
   );
 }
 
+const OPEN_AGAIN =
+  "The desk is open again. The last step was not done: check how the warning stands, then try again.";
+
 /**
  * A step was done before another account was found: the page still offers that step, and
  * it is not read again by itself, because that would bring the other person's page.
@@ -786,8 +789,11 @@ export function AlertActions({
   const signedOut = (error ?? failure?.error)?.kind === "session";
   useEffect(() => {
     if (!signedOut) return;
-    // Unlocked: now the page can say how the warning stands.
+    // Unlocked: now the page can say how the warning stands, not that it is locked.
     const opened = () => {
+      setError(null);
+      setFailure(null);
+      setMessage(OPEN_AGAIN);
       checkAgain();
       startRefresh(() => router.refresh());
     };

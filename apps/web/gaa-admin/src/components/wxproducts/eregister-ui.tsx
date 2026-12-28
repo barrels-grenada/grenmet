@@ -29,6 +29,27 @@ import { READINGS } from "./eregister-readings";
 export const GRID_CELL = "border-border border-r last:border-r-0";
 export const HEAD_ROW = "bg-muted/50 hover:bg-muted/50";
 
+const GROUPS_AND_GAPS = /\S+|\s+/gu;
+/** Longer than any coded group. Typed text without spaces may still break. */
+const LONGEST_WHOLE_GROUP = 24;
+
+/**
+ * A coded report that wraps only between its groups. A browser may otherwise
+ * break after a minus, and "-SHRA" then reads as "SHRA" on the next line. The
+ * text itself stays as it is, so a copy is the same report.
+ */
+export function CodedReport({ text }: { text: string }) {
+  return Array.from(text.matchAll(GROUPS_AND_GAPS), ({ 0: part, index }) =>
+    part.trim() === "" || part.length > LONGEST_WHOLE_GROUP ? (
+      part
+    ) : (
+      <span className="whitespace-nowrap" key={index}>
+        {part}
+      </span>
+    )
+  );
+}
+
 export function SectionCard({
   action,
   children,

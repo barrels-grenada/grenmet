@@ -2,7 +2,31 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SECTION_0, SECTION_1 } from "./eregister-layout";
-import { RegisterTable } from "./eregister-ui";
+import { CodedReport, RegisterTable } from "./eregister-ui";
+
+describe("CodedReport", () => {
+  function shown(text: string) {
+    const { container } = render(<CodedReport text={text} />);
+    const whole = [...container.querySelectorAll(".whitespace-nowrap")];
+    return { container, whole: whole.map((group) => group.textContent) };
+  }
+
+  it("keeps every group whole, so a minus never parts from its weather", () => {
+    const { whole } = shown("9999 -SHRA SCT018 28/21 Q1013=");
+    expect(whole).toEqual(["9999", "-SHRA", "SCT018", "28/21", "Q1013="]);
+  });
+
+  it("leaves the text as it is, with its spaces and its plain hyphen", () => {
+    const text = " METAR TGPY  301200Z\n-SHRA  ///// = ";
+    expect(shown(text).container.textContent).toBe(text);
+  });
+
+  it("lets a long text without spaces break, so it stays in its box", () => {
+    const { container, whole } = shown(`RMK ${"X".repeat(60)}`);
+    expect(whole).toEqual(["RMK"]);
+    expect(container.textContent).toBe(`RMK ${"X".repeat(60)}`);
+  });
+});
 
 describe("RegisterTable", () => {
   afterEach(() => {

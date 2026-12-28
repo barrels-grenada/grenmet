@@ -9,6 +9,7 @@ import {
 import type { ComponentProps } from "react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
+import { codedReport } from "@/test/coded-report";
 import type { StationSettings } from "./eregister-derived";
 import type { ValidationIssue } from "./eregister-workbook";
 import { ERegisterWorkbook } from "./eregister-workbook";
@@ -418,7 +419,7 @@ it("shows the checked METAR, keeps the typed one and lists its warnings", () => 
       values: { metar_text: "07015KT Q1014" },
     }
   );
-  expect(screen.getByText(EXPECTED_TEXT)).toBeTruthy();
+  expect(screen.getByText(codedReport(EXPECTED_TEXT))).toBeTruthy();
   expect(screen.getAllByText(WARNING_TEXT).length).toBeGreaterThan(0);
   const box = screen.getByLabelText(
     "METAR or SPECI as sent"
@@ -433,7 +434,7 @@ it("wraps the METAR preview in a constrained column and preserves its text", () 
     "METAR TGPY 301200Z 07015KT  9999 -SHRA SCT018 BKN032 28/21 Q1013=";
   renderWorkbook([], { expectedMetar: message });
 
-  const preview = screen.getByText(METAR_PREVIEW);
+  const preview = screen.getByText(codedReport(METAR_PREVIEW));
   expect(preview.textContent).toBe(message);
   expect(preview).toHaveClass("whitespace-pre-wrap");
   expect(preview).not.toHaveClass("overflow-x-auto");

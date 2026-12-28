@@ -120,6 +120,7 @@ import { StationSettingsCard } from "./eregister-station-settings";
 import type { TypedCopy } from "./eregister-typed";
 import { KEPT_HOURS } from "./eregister-typed";
 import {
+  CodedReport,
   PendingSettingsNote,
   RegisterTable,
   SectionCard,
@@ -1163,7 +1164,7 @@ export function ERegisterWorkbook({
               element that differs from the observation is flagged.
             </p>
             <code className="bg-muted block rounded-lg px-3 py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap">
-              {expectedMetar ?? metarPreview}
+              <CodedReport text={expectedMetar ?? metarPreview} />
             </code>
             {correctionInDoubt && (
               <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">

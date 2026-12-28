@@ -1,6 +1,7 @@
 import type { RegisterObservationRead } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { codedReport } from "@/test/coded-report";
 
 const ALL_DECISIONS = {
   data: {
@@ -175,7 +176,9 @@ describe("QcQueue", () => {
       ],
     });
     render(<QcQueue onDecided={vi.fn()} userId={ME} />);
-    const coded = await screen.findByText("AAXX 18124 78958 11468 10715=");
+    const coded = await screen.findByText(
+      codedReport("AAXX 18124 78958 11468 10715=")
+    );
     expect(coded).toHaveClass("whitespace-pre-wrap");
     expect(coded).not.toHaveClass("overflow-x-auto");
     expect(coded).not.toHaveAttribute("tabindex");
@@ -374,7 +377,7 @@ describe("QcQueue", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(onDecided).not.toHaveBeenCalled();
 
-    await screen.findByText(changed.coded);
+    await screen.findByText(codedReport(changed.coded));
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(screen.queryByText(CHANGED_MESSAGE)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save review" }));

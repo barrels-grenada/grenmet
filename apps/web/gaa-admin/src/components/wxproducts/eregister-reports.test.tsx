@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { codedReport } from "@/test/coded-report";
 import type { LiveState, ReportRow } from "./eregister-reports";
 import { LatestReports } from "./eregister-reports";
 
@@ -25,7 +26,7 @@ function renderReports(state: LiveState = "ready") {
 it("does not show rows while the live read is still loading", () => {
   renderReports("loading");
   expect(screen.getByText("Loading SYNOP reports…")).toBeTruthy();
-  expect(screen.queryByText("AAXX latest")).toBeNull();
+  expect(screen.queryByText(codedReport("AAXX latest"))).toBeNull();
 });
 
 it("shows an error, not sample rows, when the register is unavailable", () => {
@@ -33,19 +34,19 @@ it("shows an error, not sample rows, when the register is unavailable", () => {
   expect(screen.getByRole("alert").textContent).toContain(
     "SYNOP reports are unavailable"
   );
-  expect(screen.queryByText("AAXX latest")).toBeNull();
+  expect(screen.queryByText(codedReport("AAXX latest"))).toBeNull();
   expect(screen.queryByText(SAMPLE_BADGE)).toBeNull();
 });
 
 it("shows only the latest report until history is opened", () => {
   renderReports();
-  const latest = screen.getByText("AAXX latest");
+  const latest = screen.getByText(codedReport("AAXX latest"));
   expect(latest).toHaveClass("whitespace-pre-wrap");
   expect(latest).not.toHaveClass("overflow-x-auto");
   expect(latest).not.toHaveAttribute("tabindex");
-  expect(screen.queryByText("AAXX older")).toBeNull();
+  expect(screen.queryByText(codedReport("AAXX older"))).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View all (2)" }));
-  expect(screen.getByText("AAXX older")).toBeTruthy();
+  expect(screen.getByText(codedReport("AAXX older"))).toBeTruthy();
 });
 
 it("says so when a report type has no records", () => {

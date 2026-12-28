@@ -28,7 +28,7 @@ import { BufrCheck } from "./eregister-bufr-override";
 import { iwxxmStatus } from "./eregister-iwxxm";
 import { RegisterReference } from "./eregister-reference";
 import { isSynopRefusal } from "./eregister-refusal";
-import { SectionCard } from "./eregister-ui";
+import { CodedReport, SectionCard } from "./eregister-ui";
 
 export type QcState = RegisterObservationRead["state"];
 export type QcAction = "accept" | "reject" | "reopen" | "review";
@@ -307,7 +307,7 @@ function ObservationLine({
       </div>
       {observation.coded ? (
         <code className="bg-muted block rounded px-2 py-1 font-mono text-xs wrap-break-word whitespace-pre-wrap tabular-nums">
-          {observation.coded}
+          <CodedReport text={observation.coded} />
         </code>
       ) : null}
       {errors.length > 0 ? (

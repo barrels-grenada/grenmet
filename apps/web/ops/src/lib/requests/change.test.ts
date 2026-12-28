@@ -210,6 +210,24 @@ describe("one step on a request", () => {
 
 describe("what a form may send", () => {
   it.each([
+    [120_000, true],
+    [121_000, false],
+    [-86_400_000, false],
+  ])("validates a note form opened %i ms from now", (offset, accepted) => {
+    const now = Date.parse(OPENED);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const parsed = changeRequestSchema.safeParse({
+      change: "note",
+      writer: OFFICER,
+      request: NOTE_KEY,
+      opened_at: new Date(now + offset).toISOString(),
+      text: "They phoned.",
+    });
+    clock.mockRestore();
+    expect(parsed.success).toBe(accepted);
+  });
+
+  it.each([
     [{ opened_at: OPENED }, MISSING_KEY],
     [
       { opened_at: "2025-01-01T00:00:00.000Z", request: NOTE_KEY },

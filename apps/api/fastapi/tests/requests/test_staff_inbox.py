@@ -627,32 +627,40 @@ async def test_note_retry_records_one_note(
 
 
 @pytest.mark.parametrize(
-    "opened_at",
+    ("opened_at", "seconds_ahead"),
     [
-        "2026-12-28T12:00:00.123Z",
-        "2026-12-28T16:00:00.123+04:00",
-        "2026-12-28T12:00:00.123",
+        ("2026-12-28T12:00:00.123Z", 0),
+        ("2026-12-28T16:00:00.123+04:00", 0),
+        ("2026-12-28T12:00:00.123", 0),
+        ("2026-12-28T12:00:00.123Z", 120),
     ],
-    ids=["page-utc", "offset", "no-zone"],
+    ids=["page-utc", "offset", "no-zone", "two-minutes-ahead"],
 )
 async def test_an_expired_note_form_cannot_recreate_its_note(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
     opened_at: str,
+    seconds_ahead: int,
 ) -> None:
     desk = await open_desk(db_async, async_client)
     base = f"/requests/{await desk.request_id()}"
     opened = datetime(2026, 12, 28, 12, microsecond=123000, tzinfo=UTC).replace(
         tzinfo=None
     )
-    monkeypatch.setattr(router, "utc_now", lambda: opened)
+    monkeypatch.setattr(
+        router, "utc_now", lambda: opened - timedelta(seconds=seconds_ahead)
+    )
     headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
     body = {"text": "They phoned.", "opened_at": opened_at}
     first = await desk.post(f"{base}/notes", headers, body)
     assert first.status_code == 201, first.text
-    later = opened + idempotency.TTL + timedelta(seconds=1)
-    monkeypatch.setattr(router, "utc_now", lambda: later)
+    expires = opened + idempotency.TTL
+    monkeypatch.setattr(router, "utc_now", lambda: expires - timedelta(seconds=1))
+    replay = await desk.post(f"{base}/notes", headers, body)
+    assert replay.status_code == 201, replay.text
+    assert replay.headers["Idempotency-Replayed"] == "true"
+    monkeypatch.setattr(router, "utc_now", lambda: expires)
     refused = await desk.post(f"{base}/notes", headers, body)
     assert refused.status_code == 422, refused.text
     assert "notes first" in refused.json()["detail"]
@@ -660,7 +668,7 @@ async def test_an_expired_note_form_cannot_recreate_its_note(
     assert current.json()["history"] == first.json()["history"]
 
 
-async def test_a_note_form_from_the_future_is_refused(
+async def test_a_note_form_more_than_two_minutes_ahead_is_refused(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
@@ -673,7 +681,7 @@ async def test_a_note_form_from_the_future_is_refused(
     refused = await desk.post(
         f"{base}/notes",
         headers,
-        {"text": "They phoned.", "opened_at": "2026-12-28T12:01:00.000Z"},
+        {"text": "They phoned.", "opened_at": "2026-12-28T12:02:01.000Z"},
     )
     assert refused.status_code == 422, refused.text
     assert refused.json()["detail"] == "Open the request again to send this note"
@@ -695,41 +703,74 @@ def test_note_opened_at_is_an_optional_date_time() -> None:
     ]
 
 
+@pytest.mark.parametrize("send_opened_at", [True, False], ids=["with-time", "legacy"])
 async def test_a_found_item_sent_twice_is_one_item(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient, db_async: AsyncSession, send_opened_at: bool
 ) -> None:
     desk = await open_desk(db_async, async_client)
     headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
-    body = {**ITEM, "opened_at": router.utc_now().replace(tzinfo=UTC).isoformat()}
+    body = dict(ITEM)
+    if send_opened_at:
+        body["opened_at"] = router.utc_now().replace(tzinfo=UTC).isoformat()
     first = await desk.post("/found-items", headers, body)
     again = await desk.post("/found-items", headers, body)
     assert (first.status_code, again.status_code) == (201, 201)
     assert first.json() == again.json()
     assert again.headers["Idempotency-Replayed"] == "true"
+    listed = await async_client.get(f"{API}/org/found-items", headers=headers)
+    assert [item["id"] for item in listed.json()["data"]] == [first.json()["id"]]
     other = await desk.post("/found-items", headers, {**body, "category": "keys"})
     assert other.status_code == 409
 
 
+@pytest.mark.parametrize(
+    "seconds_ahead", [0, 120], ids=["same-time", "two-minutes-ahead"]
+)
 async def test_an_expired_found_item_form_cannot_create_a_duplicate(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
+    seconds_ahead: int,
 ) -> None:
     desk = await open_desk(db_async, async_client)
     opened = datetime(2026, 12, 28, 12, tzinfo=UTC).replace(tzinfo=None)
-    monkeypatch.setattr(router, "utc_now", lambda: opened)
+    monkeypatch.setattr(
+        router, "utc_now", lambda: opened - timedelta(seconds=seconds_ahead)
+    )
     headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
     body = {**ITEM, "opened_at": opened.replace(tzinfo=UTC).isoformat()}
     first = await desk.post("/found-items", headers, body)
     assert first.status_code == 201, first.text
+    expires = opened + idempotency.TTL
+    monkeypatch.setattr(router, "utc_now", lambda: expires - timedelta(seconds=1))
     retry = await desk.post("/found-items", headers, body)
+    assert retry.status_code == 201, retry.text
+    assert retry.headers["Idempotency-Replayed"] == "true"
     assert retry.json() == first.json()
-    monkeypatch.setattr(router, "utc_now", lambda: opened + idempotency.TTL)
+    monkeypatch.setattr(router, "utc_now", lambda: expires)
     expired = await desk.post("/found-items", headers, body)
     assert expired.status_code == 422, expired.text
     assert "Check the found items list first" in expired.json()["detail"]
     listed = await async_client.get(f"{API}/org/found-items", headers=headers)
     assert [item["id"] for item in listed.json()["data"]] == [first.json()["id"]]
+
+
+async def test_a_found_item_form_more_than_two_minutes_ahead_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    now = datetime(2026, 12, 28, 12, tzinfo=UTC).replace(tzinfo=None)
+    monkeypatch.setattr(router, "utc_now", lambda: now)
+    headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
+    body = {**ITEM, "opened_at": "2026-12-28T12:02:01.000Z"}
+    refused = await desk.post("/found-items", headers, body)
+    assert refused.status_code == 422, refused.text
+    assert (
+        refused.json()["detail"]
+        == "Open the found items list again to record this item"
+    )
 
 
 async def test_who_may_assign_also_reads_the_teams(

@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
 import {
+  canRetryForm,
   EXPIRED_NOTE_FORM,
   MISSING_NOTE_KEY,
-  retryWindowEnded,
   STALE_FORM,
   writer,
 } from "@/lib/once";
@@ -88,7 +88,7 @@ export const changeRequestSchema = z.discriminatedUnion("change", [
     request: z.uuid(MISSING_NOTE_KEY),
     opened_at: z.iso
       .datetime(EXPIRED_NOTE_FORM)
-      .refine((openedAt) => !retryWindowEnded(openedAt), EXPIRED_NOTE_FORM),
+      .refine(canRetryForm, EXPIRED_NOTE_FORM),
     text: text(2, "Write the note"),
   }),
   z.object({

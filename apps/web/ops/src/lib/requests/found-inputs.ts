@@ -1,8 +1,8 @@
 import { z } from "zod";
 import {
+  canRetryForm,
   EXPIRED_ITEM_FORM,
   requestId,
-  retryWindowEnded,
   STALE_FORM,
   writer,
 } from "@/lib/once";
@@ -28,11 +28,7 @@ export const newItemSchema = z.object({
   request: requestId.unwrap(),
   opened_at: z.iso
     .datetime(EXPIRED_ITEM_FORM)
-    .refine(
-      (openedAt) =>
-        !retryWindowEnded(openedAt) && Date.parse(openedAt) <= Date.now(),
-      EXPIRED_ITEM_FORM
-    ),
+    .refine(canRetryForm, EXPIRED_ITEM_FORM),
   writer,
   category: z.enum(CATEGORY, "Choose what kind of item it is"),
   description,

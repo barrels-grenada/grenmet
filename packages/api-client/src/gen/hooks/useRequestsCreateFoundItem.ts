@@ -65,7 +65,7 @@ export function requestsCreateFoundItemMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/found-items`
- * @description Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item. Keyed creates need opened_at from the form and are refused once the form is 24 hours old.
+ * @description Answers the reference to write on the item's label. With an `Idempotency-Key` the same submission within 24 hours records one item. A keyed create may include `opened_at` up to two minutes ahead. When supplied, the form is refused once it is 24 hours old. Without `opened_at`, repeating the keyed submission after 24 hours can record a second item.
  * @summary Record a found item
  */
 export function useRequestsCreateFoundItem<TContext>(

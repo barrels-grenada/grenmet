@@ -4,7 +4,7 @@ Routers commit; services flush. The public routes are in ``public_router.py``.
 """
 
 from collections.abc import Awaitable, Callable
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
@@ -55,6 +55,8 @@ from .schemas import (
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 router.include_router(public_router)
+
+MAX_FORM_CLOCK_SKEW = timedelta(minutes=2)
 
 Reader = Annotated[OrgContext, Depends(require_org_permission(service.READ_KEY))]
 Progresser = Annotated[
@@ -354,8 +356,8 @@ async def assign_request(
     description=(
         "Staff only; it is never mailed to the sender. Reuse the Idempotency-Key "
         "with the same request and text within 24 hours to retry without writing a "
-        "second note. A keyed form may send opened_at to refuse a submission once "
-        "the form is 24 hours old."
+        "second note. A keyed form may send `opened_at` up to two minutes ahead. "
+        "When supplied, the form is refused once it is 24 hours old."
     ),
     responses=WRITE_ERRORS,
 )
@@ -369,10 +371,11 @@ async def create_request_note(
     key: idempotency.OptionalIdempotencyKey,
 ) -> SenderRequestDetail:
     now = utc_now()
-    if body.opened_at is not None:
-        if key is None or body.opened_at > now:
+    opened = body.opened_at
+    if opened is not None:
+        if key is None or opened > now + MAX_FORM_CLOCK_SKEW:
             raise AppValidationError("Open the request again to send this note")
-        if now - body.opened_at >= idempotency.TTL:
+        if now - opened >= idempotency.TTL:
             raise AppValidationError(
                 "This note form is too old. Check the notes first, then open the request again to send it"
             )
@@ -393,6 +396,7 @@ async def create_request_note(
             request_body={"request_id": request_id, "text": body.text},
             handler=record,
             now=now,
+            keep_until=opened + idempotency.TTL if opened is not None else None,
         )
         if result.replayed:
             response.headers["Idempotency-Replayed"] = "true"
@@ -590,8 +594,10 @@ async def list_found_items(
     summary="Record a found item",
     description=(
         "Answers the reference to write on the item's label. With an `Idempotency-Key` "
-        "the same form sent twice records one item. Keyed creates need opened_at "
-        "from the form and are refused once the form is 24 hours old."
+        "the same submission within 24 hours records one item. A keyed create may "
+        "include `opened_at` up to two minutes ahead. When supplied, the form is "
+        "refused once it is 24 hours old. Without `opened_at`, repeating the keyed "
+        "submission after 24 hours can record a second item."
     ),
     responses=WRITE_ERRORS,
 )
@@ -605,13 +611,15 @@ async def create_found_item(
 ) -> FoundItemPublic:
     now = utc_now()
     opened = body.opened_at
-    if opened is not None and (key is None or opened > now):
-        raise AppValidationError("Open the found items list again to record this item")
-    expired = (
-        "Check the found items list first, then open a fresh form to record this item"
-    )
-    if opened is not None and now - opened >= idempotency.TTL:
-        raise AppValidationError(expired)
+    if opened is not None:
+        if key is None or opened > now + MAX_FORM_CLOCK_SKEW:
+            raise AppValidationError(
+                "Open the found items list again to record this item"
+            )
+        if now - opened >= idempotency.TTL:
+            raise AppValidationError(
+                "Check the found items list first, then open a fresh form to record this item"
+            )
 
     async def record() -> idempotency.HandlerResult:
         # Only the id is kept for a replay: the description can be removed later.
@@ -621,29 +629,16 @@ async def create_found_item(
     if key is None:
         _, made = await record()
     else:
-        scope = f"requests.found_item:{context.user.id}"
-        fields = body.model_dump(mode="json", exclude={"opened_at"})
-        if opened is None:
-            result = await idempotency.find_stored(
-                session,
-                scope=scope,
-                organisation_id=context.organisation_id,
-                key=key,
-                request_body=fields,
-                now=now,
-            )
-            if result is None:
-                raise AppValidationError(expired)
-        else:
-            result = await idempotency.run_idempotent(
-                session,
-                scope=scope,
-                organisation_id=context.organisation_id,
-                key=key,
-                request_body=fields,
-                handler=record,
-                now=now,
-            )
+        result = await idempotency.run_idempotent(
+            session,
+            scope=f"requests.found_item:{context.user.id}",
+            organisation_id=context.organisation_id,
+            key=key,
+            request_body=body.model_dump(mode="json", exclude={"opened_at"}),
+            handler=record,
+            now=now,
+            keep_until=opened + idempotency.TTL if opened is not None else None,
+        )
         made = result.body
         if result.replayed:
             response.headers["Idempotency-Replayed"] = "true"

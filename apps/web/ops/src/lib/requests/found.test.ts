@@ -221,6 +221,30 @@ describe("the forms", () => {
     }
   });
 
+  it.each([
+    [120_000, true],
+    [121_000, false],
+    [-86_400_000, false],
+  ])(
+    "validates a found-item form opened %i ms from now",
+    (offset, accepted) => {
+      const now = Date.parse(OPENED);
+      const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+      const parsed = newItemSchema.safeParse({
+        category: "bag",
+        description: "Blue backpack",
+        found_on: "2026-12-22",
+        place_found: "Gate 2",
+        storage_place: "Shelf 4",
+        request: ONCE,
+        writer: OFFICER,
+        opened_at: new Date(now + offset).toISOString(),
+      });
+      clock.mockRestore();
+      expect(parsed.success).toBe(accepted);
+    }
+  );
+
   it.each(["2000-01-01T00:00:00.000Z", undefined])(
     "asks staff to check the list first when the opening time is %s",
     (opened_at) => {

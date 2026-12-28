@@ -17,11 +17,17 @@ export const EXPIRED_NOTE_FORM =
 export const EXPIRED_ITEM_FORM =
   "Your text is still here. Check the found items list first, then open a fresh form to record this item.";
 
-// FastAPI's shared idempotency record lasts 24 hours from its first use.
+// Match the form age and clock-skew limits in FastAPI's requests routes.
 const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_FORM_CLOCK_SKEW_MS = 2 * 60 * 1000;
 
 export function retryWindowEnded(openedAt: string): boolean {
   return Date.now() - Date.parse(openedAt) >= RETRY_WINDOW_MS;
+}
+
+export function canRetryForm(openedAt: string): boolean {
+  const age = Date.now() - Date.parse(openedAt);
+  return age >= -MAX_FORM_CLOCK_SKEW_MS && age < RETRY_WINDOW_MS;
 }
 
 export const SAVED_ALREADY =

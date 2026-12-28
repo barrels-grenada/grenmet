@@ -123,8 +123,8 @@ Notes take an optional `Idempotency-Key` scoped to the writer and organisation. 
 24 hours, a repeat with the same request and text returns the current request with
 `Idempotency-Replayed: true`. A repeat with different text or a different request answers 409.
 Ops always sends the key and `opened_at`. The API accepts this optional UTC
-timestamp on a keyed note and refuses it once the form is 24 hours old, even
-if the replay record has expired. Check the notes before sending again from a fresh form.
+timestamp on a keyed note up to two minutes ahead of server time. It refuses the
+form once it is 24 hours old. Check the notes before sending again from a fresh form.
 
 `PUT /org/settings` and `PATCH /org/found-items/{id}` take `seen` too: the settings, or the
 fields that are changed, as they were shown. Other values there now answer 409 and nothing is
@@ -132,9 +132,12 @@ saved, unless they are the ones being sent: the same save again after a lost ans
 `can_open_found_items` on a request says whether the reader may open its items: the
 assistance and approver roles read requests, not found items.
 
-A keyed `POST /org/found-items` needs `opened_at` to create an item. It refuses forms
-at least 24 hours old and asks the writer to check the list before opening a fresh
-form. A key from a form without an opening time can replay an existing, unexpired save.
+Ops sends the key and `opened_at` with every `POST /org/found-items`. A keyed API
+create accepts `opened_at` as an optional UTC timestamp up to two minutes ahead of
+server time. When supplied, the API refuses the form once it is 24 hours old and
+asks the writer to check the list before opening a fresh form. Without `opened_at`,
+the same key and item details replay the save within 24 hours. A repeat after
+24 hours can record a second item.
 
 `unmatch` and `hand-over` take the
 `matched_request_id` that was shown (null for none at a hand-over) and answer 409 when the

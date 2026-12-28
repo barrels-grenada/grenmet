@@ -305,9 +305,11 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   `start` can send the assignee shown, and `hand-over` can send the request the page
   came from. A mismatch answers 409. Assignment can send `take: true` to assign
   to oneself and start in one transaction when permitted. Notes accept an optional
-  `Idempotency-Key` for retrying a write after a lost response. A keyed note may send
-  `opened_at` to stop retries 24 hours after the form opened. Keyed found-item
-  creates need `opened_at`. Request steps can send `seen.items_fingerprint`
+  `Idempotency-Key` for retrying a write after a lost response. Keyed notes and
+  found-item creates accept optional `opened_at` timestamps up to two minutes ahead.
+  When supplied, the form is refused once it is 24 hours old. Without `opened_at`,
+  repeating a keyed found-item create after 24 hours can record a second item.
+  Request steps can send `seen.items_fingerprint`
   in place of populated item lists. Public sends may use `airport_corrected: true`
   with the original request key after replacing an airport.
 

@@ -17,8 +17,9 @@ only judge the answer it got.
 
 Errors are never stored: a failed attempt rolls back its claim, so a retry runs
 again. Stored bodies may hold personal data or one-time secrets (a booking's
-manage token), so they live for ``TTL`` only; ``src.worker.retention`` purges
-expired rows. Never log them.
+manage token), so they normally live for ``TTL``. Forms that store only a record
+ID or an empty body can keep the key through the form's lifetime.
+``src.worker.retention`` purges expired rows. Never log them.
 """
 
 import hashlib
@@ -209,13 +210,17 @@ async def run_idempotent(
     request_body: Any,
     handler: Callable[[], Awaitable[HandlerResult]],
     now: datetime | None = None,
+    keep_until: datetime | None = None,
 ) -> IdempotentResult:
     """Run ``handler`` once per (scope, organisation, key); replay afterwards.
 
     The caller commits. ``request_body`` is any JSON-serialisable value that
     identifies the request (leave out per-attempt values such as CAPTCHA tokens).
+    ``keep_until`` can extend a new claim beyond the default TTL to cover a form's
+    lifetime when the stored body contains no personal data or secrets.
     """
     now = now or utc_now()
+    expires_at = max(now + TTL, keep_until or now)
     request_hash = hash_request(request_body)
     for _ in range(3):
         claim_id = await session.scalar(
@@ -226,7 +231,7 @@ async def run_idempotent(
                 organisation_id=organisation_id,
                 key=key,
                 request_hash=request_hash,
-                expires_at=now + TTL,
+                expires_at=expires_at,
                 created_at=now,
                 updated_at=now,
             )

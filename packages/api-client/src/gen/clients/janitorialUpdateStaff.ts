@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialStaffMember } from "../models/JanitorialStaffMember.js";
 import type { StaffUpdate } from "../models/StaffUpdate.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialUpdateStaffResponses = {
   "200": JanitorialStaffMember;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;
@@ -26,7 +27,7 @@ type JanitorialUpdateStaffResponses = {
 
 /**
  * `PATCH /api/v1/janitorial/staff/{staff_id}`
- * @description Changes a staff member's contractor, role, badge number or active state. Send the revision you last read.
+ * @description Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.
  * @summary Update a staff member
  */
 export function janitorialUpdateStaff<ThrowOnError extends boolean = true>(

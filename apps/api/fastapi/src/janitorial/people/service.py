@@ -15,6 +15,7 @@ from src.auth import service as auth_service
 from src.auth.models import User
 from src.exceptions import AppValidationError, NotFoundError
 from src.janitorial import access, history
+from src.janitorial.dependencies import AccessCheck
 from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
     Building,
@@ -205,12 +206,16 @@ async def update_contractor(
     user: User,
     contractor_id: UUID,
     payload: schemas.ContractorUpdate,
+    *,
+    access_check: AccessCheck,
 ) -> schemas.JanitorialContractor:
     access.require_staff(user)
     contractor = await session.get(Contractor, contractor_id, with_for_update=True)
     if contractor is None:
         raise NotFoundError("Contractor not found")
     history.check_revision(contractor, payload.expectedRevision)
+    if payload.active != contractor.active:
+        await access_check()
     changes = history.apply(
         contractor, {"name": payload.name.strip(), "active": payload.active}
     )
@@ -335,13 +340,18 @@ async def update_staff(
     user: User,
     staff_id: UUID,
     payload: schemas.StaffUpdate,
+    *,
+    access_check: AccessCheck,
 ) -> schemas.JanitorialStaffMember:
     access.require_staff(user)
     member = await session.get(Staff, staff_id, with_for_update=True)
     if member is None:
         raise NotFoundError("Staff member not found")
     history.check_revision(member, payload.expectedRevision)
-    if payload.contractorId != member.contractor_id:
+    moved = payload.contractorId != member.contractor_id
+    if moved or payload.active != member.active:
+        await access_check()
+    if moved:
         await _active_contractor(session, payload.contractorId)
     changes = history.apply(
         member,

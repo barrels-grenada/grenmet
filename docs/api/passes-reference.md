@@ -80,7 +80,8 @@ All other states are final. A return for correction, refusal, loss or
 revocation requires a nonblank `reason`. Nobody decides on
 or issues their own pass, whatever roles they hold (403). Approve, return and reject
 carry the `version` that was read; when the application changed since, the answer is
-409. The approver sets `last_day`, at most `max_months` of the level from today, and
+409. A correction may send the same field to require the version that was returned.
+The approver sets `last_day`, at most `max_months` of the level from today, and
 may set `allow_second`. The applicant must be an active member at approval and at
 issue (409).
 Row locks serialise decisions. Issue
@@ -99,7 +100,13 @@ One person has one valid pass on any day: an overlapping second one is refused a
 `left` says that the holder is no longer an active member or their account is switched off,
 `to_collect` that the card must come back. `revoked_before` tells the manager that
 another pass of this person was revoked. A revocation also refuses the approved
-applications of that person that have no card yet.
+applications of that person that have no card yet and advances the versions of submitted
+applications. Reviewers must reload to see the warning before deciding.
+
+Application creation and visitor issue accept an optional `Idempotency-Key` header.
+Repeating the same request with that key within 24 hours returns the existing record.
+Reusing the key with different details is 409. Keys are scoped to the caller,
+organisation and operation.
 
 The answer shows the name on the account that applied (`account_name`) beside the typed
 name, and `mine`. `note` and the reason of a refusal or return are for the manager and

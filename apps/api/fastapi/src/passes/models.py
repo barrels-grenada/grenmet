@@ -127,7 +127,7 @@ class AccessPass(Base):
     status: Mapped[str] = mapped_column(
         sa.String(24), default=PassStatus.SUBMITTED.value
     )
-    #: Counts every move. A reviewer names the version they read.
+    #: Counts moves and revocations that invalidate a pending review.
     version: Mapped[int] = mapped_column(default=1)
     reason: Mapped[str | None] = mapped_column(sa.String(500))
     number: Mapped[str | None] = mapped_column(sa.String(40))

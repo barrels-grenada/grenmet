@@ -837,6 +837,6 @@ async def list_possible_budget_deputies(
 async def set_budget_deputy(
     *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet
 ) -> Any:
-    deputy = await budget.set_deputy(session, ctx, payload.user_id, payload.replaces)
+    deputy = await budget.set_deputy(session, ctx, payload)
     await session.commit()
     return deputy

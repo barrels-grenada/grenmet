@@ -116667,6 +116667,23 @@
             }
           },
           {
+            "name": "unit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit Id"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -117156,6 +117173,23 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tenant Id"
             }
           },
           {
@@ -120963,6 +120997,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -121474,7 +121527,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PassApplication"
+                "$ref": "#/components/schemas/PassCorrection"
               }
             }
           }
@@ -122570,6 +122623,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -159230,6 +159302,17 @@
             ],
             "title": "Named At"
           },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key"
+          },
           "can_sign": {
             "type": "boolean",
             "title": "Can Sign",
@@ -159283,6 +159366,19 @@
             ],
             "title": "Replaces",
             "description": "The deputy that was shown, null when nobody was named. 409 when it is somebody else now."
+          },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key",
+            "description": "The appointment shown, or null for none"
           }
         },
         "type": "object",
@@ -202133,6 +202229,97 @@
         ],
         "title": "PassConditionsPublic",
         "description": "``version`` goes into the application as ``conditions_version``."
+      },
+      "PassCorrection": {
+        "properties": {
+          "applicant_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Applicant Name"
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Company"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Phone"
+          },
+          "action": {
+            "$ref": "#/components/schemas/PassAction"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "level_code": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "title": "Level Code"
+          },
+          "agreed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Agreed"
+          },
+          "conditions_version": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Conditions Version"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "applicant_name",
+          "company",
+          "phone",
+          "action",
+          "level_code",
+          "agreed",
+          "conditions_version"
+        ],
+        "title": "PassCorrection"
       },
       "PassInvalidReason": {
         "type": "string",

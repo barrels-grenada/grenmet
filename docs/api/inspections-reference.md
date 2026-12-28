@@ -205,7 +205,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   the finding changed since, so that a page read earlier cannot close it. Always send it.
 - `can_solve` and `can_mark_not_solved` tell the signed-in person which check actions
   the API permits from the current state, including opening a finding again before any
-  order is heard of or solving it while Work orders is off.
+  order is heard of or solving it while Work orders is off. Read a finding to know them:
+  the answer to a change leaves both false.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
 - Once an order was asked for, a new severity, date to solve or photo publishes
   `inspections.finding_changed` with how the finding stands now: `number` (one higher

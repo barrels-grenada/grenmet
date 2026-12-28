@@ -110,8 +110,11 @@ async def list_units(
     org: deps.UnitReader,
     pagination: PaginationDep,
     q: Search = None,
+    unit_id: uuid.UUID | None = None,
 ) -> Any:
-    rows, count = await service.units(session, org.organisation_id, pagination, q)
+    rows, count = await service.units(
+        session, org.organisation_id, pagination, q, unit_id=unit_id
+    )
     return PaginatedResponse(
         data=[
             schemas.TenancyUnitListing(
@@ -197,8 +200,11 @@ async def list_tenants(
     org: deps.TenantReader,
     pagination: PaginationDep,
     q: Search = None,
+    tenant_id: uuid.UUID | None = None,
 ) -> Any:
-    rows, count = await service.tenants(session, org.organisation_id, pagination, q)
+    rows, count = await service.tenants(
+        session, org.organisation_id, pagination, q, tenant_id=tenant_id
+    )
     return PaginatedResponse(
         data=[
             schemas.TenancyTenantPublic.model_validate(row, from_attributes=True)

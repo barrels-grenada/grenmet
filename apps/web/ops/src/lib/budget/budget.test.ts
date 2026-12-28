@@ -142,6 +142,20 @@ describe("the forms", () => {
     expect(money(115_010, "XCD")).toBe("XCD 1,150.10");
   });
 
+  it("accepts the API maximum and refuses one cent more", () => {
+    const maximum = typedAmount(100_000_000_000);
+    for (const requested of [maximum, "1,000,000,000.00"]) {
+      expect(
+        askSchema.parse({ ...form, requested }).requested_amount_minor
+      ).toBe(100_000_000_000);
+    }
+    for (const requested of ["1000000000.01", "1,000,000,000.01"]) {
+      expect(said(askSchema.safeParse({ ...form, requested }))).toBe(
+        "Amount you ask for: that is too large"
+      );
+    }
+  });
+
   it("refuses an amount that can be read in two ways", () => {
     for (const requested of ["", "1.234", "-5", "1e5", "ten", "1.200,50"]) {
       expect(said(askSchema.safeParse({ ...form, requested }))).toBe(
@@ -301,13 +315,19 @@ describe("the calls", () => {
   });
 
   it("names the deputy with who was shown", async () => {
-    const body = deputySchema.parse({ replaces: "", user_id: ID });
+    const body = deputySchema.parse({
+      replaces: "",
+      state_key: "",
+      user_id: ID,
+    });
     expect(await nameDeputy("t13", "gaa", "register", body)).toMatchObject({
       kind: "ok",
       to: "/gaa/budget/deputy",
     });
     expect(api.storesSetBudgetDeputy).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { replaces: null, user_id: ID } })
+      expect.objectContaining({
+        body: { replaces: null, state_key: null, user_id: ID },
+      })
     );
   });
 

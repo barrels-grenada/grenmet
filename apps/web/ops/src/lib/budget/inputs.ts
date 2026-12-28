@@ -3,7 +3,7 @@ import { orNull, required } from "@/lib/fleet/inputs";
 import { STALE_FORM } from "@/lib/once";
 
 /** Commas only between thousands: "12,50" could mean cents. */
-const TYPED = /^(?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/u;
+const TYPED = /^(?:\d{1,10}|\d{1,3}(?:,\d{3}){1,3})(?:\.\d{1,2})?$/u;
 /** The most FastAPI takes, in cents. */
 const MOST = 100_000_000_000;
 
@@ -93,6 +93,10 @@ export const deputySchema = z.object({
   /** Who the page showed; empty when nobody was named. */
   replaces: z
     .union([z.literal(""), z.uuid()], { error: STALE_FORM })
+    .transform((given) => given || null),
+  state_key: z
+    .string(STALE_FORM)
+    .max(64, STALE_FORM)
     .transform((given) => given || null),
   user_id: z.uuid("Choose the deputy"),
 });

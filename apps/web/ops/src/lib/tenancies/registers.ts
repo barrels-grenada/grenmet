@@ -16,10 +16,10 @@ import {
   tenancyUnitPublicSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { OpsApiError, orgRequest } from "@/lib/api";
+import { orgRequest } from "@/lib/api";
 import { onceHeaders } from "@/lib/once";
 import { write } from "@/lib/org-calls";
-import { companiesOf, rights, unitsOf } from "@/lib/tenancies/data";
+import { companyOf, rights, unitOf } from "@/lib/tenancies/data";
 import type {
   changeCompanySchema,
   changeUnitSchema,
@@ -60,9 +60,7 @@ export const changeUnit: Register<typeof changeUnitSchema> = (
   { changes, record, seen }
 ) =>
   write(token, slug, CONFLICT, async (orgId) => {
-    const { data } = await unitsOf(token, orgId);
-    const now = data.find(({ id }) => id === record);
-    if (!now) throw new OpsApiError(404);
+    const now = await unitOf(token, orgId, record);
     const { id, present_tenant, ...fields } = now;
     await orgRequest(token, orgId, tenancyUnitPublicSchema, (client) =>
       tenanciesUpdateUnit({
@@ -110,9 +108,7 @@ export const changeCompany: Register<typeof changeCompanySchema> = (
   { changes, record, seen }
 ) =>
   write(token, slug, CONFLICT, async (orgId) => {
-    const { data } = await companiesOf(token, orgId);
-    const now = data.find(({ id }) => id === record);
-    if (!now) throw new OpsApiError(404);
+    const now = await companyOf(token, orgId, record);
     const { id, ...fields } = now;
     await orgRequest(token, orgId, tenancyTenantPublicSchema, (client) =>
       tenanciesUpdateTenant({

@@ -1,10 +1,12 @@
 """Airport access passes in the organisation named by X-Barrels-Organisation."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import APIRouter, status
 
+from src import idempotency
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext
@@ -24,6 +26,28 @@ async def _committed(session: SessionDep, org: OrgContext, row: AccessPass) -> A
     [answer] = await service.present(session, org, [row])
     await session.commit()
     return answer
+
+
+async def _create_once(
+    session: SessionDep,
+    org: OrgContext,
+    key: str,
+    kind: str,
+    payload: schemas.PassApplication | schemas.VisitorPassCreate,
+    create: Callable[[], Awaitable[uuid.UUID]],
+) -> uuid.UUID:
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_201_CREATED, {"id": str(await create())}
+
+    saved = await idempotency.run_idempotent(
+        session,
+        scope=f"passes:{kind}:{org.user.id}",
+        organisation_id=org.organisation_id,
+        key=key,
+        request_body=payload.model_dump(mode="json"),
+        handler=handler,
+    )
+    return uuid.UUID(saved.body["id"])
 
 
 @router.get(
@@ -126,9 +150,22 @@ async def save_level(
     responses=WRITE_ERRORS,
 )
 async def submit(
-    *, session: SessionDep, org: deps.Submit, payload: schemas.PassApplication
+    *,
+    session: SessionDep,
+    org: deps.Submit,
+    payload: schemas.PassApplication,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> Any:
-    return await _committed(session, org, await service.submit(session, org, payload))
+    if key is None:
+        row = await service.submit(session, org, payload)
+        return await _committed(session, org, row)
+
+    async def create() -> uuid.UUID:
+        return (await service.submit(session, org, payload)).id
+
+    pass_id = await _create_once(session, org, key, "application", payload, create)
+    row = await service.get_pass(session, org.organisation_id, pass_id)
+    return await _committed(session, org, row)
 
 
 @router.get(
@@ -201,9 +238,9 @@ async def resubmit(
     session: SessionDep,
     org: deps.Resubmit,
     pass_id: uuid.UUID,
-    payload: schemas.PassApplication,
+    payload: schemas.PassCorrection,
 ) -> Any:
-    row = await service.submit(session, org, payload, pass_id)
+    row = await service.submit(session, org, payload, pass_id, version=payload.version)
     return await _committed(session, org, row)
 
 
@@ -370,9 +407,20 @@ async def check(
     responses=WRITE_ERRORS,
 )
 async def issue_visitor(
-    *, session: SessionDep, org: deps.IssueVisitor, payload: schemas.VisitorPassCreate
+    *,
+    session: SessionDep,
+    org: deps.IssueVisitor,
+    payload: schemas.VisitorPassCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> Any:
-    row = await service.visit(session, org.organisation_id, payload)
+    async def create() -> uuid.UUID:
+        return (await service.visit(session, org.organisation_id, payload)).id
+
+    if key is None:
+        row = await service.visit(session, org.organisation_id, payload)
+    else:
+        visitor_id = await _create_once(session, org, key, "visitor", payload, create)
+        row = await service.get_visitor(session, org.organisation_id, visitor_id)
     await session.commit()
     return row
 

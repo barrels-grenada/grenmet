@@ -14669,6 +14669,7 @@ export { passColleagueSchema } from "./passColleagueSchema.js";
 export { passConditionsCurrentSchema } from "./passConditionsCurrentSchema.js";
 export { passConditionsInputSchema } from "./passConditionsInputSchema.js";
 export { passConditionsPublicSchema } from "./passConditionsPublicSchema.js";
+export { passCorrectionSchema } from "./passCorrectionSchema.js";
 export {
   passesApproveBodySchema,
   passesApproveErrorSchema,
@@ -14745,6 +14746,7 @@ export {
 export {
   passesIssueVisitorBodySchema,
   passesIssueVisitorErrorSchema,
+  passesIssueVisitorHeaderIdempotencyKeySchema,
   passesIssueVisitorHeadersSchema,
   passesIssueVisitorHeaderXBarrelsOrganisationSchema,
   passesIssueVisitorResponseSchema,
@@ -14982,6 +14984,7 @@ export {
 export {
   passesSubmitBodySchema,
   passesSubmitErrorSchema,
+  passesSubmitHeaderIdempotencyKeySchema,
   passesSubmitHeadersSchema,
   passesSubmitHeaderXBarrelsOrganisationSchema,
   passesSubmitResponseSchema,
@@ -17934,6 +17937,7 @@ export {
   tenanciesListTenantsQueryQSchema,
   tenanciesListTenantsQuerySchema,
   tenanciesListTenantsQuerySizeSchema,
+  tenanciesListTenantsQueryTenantIdSchema,
   tenanciesListTenantsResponseSchema,
   tenanciesListTenantsStatus200Schema,
   tenanciesListTenantsStatus400Schema,
@@ -17950,6 +17954,7 @@ export {
   tenanciesListUnitsQueryQSchema,
   tenanciesListUnitsQuerySchema,
   tenanciesListUnitsQuerySizeSchema,
+  tenanciesListUnitsQueryUnitIdSchema,
   tenanciesListUnitsResponseSchema,
   tenanciesListUnitsStatus200Schema,
   tenanciesListUnitsStatus400Schema,

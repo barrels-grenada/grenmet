@@ -147,7 +147,9 @@ async def _may_read_orders(session: SessionDep, context: OrgContext) -> bool:
     )
 
 
-async def _may_check_findings(session: SessionDep, context: OrgContext) -> bool:
+async def _read_check_right(session: SessionDep, context: OrgContext) -> bool:
+    """Asked only where a finding is read, to say which checks the page may offer. The
+    check itself asks for the key on its own route."""
     return await grants.has_org_permission(
         session,
         membership=context.membership,
@@ -174,6 +176,7 @@ async def _detail(
     inspection_id: str,
     *,
     sees_orders: bool = False,
+    may_check: bool = False,
 ) -> InspectionDetail:
     found = await execution.detail(
         session,
@@ -182,7 +185,7 @@ async def _detail(
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
         sees_orders=sees_orders,
-        may_check=await _may_check_findings(session, context),
+        may_check=may_check,
     )
     await fill_names(
         session,
@@ -203,6 +206,7 @@ async def _finding(
     finding: Finding,
     *,
     sees_orders: bool = False,
+    may_check: bool = False,
 ) -> FindingPublic:
     (found,) = await findings.shown(
         session,
@@ -210,7 +214,7 @@ async def _finding(
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
         sees_orders=sees_orders,
-        may_check=await _may_check_findings(session, context),
+        may_check=may_check,
     )
     await fill_names(session, (found,))
     return found
@@ -608,6 +612,7 @@ async def read_inspection(
         context,
         inspection_id,
         sees_orders=await _may_read_orders(session, context),
+        may_check=await _read_check_right(session, context),
     )
 
 
@@ -751,7 +756,7 @@ async def list_findings(
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
         sees_orders=await _may_read_orders(session, context),
-        may_check=await _may_check_findings(session, context),
+        may_check=await _read_check_right(session, context),
         skip=page.skip,
         limit=page.size,
     )
@@ -793,6 +798,7 @@ async def read_finding(
         context,
         await _readable(session, context, finding_id),
         sees_orders=await _may_read_orders(session, context),
+        may_check=await _read_check_right(session, context),
     )
 
 

@@ -1477,6 +1477,7 @@ export type { PassColleague } from "./PassColleague.js";
 export type { PassConditionsCurrent } from "./PassConditionsCurrent.js";
 export type { PassConditionsInput } from "./PassConditionsInput.js";
 export type { PassConditionsPublic } from "./PassConditionsPublic.js";
+export type { PassCorrection } from "./PassCorrection.js";
 export type { PassInvalidReason } from "./PassInvalidReason.js";
 export { passInvalidReason } from "./PassInvalidReason.js";
 export type { PassIssue } from "./PassIssue.js";

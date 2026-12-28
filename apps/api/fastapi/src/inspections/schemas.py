@@ -478,7 +478,8 @@ class FindingPublic(BaseModel):
     work_order_taken: bool
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
-    #: What the signed-in person can record from this state.
+    #: What the signed-in person can record from this state. Told where a finding is
+    #: read; the answer to a change leaves both false.
     can_solve: bool = False
     can_mark_not_solved: bool = False
     #: Solved while the order was not reported done: nobody knows who did the work.

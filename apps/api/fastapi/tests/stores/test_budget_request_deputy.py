@@ -1,5 +1,7 @@
 """Budget requests: who the deputy is, what a request keeps, and what a decision stores."""
 
+import asyncio
+
 import httpx
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -520,3 +522,29 @@ async def test_two_administrators_do_not_replace_each_others_deputy(
     assert "Somebody else named a deputy" in late.json()["detail"]
     now = (await async_client.get(url, headers=auth(two))).json()
     assert now["user_id"] == str(first.id)
+
+
+async def test_only_one_administrator_can_reappoint_the_same_deputy_as_seen(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    one = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
+    two = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
+    deputy = await person(db_async, "dept_a", READ_AS_DEPUTY)
+    initial = await put_deputy(async_client, one, deputy.id)
+    assert initial.status_code == 200, initial.text
+    shown = initial.json()
+    url = f"{API}/budget-deputy"
+    body = {
+        "user_id": shown["user_id"],
+        "replaces": shown["user_id"],
+        "state_key": shown.get("state_key", "before"),
+    }
+    answers = await asyncio.gather(
+        async_client.put(url, headers=auth(one), json=body),
+        async_client.put(url, headers=auth(two), json=body),
+    )
+    assert sorted(answer.status_code for answer in answers) == [200, 409]
+    winner = next(answer.json() for answer in answers if answer.status_code == 200)
+    latest = await async_client.get(url, headers=auth(one))
+    assert latest.json() == winner
+    assert len(await told(db_async, deputy, n.BUDGET_DEPUTY_NAMED)) == 2

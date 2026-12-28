@@ -39,7 +39,11 @@ describe("a budget request with scripts off", () => {
     const asked = await register("ask", { item: "Printer", request: ID });
     expect(asked.status).toBe(422);
     await keeps(asked, "/gaa/budget/new", "Printer");
-    const named = await register("deputy", { replaces: "", user_id: "" });
+    const named = await register("deputy", {
+      replaces: "",
+      state_key: "",
+      user_id: "",
+    });
     expect(named.status).toBe(422);
     await keeps(named, "/gaa/budget/deputy", "Choose the deputy");
     expect((await register("pay", {})).status).toBe(404);

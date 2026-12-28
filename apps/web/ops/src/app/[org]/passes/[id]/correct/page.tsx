@@ -40,6 +40,7 @@ export default async function CorrectPage({
                 data={data}
                 organisationName={organisationName}
                 previous={data.about.previous_id}
+                version={data.about.version}
               />
             ) : (
               <p>There is nothing to correct on this application now.</p>

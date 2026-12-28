@@ -30,6 +30,7 @@ describe("the application", () => {
     note: "",
     phone: "4735550100",
     previous_id: "",
+    request: "b7b53a89-bacd-4028-bdcc-6e4968862c29",
   };
 
   it("sends what FastAPI takes", () => {

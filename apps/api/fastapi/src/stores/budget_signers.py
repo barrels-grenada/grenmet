@@ -225,6 +225,16 @@ async def nobody_can_go_on(
     people who signed in this round, when the caller has read them already."""
     if req.status not in WAITING:
         return False
+    return not await _eligible_holders(session, req, known=known, decided=decided)
+
+
+async def _eligible_holders(
+    session: AsyncSession,
+    req: BudgetRequest,
+    *,
+    known: dict[tuple[str, str | None], set[uuid.UUID]] | None = None,
+    decided: set[uuid.UUID] | None = None,
+) -> set[uuid.UUID]:
     rule = transitions.STEP_OF_STATE.get(req.status)
     cache = {} if known is None else known
     signed = decided
@@ -232,13 +242,13 @@ async def nobody_can_go_on(
         signed = await _signed_in_round(session, req) if rule else set()
     if rule and rule.when_asker_holds == "deputy" and req.general_by_deputy:
         deputy = req.deputy_user_id
-        if deputy is None or deputy in signed:
-            return True
+        if deputy is None or deputy in signed or deputy == req.requester_user_id:
+            return set()
         entry = ("deputy", str(deputy))
         if entry not in cache:
             can = await deputy_can_sign(session, req.organisation_id, deputy)
             cache[entry] = {deputy} if can else set()
-        return not cache[entry]
+        return cache[entry]
     key = rule.key if rule else access.BUDGET_RECEIVE
     department = req.department_id if rule and rule.scope == "department" else None
     if (key, department) not in cache:
@@ -247,7 +257,7 @@ async def nobody_can_go_on(
         )
     # Whoever signed a step of this round may still take it over as the accounts office.
     barred = {req.requester_user_id, *(signed if rule else ())}
-    return not cache[key, department] - barred
+    return cache[key, department] - barred
 
 
 async def _signed_in_round(session: AsyncSession, req: BudgetRequest) -> set[uuid.UUID]:
@@ -259,6 +269,21 @@ async def _signed_in_round(session: AsyncSession, req: BudgetRequest) -> set[uui
         )
     )
     return {user_id for user_id in rows.all() if user_id is not None}
+
+
+async def announce_waiting(
+    session: AsyncSession, req: BudgetRequest, reference: str, *, actor_id: uuid.UUID
+) -> None:
+    rule = transitions.STEP_OF_STATE.get(req.status)
+    await notifications.budget_waiting(
+        session,
+        req,
+        reference,
+        step=rule.step if rule else None,
+        deputy_id=req.deputy_user_id,
+        actor_id=actor_id,
+        among=await _eligible_holders(session, req) if rule else None,
+    )
 
 
 async def _role_givers(session: AsyncSession) -> set[uuid.UUID]:
@@ -283,14 +308,8 @@ async def note_state(session: AsyncSession, req: BudgetRequest, reference: str) 
         req.nobody_since = None
         if req.status in WAITING:
             # Somebody got the role: the people told before are not told again.
-            rule = transitions.STEP_OF_STATE.get(req.status)
-            await notifications.budget_waiting(
-                session,
-                req,
-                reference,
-                step=rule.step if rule else None,
-                deputy_id=req.deputy_user_id,
-                actor_id=req.requester_user_id,
+            await announce_waiting(
+                session, req, reference, actor_id=req.requester_user_id
             )
         return True
     if req.nobody_since is not None:

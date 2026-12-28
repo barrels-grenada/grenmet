@@ -49,22 +49,48 @@ export async function rights(token: string, orgId: string) {
   return new Set((await tenancyMe(token, orgId)).can);
 }
 
-export const unitsOf = (token: string, orgId: string, q?: string) =>
+const unitsOf = (token: string, orgId: string, q?: string, unitId?: string) =>
   orgRequest(
     token,
     orgId,
     paginatedResponseTenancyUnitListingSchema,
-    (client) => tenanciesListUnits({ client, query: { q, size: ALL } }).unwrap()
+    (client) =>
+      tenanciesListUnits({
+        client,
+        query: unitId ? { size: 1, unit_id: unitId } : { q, size: ALL },
+      }).unwrap()
   );
 
-export const companiesOf = (token: string, orgId: string, q?: string) =>
+const companiesOf = (
+  token: string,
+  orgId: string,
+  q?: string,
+  tenantId?: string
+) =>
   orgRequest(
     token,
     orgId,
     paginatedResponseTenancyTenantPublicSchema,
     (client) =>
-      tenanciesListTenants({ client, query: { q, size: ALL } }).unwrap()
+      tenanciesListTenants({
+        client,
+        query: tenantId ? { size: 1, tenant_id: tenantId } : { q, size: ALL },
+      }).unwrap()
   );
+
+export async function unitOf(token: string, orgId: string, id: string) {
+  const { data } = await unitsOf(token, orgId, undefined, safeId(id));
+  const unit = data.find((one) => one.id === id);
+  if (!unit) throw new OpsApiError(404);
+  return unit;
+}
+
+export async function companyOf(token: string, orgId: string, id: string) {
+  const { data } = await companiesOf(token, orgId, undefined, safeId(id));
+  const company = data.find((one) => one.id === id);
+  if (!company) throw new OpsApiError(404);
+  return company;
+}
 
 const listsOf = (token: string, orgId: string) =>
   orgRequest(
@@ -234,13 +260,11 @@ export function loadCompanies(token: string, slug: string, q?: string) {
 
 export function loadContacts(token: string, slug: string, id: string) {
   return load(token, slug, async (orgId) => {
-    const [can, companies, contacts] = await Promise.all([
+    const [can, company, contacts] = await Promise.all([
       rights(token, orgId),
-      companiesOf(token, orgId),
+      companyOf(token, orgId, id),
       contactsOf(token, orgId, id),
     ]);
-    const company = companies.data.find((one) => one.id === id);
-    if (!company) throw new OpsApiError(404);
     return { can, company, ...contacts };
   });
 }

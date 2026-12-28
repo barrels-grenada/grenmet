@@ -10556,6 +10556,7 @@ export type { PassColleague } from "./models/PassColleague.js";
 export type { PassConditionsCurrent } from "./models/PassConditionsCurrent.js";
 export type { PassConditionsInput } from "./models/PassConditionsInput.js";
 export type { PassConditionsPublic } from "./models/PassConditionsPublic.js";
+export type { PassCorrection } from "./models/PassCorrection.js";
 export type { PassInvalidReason } from "./models/PassInvalidReason.js";
 export { passInvalidReason } from "./models/PassInvalidReason.js";
 export type { PassIssue } from "./models/PassIssue.js";
@@ -26407,6 +26408,7 @@ export { passColleagueSchema } from "./zod/passColleagueSchema.js";
 export { passConditionsCurrentSchema } from "./zod/passConditionsCurrentSchema.js";
 export { passConditionsInputSchema } from "./zod/passConditionsInputSchema.js";
 export { passConditionsPublicSchema } from "./zod/passConditionsPublicSchema.js";
+export { passCorrectionSchema } from "./zod/passCorrectionSchema.js";
 export {
   passesApproveBodySchema,
   passesApproveErrorSchema,
@@ -26483,6 +26485,7 @@ export {
 export {
   passesIssueVisitorBodySchema,
   passesIssueVisitorErrorSchema,
+  passesIssueVisitorHeaderIdempotencyKeySchema,
   passesIssueVisitorHeadersSchema,
   passesIssueVisitorHeaderXBarrelsOrganisationSchema,
   passesIssueVisitorResponseSchema,
@@ -26720,6 +26723,7 @@ export {
 export {
   passesSubmitBodySchema,
   passesSubmitErrorSchema,
+  passesSubmitHeaderIdempotencyKeySchema,
   passesSubmitHeadersSchema,
   passesSubmitHeaderXBarrelsOrganisationSchema,
   passesSubmitResponseSchema,
@@ -29672,6 +29676,7 @@ export {
   tenanciesListTenantsQueryQSchema,
   tenanciesListTenantsQuerySchema,
   tenanciesListTenantsQuerySizeSchema,
+  tenanciesListTenantsQueryTenantIdSchema,
   tenanciesListTenantsResponseSchema,
   tenanciesListTenantsStatus200Schema,
   tenanciesListTenantsStatus400Schema,
@@ -29688,6 +29693,7 @@ export {
   tenanciesListUnitsQueryQSchema,
   tenanciesListUnitsQuerySchema,
   tenanciesListUnitsQuerySizeSchema,
+  tenanciesListUnitsQueryUnitIdSchema,
   tenanciesListUnitsResponseSchema,
   tenanciesListUnitsStatus200Schema,
   tenanciesListUnitsStatus400Schema,

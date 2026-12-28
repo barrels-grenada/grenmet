@@ -148,6 +148,7 @@ export function ApplicationForm({
   data,
   organisationName,
   previous,
+  version,
 }: Readonly<{
   /** Fixed for a form about an earlier pass; null lets the person choose. */
   action: PassAction | null;
@@ -156,6 +157,7 @@ export function ApplicationForm({
   data: ApplyData;
   organisationName: string;
   previous: string | null;
+  version?: number;
 }>) {
   const { about, conditions, levels } = data;
   if (!conditions) {
@@ -170,11 +172,18 @@ export function ApplicationForm({
   // Only a correction is about the same application, so only it keeps the note.
   const note = previous === about?.id ? "" : (about?.note ?? "");
   return (
-    <KeptForm action={api} className="max-w-xl space-y-4">
+    <KeptForm
+      action={api}
+      className="max-w-xl space-y-4"
+      once={version === undefined ? crypto.randomUUID() : undefined}
+    >
       <p>
         We filled in what the system knows. Look it over before you send it.
       </p>
       <What action={action} />
+      {version === undefined ? null : (
+        <input name="version" type="hidden" value={version} />
+      )}
       <input name="previous_id" type="hidden" value={previous ?? ""} />
       <Text
         autoComplete="name"

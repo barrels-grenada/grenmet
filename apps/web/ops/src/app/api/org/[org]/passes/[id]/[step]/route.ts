@@ -1,6 +1,6 @@
 import {
-  applySchema,
   approveSchema,
+  correctSchema,
   issueSchema,
   nothingSchema,
   reasonSchema,
@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 /** The steps on a pass. FastAPI checks the permission of each. */
 const STEPS = new Map([
   ["approve", post(approveSchema, "pass-approve", approve)],
-  ["correct", post(applySchema, "pass-correct", correct)],
+  ["correct", post(correctSchema, "pass-correct", correct)],
   ["issue", post(issueSchema, "pass-issue", issue)],
   ["lost", post(reasonSchema, "pass-lost", reportLost)],
   ["refuse", post(reviewSchema, "pass-refuse", refuse)],

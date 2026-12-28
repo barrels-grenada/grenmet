@@ -42,7 +42,11 @@ function NewVisitor({
       <h2 className="text-lg font-semibold" id="new">
         Issue a visitor pass
       </h2>
-      <KeptForm action={api} className="max-w-xl space-y-4">
+      <KeptForm
+        action={api}
+        className="max-w-xl space-y-4"
+        once={crypto.randomUUID()}
+      >
         <Field label="Name of the visitor" name="visitor" />
         <Field label="Company" name="company" />
         <datalist id="colleagues">

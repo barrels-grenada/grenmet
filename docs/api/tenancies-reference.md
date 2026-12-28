@@ -49,6 +49,8 @@ account. Any tenancy role opens it.
 Use `page` and `size` on lists. The response includes `data`, the filtered
 `count`, `page`, `size` and `total_pages`. Handovers return at most two checks
 as a list. Searches use literal, case-insensitive text in `q`.
+Use `unit_id` on `GET /units` or `tenant_id` on `GET /tenants` to fetch a selected
+record. The page is empty when that ID is absent from the organisation.
 
 - `POST /units` and `PUT /units/{unit_id}` take a code, name, kind, site, place,
   optional `size_m2` and `in_use` (default true). Kinds are office, shop, counter,

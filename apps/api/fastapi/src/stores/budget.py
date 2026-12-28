@@ -9,6 +9,7 @@ changed.
 import logging
 import uuid
 from dataclasses import dataclass
+from datetime import timedelta
 
 from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true
 from sqlalchemy.exc import IntegrityError
@@ -44,6 +45,7 @@ from .schemas import (
     BudgetDecisionPublic,
     BudgetDeputyPerson,
     BudgetDeputyPublic,
+    BudgetDeputySet,
     BudgetRequestCreate,
     BudgetRequestFields,
     BudgetRequestPublic,
@@ -198,6 +200,10 @@ def with_budget_access(
 # --- The deputy ----------------------------------------------------------------
 
 
+def _deputy_state_key(deputy: BudgetDeputy) -> str:
+    return hash_request([deputy.user_id, deputy.named_by_user_id, deputy.named_at])
+
+
 async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
     if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
         raise StoresPermissionError("Insufficient permission")
@@ -230,6 +236,7 @@ async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
         name=names.get(deputy.user_id),
         named_by_name=names.get(deputy.named_by_user_id),
         named_at=deputy.named_at,
+        state_key=_deputy_state_key(deputy),
         can_sign=await deputy_can_sign(session, ctx.organisation_id, deputy.user_id),
         waiting_count=waiting.get(deputy.user_id, 0),
         waiting_for_other_count=other,
@@ -325,8 +332,9 @@ OTHER_DEPUTY = (
 
 
 async def set_deputy(
-    session: AsyncSession, ctx: Context, user_id: uuid.UUID, replaces: uuid.UUID | None
+    session: AsyncSession, ctx: Context, payload: BudgetDeputySet
 ) -> BudgetDeputyPublic:
+    user_id = payload.user_id
     if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
         raise StoresPermissionError("Insufficient permission")
     if user_id == ctx.user.id:
@@ -358,7 +366,10 @@ async def set_deputy(
         .execution_options(populate_existing=True)
     )
     now = deputy.user_id if deputy else None
-    if now != replaces:
+    if now != payload.replaces or (
+        "state_key" in payload.model_fields_set
+        and payload.state_key != (_deputy_state_key(deputy) if deputy else None)
+    ):
         raise StoresStateError(
             "This was saved already: this person is the deputy."
             if deputy and now == user_id and deputy.named_by_user_id == ctx.user.id
@@ -378,7 +389,7 @@ async def set_deputy(
     # asker named: it always records who named and when, hands over, and tells.
     deputy.user_id = user_id
     deputy.named_by_user_id = ctx.user.id
-    deputy.named_at = utc_now()
+    deputy.named_at = max(utc_now(), deputy.named_at + timedelta(microseconds=1))
     deputy.can_sign = True
     deputy.can_sign_changed_at = deputy.named_at
     await session.flush()
@@ -614,14 +625,8 @@ async def _announce(
             and not await _decided_in_round(session, req, deputy_id)
         )
         req.deputy_user_id = deputy_id if usable else None
-    rule = transitions.STEP_OF_STATE.get(target)
-    await notifications.budget_waiting(
-        session,
-        req,
-        reference(req.number),
-        step=rule.step if rule else None,
-        deputy_id=req.deputy_user_id,
-        actor_id=actor_id,
+    await budget_signers.announce_waiting(
+        session, req, reference(req.number), actor_id=actor_id
     )
     await budget_signers.note_state(session, req, reference(req.number))
 

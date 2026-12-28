@@ -101,6 +101,11 @@ export default async function DeputyPage({
                 type="hidden"
                 value={deputy.user_id ?? ""}
               />
+              <input
+                name="state_key"
+                type="hidden"
+                value={deputy.state_key ?? ""}
+              />
               <Choice
                 hint="People who work here and hold a role that opens budget requests. You cannot name yourself."
                 label="New deputy"

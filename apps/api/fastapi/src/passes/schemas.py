@@ -114,6 +114,10 @@ class PassApplication(BaseModel):
         return self
 
 
+class PassCorrection(PassApplication):
+    version: int | None = Field(default=None, ge=1, le=2_147_483_647)
+
+
 class PassReason(BaseModel):
     reason: Detail
 

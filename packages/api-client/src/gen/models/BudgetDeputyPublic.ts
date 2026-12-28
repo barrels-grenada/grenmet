@@ -8,6 +8,7 @@ export type BudgetDeputyPublic = {
   name: string | null;
   named_by_name: string | null;
   named_at: string | null;
+  state_key?: string | null;
   /**
    * @description The named deputy still works here and still holds the role that opens the requests; false when nobody is named
    */

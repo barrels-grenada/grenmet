@@ -448,6 +448,7 @@ async def _notify_budget(
     dedupe: str | None = None,
     extra: dict[str, str] | None = None,
     page: str | None = "",
+    among: Collection[uuid.UUID] | None = None,
 ) -> int:
     """Number, department and who asked: never an amount or a note. ``since`` makes the
     notice one for each time something happened, not one for each round. The
@@ -479,6 +480,7 @@ async def _notify_budget(
         # Whoever caused the event is not told; nor is the asker of a step's notice.
         exclude=(actor_id,) if tell_requester else (actor_id, req.requester_user_id),
         recipients_only=recipients_only,
+        among=among,
     )
 
 
@@ -490,6 +492,7 @@ async def budget_waiting(
     step: BudgetStep | None,
     deputy_id: uuid.UUID | None,
     actor_id: uuid.UUID,
+    among: Collection[uuid.UUID] | None,
 ) -> int:
     """Tell whoever decides next that the request waits. ``step`` is the step it now
     waits at, or ``None`` when all three said yes and the accounts office is next.
@@ -509,6 +512,7 @@ async def budget_waiting(
         recipients=(deputy_id,) if by_deputy and deputy_id else (),
         recipients_only=by_deputy,
         actor_id=actor_id,
+        among=among,
     )
 
 

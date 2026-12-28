@@ -87,7 +87,12 @@ async def page[T](
 
 
 async def units(
-    session: AsyncSession, org: str, pagination: PaginationParams, q: str | None
+    session: AsyncSession,
+    org: str,
+    pagination: PaginationParams,
+    q: str | None,
+    *,
+    unit_id: uuid.UUID | None = None,
 ) -> tuple[list[tuple[Unit, str | None]], int]:
     today = local_today()
     query = (
@@ -105,6 +110,8 @@ async def units(
         )
         .where(Unit.organisation_id == org)
     )
+    if unit_id is not None:
+        query = query.where(Unit.id == unit_id)
     if q:
         query = query.where(
             or_(
@@ -209,9 +216,16 @@ async def delete_unit(session: AsyncSession, org: str, unit_id: uuid.UUID) -> No
 
 
 async def tenants(
-    session: AsyncSession, org: str, pagination: PaginationParams, q: str | None
+    session: AsyncSession,
+    org: str,
+    pagination: PaginationParams,
+    q: str | None,
+    *,
+    tenant_id: uuid.UUID | None = None,
 ) -> tuple[Sequence[Tenant], int]:
     query = select(Tenant).where(Tenant.organisation_id == org)
+    if tenant_id is not None:
+        query = query.where(Tenant.id == tenant_id)
     if q:
         query = query.where(
             or_(

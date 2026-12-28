@@ -129,13 +129,24 @@ it("offers only units and companies that are in use for a draft", async () => {
   expect(api.tenanciesGetLease).not.toHaveBeenCalled();
 });
 
-it("finds no contacts for a company that is not in the list", async () => {
+it("opens contacts by company ID even beyond the first 1,000", async () => {
+  may("contacts.read");
+  api.tenanciesListTenants.mockImplementation(({ query }) =>
+    answers(
+      query.tenant_id === ID
+        ? { data: [{ id: ID }] }
+        : { data: [], count: 1001 }
+    )
+  );
+  await expect(loadContacts("tok", "gaa", ID)).resolves.toMatchObject({
+    company: { id: ID },
+    revision: 3,
+  });
+});
+
+it("finds no contacts for a company that is missing", async () => {
   may("contacts.read");
   await expect(loadContacts("tok", "gaa", ID)).rejects.toMatchObject({
     status: 404,
-  });
-  expect(await loadContacts("tok", "gaa", "x-1").catch(String)).toMatchObject({
-    company: { id: "x-1" },
-    revision: 3,
   });
 });

@@ -20,6 +20,8 @@
 - Routes: `/api/v1/notifications` (list, unread count, mark read, read-all, preferences).
 
 ## Invariants
+- Ungrouped notices with a dedupe key insert against the unique key. A simultaneous
+  duplicate creates neither a second notice nor its email delivery.
 - Never send email synchronously from a request.
 - Only a recipient can read or mark their own notifications (another person's → 404).
 - Recipient policy and portal URLs come from `config.py` / deploy env.

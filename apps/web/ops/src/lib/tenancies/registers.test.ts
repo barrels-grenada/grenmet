@@ -122,6 +122,37 @@ describe("a change of a record", () => {
     });
   });
 
+  it("edits records beyond the first 1,000 by their IDs", async () => {
+    const lookUp =
+      (key: string, row: unknown) =>
+      ({ query }: { query: Record<string, unknown> }) =>
+        answers(
+          query[key] === ID ? { data: [row] } : { data: [], count: 1001 }
+        );
+    api.tenanciesListUnits.mockImplementation(lookUp("unit_id", unit));
+    api.tenanciesListTenants.mockImplementation(
+      lookUp("tenant_id", {
+        active: true,
+        activity: "Food",
+        company_name: "Example Foods",
+        id: ID,
+      })
+    );
+    const selection = { record: ID, seen: {} };
+    await expect(
+      changeUnit("tok", "gaa", "register", {
+        ...selection,
+        changes: { name: "Corner kiosk" },
+      })
+    ).resolves.toMatchObject(page("/units"));
+    await expect(
+      changeCompany("tok", "gaa", "register", {
+        ...selection,
+        changes: { active: false },
+      })
+    ).resolves.toMatchObject(page("/companies"));
+  });
+
   it("writes nothing for a record that is gone", async () => {
     const gone = answers({ data: [] });
     api.tenanciesListUnits.mockReturnValue(gone);

@@ -295,6 +295,8 @@ async def submit(
     org: OrgContext,
     payload: schemas.PassApplication,
     pass_id: uuid.UUID | None = None,
+    *,
+    version: int | None = None,
 ) -> AccessPass:
     # Account deletion takes this same lock before clearing personal fields.
     await grants.lock_user(session, org.user.id)
@@ -304,6 +306,8 @@ async def submit(
         row = await get_pass(session, org.organisation_id, pass_id, lock=True)
         if row.applicant_id != org.user.id:
             raise NotFoundError()
+        if version is not None and row.version != version:
+            raise PassConflict("The application changed after you read it")
         move_pass(row, PassStatus.SUBMITTED)
         row.reason = None
     previous = None
@@ -503,7 +507,7 @@ async def end(
     move_pass(row, target)
     row.reason = reason
     if target == PassStatus.REVOKED:
-        await _refuse_approved(session, row)
+        await _invalidate_reviews(session, row)
     if target in (PassStatus.LOST, PassStatus.REVOKED):
         await post_alert(session, row)
     await session.flush()
@@ -511,19 +515,22 @@ async def end(
     return row
 
 
-async def _refuse_approved(session: AsyncSession, revoked: AccessPass) -> None:
-    """An approval from before the revocation does not give this person another card."""
+async def _invalidate_reviews(session: AsyncSession, revoked: AccessPass) -> None:
+    """End old approvals and make reviewers reload the revocation warning."""
     rows = await session.scalars(
         _active(revoked.organisation_id)
         .where(
             AccessPass.applicant_id == revoked.applicant_id,
-            AccessPass.status == PassStatus.APPROVED,
+            AccessPass.status.in_((PassStatus.APPROVED, PassStatus.SUBMITTED)),
         )
         .order_by(AccessPass.id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
     for row in rows:
+        if row.status == PassStatus.SUBMITTED:
+            row.version += 1
+            continue
         move_pass(row, PassStatus.REFUSED)
         row.valid_to = None
         row.second_allowed = False
@@ -717,17 +724,24 @@ async def visit(
     return row
 
 
+async def get_visitor(
+    session: AsyncSession, org_id: str, visitor_id: uuid.UUID, *, lock: bool = False
+) -> VisitorPass:
+    query = select(VisitorPass).where(
+        VisitorPass.organisation_id == org_id, VisitorPass.id == visitor_id
+    )
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    row = await session.scalar(query)
+    if row is None:
+        raise NotFoundError()
+    return row
+
+
 async def return_visitor(
     session: AsyncSession, org_id: str, visitor_id: uuid.UUID
 ) -> VisitorPass:
-    row = await session.scalar(
-        select(VisitorPass)
-        .where(VisitorPass.organisation_id == org_id, VisitorPass.id == visitor_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if row is None:
-        raise NotFoundError()
+    row = await get_visitor(session, org_id, visitor_id, lock=True)
     if row.returned_at is not None:
         raise PassConflict("Visitor pass already returned")
     row.returned_at = utc_now()

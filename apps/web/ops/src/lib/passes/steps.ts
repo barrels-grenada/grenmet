@@ -23,12 +23,14 @@ import {
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest, safeId } from "@/lib/api";
+import { onceHeaders } from "@/lib/once";
 import { write } from "@/lib/org-calls";
 import { levelsOf } from "@/lib/passes/data";
 import type {
   applySchema,
   approveSchema,
   conditionsSchema,
+  correctSchema,
   issueSchema,
   levelSchema,
   nothingSchema,
@@ -79,11 +81,11 @@ function step(
 export const apply = (
   token: string,
   slug: string,
-  body: Input<typeof applySchema>
+  { request, ...body }: Input<typeof applySchema>
 ) =>
   write(token, slug, PASS_CONFLICT, async (orgId) => {
     await orgRequest(token, orgId, accessPassPublicSchema, (client) =>
-      passesSubmit({ body, client }).unwrap()
+      passesSubmit({ body, client, headers: onceHeaders(request) }).unwrap()
     );
     return done(slug, "pass-new", "");
   });
@@ -92,7 +94,7 @@ export const correct = (
   token: string,
   slug: string,
   id: string,
-  body: Input<typeof applySchema>
+  body: Input<typeof correctSchema>
 ) =>
   step(token, slug, id, "pass-correct", (client, path) =>
     passesResubmit({ body, client, path }).unwrap()
@@ -171,11 +173,15 @@ export const returnCard = (
 export const addVisitor = (
   token: string,
   slug: string,
-  body: Input<typeof visitorSchema>
+  { request, ...body }: Input<typeof visitorSchema>
 ) =>
   write(token, slug, PASS_CONFLICT, async (orgId) => {
     await orgRequest(token, orgId, visitorPassPublicSchema, (client) =>
-      passesIssueVisitor({ body, client }).unwrap()
+      passesIssueVisitor({
+        body,
+        client,
+        headers: onceHeaders(request),
+      }).unwrap()
     );
     return done(slug, "visitor-new", "/visitors");
   });

@@ -18,4 +18,9 @@ export const budgetDeputySetSchema = z.object({
    * The deputy that was shown, null when nobody was named. 409 when it is somebody else now.
    */
   replaces: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * State Key
+   * The appointment shown, or null for none
+   */
+  state_key: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

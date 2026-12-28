@@ -19,15 +19,17 @@ from src.auth.models import User
 from src.database import async_session_factory
 from src.notifications.models import Notification
 from src.organisations import grants, members
+from src.organisations.dependencies import OrgContext
 from src.organisations.models import (
     Membership,
     MembershipGrant,
     MembershipRole,
     MembershipStatus,
+    PlatformOrganisation,
     new_grant_id,
 )
 from src.passes import expiry, service
-from src.passes.models import AccessPass, PassConditions, VisitorPass
+from src.passes.models import AccessPass, PassConditions, PassStatus, VisitorPass
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, local_today
 from tests.factories import make_user
@@ -287,6 +289,25 @@ async def test_review_and_competing_decisions(
     assert (await w.post(w.applicant, "/search", {"waiting": True}))["count"] == 0
 
 
+async def test_a_correction_from_an_earlier_return_cannot_replace_a_later_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    path = await w.submit()
+    returned = await w.post(w.manager, path + "/return", _reject())
+    correction = FORM | {"version": returned["version"]}
+    corrected = await w.post(w.applicant, path + "/resubmit", correction)
+    later = await w.post(
+        w.manager,
+        path + "/return",
+        {"version": corrected["version"], "reason": "Check the company name"},
+    )
+    await w.post(w.applicant, path + "/resubmit", correction, 409)
+    current = await async_client.get(API + path, headers=headers_for(w.manager, w.org))
+    assert current.json()["reason"] == "Check the company name"
+    await w.post(w.applicant, path + "/resubmit", FORM | {"version": later["version"]})
+
+
 async def test_isolation_search_replacement_and_number_uniqueness(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -441,6 +462,30 @@ async def test_due_twice_after_downtime_and_midnight(
     assert (await db_async.get_one(AccessPass, key)).status == "expired"
 
 
+@pytest.mark.parametrize("path", ["/applications", "/visitors"])
+async def test_concurrent_pass_creation_retries_return_one_record(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, path: str
+) -> None:
+    w = await _world(async_client, db_async)
+    application = path == "/applications"
+    body = FORM if application else VISIT
+    actor = w.applicant if application else w.desk
+    headers = headers_for(actor, w.org) | {"Idempotency-Key": str(uuid.uuid4())}
+    first, retry = await asyncio.gather(
+        async_client.post(API + path, headers=headers, json=body),
+        async_client.post(API + path, headers=headers, json=body),
+    )
+    assert first.status_code == retry.status_code == 201
+    assert first.json()["id"] == retry.json()["id"]
+    listing = "/personal-data" if application else path
+    listed = await async_client.get(API + listing, headers=headers)
+    assert listed.json()["count"] == 1
+    changed = await async_client.post(
+        API + path, headers=headers, json=body | {"company": "Another company"}
+    )
+    assert changed.status_code == 409
+
+
 async def test_visitors_overdue_until_returned(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -588,6 +633,31 @@ async def test_approve_waits_for_what_locks_the_account(
         assert not approving.done()
         await other.rollback()
     await approving
+
+
+async def test_revocation_invalidates_an_approval_waiting_on_the_account_lock(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    card = await w.issue("P1")
+    waiting = await w.submit()
+    card_id = uuid.UUID(card.rsplit("/", 1)[1])
+
+    async with async_session_factory() as other:
+        org = OrgContext(
+            organisation=await other.get_one(PlatformOrganisation, w.org),
+            membership=await _membership(other, w.org, w.manager),
+            user=await other.get_one(User, w.manager.id),
+        )
+        await service.end(other, org, card_id, PassStatus.REVOKED, REASON["reason"])
+        approving = asyncio.create_task(w.approve(waiting, code=409))
+        await wait_until_blocked()
+        await other.commit()
+    await approving
+    fresh = await async_client.get(API + waiting, headers=headers_for(w.manager, w.org))
+    assert fresh.status_code == 200
+    assert fresh.json()["revoked_before"] is True
+    await w.approve(waiting, version=fresh.json()["version"])
 
 
 async def test_one_reminder_when_both_thresholds_passed_during_downtime(

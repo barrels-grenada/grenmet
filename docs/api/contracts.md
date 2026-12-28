@@ -1564,8 +1564,9 @@ record names what the sender saw: publishing names the draft's `version` and
 a finding raised by hand or a correction carries a `client_key`. A 409 of a
 change may carry `code` and data beside `detail`.
 Plan changes can send the plan's `state_key`. Plan and checklist creations
-accept an optional `Idempotency-Key`. A finding reports `can_solve` and
-`can_mark_not_solved` for the signed-in person.
+accept an optional `Idempotency-Key`. A finding that is read reports `can_solve`
+and `can_mark_not_solved` for the signed-in person; the answer to a change
+leaves both false.
 Publishing needs `severity` and `fault_label` on every point that can fail,
 solving a finding publishes `inspections.finding_solved`, and a change of its severity,
 date or photos after an order was asked for publishes `inspections.finding_changed`,
@@ -1955,7 +1956,9 @@ authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
 **Notifications.** `notify()` writes in-app rows plus an email outbox inside the
 caller's transaction; the worker sends email every 30 s (React Email `notification`
 template via web-auth, Jinja fallback, delivered through Resend/SMTP) and runs the daily
-reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link.
+reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link. Concurrent
+ungrouped notices with the same recipient and dedupe key create one inbox record and
+at most one email delivery.
 
 **GMS staff notifications** (`src/notifications/gms.py`, no endpoints of their own; people
 choose the bell and email per event through `/notifications/preferences`). Eight events:
@@ -3657,7 +3660,9 @@ accounts office receives it. All under `/stores`.
   `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
   the same people are told when the deputy can no longer sign, or can again.
 - `PUT /stores/budget-deputy` also names `replaces`, the deputy that was shown (null for
-  none); 409 when it is somebody else by then. `GET /stores/budget-deputy/people` (same
+  none); 409 when it is somebody else by then. An optional `state_key` from the deputy
+  answer also detects a new appointment of the same person. Send null for no appointment.
+  `GET /stores/budget-deputy/people` (same
   key) lists who can be named: name and department of the active employees with the right
   to read as deputy, without the caller. A second approval of the same step by the same
   person is 409 with "This was saved already".
@@ -4299,6 +4304,8 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+The unit and company lists accept an optional exact `unit_id` and `tenant_id`,
+respectively, scoped to the header organisation.
 
 ## Airport passes (ADR-0067, issue #1888)
 
@@ -4308,6 +4315,8 @@ body: `reason` is needed while items are out, otherwise send `{}`.
 manager requires an explicit role grant.
 `GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
 past their time.
+Application creation and visitor issue accept an optional `Idempotency-Key` header.
+Corrections accept the optional application `version` that was shown.
 Saving an access level names in `replaces` the level that was read (see the
 [reference](passes-reference.md); required since 2027-01-15, null for a new one, 409 when
 it is different now).

@@ -481,6 +481,11 @@ class BudgetDeputySet(BaseModel):
     replaces: uuid.UUID | None = Field(
         description="The deputy that was shown, null when nobody was named. 409 when it is somebody else now."
     )
+    state_key: str | None = Field(
+        default=None,
+        max_length=64,
+        description="The appointment shown, or null for none",
+    )
 
 
 class BudgetDeputyPerson(BaseModel):
@@ -496,6 +501,7 @@ class BudgetDeputyPublic(BaseModel):
     name: str | None
     named_by_name: str | None
     named_at: UtcDateTime | None
+    state_key: str | None = None
     can_sign: bool = Field(
         description="The named deputy still works here and still holds the role that "
         "opens the requests; false when nobody is named"

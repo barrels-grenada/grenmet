@@ -1,6 +1,7 @@
 """A budget request nobody can move on says so, and the people who can repair it are
 told (#1894)."""
 
+import asyncio
 import importlib.util
 import uuid
 from pathlib import Path
@@ -10,18 +11,20 @@ import httpx
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import Connection, select, update
+from sqlalchemy import Connection, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
 from src.auth.models import Role, User
 from src.notifications.dispatch import link_url
-from src.notifications.models import NotificationSetting
+from src.notifications.models import NotificationDelivery, NotificationSetting
 from src.organisations.models import PlatformOrganisation
 from src.staff.models import EmploymentRecord, EmploymentStatus
-from src.stores import budget_signers
+from src.stores import budget_signers, router
 from src.stores import notifications as n
+from src.stores.access import Context
 from src.stores.models import BudgetRequest
+from src.stores.schemas import BudgetRequestPublic
 from tests.factories import make_user
 from tests.stores.budget_support import (
     ALL,
@@ -47,6 +50,7 @@ from tests.stores.budget_support import (
     told,
     with_role,
 )
+from tests.utils.lock_waits import wait_until_blocked
 
 
 async def _role_giver(db: AsyncSession) -> User:
@@ -103,6 +107,50 @@ async def test_many_requests_for_one_missing_role_are_one_notice(
         await asked(async_client, user, submit=True)
     assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 1
     assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 3
+
+
+async def test_concurrent_submissions_share_one_missing_role_notice(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    giver = await _role_giver(db_async)
+    first = await requester(db_async)
+    second = await requester(db_async)
+    first_draft = await asked(async_client, first)
+    second_draft = await asked(async_client, second)
+    saving = asyncio.Event()
+    finish = asyncio.Event()
+    save = router._budget_saved
+
+    async def hold_first(
+        session: AsyncSession, ctx: Context, req: BudgetRequest
+    ) -> BudgetRequestPublic:
+        if str(req.id) == first_draft["id"]:
+            saving.set()
+            await finish.wait()
+        return await save(session, ctx, req)
+
+    monkeypatch.setattr(router, "_budget_saved", hold_first)
+    async with asyncio.TaskGroup() as tasks:
+        one = tasks.create_task(act(async_client, first, first_draft["id"], "submit"))
+        try:
+            await asyncio.wait_for(saving.wait(), timeout=10)
+            two = tasks.create_task(
+                act(async_client, second, second_draft["id"], "submit")
+            )
+            await wait_until_blocked()
+        finally:
+            finish.set()
+    for submission in (one, two):
+        response = submission.result()
+        assert response.status_code == 200, response.text
+        assert response.json()["nobody_can_sign"] is True
+    [notice] = await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
+    deliveries = await db_async.scalar(
+        select(func.count()).where(NotificationDelivery.notification_id == notice.id)
+    )
+    assert deliveries == 1
 
 
 async def test_one_check_that_fails_stops_no_other(
@@ -231,6 +279,23 @@ async def test_one_person_with_two_steps_leaves_the_second_to_nobody(
     assert signed.json()["nobody_can_sign"] is True
     [notice] = await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
     assert "stores-budget-director" in notice.body
+
+
+async def test_an_earlier_signer_is_not_told_to_decide_after_another_signer(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    both = await with_role(
+        db_async, await manager(db_async), "stores-budget-general-manager", scope=ALL
+    )
+    other = await director(db_async)
+    user = await requester(db_async)
+    sent = await asked(async_client, user, submit=True)
+    signed = await act(async_client, both, sent["id"], "approve")
+    assert signed.status_code == 200, signed.text
+    advanced = await act(async_client, other, sent["id"], "approve")
+    assert advanced.status_code == 200, advanced.text
+    assert advanced.json()["nobody_can_sign"] is True
+    assert await told(db_async, both, n.BUDGET_WAITING_GENERAL) == []
 
 
 async def test_the_accounts_office_asking_alone_is_told(

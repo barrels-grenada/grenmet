@@ -26,6 +26,10 @@ export const budgetDeputyPublicSchema = z.object({
    */
   named_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * State Key
+   */
+  state_key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Can Sign
    * The named deputy still works here and still holds the role that opens the requests; false when nobody is named
    */

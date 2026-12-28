@@ -3,6 +3,7 @@
 import type { ReactNode, RefObject } from "react";
 import { useId, useRef, useState } from "react";
 import { Drawer } from "vaul";
+import { useBackStep } from "../lib/back-step";
 
 interface SheetProps {
   readonly children: ReactNode;
@@ -15,7 +16,7 @@ interface SheetProps {
 
 /**
  * A bottom sheet that behaves like a phone's own: it slides up, follows the
- * finger, and a drag down, a tap outside or Escape closes it. Focus starts in
+ * finger, and a drag down, a tap outside, Escape or the phone's Back closes it. Focus starts in
  * `initialFocus` (or the sheet) and stays inside. On closing it goes back to the
  * button that opened the sheet, unless something else took it meanwhile. The
  * sheet does this itself: Vaul leaves the focus behind the sheet, and Radix
@@ -39,6 +40,7 @@ export function Sheet({
   title,
 }: SheetProps) {
   const titleId = useId();
+  useBackStep(open, onClose);
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(0);
   const sheet = useRef<HTMLDivElement>(null);

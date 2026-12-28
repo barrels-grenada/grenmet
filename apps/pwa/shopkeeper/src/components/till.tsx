@@ -1,5 +1,12 @@
 "use client";
 
+import { DraftNotice } from "@barrelsgd/pwa-kit/components/draft-notice";
+import {
+  NoConnection,
+  OfflineNotice,
+} from "@barrelsgd/pwa-kit/components/no-connection";
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import { useBackOnline } from "@barrelsgd/pwa-kit/lib/use-online";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { InstallAfterSale } from "@/components/install-after-sale";
 import type { SaleState } from "@/components/pay-panel";
@@ -8,7 +15,6 @@ import { ReceiptView } from "@/components/receipt-view";
 import { SellScreen } from "@/components/sell-screen";
 import { TodayScreen } from "@/components/today-screen";
 import { ALERT, BUTTON, NOTICE } from "@/components/ui";
-import type { Cart } from "@/lib/cart";
 import { toSaleBody } from "@/lib/cart";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -18,6 +24,7 @@ import { getSale, loadCatalogue, recordSale } from "@/lib/sales-api";
 import type { ShopSession } from "@/lib/session";
 import { browserLocalStorage } from "@/lib/session";
 import type { BusinessChoice } from "@/lib/shop-api";
+import { useBasket } from "@/lib/use-basket";
 
 type View =
   | { readonly name: "sell" }
@@ -58,7 +65,13 @@ export function Till({
   const [slot] = useState(() =>
     saleSlot(browserLocalStorage(), session.userId(), business.id)
   );
-  const [cart, setCart] = useState<Cart>(() => slot.current?.cart ?? []);
+  const basket = useBasket({
+    businessId: business.id,
+    catalogue,
+    slot,
+    userId: session.userId(),
+  });
+  const { cart, change: changeCart, check: checkBasket } = basket;
   const [paying, setPaying] = useState(() => slot.current !== null);
   const [view, setView] = useState<View>({ name: "sell" });
   const [sale, setSale] = useState<SaleState>(() =>
@@ -75,12 +88,12 @@ export function Till({
       // A check after a changed retry may find the sale as it was first sent.
       const mayDiffer = found === "checked" && slot.current?.edited === true;
       slot.current = null;
-      setCart([]);
+      changeCart([]);
       setPaying(false);
       setSale(IDLE_SALE);
       setView({ name: "receipt", receipt, mayDiffer });
     },
-    [slot]
+    [slot, changeCart]
   );
 
   /**
@@ -181,7 +194,7 @@ export function Till({
   /** The cashier has checked Today: forget the sale and empty the basket. */
   function confirmRecorded() {
     cancelSale();
-    setCart([]);
+    changeCart([]);
   }
 
   // On opening (or after a reload) a stored sale is checked at once, and again
@@ -200,6 +213,14 @@ export function Till({
   }, [slot, reconcile]);
 
   const pending = sale.locked || sale.notice !== null;
+  // The phone's Back: from the cash step to the basket, and from Today or a receipt
+  // to Sell. A sale that may exist keeps its screen, as its own button does.
+  useBackStep(paying, () => {
+    if (!pending) {
+      setPaying(false);
+    }
+  });
+  useBackStep(view.name !== "sell", () => setView({ name: "sell" }));
   useEffect(() => {
     onPending?.(pending);
     return () => onPending?.(false);
@@ -207,18 +228,21 @@ export function Till({
 
   const load = useCallback(async () => {
     setProblem(null);
-    setCatalogue(null);
     const outcome = await loadCatalogue(session, business.id);
-    if (outcome.ok) {
-      setCatalogue(outcome.value);
-    } else {
+    if (!outcome.ok) {
       setProblem(outcome.problem);
+      return;
     }
-  }, [session, business.id]);
+    if (checkBasket(outcome.value)) {
+      setPaying(false); // The total has changed: back to the basket, which says why.
+    }
+    setCatalogue(outcome.value);
+  }, [session, business.id, checkBasket]);
 
   useEffect(() => {
     void load();
   }, [load]);
+  useBackOnline(load);
 
   const tab = view.name === "today" ? "today" : "sell";
 
@@ -242,6 +266,13 @@ export function Till({
           </p>
         ) : null}
       </div>
+
+      {catalogue ? (
+        <OfflineNotice>
+          Prices may be out of date, and a sale waits until the signal is back.
+          Your basket stays here.
+        </OfflineNotice>
+      ) : null}
 
       {view.name === "today" ? (
         <TodayScreen
@@ -288,14 +319,17 @@ export function Till({
         />
       ) : null}
       {view.name === "sell" && !paying && problem ? (
-        <div className="flex flex-col gap-3">
-          <p className={ALERT} role="alert">
-            {problemMessage(problem)}
-          </p>
-          <button className={BUTTON} onClick={() => void load()} type="button">
-            Try again
-          </button>
-        </div>
+        <CatalogueProblem
+          kept={basket.waiting}
+          nothing={catalogue === null}
+          onRetry={load}
+          problem={problem}
+        />
+      ) : null}
+      {view.name === "sell" && !paying && basket.cameBack ? (
+        <DraftNotice onClear={() => changeCart([])}>
+          {basket.cameBack}
+        </DraftNotice>
       ) : null}
       {view.name === "sell" && !paying && !problem && catalogue === null ? (
         <p className="text-pwa-muted text-base" role="status">
@@ -307,7 +341,7 @@ export function Till({
           businessId={business.id}
           cart={cart}
           catalogue={catalogue}
-          onCart={setCart}
+          onCart={changeCart}
           onCharge={() => setPaying(true)}
           session={session}
         />
@@ -331,6 +365,33 @@ export function Till({
         </div>
       </nav>
     </>
+  );
+}
+
+/** The products did not load: the whole screen when there are none to sell from. */
+function CatalogueProblem({
+  kept,
+  nothing,
+  onRetry,
+  problem,
+}: {
+  readonly kept: boolean;
+  readonly nothing: boolean;
+  readonly onRetry: () => unknown;
+  readonly problem: Problem;
+}) {
+  if (nothing && problem.kind === "no-signal") {
+    return <NoConnection app="Shop Keeper" kept={kept} onRetry={onRetry} />;
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p className={ALERT} role="alert">
+        {problemMessage(problem)}
+      </p>
+      <button className={BUTTON} onClick={() => void onRetry()} type="button">
+        Try again
+      </button>
+    </div>
   );
 }
 

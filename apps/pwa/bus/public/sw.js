@@ -1,11 +1,14 @@
-// Keeps Bus openable without signal: the page and its own files, nothing else.
-// API calls go to another origin and never pass through here, so no run, time
-// or name is ever in this cache.
+// Keeps the app openable without internet: the page and its own files, nothing
+// else. API calls go to another origin and never pass through here, so nothing the
+// server said is ever in this cache: no name, price, stop or time.
+//
+// The same file in every app that uses it. Change packages/pwa-kit/scripts/shell-worker.js
+// and copy it to each app's public/sw.js; its shell-worker.test.ts compares them.
 //
 // The page is asked from the network first, so a new version shows at the next
 // opening; the phone's copy serves when there is no answer within a few seconds.
 
-const CACHE = "bus-shell";
+const CACHE = "pwa-shell";
 const PAGE = "/";
 const PAGE_WAIT_MS = 4000;
 const OWN_FILES = /(?:src|href)="(\/(?:_next\/static|icons|fonts)\/[^"]+)"/gu;
@@ -24,7 +27,6 @@ async function keepPage(response) {
   const cache = await caches.open(CACHE);
   const html = await response.clone().text();
   const files = [
-    FONT,
     ...new Set([...html.matchAll(OWN_FILES)].map((match) => match[1])),
   ];
   const missing = [];
@@ -35,8 +37,13 @@ async function keepPage(response) {
   }
   await cache.addAll(missing);
   await cache.put(PAGE, response);
+  // Only the style sheet names the font, and an app may have none: the page is
+  // readable without it.
+  if (!(await cache.match(FONT))) {
+    await cache.add(FONT).catch(() => undefined);
+  }
   // Files of older versions are dropped once the new page is complete.
-  const wanted = new Set([PAGE, ...files]);
+  const wanted = new Set([PAGE, FONT, ...files]);
   for (const request of await cache.keys()) {
     const { pathname } = new URL(request.url);
     if (!wanted.has(pathname)) {
@@ -64,7 +71,18 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((name) => name !== CACHE)
+            .map((name) => caches.delete(name))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
 });
 
 async function openPage(event) {

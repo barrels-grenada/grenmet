@@ -4,8 +4,13 @@ import type {
   SalesbusVisitCreate,
   SalesbusVisitPublic as Visit,
 } from "@barrelsgd/api-client";
+import { DraftNotice } from "@barrelsgd/pwa-kit/components/draft-notice";
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import type { DraftSlot } from "@barrelsgd/pwa-kit/lib/draft";
+import { useKeepDraft } from "@barrelsgd/pwa-kit/lib/draft";
 import { useRef, useState } from "react";
 import { FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/notice";
+import type { StopDraft } from "@/lib/drafts";
 import { formatMoney, moneyText, parseMoney } from "@/lib/money";
 import type { Outcome } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -14,6 +19,8 @@ import type { Built, LineEntry } from "@/lib/visit";
 import { buildSkipped, buildVisited } from "@/lib/visit";
 
 interface StopScreenProps {
+  /** What was typed for this stop and not saved yet. */
+  readonly draft: DraftSlot<StopDraft>;
   readonly label: string;
   readonly onCancel: () => void;
   readonly onSaved: (visit: Visit) => void;
@@ -22,26 +29,75 @@ interface StopScreenProps {
   readonly stopId: string;
 }
 
+/**
+ * One stop. What the driver types is kept on the phone until it is saved, so going
+ * back or a restart loses nothing. "Start again" empties it.
+ */
+export function StopScreen(props: StopScreenProps) {
+  const [round, setRound] = useState(0);
+  return (
+    <StopForm
+      {...props}
+      key={round}
+      onRestart={() => {
+        props.draft.clear();
+        setRound(round + 1);
+      }}
+    />
+  );
+}
+
+/** The lines as kept, on today's products. A price left alone is today's price. */
+function linesOf(
+  products: readonly ProductChoice[],
+  kept: StopDraft | null
+): LineEntry[] {
+  return products.map((product) => {
+    const line = kept?.lines.find((one) => one.productId === product.id);
+    return {
+      productId: product.id,
+      quantity: line?.quantity ?? 0,
+      priceText: line?.priceText ?? moneyText(product.currentPriceMinor),
+    };
+  });
+}
+
+/** The lines the driver changed. */
+function changedLines(
+  products: readonly ProductChoice[],
+  lines: readonly LineEntry[]
+): StopDraft["lines"] {
+  return lines.flatMap(({ priceText, productId, quantity }) => {
+    const product = products.find((one) => one.id === productId);
+    const own =
+      product && priceText !== moneyText(product.currentPriceMinor)
+        ? priceText
+        : null;
+    return quantity === 0 && own === null
+      ? []
+      : [{ priceText: own, productId, quantity }];
+  });
+}
+
 /** What the driver can enter on a stop. A double tap on Save sends one request. */
-export function StopScreen({
+function StopForm({
+  draft,
   label,
   onCancel,
+  onRestart,
   onSaved,
   products,
   save,
   stopId,
-}: StopScreenProps) {
+}: StopScreenProps & { readonly onRestart: () => void }) {
+  const [kept] = useState(() => draft.read());
   const [lines, setLines] = useState<LineEntry[]>(() =>
-    products.map((product) => ({
-      productId: product.id,
-      quantity: 0,
-      priceText: moneyText(product.currentPriceMinor),
-    }))
+    linesOf(products, kept)
   );
-  const [cashText, setCashText] = useState("");
-  const [note, setNote] = useState("");
-  const [skipping, setSkipping] = useState(false);
-  const [reason, setReason] = useState("");
+  const [cashText, setCashText] = useState(kept?.cashText ?? "");
+  const [note, setNote] = useState(kept?.note ?? "");
+  const [skipping, setSkipping] = useState(kept?.skipping ?? false);
+  const [reason, setReason] = useState(kept?.reason ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -49,10 +105,30 @@ export function StopScreen({
   // second send of the same body returns the stored visit. A changed entry gets a
   // new id: if the first send actually landed, the stop is already recorded and
   // the server says so (409) instead of recording it twice.
-  const arrivedAt = useRef(new Date().toISOString());
-  const visitId = useRef(crypto.randomUUID());
-  const lastSent = useRef<string | null>(null);
+  const arrivedAt = useRef(kept?.arrivedAt ?? new Date().toISOString());
+  const visitId = useRef(kept?.visitId ?? crypto.randomUUID());
+  const lastSent = useRef<string | null>(kept?.lastSent ?? null);
   const inFlight = useRef(false);
+
+  const changed = changedLines(products, lines);
+  const empty =
+    changed.length === 0 &&
+    `${cashText}${note}${reason}` === "" &&
+    lastSent.current === null;
+  const typed = (): StopDraft => ({
+    arrivedAt: arrivedAt.current,
+    cashText,
+    lastSent: lastSent.current,
+    lines: changed,
+    note,
+    reason,
+    skipping,
+    visitId: visitId.current,
+  });
+  useKeepDraft(draft, empty ? null : typed());
+
+  useBackStep(true, onCancel);
+  useBackStep(skipping, () => setSkipping(false));
 
   const total = lines.reduce((sum, line) => {
     const price = parseMoney(line.priceText);
@@ -95,6 +171,8 @@ export function StopScreen({
       return;
     }
     lastSent.current = key;
+    // Before the request leaves: a retry after a restart must send the same visit.
+    draft.write(typed());
     inFlight.current = true;
     setSaving(true);
     setMessage(null);
@@ -102,6 +180,7 @@ export function StopScreen({
     inFlight.current = false;
     setSaving(false);
     if (outcome.ok) {
+      draft.clear();
       onSaved(outcome.value);
       return;
     }
@@ -124,6 +203,7 @@ export function StopScreen({
           {label}
         </h2>
       </div>
+      {kept ? <DraftNotice onClear={onRestart} /> : null}
 
       {skipping ? (
         <div className="flex flex-col gap-3">

@@ -43,15 +43,18 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   the app.
 - **Routes** (`office-screen.tsx`): create a route (Idempotency-Key per attempt);
   two columns at laptop width.
-- Offline: a banner and every failed call keeps the entries on screen with a
+- Typed work (`src/lib/drafts.ts`): a stop and a new route are kept for this person
+  until saved, with the visit id they were sent under. Sign-out says so and deletes them.
+- Offline: the kit's `NoConnection` page or banner, and every failed call keeps the entries on screen with a
   retry. Selling offline is not built.
 
 ## Rules
 
 - **Storage (ADR-0086):** the session token and the chosen business id in
   `localStorage` (keys in `src/lib/session.ts`; the access token stays in memory); the
-  sign-in attempt (verifier, state) in `sessionStorage` for the round trip only. Nothing
-  in IndexedDB, a service-worker cache or a URL (`src/components/van-app.test.tsx`
+  sign-in attempt (verifier, state) in `sessionStorage` for the round trip only. Unfinished
+  stops and routes are drafts in `localStorage`, per person, 12 hours. Nothing in IndexedDB
+  or a URL; the service-worker cache holds the app's own files only (`src/components/van-app.test.tsx`
   proves it). `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`).
 - Everything stays static: no server actions, no route handlers, no API logic
   in the app. Backend logic goes in FastAPI (`src/salesbus/`, shared catalogue reads in `src/commerce/`).
@@ -67,7 +70,7 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   the staging API. On Pages it refuses a build with no API, or with the wrong one
   for its branch. Never write a staging origin into `public/_headers`.
 - Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
-  and there is no service worker. The app has one address: any other is the
+  and `public/sw.js` (the kit's shared worker) keeps the page and its files, never an answer. The app has one address: any other is the
   export's `404.html` (`src/app/not-found.tsx`), which goes to `/`. Do not add
   `public/_redirects`. `src/pages-files.test.ts` checks all of this.
 - Stop screens use 56 px controls; nothing is smaller than 44 px; inputs 16 px+.

@@ -70,7 +70,7 @@ export const STOP_WORDS: Record<ReleaseStop, string> = {
   own_repair:
     "You repaired this vehicle, or have the work order of its repair, so somebody else has to release it.",
   unfinished_order:
-    "It can be released once the work order of its repair is closed or cancelled in Work orders. That is still open.",
+    "It can be released once the work order of its repair is finished, closed or cancelled. That news can take a minute to arrive here.",
 };
 
 export const EVENT_WORDS: Record<VehicleEventPublic["action"], string> = {

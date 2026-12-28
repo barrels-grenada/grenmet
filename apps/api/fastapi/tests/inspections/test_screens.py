@@ -1,21 +1,23 @@
 """What the inspection screens read: rights, names, places and what waits for a check."""
 
+import asyncio
 import uuid
 from datetime import time, timedelta
 from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.account_deletion import AccountDeletion
 from src.auth.models import User
 from src.auth.shown_names import name_of
-from src.inspections import execution, service
+from src.database import async_session_factory
+from src.inspections import execution, schemas, service
 from src.inspections.account_deletion import on_account_deleted
-from src.inspections.models import Finding
+from src.inspections.models import Finding, Plan, PlanPeriod
 from src.organisations.models import Membership, MembershipStatus
 from src.storage import service as storage
 from src.utils.datetime import utc_now
@@ -31,6 +33,7 @@ from tests.inspections.test_inspections import (
 )
 from tests.organisations.support import headers_for
 from tests.storage.test_uploads import FakeStore
+from tests.utils.lock_waits import wait_until_blocked
 
 pytestmark = pytest.mark.asyncio
 
@@ -182,6 +185,27 @@ async def test_findings_that_wait_for_a_check(org: Org) -> None:
     (row,) = await waiting()
     assert (row["id"], row["awaiting_check"]) == (finding, True)
     assert row["work_order_repaired_by_name"] == name_of(org.inspector)
+
+
+async def test_finding_actions_include_the_two_recovery_paths(org: Org) -> None:
+    finding, path = await _asked(org)
+    unheard = await org.call("GET", path)
+    assert (unheard["can_solve"], unheard["can_mark_not_solved"]) == (False, True)
+    await _hear(org, finding, "open", 1)
+    working = await org.call("GET", path)
+    assert (working["can_solve"], working["can_mark_not_solved"]) == (False, False)
+    await switch_work_orders(org, enabled=False)
+    (working,) = (await org.call("GET", "/findings"))["data"]
+    assert (working["can_solve"], working["can_mark_not_solved"]) == (True, False)
+    (read_only,) = (await org.call("GET", "/findings", by=org.viewer))["data"]
+    assert not read_only["can_solve"]
+    row = await org.db.get_one(Finding, finding, populate_existing=True)
+    row.work_order_assigned_to = org.owner.id
+    await org.db.commit()
+    assert not (await org.call("GET", path))["can_solve"]
+    await _hear(org, finding, "done", 2, repaired_by=org.owner.id)
+    done = await org.call("GET", path)
+    assert (done["can_solve"], done["can_mark_not_solved"]) == (False, True)
 
 
 async def test_solving_does_not_wait_while_work_orders_is_off(org: Org) -> None:
@@ -354,6 +378,149 @@ async def test_a_draft_is_not_saved_over_somebody_elses(org: Org) -> None:
     # Without the field a save replaces what is there, as before.
     await org.call("PUT", f"{path}/draft", DRAFT)
     await org.call("PUT", f"{path}/draft", DRAFT)
+
+
+async def test_overlapping_plan_edits_check_what_was_seen_under_lock(org: Org) -> None:
+    made = await org.call(
+        "POST",
+        "/plans",
+        {
+            "name": "Dawn",
+            "template_id": await org.template(),
+            "frequency": "daily",
+            "times": ["06:00"],
+        },
+    )
+    path = f"/plans/{made['id']}"
+    seen = {"state_key": made.get("state_key", "old")}
+    async with async_session_factory() as other:
+        await service.update_plan(
+            other, org.id, made["id"], schemas.PlanUpdate(times=["07:00"], **seen)
+        )
+        second = asyncio.create_task(
+            org.call(
+                "PATCH",
+                path,
+                seen
+                | {
+                    "times": ["06:00"],
+                    "assignee_user_id": str(org.inspector.id),
+                },
+                status=409,
+            )
+        )
+        try:
+            await wait_until_blocked()
+        finally:
+            await other.commit()
+            await asyncio.wait_for(second, 20)
+    (plan,) = (await org.call("GET", "/plans"))["data"]
+    assert (plan["times"], plan["assignee_user_id"]) == (["07:00"], None)
+
+
+@pytest.mark.parametrize(
+    "path", ["/plans", "/templates", "/templates/starters/daily-airfield"]
+)
+async def test_overlapping_creation_with_one_key_makes_one_record(
+    org: Org, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body: dict[str, Any] | None = None
+    if path == "/plans":
+        body = {
+            "name": "Dawn",
+            "template_id": await org.template(),
+            "frequency": "daily",
+            "times": ["06:00"],
+        }
+        operation, listing = "create_plan", path
+    else:
+        if path == "/templates":
+            body = {"name": "Another round", **DRAFT}
+        operation, listing = "create_template", "/templates"
+
+    create = getattr(service, operation)
+    created, proceed = asyncio.Event(), asyncio.Event()
+
+    async def hold_first(*args: Any, **kwargs: Any) -> Any:
+        result = await create(*args, **kwargs)
+        if not created.is_set():
+            created.set()
+            await proceed.wait()
+        return result
+
+    monkeypatch.setattr(service, operation, hold_first)
+    headers = headers_for(org.owner, org.id) | {"Idempotency-Key": str(uuid.uuid4())}
+
+    async def send() -> httpx.Response:
+        return await org.client.post(
+            f"/api/v1/inspections/org{path}", headers=headers, json=body
+        )
+
+    first = asyncio.create_task(send())
+    second = None
+    try:
+        await asyncio.wait_for(created.wait(), 20)
+        second = asyncio.create_task(send())
+        await wait_until_blocked()
+    finally:
+        proceed.set()
+        one = await asyncio.wait_for(first, 20)
+        two = await asyncio.wait_for(second, 20) if second is not None else None
+    assert two is not None
+    assert one.status_code == two.status_code == 201
+    assert one.json()["id"] == two.json()["id"]
+    if body is not None:
+        different = await org.client.post(
+            f"/api/v1/inspections/org{path}",
+            headers=headers,
+            json=body | {"name": "Different name"},
+        )
+        assert different.status_code == 409
+    assert (await org.call("GET", listing))["count"] == 1
+    if path == "/plans":
+        count = await org.db.scalar(
+            select(func.count())
+            .select_from(PlanPeriod)
+            .where(PlanPeriod.organisation_id == org.id)
+        )
+        assert count == 1
+
+
+async def test_overlapping_creations_cannot_exceed_the_plan_limit(org: Org) -> None:
+    body = {
+        "template_id": await org.template(),
+        "frequency": "daily",
+        "times": ["06:00"],
+    }
+    await org.db.execute(
+        insert(Plan),
+        [
+            body
+            | {
+                "organisation_id": org.id,
+                "name": f"Plan {i}",
+                "weekdays": [],
+                "grace_minutes": 60,
+                "close_minutes": 240,
+            }
+            for i in range(199)
+        ],
+    )
+    await org.db.commit()
+    async with async_session_factory() as other:
+        await service.create_plan(
+            other, org.id, schemas.PlanCreate.model_validate(body | {"name": "First"})
+        )
+        second = asyncio.create_task(
+            org.call("POST", "/plans", body | {"name": "Second"}, status=409)
+        )
+        try:
+            await wait_until_blocked()
+        finally:
+            await other.commit()
+            refused = await asyncio.wait_for(second, 20)
+    assert "At most 200 plans" in refused["detail"]
+    assert (await org.call("GET", "/plans"))["count"] == 200
 
 
 async def test_who_may_be_named_on_a_plan(org: Org) -> None:

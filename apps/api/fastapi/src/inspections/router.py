@@ -1,11 +1,13 @@
 """Inspection routes (#1881, ADR-0025 zone ``org``). Routers commit; services flush."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
+from src import idempotency
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, NOT_FOUND
 from src.organisations import grants
@@ -145,6 +147,14 @@ async def _may_read_orders(session: SessionDep, context: OrgContext) -> bool:
     )
 
 
+async def _may_check_findings(session: SessionDep, context: OrgContext) -> bool:
+    return await grants.has_org_permission(
+        session,
+        membership=context.membership,
+        permission_key="inspections.findings.verify",
+    )
+
+
 async def _readable(
     session: SessionDep, context: OrgContext, finding_id: str
 ) -> Finding:
@@ -172,6 +182,7 @@ async def _detail(
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
         sees_orders=sees_orders,
+        may_check=await _may_check_findings(session, context),
     )
     await fill_names(
         session,
@@ -199,6 +210,7 @@ async def _finding(
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
         sees_orders=sees_orders,
+        may_check=await _may_check_findings(session, context),
     )
     await fill_names(session, (found,))
     return found
@@ -249,22 +261,75 @@ async def list_templates(
     return TemplateList(data=data, count=count)
 
 
+async def _create_once(
+    session: SessionDep,
+    context: OrgContext,
+    key: str | None,
+    kind: str,
+    request: object,
+    create: Callable[[], Awaitable[str]],
+) -> str:
+    if key is None:
+        return await create()
+
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_201_CREATED, {"id": await create()}
+
+    saved = await idempotency.run_idempotent(
+        session,
+        scope=f"inspections:{kind}:{context.user.id}",
+        organisation_id=context.organisation_id,
+        key=key,
+        request_body=request,
+        handler=handler,
+    )
+    return str(saved.body["id"])
+
+
+async def _new_template(
+    session: SessionDep,
+    context: OrgContext,
+    body: TemplateCreate,
+    key: str | None,
+    *,
+    airfield_starter: bool = False,
+) -> TemplateDetail:
+    async def create() -> str:
+        return await service.create_template(
+            session, context.organisation_id, context.user.id, body
+        )
+
+    template_id = await _create_once(
+        session,
+        context,
+        key,
+        "template",
+        {
+            "airfield_starter": airfield_starter,
+            "body": None if airfield_starter else body.model_dump(mode="json"),
+        },
+        create,
+    )
+    await session.commit()
+    return await service.template_detail(session, context.organisation_id, template_id)
+
+
 @router.post(
     "/templates",
     response_model=TemplateDetail,
     status_code=status.HTTP_201_CREATED,
     summary="Create a checklist template",
     description="The new template is a draft until it is published.",
-    responses=READ_ERRORS,
+    responses=WRITE_ERRORS,
 )
 async def create_template(
-    *, session: SessionDep, context: TemplateWriter, body: TemplateCreate
+    *,
+    session: SessionDep,
+    context: TemplateWriter,
+    body: TemplateCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> TemplateDetail:
-    template_id = await service.create_template(
-        session, context.organisation_id, context.user.id, body
-    )
-    await session.commit()
-    return await service.template_detail(session, context.organisation_id, template_id)
+    return await _new_template(session, context, body, key)
 
 
 @router.post(
@@ -273,19 +338,21 @@ async def create_template(
     status_code=status.HTTP_201_CREATED,
     summary="Add the draft daily airfield inspection",
     description="A starting draft the authority must check and approve before use.",
-    responses=READ_ERRORS,
+    responses=WRITE_ERRORS,
 )
 async def create_airfield_starter(
-    *, session: SessionDep, context: TemplateWriter
+    *,
+    session: SessionDep,
+    context: TemplateWriter,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> TemplateDetail:
-    template_id = await service.create_template(
+    return await _new_template(
         session,
-        context.organisation_id,
-        context.user.id,
+        context,
         starter.daily_airfield_inspection(),
+        key,
+        airfield_starter=True,
     )
-    await session.commit()
-    return await service.template_detail(session, context.organisation_id, template_id)
 
 
 @router.get(
@@ -389,9 +456,19 @@ async def list_plan_assignees(
     responses=WRITE_ERRORS,
 )
 async def create_plan(
-    *, session: SessionDep, context: PlanWriter, body: PlanCreate
+    *,
+    session: SessionDep,
+    context: PlanWriter,
+    body: PlanCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> PlanPublic:
-    plan = await service.create_plan(session, context.organisation_id, body)
+    async def create() -> str:
+        return (await service.create_plan(session, context.organisation_id, body)).id
+
+    plan_id = await _create_once(
+        session, context, key, "plan", body.model_dump(mode="json"), create
+    )
+    plan = await service.get_plan(session, context.organisation_id, plan_id)
     await session.commit()
     return service.plan_public(plan)
 
@@ -674,6 +751,7 @@ async def list_findings(
         viewer_id=context.user.id,
         sees_persons=await _persons_visible(session, context),
         sees_orders=await _may_read_orders(session, context),
+        may_check=await _may_check_findings(session, context),
         skip=page.skip,
         limit=page.size,
     )

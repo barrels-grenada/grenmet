@@ -20,12 +20,16 @@ Barrels Grenada owns this organisation module (ADR-0067, #1880). Read the
   key and a reason.
 - Take service.lock_source before an order row lock. One unfinished order per source;
   WorkOrderRequest remembers every request id, refused ones too.
+- Opening, reopening and sending back take the source lock before writing. Fleet's
+  settlement check holds the same lock through release. Work orders never locks a
+  Fleet row.
 - messages.WorkOrderChanged is the agreed payload. Change it only together with
   every module that reads it.
 - Keep text and checklist contents out of audit history. Preserve asset codes and
   order history on retirement. Store private upload ids only.
 - Anchor preventive work to the first Grenada date. Advance the schedule in the
-  same transaction as its single catch-up order. Other products communicate
-  through workorders.open and the event workorders.order_changed only.
+  same transaction as its single catch-up order. Requests and updates use outbox
+  messages and integration events. Fleet confirms settlement through the registered
+  organisation hook.
 - Check tests/workorders, the workorders cases in tests/test_cross_tenant_access.py,
   the permission snapshot, state machine inventory and main migration drift.

@@ -861,6 +861,7 @@ async def detail(
     viewer_id: uuid.UUID,
     sees_persons: bool,
     sees_orders: bool,
+    may_check: bool = False,
 ) -> InspectionDetail:
     inspection = await get_inspection(session, organisation_id, inspection_id)
     _, name, version = (
@@ -906,6 +907,7 @@ async def detail(
             viewer_id=viewer_id,
             sees_persons=sees_persons,
             sees_orders=sees_orders,
+            may_check=may_check,
         ),
         corrections=[correction_public(c, words=shown) for c in corrections],
         open_findings=await _open_findings(

@@ -661,6 +661,9 @@ async def send_back(
     body: schemas.WorkOrderReason,
 ) -> WorkOrder:
     """Done work that is not right goes back in progress; the reason joins its lines."""
+    order = await by_id(session, WorkOrder, org, order_id)
+    if order.source_kind is not None and order.source_id is not None:
+        await lock_source(session, org, order.source_kind, order.source_id)
     line = WorkOrderLine(
         organisation_id=org,
         order_id=order_id,

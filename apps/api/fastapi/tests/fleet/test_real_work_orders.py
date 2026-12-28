@@ -3,6 +3,7 @@
 Nothing here is made by hand: the request, the answers and their delivery are those of
 the two modules and the outbox."""
 
+import asyncio
 import json
 from datetime import timedelta
 from typing import Any
@@ -13,12 +14,19 @@ from sqlalchemy import select
 
 from src import integration_events, outbox
 from src.auth.models import User
+from src.database import async_session_factory
 from src.organisations import service
 from src.organisations.models import Membership
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
-from src.workorders import outbox_handlers  # noqa: F401  (registers the topic)
+from src.workorders import (
+    outbox_handlers,  # noqa: F401  (registers the topic)
+    schemas,
+)
+from src.workorders import service as orders
+from src.workorders.models import WorkOrderStatus
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 from .support import World, phone
 
@@ -68,7 +76,7 @@ class Workshop:
         order = await self.order()
         headers = headers_for(by, self.w.org) | {"Idempotency-Key": _request_key()}
         url = f"{ORDERS}/{order['id']}"
-        method = "PATCH" if name == "assign" else "POST"
+        method = "PATCH" if name in {"assign", "details"} else "POST"
         done = await self.w.client.request(
             method,
             url if name == "assign" else f"{url}/{name}",
@@ -148,6 +156,72 @@ async def test_no_release_while_the_news_of_the_repair_waits(
         path + "/release", await w.release(path), by=w.driver, code=409
     )
     assert "You repaired this vehicle" in refused["detail"]
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+
+
+@pytest.mark.parametrize("reopen", [False, True])
+async def test_release_waits_when_work_goes_back_before_its_news(
+    w: World, shop: Workshop, reopen: bool
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/defects", phone(safety=True, note="Brakes"), code=201)
+    await shop.deliver()
+    row = await fault(w)
+    order = await shop.repair(w.driver)
+    if reopen:
+        order = await shop.step("close", w.manager)
+    await shop.deliver()
+    await w.call(f"/defects/{row['id']}/repair", {"note": "New pads"})
+    body = await w.release(path)
+    async with async_session_factory() as other:
+        if reopen:
+            await orders.change_status(
+                other,
+                w.org,
+                order["id"],
+                order["version"],
+                WorkOrderStatus.OPEN,
+                actor_id=w.manager.id,
+            )
+        else:
+            await orders.send_back(
+                other,
+                w.org,
+                order["id"],
+                w.manager.id,
+                schemas.WorkOrderReason(version=order["version"], reason="Still soft"),
+            )
+        release = asyncio.create_task(
+            w.call(path + "/release", body, by=w.manager, code=409)
+        )
+        try:
+            await wait_until_blocked()
+        finally:
+            await other.commit()
+            refused = await asyncio.wait_for(release, 20)
+    assert "not finished yet" in refused["detail"]
+    assert (await w.call(path))["status"] == "blocked"
+    # A new completion cannot release the vehicle until Fleet knows who did it.
+    if reopen:
+        await shop.repair(w.owner)
+    else:
+        await shop.step("complete", w.owner)
+    await w.call(path + "/release", await w.release(path), by=w.manager, code=409)
+    await shop.deliver()
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+
+
+async def test_editing_the_order_details_after_completion_does_not_hold_release(
+    w: World, shop: Workshop
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/defects", phone(safety=True, note="Brakes"), code=201)
+    await shop.deliver()
+    row = await fault(w)
+    await shop.repair(w.driver)
+    await shop.deliver()
+    await shop.step("details", w.manager, title="Brake pads")
+    await w.call(f"/defects/{row['id']}/repair", {"note": "New pads"})
     await w.call(path + "/release", await w.release(path), by=w.manager)
 
 

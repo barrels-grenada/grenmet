@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import { FIELDS } from "@/components/controls";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { loadPlans, PLAN_CONFLICT, plannedAs } from "@/lib/inspections/setup";
+import { loadPlans, PLAN_CONFLICT } from "@/lib/inspections/setup";
 import { DAYS, TIMES_MOST } from "@/lib/inspections/setup-inputs";
 import { planWords } from "@/lib/inspections/setup-words";
 
@@ -235,6 +235,7 @@ function Pause({ api, plan }: { api: string; plan: PlanPublic }) {
       action={`${api}/${encodeURIComponent(plan.id)}/${plan.active ? "pause" : "resume"}`}
       once={randomUUID()}
     >
+      <input name="seen" type="hidden" value={plan.state_key} />
       <button className={LINK} type="submit">
         {plan.active ? "Pause" : "Go on again"}{" "}
         <span className="sr-only">{plan.name}</span>
@@ -302,7 +303,7 @@ function Plan({
               className={FORM}
               once={randomUUID()}
             >
-              <input name="seen" type="hidden" value={plannedAs(plan)} />
+              <input name="seen" type="hidden" value={plan.state_key} />
               <p className="text-muted-foreground">
                 Rounds that were due before now stay as they are.
               </p>

@@ -246,10 +246,7 @@ function Check({
   );
 }
 
-/**
- * What a person who checks may say: nothing while the work is under way, and not
- * "solved" about their own repair. FastAPI refuses both too.
- */
+/** What FastAPI says this person can record. */
 function Checks({
   me,
   ...part
@@ -260,16 +257,23 @@ function Checks({
   page: number;
   place: PlaceAsked;
 }) {
-  const { awaiting_check, status, work_order_repaired_by } = part.finding;
-  if (status !== "open" && !awaiting_check) return null;
+  const {
+    awaiting_check,
+    can_mark_not_solved,
+    can_solve,
+    status,
+    work_order_repaired_by,
+  } = part.finding;
+  const ownRepair =
+    work_order_repaired_by === me && (status === "open" || awaiting_check);
+  if (!(can_solve || can_mark_not_solved || ownRepair)) return null;
   return (
     <div className="flex w-full flex-wrap items-center gap-2">
-      {work_order_repaired_by === me ? (
+      {ownRepair ? (
         <p>You did the repair, so somebody else says that it is solved.</p>
-      ) : (
-        <Check {...part} step="solve" />
-      )}
-      {awaiting_check ? <Check {...part} step="not-solved" /> : null}
+      ) : null}
+      {can_solve ? <Check {...part} step="solve" /> : null}
+      {can_mark_not_solved ? <Check {...part} step="not-solved" /> : null}
     </div>
   );
 }

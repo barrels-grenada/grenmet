@@ -178,7 +178,10 @@ describe("the open findings", () => {
     await open({ data: [finding()], may });
     expect(screen.queryByText(SOLVED)).toBeNull();
     cleanup();
-    await open({ data: [finding(free)], may }, { page: "2", place: "none" });
+    await open(
+      { data: [finding({ ...free, can_solve: true })], may },
+      { page: "2", place: "none" }
+    );
     expect(screen.queryByText(STILL_THERE)).toBeNull();
     const part = screen.getByText(SOLVED).closest("details") as HTMLElement;
     expect(part).not.toHaveAttribute("open");
@@ -195,10 +198,28 @@ describe("the open findings", () => {
     });
   });
 
-  it("can be called still there after the work, and not solved by who repaired", async () => {
-    const done = { awaiting_check: true, work_order_status: "closed" };
+  it("shows the recovery actions the API allows while waiting for work orders", async () => {
     const may = { check: true, order: false };
-    await open({ data: [finding(done)], may });
+    await open({
+      data: [finding({ can_mark_not_solved: true, work_order_id: null })],
+      may,
+    });
+    expect(screen.getByText(STILL_THERE)).toBeVisible();
+    expect(screen.queryByText(SOLVED)).toBeNull();
+    cleanup();
+    await open({ data: [finding({ can_solve: true })], may });
+    expect(screen.getByText(SOLVED)).toBeVisible();
+    expect(screen.queryByText(STILL_THERE)).toBeNull();
+  });
+
+  it("can be called still there after the work, and not solved by who repaired", async () => {
+    const done = {
+      awaiting_check: true,
+      can_mark_not_solved: true,
+      work_order_status: "closed",
+    };
+    const may = { check: true, order: false };
+    await open({ data: [finding({ ...done, can_solve: true })], may });
     expect(screen.getByText(SOLVED)).toBeVisible();
     expect(screen.getByText(STILL_THERE)).toBeVisible();
     cleanup();

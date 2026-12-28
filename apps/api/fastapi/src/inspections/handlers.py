@@ -1,9 +1,9 @@
 """Consumer of ``workorders.order_changed``: what the finding shows of its order.
 
-A handler never commits (``src/integration_events.py``). An answer to another
-request is ignored, as is another order's news and a version that is not higher
-than the stored one: messages can arrive late or twice. A refusal or a cancelled
-order puts the finding back to open, so it can be asked for again.
+A handler never commits (``src/integration_events.py``). Only newer news of the
+current request changes the order shown. Newer news of the request a finding was
+reopened on can still name the repairer. A refusal or a cancelled order puts the
+finding back to open, so it can be asked for again.
 """
 
 import uuid
@@ -13,7 +13,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.auth import account_deletion
 from src.integration_events import IntegrationEvent
+from src.organisations import grants
 
 from . import findings
 from .messages import (
@@ -41,6 +43,13 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
     organisation_id = event.organisation_id
     if organisation_id is None or payload.organisation_id != organisation_id:
         raise outbox.TerminalFailure(f"{event.name} needs one organisation")
+    assignee = payload.assigned_to
+    if assignee is not None:
+        # Deletion takes this lock before clearing findings. Whichever runs last
+        # either clears the assignment or sees that the account is gone.
+        await grants.hold_accounts(session, assignee)
+        if not await account_deletion.account_exists(session, assignee):
+            payload.assigned_to = None
     finding = await session.scalar(
         select(Finding)
         .where(
@@ -48,34 +57,50 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
             Finding.organisation_id == organisation_id,
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if finding is None:
         raise outbox.TerminalFailure("work order news names no finding here")
     if payload.request_id != finding.work_order_request_id:
-        # Late news of an earlier request says who did that repair, until the present
-        # order is heard of, and that the request came to an end. A finding closed
-        # without knowing who repaired it learns that only from the request it was
-        # closed on: the unheard one when there is no present one.
-        closed_on_it = (
-            finding.work_order_request_id is None
-            and payload.request_id == finding.work_order_unheard_id
-        )
-        if (
-            payload.repaired_by is not None
-            and finding.work_order_version is None
-            and (closed_on_it or not finding.repairer_unknown)
-        ):
-            _repaired(finding, payload.repaired_by)
-        if (
-            payload.request_id == finding.work_order_unheard_id
-            and payload.status in _ENDED
-        ):
-            finding.work_order_unheard_id = None
+        await _late(session, finding, payload)
         return
     if payload.status == REFUSED_STATUS:
         _refused(finding, payload.reason)
     else:
         await _changed(session, finding, payload)
+
+
+async def _late(
+    session: AsyncSession, finding: Finding, payload: WorkOrderChanged
+) -> None:
+    unheard = payload.request_id == finding.work_order_unheard_id
+    previous = payload.request_id == finding.previous_order_request_id
+    closed_on_it = (unheard or previous) and finding.work_order_request_id is None
+    version = payload.version
+    stored = finding.previous_order_version
+    if (
+        (unheard or previous)
+        and payload.repaired_by is not None
+        and version is not None
+        and (not previous or stored is None or version > stored)
+        and finding.work_order_version is None
+        and (closed_on_it or not finding.repairer_unknown)
+    ):
+        finding.previous_order_request_id = payload.request_id
+        finding.previous_order_version = version
+        _repaired(finding, payload.repaired_by)
+    if (
+        unheard
+        and closed_on_it
+        and finding.status == FindingStatus.SOLVED.value
+        and version is not None
+        and payload.status != CANCELLED_STATUS
+    ):
+        await findings.tell_solved(
+            session, finding, again=f"{payload.request_id}:{version}"
+        )
+    if unheard and payload.status in _ENDED:
+        finding.work_order_unheard_id = None
 
 
 def _repaired(finding: Finding, by: uuid.UUID) -> None:
@@ -131,9 +156,7 @@ async def _changed(
     again = f"{finding.work_order_request_id}:{payload.version}"
     if finding.status == FindingStatus.ACCEPTED.value:
         await findings.tell_accepted(session, finding, again=again)
-    elif (
-        finding.status == FindingStatus.SOLVED.value and stored is not None and working
-    ):
+    elif finding.status == FindingStatus.SOLVED.value and (stored is None or working):
         await findings.tell_solved(session, finding, again=again)
     elif finding.work_order_changes and finding.status in findings.UNSOLVED:
         await findings.tell_the_order(session, finding, again=again)

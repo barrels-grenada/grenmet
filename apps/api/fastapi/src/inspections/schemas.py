@@ -227,6 +227,9 @@ class PlanCreate(TextInput):
 class PlanUpdate(TextInput):
     """Only the fields sent change. ``active`` false pauses the plan."""
 
+    state_key: str | None = Field(
+        default=None, max_length=64, description="The state_key of the plan as shown"
+    )
     name: Name | None = None
     location: Place | None = None
     assignee_user_id: uuid.UUID | None = None
@@ -256,6 +259,7 @@ class PlanPublic(BaseModel):
     grace_minutes: int
     close_minutes: int
     active: bool
+    state_key: str = ""
 
 
 class PlanList(BaseModel):
@@ -474,6 +478,9 @@ class FindingPublic(BaseModel):
     work_order_taken: bool
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
+    #: What the signed-in person can record from this state.
+    can_solve: bool = False
+    can_mark_not_solved: bool = False
     #: Solved while the order was not reported done: nobody knows who did the work.
     repairer_unknown: bool
     #: Work orders said later that whoever marked it solved also did the repair.

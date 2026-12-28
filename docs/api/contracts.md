@@ -1563,6 +1563,9 @@ record names what the sender saw: publishing names the draft's `version` and
 `revision`, a start names `template_version`, a finish names `answer_keys`, and
 a finding raised by hand or a correction carries a `client_key`. A 409 of a
 change may carry `code` and data beside `detail`.
+Plan changes can send the plan's `state_key`. Plan and checklist creations
+accept an optional `Idempotency-Key`. A finding reports `can_solve` and
+`can_mark_not_solved` for the signed-in person.
 Publishing needs `severity` and `fault_label` on every point that can fail,
 solving a finding publishes `inspections.finding_solved`, and a change of its severity,
 date or photos after an order was asked for publishes `inspections.finding_changed`,

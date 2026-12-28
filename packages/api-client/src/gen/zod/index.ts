@@ -11792,6 +11792,7 @@ export {
 } from "./inspectionsAddCorrectionSchema.js";
 export {
   inspectionsCreateAirfieldStarterErrorSchema,
+  inspectionsCreateAirfieldStarterHeaderIdempotencyKeySchema,
   inspectionsCreateAirfieldStarterHeadersSchema,
   inspectionsCreateAirfieldStarterHeaderXBarrelsOrganisationSchema,
   inspectionsCreateAirfieldStarterResponseSchema,
@@ -11799,6 +11800,8 @@ export {
   inspectionsCreateAirfieldStarterStatus400Schema,
   inspectionsCreateAirfieldStarterStatus401Schema,
   inspectionsCreateAirfieldStarterStatus403Schema,
+  inspectionsCreateAirfieldStarterStatus404Schema,
+  inspectionsCreateAirfieldStarterStatus409Schema,
   inspectionsCreateAirfieldStarterStatus422Schema,
 } from "./inspectionsCreateAirfieldStarterSchema.js";
 export {
@@ -11817,6 +11820,7 @@ export {
 export {
   inspectionsCreatePlanBodySchema,
   inspectionsCreatePlanErrorSchema,
+  inspectionsCreatePlanHeaderIdempotencyKeySchema,
   inspectionsCreatePlanHeadersSchema,
   inspectionsCreatePlanHeaderXBarrelsOrganisationSchema,
   inspectionsCreatePlanResponseSchema,
@@ -11831,6 +11835,7 @@ export {
 export {
   inspectionsCreateTemplateBodySchema,
   inspectionsCreateTemplateErrorSchema,
+  inspectionsCreateTemplateHeaderIdempotencyKeySchema,
   inspectionsCreateTemplateHeadersSchema,
   inspectionsCreateTemplateHeaderXBarrelsOrganisationSchema,
   inspectionsCreateTemplateResponseSchema,
@@ -11838,6 +11843,8 @@ export {
   inspectionsCreateTemplateStatus400Schema,
   inspectionsCreateTemplateStatus401Schema,
   inspectionsCreateTemplateStatus403Schema,
+  inspectionsCreateTemplateStatus404Schema,
+  inspectionsCreateTemplateStatus409Schema,
   inspectionsCreateTemplateStatus422Schema,
 } from "./inspectionsCreateTemplateSchema.js";
 export {

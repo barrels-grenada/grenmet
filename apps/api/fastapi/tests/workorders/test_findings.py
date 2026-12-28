@@ -1,5 +1,6 @@
 """A finding and its order together: every message goes through the outbox."""
 
+import asyncio
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -10,9 +11,11 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
+from src.auth import service as auth_service
 from src.auth.account_deletion import AccountDeletion
 from src.auth.models import User
 from src.auth.shown_names import name_of
+from src.database import async_session_factory
 from src.notifications.models import Notification
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from src.organisations.service import add_member
@@ -23,6 +26,7 @@ from tests.factories import make_user
 from tests.inspections.support import grant, switch_work_orders
 from tests.inspections.test_inspections import CRITERIA, Org
 from tests.organisations.support import headers_for
+from tests.utils.lock_waits import wait_until_blocked
 
 pytestmark = pytest.mark.asyncio
 
@@ -218,6 +222,24 @@ async def test_a_reopened_order_says_that_its_finding_was_solved(
     await pair.drain()
     steps = _steps(await pair.order())
     assert (steps[-1], steps.count("finding_solved")) == ("assigned", 1)
+
+
+@pytest.mark.parametrize("unheard", [False, True])
+async def test_solution_delivered_before_order_creation_is_replayed(
+    org: Org, pair: Pair, unheard: bool
+) -> None:
+    if unheard:
+        await org.call(
+            "POST", f"/findings/{pair.finding}/not-solved", {"note": "No answer"}
+        )
+    await switch_work_orders(org, enabled=False)
+    await org.call("POST", f"/findings/{pair.finding}/solve", {"note": "Dry"})
+    await pair.drain(SOLVED)
+    await switch_work_orders(org, enabled=True)
+    await pair.drain(OPEN, NEWS, SOLVED)
+    order = await pair.order()
+    assert order["status"] == "open"
+    assert _steps(order).count("finding_solved") == 1
 
 
 async def test_older_news_of_a_finding_changes_nothing(org: Org, pair: Pair) -> None:
@@ -437,6 +459,53 @@ async def test_a_deleted_account_gives_its_order_up(org: Org, pair: Pair) -> Non
     read = await org.call("GET", f"/findings/{pair.finding}")
     assert _holder(read) == (False, None, None, None)
     assert (await pair.order())["assigned_to"] is None
+
+
+async def test_delayed_closing_news_cannot_restore_a_deleted_assignee(
+    org: Org, pair: Pair, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.inspector.id))
+    await pair.drain()
+    await pair.press("/start")
+    await pair.press("/complete")
+    closer = await make_user(org.db)
+    await add_member(
+        org.db, organisation_id=org.id, user_id=closer.id, role=MembershipRole.ADMIN
+    )
+    await org.db.commit()
+    order = await pair.order()
+    await pair._ask(
+        "POST", f"/{order['id']}/close", {"version": order["version"]}, by=closer
+    )
+    at_commit, proceed = asyncio.Event(), asyncio.Event()
+    async with async_session_factory() as other:
+        assignee = await other.get_one(User, org.inspector.id)
+        commit = other.commit
+
+        async def hold_deletion() -> None:
+            at_commit.set()
+            await proceed.wait()
+            await commit()
+
+        monkeypatch.setattr(other, "commit", hold_deletion)
+        deletion = asyncio.create_task(
+            auth_service.delete_user(session=other, user=assignee)
+        )
+        delivery = None
+        try:
+            await asyncio.wait_for(at_commit.wait(), 20)
+            delivery = asyncio.create_task(pair.drain(NEWS))
+            await wait_until_blocked()
+        finally:
+            proceed.set()
+            await asyncio.wait_for(deletion, 20)
+            if delivery is not None:
+                await asyncio.wait_for(delivery, 20)
+    read = await org.call("GET", f"/findings/{pair.finding}")
+    assert read["work_order_status"] == "closed"
+    assert _holder(read) == (False, None, None, None)
+    assert (await pair.order())["assigned_to"] == str(org.inspector.id)
 
 
 async def test_a_new_photo_or_level_from_the_round_reaches_the_order(org: Org) -> None:

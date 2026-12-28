@@ -97,6 +97,18 @@ times already missed stay missed.
   `/results/by-criterion?template_id&date_from&date_to` (`month`,
   `criterion_key`, `answered`, `failed`).
 
+## Creating and changing inspection setup
+
+Send an optional `Idempotency-Key` on `POST /plans`, `POST /templates` and
+`POST /templates/starters/daily-airfield`. For 24 hours a repeat by the same
+person in the same organisation returns the same record. Reusing a key for
+different content returns 409. Plan creation checks the 200-plan limit in the
+same transaction as adding the plan and its first schedule period.
+
+A plan returns `state_key`. Send it with `PATCH /plans/{id}` to change, pause
+or resume the plan. The API checks the key under the plan lock and returns 409
+if the plan changed. A request without a key applies the fields it sends.
+
 ## Work orders
 
 `POST /findings/{id}/work-order` moves the finding to `work_ordered` and enqueues
@@ -117,10 +129,13 @@ A finding shows who has its order in `work_order_assigned_to`,
 `work_order_assigned_to_name` or `work_order_team`. These are null for a caller without
 `workorders.orders.read`; `work_order_taken` says to everybody whether a member or a team
 has it. The answer to a change (`POST`, `PATCH`) leaves them null too: read the finding
-again. A cancelled order, a new request and `not-solved` clear them.
+again. A cancelled order, a new request and `not-solved` clear them. A delayed
+reply cannot put a deleted account back as the assignee.
 
-- Another `request_id` than the latest, another `order_id` than the one heard
-  of, or a `version` not higher than the stored one, is ignored.
+- Another `order_id` than the one heard of, or a `version` not higher than the
+  stored one, is ignored. Reopening a finding remembers the previous request and
+  version. Newer news of that request can identify the repairer while the current
+  order is still unheard.
 - `cancelled` puts the finding back to `open` with the reason and clears the
   order's id and number; ask again.
 - With the product `workorders` off, nothing is sent: the answer is the open
@@ -188,6 +203,9 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - A finding carries `state_key`, another one after every change that matters to a check.
   `solve` and `not-solved` take it back (optional) and answer 409 `finding_changed` when
   the finding changed since, so that a page read earlier cannot close it. Always send it.
+- `can_solve` and `can_mark_not_solved` tell the signed-in person which check actions
+  the API permits from the current state, including opening a finding again before any
+  order is heard of or solving it while Work orders is off.
 - A finding holds at most 50 photos; `solve_before` is before the year 2200.
 - Once an order was asked for, a new severity, date to solve or photo publishes
   `inspections.finding_changed` with how the finding stands now: `number` (one higher
@@ -199,7 +217,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
 - Accepting a finding an order was asked for publishes `inspections.finding_accepted`,
   without the reason, and once more when the first news of an order arrives after that.
 - Solving publishes `inspections.finding_solved` with the order and the last version of
-  it that was heard of.
+  it that was heard of. The first news of a later order replays the solution for its
+  history. Only the original check can close the version the checker saw.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
   `version_changed`, `draft_changed`, `finding_changed`.

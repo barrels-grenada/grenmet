@@ -405,6 +405,9 @@ class Finding(Base):
     work_order_changes: Mapped[int] = mapped_column(default=0, server_default="0")
     #: A request given up before its order was heard of: somebody may still do it.
     work_order_unheard_id: Mapped[str | None] = mapped_column(String(40))
+    #: The request and last version remembered after reopening a finding.
+    previous_order_request_id: Mapped[str | None] = mapped_column(String(40))
+    previous_order_version: Mapped[int | None]
     work_order_repaired_by: Mapped[uuid.UUID | None]
     #: Who has the order now: one member, one team or nobody.
     work_order_assigned_to: Mapped[uuid.UUID | None]

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
 from src.exceptions import AppValidationError
+from src.idempotency import hash_request
 from src.organisations import grants
 from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
@@ -306,9 +307,12 @@ async def plan_assignees(
 
 
 def plan_public(plan: Plan) -> PlanPublic:
-    return PlanPublic.model_validate(
-        {name: getattr(plan, name) for name in PlanPublic.model_fields}
-    )
+    fields = {
+        name: getattr(plan, name)
+        for name in PlanPublic.model_fields
+        if name != "state_key"
+    }
+    return PlanPublic.model_validate({**fields, "state_key": hash_request(fields)})
 
 
 def _schedule(plan: Plan) -> dict[str, object]:
@@ -351,6 +355,15 @@ async def create_plan(
     template = await get_template(session, organisation_id, body.template_id)
     if await version_of(session, template.id, VersionStatus.PUBLISHED) is None:
         raise InspectionConflictError("This template has not been published")
+    # There may be no plans to lock yet. All creators for this organisation take
+    # the same transaction lock before counting, including callers without a key.
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"inspections:plan-count:{organisation_id}", 0)
+            )
+        )
+    )
     count = await session.scalar(
         select(func.count())
         .select_from(Plan)
@@ -382,20 +395,34 @@ async def create_plan(
     return plan
 
 
+async def get_plan(
+    session: AsyncSession, organisation_id: str, plan_id: str, *, lock: bool = False
+) -> Plan:
+    statement = select(Plan).where(
+        Plan.id == plan_id, Plan.organisation_id == organisation_id
+    )
+    if lock:
+        statement = statement.with_for_update().execution_options(
+            populate_existing=True
+        )
+    plan = await session.scalar(statement)
+    if plan is None:
+        raise InspectionNotFoundError("Plan")
+    return plan
+
+
 async def update_plan(
     session: AsyncSession, organisation_id: str, plan_id: str, body: PlanUpdate
 ) -> Plan:
-    plan = await session.scalar(
-        select(Plan)
-        .where(Plan.id == plan_id, Plan.organisation_id == organisation_id)
-        .with_for_update()
-    )
-    if plan is None:
-        raise InspectionNotFoundError("Plan")
+    plan = await get_plan(session, organisation_id, plan_id, lock=True)
+    if body.state_key is not None and body.state_key != plan_public(plan).state_key:
+        raise InspectionConflictError("Somebody changed this plan since you opened it")
     before = (_schedule(plan), plan.active)
     assignee = plan.assignee_user_id
     nullable = {"location", "assignee_user_id", "month_day"}
-    for field, value in body.model_dump(exclude_unset=True).items():
+    for field, value in body.model_dump(
+        exclude_unset=True, exclude={"state_key"}
+    ).items():
         if value is None and field not in nullable:
             continue
         setattr(plan, field, value.value if isinstance(value, PlanFrequency) else value)

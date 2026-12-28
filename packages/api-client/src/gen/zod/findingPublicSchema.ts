@@ -128,6 +128,14 @@ export const findingPublicSchema = z.object({
    */
   awaiting_check: z.boolean(),
   /**
+   * Can Solve
+   */
+  can_solve: z.boolean().optional().default(false),
+  /**
+   * Can Mark Not Solved
+   */
+  can_mark_not_solved: z.boolean().optional().default(false),
+  /**
    * Repairer Unknown
    */
   repairer_unknown: z.boolean(),

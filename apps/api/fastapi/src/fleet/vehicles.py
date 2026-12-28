@@ -270,7 +270,11 @@ async def _left_open(
 
 
 async def release_stop(
-    session: AsyncSession, org: OrgContext, vehicle: Vehicle
+    session: AsyncSession,
+    org: OrgContext,
+    vehicle: Vehicle,
+    *,
+    lock_orders: bool = False,
 ) -> s.ReleaseStop | None:
     """What stops this person from releasing it, for the page and for the release."""
     actor = org.user.id
@@ -296,6 +300,10 @@ async def release_stop(
         # the one who repaired, as for a finding of an inspection.
         if actor in {who for who, _ in orders}:
             return "own_repair"
+    if running and not await work_orders.repairs_are_settled(
+        session, vehicle, lock=lock_orders
+    ):
+        return "unfinished_order"
     named = Defect.work_order_repairs.contains([{"by": str(actor)}])
     repaired = or_(Defect.repaired_by == actor, named)
     if since is not None:
@@ -339,7 +347,7 @@ async def move(
                 raise Conflict(
                     "This vehicle was blocked again meanwhile. Open it and read the new reason."
                 )
-            stop = await release_stop(session, org, vehicle)
+            stop = await release_stop(session, org, vehicle, lock_orders=True)
             if stop:
                 raise Conflict(RELEASE_STOPS[stop])
             reason = await _left_open(session, org, vehicle)

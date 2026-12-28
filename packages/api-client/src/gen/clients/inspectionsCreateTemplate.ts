@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { TemplateCreate } from "../models/TemplateCreate.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -20,6 +21,8 @@ type InspectionsCreateTemplateResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "404": ApiError;
+  "409": InspectionConflict;
   "422": ValidationErrorResponse;
 };
 
@@ -36,6 +39,7 @@ export function inspectionsCreateTemplate<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

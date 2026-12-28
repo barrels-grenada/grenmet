@@ -48,7 +48,7 @@ import type {
 } from "@/lib/inspections/setup-inputs";
 import { isDrafted } from "@/lib/inspections/setup-words";
 import { DRAFT_NOTE, STARTER_BODY, STARTERS } from "@/lib/inspections/starters";
-import { SAVED_ALREADY } from "@/lib/once";
+import { onceHeaders, SAVED_ALREADY } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
 /** Checklists and plans, for the people who set up the rounds (#1881). */
@@ -196,8 +196,8 @@ function isFresh({ draft, published }: TemplateDetail, input: NewChecklist) {
 }
 
 /**
- * FastAPI takes no key for a new checklist, so a second send is known by its name
- * and by what it holds.
+ * Check the name for the form's existing duplicate notice. FastAPI makes concurrent
+ * sends of the same form count once.
  */
 export function makeChecklist(
   token: string,
@@ -224,8 +224,9 @@ export function makeChecklist(
       orgId,
       templateDetailSchema,
       (client) => {
+        const headers = onceHeaders(input.request);
         if (input.starter === "airfield") {
-          return inspectionsCreateAirfieldStarter({ client }).unwrap();
+          return inspectionsCreateAirfieldStarter({ client, headers }).unwrap();
         }
         const body =
           input.starter === "own"
@@ -247,7 +248,7 @@ export function makeChecklist(
                 ],
               }
             : STARTER_BODY[input.starter];
-        return inspectionsCreateTemplate({ body, client }).unwrap();
+        return inspectionsCreateTemplate({ body, client, headers }).unwrap();
       }
     );
     return made(id);
@@ -404,12 +405,6 @@ export const CHECKLIST_CHANGES: {
     ),
 };
 
-/** What the form of a plan can change; pausing has its own button. */
-export function plannedAs(plan: PlanPublic) {
-  const { active: _active, ...rest } = plan;
-  return print(rest);
-}
-
 const plansAt = (slug: string) =>
   `/${encodeURIComponent(slug)}/inspections/plans`;
 
@@ -440,8 +435,7 @@ export function makePlan(token: string, slug: string, input: NewPlan) {
       message: INSPECTION_SUBJECT["plan-new"],
       to: plansAt(slug),
     };
-    // FastAPI takes no key for a new plan, so a second send is known by its name
-    // and by what it holds.
+    // Keep the existing notice for a plan with the same name.
     const other = plans.data.find((one) => sameName(one.name, name));
     if (other) {
       return other.active && isPlanned(other, body)
@@ -449,7 +443,11 @@ export function makePlan(token: string, slug: string, input: NewPlan) {
         : { kind: "conflict", message: NAME_TAKEN };
     }
     await orgRequest(token, orgId, planPublicSchema, (client) =>
-      inspectionsCreatePlan({ body, client }).unwrap()
+      inspectionsCreatePlan({
+        body,
+        client,
+        headers: onceHeaders(input.request),
+      }).unwrap()
     );
     return done;
   });
@@ -472,18 +470,20 @@ export function changePlan(step: PlanStep, { body, seen }: PlanChange) {
         message: INSPECTION_SUBJECT[`plan-${step}`],
         to: plansAt(slug),
       };
-      if (seen !== undefined) {
-        const { data } = await allPlans(token, orgId);
-        const plan = data.find((one) => one.id === id);
-        // Sent again after a lost answer: it stands already.
-        if (plan && isPlanned(plan, body)) return done;
-        if (!plan || plannedAs(plan) !== seen) {
-          return { kind: "conflict", message: PLAN_CONFLICT };
-        }
+      const { data } = await allPlans(token, orgId);
+      const plan = data.find((one) => one.id === id);
+      // Sent again after a lost answer: it stands already.
+      if (plan && isPlanned(plan, body)) return done;
+      if (!plan || plan.state_key !== seen) {
+        return { kind: "conflict", message: PLAN_CONFLICT };
       }
       const path = { plan_id: safeId(id) };
       await orgRequest(token, orgId, planPublicSchema, (client) =>
-        inspectionsUpdatePlan({ body, client, path }).unwrap()
+        inspectionsUpdatePlan({
+          body: { ...body, state_key: seen },
+          client,
+          path,
+        }).unwrap()
       );
       return done;
     });

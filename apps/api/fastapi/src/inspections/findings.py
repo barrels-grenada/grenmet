@@ -152,7 +152,10 @@ _CHECKED = (
 
 def state_key(finding: Finding) -> str:
     """One word for how the finding stands, to tell whether a person saw it so."""
-    return hash_request({name: getattr(finding, name) for name in _CHECKED})
+    shown = {name: getattr(finding, name) for name in _CHECKED}
+    if finding.previous_order_version is not None:
+        shown["previous_order_version"] = finding.previous_order_version
+    return hash_request(shown)
 
 
 def _as_seen(finding: Finding, seen: str | None) -> None:
@@ -168,6 +171,8 @@ def public(finding: Finding) -> FindingPublic:
     computed = (
         "age_days",
         "awaiting_check",
+        "can_solve",
+        "can_mark_not_solved",
         "solve_before",
         "raised_by_name",
         "closed_by_name",
@@ -206,11 +211,29 @@ async def shown(
     viewer_id: uuid.UUID,
     sees_persons: bool,
     sees_orders: bool,
+    may_check: bool = False,
 ) -> list[FindingPublic]:
     """Findings the viewer may read, each with the photos that open for them
     (``holds.py``): of a person's work, whoever only raised it sees their own. Who has
     the order is for whoever may read work orders; others see that somebody has it."""
     found = [public(row) for row in rows]
+    if may_check and rows:
+        orders_on = await organisations.is_app_enabled(
+            session, organisation_id=rows[0].organisation_id, app_key=WORK_ORDERS_APP
+        )
+        for row, shown_row in zip(rows, found, strict=True):
+            not_done = _order_not_done(row)
+            waiting = not_done or row.work_order_unheard_id is not None
+            shown_row.can_solve = (
+                row.status in UNSOLVED
+                and not (waiting and orders_on)
+                and viewer_id != row.work_order_repaired_by
+                and not (not_done and viewer_id == row.work_order_assigned_to)
+            )
+            shown_row.can_mark_not_solved = (
+                row.status == FindingStatus.WORK_ORDERED.value
+                and (row.work_order_id is None or not not_done)
+            )
     if not sees_orders:
         for shown_row in found:
             shown_row.work_order_assigned_to = None
@@ -470,7 +493,9 @@ async def tell_solved(
             finding_id=finding.id,
             order_id=finding.work_order_id,
             request_id=finding.work_order_request_id,
-            order_version=finding.work_order_version,
+            # A replay records the check. Only the original can close the exact
+            # version the checker saw.
+            order_version=finding.work_order_version if again is None else None,
             solved_by=finding.closed_by,
         ),
     )
@@ -572,6 +597,13 @@ async def order_work(
     return finding
 
 
+def _order_not_done(finding: Finding) -> bool:
+    return (
+        finding.status == FindingStatus.WORK_ORDERED.value
+        and finding.work_order_status not in DONE_STATUSES
+    )
+
+
 async def _wait_for_the_work(
     session: AsyncSession, finding: Finding, user_id: uuid.UUID
 ) -> None:
@@ -579,10 +611,7 @@ async def _wait_for_the_work(
     repairs could check their own repair in that gap. While work orders is off no news
     can come, so nothing waits for it; then whoever has the order counts as the one who
     repairs, and the finding says that nobody knows who did."""
-    not_done = (
-        finding.status == FindingStatus.WORK_ORDERED.value
-        and finding.work_order_status not in DONE_STATUSES
-    )
+    not_done = _order_not_done(finding)
     if not (not_done or finding.work_order_unheard_id is not None):
         return
     if not await organisations.is_app_enabled(
@@ -644,15 +673,14 @@ async def not_solved(
     if finding.status != FindingStatus.WORK_ORDERED.value:
         raise InspectionConflictError("Only an ordered finding can be not solved")
     # With no order heard of this is the way to ask again.
-    if (
-        finding.work_order_id is not None
-        and finding.work_order_status not in DONE_STATUSES
-    ):
+    if finding.work_order_id is not None and _order_not_done(finding):
         raise InspectionConflictError("The work order is not reported done yet")
     move_finding(finding, FindingStatus.OPEN)
     if finding.work_order_id is None:
         finding.work_order_unheard_id = finding.work_order_request_id
-    # Nothing more about the old request counts, but how it ended (``handlers``).
+    finding.previous_order_request_id = finding.work_order_request_id
+    finding.previous_order_version = finding.work_order_version
+    # Late news of this request can name the repairer but cannot order work again.
     finding.work_order_request_id = None
     finding.work_order_id = None
     finding.work_order_number = None
@@ -681,6 +709,7 @@ async def page(
     viewer_id: uuid.UUID,
     sees_persons: bool,
     sees_orders: bool,
+    may_check: bool = False,
     skip: int,
     limit: int,
 ) -> FindingPage:
@@ -735,6 +764,7 @@ async def page(
             viewer_id=viewer_id,
             sees_persons=sees_persons,
             sees_orders=sees_orders,
+            may_check=may_check,
         ),
         count=count or 0,
         by_severity=SeverityCounts(**dict(counts.tuples().all())),

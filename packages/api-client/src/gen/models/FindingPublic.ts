@@ -44,6 +44,14 @@ export type FindingPublic = {
   work_order_team: string | null;
   work_order_taken: boolean;
   awaiting_check: boolean;
+  /**
+   * @default false
+   */
+  can_solve?: boolean;
+  /**
+   * @default false
+   */
+  can_mark_not_solved?: boolean;
   repairer_unknown: boolean;
   closed_by_repairer: boolean;
   severity_lowered_from: Severity | null;

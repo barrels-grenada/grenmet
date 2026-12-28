@@ -301,23 +301,29 @@ export const newPlanSchema = planFields
   })
   .transform((given, context) => ({
     plan: planOf(given, context),
+    request: given.request,
     template_id: given.template_id,
   }));
 export type NewPlan = z.output<typeof newPlanSchema>;
 
+const planStateKey = z
+  .string(STALE_FORM)
+  .min(1, STALE_FORM)
+  .max(64, STALE_FORM);
+
 export const PLAN_STEPS = {
   change: planFields
-    .extend({ name: words(120, "Give the plan a name"), seen })
+    .extend({ name: words(120, "Give the plan a name"), seen: planStateKey })
     .transform((given, context) => ({
       body: planOf(given, context),
       seen: given.seen,
     })),
   pause: z
-    .object({ request })
-    .transform(() => ({ body: { active: false }, seen: undefined })),
+    .object({ request, seen: planStateKey })
+    .transform(({ seen }) => ({ body: { active: false }, seen })),
   resume: z
-    .object({ request })
-    .transform(() => ({ body: { active: true }, seen: undefined })),
+    .object({ request, seen: planStateKey })
+    .transform(({ seen }) => ({ body: { active: true }, seen })),
 };
 export type PlanStep = keyof typeof PLAN_STEPS;
 export type PlanChange = z.output<(typeof PLAN_STEPS)[PlanStep]>;

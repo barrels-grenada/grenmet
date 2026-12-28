@@ -7,14 +7,17 @@ vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: async ({ body, method, url }) =>
-      Response.json(
+    transport: async ({ body, headers, method, url }) => {
+      const key = new Headers(headers).get("Idempotency-Key");
+      return Response.json(
         await request({
           body: body === undefined ? undefined : JSON.parse(String(body)),
+          ...(key ? { key } : {}),
           method,
           path: new URL(url).pathname.replace("/api/v1", ""),
         })
-      ),
+      );
+    },
   });
   const orgRequest: typeof actual.orgRequest = async (
     _token,
@@ -43,7 +46,6 @@ import {
   makePlan,
   NAME_TAKEN,
   PLAN_CONFLICT,
-  plannedAs,
 } from "@/lib/inspections/setup";
 import {
   CHECKLIST_STEPS,
@@ -84,6 +86,7 @@ const plan = {
   location: "Runway",
   month_day: null,
   name: "Runway round, Runway",
+  state_key: "dawn",
   template_id: ID,
   times: ["06:00"],
   weekdays: [],
@@ -131,7 +134,11 @@ describe("making a checklist", () => {
       to: `/gaa/inspections/checklists/${ID}`,
     });
     expect(written()).toMatchObject([
-      { body: { name: "Apron round" }, path: "/inspections/org/templates" },
+      {
+        body: { name: "Apron round" },
+        key: KEY,
+        path: "/inspections/org/templates",
+      },
     ]);
   });
 
@@ -173,7 +180,7 @@ describe("making a checklist", () => {
   it("leaves the whole airfield to FastAPI's own draft", async () => {
     await makeChecklist("tok", "gaa", { request: KEY, starter: "airfield" });
     expect(written()).toMatchObject([
-      { path: "/inspections/org/templates/starters/daily-airfield" },
+      { key: KEY, path: "/inspections/org/templates/starters/daily-airfield" },
     ]);
   });
 });
@@ -365,7 +372,7 @@ describe("a plan", () => {
       to: "/gaa/inspections/plans",
     });
     expect(written()).toMatchObject([
-      { body: { name: "Runway round, Runway", template_id: ID } },
+      { body: { name: "Runway round, Runway", template_id: ID }, key: KEY },
     ]);
   });
 
@@ -400,11 +407,11 @@ describe("a plan", () => {
         "change",
         PLAN_STEPS.change.parse({ ...planForm, name: "Dawn", seen })
       )("tok", "gaa", plan.id);
-    await expect(change(plannedAs(plan))).resolves.toMatchObject({
+    await expect(change(plan.state_key)).resolves.toMatchObject({
       kind: "ok",
     });
     expect(written()[0]).toMatchObject({
-      body: { name: "Dawn" },
+      body: { name: "Dawn", state_key: plan.state_key },
       method: "PATCH",
     });
     expect(written()[0].body).not.toHaveProperty("assignee_user_id");
@@ -421,18 +428,18 @@ describe("a plan", () => {
       PLAN_STEPS.change.parse({
         ...planForm,
         name: "Dawn",
-        seen: plannedAs(plan),
+        seen: plan.state_key,
       })
     );
     plans = [plan];
     await change("tok", "gaa", plan.id);
     const { body } = written()[0];
-    plans = [{ ...plan, ...body }];
+    plans = [{ ...plan, ...body, state_key: "saved" }];
     await expect(change("tok", "gaa", plan.id)).resolves.toMatchObject({
       kind: "ok",
     });
     expect(written()).toHaveLength(1);
-    plans = [{ ...plan, ...body, location: "Apron" }];
+    plans = [{ ...plan, ...body, location: "Apron", state_key: "apron" }];
     await expect(change("tok", "gaa", plan.id)).resolves.toMatchObject({
       kind: "conflict",
     });
@@ -448,12 +455,14 @@ describe("a plan", () => {
   });
 
   it("pauses with one press", async () => {
-    await changePlan("pause", PLAN_STEPS.pause.parse({ request: KEY }))(
-      "tok",
-      "gaa",
-      plan.id
-    );
-    expect(written()).toMatchObject([{ body: { active: false } }]);
+    plans = [plan];
+    await changePlan(
+      "pause",
+      PLAN_STEPS.pause.parse({ request: KEY, seen: plan.state_key })
+    )("tok", "gaa", plan.id);
+    expect(written()).toMatchObject([
+      { body: { active: false, state_key: plan.state_key } },
+    ]);
   });
 
   it("says what FastAPI said", async () => {

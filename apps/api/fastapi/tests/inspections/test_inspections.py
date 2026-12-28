@@ -1514,6 +1514,26 @@ async def test_late_news_still_says_who_repaired_it(org: Org) -> None:
     await org.call("POST", f"{path}/solve", note, status=403)
 
 
+async def test_an_older_completion_cannot_replace_the_repairer_after_not_solved(
+    org: Org,
+) -> None:
+    finding, path = await _asked(org)
+    request = await _request_id(org, finding)
+    await _hear(org, finding, "done", 4, repaired_by=org.owner.id)
+    note = {"note": "The fault is still there"}
+    await org.call("POST", f"{path}/not-solved", note)
+    await _hear(
+        org, finding, "done", 2, request_id=request, repaired_by=org.inspector.id
+    )
+    await org.call("POST", f"{path}/solve", note, status=403)
+    await _hear(
+        org, finding, "done", 6, request_id=request, repaired_by=org.inspector.id
+    )
+    assert (await org.call("GET", path))["work_order_repaired_by"] == str(
+        org.inspector.id
+    )
+
+
 async def test_a_finding_stays_inside_what_work_orders_take(org: Org) -> None:
     finding = await org.failed_finding()
     path = f"/findings/{finding}"

@@ -186,7 +186,9 @@ Ignore a message with another `request_id`, and within one request a version tha
 not higher than the last one. When the organisation has no `workorders` entitlement
 the source hears `refused` and no order exists. A closed order cannot be reopened
 (409) while a newer one for the same source is unfinished. The source module owns the
-consumer.
+consumer. Fleet confirms a settled order through the organisation hook before it
+releases a vehicle. Opening, reopening and sending back share the source lock
+with that confirmation.
 
 `event_handlers.finding_changed` reads the event `inspections.finding_changed`
 (`organisation_id`, `finding_id`, `number`, `priority`, `solve_before`, `photo_ids`,

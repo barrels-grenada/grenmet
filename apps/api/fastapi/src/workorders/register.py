@@ -46,6 +46,7 @@ DOMAIN = Domain(
         "src.workorders.audit",
         "src.workorders.holds",
         "src.workorders.notifications",
+        "src.workorders.settlement",
     ),
     account_deletion=("src.workorders.account_deletion:on_account_deleted",),
     upload_references=(

@@ -4,12 +4,12 @@ from datetime import datetime
 from uuid import uuid4
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.integration_events import IntegrationEvent
-from src.organisations import entitlements, service
+from src.organisations import entitlements, product_hooks, service
 
 from . import check_lists, messages, schemas, transitions
 from .models import Defect, Vehicle
@@ -32,6 +32,33 @@ async def switched_on(session: AsyncSession, organisation_id: str) -> bool:
     return entitlements.is_known("workorders") and await service.is_app_enabled(
         session, organisation_id=organisation_id, app_key="workorders"
     )
+
+
+async def repairs_are_settled(
+    session: AsyncSession, vehicle: Vehicle, *, lock: bool
+) -> bool:
+    linked = await session.execute(
+        select(Defect.id, Defect.work_order_id, Defect.work_order_version)
+        .where(
+            Defect.organisation_id == vehicle.organisation_id,
+            Defect.vehicle_id == vehicle.id,
+            Defect.repaired_at.is_not(None),
+            or_(Defect.request_id.is_not(None), Defect.work_order_id.is_not(None)),
+        )
+        .order_by(Defect.id)
+    )
+    for defect_id, order_id, version in linked:
+        if not await product_hooks.order_is_settled(
+            session,
+            vehicle.organisation_id,
+            messages.SOURCE,
+            str(defect_id),
+            order_id,
+            version,
+            lock=lock,
+        ):
+            return False
+    return True
 
 
 async def ask(

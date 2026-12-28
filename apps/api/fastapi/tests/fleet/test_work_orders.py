@@ -8,12 +8,22 @@ from sqlalchemy import select
 from src.fleet import messages, work_orders
 from src.fleet.models import Defect, Vehicle
 from src.integration_events import IntegrationEvent
-from src.organisations import entitlements, service
+from src.organisations import entitlements, product_hooks, service
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
 from src.workorders.messages import WorkOrderChanged, WorkOrderCompletion
 
 from .support import World, phone
+
+
+@pytest.fixture(autouse=True)
+def trust_the_simulated_workshop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests feed synthetic replies; the real-order tests check settlement."""
+
+    async def settled(*_args: object, **_kwargs: object) -> bool:
+        return True
+
+    monkeypatch.setattr(product_hooks, "order_is_settled", settled)
 
 
 async def reply(

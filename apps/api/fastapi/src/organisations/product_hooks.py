@@ -43,9 +43,38 @@ VerificationListener = Callable[[AsyncSession, VerificationDecided], Awaitable[N
 #: ``(session, organisation_id, role)``: raises to refuse an invitation or its acceptance.
 InvitationGuard = Callable[[AsyncSession, str, str], Awaitable[None]]
 
+#: Session, organisation, source kind and id, observed order id and version, lock.
+OrderSettlement = Callable[
+    [AsyncSession, str, str, str, str | None, int | None, bool], Awaitable[bool]
+]
+
 _access_watchers: dict[str, AccessWatcher] = {}
 _invitation_guards: dict[str, InvitationGuard] = {}
 _verification_listeners: list[VerificationListener] = []
+_order_settlement: OrderSettlement | None = None
+
+
+def register_order_settlement(check: OrderSettlement) -> None:
+    global _order_settlement
+    _order_settlement = check
+
+
+async def order_is_settled(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_id: str,
+    order_id: str | None,
+    version: int | None,
+    *,
+    lock: bool,
+) -> bool:
+    """Ask Work orders to confirm the source's view. An unavailable check refuses."""
+    if _order_settlement is None:
+        return False
+    return await _order_settlement(
+        session, organisation_id, source_kind, source_id, order_id, version, lock
+    )
 
 
 def watch_access(app_key: str, watcher: AccessWatcher) -> None:

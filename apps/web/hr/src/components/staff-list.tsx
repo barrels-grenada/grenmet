@@ -309,7 +309,7 @@ export function StaffList({
             {record ? <div hidden={!selectionVisible}>{record}</div> : null}
             {selectionVisible && record ? null : (
               <p className="text-muted-foreground text-sm">
-                {visible.length ? "Select a staff member." : null}
+                {visible.length ? "Choose a person." : null}
               </p>
             )}
           </div>

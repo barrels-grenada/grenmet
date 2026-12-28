@@ -22,7 +22,8 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/lib/hr-setup", () => ({ loadSetupDepartments: vi.fn() }));
 vi.mock("@/lib/hr-staff", () => ({
   loadOrganisationGrades: vi.fn(),
@@ -100,11 +101,15 @@ const ADA_LINK = /^Ada Example/u;
 const BEN_LINK = /^Ben Example/u;
 const ADMIN_ONLY_NOTICE = /The staff list is for HR administrators/u;
 
-function params(orgSlug: string) {
-  return { params: Promise.resolve({ orgSlug }) };
+function params(orgSlug: string, record?: string) {
+  return {
+    params: Promise.resolve({ orgSlug }),
+    searchParams: Promise.resolve({ record }),
+  };
 }
 
 beforeEach(() => {
+  replace.mockReset();
   vi.mocked(loadMyOrganisations).mockReset();
   vi.mocked(loadSetupDepartments).mockReset().mockResolvedValue({
     ok: true,
@@ -161,10 +166,57 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     expect(ben).toHaveTextContent("Staff access awaiting approval");
     expect(ben).not.toHaveTextContent("Email not confirmed");
     expect(ben).not.toHaveTextContent("Account disabled");
-    expect(loadStaffRecord).toHaveBeenCalledWith("tok-1", GAA.id, ADA.user_id);
-    expect(
-      screen.getByRole("heading", { name: "Ada Example" })
-    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a phone", false],
+    ["a wide screen", true],
+  ])("reads no record when only the list is opened on %s", async (_, wide) => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      addEventListener: vi.fn(),
+      matches: wide,
+      media,
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      vi.mocked(loadMyOrganisations).mockResolvedValue({
+        ok: true,
+        organisations: [GAA],
+      });
+      vi.mocked(loadOrganisationStaff).mockResolvedValue({
+        ok: true,
+        staff: [ADA, PENDING],
+      });
+      render(await OrganisationStaffPage({ params: params("gaa").params }));
+
+      expect(loadStaffRecord).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+      expect(screen.queryByRole("article")).toBeNull();
+      expect(screen.getByText("Choose a person.")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: ADA_LINK })).not.toHaveAttribute(
+        "aria-current"
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the open record when a new person comes first in the list", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [PENDING, ADA],
+    });
+    render(await OrganisationStaffPage(params("gaa", ADA.user_id)));
+    expect(loadStaffRecord).toHaveBeenCalledExactlyOnceWith(
+      "tok-1",
+      GAA.id,
+      ADA.user_id
+    );
+    expect(screen.getByRole("article", { name: ADA.name })).toBeInTheDocument();
   });
 
   it("opens the requested record only when the staff list contains that id", async () => {
@@ -176,25 +228,14 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
       ok: true,
       staff: [ADA, PENDING],
     });
-    await OrganisationStaffPage({
-      ...params("gaa"),
-      searchParams: Promise.resolve({ record: PENDING.user_id }),
-    });
-    await OrganisationStaffPage({
-      ...params("gaa"),
-      searchParams: Promise.resolve({ record: "unknown" }),
-    });
-    expect(loadStaffRecord).toHaveBeenNthCalledWith(
-      1,
+    await OrganisationStaffPage(params("gaa", "unknown"));
+    expect(loadStaffRecord).not.toHaveBeenCalled();
+
+    await OrganisationStaffPage(params("gaa", PENDING.user_id));
+    expect(loadStaffRecord).toHaveBeenCalledExactlyOnceWith(
       "tok-1",
       GAA.id,
       PENDING.user_id
-    );
-    expect(loadStaffRecord).toHaveBeenNthCalledWith(
-      2,
-      "tok-1",
-      GAA.id,
-      ADA.user_id
     );
   });
 
@@ -283,7 +324,7 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
       ok: true,
       grades: [GRADE, { ...GRADE, id: "grade-2", label: "Senior Officer" }],
     });
-    render(await OrganisationStaffPage(params("gaa")));
+    render(await OrganisationStaffPage(params("gaa", ADA.user_id)));
     const record = () =>
       within(screen.getByRole("article", { name: ADA.name }));
     const edit = record().getByText("Edit", { selector: "summary" });
@@ -321,7 +362,7 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     });
     vi.mocked(loadOrganisationStaff).mockResolvedValue({ ok: true, staff });
 
-    const page = await OrganisationStaffPage(params("gaa"));
+    const page = await OrganisationStaffPage(params("gaa", ADA.user_id));
     const list: unknown = page.props.children;
     if (!isValidElement<{ staff: unknown }>(list)) {
       throw new Error("Expected the staff directory");

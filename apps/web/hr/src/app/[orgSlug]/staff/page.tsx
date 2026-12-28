@@ -113,8 +113,8 @@ export default async function OrganisationStaffPage({
   }
 
   const requested = (await searchParams)?.record;
-  const selected =
-    load.staff.find(({ user_id }) => user_id === requested) ?? load.staff[0];
+  // Reading a record is logged, so only the one named in the address is read.
+  const selected = load.staff.find(({ user_id }) => user_id === requested);
   const [gradeLoad, departmentLoad, recordLoad] = await Promise.all([
     loadOrganisationGrades(session.accessToken, organisation.id),
     loadSetupDepartments(session.accessToken, organisation.id),

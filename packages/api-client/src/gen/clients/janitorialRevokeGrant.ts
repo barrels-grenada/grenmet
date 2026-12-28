@@ -11,11 +11,12 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialRevokeGrantResponses = {
   "204": unknown;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;
@@ -24,7 +25,7 @@ type JanitorialRevokeGrantResponses = {
 
 /**
  * `POST /api/v1/janitorial/grants/{grant_id}/revoke`
- * @description Ends a building grant. The grant is kept in history.
+ * @description Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Revoke a building grant
  */
 export function janitorialRevokeGrant<ThrowOnError extends boolean = true>(

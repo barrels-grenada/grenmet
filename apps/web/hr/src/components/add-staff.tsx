@@ -5,6 +5,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { addStaffAction } from "@/app/[orgSlug]/staff/actions";
+import { AccountForm } from "@/components/account-form";
 import type { AddStaffState } from "@/lib/add-staff-state";
 import { ADD_STAFF_IDLE } from "@/lib/add-staff-state";
 
@@ -35,7 +36,11 @@ export function AddStaff({
       <summary className="inline-flex min-h-11 cursor-pointer items-center px-4 font-medium">
         Add staff
       </summary>
-      <form action={action} className="grid max-w-md gap-3 px-4 pb-4">
+      <AccountForm
+        action={action}
+        className="grid max-w-md gap-3 px-4 pb-4"
+        state={state}
+      >
         <label htmlFor={`${id}-email`}>
           Email address
           <Input
@@ -87,7 +92,7 @@ export function AddStaff({
               : `Done. ${state.message}`}
           </p>
         ) : null}
-      </form>
+      </AccountForm>
     </details>
   );
 }

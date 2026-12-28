@@ -77,6 +77,9 @@ async function shownNote(
 describe("the handover list page", () => {
   it("fills the form from this log's refused post", async () => {
     expect(await shownNote("olg_1")).toBe("Kept note");
+    expect(
+      document.querySelector('form[method="post"] [name="writer"]')
+    ).toHaveValue("user-a");
     expect(screen.getByRole("alert").textContent).toContain(
       "Not handed over. This log is archived"
     );
@@ -92,6 +95,16 @@ describe("the handover list page", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Your session ended. This was not saved. Please enter it again."
     );
+  });
+
+  it.each([
+    ["other-person", "Somebody else signed in"],
+    ["out-of-date", "The page was out of date"],
+    ["too-large", "That was too long to send"],
+  ])("says %s and leaves an older draft out", async (code, words) => {
+    expect(await shownNote("olg_1", `${code}.entry`)).toBe("");
+    expect(screen.getByRole("alert")).toHaveTextContent(words);
+    expect(screen.queryByText(NOT_HANDED_OVER)).toBeNull();
   });
 
   it("returns to the draft's log after sign-in", async () => {

@@ -15,7 +15,8 @@ interface RunOptions {
    */
   readonly beforeCheck?: () => boolean;
   /**
-   * The change failed after its form was closed, so the form cannot say it. Gets the
+   * The change failed after its form was closed, so the form cannot say it. Not for a
+   * refusal that surely changed nothing. Gets the
    * error of a failed call, nothing for a refusal.
    */
   readonly onLateFailure?: (error?: unknown) => void;
@@ -103,7 +104,9 @@ export function useConfirmGate({
               turn: mine,
             });
           } else onSettled(result, false);
-        } else if (result.status === "error") options?.onLateFailure?.();
+        } else if (result.status === "error" && !result.unchanged) {
+          options?.onLateFailure?.();
+        }
       } catch (error) {
         if (turn.current === mine) onRejected(error);
         else options?.onLateFailure?.(error);

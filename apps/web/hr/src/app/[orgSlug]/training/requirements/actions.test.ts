@@ -10,7 +10,10 @@ import { removeRequirementAction, saveRequirementAction } from "./actions";
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -27,6 +30,7 @@ const IDLE = { status: "idle" as const, message: "" };
 
 function form(values: Record<string, string>) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   for (const [key, value] of Object.entries({
     course_name: "Fire safety",
     position: "",
@@ -44,6 +48,7 @@ const sendSaveRequirement = (
   previous: Parameters<typeof saveRequirementAction>[0],
   data = new FormData()
 ) => {
+  data.set("page_account", "signed-in");
   data.set("org_slug", org);
   data.set("department_id", id ?? "");
   return saveRequirementAction(previous, data);
@@ -55,6 +60,7 @@ const sendRemoveRequirement = (
   previous: Parameters<typeof removeRequirementAction>[0],
   data = new FormData()
 ) => {
+  data.set("page_account", "signed-in");
   data.set("org_slug", org);
   data.set("requirement_id", id ?? "");
   return removeRequirementAction(previous, data);

@@ -30,7 +30,7 @@ export default async function MyPayslipsPage({ params }: MyPayslipsProps) {
   const load = await loadMyPayslips(accessToken);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

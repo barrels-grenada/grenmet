@@ -2,6 +2,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { PageAccountField } from "@/components/page-account";
 import { AddressForm } from "@/components/profile-checklist/address-form";
 import { DateOfBirthForm } from "@/components/profile-checklist/date-of-birth-form";
 import { NameForm } from "@/components/profile-checklist/name-form";
@@ -180,6 +181,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
           </Link>
         ) : null}
         <form action={finishOnboardingAction}>
+          <PageAccountField />
           <Button type="submit" variant={following ? "outline" : "default"}>
             {following ? "Skip setup, go to my account" : "Finish"}
           </Button>

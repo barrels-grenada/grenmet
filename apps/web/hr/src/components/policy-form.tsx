@@ -5,6 +5,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { savePolicyAction } from "@/app/[orgSlug]/setup/policies/actions";
+import { AccountForm } from "@/components/account-form";
 import { CheckboxField, SetupMessage } from "@/components/setup-field";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -29,7 +30,7 @@ export function PolicyForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid max-w-md gap-2">
+    <AccountForm action={action} className="grid max-w-md gap-2" state={state}>
       <input name="key" type="hidden" value={policy.key} />
       <CheckboxField
         defaultChecked={policy.allow_self_approval}
@@ -60,6 +61,6 @@ export function PolicyForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

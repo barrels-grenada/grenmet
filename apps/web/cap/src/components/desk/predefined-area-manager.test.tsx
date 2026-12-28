@@ -37,10 +37,14 @@ vi.mock("@/components/desk/area-picker", async () => {
   };
 });
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import {
   buildPredefinedArea,
   PredefinedAreaManager,
 } from "./predefined-area-manager";
+
+openDeskFor(STAFF_ID);
 
 const SAVED = {
   area_desc: "Saint Andrew",
@@ -98,7 +102,8 @@ describe("PredefinedAreaManager", () => {
     fireEvent.click(screen.getByRole("button", { name: SAVE_BUTTON }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(actions.savePredefinedArea).toHaveBeenCalledWith(
-      expect.objectContaining({ area_desc: "Marina", name: "Marina" })
+      expect.objectContaining({ area_desc: "Marina", name: "Marina" }),
+      STAFF_ID
     );
   });
 

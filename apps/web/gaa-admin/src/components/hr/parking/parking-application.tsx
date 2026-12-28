@@ -555,12 +555,22 @@ export function ParkingApplication() {
                     </Button>
                   )}
                   {permit.signed_document_id && (
-                    <a
-                      className="underline"
-                      href={`/api/v1/hr/signed-documents/${permit.signed_document_id}/pdf`}
+                    <Button
+                      onClick={() => {
+                        downloadHrPdf({
+                          filename: hrFormFilename("parking_permit", true),
+                          payload: {},
+                          previewPath: "/api/v1/hr/parking-permits/preview-pdf",
+                          signedDocumentId: permit.signed_document_id,
+                        }).catch((caught: unknown) => {
+                          reportError(caught, "hr-parking-pdf");
+                          setError(hrApiErrorMessage(caught));
+                        });
+                      }}
+                      variant="outline"
                     >
                       Signed application PDF
-                    </a>
+                    </Button>
                   )}
                 </div>
                 {canIssue &&

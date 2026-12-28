@@ -7,7 +7,7 @@ import { SectionHero } from "@/components/section-hero";
 export const metadata: Metadata = {
   title: "Our Airports",
   description:
-    "The Grenada Airports Authority manages Maurice Bishop International Airport and Lauriston Airport, and preserves the story of historic Pearls Airport.",
+    "The Grenada Airports Authority manages Maurice Bishop International Airport and Herbert A. Blaize Airport, and preserves the story of historic Pearls Airport.",
 };
 
 const AIRPORTS_LIST = [
@@ -21,13 +21,13 @@ const AIRPORTS_LIST = [
     alt: "Aerial view of Maurice Bishop International Airport",
   },
   {
-    href: "/airports/lauriston",
+    href: "/airports/herbert-a-blaize",
     code: "CRU · TGPZ",
-    name: "Lauriston Airport, Carriacou",
+    name: "Herbert A. Blaize Airport, Carriacou",
     blurb:
       "The regional hub near Hillsborough linking Carriacou and Petite Martinique with Grenada — now being upgraded for night operations.",
     image: "/images/lauriston.jpg",
-    alt: "Lauriston Airport runway beside the sea on Carriacou",
+    alt: "Herbert A. Blaize Airport runway beside the sea on Carriacou",
   },
   {
     href: "/airports/pearls",

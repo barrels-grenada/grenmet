@@ -5,7 +5,7 @@ import { useNotificationsUpdateNotificationPreferences } from "@barrelsgd/api-cl
 import { Switch } from "@barrelsgd/ui/components/ui/switch";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
+import { usePageClient } from "@/components/page-account";
 import type { PreferenceChannel } from "@/lib/notification-preferences";
 import {
   preferenceErrorMessage,
@@ -13,9 +13,6 @@ import {
 } from "@/lib/notification-preferences";
 import { createPanelQueryClient } from "@/lib/query-client";
 import { reportError } from "@/lib/report-error";
-
-// The browser calls /api/v1/* on this host; the proxy adds the session token.
-ensureSameOriginApiClient();
 
 interface Notice {
   readonly text: string;
@@ -67,7 +64,9 @@ function PreferencesList({ initialPreferences }: PanelProps) {
   const [preferences, setPreferences] =
     useState<readonly NotificationPreferencePublic[]>(initialPreferences);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const update = useNotificationsUpdateNotificationPreferences();
+  const update = useNotificationsUpdateNotificationPreferences({
+    client: { client: usePageClient() },
+  });
 
   async function onChange(
     preference: NotificationPreferencePublic,

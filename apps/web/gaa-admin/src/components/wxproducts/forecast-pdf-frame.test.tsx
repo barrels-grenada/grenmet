@@ -1,12 +1,7 @@
 import type { ProductContent } from "@barrelsgd/gms/products";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ANN, render } from "@/test/signed-in";
 import type { PdfPreviewRequest } from "./forecast-pdf-frame";
 import { ForecastPdfFrame } from "./forecast-pdf-frame";
 
@@ -33,7 +28,12 @@ function content(summary = "Sunny"): ProductContent {
   return { kind: "morning", values: { summary } };
 }
 function request(summary = "Sunny", requestId = 1): PdfPreviewRequest {
-  return { content: content(summary), expectedRevision: 3, requestId };
+  return {
+    content: content(summary),
+    expectedRevision: 3,
+    requestId,
+    user: ANN,
+  };
 }
 function frame(
   live: ProductContent,
@@ -111,14 +111,14 @@ it("ignores a superseded response and aborts requests on unmount", async () => {
       })
   );
   const view = render(frame(content("A"), request("A")));
-  const firstSignal: AbortSignal = preview.mock.calls[0]?.[1];
+  const firstSignal: AbortSignal = preview.mock.calls[0]?.[2];
   view.rerender(frame(content("B"), request("B", 2)));
   expect(firstSignal.aborted).toBe(true);
   await screen.findByTitle("Forecast PDF preview");
   await act(async () => resolveFirst?.({ ok: true, blob: new Blob(["old"]) }));
   expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   expect(screen.queryByText("Changes pending")).toBeNull();
-  const secondSignal: AbortSignal = preview.mock.calls[1]?.[1];
+  const secondSignal: AbortSignal = preview.mock.calls[1]?.[2];
   view.unmount();
   expect(secondSignal.aborted).toBe(true);
 });
@@ -172,6 +172,7 @@ it("renders selected guidance from the snapshot and marks guidance edits stale",
     content: saved,
     expectedRevision: 2,
     requestId: 1,
+    user: ANN,
   };
   const view = render(frame(saved, snapshot));
   await screen.findByTitle("Forecast PDF preview");

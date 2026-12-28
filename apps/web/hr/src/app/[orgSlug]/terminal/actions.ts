@@ -11,7 +11,7 @@ import {
   reprocessTerminalPunches,
 } from "@/lib/hr-terminal";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import { countsSummary } from "@/lib/terminal-format";
 import type { TerminalState } from "@/lib/terminal-state";
 
@@ -33,8 +33,18 @@ type Checked =
  * department only counts when it is one of that organisation's own, read from
  * the API now. The form never supplies the organisation.
  */
-async function check(orgSlug: string, departmentId: string): Promise<Checked> {
-  const session = await requireSession(`/${orgSlug}/terminal`);
+async function check(
+  orgSlug: string,
+  departmentId: string,
+  data: FormData
+): Promise<Checked> {
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/terminal`,
+    data
+  );
+  if (refusal) {
+    return { ok: false as const, state: error(refusal) };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { ok: false, state: error(NO_ACCESS) };
@@ -71,9 +81,10 @@ function failure(
 export async function decideAgainAction(
   orgSlug: string,
   departmentId: string,
-  _previous: TerminalState
+  _previous: TerminalState,
+  data: FormData
 ): Promise<TerminalState> {
-  const checked = await check(orgSlug, departmentId);
+  const checked = await check(orgSlug, departmentId, data);
   if (!checked.ok) {
     return checked.state;
   }
@@ -112,7 +123,7 @@ export async function linkDeviceAction(
   _previous: TerminalState,
   data: FormData
 ): Promise<TerminalState> {
-  const checked = await check(orgSlug, departmentId);
+  const checked = await check(orgSlug, departmentId, data);
   if (!checked.ok) {
     return checked.state;
   }
@@ -162,7 +173,7 @@ export async function removeLinkAction(
   _previous: TerminalState,
   data: FormData
 ): Promise<TerminalState> {
-  const checked = await check(orgSlug, departmentId);
+  const checked = await check(orgSlug, departmentId, data);
   if (!checked.ok) {
     return checked.state;
   }

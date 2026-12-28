@@ -32,6 +32,11 @@ const BASE_DOMAIN_REF = /\$\{BASE_DOMAIN\}/gu;
 const STAGING_DOMAIN = "staging.barrels.gd";
 // The hand-written staging configuration in the auth app's unit test.
 const FIXTURE_HOSTS = /const STAGING = \{[\s\S]*?hosts:\s*"([^"]+)"/u;
+// Static sites with a sign-in link but no API app entry: they get no session, so
+// auth only has to send the visitor back. Each must really ask for that return.
+const STATIC_SITES = new Map([
+  ["https://learn.barrels.gd", "apps/web/learn/src/env.ts"],
+]);
 const UNIT_TEST = "apps/web/auth/src/test/return-to.test.ts";
 
 /** The text of one top-level service (two-space indent), up to the next one. */
@@ -100,7 +105,7 @@ test("every app in the API registry is a valid sign-in return target", () => {
   );
 });
 
-test("every origin named in AUTH_ALLOWED_RETURN_HOSTS is a registered app, exactly", () => {
+test("every origin named in AUTH_ALLOWED_RETURN_HOSTS is a registered app or a static site, exactly", () => {
   const registry = new Set(appUrls(service("api")).map(([, origin]) => origin));
   for (const entry of explicitEntries()) {
     assert.match(
@@ -108,6 +113,16 @@ test("every origin named in AUTH_ALLOWED_RETURN_HOSTS is a registered app, exact
       NAMED_ORIGIN,
       `${entry} must be one https host under the base domain, with no port or path`
     );
+    const liveOrigin = entry.replace(BASE_DOMAIN_REF, "barrels.gd");
+    const staticSite = STATIC_SITES.get(liveOrigin);
+    if (staticSite) {
+      const source = read(staticSite);
+      assert.ok(
+        source.includes(`"${liveOrigin}"`) && source.includes('"returnTo"'),
+        `${staticSite} no longer asks auth to return to ${entry}`
+      );
+      continue;
+    }
     assert.ok(
       registry.has(entry),
       `${entry} is not an app in the api registry; sign-in would return to a host no app serves`

@@ -66,12 +66,15 @@ beforeEach(() => {
 });
 
 describe("Read and sign (/<orgSlug>/me/read-and-sign)", () => {
-  it("offers the document as a plain link and a form to confirm it", async () => {
+  it("offers the document as a form that names its person, and a form to confirm it", async () => {
     await show([item()], 1);
-    expect(screen.getByRole("link", { name: OPEN })).toHaveAttribute(
-      "href",
+    const form = screen.getByRole("button", { name: OPEN }).closest("form");
+    expect(form).toHaveAttribute(
+      "action",
       `/gaa/me/read-and-sign/${VERSION}/download`
     );
+    expect(form).toHaveAttribute("method", "post");
+    expect(form?.querySelector('input[name="page_account"]')).not.toBeNull();
     expect(
       screen.getByRole("checkbox", { name: "I have read and understood it" })
     ).toBeInTheDocument();

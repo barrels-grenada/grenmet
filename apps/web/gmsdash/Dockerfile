@@ -30,12 +30,15 @@ COPY apps/web/bookings/package.json apps/web/bookings/
 COPY apps/web/cap/package.json apps/web/cap/
 COPY apps/web/cms/package.json apps/web/cms/
 COPY apps/web/commit/package.json apps/web/commit/
+COPY apps/web/gaa/package.json apps/web/gaa/
 COPY apps/web/games/package.json apps/web/games/
+COPY apps/web/learn/package.json apps/web/learn/
 COPY apps/pwa/printix/package.json apps/pwa/printix/
 COPY apps/pwa/shopkeeper/package.json apps/pwa/shopkeeper/
 COPY apps/pwa/salesbus/package.json apps/pwa/salesbus/
 COPY apps/pwa/janitor/package.json apps/pwa/janitor/
 COPY apps/pwa/bus/package.json apps/pwa/bus/
+COPY apps/pwa/carpark/package.json apps/pwa/carpark/
 COPY apps/web/docs/package.json apps/web/docs/
 COPY apps/web/elections/package.json apps/web/elections/
 COPY apps/web/events/package.json apps/web/events/

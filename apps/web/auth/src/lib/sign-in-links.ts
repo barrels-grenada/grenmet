@@ -8,6 +8,8 @@ import type { Route } from "next";
 export function signInPath(
   path: string,
   options: {
+    /** The account this step is for: `/` asks when another one is signed in. */
+    account?: string;
     app?: string | null;
     /** Ask "Continue as <name>" when somebody is already signed in. */
     ask?: boolean;
@@ -18,6 +20,7 @@ export function signInPath(
   } = {}
 ): Route {
   const query = new URLSearchParams();
+  if (options.account) query.set("account", options.account);
   if (options.app) query.set("app", options.app);
   if (options.method) query.set("method", options.method);
   if (options.ask) query.set("ask", "1");

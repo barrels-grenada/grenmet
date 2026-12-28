@@ -8,11 +8,14 @@ import {
   ReadOften,
   SILENT_AFTER_MS,
 } from "@/components/keep-current";
+import { LinkedAlert } from "@/components/linked-alert";
+import { fetchPublicAlert } from "@/lib/cap";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { warningVersion } from "@/lib/cap-alerts";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/lib/cap", () => ({ fetchPublicAlert: vi.fn() }));
 
 const START = Date.parse("2027-02-02T12:00:00Z");
 
@@ -108,6 +111,19 @@ describe("KeepCurrent", () => {
       expect(refresh).not.toHaveBeenCalled();
     }
   );
+
+  it("tries again in half a minute when a linked warning could not be loaded", async () => {
+    vi.stubGlobal("fetch", answers(shown("a")));
+    vi.mocked(fetchPublicAlert).mockResolvedValue({ status: "unavailable" });
+    render(
+      <>
+        <KeepCurrent alerts={shown("a")} readAt={Date.now()} />
+        {await LinkedAlert({ identifier: "a" })}
+      </>
+    );
+    await pass(READ_OFTEN_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
 
   it("reads the page at the answer of a slow check, not at the one after it", async () => {
     vi.spyOn(Math, "random").mockReturnValue(1);

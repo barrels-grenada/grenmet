@@ -111,14 +111,35 @@ export function NamesUntil({
   );
 }
 
-/** `children` now, and what the server prepared for each moment at which a part starts or ends. */
+/**
+ * `children` now, and what the server prepared for each moment at which a part starts or
+ * ends. From `unknownFrom` on nothing is prepared: the whole warning stays, below a line that
+ * says so (`detailsAtEachChange`).
+ */
 export function AsPartsChange({
   children,
   later,
+  unknownFrom,
 }: {
   children: ReactNode;
   later: readonly { from: number; shown: ReactNode }[];
+  unknownFrom?: number;
 }) {
   const passed = usePassed(later.map(({ from }) => from));
+  const unknown = usePassed(unknownFrom === undefined ? [] : [unknownFrom]) > 0;
+  if (unknown) {
+    return (
+      <>
+        <p
+          className="ui-note border-gm-risk-amber text-body text-gm-text-primary leading-body mb-6 p-4 font-semibold"
+          role="status"
+        >
+          This page can't tell what is in effect now. The warning below is shown
+          as it was at the last update.
+        </p>
+        {children}
+      </>
+    );
+  }
   return later.find(({ from }) => from === passed)?.shown ?? children;
 }

@@ -222,7 +222,10 @@ the browser's error page. The page then keeps its last warnings, on four conditi
    unavailable", never a lower level or "No active alerts", unless a warning at least as
    severe is still in effect; then it gives that level without a number. The page of one
    warning and the box in a post have all parts. They go on with the parts that are left and
-   say "Ended" after the last one. The page counts by the site's clock, because a
+   say "Ended" after the last one. What they say later is prepared with the page, up to a
+   limit (`MOST_PREPARED`). A larger warning shows all its parts as always; without an answer,
+   from its next start or end, a line above it says that the page can't tell what is in
+   effect. The page counts by the site's clock, because a
    phone's own can be wrong. After the start of a planned warning nothing says "later" or
    "not yet": the status is "Alerts unavailable", unless a warning at least as severe is in
    effect. Not covered: Green alerts and bulletins, which show their times, and the cards of

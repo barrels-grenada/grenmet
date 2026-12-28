@@ -30,6 +30,7 @@ export async function LinkedAlert({
   if (result.status !== "ok") {
     return (
       <p className={cn(FRAME, className)} role="status">
+        {result.status === "unavailable" && <ReadOften />}
         {result.status === "not-found"
           ? "The warning this post refers to is no longer published."
           : "The warning this post refers to can't be loaded right now."}{" "}
@@ -49,12 +50,14 @@ export async function LinkedAlert({
       replaced={Boolean(result.alert.replaced_by_identifier)}
     />
   );
+  const { later, unknownFrom } = detailsAtEachChange(result.alert, now);
   return (
     <AsPartsChange
-      later={detailsAtEachChange(result.alert, now).map((next) => ({
+      later={later.map((next) => ({
         from: next.from,
         shown: box(next.detail),
       }))}
+      unknownFrom={unknownFrom}
     >
       {box(detail)}
     </AsPartsChange>

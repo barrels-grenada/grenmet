@@ -221,24 +221,42 @@ export function toWarningDetail(
 }
 
 /**
+ * How much of a warning is prepared for later, at most: its starts and ends to come, times
+ * its parts, because each of them carries every part again. 250 parts made 241 MB. Grenada
+ * has seven warning areas. In two languages, each part with its own start and end, that is
+ * 14 parts and 28 times, or 392: 0.4 MB with texts of 500 characters, 2.4 MB with the
+ * longest that the API takes.
+ */
+export const MOST_PREPARED = 400;
+
+/**
  * What the page of a warning says from each start and end of a part. An open page that
  * gets no answer goes on with these (`AsPartsChange`), so it shows no part that is over
- * and doesn't miss a worse one that begins.
+ * and doesn't miss a worse one that begins. For a very large warning nothing is prepared:
+ * `unknownFrom` is then its next start or end, from which such a page can't tell what holds.
  * `now` is the time that the page's own text was made for.
  */
 export function detailsAtEachChange(
   alert: CapAlertPublicView,
   now: Date
-): { detail: WarningDetail; from: number }[] {
-  if (alert.lifecycle_state !== "PUBLISHED") return [];
-  const changes = (alert.info ?? [])
+): { later: { detail: WarningDetail; from: number }[]; unknownFrom?: number } {
+  if (alert.lifecycle_state !== "PUBLISHED") return { later: [] };
+  const parts = alert.info ?? [];
+  const times = parts
     .flatMap(({ effective, expires }) => [effective, expires])
     .map((time) => Date.parse(time ?? ""))
-    .filter((time) => time > now.getTime());
-  return [...new Set(changes)].flatMap((from) => {
-    const detail = toWarningDetail(alert, new Date(from));
-    return detail ? { detail, from } : [];
-  });
+    .filter((time) => time > now.getTime())
+    .sort((a, b) => a - b);
+  const changes = [...new Set(times)];
+  if (changes.length * parts.length > MOST_PREPARED) {
+    return { later: [], unknownFrom: changes[0] };
+  }
+  return {
+    later: changes.flatMap((from) => {
+      const detail = toWarningDetail(alert, new Date(from));
+      return detail ? { detail, from } : [];
+    }),
+  };
 }
 
 export interface EndedWarning {

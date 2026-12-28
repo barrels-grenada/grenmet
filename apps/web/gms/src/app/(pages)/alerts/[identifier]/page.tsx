@@ -384,12 +384,14 @@ export default async function WarningPage({ params, searchParams }: Props) {
   const text = (shown: WarningDetail) => (
     <WarningText detail={shown} icons={icons} previous={previousDetail} />
   );
+  const { later, unknownFrom } = detailsAtEachChange(result.alert, now);
   return (
     <AsPartsChange
-      later={detailsAtEachChange(result.alert, now).map((next) => ({
+      later={later.map((next) => ({
         from: next.from,
         shown: text(next.detail),
       }))}
+      unknownFrom={unknownFrom}
     >
       {text(detail)}
     </AsPartsChange>

@@ -20,6 +20,7 @@ import type { AlertsResult } from "@/lib/cap-alerts";
 import { warningVersion } from "@/lib/cap-alerts";
 import { fetchEventIcons } from "@/lib/event-icons";
 import type { GreenAlerts } from "@/lib/green-alerts";
+import { MOST_PREPARED } from "@/lib/warning-detail";
 
 /**
  * A page that gets no answer keeps its last warnings under a notice. A list has one part
@@ -85,6 +86,7 @@ const OTHER_CARD = /Strong wind b/u;
 const ENDED = /\bended\b/iu;
 const STATUS_WITH_NUMBER = /\d active/u;
 const MAY_GO_ON = "May still be in effect";
+const CANT_TELL = "This page can't tell what is in effect now.";
 const END_PASSED =
   "This end has passed. Other areas may still be under this warning.";
 const text = () => document.body.textContent ?? "";
@@ -371,6 +373,56 @@ describe("one warning on an open page without an answer", () => {
     await pass(60);
     expect(text()).toContain("Ended");
     expect(text()).not.toContain("What to do");
+  });
+
+  // Each part has its own end and all start before: as many times as parts.
+  it.each([
+    ["above the limit", 21, true],
+    ["just below the limit", 20, false],
+  ])("a warning %s shows all its parts", async (_name, count, large) => {
+    expect(count * count > MOST_PREPARED).toBe(large);
+    const [part] = oneWarning.info ?? [];
+    const info = Array.from({ length: count }, (_, i) => ({
+      ...part,
+      areas: [{ area_desc: `Area ${i}` }],
+      expires: at(60 * (i + 1)),
+      headline: `Strong wind in area ${i}`,
+      id: `part-${i}`,
+      sequence: i,
+    }));
+    vi.mocked(fetchPublicAlert).mockResolvedValue({
+      alert: { ...oneWarning, info } as unknown as CapAlertPublicView,
+      status: "ok",
+    });
+    const pages = [
+      await WarningPage({
+        params: Promise.resolve({ identifier: "a" }),
+        searchParams: Promise.resolve({}),
+      }),
+      await LinkedAlert({ identifier: "a" }),
+    ];
+    for (const page of pages) {
+      const { unmount } = render(
+        <>
+          <KeepCurrent alerts={read(warning("a", 60))} readAt={START} />
+          {page}
+        </>
+      );
+      const shown = () =>
+        info.filter(({ headline }) =>
+          new RegExp(`${headline}(?!\\d)`, "u").test(text())
+        ).length;
+      expect(shown()).toBe(count);
+      await pass(59);
+      expect(shown()).toBe(count);
+      expect(text()).not.toContain(CANT_TELL);
+      await pass(1);
+      // Never hidden or shortened: only the line above it is new.
+      expect(shown()).toBe(large ? count : count - 1);
+      expect(text().includes(CANT_TELL)).toBe(large);
+      unmount();
+      vi.setSystemTime(START);
+    }
   });
 
   it("shows a worse part from its start", async () => {

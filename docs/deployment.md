@@ -650,9 +650,9 @@ are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `pub
 sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
 keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
 The docs app is a static export (`output: "export"`), like Elections.
-Cloudflare Pages builds it (project `barrels-docs-staging`; `barrels-docs` is created at the
-cutover, steps in [`operations/pages-cutover.md`](operations/pages-cutover.md)); the DigitalOcean
-`web-docs` container keeps serving the same `out/` until its removal release.
+Cloudflare Pages serves it: `barrels-docs` since 28 Dec 2026 and `barrels-docs-staging`. The
+DigitalOcean `web-docs` container still runs as the way back
+([`operations/pages-cutover.md`](operations/pages-cutover.md)).
 
 | Setting | Value |
 | --- | --- |
@@ -1119,7 +1119,7 @@ the end of this section after a host change.
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | GMS Pro (`apps/web/gmsdash`) | 3013 | https://gmspro.barrels.gd (`gmsdash.barrels.gd` redirects, #4264) | https://gmspro.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean; staging on Cloudflare Pages (`barrels-docs-staging`) | Live: 200; staging behind Cloudflare Access |
+| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | Cloudflare Pages (`barrels-docs`, `barrels-docs-staging`) | Live: 200; staging behind Cloudflare Access |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | Cloudflare Pages (`barrels-mbia`, `barrels-mbia-staging`) | Live: 200; staging behind Cloudflare Access |
 | GAA corporate site (`apps/web/gaa`) | 3060 | https://gaa.barrels.gd (planned) | https://gaa.staging.barrels.gd | GAA (client) | Cloudflare Pages (`barrels-gaa-staging`; live project not created yet) | Production: 302 to barrels.gd (Cloudflare rule); staging behind Cloudflare Access (27 Dec 2026) |
 | Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | https://babydoll.staging.barrels.gd | Babydoll Beauty Bar (client) | Cloudflare Pages (`babydoll-site`; the client's zone, on Barrels' Cloudflare account; staging `babydoll-site-staging`, branch `staging`) | Live: 200; staging behind Cloudflare Access (27 Dec 2026); `www.babydollbeautybar.com` 301 to the apex |

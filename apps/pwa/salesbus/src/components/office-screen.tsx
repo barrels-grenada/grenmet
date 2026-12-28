@@ -1,8 +1,12 @@
 "use client";
 
 import type { SalesbusRoutePublic as Route } from "@barrelsgd/api-client";
+import { DraftNotice } from "@barrelsgd/pwa-kit/components/draft-notice";
+import type { DraftSlot } from "@barrelsgd/pwa-kit/lib/draft";
+import { useKeepDraft } from "@barrelsgd/pwa-kit/lib/draft";
 import { useRef, useState } from "react";
 import { FIELD, PRIMARY_BUTTON } from "@/components/notice";
+import type { RouteDraft } from "@/lib/drafts";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 
@@ -15,19 +19,39 @@ interface OfficeProps {
     | { readonly ok: true; readonly value: Route }
     | { readonly ok: false; readonly problem: Problem }
   >;
+  readonly draft: DraftSlot<RouteDraft>;
   readonly onCreated: (route: Route) => void;
   readonly routes: Route[];
 }
 
 /** Routes: the existing ones, and a form to add one (a name, one stop per line). */
-export function OfficeScreen({ create, onCreated, routes }: OfficeProps) {
-  const [name, setName] = useState("");
-  const [stopsText, setStopsText] = useState("");
+export function OfficeScreen({
+  create,
+  draft,
+  onCreated,
+  routes,
+}: OfficeProps) {
+  const [kept, setKept] = useState(() => draft.read());
+  const [name, setName] = useState(kept?.name ?? "");
+  const [stopsText, setStopsText] = useState(kept?.stopsText ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // One key per attempt: a double tap, or a retry of the same entry, adds one route.
-  const key = useRef(crypto.randomUUID());
+  const key = useRef(kept?.key ?? crypto.randomUUID());
   const inFlight = useRef(false);
+  useKeepDraft(
+    draft,
+    name === "" && stopsText === ""
+      ? null
+      : { key: key.current, name, stopsText }
+  );
+
+  function startAgain() {
+    key.current = crypto.randomUUID();
+    setKept(null);
+    setName("");
+    setStopsText("");
+  }
 
   async function submit() {
     if (inFlight.current) {
@@ -59,9 +83,7 @@ export function OfficeScreen({ create, onCreated, routes }: OfficeProps) {
       );
       return;
     }
-    key.current = crypto.randomUUID();
-    setName("");
-    setStopsText("");
+    startAgain();
     onCreated(outcome.value);
   }
 
@@ -96,6 +118,7 @@ export function OfficeScreen({ create, onCreated, routes }: OfficeProps) {
         }}
       >
         <h3 className="text-xl font-semibold">New route</h3>
+        {kept ? <DraftNotice onClear={startAgain} /> : null}
         <label className="flex flex-col gap-2 text-lg font-semibold">
           Route name
           <input

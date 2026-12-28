@@ -1,6 +1,9 @@
 "use client";
 
 import type { CarparkStaffView } from "@barrelsgd/api-client";
+import { DraftNotice } from "@barrelsgd/pwa-kit/components/draft-notice";
+import type { DraftSlot } from "@barrelsgd/pwa-kit/lib/draft";
+import { useKeepDraft } from "@barrelsgd/pwa-kit/lib/draft";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";
 import { FIELD, PRIMARY_BUTTON } from "@/components/notice";
@@ -21,23 +24,80 @@ function spaces(text: string): number | null | undefined {
   return value >= 1 && value <= MAX_SPACES ? value : undefined;
 }
 
-/** Adds a car park or changes one. A new one starts off the public website. */
-export function CarParkForm({
-  existing,
-  onSave,
-}: {
+/** The form as typed. */
+export interface CarParkDraft {
+  readonly count: string;
+  readonly inUse: boolean;
+  readonly isPublic: boolean;
+  readonly name: string;
+  readonly place: string;
+}
+
+export function parseCarParkDraft(value: unknown): CarParkDraft | null {
+  const row = value as Partial<CarParkDraft> | null;
+  return typeof row?.count === "string" &&
+    typeof row.name === "string" &&
+    typeof row.place === "string" &&
+    typeof row.inUse === "boolean" &&
+    typeof row.isPublic === "boolean"
+    ? (row as CarParkDraft)
+    : null;
+}
+
+function savedOf(existing: CarparkStaffView | null): CarParkDraft {
+  return {
+    count: existing?.space_count?.toString() ?? "",
+    inUse: existing?.in_use ?? true,
+    isPublic: existing?.is_public ?? false,
+    name: existing?.name ?? "",
+    place: existing?.place ?? "",
+  };
+}
+
+/** The form, opened with what was typed earlier. "Start again" opens it afresh. */
+export function CarParkForm(props: FormProps) {
+  const [round, setRound] = useState(0);
+  return (
+    <Fields
+      {...props}
+      key={round}
+      onRestart={() => {
+        props.draft.clear();
+        setRound(round + 1);
+      }}
+    />
+  );
+}
+
+interface FormProps {
+  readonly draft: DraftSlot<CarParkDraft>;
   readonly existing: CarparkStaffView | null;
   /** Answers the problem, or null when it was saved. */
   readonly onSave: (details: CarParkDetails) => Promise<Problem | null>;
-}) {
+}
+
+/** Adds a car park or changes one. A new one starts off the public website. */
+function Fields({
+  draft,
+  existing,
+  onRestart,
+  onSave,
+}: FormProps & { readonly onRestart: () => void }) {
   const id = useId();
-  const [name, setName] = useState(existing?.name ?? "");
-  const [place, setPlace] = useState(existing?.place ?? "");
-  const [count, setCount] = useState(existing?.space_count?.toString() ?? "");
-  const [inUse, setInUse] = useState(existing?.in_use ?? true);
-  const [isPublic, setIsPublic] = useState(existing?.is_public ?? false);
+  const [kept] = useState(() => draft.read());
+  const saved = savedOf(existing);
+  const start = kept ?? saved;
+  const [name, setName] = useState(start.name);
+  const [place, setPlace] = useState(start.place);
+  const [count, setCount] = useState(start.count);
+  const [inUse, setInUse] = useState(start.inUse);
+  const [isPublic, setIsPublic] = useState(start.isPublic);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  const typed: CarParkDraft = { count, inUse, isPublic, name, place };
+  const changed = JSON.stringify(typed) !== JSON.stringify(saved);
+  useKeepDraft(draft, changed ? typed : null);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -61,7 +121,12 @@ export function CarParkForm({
       place: place.trim(),
       space_count: spaceCount,
     });
-    if (problem) {
+    if (problem === null) {
+      draft.clear();
+    } else {
+      if (problem.kind === "conflict") {
+        draft.clear(); // The next opening starts from what the other person saved.
+      }
       setSaving(false);
       setMessage(problemMessage(problem));
     }
@@ -73,6 +138,7 @@ export function CarParkForm({
       noValidate
       onSubmit={(event) => void save(event)}
     >
+      {kept ? <DraftNotice onClear={onRestart} /> : null}
       {/* Only the fields scroll, so Save stays in sight above the keyboard. */}
       <fieldset
         className="-mx-1 flex max-h-[62dvh] min-w-0 flex-col gap-4 overflow-y-auto px-1"

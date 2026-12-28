@@ -1,5 +1,8 @@
 "use client";
 
+import { NoConnection } from "@barrelsgd/pwa-kit/components/no-connection";
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import { useBackOnline } from "@barrelsgd/pwa-kit/lib/use-online";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatSoldAt, ReceiptView } from "@/components/receipt-view";
 import { ALERT, BUTTON, BUTTON_QUIET, NOTICE } from "@/components/ui";
@@ -47,6 +50,8 @@ export function TodayScreen({
   useEffect(() => {
     void load();
   }, [load]);
+  useBackOnline(load);
+  useBackStep(selected !== null, () => setSelected(null));
 
   async function loadMore() {
     if (!day) {
@@ -81,6 +86,10 @@ export function TodayScreen({
         session={session}
       />
     );
+  }
+
+  if (day === null && problem?.kind === "no-signal") {
+    return <NoConnection app="Shop Keeper" onRetry={load} />;
   }
 
   return (

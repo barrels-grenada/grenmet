@@ -1,5 +1,6 @@
 "use client";
 
+import { useOnline } from "@barrelsgd/pwa-kit/lib/use-online";
 import { useEffect, useState } from "react";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -16,6 +17,8 @@ const BUTTON =
 
 /** Sign in with the Barrels account, at auth.barrels.gd. No form here. */
 export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
+  // Offline the sign-in site would open as the browser's own error page.
+  const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -76,7 +79,7 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
 
       <button
         className={BUTTON}
-        disabled={busy}
+        disabled={busy || !online}
         onClick={() => void start()}
         type="button"
       >

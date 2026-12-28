@@ -350,16 +350,22 @@ describe("Shop Keeper sign-in at auth.barrels.gd", () => {
   });
 
   it("asks auth for a fresh credential (prompt=login) after Sign out, until the next sign-in lands", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     signInAlready();
     routeFetch({ ...TILL_ROUTES, [LOGOUT]: () => json(200, {}) });
     const navigate = vi.fn();
     render(<ShopApp navigate={navigate} />);
     await screen.findByText("Milk 1L");
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sign in with Barrels" })
-    );
+    const signIn = await screen.findByRole("button", {
+      name: "Sign in with Barrels",
+    });
+    // Offline the sign-in site would open as the browser's own error page.
+    expect(signIn).toBeDisabled();
+    onLine.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(signIn).toBeEnabled());
+    fireEvent.click(signIn);
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.searchParams.get("prompt")).toBe("login");

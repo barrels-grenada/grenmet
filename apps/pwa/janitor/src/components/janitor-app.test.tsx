@@ -348,7 +348,7 @@ describe("Janitor Me", () => {
   });
 
   it("asks auth for a fresh credential (prompt=login) after an offline Sign out, until the next sign-in lands", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     routeFetch({
       [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
@@ -358,9 +358,13 @@ describe("Janitor Me", () => {
     render(<JanitorApp navigate={navigate} />);
     fireEvent.click(await screen.findByRole("button", { name: "Me" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sign in with Barrels" })
-    );
+    const signIn = await screen.findByRole("button", {
+      name: "Sign in with Barrels",
+    });
+    onLine.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(signIn).toBeEnabled());
+    fireEvent.click(signIn);
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.searchParams.get("prompt")).toBe("login");
@@ -545,7 +549,9 @@ describe("Janitor Me", () => {
     });
     render(<JanitorApp />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("No connection");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No answer from Barrels"
+    );
     offline = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 

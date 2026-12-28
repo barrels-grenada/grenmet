@@ -50,14 +50,16 @@ A van driver, outdoors, one hand on the phone and the other on stock. So:
 
 ## States
 
-Every list shows loading, empty, error with "Try again", and an offline banner
-("No connection") above the screen when the device is offline. A stop that could
+Every list shows loading, empty and error with "Try again". Without internet the app
+opens on a "No connection" page that shows nothing read earlier; a screen that was
+already open gets a banner saying that it may be old. A stop that could
 not be saved stays on screen with its entries and a retry; nothing is dropped.
 
 ## Storage
 
 `localStorage` holds the session token and the chosen business id (ADR-0086:
 the session lasts 30 days, 14 idle); the access token stays in memory and the
-sign-in attempt lives in `sessionStorage` for the round trip. Nothing in
-IndexedDB or a service-worker cache; offline selling needs its own decision
+sign-in attempt lives in `sessionStorage` for the round trip. A stop or a route that
+is not saved yet is kept for the same person for 12 hours and deleted at sign-out.
+Nothing in IndexedDB; the service-worker cache holds only the app's own files; offline selling needs its own decision
 (#2670 is online only).

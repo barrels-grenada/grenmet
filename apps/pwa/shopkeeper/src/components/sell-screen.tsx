@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { FormEvent } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ALERT, BUTTON, BUTTON_QUIET, FIELD, NOTICE } from "@/components/ui";
@@ -66,6 +67,11 @@ export function SellScreen({
     returnFocusTo.current = productId;
     setPicking(null);
   }
+  useBackStep(picking !== null, () => {
+    if (picking) {
+      closePicker(picking.product.id);
+    }
+  });
   // Focus goes back after the picker has left the page, in the same commit, never on a timer.
   useLayoutEffect(() => {
     const productId = returnFocusTo.current;

@@ -40,8 +40,10 @@ const RE_HILL_SHOP = /Hill Shop/u;
 const RE_ALREADY_SAVED_BY_SOMEONE_ELSE = /already saved by someone else/u;
 const RE_NO_ROUTES_YET = /No routes yet/u;
 const RE_STOPS_ONE_PER_LINE = /Stops, one per line/u;
-const RE_NO_CONNECTION_WHAT_YOU_HAVE_EN =
-  /No connection\. What you have entered/u;
+const RE_SIGN_IN_WAITS = /No connection\. Sign-in waits/u;
+const RE_TYPED_EARLIER = /What you typed earlier/u;
+const RE_NOT_FINISHED = /1 not finished for .* Signing out deletes it\./u;
+const RE_KEPT = /is kept on this phone/u;
 
 const SHOP = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
@@ -339,7 +341,7 @@ describe("Salesbus sign-in at auth.barrels.gd", () => {
   });
 
   it("asks auth for a fresh credential after Sign out when offline, then goes back to normal", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     signInAlready();
     routeFetch({
       ...SIGNED_IN_ROUTES,
@@ -350,9 +352,13 @@ describe("Salesbus sign-in at auth.barrels.gd", () => {
     render(<VanApp navigate={navigate} />);
     await screen.findByText("North run");
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sign in with Barrels" })
-    );
+    const signIn = await screen.findByRole("button", {
+      name: "Sign in with Barrels",
+    });
+    onLine.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(signIn).toBeEnabled());
+    fireEvent.click(signIn);
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.searchParams.get("prompt")).toBe("login");
@@ -670,14 +676,18 @@ describe("Salesbus empty, error and offline states", () => {
     render(<VanApp />);
     await screen.findByRole("heading", { name: "Sign in to Salesbus" });
 
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     window.dispatchEvent(new Event("offline"));
 
+    expect(await screen.findByText(RE_SIGN_IN_WAITS)).toBeInTheDocument();
+    // The sign-in site would open as the browser's own error page.
     expect(
-      await screen.findByText(RE_NO_CONNECTION_WHAT_YOU_HAVE_EN)
-    ).toBeInTheDocument();
+      screen.getByRole("button", { name: "Sign in with Barrels" })
+    ).toBeDisabled();
+    onLine.mockReturnValue(true);
     window.dispatchEvent(new Event("online"));
     await waitFor(() =>
-      expect(screen.queryByText(RE_NO_CONNECTION_WHAT_YOU_HAVE_EN)).toBeNull()
+      expect(screen.queryByText(RE_SIGN_IN_WAITS)).toBeNull()
     );
   });
 
@@ -733,5 +743,160 @@ describe("Salesbus start-up", () => {
 
     await waitFor(() => expect(countCalls(spy, ROUTES)).toBeGreaterThan(0));
     expect(countCalls(spy, REFRESH)).toBe(1);
+  });
+});
+
+/** Today's run is open and no stop is recorded yet. */
+const ON_THE_ROAD = {
+  ...SIGNED_IN_ROUTES,
+  [RUNS]: () => json(200, page([RUN])),
+  [`GET ${BASE}/runs/${RUN_ID}/visits`]: () => json(200, []),
+};
+
+describe("Salesbus without internet", () => {
+  const cash = () => screen.getByLabelText("Cash collected (XCD)");
+  const openCornerShop = async () =>
+    fireEvent.click(
+      await screen.findByRole("button", { name: RE_CORNER_SHOP })
+    );
+  const typeCash = (value: string) =>
+    fireEvent.change(cash(), { target: { value } });
+
+  it("says so instead of the stops, and opens them once there is an answer", async () => {
+    signInAlready();
+    let answers = false;
+    routeFetch({
+      ...ON_THE_ROAD,
+      [ROUTES]: () => {
+        if (!answers) {
+          throw new TypeError("Failed to fetch");
+        }
+        return json(200, page([ROUTE]));
+      },
+    });
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "No answer from Barrels" });
+    expect(screen.queryByText(RE_CORNER_SHOP)).toBeNull();
+    answers = true;
+    window.dispatchEvent(new Event("online"));
+    await screen.findByRole("button", { name: RE_CORNER_SHOP });
+  });
+
+  it("keeps a typed stop through a restart and sends it as the same visit", async () => {
+    signInAlready();
+    const ids: unknown[] = [];
+    const calls = {
+      ...ON_THE_ROAD,
+      [`POST ${BASE}/runs/${RUN_ID}/visits`]: async (request: Request) => {
+        const visit = await request.json();
+        ids.push(visit.id);
+        if (ids.length === 1) {
+          throw new TypeError("Failed to fetch");
+        }
+        return json(201, visitFrom(visit));
+      },
+    };
+    routeFetch(calls);
+    render(<VanApp />);
+    await openCornerShop();
+    typeCash("10");
+    fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
+    await screen.findByText("No connection. Check the signal and try again.");
+
+    cleanup();
+    routeFetch(calls);
+    render(<VanApp />);
+    await openCornerShop();
+    screen.getByText(RE_TYPED_EARLIER);
+    expect(cash()).toHaveValue("10");
+    fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
+    await waitFor(() => expect(ids).toHaveLength(2));
+    expect(ids[1]).toBe(ids[0]);
+    await screen.findByRole("button", { name: RE_CORNER_SHOP });
+    expect(Object.keys(window.localStorage).join()).not.toContain("draft");
+  });
+
+  it("empties a kept stop on Start again", async () => {
+    signInAlready();
+    routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    await openCornerShop();
+    typeCash("10");
+    fireEvent.click(screen.getByRole("button", { name: "Back to stops" }));
+    await openCornerShop();
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(cash()).toHaveValue("");
+    expect(screen.queryByText(RE_TYPED_EARLIER)).toBeNull();
+  });
+
+  it("asks before a sign-out that deletes typed work, then deletes it", async () => {
+    signInAlready();
+    routeFetch({
+      ...ON_THE_ROAD,
+      "POST /api/v1/auth/sessions/logout": () => json(200, {}),
+    });
+    const navigate = vi.fn();
+    render(<VanApp navigate={navigate} />);
+    await openCornerShop();
+    typeCash("10");
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    screen.getByText(RE_NOT_FINISHED);
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out and delete it" })
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    expect(Object.keys(window.localStorage).join()).not.toContain("draft");
+  });
+
+  it("says that typed work is kept when it opens without an answer", async () => {
+    signInAlready();
+    routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    await openCornerShop();
+    typeCash("10");
+    cleanup();
+    routeFetch({
+      [REFRESH]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    render(<VanApp />);
+    await screen.findByText(RE_KEPT);
+  });
+});
+
+describe("the phone's Back in Salesbus", () => {
+  const back = () => window.history.back();
+
+  it("goes from the reason to the stop, and from the stop to the stops", async () => {
+    signInAlready();
+    routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: RE_CORNER_SHOP })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Skip stop" }));
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(2));
+    back();
+    await screen.findByRole("button", { name: "Save stop" });
+    back();
+    await screen.findByRole("button", { name: RE_CORNER_SHOP });
+    await waitFor(() => expect(window.history.state?.pwaStep ?? 0).toBe(0));
+  });
+
+  it("goes from another tab to Today, and from the businesses to the open one", async () => {
+    signInAlready();
+    routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    fireEvent.click(await screen.findByRole("button", { name: "Routes" }));
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
+    back();
+    await screen.findByRole("button", { name: RE_CORNER_SHOP });
+    fireEvent.click(screen.getByRole("button", { name: "Switch business" }));
+    await screen.findByRole("heading", { name: "Choose a business" });
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
+    back();
+    await screen.findByRole("button", { name: RE_CORNER_SHOP });
   });
 });

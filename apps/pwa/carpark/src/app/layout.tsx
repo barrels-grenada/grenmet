@@ -1,3 +1,4 @@
+import { OfflineShell } from "@barrelsgd/pwa-kit/components/offline-shell";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { env } from "@/env";
@@ -33,7 +34,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html className="h-full antialiased" lang="en">
-      <body className="font-sans">{children}</body>
+      <body className="font-sans">
+        <OfflineShell app="carpark" enabled={env.OFFLINE_SHELL} />
+        {children}
+      </body>
     </html>
   );
 }

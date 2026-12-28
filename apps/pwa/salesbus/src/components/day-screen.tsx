@@ -4,6 +4,7 @@ import type {
   SalesbusRunPublic as Run,
   SalesbusRunSummary as RunSummary,
 } from "@barrelsgd/api-client";
+import { useBackOnline } from "@barrelsgd/pwa-kit/lib/use-online";
 import { useCallback, useEffect, useState } from "react";
 import {
   Empty,
@@ -63,6 +64,7 @@ function SummaryCard({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useBackOnline(refresh);
 
   if (problem) {
     return <ProblemNotice onRetry={() => void refresh()} problem={problem} />;

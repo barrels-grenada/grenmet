@@ -69,5 +69,7 @@ restart of the home-screen app keeps the person signed in until the server ends 
 session; the access token stays in memory. This tab's `sessionStorage` holds the sign-in
 attempt for the round trip. The sale in flight is in `localStorage` per person and business
 (owner decision, #3778), so it survives an app restart: no tokens or customer details,
-deleted by a sign-out that has named it or when the app is opened after 24 hours. Nothing goes in IndexedDB, a
-service-worker cache or a URL. A test in `apps/pwa/shopkeeper` proves this.
+deleted by a sign-out that has named it or when the app is opened after 24 hours. An unfinished
+basket is kept the same way for 12 hours; a line whose price or VAT rule has changed since is taken
+out and named. Nothing goes in IndexedDB or a URL, and the service-worker cache holds only the app's
+own files. A test in `apps/pwa/shopkeeper` proves this.

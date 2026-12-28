@@ -1,0 +1,181 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { expect, test } from "vitest";
+
+const ORIGIN = "https://app.example";
+const read = (path: string) =>
+  readFileSync(new URL(path, import.meta.url), "utf8");
+const WORKER = read("../../scripts/shell-worker.js");
+const HTML =
+  '<link href="/_next/static/a.css"><script src="/_next/static/a.js"></script>';
+
+type Page = ReturnType<typeof page>;
+type Item = string | { readonly url: string };
+type Handler = (event: object) => void;
+
+/** The worker in a phone whose network is `network(path)`, or none when it throws. */
+function phone(network: (path: string) => Page) {
+  const stores = new Map<string, Map<string, Page>>([["bus-shell", new Map()]]);
+  const handlers = new Map<string, Handler>();
+  const pathOf = (item: Item) =>
+    new URL(typeof item === "string" ? item : item.url, ORIGIN).pathname;
+  const asked: string[] = [];
+  const fetch = (item: Item) => {
+    asked.push(typeof item === "string" ? item : item.url);
+    // A network that throws is a refused promise, as in a browser.
+    return new Promise<Page>((resolve) => resolve(network(pathOf(item))));
+  };
+  const cacheOf = (name: string) => {
+    const store = stores.get(name) ?? new Map<string, Page>();
+    stores.set(name, store);
+    return {
+      add: async (path: string) => {
+        store.set(path, await fetch(path));
+      },
+      async addAll(paths: string[]) {
+        for (const path of paths) {
+          store.set(path, await fetch(path));
+        }
+      },
+      delete: (item: Item) => store.delete(pathOf(item)),
+      keys: () => [...store.keys()].map((path) => ({ url: ORIGIN + path })),
+      match: (item: Item) => store.get(pathOf(item)),
+      put: (item: Item, response: Page) => store.set(pathOf(item), response),
+    };
+  };
+  const caches = {
+    delete: (name: string) => stores.delete(name),
+    keys: () => Promise.resolve([...stores.keys()]),
+    match: (item: Item) => {
+      const store = [...stores.values()].find((one) => one.has(pathOf(item)));
+      return Promise.resolve(store?.get(pathOf(item)));
+    },
+    open: (name: string) => cacheOf(name),
+  };
+  const self = {
+    addEventListener: (type: string, handler: Handler) =>
+      handlers.set(type, handler),
+    clients: { claim: () => undefined },
+    location: { origin: ORIGIN },
+    skipWaiting: () => undefined,
+  };
+  runInNewContext(WORKER, { URL, caches, fetch, self, setTimeout });
+  const run = async (type: string) => {
+    let work: Promise<unknown> | undefined;
+    handlers.get(type)?.({
+      waitUntil: (promise: Promise<unknown>) => {
+        work = promise;
+      },
+    });
+    await work;
+  };
+  return {
+    asked,
+    stores,
+    async open(url: string, options: object = {}) {
+      let answer: Promise<Page> | undefined;
+      const waiting: Promise<unknown>[] = [];
+      handlers.get("fetch")?.({
+        request: { method: "GET", mode: "navigate", url, ...options },
+        respondWith: (promise: Promise<Page>) => {
+          answer = promise;
+        },
+        waitUntil: (promise: Promise<unknown>) => waiting.push(promise),
+      });
+      const response = await answer;
+      await Promise.all(waiting);
+      return response;
+    },
+    async start() {
+      await run("install");
+      await run("activate");
+    },
+  };
+}
+
+function page(body = HTML, extra = {}) {
+  return {
+    clone() {
+      return this;
+    },
+    ok: true,
+    redirected: false,
+    text: () => Promise.resolve(body),
+    type: "basic",
+    ...extra,
+  };
+}
+
+test("every app has the shared worker unchanged", () => {
+  for (const app of ["bus", "carpark", "salesbus", "shopkeeper"]) {
+    expect(read(`../../../../apps/pwa/${app}/public/sw.js`), app).toBe(WORKER);
+  }
+});
+
+test("opens the kept page without internet, also on the way back from sign-in", async () => {
+  let online = true;
+  const kept = page();
+  const app = phone(() => {
+    if (!online) {
+      throw new TypeError("Failed to fetch");
+    }
+    return kept;
+  });
+  await app.start();
+  expect([...app.stores.keys()]).toEqual(["pwa-shell"]);
+  online = false;
+  expect(await app.open(`${ORIGIN}/`)).toBe(kept);
+  expect(await app.open(`${ORIGIN}/?code=one&state=two`)).toBe(kept);
+  const names = [...(app.stores.get("pwa-shell")?.keys() ?? [])].join(" ");
+  expect(names.includes("/_next/static/a.js")).toBe(true);
+  expect(names.includes("code")).toBe(false);
+});
+
+test("works in an app without a font of its own", async () => {
+  const kept = page();
+  const app = phone((path) => {
+    if (path.startsWith("/fonts/")) {
+      throw new TypeError("Request failed");
+    }
+    return kept;
+  });
+  await app.start();
+  expect(app.stores.get("pwa-shell")?.get("/")).toBe(kept);
+});
+
+test("shows the new page when there is internet", async () => {
+  let current = page();
+  const app = phone(() => current);
+  await app.start();
+  current = page('<script src="/_next/static/b.js"></script>');
+  expect(await app.open(`${ORIGIN}/`)).toBe(current);
+  const files = [...(app.stores.get("pwa-shell")?.keys() ?? [])];
+  expect(files.includes("/_next/static/b.js")).toBe(true);
+  expect(files.includes("/_next/static/a.js")).toBe(false);
+});
+
+test("never keeps an error page or a sign-in gate", async () => {
+  const good = page();
+  let answer = good;
+  const app = phone(() => answer);
+  await app.start();
+  for (const extra of [
+    { ok: false },
+    { redirected: true },
+    { type: "opaque" },
+  ]) {
+    answer = page("<p>not the app</p>", extra);
+    await app.open(`${ORIGIN}/`);
+    expect(app.stores.get("pwa-shell")?.get("/")).toBe(good);
+  }
+});
+
+test("leaves the API and every write alone", async () => {
+  const app = phone(() => page());
+  await app.start();
+  const before = app.asked.length;
+  await app.open("https://api.example/api/v1/orders", { mode: "cors" });
+  await app.open(`${ORIGIN}/`, { method: "POST" });
+  await app.open(`${ORIGIN}/data.json`, { mode: "cors" });
+  expect(app.asked.length).toBe(before);
+});

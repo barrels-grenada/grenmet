@@ -78,6 +78,9 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   - **Today** (`today-screen.tsx`): net takings and counts from `GET /commerce/org/sales`
     (Grenada day, voids subtract), the list, a receipt per row, and a void behind a
     confirmation (own client id, kept until it works).
+  - **Basket** (`src/lib/basket-draft.ts`, `use-basket.ts`): kept for this person until it is
+    charged. After a restart, and whenever the products are read again, a line whose price or
+    VAT rule changed is taken out and named: an old price is never charged.
   - Online only; no offline sales, camera barcode, printer or trust yet.
 - **Install hint** (`install-after-sale.tsx`, #2585): under the receipt of a sale just
   recorded, below New sale. Mounting there marks the moment of value, so the kit's hint
@@ -96,8 +99,10 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
   sale completes, never at sign-in; a snooze must outlive the tab). The possibly-recorded
   sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; removed on a definite server answer, by a sign-out that has named it, and otherwise when the app is opened after 24 hours, #3778). The pending void (`shopkeeper.void.<user>.<business>.<sale>`: the void id and a save time) follows the same rules (#3881). Expired sale and void records are swept when the app starts or is shown again (`sweepExpiredAttempts`); a forced session end keeps its records so the same person can still ask the server after signing in again. `sessionStorage` holds
-  the sign-in attempt (verifier, state) for the round trip only, and a mark until it is finished. The access token stays in memory. Nothing in IndexedDB, a
-  service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.
+  the sign-in attempt (verifier, state) for the round trip only, and a mark until it is finished. The access token stays in memory. The unfinished basket is
+  `shopkeeper.draft.<user>.<business scope>` (products, prices and counts, no customer; 12 hours, deleted by a
+  charge or a sign-out that has named it). Nothing in IndexedDB or a URL; the service-worker cache holds the
+  app's own files only. `src/components/shop-app.test.tsx` covers the storage split.
   `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
   slices) need their own decision before they are stored on the phone. The selling exceptions are the
   possibly-recorded sale and void above (`localStorage`, per person and business, deleted by a sign-out that has named them, or when the app is opened after 24 hours).
@@ -115,7 +120,7 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   the staging API. On Pages it refuses a build with no API, or with the wrong one
   for its branch. Never write a staging origin into `public/_headers`.
 - Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
-  and there is no service worker (see Storage). The app has one address: any other
+  and `public/sw.js` (the kit's shared worker) keeps the page and its files, never an answer. The app has one address: any other
   is the export's `404.html` (`src/app/not-found.tsx`), which goes to `/`. Do not
   add `public/_redirects`. `src/pages-files.test.ts` checks all of this.
 - Controls at least 44 px tall; inputs at 16 px or more.

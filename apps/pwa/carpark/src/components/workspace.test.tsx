@@ -618,3 +618,70 @@ describe("managing car parks", () => {
     expect(sent[0]?.is_public).toBe(true);
   });
 });
+
+describe("without internet, and with the phone's Back", () => {
+  const name = () => screen.findByLabelText("Name");
+  const addSheet = async () => {
+    fireEvent.click(await level("Add a car park"));
+    await screen.findByRole("dialog");
+  };
+
+  it("shows no car park at all when it never got an answer", async () => {
+    open({
+      [LIST]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await screen.findByRole("heading", { name: "No answer from Barrels" });
+    expect(screen.queryByText("Public car park")).toBeNull();
+  });
+
+  it("says the list may be old while there is no connection", async () => {
+    open({ [LIST]: () => json(200, list([park()])) });
+    await screen.findByRole("heading", { name: "Public car park" });
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    window.dispatchEvent(new Event("offline"));
+    expect(await screen.findByText(RE_OUT_OF_DATE)).toBeInTheDocument();
+  });
+
+  it("keeps a half-typed car park through a restart, until Start again", async () => {
+    const routes = { [LIST]: () => json(200, list([], true)) };
+    open(routes);
+    await addSheet();
+    fireEvent.change(await name(), { target: { value: "Staff" } });
+    cleanup();
+    open(routes);
+    await addSheet();
+    expect(await name()).toHaveValue("Staff");
+    fireEvent.click(await level("Start again"));
+    expect(await name()).toHaveValue("");
+    expect(Object.keys(window.localStorage).join()).not.toContain("draft");
+  });
+
+  it("does not put a half-typed change over one that somebody saved since", async () => {
+    let revision = 3;
+    const routes = {
+      [LIST]: () => json(200, list([park({ revision })], true)),
+    };
+    open(routes);
+    fireEvent.click(await level("Change Public car park"));
+    fireEvent.change(await name(), { target: { value: "Mine" } });
+    cleanup();
+    revision = 4;
+    open(routes);
+    fireEvent.click(await level("Change Public car park"));
+    expect(await name()).toHaveValue("Public car park");
+  });
+
+  it("closes the sheet on Back and stays in the app", async () => {
+    open({ [LIST]: () => json(200, list([], true)) });
+    await addSheet();
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
+    window.history.back();
+    // jsdom never finishes sliding the sheet away.
+    await waitFor(() =>
+      expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed")
+    );
+    expect(window.history.state?.pwaStep ?? 0).toBe(0);
+  });
+});

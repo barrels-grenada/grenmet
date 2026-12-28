@@ -1,6 +1,16 @@
 "use client";
 
+import { AccountBar } from "@barrelsgd/pwa-kit/components/account-bar";
+import { OfflineNotice } from "@barrelsgd/pwa-kit/components/no-connection";
+import type { CountedWork } from "@barrelsgd/pwa-kit/components/shared-phone";
 import { StillSignedIn } from "@barrelsgd/pwa-kit/components/shared-phone";
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import {
+  deleteDrafts,
+  draftKeys,
+  draftWork,
+  sweepDrafts,
+} from "@barrelsgd/pwa-kit/lib/draft";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   readSignIn,
@@ -42,7 +52,11 @@ type Screen =
   | {
       readonly name: "businesses";
       readonly businesses: BusinessChoice[] | null;
+      /** The business that was open: Back returns to it. */
+      readonly from: BusinessChoice | null;
       readonly problem: Problem | null;
+      /** A try again still opens the business chosen earlier. */
+      readonly resume: boolean;
     }
   | { readonly name: "work"; readonly business: BusinessChoice };
 
@@ -87,32 +101,6 @@ function endedNotice(reason: EndReason, by?: string): string {
     : ENDED_NOTICE[reason];
 }
 
-/** True while the device reports no network. A banner, never a blocker. */
-function useOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    setOnline(navigator.onLine);
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
-    return () => {
-      window.removeEventListener("online", up);
-      window.removeEventListener("offline", down);
-    };
-  }, []);
-  return online;
-}
-
-/** Signed in, the short name leaves room for both buttons on one line. */
-function AppName({ short }: { readonly short: boolean }) {
-  return (
-    <p className="text-lg font-semibold">
-      {short ? "Parking" : "Barrels Parking"}
-    </p>
-  );
-}
-
 /**
  * Barrels Parking: sign in at auth.barrels.gd (ADR-0086), pick a business, then work. The session token is kept in localStorage (30 days, 14 idle,
  * ended by the server); the access token stays in memory. The sign-in attempt
@@ -128,9 +116,14 @@ export function ProductApp({
   const [screen, setScreen] = useState<Screen>({ name: "checking" });
   const [session, setSession] = useState<AppSession | null>(null);
   const sessionRef = useRef<AppSession | null>(null);
-  const online = useOnline();
   const returnHandled = useRef(false);
   const [notSignedOut, setNotSignedOut] = useState(false);
+  const from = screen.name === "businesses" ? screen.from : null;
+  useBackStep(from !== null, () => {
+    if (from) {
+      setScreen({ name: "work", business: from });
+    }
+  });
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -146,6 +139,7 @@ export function ProductApp({
       storage: browserLocalStorage(),
     });
     const next = sessionRef.current;
+    sweepDrafts(browserLocalStorage(), APP_KEY);
     setSession(next);
     const stopEnded = next.onEnded((reason, by) =>
       setScreen({ name: "sign-in", notice: endedNotice(reason, by) })
@@ -217,13 +211,25 @@ export function ProductApp({
     );
   }
 
-  /** Signs `leaving` out. When somebody else is signed in by now it says who instead. */
-  async function signOut(leaving: SignedIn | null) {
+  /**
+   * Signs `leaving` out and deletes what they had not finished on this phone. When
+   * somebody else is signed in by now it does neither, and says who that is.
+   */
+  async function signOut(
+    leaving: SignedIn | null,
+    counted: readonly CountedWork[]
+  ) {
     if (!session) {
       return;
     }
     setNotSignedOut(false);
-    const result = await session.signOut(leaving?.id ?? null);
+    const storage = browserLocalStorage();
+    const result = await session.signOut(leaving?.id ?? null, () =>
+      deleteDrafts(
+        storage,
+        counted.map((work) => work.key)
+      )
+    );
     if (result !== "signed-out") {
       setNotSignedOut(result === "not-checked");
       const person = session.person();
@@ -235,6 +241,10 @@ export function ProductApp({
         });
       }
       return;
+    }
+    if (leaving) {
+      // Also what was typed while the server was asked.
+      deleteDrafts(storage, draftKeys(storage, APP_KEY, leaving.id));
     }
     // The signed-in view goes first, so a Back from the next page cannot show it.
     setScreen({ name: "sign-in", notice: null });
@@ -248,47 +258,37 @@ export function ProductApp({
   }
 
   const signedIn = screen.name === "businesses" || screen.name === "work";
+  const person = session?.person() ?? null;
 
   return (
     <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:max-w-4xl">
-      <header className="flex flex-wrap items-center justify-between gap-x-3">
-        <AppName short={signedIn} />
-        {signedIn ? (
-          <div className="flex items-center gap-2">
-            {screen.name === "work" && session ? (
-              <button
-                className="text-pwa-accent min-h-11 px-2 font-semibold whitespace-nowrap"
-                onClick={() => void openBusinesses(session, setScreen, false)}
-                type="button"
-              >
-                Switch business
-              </button>
-            ) : null}
-            <button
-              className="text-pwa-accent min-h-11 px-2 font-semibold whitespace-nowrap"
-              onClick={() => void signOut(session?.person() ?? null)}
-              type="button"
-            >
-              Sign out
-            </button>
-          </div>
-        ) : null}
-      </header>
-      {signedIn && session?.person() ? (
+      {signedIn && session ? (
+        <AccountBar
+          app="Parking"
+          onSignOut={(counted) => signOut(session.person(), counted)}
+          onSwitch={
+            screen.name === "work"
+              ? () =>
+                  void openBusinesses(
+                    session,
+                    setScreen,
+                    false,
+                    screen.business
+                  )
+              : null
+          }
+          work={() => unfinishedOf(session.person())}
+        />
+      ) : (
+        <header className="flex min-h-11 items-center">
+          <p className="text-lg font-semibold">Barrels Parking</p>
+        </header>
+      )}
+      {signedIn && person ? (
         <p className="text-pwa-muted -mt-3 break-words">
-          Signed in as {session.person()?.email}
+          Signed in as {person.email}
         </p>
       ) : null}
-
-      {online ? null : (
-        <p
-          className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg font-semibold"
-          role="alert"
-        >
-          No connection. What you have entered stays on the screen; save again
-          when the signal is back.
-        </p>
-      )}
 
       {notSignedOut ? (
         <p
@@ -312,31 +312,23 @@ export function ProductApp({
         </p>
       ) : null}
 
-      {screen.name === "sign-in" && screen.still && session ? (
-        <StillSignedIn
-          failed={!screen.still.afterSignOut}
-          key={screen.still.person?.id}
-          name={screen.still.person?.email ?? null}
-          onSignOut={() => signOut(screen.still?.person ?? null)}
-        />
-      ) : null}
-
       {screen.name === "sign-in" && session ? (
-        <SignInScreen
-          notice={screen.notice}
-          onStart={beginSignIn}
-          problem={screen.problem}
-        />
+        <SignInArea onSignOut={signOut} onStart={beginSignIn} screen={screen} />
       ) : null}
 
       {screen.name === "businesses" && session ? (
         <BusinessPicker
           businesses={screen.businesses}
+          kept={
+            draftKeys(browserLocalStorage(), APP_KEY, person?.id).length > 0
+          }
           onPick={(business) => {
             session.chooseBusiness(business.id);
             setScreen({ name: "work", business });
           }}
-          onRetry={() => void openBusinesses(session, setScreen, false)}
+          onRetry={() =>
+            void openBusinesses(session, setScreen, screen.resume, screen.from)
+          }
           problem={screen.problem}
         />
       ) : null}
@@ -351,6 +343,43 @@ export function ProductApp({
       ) : null}
     </main>
   );
+}
+
+/** The sign-in screen, and after a failed sign-in whose session is still here. */
+function SignInArea({
+  onSignOut,
+  onStart,
+  screen,
+}: {
+  readonly onSignOut: (
+    leaving: SignedIn | null,
+    counted: readonly CountedWork[]
+  ) => unknown;
+  readonly onStart: () => Promise<void>;
+  readonly screen: Extract<Screen, { name: "sign-in" }>;
+}) {
+  const { notice, problem, still } = screen;
+  const person = still?.person ?? null;
+  return (
+    <>
+      {still ? (
+        <StillSignedIn
+          failed={!still.afterSignOut}
+          key={person?.id}
+          name={person?.email ?? null}
+          onSignOut={(counted) => onSignOut(person, counted)}
+          work={() => unfinishedOf(person)}
+        />
+      ) : null}
+      <OfflineNotice>Sign-in waits until the signal is back.</OfflineNotice>
+      <SignInScreen notice={notice} onStart={onStart} problem={problem} />
+    </>
+  );
+}
+
+/** What this person has not finished: their sign-out deletes it. */
+function unfinishedOf(person: SignedIn | null): CountedWork[] {
+  return draftWork(browserLocalStorage(), APP_KEY, person);
 }
 
 type Setter = Dispatch<SetStateAction<Screen>>;
@@ -389,9 +418,14 @@ async function showFailedSignIn(
 async function openBusinesses(
   session: AppSession,
   setScreen: Setter,
-  resume: boolean
+  resume: boolean,
+  from: BusinessChoice | null = null
 ): Promise<void> {
-  setScreen({ name: "businesses", businesses: null, problem: null });
+  const list = { name: "businesses", from, resume } as const;
+  setScreen({ ...list, businesses: null, problem: null });
+  // Not over a business that Back has opened again meanwhile.
+  const answer = (next: Screen) =>
+    setScreen((now) => (now.name === "businesses" ? next : now));
   const before = session.person();
   const outcome = await listBusinesses(session);
   if (!outcome.ok && outcome.problem.kind === "session-ended") {
@@ -402,18 +436,14 @@ async function openBusinesses(
     return; // Too late: that person's screens have closed.
   }
   if (!outcome.ok) {
-    setScreen({
-      name: "businesses",
-      businesses: null,
-      problem: outcome.problem,
-    });
+    answer({ ...list, businesses: null, problem: outcome.problem });
     return;
   }
   const chosen = resume ? session.chosenBusiness() : null;
   const business = outcome.value.find((row) => row.id === chosen);
   if (business) {
-    setScreen({ name: "work", business });
+    answer({ name: "work", business });
     return;
   }
-  setScreen({ name: "businesses", businesses: outcome.value, problem: null });
+  answer({ ...list, businesses: outcome.value, problem: null });
 }

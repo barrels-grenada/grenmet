@@ -5,12 +5,20 @@ import type {
   SalesbusRunPublic as Run,
   SalesbusVisitPublic as Visit,
 } from "@barrelsgd/api-client";
-import { useCallback, useEffect, useState } from "react";
+import {
+  NoConnection,
+  OfflineNotice,
+} from "@barrelsgd/pwa-kit/components/no-connection";
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import { useBackOnline } from "@barrelsgd/pwa-kit/lib/use-online";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DayScreen } from "@/components/day-screen";
 import { Loading, ProblemNotice } from "@/components/notice";
 import { OfficeScreen } from "@/components/office-screen";
 import { StopScreen } from "@/components/stop-screen";
 import { TodayScreen } from "@/components/today-screen";
+import type { Drafts } from "@/lib/drafts";
+import { draftsOf } from "@/lib/drafts";
 import { grenadaToday } from "@/lib/money";
 import type { Problem } from "@/lib/problems";
 import type { VanSession } from "@/lib/session";
@@ -52,13 +60,21 @@ export function Workspace({
   onSessionEnded,
   session,
 }: WorkspaceProps) {
+  // True once this business was read: a later read then replaces it in place.
+  const read = useRef(false);
   const [tab, setTab] = useState<Tab>("today");
   const [data, setData] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
+  const opened = useRef(runId);
+  opened.current = runId;
   const [visits, setVisits] = useState<Visit[]>([]);
   const [stop, setStop] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const drafts: Drafts = useMemo(
+    () => draftsOf(session.person()?.id ?? null, business.id),
+    [session, business.id]
+  );
 
   const fail = useCallback(
     (next: Problem) => {
@@ -76,16 +92,22 @@ export function Workspace({
       const outcome = await listVisits(session, business.id, id);
       if (outcome.ok) {
         setVisits(outcome.value);
+        for (const visit of outcome.value) {
+          // Recorded, from here or from another phone: nothing is left to finish.
+          drafts.stop(id, visit.stop_id).clear();
+        }
       } else {
         fail(outcome.problem);
       }
     },
-    [session, business.id, fail]
+    [session, business.id, drafts, fail]
   );
 
   const load = useCallback(async () => {
     setProblem(null);
-    setData(null);
+    if (!read.current) {
+      setData(null);
+    }
     const [routes, runs, products] = await Promise.all([
       listRoutes(session, business.id),
       listRuns(session, business.id, grenadaToday()),
@@ -103,6 +125,7 @@ export function Workspace({
       fail(products.problem);
       return;
     }
+    read.current = true;
     setData({
       routes: routes.value,
       runs: runs.value,
@@ -112,12 +135,42 @@ export function Workspace({
     if (only) {
       setRunId(only.id);
       await loadVisits(only.id);
+    } else if (opened.current !== null) {
+      await loadVisits(opened.current);
     }
   }, [session, business.id, fail, loadVisits]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Back online, what was read before is read again, but not under an open stop:
+  // that would change prices while the driver counts. It waits until the stop closes.
+  const readLater = useRef(false);
+  useBackOnline(
+    useCallback(() => {
+      if (problem !== null) {
+        return; // The screen that says so tries again itself.
+      }
+      if (stop === null) {
+        void load();
+      } else {
+        readLater.current = true;
+      }
+    }, [load, problem, stop])
+  );
+  useEffect(() => {
+    if (stop === null && readLater.current) {
+      readLater.current = false;
+      void load();
+    }
+  }, [load, stop]);
+
+  // The phone's Back: from another tab to Today, from a run to the other routes.
+  // An open stop adds its own step.
+  useBackStep(tab !== "today", () => setTab("today"));
+  const severalRuns = (data?.runs.length ?? 0) > 1;
+  useBackStep(severalRuns && runId !== null, () => setRunId(null));
 
   const run = data?.runs.find((row) => row.id === runId) ?? null;
 
@@ -150,6 +203,9 @@ export function Workspace({
     await openRun(started);
   }
 
+  if (problem?.kind === "no-signal") {
+    return <NoConnection app="Salesbus" kept={drafts.any()} onRetry={load} />;
+  }
   if (problem) {
     return <ProblemNotice onRetry={() => void load()} problem={problem} />;
   }
@@ -162,8 +218,11 @@ export function Workspace({
   return (
     <div className="flex flex-col gap-5">
       <p className="text-lg font-semibold break-words">{business.name}</p>
+      <OfflineNotice />
       {stop !== null && run ? (
         <StopScreen
+          draft={drafts.stop(run.id, stop)}
+          key={stop}
           label={stopLabel}
           onCancel={() => setStop(null)}
           onSaved={(visit) => {
@@ -219,6 +278,7 @@ export function Workspace({
           {tab === "routes" ? (
             <OfficeScreen
               create={(input) => createRoute(session, business.id, input)}
+              draft={drafts.route}
               onCreated={(route) =>
                 setData((current) =>
                   current

@@ -91,6 +91,8 @@ function page(data: unknown[]) {
   return { data, count: data.length, page: 1, size: 200 };
 }
 
+const ONE_MORE_MILK = "One more Milk 1L (each)";
+const BASKET_KEPT = /Your basket was kept/u;
 const MILK = product(MILK_ID, "Milk 1L", 1250);
 const BREAD = product(BREAD_ID, "Bread", 400);
 const NOPRICE = product(NOPRICE_ID, "Mystery tin", null);
@@ -542,8 +544,9 @@ describe("the install hint", () => {
     await tap(CHARGE);
     await screen.findByRole("button", { name: "Complete sale" });
     expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
-    // Looking for the hint writes nothing: localStorage is still empty.
-    expect(window.localStorage.length).toBe(0);
+    // Looking for the hint writes nothing: only the basket is kept.
+    expect(Object.keys(window.localStorage)).toHaveLength(1);
+    expect(Object.keys(window.localStorage)[0]).toContain(".basket");
   });
 
   it("shows under the first receipt, where Complete sale no longer is", async () => {
@@ -645,7 +648,9 @@ describe("finding products", () => {
       },
     });
     openTill();
-    expect(await screen.findByRole("alert")).toHaveTextContent("No connection");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No answer from Barrels"
+    );
     up = true;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("button", { name: MILK_1L })).toBeVisible();
@@ -1954,5 +1959,96 @@ describe("a new sale while an old check is still on its way", () => {
     ).toBeVisible();
     expect(screen.getByText("Bread (each)")).toBeVisible();
     expect(countCalls(spy, SALES)).toBe(1);
+  });
+});
+
+describe("a basket that was not charged", () => {
+  const priced = (minor: number) => ({
+    ...catalogueRoutes([product(MILK_ID, "Milk 1L", minor), BREAD]),
+    [PRODUCTS]: () =>
+      json(200, page([product(MILK_ID, "Milk 1L", minor), BREAD])),
+  });
+  const draftKeys = () =>
+    Object.keys(window.localStorage).filter((key) => key.includes(".draft."));
+
+  it("is there again after a restart, and is gone once it is charged", async () => {
+    routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
+    const { unmount } = openTill();
+    await tap(MILK_1L);
+    await screen.findByRole("button", { name: ONE_MORE_MILK });
+    unmount();
+    openTill();
+    await screen.findByText(BASKET_KEPT);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it("never charges an old price: the line goes and is named", async () => {
+    routeFetch(priced(1250));
+    const { unmount } = openTill();
+    await tap(MILK_1L);
+    await tap(BREAD_TILE);
+    await screen.findByRole("button", { name: "One more Bread (each)" });
+    unmount();
+    routeFetch(priced(1300));
+    openTill();
+    expect(await screen.findByText(BASKET_KEPT)).toHaveTextContent(
+      "changed: Milk 1L. Add it again."
+    );
+    expect(screen.queryByRole("button", { name: ONE_MORE_MILK })).toBeNull();
+    screen.getByRole("button", { name: "One more Bread (each)" });
+  });
+
+  it("is checked again when the internet comes back during a sale", async () => {
+    routeFetch(priced(1250));
+    openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    await screen.findByRole("button", { name: "Complete sale" });
+    routeFetch(priced(1300));
+    window.dispatchEvent(new Event("online"));
+    await screen.findByText(BASKET_KEPT);
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
+  });
+});
+
+describe("the phone's Back in the till", () => {
+  const steps = (count: number) =>
+    waitFor(() => expect(window.history.state?.pwaStep ?? 0).toBe(count));
+
+  it("goes from the cash step to the basket, and from Today to Sell", async () => {
+    routeFetch({ ...catalogueRoutes(), [DAY]: () => json(200, page([])) });
+    openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    await steps(1);
+    window.history.back();
+    await screen.findByRole("button", { name: ONE_MORE_MILK });
+    await tap("Today");
+    await steps(1);
+    window.history.back();
+    await screen.findByRole("button", { name: ONE_MORE_MILK });
+    await steps(0);
+  });
+
+  it("does not leave a sale that may exist", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => new Promise<Response>(() => undefined),
+    });
+    openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await steps(1);
+    const push = vi.spyOn(window.history, "pushState");
+    window.history.back();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    await steps(1);
+    expect(screen.queryByRole("button", { name: ONE_MORE_MILK })).toBeNull();
   });
 });

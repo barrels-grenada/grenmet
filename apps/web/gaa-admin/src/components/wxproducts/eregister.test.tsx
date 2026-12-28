@@ -723,6 +723,38 @@ it("shows the restored entry after rejecting a correction from the archive", asy
   expect(screen.getByText(codedReport(ORIGINAL.coded))).toBeVisible();
 });
 
+it.each([
+  { body: { time_mark_anemograph: "1215" }, shown: "AAXX before" },
+  {
+    body: { time_mark_anemograph: "1245" },
+    shown: "Structured SYNOP record",
+  },
+])(
+  "shows $shown after an acceptance that came back without its text",
+  async ({ body, shown }) => {
+    const draft = {
+      ...SAVED,
+      body: { time_mark_anemograph: "1215" },
+      coded: "AAXX before",
+    };
+    mocks.list.mockImplementation(({ query }) =>
+      Promise.resolve({
+        data: { observations: query.kind === "SYNOP" ? [draft] : [] },
+      })
+    );
+    mocks.accept.mockResolvedValue({
+      data: { ...ACCEPTED, body, coded: null },
+    });
+    render(<ERegister keepsTyped />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    await act(async () => clickButton("Accept observation"));
+
+    const synop = screen.getByRole("tabpanel", { name: "SYNOP" });
+    expect(await within(synop).findByText(codedReport(shown))).toBeVisible();
+  }
+);
+
 it("asks for a reload when the restored observation could not be read", async () => {
   await rejectArchiveCorrection(() =>
     Promise.resolve({
@@ -846,6 +878,16 @@ const CHECK_SAVED_HOUR =
   /Could not confirm.*Check the saved hour before pressing again/u;
 const NOT_APPROVED = /Not approved/u;
 const SAVED_AS_DRAFT = /Not approved\. It is saved as a draft/u;
+
+/** As many hours as the page reads, all after the hour of the form. */
+function newerHours() {
+  const nextHour = Date.parse(ACCEPTED.observed_at) + 3_600_000;
+  return Array.from({ length: 24 }, (_, index) => ({
+    ...ACCEPTED,
+    id: `newer-${index}`,
+    observed_at: new Date(nextHour + index * 3_600_000).toISOString(),
+  })).reverse();
+}
 
 async function openEntryForm(held: object[] = []) {
   mocks.list.mockResolvedValue({ data: { observations: held } });
@@ -1908,14 +1950,7 @@ it("Email waits for an accepted observation and is disabled with the reason unti
 it("emails an approved hour that is older than the newest 24", async () => {
   checked([]);
   mocks.email.mockResolvedValue({ data: QUEUED });
-  const nextHour = Date.parse(ACCEPTED.observed_at) + 3_600_000;
-  await openEntryForm(
-    Array.from({ length: 24 }, (_, index) => ({
-      ...ACCEPTED,
-      id: `newer-${index}`,
-      observed_at: new Date(nextHour + index * 3_600_000).toISOString(),
-    })).reverse()
-  );
+  await openEntryForm(newerHours());
   // Only the look at who holds the hour finds it.
   mocks.list.mockImplementation(() =>
     Promise.resolve({
@@ -2682,6 +2717,22 @@ describe("a new observation", () => {
       expect(screen.queryByText(codedReport(PLAIN))).toBeNull();
     });
 
+    it("keeps COR after the correction of an hour older than the newest 24", async () => {
+      await keyOver(...newerHours());
+      registerHolds(APPROVED);
+      press("Save draft");
+      await screen.findByRole("alertdialog");
+      press(REPLACE);
+      await screen.findByText(DRAFT_SAVED);
+
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "286" },
+      });
+      press("Validate observation");
+      await screen.findByText(codedReport(MARKED));
+      expect(screen.queryByText(codedReport(PLAIN))).toBeNull();
+    });
+
     it("gets COR with the question when the form did not know of the approved hour", async () => {
       await keyOver();
       press("Validate observation");
@@ -2871,6 +2922,18 @@ describe("a new observation", () => {
       registerHolds();
       approve();
       expect(await screen.findByText(NOT_SAVED)).toBeTruthy();
+      await saysSo(1);
+    });
+
+    it("says so for an hour older than the newest 24", async () => {
+      await openEntryForm(newerHours());
+      registerHolds();
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "284" },
+      });
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      approve();
       await saysSo(1);
     });
 

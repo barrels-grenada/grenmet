@@ -983,7 +983,13 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setLiveObservations((current) =>
       current.map((item) =>
         item.id === updated.id
-          ? { ...updated, coded: updated.coded ?? item.coded }
+          ? {
+              ...updated,
+              // The reply can be without the text; the text listed is of the old values.
+              coded:
+                updated.coded ??
+                (sameBody(updated.body, item.body) ? item.coded : null),
+            }
           : item
       )
     );
@@ -1051,7 +1057,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setSaveState("saved");
     markKept();
     savedRef.current = { key: formKey, record: saved };
-    // An in-place update of the observer's own draft keeps its id.
+    // An in-place update of the observer's own draft keeps its id. Nothing is cut from
+    // the list: COR and a rejection need this entry and the one it replaced.
     setLiveObservations((current) => {
       const others = current.filter((item) => item.id !== saved.id);
       return newestFirst([
@@ -1061,7 +1068,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
             ? { ...item, state: "superseded" as const }
             : item
         ),
-      ]).slice(0, 24);
+      ]);
     });
     setLiveState("ready");
     return { kind: "saved", record: saved };

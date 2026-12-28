@@ -1,45 +1,40 @@
 import type { Route } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-/**
- * Shared interior-page hero: navy band, gold runway rule, eyebrow trail.
- * Keeps every non-homepage page on the same visual system.
- */
+/** The opening of every inner page: a green road sign over the yellow line. */
 export function SectionHero({
   eyebrow,
   eyebrowHref,
   title,
   dek,
+  children,
 }: {
-  eyebrow: string;
+  /** The section this page is in. Shown only as the way back to it. */
+  eyebrow?: string;
   eyebrowHref?: string;
   title: string;
   dek?: string;
+  children?: ReactNode;
 }) {
   return (
-    <div className="bg-gaa-navy-ink text-white">
-      <div className="mx-auto max-w-7xl px-4 py-14 lg:px-8 lg:py-20">
-        {eyebrowHref ? (
+    <div className="on-dark bg-gaa-green border-gaa-yellow border-b-[6px] text-white">
+      <div className="mx-auto max-w-[80rem] px-5 pt-6 pb-10 lg:pt-10 lg:pb-16">
+        {eyebrow && eyebrowHref ? (
           <Link
-            className="text-gaa-gold text-xs font-semibold tracking-[0.2em] uppercase hover:text-white"
+            className="hover:text-gaa-yellow mb-3 inline-flex min-h-11 items-center font-bold underline underline-offset-[5px]"
             href={eyebrowHref as Route}
           >
             {eyebrow}
           </Link>
-        ) : (
-          <p className="text-gaa-gold text-xs font-semibold tracking-[0.2em] uppercase">
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="font-display mt-3 max-w-3xl text-3xl leading-tight font-bold sm:text-4xl lg:text-5xl">
-          {title}
-        </h1>
+        ) : null}
+        <h1 className="text-title max-w-[18ch] font-extrabold">{title}</h1>
         {dek ? (
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
+          <p className="mt-5 max-w-[48ch] text-lg leading-snug lg:text-xl">
             {dek}
           </p>
         ) : null}
-        <div className="bg-gaa-gold mt-8 h-1 w-24 rounded-full" />
+        {children}
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
     <button
-      className="text-gaa-navy hover:bg-gaa-mist focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-2"
+      className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-white/15"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       type="button"
     >

@@ -3,23 +3,18 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { PlaneLanding, PlaneTakeoff } from "lucide-react";
 import { useState } from "react";
-import type {
-  AirportCode,
-  Board,
-  Flight,
-  FlightSource,
-  FlightStatus,
-} from "@/lib/flights";
+import type { AirportCode, Board, Flight, FlightStatus } from "@/lib/flights";
 import { AIRPORTS, flightsFor, STATUS_LABELS } from "@/lib/flights";
 
+/** The word always shows; the colour only repeats it. */
 const STATUS_STYLES: Record<FlightStatus, string> = {
-  scheduled: "bg-white/10 text-white/80",
-  "on-time": "bg-gaa-status-ontime/20 text-emerald-300",
-  boarding: "bg-gaa-sea/25 text-sky-300",
-  departed: "bg-white/10 text-white/60",
-  landed: "bg-white/10 text-white/60",
-  delayed: "bg-gaa-status-delayed/25 text-amber-300",
-  cancelled: "bg-gaa-status-cancelled/25 text-red-300",
+  scheduled: "text-white",
+  "on-time": "text-gaa-board-ontime",
+  boarding: "text-gaa-board-ontime",
+  departed: "text-white/75",
+  landed: "text-white/75",
+  delayed: "text-gaa-board-delayed",
+  cancelled: "text-gaa-board-cancelled",
 };
 
 function BoardToggle({
@@ -30,7 +25,8 @@ function BoardToggle({
   onChange: (board: Board) => void;
 }) {
   return (
-    <div className="flex rounded-full bg-white/10 p-1" role="tablist">
+    <fieldset className="grid grid-cols-2 overflow-hidden rounded-[10px] border-2 border-white">
+      <legend className="sr-only">Arrivals or departures</legend>
       {(
         [
           ["arrivals", "Arrivals", PlaneLanding],
@@ -38,23 +34,22 @@ function BoardToggle({
         ] as const
       ).map(([value, label, Icon]) => (
         <button
-          aria-selected={board === value}
+          aria-pressed={board === value}
           className={cn(
-            "flex min-h-11 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+            "flex min-h-12 cursor-pointer items-center gap-2 px-4 pt-0.5 font-extrabold [--focus-offset:-4px]",
             board === value
-              ? "bg-gaa-gold text-gaa-navy-ink"
-              : "text-white/70 hover:text-white"
+              ? "text-gaa-ink bg-white [--focus-ring:var(--gaa-ink)]"
+              : "hover:bg-white/15"
           )}
           key={value}
           onClick={() => onChange(value)}
-          role="tab"
           type="button"
         >
-          <Icon aria-hidden="true" className="size-4" />
+          <Icon aria-hidden="true" className="size-5" />
           {label}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -66,23 +61,25 @@ function AirportToggle({
   onChange: (airport: AirportCode) => void;
 }) {
   return (
-    <div className="flex gap-1.5">
+    <fieldset className="flex flex-wrap gap-2">
+      <legend className="sr-only">Airport</legend>
       {(Object.keys(AIRPORTS) as AirportCode[]).map((code) => (
         <button
+          aria-pressed={airport === code}
           className={cn(
-            "inline-flex min-h-11 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+            "inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3.5 pt-0.5 font-bold",
             airport === code
-              ? "border-gaa-gold bg-gaa-gold/15 text-gaa-gold"
-              : "border-white/20 text-white/70 hover:border-white/40 hover:text-white"
+              ? "bg-gaa-yellow text-gaa-ink"
+              : "bg-white/10 hover:bg-white/20"
           )}
           key={code}
           onClick={() => onChange(code)}
           type="button"
         >
-          {AIRPORTS[code].shortName} · {code}
+          {AIRPORTS[code].shortName} {code}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -95,29 +92,12 @@ const updatedFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "America/Grenada",
 });
 
-function SourceBanner({
-  fetchedAt,
-  source,
-}: {
-  fetchedAt?: string;
-  source: FlightSource;
-}) {
-  if (source === "sample") {
-    return (
-      <p className="border-b border-white/10 px-5 py-3 text-sm sm:px-6">
-        <strong aria-hidden="true" className="text-gaa-gold font-semibold">
-          Sample schedule, not live flights.
-        </strong>{" "}
-        Times and statuses are sample data. Confirm your flight with your
-        airline.
-      </p>
-    );
-  }
+function SourceBanner({ fetchedAt }: { fetchedAt?: string }) {
   const updated = fetchedAt
     ? ` Updated ${updatedFormat.format(new Date(fetchedAt))} (Grenada time).`
     : "";
   return (
-    <p className="border-b border-white/10 px-5 py-3 text-sm sm:px-6">
+    <p className="border-b border-white/20 px-5 py-3 sm:px-6">
       Recent movements at Maurice Bishop International from OpenSky Network
       (research data). This is not a live board or a schedule: it lists aircraft
       seen on the previous day or earlier, with the time they were seen.
@@ -128,7 +108,6 @@ function SourceBanner({
 
 export function FlightBoard({
   fetchedAt,
-  source = "sample",
   flights,
   initialAirport = "GND",
   initialBoard = "arrivals",
@@ -140,7 +119,6 @@ export function FlightBoard({
   /** Homepage preview: fewer rows, no airport toggle. */
   compact?: boolean;
   fetchedAt?: string;
-  source?: FlightSource;
 }) {
   const [board, setBoard] = useState<Board>(initialBoard);
   const [airport, setAirport] = useState<AirportCode>(initialAirport);
@@ -149,115 +127,95 @@ export function FlightBoard({
   const routeLabel = board === "arrivals" ? "From" : "To";
 
   return (
-    <>
-      {source === "sample" ? (
-        <p
-          className="bg-gaa-gold text-gaa-navy-ink mb-3 rounded-xl px-4 py-2.5 text-sm font-semibold"
-          data-testid="sample-board-caption"
-        >
-          Sample board, not live flights. Do not plan travel from these times.
-        </p>
-      ) : null}
-      <section
-        aria-label={`${AIRPORTS[airport].name} ${board}`}
-        className="bg-gaa-navy-ink overflow-hidden rounded-2xl text-white shadow-xl"
-      >
-        <SourceBanner fetchedAt={fetchedAt} source={source} />
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-6">
-          <BoardToggle board={board} onChange={setBoard} />
-          {compact ? null : (
-            <AirportToggle airport={airport} onChange={setAirport} />
-          )}
-        </div>
-        {/* Scrolls sideways inside its own box if a row is ever wider than the phone. */}
-        <div className="overflow-x-auto" data-testid="flight-table-scroll">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-t border-white/10 text-xs tracking-wider text-white/50 uppercase">
-                <th className="px-5 py-3 font-medium sm:px-6" scope="col">
-                  Time
-                </th>
-                <th className="px-3 py-3 font-medium" scope="col">
-                  Flight
-                </th>
-                <th className="px-3 py-3 font-medium" scope="col">
-                  {routeLabel}
-                </th>
-                <th
-                  className="hidden px-3 py-3 font-medium md:table-cell"
-                  scope="col"
-                >
-                  Airline
-                </th>
-                <th
-                  className="hidden px-5 py-3 text-right font-medium sm:table-cell sm:px-6"
-                  scope="col"
-                >
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((flight) => (
-                <tr
-                  className="border-t border-white/10 transition-colors hover:bg-white/5"
-                  key={`${flight.flightNumber}-${flight.board}-${flight.scheduled}`}
-                >
-                  <td className="tabular font-display px-5 py-3.5 text-base font-semibold sm:px-6">
-                    {flight.scheduled}
-                  </td>
-                  <td className="tabular px-3 py-3.5 text-white/85">
-                    {flight.flightNumber}
-                    {/* Phones: status sits under the flight number so it is never clipped. */}
-                    <span
-                      className={cn(
-                        "mt-1 block w-fit rounded-full px-2 py-0.5 text-xs font-medium sm:hidden",
-                        STATUS_STYLES[flight.status]
-                      )}
-                      data-testid="status-inline"
-                    >
-                      {STATUS_LABELS[flight.status]}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <span className="break-words text-white/90">
-                      {flight.city}
-                    </span>{" "}
-                    <span className="text-xs text-white/60">
-                      {flight.cityCode}
-                    </span>
-                  </td>
-                  <td className="hidden px-3 py-3.5 text-white/70 md:table-cell">
-                    {flight.airline}
-                  </td>
-                  <td className="hidden px-5 py-3.5 text-right sm:table-cell sm:px-6">
-                    <span
-                      className={cn(
-                        "inline-block rounded-full px-2.5 py-1 text-xs font-medium",
-                        STATUS_STYLES[flight.status]
-                      )}
-                    >
-                      {STATUS_LABELS[flight.status]}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {visible.length === 0 && (
-                <tr className="border-t border-white/10">
-                  <td
-                    className="px-5 py-8 text-center text-white/60"
-                    colSpan={5}
+    <section
+      aria-label={`${AIRPORTS[airport].name} ${board}`}
+      className="on-dark bg-gaa-tar overflow-hidden rounded-[14px] text-white"
+    >
+      <SourceBanner fetchedAt={fetchedAt} />
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-6">
+        <BoardToggle board={board} onChange={setBoard} />
+        {compact ? null : (
+          <AirportToggle airport={airport} onChange={setAirport} />
+        )}
+      </div>
+      {/* Scrolls sideways inside its own box if a row is ever wider than the phone. */}
+      <div className="overflow-x-auto" data-testid="flight-table-scroll">
+        <table className="w-full text-left">
+          <thead>
+            <tr className="border-t border-white/20 text-sm text-white/75">
+              <th className="px-4 py-3 font-medium sm:px-6" scope="col">
+                Time
+              </th>
+              <th className="px-2 py-3 font-medium sm:px-3" scope="col">
+                Flight
+              </th>
+              <th className="px-2 py-3 font-medium sm:px-3" scope="col">
+                {routeLabel}
+              </th>
+              <th
+                className="hidden px-3 py-3 font-medium md:table-cell"
+                scope="col"
+              >
+                Airline
+              </th>
+              <th
+                className="hidden px-5 py-3 text-right font-medium sm:table-cell sm:px-6"
+                scope="col"
+              >
+                Status
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((flight) => (
+              <tr
+                className="border-t border-white/20 transition-colors hover:bg-white/5"
+                key={`${flight.flightNumber}-${flight.board}-${flight.scheduled}`}
+              >
+                <td className="tabular px-4 py-4 text-xl leading-none font-black tracking-[-0.02em] whitespace-nowrap min-[390px]:text-2xl sm:px-6">
+                  {flight.scheduled}
+                </td>
+                <td className="tabular px-2 py-3.5 font-bold sm:px-3">
+                  {flight.flightNumber}
+                  {/* Phones: status sits under the flight number so it is never clipped. */}
+                  <span
+                    className={cn(
+                      "block w-fit font-bold sm:hidden",
+                      STATUS_STYLES[flight.status]
+                    )}
+                    data-testid="status-inline"
                   >
-                    {source === "sample"
-                      ? `No ${board} listed for ${AIRPORTS[airport].shortName} today.`
-                      : `No recent ${board} available for ${AIRPORTS[airport].shortName}.`}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
+                    {STATUS_LABELS[flight.status]}
+                  </span>
+                </td>
+                <td className="px-2 py-3.5 sm:px-3">
+                  <span className="font-bold wrap-anywhere">{flight.city}</span>{" "}
+                  <span className="text-sm text-white/75">
+                    {flight.cityCode}
+                  </span>
+                </td>
+                <td className="hidden px-3 py-3.5 text-white/85 md:table-cell">
+                  {flight.airline}
+                </td>
+                <td className="hidden px-5 py-3.5 text-right sm:table-cell sm:px-6">
+                  <span
+                    className={cn("font-bold", STATUS_STYLES[flight.status])}
+                  >
+                    {STATUS_LABELS[flight.status]}
+                  </span>
+                </td>
+              </tr>
+            ))}
+            {visible.length === 0 && (
+              <tr className="border-t border-white/20">
+                <td className="px-5 py-8 text-center text-white/85" colSpan={5}>
+                  {`No recent ${board} available for ${AIRPORTS[airport].shortName}.`}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

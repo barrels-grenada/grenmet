@@ -1,98 +1,68 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SiteHeader } from "@/components/site-header";
-import { NAV_GROUPS } from "@/lib/nav";
+import { MAIN_LINKS, NAV_GROUPS } from "@/lib/nav";
 
-// The mobile sheet is code-split (next/dynamic). Warm its chunk once so a tap
-// does not wait on a cold import, which outlasted findByRole's 1 s window
-// under a loaded parallel run (#455). Lazy loading itself is still asserted
-// below: nothing renders the sheet until the menu is opened.
+// The menu is code-split (next/dynamic). Warm its chunk once so a tap does not
+// wait on a cold import, which outlasted findByRole's 1 s window under a loaded
+// parallel run (#455). Lazy loading itself is still asserted below: nothing
+// renders the menu until it is opened.
 beforeAll(async () => {
-  await import("@/components/mobile-nav-sheet");
+  await import("@/components/site-menu-sheet");
 });
 
-// First desktop group and its first link, as defined in `lib/nav.ts`.
-const TRAVEL_LABEL = "Travel Guide";
-const CHECK_IN_LABEL = "Check-in Procedures";
-
-function travelMenu(): HTMLDetailsElement {
-  const summary = screen.getByText(TRAVEL_LABEL, { selector: "summary" });
-  const details = summary.closest("details");
-  if (!details) throw new Error("travel menu is not a <details>");
-  return details;
+async function openMenu() {
+  const user = userEvent.setup();
+  render(<SiteHeader />);
+  const trigger = screen.getByRole("button", { name: "Menu" });
+  await user.click(trigger);
+  const dialog = await screen.findByRole("dialog", { name: "Menu" });
+  return { dialog, trigger, user };
 }
 
-describe("SiteHeader desktop menu", () => {
-  it("renders each group as a closed disclosure", () => {
+describe("SiteHeader", () => {
+  it("links to what most people come for", () => {
     render(<SiteHeader />);
-    for (const group of NAV_GROUPS) {
-      const summary = screen.getByText(group.label, { selector: "summary" });
-      expect(summary.closest("details")).not.toHaveAttribute("open");
+    const main = screen.getByRole("navigation", { name: "Main" });
+    for (const link of MAIN_LINKS) {
+      expect(
+        within(main).getByRole("link", { name: link.label })
+      ).toHaveAttribute("href", link.href);
     }
   });
 
-  it("closes on Escape from inside the menu, returning focus to the summary", async () => {
-    const user = userEvent.setup();
+  it("does not load the menu until it is first opened", () => {
     render(<SiteHeader />);
-    const menu = travelMenu();
-    const summary = menu.querySelector("summary");
-    if (!summary) throw new Error("missing summary");
-
-    // jsdom does not turn Enter/Space on <summary> into a toggle (browsers do,
-    // natively), so open with a click and drive everything after it by keyboard.
-    summary.focus();
-    expect(summary).toHaveFocus();
-    fireEvent.click(summary);
-    expect(menu).toHaveAttribute("open");
-
-    within(menu).getByRole("link", { name: CHECK_IN_LABEL }).focus();
-    await user.keyboard("{Escape}");
-    expect(menu).not.toHaveAttribute("open");
-    expect(summary).toHaveFocus();
-  });
-
-  it("closes when the pointer is pressed outside the open menu", async () => {
-    const user = userEvent.setup();
-    render(<SiteHeader />);
-    const menu = travelMenu();
-    await user.click(menu.querySelector("summary") as HTMLElement);
-    expect(menu).toHaveAttribute("open");
-
-    await user.click(document.body);
-    expect(menu).not.toHaveAttribute("open");
-  });
-
-  it("closes after a link inside the menu is followed", async () => {
-    const user = userEvent.setup();
-    render(<SiteHeader />);
-    const menu = travelMenu();
-    await user.click(menu.querySelector("summary") as HTMLElement);
-    await user.click(within(menu).getByRole("link", { name: CHECK_IN_LABEL }));
-    expect(menu).not.toHaveAttribute("open");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
   });
 });
 
-describe("SiteHeader mobile menu", () => {
-  it("opens the sheet on tap, closes on Escape and returns focus to the menu button", async () => {
-    const user = userEvent.setup();
-    render(<SiteHeader />);
-    const trigger = screen.getByRole("button", { name: "Open menu" });
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
+describe("the menu", () => {
+  it("has every page of the navigation and the phone number", async () => {
+    const { dialog } = await openMenu();
+    const hrefs = within(dialog)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    for (const group of NAV_GROUPS) {
+      expect(hrefs).toContain(group.href);
+      for (const link of group.links) {
+        expect(hrefs).toContain(link.href);
+      }
+    }
+    expect(hrefs).toContain("/flights");
+    expect(
+      within(dialog).getByRole("link", { name: "Call +1 473 444 4555" })
+    ).toHaveAttribute("href", "tel:+14734444555");
+  });
 
-    await user.click(trigger);
-    const dialog = await screen.findByRole("dialog", {
-      name: "Grenada Airports Authority",
-    });
-    expect(dialog).toBeInTheDocument();
+  it("closes on Escape and returns focus to the Menu button", async () => {
+    const { trigger, user } = await openMenu();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
-
     await user.keyboard("{Escape}");
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -100,20 +70,11 @@ describe("SiteHeader mobile menu", () => {
     expect(trigger).toHaveFocus();
   });
 
-  it("closes when a link in the sheet is followed", async () => {
-    const user = userEvent.setup();
-    render(<SiteHeader />);
-    await user.click(screen.getByRole("button", { name: "Open menu" }));
-    const dialog = await screen.findByRole("dialog");
-
-    await user.click(within(dialog).getByRole("link", { name: "Contact Us" }));
+  it("closes when a link in it is followed", async () => {
+    const { dialog, user } = await openMenu();
+    await user.click(within(dialog).getByRole("link", { name: "Contact" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-  });
-
-  it("does not load the sheet until the menu is first opened", () => {
-    render(<SiteHeader />);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

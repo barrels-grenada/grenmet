@@ -55,9 +55,3 @@ export const env = parseEnv({
   GAA_SHOW_TENDERS: process.env.GAA_SHOW_TENDERS,
   GAA_SITE_URL: process.env.GAA_SITE_URL,
 });
-
-/** A Pages build of any branch but main, so staging: every page says it is a draft. */
-export const isDraftBranch = (branch: string | undefined) =>
-  !isLiveBranch(branch);
-
-export const IS_DRAFT_SITE = isDraftBranch(process.env.CF_PAGES_BRANCH);

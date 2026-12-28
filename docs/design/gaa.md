@@ -151,9 +151,3 @@ Check 390, 820, 1180 and 1280 px, light and dark.
 - Put text on a photo without a field behind it.
 - Show a figure, name, tender or position that GAA has not given.
 - Use `gm-*` tokens or the GMS mark.
-
-## Draft notice
-
-A Cloudflare Pages build of any branch but `main` shows one line above the header,
-"Draft of the new website, for review only" (`draft-notice.tsx`). The live site never
-shows it. It goes by `CF_PAGES_BRANCH`, so there is nothing to switch.

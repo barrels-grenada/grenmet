@@ -108,7 +108,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `CARPARK_APP_URL` | api: auth | no | no | `"https://park.barrels.gd"` |
 | `CDSAPI_KEY` | api: environmental | yes | no | hidden (secret) |
 | `CDSAPI_URL` | api: environmental | no | no | `"https://ads.atmosphere.copernicus.eu/api"` |
-| `CF_PAGES_BRANCH` | web: gaa, mbia | no | no | web gaa: see `apps/web/gaa/src/env.ts`; web mbia: unset |
+| `CF_PAGES_BRANCH` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
 | `CMS_API_URL` | web: gms | no | no | unset |
 | `CMS_APP_URL` | api: auth | no | no | `"http://localhost:3006"` |
 | `CMS_DEPARTMENT_ID` | web: cms | no | no | `"GMS"` |

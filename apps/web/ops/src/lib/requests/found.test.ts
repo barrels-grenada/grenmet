@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => vi.fn());
 const membershipFor = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session", () => ({
+  getSession: async () => ({ accessToken: "tok", userId: OFFICER }),
+}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   // The operation runs on a client that hands its call to `api`.
@@ -30,14 +33,16 @@ vi.mock("@/lib/actions", async () => {
 });
 
 import { createFetch } from "@barrelsgd/api-client";
+import { POST } from "@/app/api/org/[org]/requests/found-items/route";
 import { OpsApiError } from "@/lib/api";
 import { foundItem, OFFICER } from "@/test/request-fixtures";
-import { addItem, changeItem, ITEM_CONFLICT } from "./found";
+import { addItem, changeItem, ITEM_CONFLICT, loadItem } from "./found";
 import { changeItemSchema, newItemSchema } from "./found-inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const ID = "fnd_00000000000000b2";
 const ONCE = "33333333-3333-4333-8333-333333333333";
+const OPENED = new Date().toISOString();
 const REQUEST = "req_00000000000000a1";
 const BASE = `/found-items/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
@@ -69,7 +74,12 @@ describe("a found item", () => {
     const result = await addItem(
       "tok",
       "gaa",
-      newItemSchema.parse({ ...body, request: ONCE, writer: OFFICER })
+      newItemSchema.parse({
+        ...body,
+        request: ONCE,
+        writer: OFFICER,
+        opened_at: OPENED,
+      })
     );
     expect(result).toMatchObject({
       kind: "ok",
@@ -79,10 +89,17 @@ describe("a found item", () => {
       {
         method: "POST",
         path: "/found-items",
-        body: { ...body, airport: null },
+        body: { ...body, airport: null, opened_at: OPENED },
         key: ONCE,
       },
     ]);
+  });
+
+  it("treats a malformed item URL as not found", async () => {
+    expect(await loadItem("tok", "gaa", "bad.id")).toEqual({
+      kind: "not-found",
+    });
+    expect(api).not.toHaveBeenCalled();
   });
 
   it("sends only the fields that were changed, with what was shown", async () => {
@@ -204,11 +221,56 @@ describe("the forms", () => {
     }
   });
 
+  it.each(["2000-01-01T00:00:00.000Z", undefined])(
+    "asks staff to check the list first when the opening time is %s",
+    (opened_at) => {
+      const parsed = newItemSchema.safeParse({
+        category: "bag",
+        description: "Blue backpack",
+        found_on: "2026-12-22",
+        place_found: "Gate 2",
+        storage_place: "Shelf 4",
+        request: ONCE,
+        writer: OFFICER,
+        opened_at,
+      });
+      expect(problem(parsed)).toContain("Check the found items list first");
+    }
+  );
+
+  it("keeps the words on an expired plain post", async () => {
+    const url = "https://ops.test/api/org/gaa/requests/found-items";
+    const response = await POST(
+      new Request(url, {
+        body: new URLSearchParams({
+          category: "bag",
+          description: "Blue backpack with a red tag",
+          found_on: "2026-12-22",
+          place_found: "Gate 2",
+          storage_place: "Shelf 4",
+          opened_at: "2000-01-01T00:00:00.000Z",
+          request: ONCE,
+          writer: OFFICER,
+        }),
+        headers: { host: "ops.test", origin: "https://ops.test" },
+        method: "POST",
+      }),
+      { params: Promise.resolve({ org: "gaa" }) }
+    );
+    expect(response.status).toBe(422);
+    const html = await response.text();
+    expect(html).toContain("Check the found items list first");
+    expect(html).toContain("Blue backpack with a red tag");
+    expect(html).toContain("Shelf 4");
+    expect(api).not.toHaveBeenCalled();
+  });
+
   it("asks for the kind of item instead of guessing one", () => {
     expect(
       problem(
         newItemSchema.safeParse({
           category: "",
+          opened_at: OPENED,
           request: ONCE,
           writer: OFFICER,
         })

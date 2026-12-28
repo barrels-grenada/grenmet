@@ -7,10 +7,10 @@
  * @description An internal note. It is never mailed.
  */
 export type RequestNoteCreate = {
+  opened_at?: string | null;
   /**
    * @minLength 2
    * @maxLength 1000
    */
   text: string;
-  opened_at?: string | null;
 };

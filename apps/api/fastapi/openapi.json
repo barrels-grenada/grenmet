@@ -141144,7 +141144,7 @@
           "requests"
         ],
         "summary": "Assign a request",
-        "description": "To a member who may open it, to a team in the settings, or to neither. The member is notified. With take, assigns to the caller, keeps the current team, and starts a new request in the same transaction when the caller may start work. With seen, Take leaves a request already assigned to the caller as it is and refuses an intervening assignment if the caller no longer holds it.",
+        "description": "To a member who may open it, to a team in the settings, or to neither. The member is notified. With take, assigns to the caller, keeps the current team, and starts a new request in the same transaction when the caller may start work. With seen, Take leaves a request already assigned to the caller as it is. An unchanged retry reads the current request. A different action on an older view is refused.",
         "operationId": "requestsAssignRequest",
         "security": [
           {
@@ -142221,7 +142221,7 @@
           "requests"
         ],
         "summary": "Record a found item",
-        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.",
+        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item. Keyed creates need opened_at from the form and are refused once the form is 24 hours old.",
         "operationId": "requestsCreateFoundItem",
         "security": [
           {
@@ -175922,6 +175922,18 @@
       },
       "FoundItemCreate": {
         "properties": {
+          "opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
           "category": {
             "$ref": "#/components/schemas/PropertyCategory"
           },
@@ -212266,12 +212278,6 @@
       },
       "RequestNoteCreate": {
         "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 2,
-            "title": "Text"
-          },
           "opened_at": {
             "anyOf": [
               {
@@ -212283,6 +212289,12 @@
               }
             ],
             "title": "Opened At"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 2,
+            "title": "Text"
           }
         },
         "additionalProperties": false,
@@ -212548,6 +212560,18 @@
             "type": "array",
             "maxItems": 200,
             "title": "Collected Item Ids"
+          },
+          "items_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items Fingerprint"
           },
           "assignee_user_id": {
             "anyOf": [

@@ -12,6 +12,10 @@ import { propertyCategorySchema } from "./propertyCategorySchema.js";
  */
 export const foundItemCreateSchema = z.strictObject({
   /**
+   * Opened At
+   */
+  opened_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * PropertyCategory
    */
   category: propertyCategorySchema,

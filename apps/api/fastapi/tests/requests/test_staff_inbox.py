@@ -1,6 +1,7 @@
 """The staff inbox: keys, states, answers, assignment, settings, found items (#1892)."""
 
 import asyncio
+import hashlib
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -699,13 +700,36 @@ async def test_a_found_item_sent_twice_is_one_item(
 ) -> None:
     desk = await open_desk(db_async, async_client)
     headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
-    first = await desk.post("/found-items", headers, ITEM)
-    again = await desk.post("/found-items", headers, ITEM)
+    body = {**ITEM, "opened_at": router.utc_now().replace(tzinfo=UTC).isoformat()}
+    first = await desk.post("/found-items", headers, body)
+    again = await desk.post("/found-items", headers, body)
     assert (first.status_code, again.status_code) == (201, 201)
     assert first.json() == again.json()
     assert again.headers["Idempotency-Replayed"] == "true"
-    other = await desk.post("/found-items", headers, {**ITEM, "category": "keys"})
+    other = await desk.post("/found-items", headers, {**body, "category": "keys"})
     assert other.status_code == 409
+
+
+async def test_an_expired_found_item_form_cannot_create_a_duplicate(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    opened = datetime(2026, 12, 28, 12, tzinfo=UTC).replace(tzinfo=None)
+    monkeypatch.setattr(router, "utc_now", lambda: opened)
+    headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
+    body = {**ITEM, "opened_at": opened.replace(tzinfo=UTC).isoformat()}
+    first = await desk.post("/found-items", headers, body)
+    assert first.status_code == 201, first.text
+    retry = await desk.post("/found-items", headers, body)
+    assert retry.json() == first.json()
+    monkeypatch.setattr(router, "utc_now", lambda: opened + idempotency.TTL)
+    expired = await desk.post("/found-items", headers, body)
+    assert expired.status_code == 422, expired.text
+    assert "Check the found items list first" in expired.json()["detail"]
+    listed = await async_client.get(f"{API}/org/found-items", headers=headers)
+    assert [item["id"] for item in listed.json()["data"]] == [first.json()["id"]]
 
 
 async def test_who_may_assign_also_reads_the_teams(
@@ -743,6 +767,68 @@ def _seen(request: dict[str, Any]) -> dict[str, Any]:
         "found_item_ids": request["found_item_ids"],
         "collected_item_ids": request["collected_item_ids"],
     }
+
+
+async def test_approval_replay_does_not_undo_reopening(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = "filming-replay@example.com"
+    base = f"/requests/{await desk.request_id('filming', email=address)}"
+    url, owner = f"{API}/org{base}", desk.owner_headers
+    before = (await async_client.get(url, headers=owner)).json()
+    approval = {**REASON, "seen": _seen(before)}
+    approved = await desk.post(f"{base}/approve", owner, approval)
+    assert approved.status_code == 200, approved.text
+    reopened = await desk.post(
+        f"{base}/reopen",
+        owner,
+        {"reason": "Please review again.", "seen": _seen(approved.json())},
+    )
+    assert reopened.status_code == 200, reopened.text
+    replay = await desk.post(f"{base}/approve", owner, approval)
+    assert replay.status_code == 200, replay.text
+    assert replay.json() == reopened.json()
+    stale = await desk.post(
+        f"{base}/approve", owner, {**approval, "answer": "Different answer."}
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"] == service.CHANGED
+    assert (await async_client.get(url, headers=owner)).json() == reopened.json()
+
+
+async def test_assignment_replay_does_not_replace_a_newer_assignee(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    url = f"{API}/org/requests/{await desk.request_id()}"
+    owner = desk.owner_headers
+    bob, carol = [await make_user(db_async) for _ in range(2)]
+    for colleague in (bob, carol):
+        await desk.join(colleague, "requests-officer")
+    before = (await async_client.get(url, headers=owner)).json()
+    to_bob = {"seen": _seen(before), "assignee_user_id": str(bob.id)}
+    first = await async_client.put(f"{url}/assignment", headers=owner, json=to_bob)
+    assert first.status_code == 200, first.text
+    again = await async_client.put(f"{url}/assignment", headers=owner, json=to_bob)
+    assert again.json() == first.json()
+    to_carol = {"seen": _seen(first.json()), "assignee_user_id": str(carol.id)}
+    newer = await async_client.put(f"{url}/assignment", headers=owner, json=to_carol)
+    assert newer.status_code == 200, newer.text
+    replay = await async_client.put(f"{url}/assignment", headers=owner, json=to_bob)
+    assert replay.status_code == 200, replay.text
+    assert replay.json() == newer.json()
+    stale = await async_client.put(
+        f"{url}/assignment", headers=owner, json={**to_carol, "seen": _seen(before)}
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"] == service.CHANGED
+    notified = await db_async.scalars(
+        select(Notification.recipient_user_id).where(
+            Notification.recipient_user_id.in_([bob.id, carol.id])
+        )
+    )
+    assert sorted(notified) == sorted([bob.id, carol.id])
 
 
 async def test_two_people_at_once_cannot_both_go_through(
@@ -864,7 +950,11 @@ async def test_a_take_retry_neither_reassigns_nor_takes_work_back(
             f"{url}/notes", headers=owner, json={"text": "They phoned."}
         )
     ).status_code == 201
-    take = {"take": True, "seen": _seen(before)}
+    stale_take = {"take": True, "seen": _seen(before)}
+    stale = await async_client.put(f"{url}/assignment", headers=owner, json=stale_take)
+    assert stale.status_code == 409, stale.text
+    current = (await async_client.get(url, headers=owner)).json()
+    take = {"take": True, "seen": _seen(current)}
     first, again = await asyncio.gather(
         async_client.put(f"{url}/assignment", headers=owner, json=take),
         async_client.put(f"{url}/assignment", headers=owner, json=take),
@@ -877,10 +967,9 @@ async def test_a_take_retry_neither_reassigns_nor_takes_work_back(
         f"{url}/assignment", headers=owner, json={"assignee_user_id": str(colleague.id)}
     )
     assert assigned.status_code == 200, assigned.text
-    stale = await async_client.put(f"{url}/assignment", headers=owner, json=take)
-    assert stale.status_code == 409, stale.text
-    assert stale.json()["detail"] == service.CHANGED
-    assert (await async_client.get(url, headers=owner)).json() == assigned.json()
+    replay = await async_client.put(f"{url}/assignment", headers=owner, json=take)
+    assert replay.status_code == 200, replay.text
+    assert replay.json() == assigned.json()
 
 
 async def test_taking_without_progress_permission_only_assigns(
@@ -919,7 +1008,12 @@ async def test_start_checks_the_assignee_shown(
         f"{base}/start", owner, {"seen": {**_seen(shown), "assignee_user_id": None}}
     )
     assert refused.status_code == 409, refused.text
-    started = await desk.post(f"{base}/start", owner, {"seen": _seen(shown)})
+    fresh = _seen(saved.json())
+    wrong_assignee = await desk.post(
+        f"{base}/start", owner, {"seen": {**fresh, "assignee_user_id": None}}
+    )
+    assert wrong_assignee.status_code == 409, wrong_assignee.text
+    started = await desk.post(f"{base}/start", owner, {"seen": fresh})
     assert started.status_code == 200, started.text
 
 
@@ -980,7 +1074,7 @@ async def test_reassignment_during_read_cannot_bless_the_old_assignee(
 
 
 @pytest.mark.parametrize("path", ["start", "wait", "complete", "decline"])
-async def test_a_step_stops_after_a_colleagues_and_not_after_ones_own(
+async def test_a_step_retries_once_and_refuses_after_any_newer_note(
     async_client: httpx.AsyncClient, db_async: AsyncSession, path: str
 ) -> None:
     desk = await open_desk(db_async, async_client)
@@ -1001,8 +1095,16 @@ async def test_a_step_stops_after_a_colleagues_and_not_after_ones_own(
     refused = await desk.post(f"{base}/{path}", owner, {**text, "seen": seen})
     assert refused.status_code == 409, refused.text
     await desk.post(f"{item}/unmatch", officer)
-    done = await desk.post(f"{base}/{path}", owner, {**text, "seen": seen})
+    refused = await desk.post(f"{base}/{path}", owner, {**text, "seen": seen})
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"] == service.CHANGED
+    fresh = (await async_client.get(url, headers=owner)).json()
+    body = {**text, "seen": _seen(fresh)}
+    done = await desk.post(f"{base}/{path}", owner, body)
     assert done.status_code == 200, done.text
+    retry = await desk.post(f"{base}/{path}", owner, body)
+    assert retry.status_code == 200, retry.text
+    assert retry.json() == done.json()
 
 
 @pytest.mark.parametrize("path", ["approve", "reject", "reopen"])
@@ -1010,16 +1112,52 @@ async def test_a_decision_and_a_reopening_stop_too(
     async_client: httpx.AsyncClient, db_async: AsyncSession, path: str
 ) -> None:
     desk = await open_desk(db_async, async_client)
-    owner, officer = desk.owner_headers, await desk.member("requests-officer")
+    owner = desk.owner_headers
     base = f"/requests/{await desk.request_id('filming')}"
     if path == "reopen":
         await desk.post(f"{base}/reject", owner, REASON)
     read = await async_client.get(f"{API}/org{base}", headers=owner)
-    await desk.post(f"{base}/notes", officer, {"text": "They phoned"})
+    await desk.post(f"{base}/notes", owner, {"text": "They phoned"})
     text = {"reason": "They wrote again"} if path == "reopen" else REASON
     body = {**text, "seen": _seen(read.json())}
     refused = await desk.post(f"{base}/{path}", owner, body)
     assert refused.status_code == 409, refused.text
+    fresh = (await async_client.get(f"{API}/org{base}", headers=owner)).json()
+    body["seen"] = _seen(fresh)
+    done = await desk.post(f"{base}/{path}", owner, body)
+    assert done.status_code == 200, done.text
+    retry = await desk.post(f"{base}/{path}", owner, body)
+    assert retry.status_code == 200, retry.text
+    assert retry.json() == done.json()
+
+
+async def test_a_compact_item_snapshot_refuses_a_later_hand_over(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    owner = desk.owner_headers
+    request_id = await desk.request_id()
+    item_id = await desk.item_id()
+    base, item = f"/requests/{request_id}", f"/found-items/{item_id}"
+    await desk.post(f"{item}/match", owner, {"request_id": request_id})
+    detail = (await async_client.get(f"{API}/org{base}", headers=owner)).json()
+    seen = {
+        "history": len(detail["history"]),
+        "found_item_ids": [],
+        "collected_item_ids": [],
+        "items_fingerprint": hashlib.sha256(f"{item_id}/".encode()).hexdigest(),
+    }
+    given = {"handed_over_to": "Pat Relative", "identity_checked": True}
+    assert (await desk.post(f"{item}/hand-over", owner, given)).status_code == 200
+    refused = await desk.post(f"{base}/start", owner, {"seen": seen})
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"] == service.CHANGED
+
+    seen["items_fingerprint"] = hashlib.sha256(
+        f"{item_id}/{item_id}".encode()
+    ).hexdigest()
+    started = await desk.post(f"{base}/start", owner, {"seen": seen})
+    assert started.status_code == 200, started.text
 
 
 async def test_an_answer_stops_after_a_hand_over(

@@ -6,8 +6,12 @@ import type {
   RequestState,
 } from "@barrelsgd/api-client";
 import {
+  foundItemPageSchema,
   requestAssigneesSchema,
+  requestSettingsPublicSchema,
   requestsGetRequest,
+  requestsGetRequestSettings,
+  requestsListFoundItems,
   requestsListRequestAssignees,
   requestsListRequests,
   senderRequestDetailSchema,
@@ -27,11 +31,27 @@ export interface InboxFilters {
 
 export function loadInbox(token: string, slug: string, filters: InboxFilters) {
   const query = { ...filters, size: REQUESTS_ON_PAGE };
-  return load(token, slug, (orgId) =>
-    orgRequest(token, orgId, senderRequestPageSchema, (client) =>
-      requestsListRequests({ client, query }).unwrap()
-    )
-  );
+  return load(token, slug, async (orgId) => {
+    const inbox = await orgRequest(
+      token,
+      orgId,
+      senderRequestPageSchema,
+      (client) => requestsListRequests({ client, query }).unwrap()
+    );
+    const [items, settings] = await Promise.allSettled([
+      orgRequest(token, orgId, foundItemPageSchema, (client) =>
+        requestsListFoundItems({ client, query: { size: 1 } }).unwrap()
+      ),
+      orgRequest(token, orgId, requestSettingsPublicSchema, (client) =>
+        requestsGetRequestSettings({ client }).unwrap()
+      ),
+    ]);
+    return {
+      ...inbox,
+      canOpenItems: items.status === "fulfilled",
+      canOpenSettings: settings.status === "fulfilled",
+    };
+  });
 }
 
 export function readRequest(token: string, orgId: string, id: string) {

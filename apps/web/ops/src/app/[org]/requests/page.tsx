@@ -134,6 +134,32 @@ function Row({
   );
 }
 
+function InboxLinks({
+  base,
+  items,
+  settings,
+}: {
+  base: string;
+  items: boolean;
+  settings: boolean;
+}) {
+  if (!(items || settings)) return null;
+  return (
+    <p className="mt-3 flex flex-wrap gap-2">
+      {items ? (
+        <a className={LINK} href={`${base}/requests/found-items`}>
+          Found items
+        </a>
+      ) : null}
+      {settings ? (
+        <a className={LINK} href={`${base}/requests/settings`}>
+          Settings
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
 export default async function RequestsPage({
   params,
   searchParams,
@@ -153,7 +179,7 @@ export default async function RequestsPage({
       title="requests"
       what="The requests"
     >
-      {({ count, data }) => (
+      {({ canOpenItems, canOpenSettings, count, data }) => (
         <>
           <header>
             <h1 className="text-2xl font-semibold">Requests</h1>
@@ -161,14 +187,11 @@ export default async function RequestsPage({
               What the public sent with the forms on the website, newest first.
               Times are Grenada time.
             </p>
-            <p className="mt-3 flex flex-wrap gap-2">
-              <a className={LINK} href={`${base}/requests/found-items`}>
-                Found items
-              </a>
-              <a className={LINK} href={`${base}/requests/settings`}>
-                Settings
-              </a>
-            </p>
+            <InboxLinks
+              base={base}
+              items={canOpenItems}
+              settings={canOpenSettings}
+            />
           </header>
           <Filters filters={filters} />
           {data.length === 0 ? (

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { requestId, STALE_FORM, writer } from "@/lib/once";
+import {
+  EXPIRED_ITEM_FORM,
+  requestId,
+  retryWindowEnded,
+  STALE_FORM,
+  writer,
+} from "@/lib/once";
 import { CATEGORIES } from "@/lib/requests/words";
 
 /** The forms of the found items (#1892). The lengths are those of FastAPI. */
@@ -20,6 +26,13 @@ const CATEGORY = Object.keys(CATEGORIES) as [
 
 export const newItemSchema = z.object({
   request: requestId.unwrap(),
+  opened_at: z.iso
+    .datetime(EXPIRED_ITEM_FORM)
+    .refine(
+      (openedAt) =>
+        !retryWindowEnded(openedAt) && Date.parse(openedAt) <= Date.now(),
+      EXPIRED_ITEM_FORM
+    ),
   writer,
   category: z.enum(CATEGORY, "Choose what kind of item it is"),
   description,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Refusal } from "@/lib/action-route";
-import { EXPIRED_NOTE_FORM } from "@/lib/once";
+import { EXPIRED_ITEM_FORM, EXPIRED_NOTE_FORM } from "@/lib/once";
 import { UNSURE } from "@/lib/safety/refusals";
 
 /** The typed fields worth giving back, by the names of the forms. */
@@ -29,6 +29,9 @@ const LABELS: Record<string, string> = {
   root_cause: "Root cause",
 };
 
+const labelled = (name: string) =>
+  Object.hasOwn(LABELS, name) ? LABELS[name] : undefined;
+
 const ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -43,7 +46,12 @@ const STYLE =
   "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:1.5rem}textarea{display:block;box-sizing:border-box;width:100%;font:inherit;margin:.25rem 0 1rem}dd{margin:0 0 .75rem;white-space:pre-wrap;overflow-wrap:anywhere}a{display:inline-block;padding:.6rem 0}:root{color-scheme:light dark}";
 
 function headingFor(message: string, status: number): string {
-  if (message === UNSURE || message === EXPIRED_NOTE_FORM || status === 502) {
+  if (
+    message === UNSURE ||
+    message === EXPIRED_NOTE_FORM ||
+    message === EXPIRED_ITEM_FORM ||
+    status === 502
+  ) {
     return "Check whether this was saved";
   }
   return status === 207 ? "Only a part was saved" : "This was not saved";
@@ -56,22 +64,18 @@ function headingFor(message: string, status: number): string {
  */
 export function keptTextPage(
   back: string | ((raw: unknown) => string),
-  labels = LABELS
+  labelOf: (name: string) => string | undefined = labelled
 ) {
   return ({ message, now, raw, status }: Refusal): NextResponse => {
     const address = typeof back === "string" ? back : back(raw);
     const heading = headingFor(message, status);
     const typed = Object.entries((raw ?? {}) as Record<string, unknown>)
-      .filter(
-        (field): field is [string, string] =>
-          Object.hasOwn(labels, field[0]) &&
-          typeof field[1] === "string" &&
-          field[1].trim() !== ""
-      )
-      .map(
-        ([name, value]) =>
-          `<label>${labels[name]}<textarea readonly rows="4">\n${escaped(value)}</textarea></label>`
-      )
+      .flatMap(([name, value]) => {
+        const label = labelOf(name);
+        return label && typeof value === "string" && value.trim() !== ""
+          ? `<label>${escaped(label)}<textarea readonly rows="4">\n${escaped(value)}</textarea></label>`
+          : [];
+      })
       .join("");
     const current = (now ?? [])
       .map(

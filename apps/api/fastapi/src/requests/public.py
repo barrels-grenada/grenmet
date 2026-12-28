@@ -133,13 +133,25 @@ def _require_same_answers(
         raise RequestConflictError("This form was already sent with other answers")
 
 
+async def _lock_submission(
+    session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
+) -> None:
+    await session.execute(
+        text("SELECT set_config('lock_timeout', :value, true)"), {"value": LOCK_WAIT}
+    )
+    await _lock(session, f"requests-send:{site.key}:{body.request_key}")
+
+
 async def require_open_or_stored(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> None:
     """Skip the bot check for a closed kind unless the key may be a replay."""
+    if body.details.kind in (await forms(session, site)).kinds:
+        return
+    await _lock_submission(session, site, body)
     if (
-        body.details.kind not in (await forms(session, site)).kinds
-        and await _stored(session, site, body) is None
+        await _stored(session, site, body) is None
+        and body.details.kind not in (await forms(session, site)).kinds
     ):
         raise FormNotOpenError()
 
@@ -223,10 +235,7 @@ async def submit(
     """Store the request, tell the site's inbox and confirm to the sender.
 
     Raises the driver's ``lock_not_available`` after ``LOCK_WAIT``; the router answers it."""
-    await session.execute(
-        text("SELECT set_config('lock_timeout', :value, true)"), {"value": LOCK_WAIT}
-    )
-    await _lock(session, f"requests-send:{site.key}:{body.request_key}")
+    await _lock_submission(session, site, body)
     stored = await _stored(session, site, body)
     if stored is not None:
         _require_same_answers(stored, site, body)

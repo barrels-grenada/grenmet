@@ -3,6 +3,7 @@
 Routers commit; services flush. The public routes are in ``public_router.py``.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Annotated, Any
 
@@ -209,6 +210,39 @@ async def _commit_detail(
     return detail
 
 
+async def _commit_change(
+    session: SessionDep,
+    context: OrgContext,
+    request_id: str,
+    body: SeenForm | None,
+    action: RequestAction,
+    change: Callable[[], Awaitable[None]],
+) -> SenderRequestDetail:
+    if body is None or body.seen is None:
+        await change()
+    else:
+        submission = {
+            "request_id": request_id,
+            "action": action.value,
+            "body": body.model_dump(mode="json", exclude_unset=True),
+        }
+
+        async def record() -> idempotency.HandlerResult:
+            await change()
+            # Replays read the current request so removed answers stay removed.
+            return status.HTTP_200_OK, {}
+
+        await idempotency.run_idempotent(
+            session,
+            scope=f"requests.step:{context.user.id}",
+            organisation_id=context.organisation_id,
+            key=idempotency.hash_request(submission),
+            request_body=submission,
+            handler=record,
+        )
+    return await _commit_detail(session, context, request_id)
+
+
 @router.post(
     "/org/requests/{request_id}/start",
     response_model=SenderRequestDetail,
@@ -227,8 +261,14 @@ async def start_request(
     request_id: RequestId,
     body: SeenForm | SkipJsonSchema[None] = None,
 ) -> SenderRequestDetail:
-    await service.start(session, context, request_id, body)
-    return await _commit_detail(session, context, request_id)
+    return await _commit_change(
+        session,
+        context,
+        request_id,
+        body,
+        RequestAction.STARTED,
+        lambda: service.start(session, context, request_id, body),
+    )
 
 
 @router.post(
@@ -250,8 +290,14 @@ async def wait_for_request_sender(
     request_id: RequestId,
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
-    await service.wait_for_sender(session, context, request_id, body)
-    return await _commit_detail(session, context, request_id)
+    return await _commit_change(
+        session,
+        context,
+        request_id,
+        body,
+        RequestAction.WAITING,
+        lambda: service.wait_for_sender(session, context, request_id, body),
+    )
 
 
 @router.get(
@@ -277,8 +323,9 @@ async def list_request_assignees(
         "To a member who may open it, to a team in the settings, or to neither. The "
         "member is notified. With take, assigns to the caller, keeps the current team, "
         "and starts a new request in the same transaction when the caller may start work. "
-        "With seen, Take leaves a request already assigned to the caller as it is "
-        "and refuses an intervening assignment if the caller no longer holds it."
+        "With seen, Take leaves a request already assigned to the caller as it is. "
+        "An unchanged retry reads the current request. A different action on an "
+        "older view is refused."
     ),
     responses=WRITE_ERRORS,
 )
@@ -289,8 +336,14 @@ async def assign_request(
     request_id: RequestId,
     body: RequestAssignment,
 ) -> SenderRequestDetail:
-    await service.assign(session, context, request_id, body)
-    return await _commit_detail(session, context, request_id)
+    return await _commit_change(
+        session,
+        context,
+        request_id,
+        body,
+        RequestAction.ASSIGNED,
+        lambda: service.assign(session, context, request_id, body),
+    )
 
 
 @router.post(
@@ -364,14 +417,20 @@ async def complete_request(
     request_id: RequestId,
     body: RequestAnswer,
 ) -> SenderRequestDetail:
-    await service.finish(
+    return await _commit_change(
         session,
         context,
         request_id,
-        action=RequestAction.COMPLETED,
-        body=body,
+        body,
+        RequestAction.COMPLETED,
+        lambda: service.finish(
+            session,
+            context,
+            request_id,
+            action=RequestAction.COMPLETED,
+            body=body,
+        ),
     )
-    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -392,10 +451,16 @@ async def decline_request(
     request_id: RequestId,
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
-    await service.finish(
-        session, context, request_id, action=RequestAction.DECLINED, body=body
+    return await _commit_change(
+        session,
+        context,
+        request_id,
+        body,
+        RequestAction.DECLINED,
+        lambda: service.finish(
+            session, context, request_id, action=RequestAction.DECLINED, body=body
+        ),
     )
-    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -417,10 +482,16 @@ async def approve_request(
     request_id: RequestId,
     body: RequestAnswer,
 ) -> SenderRequestDetail:
-    await service.finish(
-        session, context, request_id, action=RequestAction.APPROVED, body=body
+    return await _commit_change(
+        session,
+        context,
+        request_id,
+        body,
+        RequestAction.APPROVED,
+        lambda: service.finish(
+            session, context, request_id, action=RequestAction.APPROVED, body=body
+        ),
     )
-    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -441,10 +512,16 @@ async def reject_request(
     request_id: RequestId,
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
-    await service.finish(
-        session, context, request_id, action=RequestAction.REFUSED, body=body
+    return await _commit_change(
+        session,
+        context,
+        request_id,
+        body,
+        RequestAction.REFUSED,
+        lambda: service.finish(
+            session, context, request_id, action=RequestAction.REFUSED, body=body
+        ),
     )
-    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -465,8 +542,14 @@ async def reopen_request(
     request_id: RequestId,
     body: RequestReopen,
 ) -> SenderRequestDetail:
-    await service.reopen(session, context, request_id, body)
-    return await _commit_detail(session, context, request_id)
+    return await _commit_change(
+        session,
+        context,
+        request_id,
+        body,
+        RequestAction.REOPENED,
+        lambda: service.reopen(session, context, request_id, body),
+    )
 
 
 # Found items
@@ -507,7 +590,8 @@ async def list_found_items(
     summary="Record a found item",
     description=(
         "Answers the reference to write on the item's label. With an `Idempotency-Key` "
-        "the same form sent twice records one item."
+        "the same form sent twice records one item. Keyed creates need opened_at "
+        "from the form and are refused once the form is 24 hours old."
     ),
     responses=WRITE_ERRORS,
 )
@@ -519,6 +603,16 @@ async def create_found_item(
     body: FoundItemCreate,
     key: idempotency.OptionalIdempotencyKey,
 ) -> FoundItemPublic:
+    now = utc_now()
+    opened = body.opened_at
+    if opened is not None and (key is None or opened > now):
+        raise AppValidationError("Open the found items list again to record this item")
+    expired = (
+        "Check the found items list first, then open a fresh form to record this item"
+    )
+    if opened is not None and now - opened >= idempotency.TTL:
+        raise AppValidationError(expired)
+
     async def record() -> idempotency.HandlerResult:
         # Only the id is kept for a replay: the description can be removed later.
         made = await found_items.create(session, context, body)
@@ -527,14 +621,29 @@ async def create_found_item(
     if key is None:
         _, made = await record()
     else:
-        result = await idempotency.run_idempotent(
-            session,
-            scope=f"requests.found_item:{context.user.id}",
-            organisation_id=context.organisation_id,
-            key=key,
-            request_body=body.model_dump(mode="json"),
-            handler=record,
-        )
+        scope = f"requests.found_item:{context.user.id}"
+        fields = body.model_dump(mode="json", exclude={"opened_at"})
+        if opened is None:
+            result = await idempotency.find_stored(
+                session,
+                scope=scope,
+                organisation_id=context.organisation_id,
+                key=key,
+                request_body=fields,
+                now=now,
+            )
+            if result is None:
+                raise AppValidationError(expired)
+        else:
+            result = await idempotency.run_idempotent(
+                session,
+                scope=scope,
+                organisation_id=context.organisation_id,
+                key=key,
+                request_body=fields,
+                handler=record,
+                now=now,
+            )
         made = result.body
         if result.replayed:
             response.headers["Idempotency-Replayed"] = "true"

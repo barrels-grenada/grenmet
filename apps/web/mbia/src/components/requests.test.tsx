@@ -140,7 +140,6 @@ describe("RequestForm", () => {
     ).toHaveFocus();
     expect(api.sendRequest).toHaveBeenCalledWith("https://api.example.test", {
       request_key: expect.stringMatching(UUID),
-      airport_corrected: false,
       retention_days: 180,
       name: "Jane Reader",
       email: "jane@example.test",
@@ -313,46 +312,105 @@ describe("RequestForm", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
-  it("sends the same answers again after midnight, but no new ones", async () => {
-    open(["late_opening"]);
-    api.sendRequest.mockResolvedValue({ ok: false, message: "Too slow." });
-    vi.useFakeTimers({
-      now: new Date("2027-02-10T15:00:00Z"),
-      toFake: ["Date"],
-    });
-    try {
-      const user = userEvent.setup();
-      render(<RequestForm slug="late-opening" />);
-      await user.type(
-        await screen.findByLabelText("Airline or operator"),
-        "Example Air"
-      );
-      await user.type(screen.getByLabelText("Flight number"), "XX9");
-      await user.selectOptions(
-        screen.getByLabelText("Is the flight arriving or departing?"),
-        "arriving"
-      );
-      await user.type(screen.getByLabelText("Day of the flight"), "2027-02-10");
-      await user.type(screen.getByLabelText("Expected time"), "23:40");
-      const reason = screen.getByLabelText("Reason");
-      await user.type(reason, "Late inbound aircraft");
-      await user.type(screen.getByLabelText("Your name"), "Jane Reader");
-      await user.type(screen.getByLabelText("Email"), "jane@example.test");
-      const send = screen.getByRole("button", { name: "Send request" });
-      await user.click(send);
-      vi.setSystemTime(new Date("2027-02-11T15:00:00Z"));
-      await user.click(send);
-      expect(api.sendRequest).toHaveBeenCalledTimes(2);
-      await user.type(reason, "!");
-      await user.click(send);
-      expect(api.sendRequest).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Please correct the marked answers."
-      );
-    } finally {
-      vi.useRealTimers();
-    }
+  it("unlocks the retained answers after a retry fails body validation", async () => {
+    open(["feedback"]);
+    api.sendRequest
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({
+        ok: false,
+        message: "Please check your answers and try again.",
+        invalidBody: true,
+      })
+      .mockResolvedValueOnce({ ok: true, data: { reference: REFERENCE } });
+    const user = userEvent.setup();
+    render(<RequestForm slug="feedback" />);
+    await user.selectOptions(
+      await screen.findByLabelText("What would you like to send?"),
+      "feedback"
+    );
+    const message = screen.getByLabelText("Your message");
+    const invisible = "Brief\u200b\u200b\u200b\u200b\u200b";
+    await user.type(message, invisible);
+    await user.type(screen.getByLabelText("Your name"), "Jane Reader");
+    await user.type(screen.getByLabelText("Email"), "jane@example.test");
+    const send = screen.getByRole("button", { name: "Send request" });
+    await user.click(send);
+    expect(message).toBeDisabled();
+    await user.click(send);
+    expect(message).toBeEnabled();
+    expect(message).toHaveValue(invisible);
+    await user.clear(message);
+    await user.type(message, "The signs are hard to read.");
+    await user.click(send);
+    expect(await screen.findByText(REFERENCE)).toBeVisible();
+    const keys = api.sendRequest.mock.calls.map(([, body]) => body.request_key);
+    expect(new Set(keys).size).toBe(1);
   });
+
+  it.each([true, false])(
+    "checks dates again after midnight when the API refuses the date (%s)",
+    async (refuseDate) => {
+      open(["late_opening"]);
+      api.sendRequest
+        .mockResolvedValueOnce({
+          ok: false,
+          message: "Too slow.",
+          unconfirmed: true,
+        })
+        .mockResolvedValueOnce(
+          refuseDate
+            ? {
+                ok: false,
+                message: "Please check your answers and try again.",
+                dateField: "flight_date",
+              }
+            : { ok: true, data: { reference: REFERENCE } }
+        );
+      vi.useFakeTimers({
+        now: new Date("2027-02-10T15:00:00Z"),
+        toFake: ["Date"],
+      });
+      try {
+        const user = userEvent.setup();
+        render(<RequestForm slug="late-opening" />);
+        await user.type(
+          await screen.findByLabelText("Airline or operator"),
+          "Example Air"
+        );
+        await user.type(screen.getByLabelText("Flight number"), "XX9");
+        await user.selectOptions(
+          screen.getByLabelText("Is the flight arriving or departing?"),
+          "arriving"
+        );
+        const date = screen.getByLabelText("Day of the flight");
+        await user.type(date, "2027-02-10");
+        await user.type(screen.getByLabelText("Expected time"), "23:40");
+        const reason = screen.getByLabelText("Reason");
+        await user.type(reason, "Late inbound aircraft");
+        await user.type(screen.getByLabelText("Your name"), "Jane Reader");
+        await user.type(screen.getByLabelText("Email"), "jane@example.test");
+        const send = screen.getByRole("button", { name: "Send request" });
+        await user.click(send);
+        vi.setSystemTime(new Date("2027-02-11T15:00:00Z"));
+        await user.click(send);
+        expect(api.sendRequest).toHaveBeenCalledTimes(2);
+        if (refuseDate) {
+          expect(date).toHaveAttribute("aria-invalid", "true");
+          expect(reason).toHaveValue("Late inbound aircraft");
+          await user.click(send);
+          expect(api.sendRequest).toHaveBeenCalledTimes(2);
+          expect(screen.getAllByRole("alert").at(-1)).toHaveTextContent(
+            "Please correct the marked answers."
+          );
+          expect(api.loadRequestForms).toHaveBeenCalledTimes(1);
+        } else {
+          expect(await screen.findByText(REFERENCE)).toBeVisible();
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
 });
 
 describe("RequestStatus", () => {

@@ -14,6 +14,9 @@ export const MISSING_NOTE_KEY =
 export const EXPIRED_NOTE_FORM =
   "Your text is still here. Check the notes first, then open the request again to send it.";
 
+export const EXPIRED_ITEM_FORM =
+  "Your text is still here. Check the found items list first, then open a fresh form to record this item.";
+
 // FastAPI's shared idempotency record lasts 24 hours from its first use.
 const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -34,6 +37,8 @@ export const ONCE_REASONS: Record<string, string> = {
     STILL_SAVING,
   "This note form is too old. Check the notes first, then open the request again to send it":
     EXPIRED_NOTE_FORM,
+  "Check the found items list first, then open a fresh form to record this item":
+    EXPIRED_ITEM_FORM,
 };
 
 /** Said when a form comes without what the page put in it. */

@@ -9,6 +9,7 @@ import type { PropertyCategory } from "./PropertyCategory.js";
  * @description Do not write a name or a document number in the description.
  */
 export type FoundItemCreate = {
+  opened_at?: string | null;
   category: PropertyCategory;
   /**
    * @minLength 3

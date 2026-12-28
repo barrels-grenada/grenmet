@@ -13,5 +13,6 @@ export type RequestSeen = {
   history: number;
   found_item_ids: string[];
   collected_item_ids: string[];
+  items_fingerprint?: string | null;
   assignee_user_id?: string | null;
 };

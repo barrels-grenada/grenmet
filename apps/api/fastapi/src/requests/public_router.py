@@ -163,19 +163,19 @@ async def send_request(
     site_key: SiteKey,
     body: SenderRequestCreate,
 ) -> SenderRequestReceived:
-    site = await public.require_site(session, site_key)
-    await public.require_open_or_stored(session, site, body)
-    # No transaction is open while Cloudflare is asked.
-    await end_transaction(session)
-    await require_turnstile(
-        request, body.turnstile_token, site.turnstile, session=session
-    )
-    await _within_hourly_limit(request)
-    # The site or the form may have been closed while the visitor was checked.
-    # The session would answer from memory, so make it read again.
-    session.expire_all()
-    site = await public.require_site(session, site_key)
     try:
+        site = await public.require_site(session, site_key)
+        await public.require_open_or_stored(session, site, body)
+        # No transaction is open while Cloudflare is asked.
+        await end_transaction(session)
+        await require_turnstile(
+            request, body.turnstile_token, site.turnstile, session=session
+        )
+        await _within_hourly_limit(request)
+        # The site or the form may have been closed while the visitor was checked.
+        # The session would answer from memory, so make it read again.
+        session.expire_all()
+        site = await public.require_site(session, site_key)
         stored = await public.submit(session, site, body)
         await session.commit()
     except DBAPIError as error:

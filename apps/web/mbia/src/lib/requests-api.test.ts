@@ -110,7 +110,7 @@ describe("requests API", () => {
   );
 
   it("asks the form to check its airports only when the airport was refused", async () => {
-    const detail = "Choose one of the airports on the form";
+    const detail = "Choose one of the airports";
     client.requestsSendRequest.mockReturnValue(failing(422, { detail }));
     expect(await sendRequest(API, BODY)).toMatchObject({
       ok: false,
@@ -118,9 +118,34 @@ describe("requests API", () => {
     });
     // The body was refused before the request was looked at.
     client.requestsSendRequest.mockReturnValue(
-      failing(422, { detail: "Invalid", errors: [] })
+      failing(422, {
+        errors: [
+          {
+            loc: ["body", "details", "feedback", "message"],
+            msg: "String should have at least 10 characters",
+            type: "string_too_short",
+          },
+        ],
+      })
     );
-    expect(await sendRequest(API, BODY)).not.toHaveProperty("checkAirports");
+    expect(await sendRequest(API, BODY)).toEqual({
+      ok: false,
+      message: "Please check your answers and try again.",
+      invalidBody: true,
+    });
+  });
+
+  it("identifies the date refused at the submission lock", async () => {
+    client.requestsSendRequest.mockReturnValue(
+      failing(422, {
+        detail: "flight_date must be today or in the coming year",
+      })
+    );
+    expect(await sendRequest(API, BODY)).toEqual({
+      ok: false,
+      message: "Please check your answers and try again.",
+      dateField: "flight_date",
+    });
   });
 
   it("says that the form is busy, which is no fault", async () => {

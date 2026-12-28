@@ -23,6 +23,12 @@ export const requestSeenSchema = z.strictObject({
    */
   collected_item_ids: z.array(z.string().max(40)).max(200),
   /**
+   * Items Fingerprint
+   */
+  items_fingerprint: z
+    .union([z.string().regex(/^[0-9a-f]{64}$/), z.null().nullable()])
+    .optional(),
+  /**
    * Assignee User Id
    */
   assignee_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),

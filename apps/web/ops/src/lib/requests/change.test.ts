@@ -38,7 +38,8 @@ import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { detail, OFFICER } from "@/test/request-fixtures";
 import { changeRequest, REQUEST_CONFLICT } from "./change";
-import { changeRequestSchema } from "./inputs";
+import { changeRequestSchema, itemsPrint } from "./inputs";
+import { loadInbox } from "./load";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const SEEN = { collected_item_ids: [], found_item_ids: [], history: 1 };
@@ -112,6 +113,31 @@ describe("one step on a request", () => {
         },
       },
     ]);
+  });
+
+  it("sends a bounded item snapshot even when hundreds of items were collected", async () => {
+    const ids = Array.from(
+      { length: 250 },
+      (_, i) => `fnd_${i.toString(16).padStart(16, "0")}`
+    );
+    const items = itemsPrint({ found_item_ids: ids, collected_item_ids: ids });
+    api.mockResolvedValue(detail());
+    expect(await change({ change: "start", items })).toMatchObject({
+      kind: "ok",
+    });
+    expect(calls()).toMatchObject([
+      {
+        body: {
+          seen: {
+            collected_item_ids: [],
+            found_item_ids: [],
+            history: 1,
+            items_fingerprint: items,
+          },
+        },
+      },
+    ]);
+    expect(items).toHaveLength(64);
   });
 
   it("takes and starts a request with one API call using the original view", async () => {
@@ -251,4 +277,29 @@ describe("the page of a form", () => {
       "That did not go through. Try again. The text you typed was not kept."
     );
   });
+});
+
+describe("inbox links", () => {
+  it.each([true, false])(
+    "uses independent permission checks (items: %s)",
+    async (items) => {
+      api.mockImplementation(({ path }) => {
+        if (path === "/requests") return { count: 0, data: [] };
+        if (
+          (path === "/found-items" && items) ||
+          (path === "/settings" && !items)
+        ) {
+          return {};
+        }
+        throw new OpsApiError(403);
+      });
+
+      expect(
+        await loadInbox("tok", "gaa", { mine: false, page: 1, state: "new" })
+      ).toMatchObject({
+        kind: "ok",
+        data: { canOpenItems: items, canOpenSettings: !items },
+      });
+    }
+  );
 });

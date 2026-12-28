@@ -204,12 +204,14 @@ class RequestSeen(FormModel):
     history: int = Field(ge=1)
     found_item_ids: list[FoundItemId] = Field(max_length=200)
     collected_item_ids: list[FoundItemId] = Field(max_length=200)
+    #: SHA-256 of the sorted matched and collected lists, comma joined and separated by /.
+    items_fingerprint: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     #: Checked when starting work. Null means nobody was shown as the assignee.
     assignee_user_id: uuid.UUID | None = None
 
 
 class SeenForm(FormModel):
-    #: When it is sent and a colleague did something since, nothing is done (409).
+    #: A newer event makes a different action on this view stale (409).
     seen: RequestSeen | None = None
 
 
@@ -229,23 +231,26 @@ class RequestReopen(SeenForm):
     reason: Text = Field(min_length=5, max_length=1000)
 
 
-class RequestNoteCreate(FormModel):
-    """An internal note. It is never mailed."""
-
-    text: Text = Field(min_length=2, max_length=1000)
+class RetryableForm(FormModel):
     #: When a keyed form opened. It may be retried for 24 hours from this time.
     opened_at: UtcDateTime | None = None
 
     @field_validator("opened_at")
     @classmethod
     def _opened_at_in_utc(cls, value: datetime | None) -> datetime | None:
-        # The note route compares this with utc_now(), a naive UTC time.
+        # The write routes compare this with utc_now(), a naive UTC time.
         if value is None or value.tzinfo is None:
             return value
         try:
             return value.astimezone(UTC).replace(tzinfo=None)
         except OverflowError as error:
             raise ValueError("The date is out of range") from error
+
+
+class RequestNoteCreate(RetryableForm):
+    """An internal note. It is never mailed."""
+
+    text: Text = Field(min_length=2, max_length=1000)
 
 
 class RequestAssignment(SeenForm):
@@ -257,7 +262,7 @@ class RequestAssignment(SeenForm):
     take: bool = False
 
 
-class FoundItemCreate(FormModel):
+class FoundItemCreate(RetryableForm):
     """Do not write a name or a document number in the description."""
 
     category: PropertyCategory

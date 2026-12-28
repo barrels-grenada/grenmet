@@ -251,11 +251,15 @@ async def test_a_second_try_gets_its_reference_after_the_form_closed(
 
 
 @pytest.mark.parametrize("commit_first", [True, False])
-async def test_airport_retry_waits_for_the_original_submission(
+@pytest.mark.parametrize(
+    "closed", [True, False], ids=["closed-kind", "changed-airport"]
+)
+async def test_a_retry_waits_for_the_original_submission(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
     commit_first: bool,
+    closed: bool,
 ) -> None:
     desk = await open_desk(db_async, async_client, airports=("North",))
     payload = form("feedback", airport="North")
@@ -288,10 +292,11 @@ async def test_airport_retry_waits_for_the_original_submission(
     retry = None
     try:
         await asyncio.wait_for(submitted.wait(), timeout=5)
+        changes = {"open_kinds": []} if closed else {"airports": ["South"]}
         await db_async.execute(
             update(RequestSettings)
             .where(RequestSettings.organisation_id == desk.org_id)
-            .values(airports=["South"])
+            .values(**changes)
         )
         await db_async.commit()
         retry = asyncio.create_task(async_client.post(url, json=payload))
@@ -305,8 +310,14 @@ async def test_airport_retry_waits_for_the_original_submission(
 
     assert replay is not None
     assert (original.status_code, replay.status_code) == (
-        (201, 201) if commit_first else (422, 422)
+        (201, 201) if commit_first else (422, 404 if closed else 422)
     )
+    if closed:
+        if commit_first:
+            assert replay.json() == original.json()
+        assert await _count(db_async, desk) == int(commit_first)
+        return
+
     corrected = {**payload, "airport": "South", "airport_corrected": True}
     correction = await async_client.post(url, json=corrected)
     assert correction.status_code == 201, correction.text

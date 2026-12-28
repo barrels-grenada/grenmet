@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
 import {
@@ -30,14 +31,23 @@ const seen = z
   .regex(/^\d{1,6}$/u, STALE_FORM)
   .transform(Number);
 /** The found items the page showed (`itemsPrint`). */
+const FINGERPRINT = /^[0-9a-f]{64}$/u;
 const items = z
   .string(STALE_FORM)
   .max(4000, STALE_FORM)
-  .regex(/^[\w,]*\/[\w,]*$/u, STALE_FORM);
+  .regex(/^(?:[0-9a-f]{64}|[\w,]*\/[\w,]*)$/u, STALE_FORM);
 const shown = { writer, seen, items };
 
 /** What FastAPI compares with the request as it is now. */
 export function seenOf(form: { items: string; seen: number }) {
+  if (FINGERPRINT.test(form.items)) {
+    return {
+      collected_item_ids: [],
+      found_item_ids: [],
+      history: form.seen,
+      items_fingerprint: form.items,
+    };
+  }
   const [found = [], collected = []] = form.items
     .split("/")
     .map((ids) => ids.split(",").filter(Boolean));
@@ -53,9 +63,10 @@ export function itemsPrint({
   collected_item_ids,
   found_item_ids,
 }: Pick<SenderRequestDetail, "collected_item_ids" | "found_item_ids">): string {
-  return [found_item_ids, collected_item_ids]
-    .map((ids) => ids.join(","))
+  const snapshot = [found_item_ids, collected_item_ids]
+    .map((ids) => [...ids].sort().join(","))
     .join("/");
+  return createHash("sha256").update(snapshot).digest("hex");
 }
 
 export const changeRequestSchema = z.discriminatedUnion("change", [

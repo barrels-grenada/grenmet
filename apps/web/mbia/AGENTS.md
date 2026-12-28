@@ -105,9 +105,10 @@ the API which kinds are open first: a closed kind is never offered, so do not li
 from content pages before the airport has opened it. A form renders only after that answer, so
 nothing can be sent before the page is ready. Assistance asks for the kind of help only.
 After an unconfirmed send, the form retries the original answers before allowing a
-correction. An airport or date refusal from the submission lock lets the form reread
-the airports and accept a correction while keeping the original key and the other
-answers. The scripts-off page directs visitors to the
+correction. An airport refusal refreshes the airport choices. A date refusal
+marks the field and restores Grenada date validation. A body validation refusal
+also lets the visitor edit the retained answers. Corrections keep the original
+request key. The scripts-off page directs visitors to the
 airport's contact details, or to their airline, travel agent or tour organizer for assistance.
 
 ## Car parks

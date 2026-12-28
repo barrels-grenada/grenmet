@@ -15,7 +15,14 @@ import { reportError } from "@/lib/report-error";
 
 export type RequestResult<Data> =
   | { data: Data; ok: true }
-  | { checkAirports?: true; message: string; ok: false; unconfirmed?: true };
+  | {
+      checkAirports?: true;
+      dateField?: string;
+      invalidBody?: true;
+      message: string;
+      ok: false;
+      unconfirmed?: true;
+    };
 
 const path = { site_key: CONTACT_SITE_KEY };
 
@@ -43,10 +50,37 @@ export async function loadRequestForms(
 
 /** The API's own words when too many people send at once (`SendingBusyError`). */
 const BUSY = "The form is busy. Please try again in a minute.";
+const AIRPORT_REFUSALS = new Set([
+  "Choose one of the airports",
+  "This form does not ask for an airport",
+]);
+const DATE_REFUSAL =
+  /^(lost_on|visited_on|travel_date|flight_date|start_date|end_date) must be today or in the (?:past|coming) year$/u;
 
 function isBusy(error: ResponseError): boolean {
   const { detail } = (error.data ?? {}) as { detail?: unknown };
   return error.status === 503 && detail === BUSY;
+}
+
+function validationRefusal(
+  data: unknown,
+  message: string
+): RequestResult<never> {
+  const { detail, errors } = (data ?? {}) as {
+    detail?: unknown;
+    errors?: unknown;
+  };
+  if (Array.isArray(errors)) {
+    return { ok: false, message, invalidBody: true };
+  }
+  if (typeof detail === "string") {
+    if (AIRPORT_REFUSALS.has(detail)) {
+      return { ok: false, message, checkAirports: true };
+    }
+    const dateField = DATE_REFUSAL.exec(detail)?.[1];
+    if (dateField) return { ok: false, message, dateField };
+  }
+  return { ok: false, message };
 }
 
 /**
@@ -56,7 +90,7 @@ function isBusy(error: ResponseError): boolean {
 function refusal(
   error: unknown,
   notFound: string,
-  checkAirports: boolean
+  sendingRequest: boolean
 ): RequestResult<never> {
   if (!(error instanceof ResponseError)) {
     throw error;
@@ -70,20 +104,9 @@ function refusal(
   };
   const message = isBusy(error) ? BUSY : messages[error.status];
   if (message) {
-    const { detail, errors } = (error.data ?? {}) as {
-      detail?: unknown;
-      errors?: unknown;
-    };
-    // A validation error in the body parser precedes the submission lock.
-    if (
-      error.status === 422 &&
-      checkAirports &&
-      typeof detail === "string" &&
-      errors === undefined
-    ) {
-      return { ok: false, message, checkAirports: true };
-    }
-    return { ok: false, message };
+    return error.status === 422 && sendingRequest
+      ? validationRefusal(error.data, message)
+      : { ok: false, message };
   }
   reportError(error, "mbia-requests-api");
   return {
@@ -96,7 +119,7 @@ function refusal(
 /** Runs one call under the time limit; a refusal and a limit reached are answers. */
 async function ask<Data>(
   call: (signal: AbortSignal) => Promise<Data>,
-  messages: { checkAirports?: boolean; notFound: string; slow: string }
+  messages: { sendingRequest?: boolean; notFound: string; slow: string }
 ): Promise<RequestResult<Data>> {
   const signal = AbortSignal.timeout(TIME_LIMIT_MS);
   try {
@@ -105,7 +128,7 @@ async function ask<Data>(
     if (signal.aborted) {
       return { ok: false, message: messages.slow, unconfirmed: true };
     }
-    return refusal(error, messages.notFound, messages.checkAirports ?? false);
+    return refusal(error, messages.notFound, messages.sendingRequest ?? false);
   }
 }
 
@@ -117,7 +140,7 @@ export function sendRequest(
     (signal) =>
       requestsSendRequest({ baseURL: apiUrl, path, body, signal }).unwrap(),
     {
-      checkAirports: true,
+      sendingRequest: true,
       notFound: "This form is not available right now.",
       slow: "This is taking too long.",
     }

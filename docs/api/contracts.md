@@ -306,8 +306,10 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   came from. A mismatch answers 409. Assignment can send `take: true` to assign
   to oneself and start in one transaction when permitted. Notes accept an optional
   `Idempotency-Key` for retrying a write after a lost response. A keyed note may send
-  `opened_at` to stop retries 24 hours after the form opened. Public sends may use
-  `airport_corrected: true` with the original request key after replacing an airport.
+  `opened_at` to stop retries 24 hours after the form opened. Keyed found-item
+  creates need `opened_at`. Request steps can send `seen.items_fingerprint`
+  in place of populated item lists. Public sends may use `airport_corrected: true`
+  with the original request key after replacing an airport.
 
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).

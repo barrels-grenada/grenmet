@@ -68,12 +68,12 @@ export function loadItems(token: string, slug: string, filters: ItemFilters) {
 }
 
 export function loadItem(token: string, slug: string, id: string) {
-  const path = { item_id: safeId(id) };
-  return load(token, slug, (orgId) =>
-    orgRequest(token, orgId, foundItemPublicSchema, (client) =>
+  return load(token, slug, (orgId) => {
+    const path = { item_id: safeId(id) };
+    return orgRequest(token, orgId, foundItemPublicSchema, (client) =>
       requestsGetFoundItem({ client, path }).unwrap()
-    )
-  );
+    );
+  });
 }
 
 function pageOf(slug: string, id: string): string {

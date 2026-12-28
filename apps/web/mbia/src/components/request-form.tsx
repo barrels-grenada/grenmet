@@ -20,6 +20,7 @@ import type { RequestForm as FormDefinition } from "@/lib/request-kinds";
 import { requestFormBySlug } from "@/lib/request-kinds";
 import type { Problems } from "@/lib/requests";
 import { airportField, parseRequest, SENDER_FIELDS } from "@/lib/requests";
+import type { RequestResult } from "@/lib/requests-api";
 import { loadRequestForms, sendRequest } from "@/lib/requests-api";
 import { useRequestForms } from "@/lib/use-request-forms";
 
@@ -129,6 +130,31 @@ function OpenForm({
     }
   }
 
+  async function showRefusal(
+    result: Extract<RequestResult<SenderRequestReceived>, { ok: false }>,
+    body: SenderRequestCreate
+  ) {
+    if (result.checkAirports) {
+      // The list can change back before the refresh reaches it.
+      airportCorrected.current = true;
+      setPending(null);
+      setMessage(await refreshAirports(result.message));
+    } else if (result.invalidBody || result.dateField) {
+      lastAnswers.current = undefined;
+      setPending(null);
+      const field = definition.fields.find(
+        ({ name }) => name === result.dateField
+      );
+      if (field) setProblems({ [field.name]: field.problem });
+      setMessage(field ? "Please correct the marked answers." : result.message);
+    } else if (pending || result.unconfirmed) {
+      setPending(body);
+      setMessage(`${result.message} ${UNCONFIRMED}`);
+    } else {
+      setMessage(result.message);
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sendingNow.current) {
@@ -149,17 +175,7 @@ function OpenForm({
         setReceived(result.data);
         return;
       }
-      if (result.checkAirports) {
-        // The list can change back before the refresh reaches it.
-        airportCorrected.current = true;
-        setPending(null);
-        setMessage(await refreshAirports(result.message));
-      } else if (pending || result.unconfirmed) {
-        setPending(body);
-        setMessage(`${result.message} ${UNCONFIRMED}`);
-      } else {
-        setMessage(result.message);
-      }
+      await showRefusal(result, body);
     } catch (error) {
       reportError(error, "mbia-request-form");
       setPending(body);

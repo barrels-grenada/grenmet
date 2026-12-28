@@ -12,7 +12,9 @@ export async function POST(
 ) {
   const { org, id } = await params;
   const page = `/${encodeURIComponent(org)}/requests/${encodeURIComponent(id)}`;
-  const keepNote = keptTextPage(page, { text: "Note" });
+  const keepNote = keptTextPage(page, (name) =>
+    name === "text" ? "Note" : undefined
+  );
   return handleAction(
     request,
     Promise.resolve({ org }),

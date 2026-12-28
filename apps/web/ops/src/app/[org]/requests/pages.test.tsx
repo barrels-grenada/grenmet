@@ -83,6 +83,22 @@ describe("the inbox", () => {
     ).toBeVisible();
   });
 
+  it.each([
+    { canOpenItems: false, canOpenSettings: false },
+    { canOpenItems: true, canOpenSettings: false },
+    { canOpenItems: false, canOpenSettings: true },
+    { canOpenItems: true, canOpenSettings: true },
+  ])("only links to pages the reader can open (%o)", async (access) => {
+    loads.loadInbox.mockResolvedValue(ok({ count: 0, data: [], ...access }));
+    await list();
+    expect(Boolean(screen.queryByRole("link", { name: "Found items" }))).toBe(
+      access.canOpenItems
+    );
+    expect(Boolean(screen.queryByRole("link", { name: "Settings" }))).toBe(
+      access.canOpenSettings
+    );
+  });
+
   it("keeps the filters on the way to the next page and drops unknown ones", async () => {
     loads.loadInbox.mockResolvedValue(
       ok({ count: 60, data: [summary({ assignee_user_id: OFFICER })] })
@@ -204,7 +220,7 @@ describe("what to do now", () => {
     if (!form) throw new Error("no form");
     expect(Object.fromEntries(new FormData(form))).toEqual({
       answer: "",
-      items: "/",
+      items: "8a5edab282632443219e051e4ade2d1d5bbc671c781051bf1437897cbdfea0f1",
       seen: "2",
       writer: OFFICER,
     });

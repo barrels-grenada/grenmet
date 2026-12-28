@@ -38,8 +38,9 @@ The other answers must still match. This holds after the form closes, its airpor
 change or a date in the answers passes.
 
 The API checks the size, fields, per-minute limit, site and kind before the bot check.
-After the bot check and the hourly limit it checks the site again and takes the
-submission lock. The key is resolved under that lock before airport and date validation. The
+For a closed kind it checks for a stored submission under the submission lock and
+releases the lock before the bot check. After the bot check and the hourly limit it
+checks the site again and takes the submission lock. The key is resolved under that lock before airport and date validation. The
 number of saved requests never closes a form. Past 30 an hour in one organisation its mails
 go out one request a minute, each after the last one waiting, and inbox readers get one notice an hour.
 When the next free minute is more than 4 hours away the request is stored without its two
@@ -103,18 +104,20 @@ kind, because their readers may not have `requests.assistance.read`. The mail to
 inbox leaves the reference out for the same reason. A reader who finds nothing new after such a
 mail can still guess that it was about assistance: accepted, because staff have to be told.
 
-A step on a request (assign, `start`, `wait`, the four that close it, `reopen`) takes `seen`: the
-number of `history` lines, `found_item_ids` and `collected_item_ids` that were shown. It is
-compared under the lock of the request, and a colleague's later step answers
-409 with nothing done; one's own does not count. A later match or hand-over always does,
-one's own too, because the history does not hold it.
+A step on a request (assign, `start`, `wait`, the four that close it, `reopen`) takes
+`seen`, the number of `history` lines and which items were shown. The client can
+send the two lists or send both lists empty with `items_fingerprint`, the SHA-256
+of the sorted matched IDs joined by commas, a slash, and the sorted collected IDs
+joined by commas. The API checks the view under the request lock. Any later event
+or change to the items makes another action on that view stale (409). For 24 hours
+the same writer can resend the same action and answers from the same view and
+receive the current request without repeating the write.
 
 Assignment with `take: true` assigns the request to the caller and keeps the current
 team. If the request is new and the caller holds `requests.requests.progress`, the same
-transaction records the start. When `seen` is supplied, Take returns the current request
-without writing if it is already assigned to the caller. Otherwise any assignment
-since that view, including the caller's own, answers 409. A separate `start` can also send `seen.assignee_user_id` as
-shown, including null for nobody. A different assignee answers 409.
+transaction records the start. From a current view, Take leaves the request as it is
+when the caller already holds it. A separate `start` can also send `seen.assignee_user_id`
+as shown, including null for nobody. A different assignee answers 409.
 
 Notes take an optional `Idempotency-Key` scoped to the writer and organisation. Within
 24 hours, a repeat with the same request and text returns the current request with
@@ -129,7 +132,11 @@ saved, unless they are the ones being sent: the same save again after a lost ans
 `can_open_found_items` on a request says whether the reader may open its items: the
 assistance and approver roles read requests, not found items.
 
-`POST /org/found-items` takes an `Idempotency-Key`. `unmatch` and `hand-over` take the
+A keyed `POST /org/found-items` needs `opened_at` to create an item. It refuses forms
+at least 24 hours old and asks the writer to check the list before opening a fresh
+form. A key from a form without an opening time can replay an existing, unexpired save.
+
+`unmatch` and `hand-over` take the
 `matched_request_id` that was shown (null for none at a hand-over) and answer 409 when the
 item is matched to another request now. A hand-over with `origin_request_id` also
 answers 409 unless the item is matched to that request. An item taken off a request is

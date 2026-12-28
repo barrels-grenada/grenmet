@@ -1943,6 +1943,29 @@ describe("the desk was locked as a step was sent", () => {
     fireEvent.click(screen.getByText("Emergency publish"));
     expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
   });
+
+  it("asks for the reason again when the warning has another text by then", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    const { rerender } = show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+    await saysSo();
+    unlock();
+    rerender(
+      <AlertActions
+        alert={deskAlert({ content_version: "version-2" })}
+        permissions={ALL}
+        userId="someone-else"
+      />
+    );
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("");
+  });
 });
 
 const STANDS = /The warning is awaiting approval/u;

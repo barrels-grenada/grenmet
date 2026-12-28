@@ -13,6 +13,7 @@ vi.mock("../actions", () => ({
 
 const SIGN_OUT_CHROME = /^Sign out Chrome on Windows/u;
 const SIGN_OUT_SAFARI = /^Sign out Safari on iOS/u;
+const ANOTHER_ACCOUNT = /another account is signed in now/u;
 const STAFF_APPS_TOO = /its other staff apps are signed out too/u;
 const LAST_ACTIVE_TWO = /Last active 2 minutes ago/u;
 
@@ -60,12 +61,14 @@ describe("SessionsList", () => {
     ];
     // The second one was ended with the first, so it is not found any more.
     vi.mocked(revokeSecuritySession)
-      .mockResolvedValueOnce(undefined as never)
+      .mockResolvedValueOnce({ status: "ok" })
       .mockRejectedValueOnce(new Error("Session not found"));
     vi.mocked(loadSecurity).mockResolvedValue({
       sessions: [sessions[1]],
     } as never);
-    render(<SessionsList currentSessionId="current" sessions={three} />);
+    render(
+      <SessionsList account="ann" currentSessionId="current" sessions={three} />
+    );
     expect(screen.getByText(STAFF_APPS_TOO)).toBeInTheDocument();
 
     fireEvent.click(
@@ -79,7 +82,13 @@ describe("SessionsList", () => {
   });
 
   it("puts this device first and does not offer to revoke it", () => {
-    render(<SessionsList currentSessionId="current" sessions={sessions} />);
+    render(
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={sessions}
+      />
+    );
     const items = screen.getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Chrome on Windows");
     expect(items[0]).toHaveTextContent("This device");
@@ -93,9 +102,13 @@ describe("SessionsList", () => {
       app_name: "hr",
       current_sign_in: true,
     };
-    vi.mocked(revokeSecuritySession).mockResolvedValue(undefined as never);
+    vi.mocked(revokeSecuritySession).mockResolvedValue({ status: "ok" });
     render(
-      <SessionsList currentSessionId="current" sessions={[hr, ...sessions]} />
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={[hr, ...sessions]}
+      />
     );
     expect(screen.getAllByText("This device")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: SIGN_OUT_CHROME })).toBeNull();
@@ -104,22 +117,71 @@ describe("SessionsList", () => {
       screen.getByRole("button", { name: "Sign out the other 1 device" })
     );
     expect(await screen.findByText("Device signed out.")).toBeInTheDocument();
-    expect(vi.mocked(revokeSecuritySession).mock.calls).toEqual([["other"]]);
+    expect(vi.mocked(revokeSecuritySession).mock.calls).toEqual([
+      ["other", "ann"],
+    ]);
+  });
+
+  it("stops, and reads nothing, when somebody else is signed in by now", async () => {
+    const three = [
+      ...sessions,
+      session("third", SAFARI_IPHONE, "2026-09-22T09:00:00Z"),
+    ];
+    vi.mocked(revokeSecuritySession).mockResolvedValue({
+      message: "Nothing was changed: another account is signed in now.",
+      status: "error",
+      unchanged: true,
+    });
+    render(
+      <SessionsList account="ann" currentSessionId="current" sessions={three} />
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out the other 2 devices" })
+    );
+    expect(await screen.findByText(ANOTHER_ACCOUNT)).toBeInTheDocument();
+    expect(revokeSecuritySession).toHaveBeenCalledTimes(1);
+    expect(loadSecurity).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("reads the list again for the account of the page only", async () => {
+    vi.mocked(revokeSecuritySession).mockResolvedValue({ status: "ok" });
+    render(
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={sessions}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: SIGN_OUT_SAFARI }));
+    await waitFor(() => expect(loadSecurity).toHaveBeenCalledWith("ann"));
   });
 
   it("removes a session once it is signed out", async () => {
-    vi.mocked(revokeSecuritySession).mockResolvedValue(undefined as never);
-    render(<SessionsList currentSessionId="current" sessions={sessions} />);
+    vi.mocked(revokeSecuritySession).mockResolvedValue({ status: "ok" });
+    render(
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={sessions}
+      />
+    );
     fireEvent.click(screen.getByRole("button", { name: SIGN_OUT_SAFARI }));
     await waitFor(() =>
       expect(screen.queryByText("Safari on iOS")).not.toBeInTheDocument()
     );
-    expect(revokeSecuritySession).toHaveBeenCalledWith("other");
+    expect(revokeSecuritySession).toHaveBeenCalledWith("other", "ann");
   });
 
   it("keeps a session that fails to sign out", async () => {
     vi.mocked(revokeSecuritySession).mockRejectedValue(new Error("stale"));
-    render(<SessionsList currentSessionId="current" sessions={sessions} />);
+    render(
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={sessions}
+      />
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Sign out the other 1 device" })
     );
@@ -133,11 +195,19 @@ describe("SessionsList", () => {
 
     now.mockReturnValue(NOW);
     const first = renderToString(
-      <SessionsList currentSessionId="current" sessions={sessions} />
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={sessions}
+      />
     );
     now.mockReturnValue(NOW + 60 * 60_000);
     const later = renderToString(
-      <SessionsList currentSessionId="current" sessions={sessions} />
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={sessions}
+      />
     );
 
     expect(later).toBe(first);
@@ -146,7 +216,13 @@ describe("SessionsList", () => {
 
   it("fills in the relative time once the browser has mounted", async () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-09-22T10:02:00Z"));
-    render(<SessionsList currentSessionId="current" sessions={sessions} />);
+    render(
+      <SessionsList
+        account="ann"
+        currentSessionId="current"
+        sessions={sessions}
+      />
+    );
 
     expect(await screen.findByText(LAST_ACTIVE_TWO)).toBeInTheDocument();
   });
@@ -157,7 +233,9 @@ describe("SessionsList", () => {
       session("twin-a", CHROME_WINDOWS, "2026-09-22T10:00:00Z", "10.0.0.2"),
       session("twin-b", CHROME_WINDOWS, "2026-09-21T10:00:00Z", "10.0.0.3"),
     ];
-    render(<SessionsList currentSessionId="current" sessions={twins} />);
+    render(
+      <SessionsList account="ann" currentSessionId="current" sessions={twins} />
+    );
 
     const names = screen
       .getAllByRole("button", { name: SIGN_OUT_CHROME })
@@ -173,7 +251,9 @@ describe("SessionsList", () => {
       ...sessions,
       session("third", CHROME_WINDOWS, "2026-09-20T10:00:00Z"),
     ];
-    render(<SessionsList currentSessionId="current" sessions={three} />);
+    render(
+      <SessionsList account="ann" currentSessionId="current" sessions={three} />
+    );
 
     expect(
       screen.getByRole("button", { name: "Sign out the other 2 devices" })

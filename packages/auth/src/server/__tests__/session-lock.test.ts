@@ -109,6 +109,14 @@ describe("sessionLockResponse", () => {
     expect(api).not.toHaveBeenCalled();
   });
 
+  it("passes on that an older API does not know the lock (404)", async () => {
+    api.mockResolvedValueOnce(
+      Response.json({ detail: "Not Found" }, { status: 404 })
+    );
+    const state = await sessionLockResponse(config, post({ action: "state" }));
+    expect(state.status).toBe(404);
+  });
+
   it("passes a refusal on with its reason, and an outage as 503", async () => {
     api.mockResolvedValueOnce(
       Response.json({ detail: "That did not match." }, { status: 400 })

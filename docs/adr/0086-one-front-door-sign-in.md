@@ -299,8 +299,11 @@ depend on what an app opens, never on one organisation's working hours.
    the form is not sent, the page says so, and the person sends it again. Without a
    connection the page keeps both limits by its own clock: an hour after the last key or
    press, and the end. What was typed in that time does not reach the server, so once the
-   connection is back the page can ask for an unlock sooner than that hour. A view of
-   Operations that was open keeps its last picture until it is covered.
+   connection is back the page can ask for an unlock sooner than that hour. The wall view
+   of Operations is covered at its time too, so no old picture stays on it. A form that
+   changes while it waits is not sent; the page says so. The web apps can be newer than
+   the API during a release or after a return to an older one: an API that does not know
+   the question (404) has no lock, so the page works as before and asks again each minute.
 3. **The unlock is for the same person only.** The page names the account it was opened
    for. When another account is signed in, the page stays covered. "Sign out and sign in
    as yourself" leaves the page.

@@ -764,7 +764,12 @@ export function AlertActions({
   // the reason for a cancellation goes out with the Cancel message.
   const [note, setNote] = useState("");
   const [withdrawReason, setWithdrawReason] = useState("");
-  const [emergencyReason, setEmergencyReason] = useState("");
+  // Written for one text of the warning: asked for again once that is another one.
+  const version = alert.content_version ?? alert.updated_at;
+  const [emergency, setEmergency] = useState({ reason: "", version });
+  const emergencyReason = emergency.version === version ? emergency.reason : "";
+  const setEmergencyReason = (reason: string) =>
+    setEmergency({ reason, version });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [chosen, setChosen] = useState<StepChoice | null>(null);
   const [error, setError] = useState<DeskError | null>(null);

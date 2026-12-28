@@ -16,6 +16,8 @@ const MINUTE = 60_000;
 const LOCK_WARNING_MS = 5 * MINUTE;
 const END_WARNING_MS = 10 * MINUTE;
 const CHECK_EVERY_MS = 15_000;
+/** How often an API without a lock is asked whether it has one by now. */
+const ASK_AGAIN_MS = MINUTE;
 /** How long a page stays open when the server has never said when it locks. */
 const UNTOLD_IDLE_MS = 60 * MINUTE;
 /** Typing is reported at most this often, and sooner once the warning shows. */
@@ -34,6 +36,22 @@ const COVER_MARK = "data-sign-in-cover";
 const isOnCover = (target: EventTarget | null) =>
   target instanceof Element && target.closest(`[${COVER_MARK}]`) !== null;
 
+/** What a form holds: also the fields without a name, which only the page reads. */
+function contentOf(form: HTMLFormElement): string {
+  const held = [...form.elements].map((field) => {
+    if (field instanceof HTMLSelectElement) {
+      return [...field.selectedOptions].map(({ value }) => value);
+    }
+    if (field instanceof HTMLTextAreaElement) return field.value;
+    if (!(field instanceof HTMLInputElement)) return null;
+    const files = [...(field.files ?? [])].map(
+      ({ lastModified, name, size }) => [name, size, lastModified]
+    );
+    return [field.value, field.checked, files];
+  });
+  return JSON.stringify(held);
+}
+
 /** The app's own sign-in and sign-out routes. */
 const SIGN_IN_PATHS = "/auth/";
 const isSignInForm = (form: HTMLFormElement) =>
@@ -48,6 +66,8 @@ interface Watched {
   /** How long the page may be left alone: the longest time to the lock seen so far. */
   readonly idleMs: number;
   readonly locksAt: number | null;
+  /** The API has no lock yet: the page works as it did before there was one. */
+  readonly noLock: boolean;
   readonly now: number;
 }
 
@@ -56,6 +76,7 @@ const UNKNOWN: Watched = {
   endsAt: null,
   idleMs: 0,
   locksAt: null,
+  noLock: false,
   now: 0,
 };
 
@@ -78,6 +99,13 @@ const COVER_NOW: LockAnswer = {
   password: true,
 };
 const ENDED: LockAnswer = { kind: "ended" };
+/**
+ * The answers after which a held form is sent. An app that does not cover the page for
+ * somebody else ("other") refuses their change itself, and names them.
+ */
+const GOES_ON = new Set<LockAnswer["kind"]>(["none", "open", "other"]);
+const CHANGED_MEANWHILE =
+  "Not sent, because something in it changed while we checked your sign-in. Look at it, then send it again.";
 const NOT_SENT =
   "Not sent, because we could not check your sign-in. What you typed is still here. Check the connection, then send it again.";
 
@@ -87,11 +115,11 @@ const NOT_SENT =
  * as the lock allows or the sign-in ends.
  */
 function coverDue(
-  { cover, endsAt, idleMs, locksAt }: Watched,
+  { cover, endsAt, idleMs, locksAt, noLock }: Watched,
   lastInput: number,
   now: number
 ): LockAnswer | null {
-  if (cover) return null;
+  if (cover || noLock) return null;
   if (endsAt !== null && now >= endsAt) return ENDED;
   if (locksAt === null) {
     return now >= lastInput + UNTOLD_IDLE_MS ? COVER_NOW : null;
@@ -104,13 +132,20 @@ function coverDue(
 }
 
 /** Close to the lock or the end, or not known yet. */
-function isNear({ endsAt, locksAt }: Watched, now: number) {
+function isNear({ endsAt, locksAt, noLock }: Watched, now: number) {
+  if (noLock) return false;
   return (
     endsAt === null ||
     locksAt === null ||
     now >= endsAt - END_WARNING_MS ||
     now >= locksAt - LOCK_WARNING_MS
   );
+}
+
+/** Whether the page asks by itself where the sign-in stands. */
+function isAskDue(watched: Watched, now: number) {
+  if (watched.cover || isNear(watched, now)) return true;
+  return watched.noLock && now >= watched.now + ASK_AGAIN_MS;
 }
 
 /** What the last answer makes of the page. */
@@ -127,16 +162,21 @@ function after(
         endsAt: now + answer.endsInMs,
         idleMs: Math.max(watched.idleMs, answer.locksInMs),
         locksAt: now + answer.locksInMs,
+        noLock: false,
         now,
       };
     case "locked":
     case "ended":
-      return { ...watched, cover: answer, now };
+      return { ...watched, cover: answer, noLock: false, now };
+    case "none":
+      // A page that is covered already stays so: no proof was given.
+      return { ...UNKNOWN, cover: watched.cover, noLock: true, now };
     case "other":
       // A covered page never opens for somebody else.
       return {
         ...watched,
         cover: coverOthers || watched.cover ? answer : null,
+        noLock: false,
         now,
       };
     default:
@@ -146,8 +186,11 @@ function after(
 
 function useWatch(account: string, coverOthers: boolean) {
   const [watched, setWatched] = useState(UNKNOWN);
-  /** The form that was held and could not go: what was typed is still only here. */
-  const [unsent, setUnsent] = useState<HTMLFormElement | null>(null);
+  /** A form that was held and could not go: what was typed is still only here. */
+  const [unsent, setUnsent] = useState<{
+    form: HTMLFormElement;
+    why: string;
+  } | null>(null);
   const latest = useRef(watched);
   /** The last press or key; opening the page is the first. */
   const lastInput = useRef(Number.POSITIVE_INFINITY);
@@ -163,7 +206,7 @@ function useWatch(account: string, coverOthers: boolean) {
       latest.current = next;
       setWatched(next);
       // The person went on to another page: nothing is waiting to be sent any more.
-      setUnsent((form) => (form?.isConnected ? form : null));
+      setUnsent((held) => (held?.form.isConnected ? held : null));
       if (before.cover && !next.cover) {
         window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
       }
@@ -202,12 +245,13 @@ function useWatch(account: string, coverOthers: boolean) {
     };
     const check = async () => {
       if (document.hidden) return;
-      if (!(latest.current.cover || isNear(latest.current, Date.now()))) return;
+      if (!isAskDue(latest.current, Date.now())) return;
       coverIfDue();
       await ask(false);
     };
     const refused = (event: Event) => {
-      event.preventDefault();
+      // Without a lock the caller sends the person to sign in, as before.
+      if (!latest.current.noLock) event.preventDefault();
       ask(false);
     };
     // Somebody comes back to the page: it may be another person by now.
@@ -285,16 +329,19 @@ function useWatch(account: string, coverOthers: boolean) {
       form: HTMLFormElement,
       submitter: HTMLElement | null
     ) => {
+      const pressed = contentOf(form);
       const said = await ask(true);
       waiting.delete(form);
       const { endsAt } = latest.current;
       if (endsAt !== null && Date.now() >= endsAt - SEND_NEEDS_MS) take(ENDED);
       // Covered: it stays as typed, and is sent again after the unlock.
       if (latest.current.cover || !form.isConnected) return;
-      // Only what the server has said counts. An app that does not cover the page for
-      // somebody else ("other") refuses their change itself, and names them.
-      if (said !== "open" && said !== "other") {
-        setUnsent(form);
+      if (!GOES_ON.has(said)) {
+        setUnsent({ form, why: NOT_SENT });
+        return;
+      }
+      if (contentOf(form) !== pressed) {
+        setUnsent({ form, why: CHANGED_MEANWHILE });
         return;
       }
       checked.add(form);
@@ -476,7 +523,7 @@ export function SignInWatch(props: SignInWatchProps) {
       className="bg-background text-foreground border-destructive pointer-events-none fixed inset-x-4 bottom-24 z-60 mx-auto max-w-md rounded-xl border p-4 text-sm shadow-lg print:hidden"
       role="alert"
     >
-      {NOT_SENT}
+      {unsent.why}
     </p>
   ) : null;
   if (!warning) return notSent;

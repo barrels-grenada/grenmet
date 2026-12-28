@@ -25,10 +25,30 @@ export function useMountedNow(): number | null {
   return now;
 }
 
+/** Ends them one by one, and stops when somebody else is signed in here by now. */
+async function endSessions(ids: readonly string[], account: string) {
+  const revoked = new Set<string>();
+  for (const id of ids) {
+    try {
+      const answer = await revokeSecuritySession(id, account);
+      if (answer.status === "error") {
+        return { refusal: answer.message, revoked };
+      }
+      revoked.add(id);
+    } catch {
+      // The caller says so; one stale session doesn't block the rest.
+    }
+  }
+  return { refusal: null, revoked };
+}
+
 export function SessionsList({
+  account,
   currentSessionId,
   sessions: initialSessions,
 }: {
+  /** The account this page was drawn for. */
+  account: string;
   currentSessionId: string;
   sessions: readonly SecuritySessionPublic[];
 }) {
@@ -52,17 +72,14 @@ export function SessionsList({
   const others = sessions.filter((session) => !isThisDevice(session));
 
   async function revoke(ids: readonly string[]) {
-    const revoked = new Set<string>();
-    for (const id of ids) {
-      try {
-        await revokeSecuritySession(id);
-        revoked.add(id);
-      } catch {
-        // Reported below; keep going so one stale session doesn't block the rest.
-      }
+    const { refusal, revoked } = await endSessions(ids, account);
+    if (refusal) {
+      setSessions((items) => items.filter((item) => !revoked.has(item.id)));
+      setNotice(refusal);
+      return;
     }
     // A staff app takes the rest of its sign-in with it, so the list is read again.
-    const left = await loadSecurity().catch(() => null);
+    const left = await loadSecurity(account).catch(() => null);
     if (left) {
       setSessions(left.sessions);
       for (const id of ids) {

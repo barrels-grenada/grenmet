@@ -16,6 +16,8 @@ const open = (locks: number, ends = 600 * MINUTE) =>
 const locked = (fields: object = { password: true }) =>
   Response.json({ status: "locked", ...fields });
 
+const noLock = () => Response.json({ detail: "Not Found" }, { status: 404 });
+
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2027-01-04T12:00:00Z") });
   // jsdom has no modal dialogs.
@@ -346,6 +348,42 @@ describe("answers that overtake each other", () => {
   });
 });
 
+describe("while the API has no lock yet", () => {
+  it("never covers the page, and asks again until there is one", async () => {
+    api.mockImplementation(() => noLock());
+    await show();
+    await wait(130 * MINUTE);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+
+    api.mockImplementation(() => locked());
+    await wait(2 * MINUTE);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
+  it("lets a refused call go to sign-in, as before", async () => {
+    api.mockImplementation(() => noLock());
+    await show();
+    expect(checkSignIn()).toBe(false);
+  });
+
+  it("opens no page that is covered already", async () => {
+    api.mockImplementationOnce(() => locked());
+    api.mockImplementation(() => noLock());
+    await show();
+    await wait(2 * MINUTE);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Your password"), {
+      target: { value: "secret words" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await wait(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "cannot be unlocked just now"
+    );
+  });
+});
+
 describe("a form that is sent as the page locks", () => {
   const sent = vi.fn((event: FormEvent) => event.preventDefault());
 
@@ -427,6 +465,49 @@ describe("a form that is sent as the page locks", () => {
     await wait(1);
     expect(sent).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["no times", { status: "open" }],
+    ["no end", { locks_in_seconds: 3600, status: "open" }],
+    ["nothing at all", {}],
+  ])("stays when the answer cannot be read: %s", async (_what, body) => {
+    api.mockImplementationOnce(() => open(2 * MINUTE));
+    api.mockImplementation(() => Response.json(body));
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    expect(screen.getByRole("alert")).toHaveTextContent("Not sent");
+    // The last time that was known still holds.
+    await wait(3 * MINUTE);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+  });
+
+  it("stays when it was changed while it waited, and can be sent again", async () => {
+    api.mockImplementationOnce(() => open(2 * MINUTE));
+    api.mockImplementation(async () => {
+      fireEvent.change(screen.getByLabelText("Remarks"), {
+        target: { value: "other words" },
+      });
+      return await open(60 * MINUTE);
+    });
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "something in it changed"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await wait(1);
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes when the API has no lock yet", async () => {
+    api.mockImplementation(() => noLock());
+    expect(await press()).toEqual({ after: 1, atOnce: 1 });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("goes when an API with a lock is replaced by one without", async () => {
+    api.mockImplementationOnce(() => open(2 * MINUTE));
+    api.mockImplementation(() => noLock());
+    expect(await press()).toEqual({ after: 1, atOnce: 0 });
   });
 
   it("goes once when it is pressed again while it waits, whatever is known by then", async () => {

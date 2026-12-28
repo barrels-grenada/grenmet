@@ -7,13 +7,16 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import ORMExecuteState
+from sqlalchemy.util.concurrency import await_only
 
 from src import verification_sources
 from src.auth.models import User
+from src.database import async_session_factory
 from src.forecast_verification import jobs, scoring, service
-from src.forecast_verification.models import DailyScore
+from src.forecast_verification.models import DailyScore, ReferenceForecast
 from src.organisations.models import MembershipRole, PlatformOrganisation
 from src.verification_sources import ForecastDay, ObservedDay
 from tests.factories import make_user
@@ -241,6 +244,43 @@ async def test_the_route_returns_days_and_a_summary(
 
 
 @pytest.mark.usefixtures("today")
+@pytest.mark.parametrize("legacy_error", [False, True])
+async def test_temperature_errors_agree_at_stored_precision(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    sources: Sources,
+    legacy_error: bool,
+) -> None:
+    day = TODAY - timedelta(days=1)
+    sources.forecasts = [_forecast(day, "30.05", "24.05", None)]
+    sources.observed = [_obs(day, "30.1", None, None, day_min_c=Decimal("24.1"))]
+    await service.score_recent(db_async, today=TODAY)
+    if legacy_error:
+        # Previously the error could round up even though the stored sides match.
+        await db_async.execute(
+            update(DailyScore).values(
+                max_abs_error_c=Decimal("0.1"), min_abs_error_c=Decimal("0.1")
+            )
+        )
+    await db_async.commit()
+    org, owner, _ = await _org(db_async)
+    response = await async_client.get(URL, headers=headers_for(owner, org.id))
+    assert response.status_code == 200, response.text
+    body = response.json()
+    (daily,) = body["days"]
+    summary = body["summary"]
+    assert daily["forecast_max_c"] == daily["observed_max_c"] == 30.1
+    assert daily["forecast_min_c"] == daily["observed_min_c"] == 24.1
+    assert daily["max_abs_error_c"] == summary["max_mae_c"] == 0.0
+    assert daily["min_abs_error_c"] == summary["min_mae_c"] == 0.0
+    assert summary["measures"]["maximum_c"]["mae"] == 0.0
+    assert summary["measures"]["minimum_c"]["mae"] == 0.0
+    if not legacy_error:
+        stored = (await _stored(db_async))[day]
+        assert stored.max_abs_error_c == stored.min_abs_error_c == Decimal("0.0")
+
+
+@pytest.mark.usefixtures("today")
 async def test_the_window_limits_the_days(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
@@ -398,6 +438,49 @@ async def test_older_days_are_scored_again_once_when_the_rules_change(
     assert sources.asked[0][1] == first
 
 
+async def test_verification_uses_one_view_of_scores_during_rescoring(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    days = await _seed(db_async, sources)
+    await db_async.execute(
+        update(DailyScore).where(DailyScore.day == days[0]).values(method=1)
+    )
+    await db_async.commit()
+
+    async def rescore() -> None:
+        await service.score_recent(db_async, today=TODAY)
+        await db_async.commit()
+
+    def before_reference_read(state: ORMExecuteState) -> None:
+        # The reader has loaded the daily rows. Let the worker commit in its own
+        # session before the reader continues to the reference forecasts.
+        if (
+            state.bind_mapper is not None
+            and state.bind_mapper.class_ is ReferenceForecast
+        ):
+            await_only(rescore())
+
+    async with async_session_factory() as reader:
+        event.listen(reader.sync_session, "do_orm_execute", before_reference_read)
+        try:
+            report = await service.verification(reader, end=days[0], days=4)
+        finally:
+            event.remove(reader.sync_session, "do_orm_execute", before_reference_read)
+        await reader.rollback()
+        updated = await service.verification(reader, end=days[0], days=4)
+
+    assert updated.waiting_days == 0
+    assert updated.summary.days_with_forecast == 4
+    assert [row.day for row in report.days] == days[1:]
+    assert report.waiting_days == 1
+    summary = report.summary
+    assert summary.days_with_forecast == len(report.days)
+    assert summary.max_scored_days == summary.measures.maximum_c.days == 2
+    assert summary.min_scored_days == summary.measures.minimum_c.days == 1
+    assert summary.rain_scored_days == summary.measures.rain.days == 2
+    assert summary.hits == summary.measures.rain.hits == 0
+
+
 @pytest.mark.usefixtures("today")
 async def test_the_measures_name_their_days(
     async_client: httpx.AsyncClient, db_async: AsyncSession, sources: Sources
@@ -469,5 +552,6 @@ async def test_the_measures_name_their_days(
     last = body["days"][0]
     assert last["wind"]["error_kt"] is None
     assert (last["wind"]["observed_max_kt"], last["wind"]["observed_hours"]) == (15, 17)
+    assert last["wind"]["required_hours"] == scoring.WIND_HOURS_MIN
     # Nobody is named anywhere in the answer.
     assert "forecaster" not in response.text

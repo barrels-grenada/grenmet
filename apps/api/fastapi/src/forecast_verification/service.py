@@ -505,27 +505,20 @@ def _reference_day(
 async def verification(
     session: AsyncSession, *, end: date, days: int
 ) -> ForecastVerification:
-    """The scored days ending ``end`` and their summary (aggregated in SQL)."""
+    """Read the scores once for the daily rows, waiting count and both summaries."""
     start = end - timedelta(days=days - 1)
-    # A row of older rules is about another period: left out until it is scored again.
     stored = (
-        DailyScore.station_id == MBIA_STATION,
-        DailyScore.day.between(start, end),
-    )
-    window = (
-        *stored,
-        DailyScore.method == scoring.METHOD,
-    )
-    waiting = await session.scalar(
-        select(func.count()).where(*stored, DailyScore.method != scoring.METHOD)
-    )
-    rows = list(
-        (
-            await session.execute(
-                select(DailyScore).where(*window).order_by(DailyScore.day.desc())
+        await session.scalars(
+            select(DailyScore)
+            .where(
+                DailyScore.station_id == MBIA_STATION,
+                DailyScore.day.between(start, end),
             )
-        ).scalars()
-    )
+            .order_by(DailyScore.day.desc())
+        )
+    ).all()
+    # A row of older rules is about another period: left out until it is scored again.
+    rows = [row for row in stored if row.method == scoring.METHOD]
     # The reference issued the Grenada day before its target: the same lead as the
     # published evening outlook. A later issue never stands in for it.
     one_day = timedelta(days=1)
@@ -557,8 +550,10 @@ async def verification(
             observed_max_c=_float(row.observed_max_c),
             observed_min_c=_float(row.observed_min_c),
             observed_rain_mm=_float(row.observed_rain_mm),
-            max_abs_error_c=_float(row.max_abs_error_c),
-            min_abs_error_c=_float(row.min_abs_error_c),
+            # Use the stored temperatures even for rows written before errors were
+            # calculated at the same precision.
+            max_abs_error_c=_error(row.forecast_max_c, row.observed_max_c),
+            min_abs_error_c=_error(row.forecast_min_c, row.observed_min_c),
             rain_outcome=RainOutcome(row.rain_outcome) if row.rain_outcome else None,
             forecast_tonight_min_c=_float(row.forecast_tonight_min_c),
             observed_tonight_min_c=_float(row.observed_tonight_min_c),
@@ -568,36 +563,16 @@ async def verification(
         )
         for row in rows
     ]
-    totals = tuple(
-        (
-            await session.execute(
-                select(
-                    func.count(),
-                    func.count(DailyScore.max_abs_error_c),
-                    func.avg(DailyScore.max_abs_error_c),
-                    func.count(DailyScore.min_abs_error_c),
-                    func.avg(DailyScore.min_abs_error_c),
-                    *(
-                        func.count().filter(DailyScore.rain_outcome == outcome.value)
-                        for outcome in (
-                            RainOutcome.HIT,
-                            RainOutcome.MISS,
-                            RainOutcome.FALSE_ALARM,
-                            RainOutcome.CORRECT_NEGATIVE,
-                        )
-                    ),
-                ).where(*window)
-            )
-        ).one()
-    )
-    counts = scoring.Counts(*totals[5:9])
+    measures = _measures(rows)
+    outcomes = [day.rain_outcome for day in listed]
+    counts = scoring.count(outcomes)
     summary = VerificationSummary(
-        days_with_forecast=totals[0],
-        max_scored_days=totals[1],
-        max_mae_c=_rounded(_float(totals[2])),
-        min_scored_days=totals[3],
-        min_mae_c=_rounded(_float(totals[4])),
-        rain_scored_days=sum(totals[5:9]),
+        days_with_forecast=len(rows),
+        max_scored_days=measures.maximum_c.days,
+        max_mae_c=measures.maximum_c.mae,
+        min_scored_days=measures.minimum_c.days,
+        min_mae_c=measures.minimum_c.mae,
+        rain_scored_days=sum(outcome is not None for outcome in outcomes),
         hits=counts.hits,
         misses=counts.misses,
         false_alarms=counts.false_alarms,
@@ -607,7 +582,7 @@ async def verification(
         csi=_rounded(scoring.csi(counts)),
         reference=_reference_summary(rows, reference, open_meteo.SOURCE),
         ecmwf_reference=_reference_summary(rows, ecmwf, open_meteo.ECMWF_SOURCE),
-        measures=_measures(rows),
+        measures=measures,
     )
     return ForecastVerification(
         station_id=MBIA_STATION,
@@ -616,5 +591,5 @@ async def verification(
         basis=BASIS,
         summary=summary,
         days=listed,
-        waiting_days=waiting or 0,
+        waiting_days=len(stored) - len(rows),
     )

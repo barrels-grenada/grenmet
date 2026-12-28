@@ -4,6 +4,7 @@ from datetime import date
 
 from src.models import BaseModel, UtcDateTime
 
+from . import scoring
 from .models import RainOutcome
 
 
@@ -41,6 +42,8 @@ class DayWind(BaseModel):
     observed_gust_kt: float | None
     error_kt: float | None
     direction_right: bool | None
+    #: Minimum number of approved hours needed to score the day's wind.
+    required_hours: int = scoring.WIND_HOURS_MIN
 
 
 class VerificationDay(BaseModel):

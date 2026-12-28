@@ -22,4 +22,8 @@ export type DayWind = {
   observed_gust_kt: number | null;
   error_kt: number | null;
   direction_right: boolean | null;
+  /**
+   * @default 18
+   */
+  required_hours?: number;
 };

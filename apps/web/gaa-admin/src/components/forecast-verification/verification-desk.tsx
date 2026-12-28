@@ -141,6 +141,7 @@ function RainRow({ name, scores }: { name: string; scores: RainScores }) {
 
 function Measures({ report }: { report: ForecastVerification }) {
   const m = report.summary.measures;
+  if (!m) return null;
   return (
     <section aria-labelledby="fv-measures" className="space-y-3">
       <h2 className="text-xl font-semibold" id="fv-measures">
@@ -241,7 +242,14 @@ function Measures({ report }: { report: ForecastVerification }) {
 
 /** The upper end of the forecast range against the highest hourly wind. */
 function windText(wind: DayWind | null | undefined): string {
-  return `${num(wind?.forecast_max_kt ?? wind?.forecast_min_kt, "", 0)} / ${num(wind?.observed_max_kt, "", 0)}`;
+  const pair = `${num(wind?.forecast_max_kt ?? wind?.forecast_min_kt, "", 0)} / ${num(wind?.observed_max_kt, "", 0)}`;
+  const hours = wind?.observed_hours;
+  // Earlier responses used 18 hours and did not include the threshold.
+  const required = wind?.required_hours ?? 18;
+  if (hours !== null && hours !== undefined && hours < required) {
+    return `${pair} (${hours} of ${required} approved hours, not scored)`;
+  }
+  return pair;
 }
 
 function DayRow({ day }: { day: VerificationDay }) {

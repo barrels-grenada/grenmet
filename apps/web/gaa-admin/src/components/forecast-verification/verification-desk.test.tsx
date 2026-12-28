@@ -15,6 +15,7 @@ import { VerificationDesk } from "./verification-desk";
 const RE_WAITING = /12 days are left out/u;
 const RE_NO_MATCH = /No forecast was matched/u;
 const RE_DAILY = /^Daily forecast/u;
+const RE_DAY = /^2026-12-20/u;
 const RE_MAXIMUM = /^Maximum/u;
 const RE_TONIGHT = /^Minimum, Tonight/u;
 const ONLY_40 = /^40$/u;
@@ -109,7 +110,7 @@ const report = {
         observed_mean_kt: 8,
       },
     },
-  ],
+  ] as const,
   end: "2026-12-20",
   start: "2026-12-14",
   station_id: "78958",
@@ -209,6 +210,59 @@ describe("VerificationDesk", () => {
     expect(lastOrg).toBe("org1");
     expect(lastDays).toBe("30");
   });
+
+  it("shows the headline and daily rows with a successful older API response", async () => {
+    const { measures: _measures, ...summary } = report.summary;
+    const [
+      {
+        forecast_tonight_min_c: _forecastTonight,
+        observed_tonight_min_c: _observedTonight,
+        wind: _wind,
+        ...day
+      },
+    ] = report.days;
+    body = { ...report, days: [day], summary };
+    renderDesk();
+    expect(await screen.findByText("Days with a forecast")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: RE_DAY })).toHaveTextContent("Hit");
+    expect(
+      screen.queryByRole("heading", { name: "Measures" })
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { observed: 17, required: 18 },
+    { observed: 18, required: 19 },
+  ])(
+    "marks the daily wind unscored with $observed of $required approved hours",
+    async ({ observed, required }) => {
+      const [day] = report.days;
+      body = {
+        ...report,
+        days: [
+          {
+            ...day,
+            wind: {
+              ...day.wind,
+              direction_right: null,
+              error_kt: null,
+              forecast_max_kt: 15,
+              observed_hours: observed,
+              observed_max_kt: 15,
+              required_hours: required,
+            },
+          },
+        ],
+      };
+      renderDesk();
+      const row = await screen.findByRole("row", { name: RE_DAY });
+      expect(
+        within(row).getByRole("cell", {
+          name: `15 / 15 (${observed} of ${required} approved hours, not scored)`,
+        })
+      ).toBeInTheDocument();
+    }
+  );
 
   it("shows each measure with its days, and the wind of the day", async () => {
     renderDesk();

@@ -170317,6 +170317,11 @@
               }
             ],
             "title": "Direction Right"
+          },
+          "required_hours": {
+            "type": "integer",
+            "title": "Required Hours",
+            "default": 18
           }
         },
         "type": "object",

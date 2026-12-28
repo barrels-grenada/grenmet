@@ -61,4 +61,8 @@ export const dayWindSchema = z.object({
    * Direction Right
    */
   direction_right: z.union([z.boolean(), z.null().nullable()]),
+  /**
+   * Required Hours
+   */
+  required_hours: z.int().optional().default(18),
 });

@@ -11,7 +11,7 @@ forecasts (Nurmi, 2003). ``docs/operations/forecast-quality.md`` names them one 
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from src.verification_sources import ForecastDay, ObservedDay
 
@@ -62,7 +62,14 @@ def rain_outcome(expected: bool | None, rain_mm: Decimal | None) -> RainOutcome 
 
 
 def _error(forecast: Decimal | None, observed: Decimal | None) -> Decimal | None:
-    return None if forecast is None or observed is None else abs(forecast - observed)
+    if forecast is None or observed is None:
+        return None
+    # Match the stored temperatures: PostgreSQL numeric(4, 1) rounds ties away from zero.
+    tenth = Decimal("0.1")
+    return abs(
+        forecast.quantize(tenth, rounding=ROUND_HALF_UP)
+        - observed.quantize(tenth, rounding=ROUND_HALF_UP)
+    )
 
 
 def score_day(forecast: ForecastDay, observed: ObservedDay | None) -> DayScore:

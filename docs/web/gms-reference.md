@@ -360,14 +360,17 @@ src/app/
   cancelled warning would stay. Nor words that people write, which can name one: the forecast
   and all CMS content.
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
-  minute and calls `router.refresh()` when the warnings changed, and every two minutes. A page
+  minute and calls `router.refresh()` when the warnings changed, when
+  the reader comes back to the page, and every two minutes. A page
   with `ReadOften` (the weather and alert layouts, `LinkedAlert`) refreshes within 30 seconds
   in any case, because it shows more of a warning than the version tells.
   `warning-age.test.tsx` plays the promised times through. It never refreshes without an
   answer, because Next.js would then replace the page with the browser's error page; after 30
-  seconds of silence it says that the page stopped updating, and a warning past its own end is
-  marked as ended (`in-force.tsx`; use `useInForce`, `Until` or `AsPartsChange` on a new surface). Put any text that says nothing is
-  in effect in `WhileKnown`, and a level's name in `LevelHeading`.
+  seconds of silence it says that the page stopped updating, and a list
+  says of a warning past the end shown that other areas may still be under it, never "Ended"
+  (`in-force.tsx`; use `useInForce`, `EndPassed` or, with all parts, `AsPartsChange` on a new
+  surface). Put any text that says nothing is in effect in `WhileKnown`, and a level's name in
+  `LevelHeading`.
 
 ## Forms
 

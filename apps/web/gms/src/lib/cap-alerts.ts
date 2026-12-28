@@ -42,6 +42,8 @@ export type AlertsResult =
       activeCount: number;
       /** Parts that start later, also of a warning in effect. Name them with their start. */
       later?: LaterWarning[];
+      /** Set on a page without an answer: more may be in effect than it knows. */
+      mayBeMore?: true;
     }
   | { status: "unavailable" };
 
@@ -183,12 +185,14 @@ export function alertsSummary(
     return withLater(noWarningsSummary(green), laterWarnings(result).length);
   }
   const level = alertsLevel(result);
-  const count = `${result.activeCount} active`;
+  const count = result.mayBeMore
+    ? "Alerts in effect"
+    : `${result.activeCount} active`;
   // A count with no alert detail has no level to name; never pair it with
   // "No active alerts".
   return level === "none" || level === "unknown"
     ? count
-    : `${WARNING_LEVEL_LABEL[level]} · ${count}`;
+    : WARNING_LEVEL_LABEL[level] + (result.mayBeMore ? "" : ` · ${count}`);
 }
 
 /**

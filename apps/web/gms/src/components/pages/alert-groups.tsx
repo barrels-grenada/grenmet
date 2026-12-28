@@ -9,7 +9,12 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useId } from "react";
-import { NamesUntil, Until, WhileKnown } from "@/components/in-force";
+import {
+  EndPassed,
+  NamesUntil,
+  Until,
+  WhileKnown,
+} from "@/components/in-force";
 import type {
   AlertsResult,
   HazardGroup,
@@ -65,10 +70,10 @@ function AlertCard({
                 WARNING_LEVEL_SURFACE.unknown
               )}
             >
-              {linked ? "Ended" : `${alert.status}: ended`}
+              May still be in effect
             </span>
           }
-          time={alert.expires}
+          time={linked ? alert.expires : null}
         >
           <span
             className={cn(
@@ -113,6 +118,7 @@ function AlertCard({
           <span className="text-gm-text-secondary font-semibold">Until</span>
           <span>{until ?? "Until further notice"}</span>
         </span>
+        {linked ? <EndPassed time={alert.expires} /> : null}
         {linked ? (
           <span className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold">
             Full warning
@@ -170,7 +176,7 @@ const firstStart = (alerts: readonly LaterWarning[]) =>
  * that it does not list, also below a list of its own (a drill, or a warning for
  * rough seas while a gale warning stands under Wind). A warning can also stand in a
  * group that the reader does not expect, because its event is free text. Without an
- * answer each name goes when its own warning ends; after a start, nothing says "later".
+ * answer nothing says "in effect" past the end that the page knows, or "later" past a start.
  */
 function OtherWarnings({
   alerts,

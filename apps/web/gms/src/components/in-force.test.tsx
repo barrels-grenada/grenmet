@@ -22,8 +22,9 @@ import { fetchEventIcons } from "@/lib/event-icons";
 import type { GreenAlerts } from "@/lib/green-alerts";
 
 /**
- * A page that gets no answer keeps its last warnings under a notice. A warning whose own
- * end has passed is not shown as in force, on any surface, and nothing says all clear.
+ * A page that gets no answer keeps its last warnings under a notice. A list has one part
+ * of each warning, so past its end the page calls the warning neither in force nor ended,
+ * and nothing says all clear.
  */
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(),
@@ -80,6 +81,12 @@ const NOT_YET = /starts? later|in effect yet/u;
 const NOTHING =
   /no active alerts|none in effect|there are no alerts in|alerts OK|no small craft warning|no green alerts|all clear:/iu;
 const CARD = /Strong wind a/u;
+const OTHER_CARD = /Strong wind b/u;
+const ENDED = /\bended\b/iu;
+const STATUS_WITH_NUMBER = /\d active/u;
+const MAY_GO_ON = "May still be in effect";
+const END_PASSED =
+  "This end has passed. Other areas may still be under this warning.";
 const text = () => document.body.textContent ?? "";
 
 beforeEach(() => {
@@ -96,7 +103,7 @@ describe("an open page without an answer", () => {
     openPage(read(warning("a", 60)));
     await pass(59);
     expect(text()).toMatch(IN_FORCE);
-    expect(screen.queryByText("Ended")).toBeNull();
+    expect(text()).not.toContain(END_PASSED);
 
     await pass(1);
     expect(text()).not.toMatch(IN_FORCE);
@@ -104,28 +111,61 @@ describe("an open page without an answer", () => {
     expect(screen.getAllByText("Alerts unavailable").length).toBeGreaterThan(0);
     // Its card stays, marked: the reader can still see what it was.
     const card = screen.getByRole("link", { name: CARD });
-    expect(within(card).getByText("Ended")).toBeInTheDocument();
+    expect(within(card).getByText(MAY_GO_ON)).toBeInTheDocument();
+    expect(card).toHaveTextContent(END_PASSED);
+    expect(text()).not.toMatch(ENDED);
   });
 
-  it("goes on with the warnings that have not ended", async () => {
+  it("never falls to a lower warning when the part shown of a red one is over", async () => {
+    // "a" also holds in another area for an hour; the list gives only the part shown.
     openPage(read(warning("a", 60), warning("b", 600, "Severe")));
     expect(screen.getAllByText("Take action now · 2 active").length).toBe(4);
     await pass(60);
-    expect(screen.queryByText("Take action now · 2 active")).toBeNull();
-    expect(screen.getAllByText("Be prepared · 1 active").length).toBe(4);
-    expect(screen.getAllByText("Ended")).toHaveLength(1);
+    expect(text()).not.toMatch(STATUS_WITH_NUMBER);
+    // Once for each place that said "Take action now", and the band.
+    expect(screen.getAllByText("Alerts unavailable")).toHaveLength(4);
+    expect(screen.getAllByText(MAY_GO_ON)).toHaveLength(1);
+    expect(text()).not.toMatch(ENDED);
+    // The other one keeps its own level in the list.
+    const other = screen.getByRole("link", { name: OTHER_CARD });
+    expect(other).toHaveTextContent("Be prepared");
+    expect(other).not.toHaveTextContent(END_PASSED);
+  });
+
+  it("keeps the level, without a number, while one as severe is in effect", async () => {
+    openPage(read(warning("a", 60), warning("b", 600)));
+    await pass(60);
+    expect(text()).not.toMatch(STATUS_WITH_NUMBER);
+    expect(screen.queryByText("Alerts unavailable")).toBeNull();
+    const top = screen.getByRole("region", { name: "Wind b" });
+    // The box at the top goes on with both: "a" may still hold in another area.
+    expect(top).toHaveTextContent("Strong wind b");
+    expect(top).toHaveTextContent("Strong wind a");
+    expect(within(top).getAllByText(END_PASSED)).toHaveLength(1);
+  });
+
+  it("does not call a real warning over, or a drill, beside each other", async () => {
+    const drill = { ...warning("d", 30), status: "Exercise" };
+    const both = { ...read(warning("a", 60), drill), activeCount: 1 };
+    openPage(both as AlertsResult, <ExerciseBanner result={both as never} />);
+    await pass(59);
+    expect(text()).toContain("A real warning is in effect.");
+    await pass(1);
+    expect(text()).toContain("A real warning may still be in effect.");
+    expect(text()).not.toMatch(ENDED);
+    expect(text()).toContain("Exercise: not a live warning");
   });
 
   it("follows the site's clock, not a phone's that is wrong", async () => {
     vi.setSystemTime(START + 3_600_000);
     openPage(read(warning("a", 60)));
     await pass(59);
-    expect(screen.queryByText("Ended")).toBeNull();
+    expect(text()).not.toContain(END_PASSED);
     expect(screen.getAllByRole("status")[0]).toHaveTextContent(
       "Last update: Today at 8:00 a.m."
     );
     await pass(1);
-    expect(screen.getByText("Ended")).toBeInTheDocument();
+    expect(text()).toContain(END_PASSED);
   });
 
   it("puts the notice before everything that shows a warning", async () => {
@@ -137,7 +177,7 @@ describe("an open page without an answer", () => {
     expect(notice).toHaveTextContent("Warnings may have changed");
   });
 
-  it("takes only the warnings that ended out of the sentence about others", async () => {
+  it("moves a name in the sentence about others once its end has passed", async () => {
     openPage(
       read(warning("a", 60), warning("b", 600)),
       <AlertGroups
@@ -147,9 +187,12 @@ describe("an open page without an answer", () => {
     );
     expect(text()).toContain("Other warnings in effect: Wind a, Wind b.");
     await pass(60);
-    expect(text()).toContain("Other warnings in effect: Wind b.");
+    expect(text()).toContain(
+      "Other warnings in effect: Wind b. May still be in effect: Wind a."
+    );
     await pass(540);
     expect(text()).not.toContain("Other warnings in effect");
+    expect(text()).toContain("May still be in effect: Wind a, Wind b.");
   });
 
   const planned = (starts: number, ...now: ReturnType<typeof warning>[]) =>
@@ -184,13 +227,15 @@ describe("an open page without an answer", () => {
 
   it.each([
     ["Severe", "Alerts unavailable"],
-    ["Extreme", "Take action now · 1 active"],
+    // One more may be in effect: the level is known, the number is not.
+    ["Extreme", "Take action now"],
   ])(
     "a planned red warning starts beside one that is %s",
     async (now, status) => {
       openPage(planned(60, warning("a", 600, now)));
       await pass(60);
       expect(screen.getAllByText(status).length).toBeGreaterThan(0);
+      expect(text()).not.toMatch(STATUS_WITH_NUMBER);
     }
   );
 
@@ -252,7 +297,7 @@ describe("an open page without an answer", () => {
     );
     openPage(alerts);
     await pass(90);
-    expect(screen.queryByText("Ended")).toBeNull();
+    expect(text()).not.toContain(END_PASSED);
   });
 });
 

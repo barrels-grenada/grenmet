@@ -47,7 +47,7 @@ export function endsOf(result: AlertsResult): number[] {
 export const startsOf = (result: AlertsResult): number[] =>
   laterWarnings(result).map(({ starts }) => Date.parse(starts));
 
-/** The warnings without those that were over at `time`. */
+/** The warnings without those whose shown end had passed at `time`. */
 export function withoutEnded(result: AlertsResult, time: number): AlertsResult {
   if (result.status !== "ok" || time === 0) return result;
   const runs = (alert: { expires?: string | null }) => !(endOf(alert) <= time);
@@ -66,27 +66,32 @@ export function withoutEnded(result: AlertsResult, time: number): AlertsResult {
 }
 
 /**
- * The same for a status in words, on a stopped page. When it knows of no warning, nobody
- * knows what holds now: that is "unavailable", never "No active alerts". The same when a warning
- * was due to start, unless one at least as severe is in effect: "starts later" is over.
+ * The same for a status in words, on a stopped page. A list holds one part of each warning,
+ * so past its end the warning can go on in another area, and one that was due to start may
+ * have begun. Without a warning at least as severe that is still in effect, nobody knows what
+ * holds now: that is "unavailable", never a lower level and never "No active alerts". With
+ * one, the level holds and the number doesn't (`mayBeMore`).
  */
 export function knownInForce(result: AlertsResult, time: number): AlertsResult {
   const left = withoutEnded(result, time);
-  if (left.status !== "ok") return left;
-  const inEffect = left.groups
-    .flatMap((group) => group.alerts)
-    .filter((alert) => alert.status === "Actual");
-  const later = laterWarnings(left);
-  const covered = later
-    .filter(({ starts }) => Date.parse(starts) <= time)
-    .every(({ severity }) =>
-      inEffect.some(
-        (alert) =>
-          WARNING_SEVERITY_RANK[alert.severity] <=
-          WARNING_SEVERITY_RANK[severity]
-      )
-    );
-  return covered && inEffect.length + later.length > 0
-    ? left
-    : { status: "unavailable" };
+  if (result.status !== "ok" || left.status !== "ok") return left;
+  const real = (groups: typeof result.groups) =>
+    groups
+      .flatMap((group) => group.alerts)
+      .filter((alert) => alert.status === "Actual");
+  const inEffect = real(left.groups);
+  const unsure = [
+    ...real(result.groups).filter((alert) => endOf(alert) <= time),
+    ...laterWarnings(result).filter(({ starts }) => Date.parse(starts) <= time),
+  ];
+  const covered = unsure.every(({ severity }) =>
+    inEffect.some(
+      (alert) =>
+        WARNING_SEVERITY_RANK[alert.severity] <= WARNING_SEVERITY_RANK[severity]
+    )
+  );
+  if (!covered || inEffect.length + laterWarnings(left).length === 0) {
+    return { status: "unavailable" };
+  }
+  return unsure.length > 0 ? { ...left, mayBeMore: true } : left;
 }

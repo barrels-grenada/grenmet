@@ -28,7 +28,8 @@ export function ExerciseBanner({
   only?: readonly string[];
   result: AlertsResult;
 }) {
-  const shown = onlyGroups(useWithoutEnded(result), only);
+  const shown = onlyGroups(result, only);
+  const known = onlyGroups(useWithoutEnded(result), only);
   const statuses = exerciseStatuses(shown);
   const started = usePassed(startsOf(shown)) > 0;
 
@@ -37,10 +38,12 @@ export function ExerciseBanner({
   }
 
   const marked = <span className="font-bold">{statuses.join(" / ")}</span>;
-  const inEffect = alertsLevel(shown) !== "none";
-  if (inEffect || laterWarnings(shown).length > 0) {
+  const listed = alertsLevel(shown) !== "none";
+  if (listed || laterWarnings(shown).length > 0) {
     let state = started ? "was due to start" : "starts later";
-    if (inEffect) state = "is in effect";
+    // Without an answer, past the end shown: other areas may still be under it.
+    if (listed) state = "may still be in effect";
+    if (alertsLevel(known) !== "none") state = "is in effect";
     return (
       <div className="ui-note mb-6 border-2 p-4 lg:p-5" role="status">
         <p className="text-gm-text-primary text-heading-sm leading-heading-sm font-bold">

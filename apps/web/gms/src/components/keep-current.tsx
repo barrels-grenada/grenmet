@@ -111,7 +111,7 @@ function Silence({
   if (alerts.status === "ok") {
     // The time ends in "a.m." or "p.m.", so it closes the sentence itself.
     const last = postedLabel(new Date(lastAnswer).toISOString(), new Date(now));
-    message = `This page has stopped updating. Last update: ${last}${over ? " A warning shown here has started or ended since then." : ""} Warnings may have changed, so listen to local radio or call NaDMA.`;
+    message = `This page has stopped updating. Last update: ${last}${over ? " A start or end time shown here has passed since then." : ""} Warnings may have changed, so listen to local radio or call NaDMA.`;
   }
   return (
     // Above the warnings and in view while the reader scrolls. The masthead makes way for
@@ -137,11 +137,13 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   } | null>(null);
   /**
    * When the site last confirmed what the page shows, when the page was read, since when
-   * a new reading is under way (0 for none), and whether a check failed since.
+   * a new reading is under way (0 for none), whether a check failed since, and whether
+   * the reader came back to the page and it wasn't read since.
    */
   const times = useRef({
     answer: readAt,
     asked: 0,
+    back: false,
     failed: false,
     read: readAt,
   });
@@ -226,7 +228,8 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     // Decided at the answer, and early when the next one would come too late.
     const readEvery =
       showingWarnings > 0 || !known ? READ_OFTEN_MS : READ_EVERY_MS;
-    const due = now + took >= seen.read + readEvery;
+    const due = seen.back || now + took >= seen.read + readEvery;
+    seen.back = false;
     if (due || wasSilent || changed) {
       seen.read = now;
       seen.asked ||= now;
@@ -256,13 +259,17 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
       }
       next(wait);
     }
-    // Back on the page, for example after the phone was locked: ask at once.
-    document.addEventListener("visibilitychange", run);
+    // Back on the page, also after a short absence: ask at once, then read it again.
+    const onVisibility = () => {
+      times.current.back ||= document.visibilityState === "visible";
+      run();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     next(spread(CHECK_EVERY_MS));
     return () => {
       stopped = true;
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", run);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
@@ -280,7 +287,8 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
  * then reads itself again; a page that shows warnings does so every half minute in any
  * case, any other every two minutes. Without an answer, or while a reading of the page
  * hangs, it says so until a newly read page has arrived, and doesn't show old
- * warnings as if they were current: one whose own end has passed is over (`in-force.tsx`).
+ * warnings as if they were current (`in-force.tsx`). Back on the page, it reads itself again
+ * at once.
  */
 export function KeepCurrent({
   alerts,

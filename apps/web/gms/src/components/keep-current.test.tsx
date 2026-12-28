@@ -266,6 +266,38 @@ describe("KeepCurrent", () => {
     expect(screen.getByRole("status")).toHaveTextContent("stopped updating");
   });
 
+  it("reads the page again when the reader is back after a few seconds", async () => {
+    vi.stubGlobal("fetch", answers(shown("a")));
+    const state = vi.spyOn(document, "visibilityState", "get");
+    const turn = (to: DocumentVisibilityState) =>
+      act(async () => {
+        state.mockReturnValue(to);
+        document.dispatchEvent(new Event("visibilitychange"));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    const page = () => <KeepCurrent alerts={shown("a")} readAt={Date.now()} />;
+    const view = render(page());
+    refresh.mockImplementation(() => view.rerender(page()));
+    await pass(5000);
+    await turn("hidden");
+    await pass(3000);
+    expect(refresh).not.toHaveBeenCalled();
+    await turn("visible");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // Once: after that the page keeps its usual times.
+    await pass(4 * CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // Back without an answer: the page waits for one and then reads itself again.
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
+    await turn("hidden");
+    await turn("visible");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    vi.stubGlobal("fetch", answers(shown("a")));
+    await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ["no connection", () => Promise.reject(new TypeError("down"))],
     ["an error page", async () => new Response("<html>", { status: 502 })],
@@ -287,7 +319,7 @@ describe("KeepCurrent", () => {
       const notice = screen.getByRole("status");
       expect(notice).toHaveTextContent("This page has stopped updating.");
       expect(notice).toHaveTextContent("Last update: Today at 8:00 a.m.");
-      expect(notice).not.toHaveTextContent("has started or ended");
+      expect(notice).not.toHaveTextContent("shown here has passed");
       // Next.js would put the browser's error page in its place.
       expect(refresh).not.toHaveBeenCalled();
 
@@ -399,7 +431,7 @@ describe("KeepCurrent", () => {
     );
     await pass(4 * CHECK_EVERY_MS);
     expect(screen.getByRole("status")).toHaveTextContent(
-      "A warning shown here has started or ended since then."
+      "A start or end time shown here has passed since then."
     );
   });
 });

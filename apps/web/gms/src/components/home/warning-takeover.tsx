@@ -3,28 +3,35 @@
 import { TriangleAlertIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useInForce } from "@/components/in-force";
+import { EndPassed, useInForce } from "@/components/in-force";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { alertsLevel, severityLevel } from "@/lib/cap-alerts";
 import { formatWarningTime, warningHref } from "@/lib/warning-detail";
+
+const urgentIn = (result: AlertsResult) =>
+  result.status === "ok"
+    ? result.groups
+        .flatMap((group) => group.alerts)
+        .filter(
+          (alert) =>
+            alert.status === "Actual" &&
+            severityLevel(alert.severity) === "take-action"
+        )
+    : [];
 
 /**
  * Red "take action now" band above the sky hero. Renders only when a live
  * CAP alert (status Actual) is at the take-action level, and shows exactly
  * what the alert says — never a sample. Lower levels stay in the ribbon.
+ * Without an answer it stays while one such alert is known to be in effect; another
+ * whose shown end has passed is still listed, because it may go on in other areas.
  */
 export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
   const alerts = useInForce(read);
   if (alerts.status !== "ok" || alertsLevel(alerts) !== "take-action") {
     return null;
   }
-  const urgent = alerts.groups
-    .flatMap((group) => group.alerts)
-    .filter(
-      (alert) =>
-        alert.status === "Actual" &&
-        severityLevel(alert.severity) === "take-action"
-    );
+  const known = urgentIn(alerts);
 
   return (
     <section
@@ -40,12 +47,12 @@ export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
           className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase"
           id="takeover-title"
         >
-          {urgent.length === 1
-            ? urgent[0]?.event
-            : `${urgent.length} warnings need action now`}
+          {known.length === 1
+            ? known[0]?.event
+            : `${known.length} warnings need action now`}
         </h2>
         <ul className="grid gap-3 md:grid-cols-2">
-          {urgent.map((alert) => (
+          {urgentIn(read).map((alert) => (
             <li
               className="ui-card border-l-gm-risk-red border-l-6 p-4"
               key={alert.identifier}
@@ -62,7 +69,8 @@ export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
                 </dd>
                 <dt className="text-gm-text-secondary font-semibold">Until</dt>
                 <dd>
-                  {formatWarningTime(alert.expires) ?? "Until further notice"}
+                  {formatWarningTime(alert.expires) ?? "Until further notice"}{" "}
+                  <EndPassed time={alert.expires} />
                 </dd>
               </dl>
               <Link

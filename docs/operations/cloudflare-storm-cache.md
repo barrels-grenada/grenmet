@@ -46,7 +46,7 @@ If Redis fails in that moment, the copies live on for the 5 seconds that they ha
 | Where | The API does not answer | The whole server, or the reader's connection, does not answer | Before |
 | --- | --- | --- | --- |
 | Weather site, a page that is opened | "can't be retrieved", never an old warning | no page | the same |
-| Weather site, an open page | the same words within 30 s on the pages that show warnings, 15 s in the masthead of any other | it keeps what it shows. After 30 seconds without an answer it says that it stopped updating, since when, and whether a warning on it has started or ended since. A warning whose own end has passed is marked as ended. Once a planned one was due to start, the page no longer says "later" or "not yet" | API: the same within 30 s. Server: the browser's error page within 30 s |
+| Weather site, an open page | the same words within 30 s on the pages that show warnings, 15 s in the masthead of any other | it keeps what it shows. After 30 seconds without an answer it says that it stopped updating, since when, and whether a start or an end shown on it has passed since. Past the end that a list shows, the warning is called neither in force nor ended, because it may go on in another area. Once a planned one was due to start, the page no longer says "later" or "not yet" | API: the same within 30 s. Server: the browser's error page within 30 s |
 | Alert site, a page that is opened | the last good answer, six hours old at most, marked as not live and with its time; parts that are over are left out. It can hold a cancelled warning or lack a newer one | no page | the same |
 | Alert site, an open page | after 5 minutes it says that it may be out of date | the same | the same |
 | All feeds | an error, no old copy | an error, no old copy | the same: the outage copy that was meant never worked (below) |
@@ -193,13 +193,14 @@ again
   under `/alerts` and a page that shows one warning by a link. These show more of a warning
   than the version tells, such as another area that ends first. **Put `ReadOften` on any new
   page or part that shows a warning;**
-- every two minutes on any other page.
+- every two minutes on any other page;
+- at once when the reader comes back to the page, also after a few seconds.
 
 These times count from the start of the question, so slow answers don't add up. One slow
 check can still make a reading of the page up to 8 seconds late: the page waits for the
 answer, because a reading without one could bring the browser's error page. A clock that is
 set back, on the phone or the server, does not stretch them either. One that jumps forward
-during an outage can show a warning as ended too early, under the notice. After a return to a
+during an outage can say too early that an end has passed, under the notice. After a return to a
 release without `/api/alerts/version` (404), the page reads itself again within half a
 minute, once its own address answers.
 
@@ -214,14 +215,18 @@ the browser's error page. The page then keeps its last warnings, on four conditi
 3. It never says that nothing is in effect. With no warning on it the status is "Alerts
    unavailable", the lists say that the page can't tell, and an all-clear reads "All clear
    issued" (`WhileKnown` and `LevelHeading`).
-4. A warning whose own end has passed is not shown as in force
-   (`apps/web/gms/src/components/in-force.tsx`): its card says "Ended", and the page of one
-   warning goes on with the parts that are left. When none is left, the status says "Alerts
-   unavailable", never "No active alerts". The page counts by the site's clock, because a
+4. Past the end that it knows, a warning is not shown as in force
+   (`apps/web/gms/src/components/in-force.tsx`). The lists get one part of each warning, with
+   the end of that part, so they never say "Ended": the card says that this end has passed
+   and that other areas may still be under the warning. The status then says "Alerts
+   unavailable", never a lower level or "No active alerts", unless a warning at least as
+   severe is still in effect; then it gives that level without a number. The page of one
+   warning and the box in a post have all parts. They go on with the parts that are left and
+   say "Ended" after the last one. The page counts by the site's clock, because a
    phone's own can be wrong. After the start of a planned warning nothing says "later" or
    "not yet": the status is "Alerts unavailable", unless a warning at least as severe is in
    effect. Not covered: Green alerts and bulletins, which show their times, and the cards of
-   the week on the homepage, which can still say "In effect" for a warning that ended.
+   the week on the homepage, which can still say "In effect until" a time that has passed.
 
 ## Static last-known-good snapshot (no origin needed)
 

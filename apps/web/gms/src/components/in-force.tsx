@@ -15,7 +15,9 @@ import {
 
 /*
  * A page that gets no answer keeps its last warnings under a notice (`KeepCurrent`).
- * These take care that a warning whose own end has passed isn't shown as in force then.
+ * These take care that a warning isn't shown as in force then past the end that the page
+ * knows. In a list that is the end of one part: the warning may go on in another area, so
+ * the page never calls it ended either (`EndPassed`).
  * While the site answers they change nothing.
  */
 
@@ -37,7 +39,7 @@ export function useInForce(alerts: AlertsResult): AlertsResult {
   return useStopped() ? knownInForce(alerts, passed) : alerts;
 }
 
-/** The warnings without those that are over. An empty answer is no all-clear. */
+/** The warnings without those whose shown end has passed. An empty answer is no all-clear. */
 export function useWithoutEnded(alerts: AlertsResult): AlertsResult {
   return withoutEnded(alerts, usePassed(endsOf(alerts)));
 }
@@ -69,7 +71,23 @@ export function Until({
   return usePassed(time ? [Date.parse(time)] : []) > 0 ? over : children;
 }
 
-/** The names of these warnings after `words`, each until its own time. */
+/** Beside the end of a warning in a list, once that has passed. */
+export function EndPassed({ time }: { time: string | null | undefined }) {
+  return (
+    <Until
+      over={
+        <span className="font-semibold">
+          This end has passed. Other areas may still be under this warning.
+        </span>
+      }
+      time={time}
+    >
+      {null}
+    </Until>
+  );
+}
+
+/** The names of these warnings after `words`; past its own time a name moves to the end. */
 export function NamesUntil({
   list,
   words,
@@ -80,10 +98,17 @@ export function NamesUntil({
   const timeOf = ({ until }: { until: string | null | undefined }) =>
     until ? Date.parse(until) : Number.NaN;
   const passed = usePassed(list.map(timeOf));
-  const left = list.filter((warning) => !(timeOf(warning) <= passed));
-  if (left.length === 0) return null;
-  const names = new Set(left.map(({ event }) => event));
-  return `${words}: ${[...names].join(", ")}. `;
+  const isOver = (warning: (typeof list)[number]) => timeOf(warning) <= passed;
+  const say = (start: string, named: typeof list) =>
+    named.length > 0
+      ? `${start}: ${[...new Set(named.map(({ event }) => event))].join(", ")}. `
+      : "";
+  return (
+    say(
+      words,
+      list.filter((warning) => !isOver(warning))
+    ) + say("May still be in effect", list.filter(isOver))
+  );
 }
 
 /** `children` now, and what the server prepared for each moment at which a part starts or ends. */

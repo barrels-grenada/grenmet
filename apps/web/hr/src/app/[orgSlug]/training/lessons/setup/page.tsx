@@ -85,6 +85,7 @@ export default async function LessonSetupPage({
         <>
           <Departments course={course} path={path} />
           <Course
+            account={gate.account}
             course={course}
             departmentId={course.department.id}
             orgSlug={organisation.slug}
@@ -155,15 +156,19 @@ function More({ children, label }: { children: ReactNode; label: string }) {
 }
 
 function Course({
+  account,
   course,
   departmentId,
   orgSlug,
 }: {
   course: TrainingCoursePublic;
+  account: string;
   departmentId: string;
   orgSlug: string;
 }) {
-  const place = { departmentId, orgSlug };
+  const place = { account, departmentId, orgSlug };
+  const chosen = (count: number) =>
+    course.can_set ? peopleWords(count) : "Chosen people";
   const numbers = new Map(course.lessons.map((item) => [item.id, item.number]));
   return (
     <>
@@ -188,9 +193,7 @@ function Course({
                   {course.can_set ? "Read or write the text" : "Read"}
                 </Link>
                 {course.can_set ? (
-                  <More label="Change">
-                    <LessonForm lesson={lesson} place={place} />
-                  </More>
+                  <LessonForm lesson={lesson} place={place} />
                 ) : null}
                 {course.can_remove ? (
                   <More label="End">
@@ -211,9 +214,7 @@ function Course({
           </More>
         ) : null}
         {course.can_set ? (
-          <More label="Load lessons and questions from a file">
-            <CourseFileForm departmentId={departmentId} orgSlug={orgSlug} />
-          </More>
+          <CourseFileForm departmentId={departmentId} orgSlug={orgSlug} />
         ) : null}
       </section>
       <section aria-labelledby="paths-heading" className="space-y-3">
@@ -228,7 +229,7 @@ function Course({
           <ul className="divide-border divide-y rounded-lg border">
             {course.paths.map((path) => (
               <Item
-                detail={`${path.everyone ? "Everybody" : peopleWords(path.member_ids.length)} · ${
+                detail={`${path.everyone ? "Everybody" : chosen(path.member_ids.length)} · ${
                   path.lesson_ids.length > 0
                     ? `lessons ${path.lesson_ids.map((id) => numbers.get(id)).join(", ")}`
                     : "no lessons yet"
@@ -237,9 +238,7 @@ function Course({
                 title={path.name}
               >
                 {course.can_set ? (
-                  <More label="Change">
-                    <PathForm course={course} path={path} place={place} />
-                  </More>
+                  <PathForm course={course} path={path} place={place} />
                 ) : null}
                 {course.can_remove ? (
                   <More label="End">

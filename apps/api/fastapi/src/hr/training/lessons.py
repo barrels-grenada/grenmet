@@ -11,6 +11,7 @@ import logging
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -126,20 +127,32 @@ async def choose_department(
     return by_id.get(own or "", first), departments
 
 
+async def lock_course(session: AsyncSession, department_id: str) -> None:
+    # A row lock on the lessons alone cannot stop another request adding a lesson.
+    await session.execute(
+        select(Department.id)
+        .where(Department.id == department_id)
+        .with_for_update(key_share=True)
+    )
+
+
 async def load_course(
-    session: AsyncSession, department_id: str, *, hold: bool = False
+    session: AsyncSession,
+    department_id: str,
+    *,
+    hold: bool = False,
+    include_ended: bool = False,
 ) -> Course:
-    """``hold`` keeps the lessons from being changed by somebody else until the end."""
     query = (
         select(TrainingLesson)
-        .where(
-            TrainingLesson.department_id == department_id,
-            TrainingLesson.ended_at.is_(None),
-        )
+        .where(TrainingLesson.department_id == department_id)
         .order_by(TrainingLesson.number)
     )
+    if not include_ended:
+        query = query.where(TrainingLesson.ended_at.is_(None))
     if hold:
-        query = query.with_for_update()
+        await lock_course(session, department_id)
+        query = query.with_for_update().execution_options(populate_existing=True)
     lessons = list(await session.scalars(query))
     paths = {
         row.id: Path(row)
@@ -152,7 +165,7 @@ async def load_course(
             .order_by(TrainingPath.everyone.desc(), TrainingPath.name_key)
         )
     }
-    active = {lesson.id for lesson in lessons}
+    active = {lesson.id for lesson in lessons if lesson.ended_at is None}
     for link in await session.scalars(
         select(TrainingPathLesson)
         .where(TrainingPathLesson.path_id.in_(paths))
@@ -226,6 +239,7 @@ async def read_course(
         paths=[
             TrainingPathPublic(
                 id=path.row.id,
+                updated_at=path.row.updated_at,
                 name=path.row.name,
                 everyone=path.row.everyone,
                 lesson_ids=path.lesson_ids,
@@ -271,6 +285,7 @@ async def _locked[Row: TrainingLesson | TrainingPath](
         select(model)
         .where(model.id == row_id, model.ended_at.is_(None))
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if row is None or row.department_id not in await permitted_departments(
         session, actor, row.organisation_id, key
@@ -279,6 +294,17 @@ async def _locked[Row: TrainingLesson | TrainingPath](
             "Lesson not found" if model is TrainingLesson else "Path not found"
         )
     return row
+
+
+def _check_version(row: TrainingLesson | TrainingPath, shown: datetime) -> None:
+    if shown.tzinfo is not None:
+        shown = shown.astimezone(UTC).replace(tzinfo=None)
+    if row.updated_at != shown:
+        raise AppException("Somebody else changed this. Refresh the page.", 409)
+
+
+def next_version(previous: datetime) -> datetime:
+    return max(utc_now(), previous + timedelta(microseconds=1))
 
 
 def _log(action: str, actor: User, target_id: uuid.UUID) -> None:
@@ -298,6 +324,7 @@ async def add_lesson(
     organisation_id = await organisation_to_set(
         session, actor, payload.organisation_id, payload.department_id
     )
+    await lock_course(session, payload.department_id)
     lesson = TrainingLesson(
         **payload.model_dump(exclude={"organisation_id"}),
         organisation_id=organisation_id,
@@ -317,9 +344,10 @@ async def change_lesson(
     payload: TrainingLessonChange,
 ) -> TrainingLessonPublic:
     lesson = await _locked(session, actor, TrainingLesson, lesson_id, COURSE_SET_KEY)
-    for name, value in payload.model_dump().items():
+    _check_version(lesson, payload.updated_at)
+    for name, value in payload.model_dump(exclude={"updated_at"}).items():
         setattr(lesson, name, value)
-    lesson.updated_at = utc_now()
+    lesson.updated_at = next_version(lesson.updated_at)
     await session.flush()
     _log("Training lesson changed", actor, lesson.id)
     return lesson_public(lesson)
@@ -333,16 +361,24 @@ class OpenLesson:
 
 
 async def open_lesson(
-    session: AsyncSession, actor: User, organisation_id: str, lesson_id: uuid.UUID
+    session: AsyncSession,
+    actor: User,
+    organisation_id: str,
+    lesson_id: uuid.UUID,
+    *,
+    hold: bool = False,
 ) -> OpenLesson:
     """A lesson, for whoever may open the course of its department."""
-    lesson = await session.scalar(
-        select(TrainingLesson).where(
-            TrainingLesson.id == lesson_id,
-            TrainingLesson.organisation_id == organisation_id,
-            TrainingLesson.ended_at.is_(None),
-        )
+    query = select(TrainingLesson).where(
+        TrainingLesson.id == lesson_id,
+        TrainingLesson.organisation_id == organisation_id,
+        TrainingLesson.ended_at.is_(None),
     )
+    if hold:
+        query = query.with_for_update(read=True).execution_options(
+            populate_existing=True
+        )
+    lesson = await session.scalar(query)
     if lesson is None:
         raise NotFoundError("Lesson not found")
     department = lesson.department_id
@@ -389,8 +425,9 @@ async def write_text(
     payload: TrainingLessonTextInput,
 ) -> TrainingLessonDetail:
     lesson = await _locked(session, actor, TrainingLesson, lesson_id, COURSE_SET_KEY)
+    _check_version(lesson, payload.updated_at)
     lesson.body = payload.body or None
-    lesson.updated_at = utc_now()
+    lesson.updated_at = next_version(lesson.updated_at)
     await session.flush()
     _log("Training lesson text changed", actor, lesson.id)
     return await read_lesson(
@@ -406,7 +443,9 @@ def _ids(ids: Iterable[uuid.UUID]) -> list[str]:
 
 
 async def _fill_path(
-    session: AsyncSession, path: TrainingPath, payload: TrainingPathChange
+    session: AsyncSession,
+    path: TrainingPath,
+    payload: TrainingPathChange | TrainingPathInput,
 ) -> TrainingPathPublic:
     """Put exactly these lessons and people on the path."""
     lessons = set(
@@ -472,7 +511,11 @@ async def _fill_path(
         ]
     )
     await session.flush()
-    return TrainingPathPublic(id=path.id, **payload.model_dump(include=_PATH_FIELDS))
+    return TrainingPathPublic(
+        id=path.id,
+        updated_at=path.updated_at,
+        **payload.model_dump(include=_PATH_FIELDS),
+    )
 
 
 async def add_path(
@@ -504,9 +547,10 @@ async def change_path(
     payload: TrainingPathChange,
 ) -> TrainingPathPublic:
     path = await _locked(session, actor, TrainingPath, path_id, COURSE_SET_KEY)
+    _check_version(path, payload.updated_at)
     path.name, path.name_key = payload.name, text_key(payload.name)
     path.everyone = payload.everyone
-    path.updated_at = utc_now()
+    path.updated_at = next_version(path.updated_at)
     await flush_or_conflict(session, NAME_TAKEN)
     saved = await _fill_path(session, path, payload)
     _log("Training path changed", actor, path.id)

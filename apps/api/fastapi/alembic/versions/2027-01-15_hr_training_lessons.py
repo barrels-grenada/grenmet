@@ -1,7 +1,7 @@
 """Lessons that colleagues teach each other: paths and levels (#1890).
 
 Additive only: five new tables in the ``hr`` schema. Nothing that exists changes. The
-downgrade drops them with what was recorded in them.
+downgrade refuses while any of these tables hold rows.
 
 Revision ID: hrtraininglessons20270115
 Revises: carparkschema20270115
@@ -163,6 +163,10 @@ def upgrade() -> None:
         sa.Column("taught_on", sa.Date(), nullable=False),
         sa.Column("trained_by", sa.Uuid(), nullable=False),
         sa.Column("recorded_by", sa.Uuid(), nullable=False),
+        sa.Column("submission_id", sa.Uuid(), nullable=False),
+        sa.UniqueConstraint(
+            "recorded_by", "submission_id", name="uq_training_level_submission"
+        ),
         sa.Column("recorded_at", sa.DateTime(), nullable=False),
         sa.Column("withdrawn_at", sa.DateTime(), nullable=True),
         sa.Column("withdrawn_by", sa.Uuid(), nullable=True),
@@ -298,11 +302,30 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for table in (
+    tables = (
         "training_path_member",
         "training_path_lesson",
         "training_level_entry",
         "training_path",
         "training_lesson",
-    ):
+    )
+    bind = op.get_bind()
+    bind.execute(
+        sa.text(
+            "LOCK TABLE "
+            + ", ".join(f"hr.{table}" for table in reversed(tables))
+            + " IN ACCESS EXCLUSIVE MODE"
+        )
+    )
+    present = []
+    for table in tables:
+        target = sa.table(table, schema="hr")
+        count = bind.execute(
+            sa.select(sa.func.count()).select_from(target)
+        ).scalar_one()
+        if count:
+            present.append(f"{table} {count}")
+    if present:
+        raise RuntimeError("Downgrade refused. Found: " + "; ".join(present))
+    for table in tables:
         op.drop_table(table, schema="hr")

@@ -10,6 +10,11 @@ import * as z from "zod";
  */
 export const courseFileReportSchema = z.object({
   /**
+   * Checked
+   * Send it back to save this checked file.
+   */
+  checked: z.union([z.string(), z.null().nullable()]),
+  /**
    * Saved
    */
   saved: z.boolean(),

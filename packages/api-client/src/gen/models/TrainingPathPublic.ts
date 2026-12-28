@@ -5,6 +5,10 @@
 
 export type TrainingPathPublic = {
   /**
+   * Format: `date-time`
+   */
+  updated_at: string;
+  /**
    * Format: `uuid`
    */
   id: string;

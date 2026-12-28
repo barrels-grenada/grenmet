@@ -197,7 +197,7 @@ function People({
     return (
       <p className="text-muted-foreground">
         {behindOnly && progress.lessons.length > 0
-          ? "Nobody here has lessons left."
+          ? "Nobody has any of the lessons shown here left."
           : "There is nobody to show here."}
       </p>
     );
@@ -257,9 +257,10 @@ function Person({
       lessons={lessons}
       orgSlug={orgSlug}
       person={person}
+      submissionId={crypto.randomUUID()}
       summary={
         <>
-          <span className="min-w-0">
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             <span className="block font-medium break-words">{person.name}</span>
             {person.paths.length > 0 ? (
               <span className="text-muted-foreground block text-sm">

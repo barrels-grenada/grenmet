@@ -21,12 +21,13 @@ type HrCreateTrainingLevelResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/hr/training-levels`
- * @description For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts.
+ * @description For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts. Sending the same submission_id with the same details returns the first entry.
  * @summary Record how far a colleague came in a lesson
  */
 export function hrCreateTrainingLevel<ThrowOnError extends boolean = true>(

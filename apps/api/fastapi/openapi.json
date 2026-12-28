@@ -35512,7 +35512,7 @@
           "hr-training"
         ],
         "summary": "Load lessons and check questions from a file",
-        "description": "Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
+        "description": "Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Check first, then send checked from that report with save. If the file, title choice or lessons changed, check again.",
         "operationId": "hrLoadTrainingCourse",
         "requestBody": {
           "content": {
@@ -35566,7 +35566,7 @@
             }
           },
           "409": {
-            "description": "Number or name already used",
+            "description": "Check the file again or choose a free number",
             "content": {
               "application/json": {
                 "schema": {
@@ -35686,7 +35686,7 @@
           "hr-training"
         ],
         "summary": "Change a lesson",
-        "description": "Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay.",
+        "description": "Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay. Send the updated_at that was shown.",
         "operationId": "hrUpdateTrainingLesson",
         "security": [
           {
@@ -35758,6 +35758,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Somebody else changed it",
             "content": {
               "application/json": {
                 "schema": {
@@ -35933,7 +35943,7 @@
           "hr-training"
         ],
         "summary": "Write the text of a lesson",
-        "description": "Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it.",
+        "description": "Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it. Send the updated_at that was shown.",
         "operationId": "hrWriteTrainingLessonText",
         "security": [
           {
@@ -36005,6 +36015,16 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Somebody else changed it",
             "content": {
               "application/json": {
                 "schema": {
@@ -36218,7 +36238,7 @@
           "hr-training"
         ],
         "summary": "Change a path",
-        "description": "Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people.",
+        "description": "Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people. Send the updated_at that was shown.",
         "operationId": "hrUpdateTrainingPath",
         "security": [
           {
@@ -36309,7 +36329,7 @@
             }
           },
           "409": {
-            "description": "Number or name already used",
+            "description": "Somebody else changed it or the name is already used",
             "content": {
               "application/json": {
                 "schema": {
@@ -36643,7 +36663,7 @@
           "hr-training"
         ],
         "summary": "Record how far a colleague came in a lesson",
-        "description": "For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts.",
+        "description": "For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts. Sending the same submission_id with the same details returns the first entry.",
         "operationId": "hrCreateTrainingLevel",
         "requestBody": {
           "content": {
@@ -36706,6 +36726,16 @@
               }
             }
           },
+          "409": {
+            "description": "Submission already used for another recording",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid credentials",
             "content": {
@@ -36730,7 +36760,7 @@
           "hr-training"
         ],
         "summary": "Withdraw a wrongly recorded level",
-        "description": "Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason; the level before it counts again.",
+        "description": "Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason and no longer counts.",
         "operationId": "hrWithdrawTrainingLevel",
         "security": [
           {
@@ -168269,7 +168299,7 @@
           "questions_changed"
         ],
         "title": "CheckResult",
-        "description": "The newest time somebody answered the questions of a lesson."
+        "description": "One marked attempt and the number of tries so far."
       },
       "CheckSend": {
         "properties": {
@@ -171120,6 +171150,18 @@
             "description": "False only reports what would change.",
             "default": false
           },
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "From a successful check, required to save."
+          },
           "new_titles": {
             "type": "boolean",
             "title": "New Titles",
@@ -171274,6 +171316,18 @@
       },
       "CourseFileReport": {
         "properties": {
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "Send it back to save this checked file."
+          },
           "saved": {
             "type": "boolean",
             "title": "Saved"
@@ -171321,6 +171375,7 @@
         },
         "type": "object",
         "required": [
+          "checked",
           "saved",
           "problems",
           "added",
@@ -237948,14 +238003,19 @@
             ],
             "title": "Recording Url",
             "description": "Where the recording can be seen. An https address."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
         "required": [
-          "title"
+          "title",
+          "updated_at"
         ],
-        "title": "TrainingLessonChange",
-        "description": "Without the number: a course file finds a lesson by it, so it never changes."
+        "title": "TrainingLessonChange"
       },
       "TrainingLessonDepartment": {
         "properties": {
@@ -238023,6 +238083,11 @@
             ],
             "title": "Recording Url",
             "description": "Where the recording can be seen. An https address."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           },
           "id": {
             "type": "string",
@@ -238092,6 +238157,7 @@
         "type": "object",
         "required": [
           "title",
+          "updated_at",
           "id",
           "number",
           "has_text",
@@ -238252,6 +238318,11 @@
             "title": "Recording Url",
             "description": "Where the recording can be seen. An https address."
           },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -238274,6 +238345,7 @@
         "type": "object",
         "required": [
           "title",
+          "updated_at",
           "id",
           "number",
           "has_text",
@@ -238283,6 +238355,11 @@
       },
       "TrainingLessonTextInput": {
         "properties": {
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
           "body": {
             "anyOf": [
               {
@@ -238299,6 +238376,7 @@
         },
         "type": "object",
         "required": [
+          "updated_at",
           "body"
         ],
         "title": "TrainingLessonTextInput"
@@ -238316,6 +238394,11 @@
       },
       "TrainingLevelInput": {
         "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id"
+          },
           "organisation_id": {
             "type": "string",
             "maxLength": 100,
@@ -238356,6 +238439,7 @@
         },
         "type": "object",
         "required": [
+          "submission_id",
           "organisation_id",
           "lesson_id",
           "user_id",
@@ -238667,6 +238751,11 @@
             "type": "array",
             "maxItems": 500,
             "title": "Member Ids"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -238674,10 +238763,10 @@
           "name",
           "everyone",
           "lesson_ids",
-          "member_ids"
+          "member_ids",
+          "updated_at"
         ],
-        "title": "TrainingPathChange",
-        "description": "The whole path: what is left out is taken off it."
+        "title": "TrainingPathChange"
       },
       "TrainingPathInput": {
         "properties": {
@@ -238737,6 +238826,11 @@
       },
       "TrainingPathPublic": {
         "properties": {
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -238770,6 +238864,7 @@
         },
         "type": "object",
         "required": [
+          "updated_at",
           "id",
           "name",
           "everyone",

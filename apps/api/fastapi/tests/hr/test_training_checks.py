@@ -1,14 +1,20 @@
 """Check questions of a lesson, and loading a course from a file (#1890)."""
 
+import asyncio
 import copy
+import uuid
+from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.hr.training.models import TrainingCheckResult, TrainingLesson
+from src.utils.datetime import utc_now
 from tests.hr.test_training_lessons import ORG, Office, cell, office
+from tests.utils.lock_waits import wait_until_blocked
 
 __all__ = ["office"]
 
@@ -32,8 +38,17 @@ FILE: dict[str, Any] = {
 
 
 async def load(
-    office: Office, content: dict[str, Any], *, save: bool = True, expect: int = 200
+    office: Office,
+    content: dict[str, Any],
+    *,
+    save: bool | None = None,
+    expect: int = 200,
 ) -> Any:
+    if save is None and expect == 200:
+        report = await load(office, content, save=False)
+        if report["checked"] is None:
+            return report
+        content = {**content, "checked": report["checked"]}
     return await office.send(
         "POST",
         "/training-course/load",
@@ -42,7 +57,7 @@ async def load(
         json={
             "organisation_id": "gaa",
             "department_id": office.department.id,
-            "save": save,
+            "save": save is not False,
             **content,
         },
     )
@@ -81,6 +96,7 @@ async def answer(
 
 async def test_a_file_is_reported_first_and_then_saved(office: Office) -> None:
     report = await load(office, FILE, save=False)
+    assert len(report.pop("checked")) == 64
     assert report == {
         "saved": False,
         "problems": [],
@@ -136,6 +152,7 @@ async def test_a_file_with_a_problem_saves_nothing(
     content["questions"][0].update(change)
     report = await load(office, content)
     assert report["saved"] is False
+    assert report["checked"] is None
     assert problem in " ".join(report["problems"])
     assert (await course(office))["lessons"] == []
 
@@ -248,10 +265,14 @@ async def test_an_old_file_never_reaches_another_lesson(office: Office) -> None:
 async def test_a_file_takes_another_title_only_when_told_to(office: Office) -> None:
     # Added by hand under the number that the file has for something else.
     kept = await office.lesson(1, title="Another lesson")
-    for save in (False, True):
-        report = await load(office, FILE, save=save)
-        assert (report["saved"], len(report["problems"])) == (False, 1)
-        assert 'called "Another lesson" here and "Made-up one"' in report["problems"][0]
+    report = await load(office, FILE, save=False)
+    assert (report["saved"], report["checked"], len(report["problems"])) == (
+        False,
+        None,
+        1,
+    )
+    assert 'called "Another lesson" here and "Made-up one"' in report["problems"][0]
+    await load(office, FILE, save=True, expect=409)
     [lesson] = (await course(office))["lessons"]
     assert (lesson["title"], lesson["has_text"]) == ("Another lesson", False)
     assert (await load(office, {**FILE, "new_titles": True}))["saved"] is True
@@ -391,3 +412,97 @@ async def test_a_character_that_cannot_be_stored_is_refused(office: Office) -> N
     content = copy.deepcopy(FILE)
     content["questions"][0]["options"][0] = "No\u0000"
     await load(office, content, expect=422)
+
+
+async def test_saving_requires_the_same_check_and_department_state(
+    office: Office,
+) -> None:
+    unlisted = await office.lesson(9)
+    preview = await load(office, FILE, save=False)
+    ready = {**FILE, "checked": preview["checked"]}
+    changed = copy.deepcopy(ready)
+    changed["questions"][0]["why"] = "Edited after the check."
+    for payload in (FILE, {**ready, "new_titles": True}, changed):
+        refused = await load(office, payload, save=True, expect=409)
+        assert refused["detail"] == "Check the file again before loading it."
+    await office.send(
+        "DELETE", f"/training-lessons/{unlisted['id']}", office.manager, 204
+    )
+    # Even a lesson outside the file affects its check.
+    await load(office, ready, save=True, expect=409)
+    assert (await course(office))["lessons"] == []
+    preview = await load(office, FILE, save=False)
+    assert (await load(office, {**FILE, "checked": preview["checked"]}, save=True))[
+        "saved"
+    ]
+
+
+async def test_draft_questions_are_ignored_but_duplicate_lesson_numbers_are_not(
+    office: Office,
+) -> None:
+    content = copy.deepcopy(FILE)
+    content["questions"].extend(
+        {
+            **FILE["questions"][0],
+            "lesson": 2,
+            "options": ["Yes", "Yes"],
+            "correct_index": 5,
+        }
+        for _ in range(21)
+    )
+    report = await load(office, content, save=False)
+    assert (report["problems"], report["questions"]) == ([], 2)
+    assert report["checked"]
+    content["lessons"].append(content["lessons"][1])
+    report = await load(office, content, save=False)
+    assert report["problems"] == ["Lesson 2 is in the file twice."]
+    assert report["checked"] is None
+
+
+async def test_answer_returns_the_attempt_it_saved_and_counts_other_tries(
+    office: Office, db_async: AsyncSession
+) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    db_async.add(
+        TrainingCheckResult(
+            organisation_id="gaa",
+            lesson_id=uuid.UUID(lesson["id"]),
+            user_id=office.learner.id,
+            correct=0,
+            total=2,
+            questions_version="0" * 64,
+            taken_at=utc_now() + timedelta(days=1),
+        )
+    )
+    await db_async.commit()
+    result = await answer(office, lesson, 1, 1)
+    assert (
+        result["result"]["correct"],
+        result["result"]["tries"],
+        result["result"]["questions_changed"],
+    ) == (2, 2, False)
+
+
+async def test_answer_waits_for_an_edit_to_the_lesson_questions(
+    office: Office, db_async: AsyncSession
+) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    content = copy.deepcopy(FILE)
+    content["questions"][0]["options"].reverse()
+    await db_async.execute(
+        update(TrainingLesson)
+        .where(TrainingLesson.id == uuid.UUID(lesson["id"]))
+        .values(questions=content["questions"])
+    )
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(answer(office, lesson, 1, 1, expect=409))
+        try:
+            await wait_until_blocked()
+        finally:
+            await db_async.commit()
+    detail = await office.send(
+        "GET", f"/training-lessons/{lesson['id']}", office.learner, 200, params=ORG
+    )
+    assert detail["my_check"] is None

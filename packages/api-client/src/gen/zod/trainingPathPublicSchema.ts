@@ -10,6 +10,10 @@ import * as z from "zod";
  */
 export const trainingPathPublicSchema = z.object({
   /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
    * Id
    */
   id: z.uuid(),

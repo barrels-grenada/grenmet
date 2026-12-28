@@ -23,6 +23,10 @@ export type TrainingLessonDetail = {
    */
   recording_url?: string | null;
   /**
+   * Format: `date-time`
+   */
+  updated_at: string;
+  /**
    * Format: `uuid`
    */
   id: string;

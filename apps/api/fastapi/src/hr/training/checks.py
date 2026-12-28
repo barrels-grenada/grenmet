@@ -93,7 +93,7 @@ async def answer(
     payload: CheckAnswersInput,
 ) -> CheckedAnswers:
     opened = await lessons.open_lesson(
-        session, actor, payload.organisation_id, lesson_id
+        session, actor, payload.organisation_id, lesson_id, hold=True
     )
     lesson = opened.lesson
     if not opened.works_there:
@@ -118,20 +118,37 @@ async def answer(
         )
         for question in questions
     ]
-    session.add(
-        TrainingCheckResult(
-            organisation_id=lesson.organisation_id,
-            lesson_id=lesson.id,
-            user_id=actor.id,
-            correct=sum(item.right for item in checked),
-            total=len(checked),
-            questions_version=marked_version(lesson.questions),
-        )
+    entry = TrainingCheckResult(
+        organisation_id=lesson.organisation_id,
+        lesson_id=lesson.id,
+        user_id=actor.id,
+        correct=sum(item.right for item in checked),
+        total=len(checked),
+        questions_version=marked_version(lesson.questions),
     )
+    session.add(entry)
     await session.flush()
     logger.info(
         "Training check answered",
         extra={"actor_id": str(actor.id), "target_id": str(lesson.id)},
     )
-    newest = await newest_results(session, user_ids={actor.id}, lesson_ids={lesson.id})
-    return CheckedAnswers(result=newest[actor.id, lesson.id], answers=checked)
+    tries = (
+        await session.execute(
+            select(func.count())
+            .select_from(TrainingCheckResult)
+            .where(
+                TrainingCheckResult.user_id == actor.id,
+                TrainingCheckResult.lesson_id == lesson.id,
+            )
+        )
+    ).scalar_one()
+    return CheckedAnswers(
+        result=CheckResult(
+            correct=entry.correct,
+            total=entry.total,
+            taken_at=entry.taken_at,
+            tries=tries,
+            questions_changed=False,
+        ),
+        answers=checked,
+    )

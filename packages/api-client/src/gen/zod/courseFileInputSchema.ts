@@ -33,6 +33,11 @@ export const courseFileInputSchema = z.object({
    */
   save: z.boolean().optional().default(false),
   /**
+   * Checked
+   * From a successful check, required to save.
+   */
+  checked: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * New Titles
    * Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.
    */

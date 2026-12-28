@@ -10,6 +10,7 @@ export interface CheckState extends SetupFormState {
 }
 
 export interface CourseFileState extends SetupFormState {
+  newTitles?: boolean;
   report?: CourseFileReport;
 }
 
@@ -18,3 +19,15 @@ export const COURSE_FILE_IDLE: CourseFileState = SETUP_FORM_IDLE;
 
 /** A question's name in the form, so that its id cannot meet another field's. */
 export const ANSWER_PREFIX = "answer:";
+
+export interface CourseEditState extends SetupFormState {
+  attempt?: {
+    account: string;
+    fields: Record<string, string>;
+    members: string[];
+  };
+}
+
+export interface RecordLevelState extends SetupFormState {
+  submissionId?: string;
+}

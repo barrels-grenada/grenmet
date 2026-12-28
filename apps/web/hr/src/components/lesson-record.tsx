@@ -57,7 +57,7 @@ export function LessonRecord({
   return (
     <article
       aria-labelledby="record-heading"
-      className="space-y-4"
+      className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
       data-print-only
     >
       <h2 className="text-xl font-semibold break-words" id="record-heading">
@@ -74,10 +74,14 @@ export function LessonRecord({
         ))}
       </dl>
       {record.lessons.length === 0 ? (
-        <p>No lessons are recorded for this person.</p>
+        <p>
+          {record.covers
+            ? "No lessons are recorded for this person in the departments you can see."
+            : "No lessons are recorded for this person."}
+        </p>
       ) : (
         <section aria-label="Lessons and levels" className="overflow-x-auto">
-          <table className="w-full min-w-3xl border-collapse text-sm print:w-[calc(100%-2px)] print:min-w-0">
+          <table className="w-full min-w-3xl table-fixed border-collapse text-sm print:w-[calc(100%-2px)] print:min-w-0">
             <thead>
               {/* Repeats on every sheet, so that a loose one can be placed. */}
               <tr className="hidden print:table-row">
@@ -177,15 +181,11 @@ function EntryCells({
           </span>
         ) : null}
       </td>
-      <td className={`${CELL} whitespace-nowrap`}>
-        {shortDate(entry.taught_on)}
-      </td>
+      <td className={CELL}>{shortDate(entry.taught_on)}</td>
       <td className={CELL}>{entry.trained_by_name}</td>
       <td className={CELL}>
         {entry.recorded_by_name}
-        <span className="block text-xs whitespace-nowrap">
-          {day(entry.recorded_at)}
-        </span>
+        <span className="block text-xs">{day(entry.recorded_at)}</span>
       </td>
     </>
   );

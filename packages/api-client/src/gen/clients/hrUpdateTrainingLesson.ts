@@ -20,12 +20,13 @@ type HrUpdateTrainingLessonResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `PUT /api/v1/hr/training-lessons/{lesson_id}`
- * @description Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay.
+ * @description Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay. Send the updated_at that was shown.
  * @summary Change a lesson
  */
 export function hrUpdateTrainingLesson<ThrowOnError extends boolean = true>(

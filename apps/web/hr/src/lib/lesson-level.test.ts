@@ -5,6 +5,7 @@ const lesson = (number: number) => ({
   id: `id-${number}`,
   has_text: false,
   question_count: 0,
+  updated_at: "2027-01-05T12:00:00.123456Z",
   recording_url: null,
   link_url: null,
   minutes: null,
@@ -48,7 +49,7 @@ it("gives a check its day in Grenada, not the server's", () => {
 it("says how many lessons are left", () => {
   expect([leftWords(0, 0), leftWords(0, 4), leftWords(2, 4)]).toEqual([
     "No lessons",
-    "All done",
+    "Lessons shown are done",
     "2 of 4 left",
   ]);
 });

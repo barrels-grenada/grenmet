@@ -10,6 +10,10 @@ import * as z from "zod";
  */
 export const trainingLessonTextInputSchema = z.object({
   /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
    * Body
    * Plain text with simple marks for headings, lists, bold and italics; never HTML. Empty takes the text away.
    */

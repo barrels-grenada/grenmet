@@ -54,6 +54,9 @@ INVALID: dict[int | str, dict[str, Any]] = {
 TAKEN: dict[int | str, dict[str, Any]] = {
     409: {"model": ApiError, "description": "Number or name already used"}
 }
+STALE: dict[int | str, dict[str, Any]] = {
+    409: {"model": ApiError, "description": "Somebody else changed it"}
+}
 
 
 @router.get(
@@ -85,8 +88,15 @@ async def read_training_course(
     response_model=CourseFileReport,
     status_code=200,
     summary="Load lessons and check questions from a file",
-    description="Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.",
-    responses={**NOT_FOUND, **REFUSED, **TAKEN},
+    description="Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Check first, then send checked from that report with save. If the file, title choice or lessons changed, check again.",
+    responses={
+        **NOT_FOUND,
+        **REFUSED,
+        409: {
+            "model": ApiError,
+            "description": "Check the file again or choose a free number",
+        },
+    },
 )
 async def load_training_course(
     *,
@@ -130,8 +140,8 @@ async def create_training_lesson(
     response_model=TrainingLessonPublic,
     status_code=200,
     summary="Change a lesson",
-    description="Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay.",
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    description="Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay. Send the updated_at that was shown.",
+    responses={**AUTHENTICATED, **NOT_FOUND, **STALE},
 )
 async def update_training_lesson(
     *,
@@ -177,8 +187,8 @@ async def read_training_lesson(
     response_model=TrainingLessonDetail,
     status_code=200,
     summary="Write the text of a lesson",
-    description="Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it.",
-    responses={**AUTHENTICATED, **NOT_FOUND},
+    description="Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it. Send the updated_at that was shown.",
+    responses={**AUTHENTICATED, **NOT_FOUND, **STALE},
 )
 async def write_training_lesson_text(
     *,
@@ -267,8 +277,16 @@ async def create_training_path(
     response_model=TrainingPathPublic,
     status_code=200,
     summary="Change a path",
-    description="Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people.",
-    responses={**INVALID, **AUTHENTICATED, **NOT_FOUND, **TAKEN},
+    description="Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people. Send the updated_at that was shown.",
+    responses={
+        **INVALID,
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        409: {
+            "model": ApiError,
+            "description": "Somebody else changed it or the name is already used",
+        },
+    },
 )
 async def update_training_path(
     *,
@@ -367,8 +385,16 @@ async def read_lesson_record(
     response_model=TrainingLevelPublic,
     status_code=201,
     summary="Record how far a colleague came in a lesson",
-    description="For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts.",
-    responses={**NOT_FOUND, **INVALID, **REFUSED},
+    description="For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts. Sending the same submission_id with the same details returns the first entry.",
+    responses={
+        **NOT_FOUND,
+        **INVALID,
+        **REFUSED,
+        409: {
+            "model": ApiError,
+            "description": "Submission already used for another recording",
+        },
+    },
 )
 async def create_training_level(
     *,
@@ -389,7 +415,7 @@ async def create_training_level(
     response_model=TrainingLevelPublic,
     status_code=200,
     summary="Withdraw a wrongly recorded level",
-    description="Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason; the level before it counts again.",
+    description="Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason and no longer counts.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def withdraw_training_level(

@@ -45,6 +45,7 @@ const LESSON: TrainingLessonDetail = {
   my_check: null,
   number: 3,
   question_count: 1,
+  updated_at: "2027-01-05T12:00:00.123456Z",
   questions: [{ id: "Q1", options: ["No", "Yes"], question: "Is it made up?" }],
   questions_version: "v1",
   recording_url: "https://recordings.example.org/3",
@@ -105,6 +106,16 @@ describe("Lesson (/<orgSlug>/training/lessons/<lessonId>)", () => {
       "https://recordings.example.org/3"
     );
     expect(screen.queryByLabelText("Text")).not.toBeInTheDocument();
+  });
+
+  it("wraps a long title on the lesson page", async () => {
+    const title = "Unbroken".repeat(25);
+    await open({ title });
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: `3. ${title}`,
+    });
+    expect(heading.firstElementChild).toHaveClass("[overflow-wrap:anywhere]");
   });
 
   it("shows the answers after answering and keeps what was chosen", async () => {

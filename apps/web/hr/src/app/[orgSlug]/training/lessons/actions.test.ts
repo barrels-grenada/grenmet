@@ -59,6 +59,8 @@ const ONE = "11111111-1111-4111-8111-111111111111";
 const TWO = "22222222-2222-4222-8222-222222222222";
 const PATH = "33333333-3333-4333-8333-333333333333";
 const PERSON = "44444444-4444-4444-8444-444444444444";
+const UUID_PATTERN = /^[0-9a-f-]{36}$/u;
+const SHOWN = "2027-01-05T12:00:00.000001Z";
 const ELSEWHERE = "55555555-5555-4555-8555-555555555555";
 
 function form(values: Record<string, string | string[]>): FormData {
@@ -91,6 +93,7 @@ beforeEach(() => {
           id: ONE,
           has_text: false,
           question_count: 0,
+          updated_at: "2027-01-05T12:00:00.123456Z",
           recording_url: null,
           link_url: null,
           minutes: null,
@@ -101,6 +104,7 @@ beforeEach(() => {
           id: TWO,
           has_text: false,
           question_count: 0,
+          updated_at: "2027-01-05T12:00:00.123456Z",
           recording_url: null,
           link_url: null,
           minutes: null,
@@ -115,6 +119,7 @@ beforeEach(() => {
           lesson_ids: [],
           member_ids: [],
           name: "Basics",
+          updated_at: "2027-01-05T12:00:00.123456Z",
         },
       ],
       people: [],
@@ -165,11 +170,16 @@ describe("saving the course", () => {
         member_ids: [PERSON],
         name: "Basics",
         path_id: PATH,
+        updated_at: SHOWN,
       })
     );
     expect(savePath).toHaveBeenCalledWith(
       "tok-1",
-      expect.objectContaining({ everyone: true, member_ids: [] }),
+      expect.objectContaining({
+        everyone: true,
+        member_ids: [],
+        updated_at: SHOWN,
+      }),
       PATH
     );
   });
@@ -204,11 +214,15 @@ describe("saving the course", () => {
     );
     await saveLessonAction(
       SETUP_FORM_IDLE,
-      form({ lesson_id: ONE, number: "9", title: "Changed" })
+      form({ lesson_id: ONE, number: "9", title: "Changed", updated_at: SHOWN })
     );
     expect(saveLesson).toHaveBeenLastCalledWith(
       "tok-1",
-      expect.objectContaining({ number: undefined, title: "Changed" }),
+      expect.objectContaining({
+        number: undefined,
+        title: "Changed",
+        updated_at: SHOWN,
+      }),
       ONE
     );
   });
@@ -218,7 +232,7 @@ describe("saving the course", () => {
       SETUP_FORM_IDLE,
       form({ number: "3", recording_url: "http://example.org/3", title: "New" })
     );
-    expect(state).toEqual({
+    expect(state).toMatchObject({
       message: "Recording: write the whole address, starting with https://.",
       status: "error",
     });
@@ -228,18 +242,50 @@ describe("saving the course", () => {
   it("stores a lesson text with single line ends, only for a lesson of the course", async () => {
     await writeLessonTextAction(
       SETUP_FORM_IDLE,
-      form({ body: "## Steps\r\n1. Open it.", lesson_id: ONE })
+      form({
+        body: "## Steps\r\n1. Open it.",
+        lesson_id: ONE,
+        updated_at: SHOWN,
+      })
     );
     expect(writeLessonText).toHaveBeenCalledWith(
       "tok-1",
       ONE,
-      "## Steps\n1. Open it."
+      "## Steps\n1. Open it.",
+      SHOWN
     );
     const state = await writeLessonTextAction(
       SETUP_FORM_IDLE,
       form({ body: "Text", lesson_id: ELSEWHERE })
     );
     expect(state.status).toBe("error");
+    expect(writeLessonText).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the attempted text and old timestamp only for the account that sent them", async () => {
+    vi.mocked(writeLessonText).mockResolvedValueOnce({
+      message: "Somebody else changed this. Refresh the page.",
+      ok: false,
+      reason: "refused",
+    });
+    const data = {
+      body: "  ## My words\r\n",
+      lesson_id: ONE,
+      updated_at: SHOWN,
+    };
+    const state = await writeLessonTextAction(SETUP_FORM_IDLE, form(data));
+    expect(state).toMatchObject({
+      attempt: {
+        account: "ada",
+        fields: { body: "  ## My words\n", updated_at: SHOWN },
+      },
+      status: "error",
+    });
+    const refused = await writeLessonTextAction(
+      SETUP_FORM_IDLE,
+      form({ ...data, page_account: "other" })
+    );
+    expect(refused.attempt).toBeUndefined();
     expect(writeLessonText).toHaveBeenCalledTimes(1);
   });
 
@@ -306,6 +352,7 @@ describe("answering the questions", () => {
 describe("loading a course file", () => {
   const REPORT = {
     added: ["1. Made-up"],
+    checked: "a".repeat(64),
     changed: [],
     drafts: [],
     problems: [],
@@ -330,6 +377,7 @@ describe("loading a course file", () => {
     const content = JSON.stringify({ department_id: "other", lessons });
     const looked = await send(file(content), "check");
     expect(loadCourseFile).toHaveBeenLastCalledWith("tok-1", {
+      checked: undefined,
       department_id: "met",
       lessons,
       new_titles: false,
@@ -343,20 +391,30 @@ describe("loading a course file", () => {
       ok: true,
       value: { ...REPORT, saved: true },
     });
-    const saved = await send(file(content), "save", { new_titles: "on" });
+    const saved = await send(file(content), "save", {
+      checked: REPORT.checked,
+    });
     expect(saved.status).toBe("done");
     expect(loadCourseFile).toHaveBeenLastCalledWith(
       "tok-1",
-      expect.objectContaining({ new_titles: true, save: true })
+      expect.objectContaining({
+        checked: REPORT.checked,
+        new_titles: false,
+        save: true,
+      })
     );
   });
 
   it("shows what to repair", async () => {
     vi.mocked(loadCourseFile).mockResolvedValue({
       ok: true,
-      value: { ...REPORT, problems: ["Lesson 1 is in the file twice."] },
+      value: {
+        ...REPORT,
+        checked: null,
+        problems: ["Lesson 1 is in the file twice."],
+      },
     });
-    const state = await send(file("{}"), "save");
+    const state = await send(file("{}"), "check");
     expect(state.status).toBe("error");
     expect(state.report?.problems).toHaveLength(1);
   });
@@ -372,13 +430,19 @@ describe("recording a level", () => {
   const LEVEL = {
     lesson_id: ONE,
     level: "alone",
+    submission_id: ELSEWHERE,
     taught_on: "2027-01-05",
     user_id: PERSON,
   };
 
   it("leaves the trainer to the API when nobody is named", async () => {
     const state = await recordLevelAction(SETUP_FORM_IDLE, form(LEVEL));
-    expect(state).toEqual({ message: "Recorded: done alone.", status: "done" });
+    expect(state).toMatchObject({
+      message: "Recorded: done alone.",
+      status: "done",
+    });
+    expect(state.submissionId).toMatch(UUID_PATTERN);
+    expect(state.submissionId).not.toBe(LEVEL.submission_id);
     expect(recordLevel).toHaveBeenCalledWith("tok-1", {
       ...LEVEL,
       organisation_id: "gaa",
@@ -396,14 +460,16 @@ describe("recording a level", () => {
     expect(state).toEqual({
       message: "You cannot record this level for this person",
       status: "error",
+      submissionId: LEVEL.submission_id,
     });
   });
 
   it("withdraws only in the organisation of the page", async () => {
-    await withdrawLevelAction(
+    const state = await withdrawLevelAction(
       SETUP_FORM_IDLE,
       form({ entry_id: TWO, reason: "Wrong person" })
     );
+    expect(state.message).toBe("Withdrawn.");
     expect(withdrawLevel).toHaveBeenCalledWith("tok-1", TWO, {
       organisation_id: "gaa",
       reason: "Wrong person",

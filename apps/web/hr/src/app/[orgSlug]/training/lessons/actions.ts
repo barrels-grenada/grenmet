@@ -18,7 +18,12 @@ import {
 } from "@/lib/hr-lessons";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
-import type { CheckState, CourseFileState } from "@/lib/lesson-check-state";
+import type {
+  CheckState,
+  CourseEditState,
+  CourseFileState,
+  RecordLevelState,
+} from "@/lib/lesson-check-state";
 import { ANSWER_PREFIX } from "@/lib/lesson-check-state";
 import { isLevel, LESSON_LEVEL, lessonsByNumber } from "@/lib/lesson-level";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
@@ -60,8 +65,12 @@ async function openOrganisation(data: FormData, denied = NO_ACCESS) {
   }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   return access.state === "granted"
-    ? { accessToken: session.accessToken, organisation: access.organisation }
-    : { problem: failed(denied) };
+    ? {
+        account: session.userId,
+        accessToken: session.accessToken,
+        organisation: access.organisation,
+      }
+    : { account: session.userId, problem: failed(denied) };
 }
 
 /** My training shows the levels and the lessons too. */
@@ -81,11 +90,12 @@ function finish(
 
 type OpenCourse =
   | {
+      account: string;
       accessToken: string;
       course: TrainingCoursePublic;
       organisationId: string;
     }
-  | { problem: SetupFormState };
+  | { account?: string; problem: SetupFormState };
 
 /**
  * The course the form was shown for. The API decides in the lesson's own
@@ -94,7 +104,7 @@ type OpenCourse =
 async function openCourse(data: FormData): Promise<OpenCourse> {
   const open = await openOrganisation(data);
   if (open.problem) {
-    return { problem: open.problem };
+    return { account: open.account, problem: open.problem };
   }
   const load = await loadCourse(
     open.accessToken,
@@ -103,6 +113,7 @@ async function openCourse(data: FormData): Promise<OpenCourse> {
   );
   if (!load.ok) {
     return {
+      account: open.account,
       problem: failed(
         load.reason === "not-granted"
           ? NO_ACCESS
@@ -111,6 +122,7 @@ async function openCourse(data: FormData): Promise<OpenCourse> {
     };
   }
   return {
+    account: open.account,
     accessToken: open.accessToken,
     course: load.value,
     organisationId: open.organisation.id,
@@ -120,25 +132,64 @@ async function openCourse(data: FormData): Promise<OpenCourse> {
 const wholeNumber = (text: string): number | null =>
   text ? Number(text) : null;
 
+function keepAttempt(
+  state: SetupFormState,
+  data: FormData,
+  account: string | undefined,
+  names: string[]
+): CourseEditState {
+  if (!account || state.status !== "error") {
+    return state;
+  }
+  const fields = Object.fromEntries(
+    names.map((name) => {
+      const raw = data.get(name);
+      return [
+        name,
+        typeof raw === "string" ? raw.replaceAll("\r\n", "\n") : "",
+      ];
+    })
+  );
+  return {
+    ...state,
+    attempt: {
+      account,
+      fields,
+      members: data.getAll("member_ids").map(String),
+    },
+  };
+}
+
 export async function saveLessonAction(
-  _previous: SetupFormState,
+  _previous: CourseEditState,
   data: FormData
-): Promise<SetupFormState> {
+): Promise<CourseEditState> {
   const open = await openCourse(data);
+  const keep = (state: SetupFormState) =>
+    keepAttempt(state, data, open.account, [
+      "title",
+      "number",
+      "minutes",
+      "link_url",
+      "recording_url",
+      "updated_at",
+    ]);
   if ("problem" in open) {
-    return open.problem;
+    return keep(open.problem);
   }
   const lessonId = formText(data, "lesson_id");
   if (lessonId && !open.course.lessons.some((item) => item.id === lessonId)) {
-    return failed("This lesson is no longer there. Refresh the page.");
+    return keep(failed("This lesson is no longer there. Refresh the page."));
   }
   const wrongLink = LINKS.find(({ name, schema }) => {
     const address = formText(data, name);
     return address && !schema.safeParse(address).success;
   });
   if (wrongLink) {
-    return failed(
-      `${wrongLink.label}: write the whole address, starting with https://.`
+    return keep(
+      failed(
+        `${wrongLink.label}: write the whole address, starting with https://.`
+      )
     );
   }
   const title = formText(data, "title");
@@ -151,41 +202,46 @@ export async function saveLessonAction(
       // Only for a new lesson: a course file finds a lesson by its number.
       number: lessonId ? undefined : wholeNumber(formText(data, "number")),
       organisation_id: open.organisationId,
+      updated_at: lessonId ? formText(data, "updated_at") : undefined,
       recording_url: formText(data, "recording_url") || null,
       title,
     },
     lessonId || undefined
   );
-  return finish(
-    formText(data, "org_slug"),
-    outcome,
-    "lesson",
-    `${title} is saved.`
+  return keep(
+    finish(formText(data, "org_slug"), outcome, "lesson", `${title} is saved.`)
   );
 }
 
 export async function writeLessonTextAction(
-  _previous: SetupFormState,
+  _previous: CourseEditState,
   data: FormData
-): Promise<SetupFormState> {
+): Promise<CourseEditState> {
   const open = await openCourse(data);
+  const keep = (state: SetupFormState) =>
+    keepAttempt(state, data, open.account, ["body", "updated_at"]);
   if ("problem" in open) {
-    return open.problem;
+    return keep(open.problem);
   }
   const lessonId = formText(data, "lesson_id");
   if (!open.course.lessons.some((item) => item.id === lessonId)) {
-    return failed("This lesson is no longer there. Copy your text first.");
+    return keep(
+      failed("This lesson is no longer there. Copy your text first.")
+    );
   }
-  return finish(
-    formText(data, "org_slug"),
-    // A form sends every line end as two characters; one is stored and counted.
-    await writeLessonText(
-      open.accessToken,
-      lessonId,
-      formText(data, "body").replaceAll("\r\n", "\n")
-    ),
-    "lesson",
-    "The text is saved."
+  return keep(
+    finish(
+      formText(data, "org_slug"),
+      // A form sends every line end as two characters; one is stored and counted.
+      await writeLessonText(
+        open.accessToken,
+        lessonId,
+        formText(data, "body").replaceAll("\r\n", "\n"),
+        formText(data, "updated_at")
+      ),
+      "lesson",
+      "The text is saved."
+    )
   );
 }
 
@@ -265,28 +321,39 @@ export async function loadCourseFileAction(
   if (open.problem) {
     return open.problem;
   }
+  const newTitles = formText(data, "new_titles") === "on";
   const file = await readCourseFile(data);
   if ("problem" in file) {
-    return failed(file.problem);
+    return { ...failed(file.problem), newTitles };
   }
+  const save = formText(data, "intent") === "save";
+  const checked = formText(data, "checked");
   const outcome = await loadCourseFile(open.accessToken, {
+    checked: save ? checked || null : undefined,
     department_id: formText(data, "department_id"),
     lessons: file.content.lessons,
-    new_titles: formText(data, "new_titles") === "on",
+    new_titles: newTitles,
     organisation_id: open.organisation.id,
     questions: file.content.questions,
-    save: formText(data, "intent") === "save",
+    save,
   });
   if (!outcome.ok) {
-    return failed(
-      "wrong" in outcome
-        ? `Nothing is loaded. ${outcome.wrong.join(" ")}`
-        : writeFailureMessage(outcome, "course file")
-    );
+    return {
+      ...failed(
+        "wrong" in outcome
+          ? `Nothing is loaded. ${outcome.wrong.join(" ")}`
+          : writeFailureMessage(outcome, "course file")
+      ),
+      newTitles,
+    };
   }
   const report = outcome.value;
   if (report.problems.length > 0) {
-    return { ...failed("Nothing is loaded. Repair the file first."), report };
+    return {
+      ...failed("Nothing is loaded. Repair the file first."),
+      newTitles,
+      report,
+    };
   }
   return report.saved
     ? {
@@ -295,30 +362,40 @@ export async function loadCourseFileAction(
       }
     : {
         message: "The file is in order. Nothing is loaded yet.",
+        newTitles,
         report,
         status: "idle",
       };
 }
 
 export async function savePathAction(
-  _previous: SetupFormState,
+  _previous: CourseEditState,
   data: FormData
-): Promise<SetupFormState> {
+): Promise<CourseEditState> {
   const open = await openCourse(data);
+  const keep = (state: SetupFormState) =>
+    keepAttempt(state, data, open.account, [
+      "name",
+      "lessons",
+      "for",
+      "updated_at",
+    ]);
   if ("problem" in open) {
-    return open.problem;
+    return keep(open.problem);
   }
   const pathId = formText(data, "path_id");
   if (pathId && !open.course.paths.some((item) => item.id === pathId)) {
-    return failed("This path is no longer there. Refresh the page.");
+    return keep(failed("This path is no longer there. Refresh the page."));
   }
   const { ids, wrong } = lessonsByNumber(
     formText(data, "lessons"),
     open.course.lessons
   );
   if (wrong.length > 0) {
-    return failed(
-      `Check these lesson numbers: ${wrong.join(", ")}. Each must be in the list above, once.`
+    return keep(
+      failed(
+        `Check these lesson numbers: ${wrong.join(", ")}. Each must be in the list above, once.`
+      )
     );
   }
   const everyone = formText(data, "for") === "everyone";
@@ -332,14 +409,12 @@ export async function savePathAction(
       member_ids: everyone ? [] : data.getAll("member_ids").map(String),
       name,
       organisation_id: open.organisationId,
+      updated_at: pathId ? formText(data, "updated_at") : undefined,
     },
     pathId || undefined
   );
-  return finish(
-    formText(data, "org_slug"),
-    outcome,
-    "path",
-    `${name} is saved.`
+  return keep(
+    finish(formText(data, "org_slug"), outcome, "path", `${name} is saved.`)
   );
 }
 
@@ -376,9 +451,9 @@ export async function endCourseItemAction(
 }
 
 export async function recordLevelAction(
-  _previous: SetupFormState,
+  _previous: RecordLevelState,
   data: FormData
-): Promise<SetupFormState> {
+): Promise<RecordLevelState> {
   const orgSlug = formText(data, "org_slug");
   const open = await openOrganisation(data);
   if (open.problem) {
@@ -386,24 +461,36 @@ export async function recordLevelAction(
   }
   const level = formText(data, "level");
   const lessonId = formText(data, "lesson_id");
+  const submissionId = formText(data, "submission_id");
   const taughtOn = formText(data, "taught_on");
-  if (!(isLevel(level) && isUuid(lessonId) && DAY.test(taughtOn))) {
+  if (
+    !(
+      isLevel(level) &&
+      isUuid(lessonId) &&
+      DAY.test(taughtOn) &&
+      isUuid(submissionId)
+    )
+  ) {
     return failed("Choose the lesson, the level and the day.");
   }
   const outcome = await recordLevel(open.accessToken, {
     lesson_id: lessonId,
     level,
     organisation_id: open.organisation.id,
+    submission_id: submissionId,
     taught_on: taughtOn,
     trained_by: formText(data, "trained_by") || null,
     user_id: formText(data, "user_id"),
   });
-  return finish(
-    orgSlug,
-    outcome,
-    "level",
-    `Recorded: ${LESSON_LEVEL[level].label.toLowerCase()}.`
-  );
+  return {
+    ...finish(
+      orgSlug,
+      outcome,
+      "level",
+      `Recorded: ${LESSON_LEVEL[level].label.toLowerCase()}.`
+    ),
+    submissionId: outcome.ok ? crypto.randomUUID() : submissionId,
+  };
 }
 
 export async function withdrawLevelAction(
@@ -430,6 +517,6 @@ export async function withdrawLevelAction(
       reason,
     }),
     "level",
-    "Withdrawn. The level before it counts again."
+    "Withdrawn."
   );
 }

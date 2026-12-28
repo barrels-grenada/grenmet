@@ -1,7 +1,7 @@
 """Check questions of a lesson and their results (#1890).
 
 Additive only: one JSON column with an empty default on ``hr.training_lesson`` and one
-new table. The downgrade drops both with what was recorded in them.
+new table. The downgrade refuses while there are questions or results.
 
 Revision ID: hrtrainingchecks20270115
 Revises: hrtraininglessontext20270115
@@ -59,5 +59,24 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    bind.execute(
+        sa.text(
+            "LOCK TABLE hr.training_lesson, hr.training_check_result IN ACCESS EXCLUSIVE MODE"
+        )
+    )
+    found = {
+        "check results": bind.execute(
+            sa.text("SELECT count(*) FROM hr.training_check_result")
+        ).scalar_one(),
+        "questions": bind.execute(
+            sa.text(
+                "SELECT coalesce(sum(json_array_length(questions)), 0) FROM hr.training_lesson"
+            )
+        ).scalar_one(),
+    }
+    present = [f"{label} {count}" for label, count in found.items() if count]
+    if present:
+        raise RuntimeError("Downgrade refused. Found: " + "; ".join(present))
     op.drop_table("training_check_result", schema="hr")
     op.drop_column("training_lesson", "questions", schema="hr")

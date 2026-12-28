@@ -149,6 +149,11 @@ describe("Lesson record (/<orgSlug>/training/lessons/record)", () => {
     render(await page(ADA));
     expect(screen.queryByText("Not shown to you")).not.toBeInTheDocument();
     expect(screen.getByText("None")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No lessons are recorded for this person in the departments you can see."
+      )
+    ).toBeInTheDocument();
   });
 
   it("prints the record without the page around it", async () => {
@@ -184,4 +189,38 @@ describe("Lesson record (/<orgSlug>/training/lessons/record)", () => {
     vi.mocked(lessonsOn).mockResolvedValueOnce(false);
     await expect(page(ADA)).rejects.toThrow(missing);
   });
+});
+
+it("lets long names and titles wrap in the print table", async () => {
+  const long = "Unbroken".repeat(30);
+  const [lesson] = RECORD.lessons;
+  if (!lesson) {
+    throw new Error("Expected a lesson in the record fixture");
+  }
+  vi.mocked(loadLessonRecord).mockResolvedValue({
+    ok: true,
+    value: {
+      ...RECORD,
+      name: long,
+      lessons: [
+        {
+          ...lesson,
+          title: long,
+          entries: lesson.entries.map((entry) => ({
+            ...entry,
+            trained_by_name: long,
+          })),
+        },
+      ],
+    },
+  });
+  render(await page(ADA));
+  const paper = screen.getByRole("article");
+  expect(paper).toHaveClass("[overflow-wrap:anywhere]");
+  const table = within(paper).getByRole("table");
+  expect(table).toHaveClass("table-fixed", "print:min-w-0");
+  expect(
+    within(table).getByRole("rowheader", { name: new RegExp(long, "u") })
+  ).toHaveTextContent(long);
+  expect(within(table).getAllByRole("cell", { name: long })).toHaveLength(2);
 });

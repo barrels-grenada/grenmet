@@ -38,7 +38,12 @@ export function hrCreateTrainingLevelMutationOptions<TContext = unknown>(
   return mutationOptions<
     TrainingLevelPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTrainingLevelOptions,
     TContext
@@ -56,7 +61,7 @@ export function hrCreateTrainingLevelMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/training-levels`
- * @description For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts.
+ * @description For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts. Sending the same submission_id with the same details returns the first entry.
  * @summary Record how far a colleague came in a lesson
  */
 export function useHrCreateTrainingLevel<TContext>(
@@ -64,7 +69,12 @@ export function useHrCreateTrainingLevel<TContext>(
     mutation?: UseMutationOptions<
       TrainingLevelPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrCreateTrainingLevelOptions,
       TContext
@@ -93,7 +103,12 @@ export function useHrCreateTrainingLevel<TContext>(
   ) as UseMutationOptions<
     TrainingLevelPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTrainingLevelOptions,
     TContext
@@ -102,7 +117,12 @@ export function useHrCreateTrainingLevel<TContext>(
   return useMutation<
     TrainingLevelPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTrainingLevelOptions,
     TContext
@@ -116,7 +136,12 @@ export function useHrCreateTrainingLevel<TContext>(
   ) as UseMutationResult<
     TrainingLevelPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrCreateTrainingLevelOptions,
     TContext

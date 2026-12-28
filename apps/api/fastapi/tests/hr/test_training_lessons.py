@@ -1,5 +1,6 @@
 """Lessons that colleagues teach each other: paths, levels and who may record (#1890)."""
 
+import asyncio
 import re
 import uuid
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.routing import APIRoute
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
@@ -18,9 +19,11 @@ from src.auth.utils import create_access_token
 from src.config import settings
 from src.feature_flags import service as flags
 from src.hr.models import Department, EmploymentRecord, EmploymentStatus
+from src.hr.training import checks, levels
 from src.hr.training.lesson_router import router
 from src.hr.training.lessons import _free_number
-from src.hr.training.models import TrainingLevelEntry
+from src.hr.training.models import TrainingLesson, TrainingLevelEntry
+from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
@@ -29,6 +32,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.utils.lock_waits import wait_until_blocked
 
 API = "/api/v1/hr"
 ORG = {"organisation_id": "gaa"}
@@ -123,6 +127,7 @@ class Office:
                 "user_id": str(learner.id),
                 "level": level,
                 "taught_on": local_today().isoformat(),
+                "submission_id": str(uuid.uuid4()),
                 **changes,
             },
         )
@@ -222,7 +227,11 @@ async def test_only_the_key_holder_changes_the_course(office: Office) -> None:
             f"/training-{kind}/{item['id']}",
             office.learner,
             404,
-            **({"json": body} if method == "PUT" else {}),
+            **(
+                {"json": {**body, "updated_at": item["updated_at"]}}
+                if method == "PUT"
+                else {}
+            ),
         )
 
 
@@ -236,7 +245,12 @@ async def test_a_lesson_changes_and_ends_and_keeps_its_number(
         f"/training-lessons/{lesson['id']}",
         office.manager,
         200,
-        json={"number": 5, "title": "Better title", "minutes": 10},
+        json={
+            "number": 5,
+            "title": "Better title",
+            "minutes": 10,
+            "updated_at": lesson["updated_at"],
+        },
     )
     assert (changed["title"], changed["minutes"], changed["link_url"]) == (
         "Better title",
@@ -285,7 +299,10 @@ async def test_a_lesson_text_is_read_in_the_department_and_written_with_the_key(
         "https://recordings.example.org/1",
     )
     url = f"/training-lessons/{lesson['id']}"
-    text = {"body": "  ## Steps\n\n1. Open the made-up page.\n"}
+    text = {
+        "body": "  ## Steps\n\n1. Open the made-up page.\n",
+        "updated_at": lesson["updated_at"],
+    }
     await office.send("PUT", f"{url}/text", office.trainer, 404, json=text)
     await office.send("PUT", f"{url}/text", office.manager, 200, json=text)
 
@@ -305,11 +322,19 @@ async def test_a_lesson_text_is_read_in_the_department_and_written_with_the_key(
 async def test_changing_a_lesson_keeps_its_text(office: Office) -> None:
     lesson = await office.lesson()
     url = f"/training-lessons/{lesson['id']}"
-    await office.send(
-        "PUT", f"{url}/text", office.manager, 200, json={"body": "Made-up text"}
+    written = await office.send(
+        "PUT",
+        f"{url}/text",
+        office.manager,
+        200,
+        json={"body": "Made-up text", "updated_at": lesson["updated_at"]},
     )
     changed = await office.send(
-        "PUT", url, office.manager, 200, json={"number": 2, "title": "New title"}
+        "PUT",
+        url,
+        office.manager,
+        200,
+        json={"number": 2, "title": "New title", "updated_at": written["updated_at"]},
     )
     assert changed["has_text"] is True
     listed = await office.progress(office.learner)
@@ -318,7 +343,11 @@ async def test_changing_a_lesson_keeps_its_text(office: Office) -> None:
     assert "body" not in listed["lessons"][0]
 
     emptied = await office.send(
-        "PUT", f"{url}/text", office.manager, 200, json={"body": "   "}
+        "PUT",
+        f"{url}/text",
+        office.manager,
+        200,
+        json={"body": "   ", "updated_at": changed["updated_at"]},
     )
     assert (emptied["body"], emptied["has_text"]) == (None, False)
 
@@ -328,7 +357,13 @@ async def test_an_ended_lesson_cannot_be_read_or_written(office: Office) -> None
     url = f"/training-lessons/{lesson['id']}"
     await office.send("DELETE", url, office.manager, 204)
     await office.send("GET", url, office.manager, 404, params=ORG)
-    await office.send("PUT", f"{url}/text", office.manager, 404, json={"body": "Text"})
+    await office.send(
+        "PUT",
+        f"{url}/text",
+        office.manager,
+        404,
+        json={"body": "Text", "updated_at": lesson["updated_at"]},
+    )
 
 
 async def test_a_recording_is_an_https_link(office: Office) -> None:
@@ -358,6 +393,7 @@ async def test_a_path_is_replaced_as_a_whole(office: Office) -> None:
         office.manager,
         200,
         json={
+            "updated_at": path["updated_at"],
             "name": "Forecasters",
             "everyone": False,
             "lesson_ids": [two],
@@ -377,18 +413,21 @@ async def test_the_history_names_who_was_put_on_or_taken_off_a_path(
     path = await office.path(everyone=False, lesson_ids=[one], member_ids=[learner])
 
     async def change(lesson_ids: list[str]) -> None:
-        await office.send(
+        fresh = await office.send(
             "PUT",
             f"/training-paths/{path['id']}",
             office.manager,
             200,
             json={
+                "updated_at": path["updated_at"],
                 "name": "Basics",
                 "everyone": False,
                 "lesson_ids": lesson_ids,
                 "member_ids": [colleague],
             },
         )
+
+        path["updated_at"] = fresh["updated_at"]
 
     await change([two, one])
     await change([two, one])
@@ -740,3 +779,193 @@ async def test_every_route_is_off_in_production(
             )
             assert off.status_code == 404, (method, path)
             assert off.json()["detail"] == "Not found", (method, path)
+
+
+async def test_stale_lesson_and_text_edits_keep_the_newer_text(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = await office.lesson()
+    lesson_id = uuid.UUID(lesson["id"])
+    fixed = utc_now().replace(microsecond=123456)
+    await db_async.execute(
+        update(TrainingLesson)
+        .where(TrainingLesson.id == lesson_id)
+        .values(updated_at=fixed)
+    )
+    await db_async.commit()
+    url = f"/training-lessons/{lesson_id}"
+    shown = await office.send("GET", url, office.manager, 200, params=ORG)
+    version = shown["updated_at"]
+    assert version == fixed.isoformat() + "Z"
+    assert (await office.progress(office.learner))["lessons"][0][
+        "updated_at"
+    ] == version
+    written = await office.send(
+        "PUT",
+        f"{url}/text",
+        office.manager,
+        200,
+        json={"body": "Newer text", "updated_at": version},
+    )
+    for path, data in (
+        (url, {"title": "Stale title"}),
+        (f"{url}/text", {"body": "Stale text"}),
+    ):
+        await office.send("PUT", path, office.manager, 422, json=data)
+        refusal = await office.send(
+            "PUT", path, office.manager, 409, json={**data, "updated_at": version}
+        )
+        assert refusal["detail"] == "Somebody else changed this. Refresh the page."
+    assert await office.send("GET", url, office.manager, 200, params=ORG) == written
+
+
+async def test_a_stale_path_cannot_change_its_members_or_lessons(
+    office: Office,
+) -> None:
+    lesson = await office.lesson()
+    path = await office.path()
+    body = {
+        "name": path["name"],
+        "everyone": False,
+        "lesson_ids": [lesson["id"]],
+        "member_ids": [str(office.colleague.id)],
+    }
+    url = f"/training-paths/{path['id']}"
+    await office.send("PUT", url, office.manager, 422, json=body)
+    changed = await office.send(
+        "PUT", url, office.manager, 200, json={**body, "updated_at": path["updated_at"]}
+    )
+    await office.send(
+        "PUT",
+        url,
+        office.manager,
+        409,
+        json={
+            **body,
+            "updated_at": path["updated_at"],
+            "lesson_ids": [],
+            "member_ids": [],
+        },
+    )
+    course = await office.send(
+        "GET", "/training-course", office.manager, 200, params=ORG
+    )
+    assert course["paths"] == [changed]
+
+
+async def test_repeated_submission_returns_the_original_even_after_withdrawal(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = (await office.lesson())["id"]
+    retry = {
+        "submission_id": str(uuid.uuid4()),
+        "taught_on": (local_today() - timedelta(days=1)).isoformat(),
+    }
+    first, second = await asyncio.gather(
+        office.level(office.manager, office.learner, lesson, "seen", **retry),
+        office.level(office.manager, office.learner, lesson, "seen", **retry),
+    )
+    assert first == second
+    await office.level(office.manager, office.learner, lesson, "alone")
+    assert (
+        await office.level(office.manager, office.learner, lesson, "seen", **retry)
+        == first
+    )
+    await office.send(
+        "POST",
+        f"/training-levels/{first['id']}/withdraw",
+        office.manager,
+        200,
+        json={**ORG, "reason": "Made in error"},
+    )
+    assert (
+        await office.level(office.manager, office.learner, lesson, "seen", **retry)
+        == first
+    )
+    await office.level(
+        office.manager, office.learner, lesson, "alone", expect=409, **retry
+    )
+    assert (
+        await db_async.scalar(select(func.count()).select_from(TrainingLevelEntry)) == 2
+    )
+
+
+@pytest.mark.parametrize("change", ["lesson ended", "learner moved", "trainer lowered"])
+async def test_recording_rechecks_facts_after_the_advisory_lock(
+    office: Office, db_async: AsyncSession, change: str
+) -> None:
+    lesson = (await office.lesson())["id"]
+    await office.level(office.manager, office.trainer, lesson, "can_teach")
+    by = office.trainer if change == "trainer lowered" else office.manager
+    held_for = office.trainer if change == "trainer lowered" else office.learner
+    await db_async.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtext(f"training-level:{lesson}:{held_for.id}")
+            )
+        )
+    )
+    if change == "lesson ended":
+        await db_async.execute(
+            update(TrainingLesson)
+            .where(TrainingLesson.id == uuid.UUID(lesson))
+            .values(ended_at=utc_now(), ended_by=office.manager.id)
+        )
+    elif change == "learner moved":
+        await db_async.execute(
+            update(EmploymentRecord)
+            .where(EmploymentRecord.user_id == office.learner.id)
+            .values(department_id=office.elsewhere.id)
+        )
+    else:
+        db_async.add(
+            TrainingLevelEntry(
+                organisation_id="gaa",
+                lesson_id=uuid.UUID(lesson),
+                user_id=office.trainer.id,
+                recorded_by=office.manager.id,
+                trained_by=office.manager.id,
+                level="seen",
+                taught_on=local_today(),
+                submission_id=uuid.uuid4(),
+            )
+        )
+        await db_async.flush()
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(office.level(by, office.learner, lesson, "seen", expect=403))
+        try:
+            await wait_until_blocked()
+        finally:
+            await db_async.commit()
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(TrainingLevelEntry)
+            .where(TrainingLevelEntry.user_id == office.learner.id)
+        )
+        == 0
+    )
+
+
+async def test_own_progress_queries_only_the_callers_histories(
+    office: Office, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lesson = (await office.lesson())["id"]
+    await office.path(lesson_ids=[lesson])
+    await office.level(office.manager, office.colleague, lesson, "alone")
+    read_levels, read_checks = levels.current_levels, checks.newest_results
+    seen = []
+
+    async def only_my_levels(session, *, user_ids, **kwargs):
+        seen.append(set(user_ids))
+        return await read_levels(session, user_ids=user_ids, **kwargs)
+
+    async def only_my_checks(session, *, user_ids, **kwargs):
+        seen.append(set(user_ids))
+        return await read_checks(session, user_ids=user_ids, **kwargs)
+
+    monkeypatch.setattr(levels, "current_levels", only_my_levels)
+    monkeypatch.setattr(checks, "newest_results", only_my_checks)
+    result = await office.progress(office.manager, own_only=True)
+    assert seen == [{office.manager.id}] * 2
+    assert set(people(result)) == {str(office.manager.id)}

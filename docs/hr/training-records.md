@@ -84,42 +84,54 @@ is learned in steps and does not end.
 
 It is off on staging and on the live site until the release switch `hr-training-course`
 is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses answer
-"not found" and its screens are not shown.
+"not found", its screens are hidden, and the employee search leaves out people found
+only through lesson levels or check results.
 
 - A **lesson** has a number, a title, the minutes it takes, a text, a link to a recording
   and a link to more. Everybody in the department can read it. Whoever sets the lessons
   writes the text in the app, with simple marks for headings, lists, bold and italics. A
   recording is only a link: keep the file where only colleagues can open it. Name no
   colleagues in a text, because it is not cleared when somebody leaves. A **path** is a list of lessons in order, for everybody in the department or for
-  chosen people. HR or the manager sets both.
+  chosen people. HR or the manager sets both. If somebody else saves first, the page
+  keeps what you typed and asks you to refresh before trying again.
 - The **number** of a lesson never changes, and an ended lesson keeps it: a course file
   finds a lesson by its number. When the file has another title for that number, nothing
   is loaded until somebody ticks that new titles are allowed: it can be another lesson.
 - **Check questions** belong to a lesson. Somebody of the department answers all of them
   and then sees the right answers with the reason. Only how many were right is kept, for
   the person, the trainers of the lesson and whoever may read the training. A result
-  never gives a level: a trainer decides. A result is marked "before the questions
+  never gives a level: a trainer decides. The page shows the mark for the answers it just
+  saved. Changing a choice clears its mark and reason until you check again. A result is marked "before the questions
   changed" when the questions, their options or the right answers are no longer the ones
   that were answered. The old questions are not kept: keep the course files.
 - Lessons and questions can be **loaded from a file** (JSON, below). The page first shows
-  what would change; nothing is saved while the file has a problem.
+  what would change. Load is offered after a good check. Use the same file and title
+  choice. With scripts off, choose the same file again to load it. Check again if the
+  file, the title choice or any of the department's lessons changed since the check,
+  including an ended lesson.
 - Four **levels**: seen, done with help, done alone, can teach. The one with the
   latest day counts, so a level can also go down; a day before it is refused. A lesson is done from "done alone".
 - **Who records a level:** HR and managers in their scope, and anybody who can teach the
   lesson, for colleagues in the same department. Nobody records their own. Only HR or a
   manager makes somebody a trainer ("can teach") or changes the level of a trainer.
+  The app checks the lesson, employment and right to record again once it is the
+  recorder's turn. Sending the same recording twice with the same submission ID keeps
+  one entry, also if a later level counts or the entry was withdrawn.
 - Each entry keeps the day, who taught and who recorded it. A wrong one is withdrawn
-  with a reason and kept, never by the person it is about.
+  with a reason and kept, never by the person it is about. A withdrawn entry stops
+  counting. If there is no earlier entry that still counts, no level is shown.
 - The change history names who was put on or taken off a path, and who did it.
 - **Who sees it:** everybody their own lessons; a trainer the colleagues who need the
   lessons they teach; HR, managers and supervisors the whole department, furthest behind
-  first.
+  first. My training also links to lessons in the person's department that are outside
+  their paths. Those links are for reading.
 - **Lesson record:** one person's lessons to print or save as PDF for an audit: every
   level with the day, who taught and who signed it off (recorded it with their own
   account), withdrawn ones marked, ended lessons too, and the newest quick check. For the
   person, and for whoever may read the training of the lesson's department (supervisors,
   managers, HR), not for trainers. It names the departments it covers. It also opens for
-  somebody who moved or left, from Training, Records. A copy on paper or as a file is
+  somebody who moved or left, from Training, Records. My training keeps the print link
+  when there are no active lessons on the person's paths. A copy on paper or as a file is
   outside the app: keep and destroy it like the rest of the personnel file.
 - Somebody who works for another organisation now may still read their own record in the
   old one from the API. The HR site lists only organisations somebody works for or has a
@@ -132,9 +144,13 @@ is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses 
 A course file. Lessons are matched by `number`. Only `number` and `title` are needed; what
 is left out stays as it is, and `null` clears it. A number of a lesson that has ended is a
 problem: take that lesson out of the file, or give a new lesson a new number. A lesson with `"draft": true` is left out
-with its questions. The questions of a lesson replace the ones it had; a lesson without
+with its questions. A lesson number may appear only once, and each question must name a
+lesson in the file. The questions of a lesson replace the ones it had; a lesson without
 questions in the file keeps them. `correct_index` counts from 0. Other keys are ignored.
 Keep the file of a real course out of this repository.
+
+The migrations for lessons, lesson text and checks refuse to roll back while they
+hold data that would be lost. The refusal lists what it found and how many.
 
 ```json
 {

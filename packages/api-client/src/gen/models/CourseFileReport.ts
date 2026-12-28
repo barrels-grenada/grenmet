@@ -4,6 +4,10 @@
  */
 
 export type CourseFileReport = {
+  /**
+   * @description Send it back to save this checked file.
+   */
+  checked: string | null;
   saved: boolean;
   /**
    * @description Nothing is saved while there is one.

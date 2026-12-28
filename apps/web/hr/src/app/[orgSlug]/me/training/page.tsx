@@ -11,7 +11,7 @@ import {
   loadTrainingRecords,
   TRAINING_PAGE_SIZE,
 } from "@/lib/hr-training";
-import { leftWords } from "@/lib/lesson-level";
+import { leftWords, lessonTitle } from "@/lib/lesson-level";
 import { lessonsOn } from "@/lib/lessons-switch";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
 import type { QueryValue } from "@/lib/page-query";
@@ -100,7 +100,7 @@ export default async function MyTrainingPage({
   );
 }
 
-/** The lessons on the person's paths. Nothing when their department has none. */
+/** The person's paths and the other lessons they can read in their department. */
 function Lessons({
   orgSlug,
   progress,
@@ -108,37 +108,60 @@ function Lessons({
   orgSlug: string;
   progress: Awaited<ReturnType<typeof loadProgress>>;
 }) {
-  if (!progress.ok) {
-    return (
-      <p className="text-muted-foreground" role="alert">
-        We could not load your lessons just now. Refresh the page to try again.
-      </p>
-    );
-  }
-  const mine = progress.value.data[0];
-  if (!mine || mine.cells.length === 0) {
-    return null;
-  }
+  const mine = progress.ok ? progress.value.data[0] : undefined;
+  const otherLessons =
+    progress.ok && mine
+      ? progress.value.lessons.filter(
+          (lesson) => !mine.cells.some((cell) => cell.lesson_id === lesson.id)
+        )
+      : [];
   return (
     <section aria-labelledby="lessons-heading" className="space-y-3">
       <h2 className="text-lg font-semibold" id="lessons-heading">
         My lessons
       </h2>
-      <p className="text-muted-foreground text-sm">
-        {leftWords(mine.left, mine.cells.length)}. A colleague who can teach a
-        lesson records how far you came.
-      </p>
       <Link
         className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
         href={`/${orgSlug}/training/lessons/record` as Route}
       >
         My lesson record to print
       </Link>
-      <LessonList
-        cells={mine.cells}
-        lessons={progress.value.lessons}
-        orgSlug={orgSlug}
-      />
+      {progress.ok ? null : (
+        <p className="text-muted-foreground" role="alert">
+          We could not load your lessons just now. Refresh the page to try
+          again.
+        </p>
+      )}
+      {progress.ok && mine && mine.cells.length > 0 ? (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {leftWords(mine.left, mine.cells.length)}. A colleague who can teach
+            a lesson records how far you came.
+          </p>
+          <LessonList
+            cells={mine.cells}
+            lessons={progress.value.lessons}
+            orgSlug={orgSlug}
+          />
+        </>
+      ) : null}
+      {otherLessons.length > 0 ? (
+        <>
+          <h3 className="font-semibold">Other lessons in my department</h3>
+          <ul>
+            {otherLessons.map((lesson) => (
+              <li className="[overflow-wrap:anywhere]" key={lesson.id}>
+                <Link
+                  className="inline-block min-h-11 py-2 text-sm underline underline-offset-4"
+                  href={`/${orgSlug}/training/lessons/${lesson.id}` as Route}
+                >
+                  {lessonTitle(lesson)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }

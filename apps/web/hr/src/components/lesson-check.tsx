@@ -2,9 +2,11 @@
 
 import type { TrainingLessonDetail } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { useState } from "react";
 import { answerLessonAction } from "@/app/[orgSlug]/training/lessons/actions";
 import { AccountForm } from "@/components/account-form";
 import { HiddenFields, SetupMessage } from "@/components/setup-field";
+import type { CheckState } from "@/lib/lesson-check-state";
 import { ANSWER_PREFIX, CHECK_IDLE } from "@/lib/lesson-check-state";
 import { useKeptForm } from "@/lib/use-kept-form";
 
@@ -22,6 +24,11 @@ export function LessonCheck({
   const { form, pending, state } = useKeptForm(answerLessonAction, CHECK_IDLE, {
     keep: true,
   });
+  const [edits, setEdits] = useState<{
+    marked: CheckState;
+    questions: string[];
+  }>();
+  const changed = edits?.marked === state ? edits.questions : [];
   const answers = new Map(
     state.checked?.answers.map((answer) => [answer.question_id, answer])
   );
@@ -29,7 +36,7 @@ export function LessonCheck({
     <AccountForm
       {...form}
       aria-labelledby="check-heading"
-      className="max-w-prose"
+      className="max-w-prose min-w-0 [overflow-wrap:anywhere]"
       state={state}
     >
       <HiddenFields
@@ -41,10 +48,15 @@ export function LessonCheck({
       />
       <ol className="space-y-6">
         {lesson.questions.map((question, place) => {
-          const answer = answers.get(question.id);
+          const answer = changed.includes(question.id)
+            ? undefined
+            : answers.get(question.id);
           return (
             <li key={question.id}>
-              <fieldset disabled={!lesson.can_answer}>
+              <fieldset
+                className="min-w-0"
+                disabled={pending || !lesson.can_answer}
+              >
                 <legend className="font-medium">
                   {place + 1}. {question.question}
                 </legend>
@@ -56,11 +68,17 @@ export function LessonCheck({
                     <input
                       defaultChecked={state.chosen?.[question.id] === index}
                       name={`${ANSWER_PREFIX}${question.id}`}
+                      onChange={() =>
+                        setEdits({
+                          marked: state,
+                          questions: [...changed, question.id],
+                        })
+                      }
                       required
                       type="radio"
                       value={index}
                     />
-                    {option}
+                    <span className="min-w-0">{option}</span>
                   </label>
                 ))}
                 {answer ? (
@@ -87,7 +105,7 @@ export function LessonCheck({
           >
             {pending ? "Checking…" : "Check my answers"}
           </Button>
-          <SetupMessage state={state} />
+          {changed.length === 0 ? <SetupMessage state={state} /> : null}
         </div>
       ) : null}
     </AccountForm>

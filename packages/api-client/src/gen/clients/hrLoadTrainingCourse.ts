@@ -26,7 +26,7 @@ type HrLoadTrainingCourseResponses = {
 
 /**
  * `POST /api/v1/hr/training-course/load`
- * @description Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Without save it only reports what would change, and nothing is saved while there is a problem.
+ * @description Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Check first, then send checked from that report with save. If the file, title choice or lessons changed, check again.
  * @summary Load lessons and check questions from a file
  */
 export function hrLoadTrainingCourse<ThrowOnError extends boolean = true>(

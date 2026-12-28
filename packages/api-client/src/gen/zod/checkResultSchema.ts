@@ -7,7 +7,7 @@ import * as z from "zod";
 
 /**
  * CheckResult
- * The newest time somebody answered the questions of a lesson.
+ * One marked attempt and the number of tries so far.
  */
 export const checkResultSchema = z.object({
   /**

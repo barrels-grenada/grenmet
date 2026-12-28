@@ -25,6 +25,10 @@ export type CourseFileInput = {
    */
   save?: boolean;
   /**
+   * @description From a successful check, required to save.
+   */
+  checked?: string | null;
+  /**
    * @description Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.
    * @default false
    */

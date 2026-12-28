@@ -38,6 +38,12 @@ export const hrUpdateTrainingLessonStatus403Schema = apiErrorSchema;
 export const hrUpdateTrainingLessonStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrUpdateTrainingLessonStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -51,12 +57,12 @@ export const hrUpdateTrainingLessonErrorSchema = z.union([
   hrUpdateTrainingLessonStatus401Schema,
   hrUpdateTrainingLessonStatus403Schema,
   hrUpdateTrainingLessonStatus404Schema,
+  hrUpdateTrainingLessonStatus409Schema,
   hrUpdateTrainingLessonStatus422Schema,
 ]);
 
 /**
  * TrainingLessonChange
- * Without the number: a course file finds a lesson by it, so it never changes.
  */
 export const hrUpdateTrainingLessonBodySchema = trainingLessonChangeSchema;
 

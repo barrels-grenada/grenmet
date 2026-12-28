@@ -40,6 +40,7 @@ const LESSON = {
   id: "33333333-3333-4333-8333-333333333333",
   has_text: false,
   question_count: 0,
+  updated_at: "2027-01-05T12:00:00.123456Z",
   recording_url: null,
   link_url: null,
   minutes: 10,
@@ -96,6 +97,7 @@ function course(may: boolean): TrainingCoursePublic {
         lesson_ids: [LESSON.id],
         member_ids: may ? [ADA.user_id] : [],
         name: "Observers",
+        updated_at: LESSON.updated_at,
       },
     ],
     people: may ? [ADA, GRACE] : [],
@@ -236,6 +238,15 @@ describe("Set up lessons (/<orgSlug>/training/lessons/setup)", () => {
       hidden: true,
       name: "Change Observers",
     });
+    const lessonForm = screen.getByRole("form", {
+      hidden: true,
+      name: "Change Made-up lesson",
+    });
+    for (const editor of [form, lessonForm]) {
+      expect(new FormData(editor as HTMLFormElement).get("updated_at")).toBe(
+        LESSON.updated_at
+      );
+    }
     expect(within(form).getByLabelText("Ada Lovelace")).toBeChecked();
     expect(within(form).getByLabelText("Grace Hopper")).not.toBeChecked();
   });
@@ -245,4 +256,35 @@ describe("Set up lessons (/<orgSlug>/training/lessons/setup)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("cannot change");
     expect(screen.queryByText("Add a lesson")).not.toBeInTheDocument();
   });
+});
+
+it("shows chosen people when a remove-only reader cannot see the members", async () => {
+  vi.mocked(loadCourse).mockResolvedValue({
+    ok: true,
+    value: { ...course(false), can_remove: true },
+  });
+  render(
+    await LessonSetupPage({
+      params: Promise.resolve({ orgSlug: "gaa" }),
+      searchParams: Promise.resolve({ department: "met" }),
+    })
+  );
+  expect(screen.getByText("Chosen people · lessons 3")).toBeInTheDocument();
+});
+
+it("describes the empty behind list in terms of the lessons shown", async () => {
+  vi.mocked(loadProgress).mockResolvedValue({
+    ok: true,
+    value: { ...progress([]), count: 0, data: [] },
+  });
+  vi.mocked(loadCourse).mockResolvedValue({ ok: true, value: course(false) });
+  render(
+    await LessonsPage({
+      params: Promise.resolve({ orgSlug: "gaa" }),
+      searchParams: Promise.resolve({ behind: "1" }),
+    })
+  );
+  expect(
+    screen.getByText("Nobody has any of the lessons shown here left.")
+  ).toBeInTheDocument();
 });

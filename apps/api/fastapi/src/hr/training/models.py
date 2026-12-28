@@ -257,6 +257,9 @@ class TrainingLevelEntry(Base):
             name="ck_training_level_entry_withdrawn",
         ),
         sa.Index("ix_training_level_entry_lesson_user", "lesson_id", "user_id"),
+        sa.UniqueConstraint(
+            "recorded_by", "submission_id", name="uq_training_level_submission"
+        ),
         {"schema": "hr"},
     )
 
@@ -270,6 +273,7 @@ class TrainingLevelEntry(Base):
     taught_on: Mapped[date]
     trained_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), index=True)
     recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), index=True)
+    submission_id: Mapped[uuid.UUID]
     recorded_at: Mapped[datetime] = mapped_column(default=utc_now)
     withdrawn_at: Mapped[datetime | None]
     withdrawn_by: Mapped[uuid.UUID | None] = mapped_column(

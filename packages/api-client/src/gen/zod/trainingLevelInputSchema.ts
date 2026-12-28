@@ -11,6 +11,10 @@ import { trainingLevelSchema } from "./trainingLevelSchema.js";
  */
 export const trainingLevelInputSchema = z.object({
   /**
+   * Submission Id
+   */
+  submission_id: z.uuid(),
+  /**
    * Organisation Id
    */
   organisation_id: z.string().min(1).max(100),

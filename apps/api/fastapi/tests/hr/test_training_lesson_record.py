@@ -9,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
+from src.config import settings
+from src.feature_flags import service as flags
 from src.hr.models import EmploymentRecord, Organisation
 from src.hr.training.models import TrainingCheckResult
 from src.utils.timezones import local_today
@@ -24,6 +26,35 @@ __all__ = ["office"]
 
 TODAY = local_today()
 YESTERDAY = (TODAY - timedelta(days=1)).isoformat()
+
+
+@pytest.mark.parametrize("only_a_check", [False, True])
+async def test_employee_search_only_uses_lesson_history_when_switched_on(
+    office: Office,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    only_a_check: bool,
+) -> None:
+    lesson = (await office.lesson())["id"]
+    if only_a_check:
+        db_async.add(
+            TrainingCheckResult(
+                organisation_id="gaa",
+                lesson_id=uuid.UUID(lesson),
+                user_id=office.learner.id,
+                correct=1,
+                total=1,
+                questions_version="0" * 64,
+            )
+        )
+    else:
+        await office.level(office.manager, office.learner, lesson, "alone")
+    await move(db_async, office.learner, office.elsewhere.id)
+    assert office.learner.id in await listed(office, office.manager)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    flags.clear_cache()
+    assert office.learner.id not in await listed(office, office.manager)
+    assert office.colleague.id in await listed(office, office.manager)
 
 
 async def record(

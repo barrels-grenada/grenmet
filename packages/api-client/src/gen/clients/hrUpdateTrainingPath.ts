@@ -27,7 +27,7 @@ type HrUpdateTrainingPathResponses = {
 
 /**
  * `PUT /api/v1/hr/training-paths/{path_id}`
- * @description Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people.
+ * @description Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people. Send the updated_at that was shown.
  * @summary Change a path
  */
 export function hrUpdateTrainingPath<ThrowOnError extends boolean = true>(

@@ -59,7 +59,7 @@ export function hrWithdrawTrainingLevelMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/training-levels/{entry_id}/withdraw`
- * @description Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason; the level before it counts again.
+ * @description Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason and no longer counts.
  * @summary Withdraw a wrongly recorded level
  */
 export function useHrWithdrawTrainingLevel<TContext>(

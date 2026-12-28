@@ -21,8 +21,7 @@ function detail(
     .join(" · ");
 }
 
-const LINK_CLASS =
-  "inline-flex min-h-11 items-center break-words underline underline-offset-4";
+const LINK_CLASS = "inline-block min-h-11 py-2 underline underline-offset-4";
 
 /** Opens the lesson's page, or its address elsewhere when that is all there is. */
 function LessonName({
@@ -83,7 +82,7 @@ export function LessonList({
             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm"
             key={cell.lesson_id}
           >
-            <div className="min-w-0">
+            <div className="max-w-full min-w-0 [overflow-wrap:anywhere]">
               <LessonName lesson={lesson} orgSlug={orgSlug} />
               {more ? (
                 <p className="text-muted-foreground text-xs">{more}</p>

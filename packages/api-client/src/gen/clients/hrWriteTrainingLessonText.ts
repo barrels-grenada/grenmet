@@ -20,12 +20,13 @@ type HrWriteTrainingLessonTextResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `PUT /api/v1/hr/training-lessons/{lesson_id}/text`
- * @description Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it.
+ * @description Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it. Send the updated_at that was shown.
  * @summary Write the text of a lesson
  */
 export function hrWriteTrainingLessonText<ThrowOnError extends boolean = true>(

@@ -62,6 +62,7 @@ beforeEach(() => {
           id: LESSON,
           has_text: false,
           question_count: 0,
+          updated_at: "2027-01-05T12:00:00.123456Z",
           recording_url: null,
           link_url: "https://lessons.example.org/1",
           minutes: 5,
@@ -212,3 +213,49 @@ describe("My training (/<orgSlug>/me/training)", () => {
     }
   );
 });
+
+it.each([true, false])(
+  "keeps the lesson record link with no active cells (works here: %s)",
+  async (worksHere) => {
+    const current = await loadProgress("tok-1", "gaa");
+    if (!current.ok) {
+      throw new Error("Expected the progress fixture");
+    }
+    vi.mocked(loadProgress).mockResolvedValue({
+      ok: true,
+      value: {
+        ...current.value,
+        data: worksHere
+          ? current.value.data.map((row) => ({ ...row, cells: [] }))
+          : [],
+      },
+    });
+    vi.mocked(loadTrainingMatrix).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    vi.mocked(loadTrainingRecords).mockResolvedValue({
+      ok: true,
+      value: { can_create: false, count: 0, data: [], page: 1, size: 20 },
+    });
+    render(
+      await MyTrainingPage({
+        params: Promise.resolve({ orgSlug: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(
+      screen.getByRole("link", { name: "My lesson record to print" })
+    ).toHaveAttribute("href", "/gaa/training/lessons/record");
+    if (worksHere) {
+      expect(screen.getByRole("link", { name: LESSON_LINK })).toHaveAttribute(
+        "href",
+        `/gaa/training/lessons/${LESSON}`
+      );
+      expect(screen.queryByText("Not started")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Record" })
+      ).not.toBeInTheDocument();
+    }
+  }
+);

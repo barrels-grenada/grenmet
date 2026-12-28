@@ -67,7 +67,7 @@ export function leftWords(left: number, all: number): string {
     return "No lessons";
   }
   if (left === 0) {
-    return "All done";
+    return "Lessons shown are done";
   }
   return `${left} of ${all} left`;
 }

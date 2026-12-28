@@ -3,9 +3,6 @@
  * Do not edit manually.
  */
 
-/**
- * @description The whole path: what is left out is taken off it.
- */
 export type TrainingPathChange = {
   /**
    * @minLength 1
@@ -21,4 +18,8 @@ export type TrainingPathChange = {
    */
   lesson_ids: string[];
   member_ids: string[];
+  /**
+   * Format: `date-time`
+   */
+  updated_at: string;
 };

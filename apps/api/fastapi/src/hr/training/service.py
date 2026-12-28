@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
 from src.exceptions import AppException
+from src.feature_flags import service as flags
+from src.feature_flags.releases import TRAINING_COURSE
 from src.hr import organisations
 from src.hr.models import Department, EmploymentRecord
 from src.utils.datetime import utc_now
@@ -194,15 +196,17 @@ async def list_employees(
         ),
     )
     # Their lesson record stays open to this department after they moved or left.
-    lesson_users = [
-        select(row.user_id)
-        .join(TrainingLesson, TrainingLesson.id == row.lesson_id)
-        .where(
-            TrainingLesson.organisation_id == access.organisation_id,
-            TrainingLesson.department_id.in_(access.readable),
-        )
-        for row in (TrainingLevelEntry, TrainingCheckResult)
-    ]
+    lesson_users = []
+    if await flags.is_enabled(session, TRAINING_COURSE.key):
+        lesson_users = [
+            select(row.user_id)
+            .join(TrainingLesson, TrainingLesson.id == row.lesson_id)
+            .where(
+                TrainingLesson.organisation_id == access.organisation_id,
+                TrainingLesson.department_id.in_(access.readable),
+            )
+            for row in (TrainingLevelEntry, TrainingCheckResult)
+        ]
     query = (
         select(User, EmploymentRecord.department_id, EmploymentRecord.organisation_id)
         .outerjoin(EmploymentRecord, EmploymentRecord.user_id == User.id)

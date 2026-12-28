@@ -7,16 +7,17 @@ of a lesson are replaced as a whole when the file has some for it. The same call
 only reports what would change, and saves nothing while there is a problem.
 """
 
+import hashlib
+import json
 import logging
 from collections import Counter, defaultdict
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_change
 from src.auth.models import User
-from src.utils.datetime import utc_now
+from src.exceptions import AppException
 
 from . import lessons
 from .lesson_schemas import (
@@ -35,11 +36,15 @@ def _problems(payload: CourseFileInput) -> list[str]:
     found = []
     numbers = Counter(lesson.number for lesson in payload.lessons)
     found += [f"Lesson {n} is in the file twice." for n, c in numbers.items() if c > 1]
-    ids = Counter(question.id for question in payload.questions)
+    drafts = {lesson.number for lesson in payload.lessons if lesson.draft}
+    questions = [
+        question for question in payload.questions if question.lesson not in drafts
+    ]
+    ids = Counter(question.id for question in questions)
     found += [
         f"Question {key} is in the file twice." for key, c in ids.items() if c > 1
     ]
-    for question in payload.questions:
+    for question in questions:
         if question.lesson not in numbers:
             found.append(
                 f"Question {question.id} is for lesson {question.lesson}, "
@@ -52,7 +57,7 @@ def _problems(payload: CourseFileInput) -> list[str]:
             )
         if len(set(question.options)) != len(question.options):
             found.append(f"Question {question.id} has the same option twice.")
-    per_lesson = Counter(question.lesson for question in payload.questions)
+    per_lesson = Counter(question.lesson for question in questions)
     found += [
         f"Lesson {n} has {c} questions; at most {MAX_QUESTIONS} fit."
         for n, c in per_lesson.items()
@@ -72,23 +77,27 @@ def _changed_ids(
     )
 
 
-async def _ended(session: AsyncSession, payload: CourseFileInput) -> list[str]:
-    """Lessons of the file that somebody ended here: their number is used up."""
-    wanted = {lesson.number for lesson in payload.lessons if not lesson.draft}
-    ended = await session.scalars(
-        select(TrainingLesson.number)
-        .where(
-            TrainingLesson.department_id == payload.department_id,
-            TrainingLesson.ended_at.is_not(None),
-            TrainingLesson.number.in_(wanted),
-        )
-        .order_by(TrainingLesson.number)
-    )
-    return [
-        f"Lesson {number} was ended here. Take it out of the file, or give a new "
-        "lesson a new number."
-        for number in ended
-    ]
+def _checked(payload: CourseFileInput, current: list[TrainingLesson]) -> str:
+    content = {
+        "organisation_id": payload.organisation_id,
+        "department_id": payload.department_id,
+        "file_lessons": [
+            dict(item.model_dump(mode="json", exclude_unset=True), draft=item.draft)
+            for item in payload.lessons
+        ],
+        "file_questions": [item.model_dump(mode="json") for item in payload.questions],
+        "new_titles": payload.new_titles,
+        "lessons": [
+            {
+                **lessons.lesson_public(lesson).model_dump(mode="json"),
+                "body": lesson.body,
+                "questions": lesson.questions,
+                "ended_at": lesson.ended_at.isoformat() if lesson.ended_at else None,
+            }
+            for lesson in current
+        ],
+    }
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
 async def load(
@@ -97,9 +106,20 @@ async def load(
     organisation_id = await lessons.organisation_to_set(
         session, actor, payload.organisation_id, payload.department_id
     )
+    course = await lessons.load_course(
+        session, payload.department_id, hold=payload.save, include_ended=True
+    )
+    wanted = {item.number for item in payload.lessons if not item.draft}
+    ended = [
+        f"Lesson {lesson.number} was ended here. Take it out of the file, or give a new "
+        "lesson a new number."
+        for lesson in course.lessons
+        if lesson.ended_at is not None and lesson.number in wanted
+    ]
     report = CourseFileReport(
+        checked=None,
         saved=False,
-        problems=_problems(payload) + await _ended(session, payload),
+        problems=_problems(payload) + ended,
         added=[],
         changed=[],
         unchanged=0,
@@ -111,11 +131,10 @@ async def load(
         questions[question.lesson].append(
             CheckQuestion(**question.model_dump(exclude={"lesson"})).model_dump()
         )
-    course = await lessons.load_course(
-        session, payload.department_id, hold=payload.save
-    )
     asked_anew: list[tuple[TrainingLesson, list[str]]] = []
-    by_number = {lesson.number: lesson for lesson in course.lessons}
+    by_number = {
+        lesson.number: lesson for lesson in course.lessons if lesson.ended_at is None
+    }
     if not payload.new_titles:
         report.problems += [
             f'Lesson {item.number} is called "{lesson.title}" here and "{item.title}" '
@@ -126,6 +145,10 @@ async def load(
             and (lesson := by_number.get(item.number))
             and lesson.title != item.title
         ]
+    if not report.problems:
+        report.checked = _checked(payload, course.lessons)
+    if payload.save and (report.checked is None or payload.checked != report.checked):
+        raise AppException("Check the file again before loading it.", 409)
     for item in sorted(payload.lessons, key=lambda lesson: lesson.number):
         name = f"{item.number}. {item.title}"
         if item.draft:
@@ -160,7 +183,7 @@ async def load(
         else:
             for key, value in values.items():
                 setattr(lesson, key, value)
-            lesson.updated_at = utc_now()
+            lesson.updated_at = lessons.next_version(lesson.updated_at)
         if changed := _changed_ids(before, values.get("questions", before)):
             asked_anew.append((lesson, changed))
     if payload.save and not report.problems:

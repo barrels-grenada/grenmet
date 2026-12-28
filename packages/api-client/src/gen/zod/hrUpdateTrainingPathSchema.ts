@@ -70,7 +70,6 @@ export const hrUpdateTrainingPathErrorSchema = z.union([
 
 /**
  * TrainingPathChange
- * The whole path: what is left out is taken off it.
  */
 export const hrUpdateTrainingPathBodySchema = trainingPathChangeSchema;
 

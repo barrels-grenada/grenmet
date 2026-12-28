@@ -7,7 +7,6 @@ import * as z from "zod";
 
 /**
  * TrainingLessonChange
- * Without the number: a course file finds a lesson by it, so it never changes.
  */
 export const trainingLessonChangeSchema = z.object({
   /**
@@ -44,4 +43,8 @@ export const trainingLessonChangeSchema = z.object({
       z.null().nullable(),
     ])
     .optional(),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
 });

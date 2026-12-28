@@ -18,6 +18,7 @@ import {
   SELECT_CLASS,
   SetupMessage,
 } from "@/components/setup-field";
+import type { RecordLevelState } from "@/lib/lesson-check-state";
 import { LESSON_LEVEL, lessonTitle } from "@/lib/lesson-level";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -41,6 +42,7 @@ export function PersonRow({
   orgSlug,
   person,
   summary,
+  submissionId,
   today,
   trainers,
 }: {
@@ -50,10 +52,14 @@ export function PersonRow({
   orgSlug: string;
   person: TrainingProgressPerson;
   summary: ReactNode;
+  submissionId: string;
   today: string;
   trainers: Colleague[];
 }) {
-  const recorded = useKeptForm(recordLevelAction, SETUP_FORM_IDLE);
+  const recorded = useKeptForm<RecordLevelState>(
+    recordLevelAction,
+    SETUP_FORM_IDLE
+  );
   const withdrawn = useKeptForm(withdrawLevelAction, SETUP_FORM_IDLE);
   const answered =
     recorded.state.status !== "idle" || withdrawn.state.status !== "idle";
@@ -69,6 +75,7 @@ export function PersonRow({
           lessons={lessons}
           orgSlug={orgSlug}
           person={person}
+          submissionId={submissionId}
           today={today}
           trainers={trainers}
         />
@@ -89,13 +96,15 @@ function RecordLevel({
   lessons,
   orgSlug,
   person,
+  submissionId,
   today,
   trainers,
 }: {
-  kept: Kept;
+  kept: ReturnType<typeof useKeptForm<RecordLevelState>>;
   lessons: TrainingLessonPublic[];
   orgSlug: string;
   person: TrainingProgressPerson;
+  submissionId: string;
   today: string;
   /** Who can be named as the trainer; empty when the caller records only their own teaching. */
   trainers: Colleague[];
@@ -122,11 +131,17 @@ function RecordLevel({
       className="grid gap-4 text-sm sm:grid-cols-2"
       state={state}
     >
-      <HiddenFields values={{ org_slug: orgSlug, user_id: person.user_id }} />
-      <label className="space-y-1" htmlFor={`${id}-lesson`}>
+      <HiddenFields
+        values={{
+          org_slug: orgSlug,
+          submission_id: state.submissionId ?? submissionId,
+          user_id: person.user_id,
+        }}
+      />
+      <label className="min-w-0 space-y-1" htmlFor={`${id}-lesson`}>
         <span>Lesson</span>
         <select
-          className={SELECT_CLASS}
+          className={`${SELECT_CLASS} min-w-0`}
           defaultValue=""
           id={`${id}-lesson`}
           name="lesson_id"
@@ -147,10 +162,10 @@ function RecordLevel({
           })}
         </select>
       </label>
-      <label className="space-y-1" htmlFor={`${id}-level`}>
+      <label className="min-w-0 space-y-1" htmlFor={`${id}-level`}>
         <span>How far they came</span>
         <select
-          className={SELECT_CLASS}
+          className={`${SELECT_CLASS} min-w-0`}
           defaultValue=""
           id={`${id}-level`}
           name="level"
@@ -166,7 +181,7 @@ function RecordLevel({
           ))}
         </select>
       </label>
-      <label className="space-y-1" htmlFor={`${id}-day`}>
+      <label className="min-w-0 space-y-1" htmlFor={`${id}-day`}>
         <span>Day</span>
         <Input
           className="min-h-11"
@@ -179,10 +194,10 @@ function RecordLevel({
         />
       </label>
       {trainers.length > 0 ? (
-        <label className="space-y-1" htmlFor={`${id}-trainer`}>
+        <label className="min-w-0 space-y-1" htmlFor={`${id}-trainer`}>
           <span>Taught by</span>
           <select
-            className={SELECT_CLASS}
+            className={`${SELECT_CLASS} min-w-0`}
             defaultValue=""
             id={`${id}-trainer`}
             name="trained_by"
@@ -246,10 +261,10 @@ function WithdrawLevel({
         state={state}
       >
         <HiddenFields values={{ org_slug: orgSlug }} />
-        <label className="space-y-1" htmlFor={`${id}-entry`}>
+        <label className="min-w-0 space-y-1" htmlFor={`${id}-entry`}>
           <span>Recorded by mistake</span>
           <select
-            className={SELECT_CLASS}
+            className={`${SELECT_CLASS} min-w-0`}
             defaultValue=""
             id={`${id}-entry`}
             name="entry_id"
@@ -265,7 +280,7 @@ function WithdrawLevel({
             ))}
           </select>
         </label>
-        <label className="space-y-1" htmlFor={`${id}-reason`}>
+        <label className="min-w-0 space-y-1" htmlFor={`${id}-reason`}>
           <span>Reason</span>
           <Input
             className="min-h-11"

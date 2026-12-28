@@ -46,7 +46,11 @@ export default async function LessonPage({ params }: LessonProps) {
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
-        title={lesson ? lessonTitle(lesson) : "Lesson"}
+        title={
+          <span className="[overflow-wrap:anywhere]">
+            {lesson ? lessonTitle(lesson) : "Lesson"}
+          </span>
+        }
       >
         {lesson ? (
           <p className="text-muted-foreground text-sm">
@@ -74,7 +78,11 @@ export default async function LessonPage({ params }: LessonProps) {
         </Link>
       </nav>
       {lesson ? (
-        <Lesson lesson={lesson} orgSlug={organisation.slug} />
+        <Lesson
+          account={gate.account}
+          lesson={lesson}
+          orgSlug={organisation.slug}
+        />
       ) : (
         <p className="text-muted-foreground" role="alert">
           {!load.ok && load.reason === "unavailable"
@@ -101,9 +109,11 @@ function Outside({ href, label }: { href: string; label: string }) {
 }
 
 function Lesson({
+  account,
   lesson,
   orgSlug,
 }: {
+  account: string;
   lesson: TrainingLessonDetail;
   orgSlug: string;
 }) {
@@ -146,12 +156,7 @@ function Lesson({
         </section>
       ) : null}
       {lesson.can_set ? (
-        <details>
-          <summary className={LINK_CLASS}>
-            {lesson.body ? "Change the text" : "Write the text"}
-          </summary>
-          <LessonTextForm lesson={lesson} orgSlug={orgSlug} />
-        </details>
+        <LessonTextForm account={account} lesson={lesson} orgSlug={orgSlug} />
       ) : null}
     </>
   );

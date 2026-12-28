@@ -3,9 +3,6 @@
  * Do not edit manually.
  */
 
-/**
- * @description Without the number: a course file finds a lesson by it, so it never changes.
- */
 export type TrainingLessonChange = {
   /**
    * @minLength 1
@@ -21,4 +18,8 @@ export type TrainingLessonChange = {
    * @description Where the recording can be seen. An https address.
    */
   recording_url?: string | null;
+  /**
+   * Format: `date-time`
+   */
+  updated_at: string;
 };

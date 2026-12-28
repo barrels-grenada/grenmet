@@ -39,6 +39,12 @@ export const hrWriteTrainingLessonTextStatus403Schema = apiErrorSchema;
 export const hrWriteTrainingLessonTextStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrWriteTrainingLessonTextStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -52,6 +58,7 @@ export const hrWriteTrainingLessonTextErrorSchema = z.union([
   hrWriteTrainingLessonTextStatus401Schema,
   hrWriteTrainingLessonTextStatus403Schema,
   hrWriteTrainingLessonTextStatus404Schema,
+  hrWriteTrainingLessonTextStatus409Schema,
   hrWriteTrainingLessonTextStatus422Schema,
 ]);
 

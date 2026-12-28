@@ -40,7 +40,7 @@ export function hrWriteTrainingLessonTextMutationOptions<TContext = unknown>(
   return mutationOptions<
     TrainingLessonDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrWriteTrainingLessonTextOptions,
     TContext
@@ -59,7 +59,7 @@ export function hrWriteTrainingLessonTextMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/hr/training-lessons/{lesson_id}/text`
- * @description Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it.
+ * @description Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it. Send the updated_at that was shown.
  * @summary Write the text of a lesson
  */
 export function useHrWriteTrainingLessonText<TContext>(
@@ -67,7 +67,7 @@ export function useHrWriteTrainingLessonText<TContext>(
     mutation?: UseMutationOptions<
       TrainingLessonDetail,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       HrWriteTrainingLessonTextOptions,
       TContext
@@ -96,7 +96,7 @@ export function useHrWriteTrainingLessonText<TContext>(
   ) as UseMutationOptions<
     TrainingLessonDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrWriteTrainingLessonTextOptions,
     TContext
@@ -105,7 +105,7 @@ export function useHrWriteTrainingLessonText<TContext>(
   return useMutation<
     TrainingLessonDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrWriteTrainingLessonTextOptions,
     TContext
@@ -119,7 +119,7 @@ export function useHrWriteTrainingLessonText<TContext>(
   ) as UseMutationResult<
     TrainingLessonDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     HrWriteTrainingLessonTextOptions,
     TContext

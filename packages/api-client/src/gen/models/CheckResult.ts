@@ -4,7 +4,7 @@
  */
 
 /**
- * @description The newest time somebody answered the questions of a lesson.
+ * @description One marked attempt and the number of tries so far.
  */
 export type CheckResult = {
   correct: number;

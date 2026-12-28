@@ -7,7 +7,6 @@ import * as z from "zod";
 
 /**
  * TrainingPathChange
- * The whole path: what is left out is taken off it.
  */
 export const trainingPathChangeSchema = z.object({
   /**
@@ -28,4 +27,8 @@ export const trainingPathChangeSchema = z.object({
    * Member Ids
    */
   member_ids: z.array(z.uuid()).max(500),
+  /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
 });

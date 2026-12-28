@@ -13,7 +13,7 @@ import { checkResultSchema } from "./checkResultSchema.js";
 export const checkedAnswersSchema = z.object({
   /**
    * CheckResult
-   * The newest time somebody answered the questions of a lesson.
+   * One marked attempt and the number of tries so far.
    */
   result: checkResultSchema,
   /**

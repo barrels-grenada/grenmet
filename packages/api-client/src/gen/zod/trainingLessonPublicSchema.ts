@@ -44,6 +44,10 @@ export const trainingLessonPublicSchema = z.object({
     ])
     .optional(),
   /**
+   * Updated At
+   */
+  updated_at: z.iso.datetime(),
+  /**
    * Id
    */
   id: z.uuid(),

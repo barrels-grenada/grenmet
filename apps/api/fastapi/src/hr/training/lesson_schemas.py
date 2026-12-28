@@ -1,9 +1,9 @@
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from enum import Enum
 from typing import Annotated, Self
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, PlainSerializer, StringConstraints, model_validator
 
 from src.models import BaseModel, TextInput, UtcDateTime
 
@@ -54,9 +54,19 @@ class CheckQuestion(TextInput):
     why: Sentence = Field(description="Shown with the answer.")
 
 
-class TrainingLessonChange(TextInput):
-    """Without the number: a course file finds a lesson by it, so it never changes."""
+def _version_string(value: datetime) -> str:
+    utc = value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
+    return utc.isoformat(timespec="microseconds").replace("+00:00", "Z")
 
+
+# A form returns this string as it was rendered, including all six fractional digits.
+EditTimestamp = Annotated[
+    UtcDateTime,
+    PlainSerializer(_version_string, return_type=str, when_used="json"),
+]
+
+
+class TrainingLessonFields(TextInput):
     title: Title
     minutes: int | None = Field(default=None, ge=1, le=480)
     link_url: HttpsLink | None = Field(
@@ -67,7 +77,11 @@ class TrainingLessonChange(TextInput):
     )
 
 
-class TrainingLessonInput(TrainingLessonChange):
+class TrainingLessonChange(TrainingLessonFields):
+    updated_at: EditTimestamp
+
+
+class TrainingLessonInput(TrainingLessonFields):
     organisation_id: str = Field(min_length=1, max_length=100)
     department_id: str = Field(min_length=1, max_length=100)
     number: int = Field(
@@ -75,7 +89,8 @@ class TrainingLessonInput(TrainingLessonChange):
     )
 
 
-class TrainingLessonPublic(TrainingLessonChange):
+class TrainingLessonPublic(TrainingLessonFields):
+    updated_at: EditTimestamp
     id: uuid.UUID
     number: int
     has_text: bool = Field(description="Whether the lesson can be read in the app.")
@@ -83,6 +98,7 @@ class TrainingLessonPublic(TrainingLessonChange):
 
 
 class TrainingLessonTextInput(TextInput):
+    updated_at: EditTimestamp
     body: LessonText | None = Field(
         description="Plain text with simple marks for headings, lists, bold and italics; never HTML. Empty takes the text away."
     )
@@ -97,7 +113,7 @@ class CheckQuestionPublic(BaseModel):
 
 
 class CheckResult(BaseModel):
-    """The newest time somebody answered the questions of a lesson."""
+    """One marked attempt and the number of tries so far."""
 
     correct: int
     total: int
@@ -120,7 +136,7 @@ class TrainingLessonDetail(TrainingLessonPublic):
     can_set: bool
 
 
-class TrainingPathChange(TextInput):
+class TrainingPathFields(TextInput):
     """The whole path: what is left out is taken off it."""
 
     name: PathName
@@ -142,12 +158,17 @@ class TrainingPathChange(TextInput):
         return self
 
 
-class TrainingPathInput(TrainingPathChange):
+class TrainingPathChange(TrainingPathFields):
+    updated_at: EditTimestamp
+
+
+class TrainingPathInput(TrainingPathFields):
     organisation_id: str = Field(min_length=1, max_length=100)
     department_id: str = Field(min_length=1, max_length=100)
 
 
 class TrainingPathPublic(BaseModel):
+    updated_at: EditTimestamp
     id: uuid.UUID
     name: str
     everyone: bool
@@ -185,6 +206,7 @@ class TrainingCoursePublic(BaseModel):
 
 
 class TrainingLevelInput(BaseModel):
+    submission_id: uuid.UUID
     organisation_id: str = Field(min_length=1, max_length=100)
     lesson_id: uuid.UUID
     user_id: uuid.UUID
@@ -275,6 +297,9 @@ class CourseFileInput(BaseModel):
     save: bool = Field(
         default=False, description="False only reports what would change."
     )
+    checked: str | None = Field(
+        default=None, description="From a successful check, required to save."
+    )
     new_titles: bool = Field(
         default=False,
         description="Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.",
@@ -282,6 +307,7 @@ class CourseFileInput(BaseModel):
 
 
 class CourseFileReport(BaseModel):
+    checked: str | None = Field(description="Send it back to save this checked file.")
     saved: bool
     problems: list[str] = Field(description="Nothing is saved while there is one.")
     added: list[str] = Field(description="Lessons as '3. Title'.")

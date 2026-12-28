@@ -24,6 +24,7 @@ from src.auth.models import User
 from src.exceptions import AppException, NotFoundError
 from src.hr.models import EmploymentRecord
 from src.hr.organisations import permitted_departments
+from src.hr.read_sign.audience import works_here_now
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
@@ -78,7 +79,7 @@ async def current_levels(
     if hold:
         query = query.with_for_update(read=True)
     found: Levels = defaultdict(dict)
-    for entry in await session.scalars(query):
+    for entry in await session.scalars(query.execution_options(populate_existing=True)):
         found[entry.user_id][entry.lesson_id] = entry
     return found
 
@@ -106,63 +107,127 @@ async def record_level(
     *, session: AsyncSession, actor: User, payload: TrainingLevelInput
 ) -> TrainingLevelPublic:
     refused = AppException("You cannot record this level for this person", 403)
-    lesson = await session.scalar(
-        select(TrainingLesson).where(
-            TrainingLesson.id == payload.lesson_id,
-            TrainingLesson.organisation_id == payload.organisation_id,
-            TrainingLesson.ended_at.is_(None),
-        )
+    query = select(TrainingLesson).where(
+        TrainingLesson.id == payload.lesson_id,
+        TrainingLesson.organisation_id == payload.organisation_id,
+        TrainingLesson.ended_at.is_(None),
     )
-    # One answer for a lesson, a person and a right that are not there.
-    if lesson is None:
+    department = await session.scalar(
+        query.with_only_columns(TrainingLesson.department_id)
+    )
+    if department is None or payload.user_id == actor.id:
         raise refused
-    department = lesson.department_id
-    learner_department = await lessons.own_department(
-        session, payload.user_id, lesson.organisation_id
+    by_key_before_wait = department in await permitted_departments(
+        session, actor, payload.organisation_id, LEVEL_RECORD_KEY
     )
-    if learner_department != department:
-        raise refused
-    by_key = department in await permitted_departments(
-        session, actor, lesson.organisation_id, LEVEL_RECORD_KEY
-    )
-    # One entry at a time for this person and lesson: a level that somebody else is
-    # recording now is read below, not overtaken.
+
+    # A submission can be retried with different content, even for a different learner
+    # or lesson. Use the separate two-key lock space to serialize it first.
     await session.execute(
         select(
             func.pg_advisory_xact_lock(
-                func.hashtext(f"training-level:{lesson.id}:{payload.user_id}")
+                func.hashtext(f"training-submission:{actor.id}"),
+                func.hashtext(str(payload.submission_id)),
             )
         )
     )
-    held = await current_levels(
-        session,
-        user_ids={actor.id, payload.user_id},
-        lesson_ids={lesson.id},
-        hold=not by_key,
+    people_to_lock = {payload.user_id}
+    if not by_key_before_wait:
+        people_to_lock.add(actor.id)
+    for person_id in sorted(people_to_lock):
+        await session.execute(
+            select(
+                func.pg_advisory_xact_lock(
+                    func.hashtext(f"training-level:{payload.lesson_id}:{person_id}")
+                )
+            )
+        )
+
+    # Read the facts again after waiting. Keep them stable until the route commits.
+    lesson = await session.scalar(
+        query.with_for_update(read=True).execution_options(populate_existing=True)
     )
-    teaches = (
-        _level(held[actor.id].get(lesson.id)) is TrainingLevel.CAN_TEACH
-        and await lessons.own_department(session, actor.id, lesson.organisation_id)
-        == department
+    if lesson is None:
+        raise refused
+    department = lesson.department_id
+    rows = await session.execute(
+        select(
+            EmploymentRecord.user_id,
+            EmploymentRecord.department_id,
+            works_here_now(local_today()),
+        )
+        .where(
+            EmploymentRecord.user_id.in_({actor.id, payload.user_id}),
+            EmploymentRecord.organisation_id == lesson.organisation_id,
+        )
+        .order_by(EmploymentRecord.user_id)
+        .with_for_update(read=True)
+    )
+    employment = {
+        user_id: department_id
+        for user_id, department_id, working in rows.tuples()
+        if working
+    }
+    if employment.get(payload.user_id) != department:
+        raise refused
+    recorder = await session.get(User, actor.id, populate_existing=True)
+    if recorder is None or not recorder.is_active:
+        raise refused
+    by_key = department in await permitted_departments(
+        session, recorder, lesson.organisation_id, LEVEL_RECORD_KEY
+    )
+    # If a key was lost while waiting, this request has no lock on the trainer's level.
+    if not by_key and (by_key_before_wait or employment.get(actor.id) != department):
+        raise refused
+    if not by_key:
+        trainer_levels = await current_levels(
+            session, user_ids={actor.id}, lesson_ids={lesson.id}, hold=True
+        )
+        if (
+            _level(trainer_levels[actor.id].get(lesson.id))
+            is not TrainingLevel.CAN_TEACH
+        ):
+            raise refused
+
+    trained_by = payload.trained_by or actor.id
+    first = await session.scalar(
+        select(TrainingLevelEntry).where(
+            TrainingLevelEntry.recorded_by == actor.id,
+            TrainingLevelEntry.submission_id == payload.submission_id,
+        )
+    )
+    if first is not None:
+        if (
+            first.lesson_id != lesson.id
+            or first.user_id != payload.user_id
+            or first.level != payload.level.value
+            or first.taught_on != payload.taught_on
+            or first.trained_by != trained_by
+        ):
+            raise AppException(
+                "This submission was already used for another recording.", 409
+            )
+        return TrainingLevelPublic.model_validate(first, from_attributes=True)
+
+    held = await current_levels(
+        session, user_ids={payload.user_id}, lesson_ids={lesson.id}, hold=True
     )
     newest = held[payload.user_id].get(lesson.id)
     if payload.level not in may_give(
-        own=payload.user_id == actor.id,
-        by_key=by_key,
-        teaches=teaches,
-        learner_level=_level(newest),
+        own=False, by_key=by_key, teaches=not by_key, learner_level=_level(newest)
     ):
         raise refused
-    trained_by = payload.trained_by or actor.id
     if trained_by != actor.id:
         if not by_key:
             raise refused
         # A former colleague may have taught it, so any employment here will do.
         known = await session.scalar(
-            select(EmploymentRecord.id).where(
+            select(EmploymentRecord.id)
+            .where(
                 EmploymentRecord.user_id == trained_by,
                 EmploymentRecord.organisation_id == lesson.organisation_id,
             )
+            .with_for_update(read=True)
         )
         if known is None or trained_by == payload.user_id:
             raise AppException("Choose a colleague who taught the lesson", 400)
@@ -183,6 +248,7 @@ async def record_level(
         taught_on=payload.taught_on,
         trained_by=trained_by,
         recorded_by=actor.id,
+        submission_id=payload.submission_id,
     )
     session.add(entry)
     await session.flush()
@@ -211,8 +277,7 @@ async def withdraw_level(
             .with_for_update(of=TrainingLevelEntry)
         )
     ).one_or_none()
-    # Nobody withdraws an entry about themselves: the level before it would count again,
-    # and that could be "can teach".
+    # Nobody withdraws an entry about themselves: an earlier "can teach" could count again.
     if (
         row is None
         or row[0].user_id == actor.id
@@ -274,7 +339,9 @@ async def read_progress(
 
     course = await lessons.load_course(session, department.id)
     result.lessons = [lessons.lesson_public(lesson) for lesson in course.lessons]
-    people = await lessons.people_of(session, department.id)
+    if own_only and own != department.id:
+        return result
+    people = [actor] if own_only else await lessons.people_of(session, department.id)
     levels = await current_levels(
         session,
         user_ids={person.id for person in people} | {actor.id},
@@ -302,8 +369,6 @@ async def read_progress(
     rows: list[TrainingProgressPerson] = []
     for person in people:
         is_own = person.id == actor.id
-        if own_only and not is_own:
-            continue
         paths, needed = lessons.lessons_needed(course, person.id)
         if not (is_own or sees_all):
             needed = [lesson_id for lesson_id in needed if lesson_id in teaches]

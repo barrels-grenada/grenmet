@@ -5,6 +5,10 @@
 
 export type TrainingLessonTextInput = {
   /**
+   * Format: `date-time`
+   */
+  updated_at: string;
+  /**
    * @description Plain text with simple marks for headings, lists, bold and italics; never HTML. Empty takes the text away.
    */
   body: string | null;

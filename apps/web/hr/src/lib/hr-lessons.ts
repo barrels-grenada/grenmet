@@ -167,9 +167,13 @@ export async function saveLesson(
 export async function writeLessonText(
   accessToken: string,
   lessonId: string,
-  body: string
+  body: string,
+  updatedAt: string
 ): Promise<WriteOutcome<unknown>> {
-  const parsed = hrWriteTrainingLessonTextBodySchema.safeParse({ body });
+  const parsed = hrWriteTrainingLessonTextBodySchema.safeParse({
+    body,
+    updated_at: updatedAt,
+  });
   if (!parsed.success) {
     return INVALID;
   }

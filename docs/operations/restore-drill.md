@@ -330,7 +330,7 @@ A drill that you started by hand and that was killed outright (`kill -9`) cannot
 - The database container ends and removes itself after 35 minutes, and the restored data
   goes with it.
 - The decrypted dumps stay in a `restore-drill-*` folder in the temporary directory. Delete it.
-- With the API check, its container and network stay. Find them with
+- With the API check or a rehearsal, its container and network stay. Find them with
   `docker ps --all --filter label=gd.barrels.restore-drill=local` and
   `docker network ls --filter label=gd.barrels.restore-drill=local`, and remove them soon: the
   API's log can quote restored data.
@@ -412,6 +412,8 @@ The API container has limits of its own, on top of the [database's](#database-li
 database does. Measured on 22 December 2026 with a development image and empty databases, on a
 laptop, with the token and the reads: a peak of 650 MiB, 21 processes, and up to 66 seconds
 until healthy (the limit is 5 minutes). Not measured: the production image, and restored data.
+A [rehearsal's](#rehearse-the-next-releases-migrations) container has the same limits, but 768 MB, as
+the deploy gives `prestart.sh`, and one CPU.
 
 What it needs: the production API image for the release must exist in GHCR (the job gets
 `packages: read` for the pull), the machine needs Docker and about 1 GB of extra disk
@@ -421,6 +423,80 @@ as the throwaway `postgres` user, so the production runtime role and its grants 
 exercised.
 
 A failed scheduled run opens or updates an issue (see "Schedule" below).
+
+## Rehearse the next release's migrations
+
+Answers one question before a release: do its migrations finish on last night's data, and how
+long does each one take? The test suite migrates an empty database, so it cannot find a row that
+breaks a new constraint, or a step that is slow on real tables
+([#1147](https://github.com/barrels-grenada/grenmet/issues/1147)).
+
+**When:** before a release whose migrations do more than add empty tables and columns: a
+`CONTRACT` marker, a change to existing rows, or a new constraint or index on a table with rows.
+
+**Where:** only on the machine that may hold the key and the data, like the full drill
+([Encrypted backups](#encrypted-backups)). Never in GitHub Actions or on the production host.
+
+```bash
+python3 scripts/production/restore-drill.py production --heads heads.json \
+  --age-identity /path/on/the/medium/age-key.txt --rehearse-image <image by digest>
+```
+
+`heads.json` is of the release that runs in production now, as for every drill. The image is the
+one that staging runs, `ghcr.io/barrels-grenada/grenmet:staging-sha-<commit of the staging branch>`.
+Check it and take its digest as under [Optional API check](#optional-api-check), with that commit
+in place of the release. The script refuses a tag.
+
+The copy is restored into the PostgreSQL version that production runs, the reviewed 17 image
+of `restore-live-rehearsal.sh`, whatever `CORE_POSTGRES_IMAGE` says: a migration that needs 18
+must fail here first. Production's [upgrade to 18](postgres-18-upgrade.md) changes
+`REHEARSAL_POSTGRES_IMAGE` in the script. Until that is done the rehearsal stops, because 17
+cannot read a dump of 18.
+
+What is checked is who owns the objects. Each of the five domain databases gets an ordinary owner of
+its own, restores with it and is migrated with it, as `infra/postgres/init-databases.sh` sets them
+up: a migration that needs more than an owner may do fails here first. Production's privileges
+(`GRANT` and `REVOKE`) are not restored, so a migration that fails on live because a privilege is
+missing can pass here. The main database is restored and migrated as the
+server's administrator, because the `prestart` service of a deploy does that too (`POSTGRES_USER`).
+The image gets the settings of `prestart` and no others, with throwaway secrets.
+
+Before anything is restored, the drill reads from each domain dump who owns what. A schema, table,
+sequence, view, type, function or any other object that does not belong to the owner of its database
+stops the drill and is named: the restore would give it to the right login, and then hide that the
+deploy fails on it. The schema `public` may belong to `pg_database_owner`, PostgreSQL's own role for
+whoever owns the database.
+
+After the restore and its checks pass, the drill:
+
+1. Starts the image on the closed network that the API check uses, and asks it which migrations are
+   new for each of the six histories. If the image does not know the copy's revision, nothing runs.
+2. Runs them, one history after the other, and takes the time of each revision.
+3. Runs `scripts/prestart.sh`, the step that a deploy runs before the API starts.
+4. Counts the rows of every table and compares them with the copy as it was restored.
+
+It fails when a migration or `prestart.sh` fails, when a database does not end at the image's
+newest revision, or when one revision takes more than 30 seconds (`--max-revision-seconds`). A
+failure names the revision and the kind of error, never its text, because a database error can
+quote data. It also gives the times of the revisions before it, which were only attempted: the
+failure may have rolled them back. The report also lists each table that is gone or has fewer rows, with both counts. That
+is no failure: read the list, and compare it with what the release is meant to remove.
+
+**What it does not show:**
+
+- Waiting for a lock behind live traffic, because the copy has none
+  ([Migration lock timeouts](release-runbook.md#migration-lock-timeouts)).
+- The CMS database, which has migrations of its own.
+- Production's speed: the times are those of the machine it runs on.
+- A history that `prestart.sh` leaves out, because the drill has run every history before it
+  (`apps/api/fastapi/tests/operations/test_schema_release.py` fails on that before a release).
+- The checks of `prestart.sh` on the old schema, such as its rollback preflight, and what it records
+  after each history before the next one starts: the drill runs the migrations first, so
+  `prestart.sh` only meets the finished schema.
+- A missing privilege, as said above.
+- Who owns an extension: the list of a dump does not say it, so the drill cannot check it.
+
+Keep only the date and PASSED in the repository or the release notes. Row counts stay private.
 
 ## One-time setup
 

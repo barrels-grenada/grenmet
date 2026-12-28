@@ -23,13 +23,20 @@ async function readSession() {
   return browserSessionSchema.parse(await response.json());
 }
 
-/** `write` makes it a POST in the name of `user`, the account of the page. */
+/**
+ * A `payload` makes it a POST in the name of `user`, the account of the page. A read
+ * that the clock makes, and not the person, passes BACKGROUND_READ as `headers`.
+ */
 export async function nhcRequest<T>(
   path: string,
   schema: z.ZodType<T>,
-  write?: { payload: unknown; user: SessionUserPublic }
+  options?:
+    | { payload: unknown; user: SessionUserPublic }
+    | { headers: Record<string, string> }
 ): Promise<T> {
   let headers: Record<string, string> = {};
+  const write = options && "payload" in options ? options : undefined;
+  if (options && "headers" in options) headers = options.headers;
   if (write) {
     headers = await namedWriteHeaders(write.user, readSession);
   }

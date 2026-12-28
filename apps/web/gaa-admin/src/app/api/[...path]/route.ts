@@ -1,3 +1,4 @@
+import { isLockedAnswer, isSessionLocked } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
@@ -215,10 +216,11 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
       const response = NextResponse.json(
-        { detail: error.detail },
+        { code: error.code, detail: error.detail },
         { status: 401 }
       );
-      clearSessionCookieOnResponse(response);
+      // A locked session is not over: its person unlocks it on the page.
+      if (!isSessionLocked(error)) clearSessionCookieOnResponse(response);
       return response;
     }
     reportError(error, "api-proxy");
@@ -269,9 +271,10 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
     redirect: "manual",
   });
 
+  const locked = await isLockedAnswer(upstreamResponse);
   const response = buildProxyResponse(upstreamResponse);
 
-  if (upstreamResponse.status === 401) {
+  if (upstreamResponse.status === 401 && !locked) {
     clearSessionCookieOnResponse(response);
   }
 

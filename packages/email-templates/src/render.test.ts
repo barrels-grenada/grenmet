@@ -3,7 +3,8 @@ import { renderTemplate } from "./render";
 
 const MSO_PADDING = /mso-padding-alt:\s*12px 24px/u;
 const INVITATION_EXPIRY = /expires in (<!-- -->)?24(<!-- -->)? hours/u;
-const RESET_EXPIRY = /expires in (<!-- -->)?48(<!-- -->)? hours/u;
+const RESET_EXPIRY =
+  /works once and expires in (<!-- -->)?1 hour(<!-- -->)?\./u;
 const WELCOME_BUTTON = /href="https:\/\/auth\.example\.test"/u;
 const ROLE_ROW = /Your role[\s\S]*?member/u;
 const INVITED_BY_ROW = /Invited by[\s\S]*?Alex Example/u;
@@ -147,7 +148,7 @@ describe("account and invitation templates on the shared layout", () => {
       projectName: "Barrels Grenada",
       resetLink: "https://auth.example.test/reset-password?token=t&x=1",
       username: "jane@example.test",
-      validHours: 48,
+      validHours: 1,
     };
     const { html, subject, text } = await renderTemplate(
       "reset-password",
@@ -167,7 +168,7 @@ describe("account and invitation templates on the shared layout", () => {
         projectName: "Barrels Grenada",
         resetLink: "",
         username: "jane@example.test",
-        validHours: 48,
+        validHours: 1,
       })
     ).rejects.toThrow("reset-password requires");
   });
@@ -225,7 +226,7 @@ describe("account and invitation templates on the shared layout", () => {
       projectName: "Barrels Grenada",
       resetLink: "javascript:alert(1)",
       username: "jane@example.test",
-      validHours: 48,
+      validHours: 1,
     });
     expect(html).not.toContain("javascript:");
   });

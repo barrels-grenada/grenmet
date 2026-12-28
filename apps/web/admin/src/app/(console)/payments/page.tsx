@@ -36,7 +36,8 @@ export default async function PaymentsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/payments");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const params = await searchParams;
   const ledgerOrganisation = parseOrganisationFilter(

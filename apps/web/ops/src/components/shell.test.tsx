@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -70,7 +70,13 @@ describe("ops shell", () => {
 
   it("draws the admin shell with its main, user and sign-out", () => {
     render(
-      <Shell email="a@b.test" name="Ada" org="gaa" title="GAA, incidents">
+      <Shell
+        account="a1"
+        email="a@b.test"
+        name="Ada"
+        org="gaa"
+        title="GAA, incidents"
+      >
         <p>Page</p>
       </Shell>
     );
@@ -85,12 +91,34 @@ describe("ops shell", () => {
 
   it("keeps the wall screen free of chrome", () => {
     render(
-      <Shell email="a@b.test" org="gaa" title="GAA, now" wall>
+      <Shell account="a1" email="a@b.test" org="gaa" title="GAA, now" wall>
         <p>Picture</p>
       </Shell>
     );
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByText("a@b.test")).toBeNull();
     expect(within(screen.getByRole("main")).getByText("Picture")).toBeVisible();
+  });
+
+  it("covers the wall screen after an hour, also without a connection", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("no connection"))
+    );
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    render(
+      <Shell account="a1" email="a@b.test" org="gaa" title="GAA, now" wall>
+        <p>Picture</p>
+      </Shell>
+    );
+    await act(() => vi.advanceTimersByTimeAsync(59 * 60_000));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 });

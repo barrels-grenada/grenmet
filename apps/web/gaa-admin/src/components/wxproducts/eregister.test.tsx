@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   email: vi.fn(),
   publish: vi.fn(),
+  reject: vi.fn(),
   sends: vi.fn(),
   list: vi.fn(),
   settings: vi.fn(),
@@ -48,7 +49,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   eregisterPublishRegisterObservation: mocks.publish,
   eregisterListObservationSends: mocks.sends,
   eregisterAcceptRegisterObservation: mocks.accept,
-  eregisterRejectRegisterObservation: vi.fn(),
+  eregisterRejectRegisterObservation: mocks.reject,
   eregisterReopenRegisterObservation: vi.fn(),
   eregisterReviewRegisterObservation: vi.fn(),
   eregisterCorrectRegisterObservation: mocks.correct,
@@ -62,6 +63,7 @@ vi.mock("@barrelsgd/auth", () => ({
 }));
 
 import { OLD_REGISTER_PAGE } from "@/lib/page-account";
+import { codedReport } from "@/test/coded-report";
 import { ERegister } from "./eregister";
 
 const UNAVAILABLE_NOTE = /The eRegister service is unavailable/u;
@@ -99,6 +101,7 @@ beforeEach(() => {
   mocks.validate.mockReset();
   mocks.create.mockReset();
   mocks.accept.mockReset();
+  mocks.reject.mockReset();
   mocks.correct.mockReset();
   mocks.email.mockReset();
   mocks.publish.mockReset();
@@ -112,9 +115,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   // Whatever a test did: no write may go out without the account of the page.
-  const { accept, correct, create, email, publish } = mocks;
+  const { accept, correct, create, email, publish, reject } = mocks;
   const { putSending, putSettings, validate } = mocks;
-  const writes = [accept, correct, create, email, publish, validate];
+  const writes = [accept, correct, create, email, publish, reject, validate];
   for (const write of [...writes, putSending, putSettings]) {
     for (const [options] of write.mock.calls) {
       expect(options.client).toBe("page-client");
@@ -169,7 +172,7 @@ it("keeps the register and aviation reports gated when the SYNOP read is refused
   expect(
     screen.getByText("METAR reports are shown to register staff only.")
   ).toBeTruthy();
-  expect(screen.queryByText(metar.raw_tac)).toBeNull();
+  expect(screen.queryByText(codedReport(metar.raw_tac))).toBeNull();
 });
 
 it("says no observations are saved when the live read is empty", async () => {
@@ -228,7 +231,9 @@ it.each([
     render(<ERegister keepsTyped />);
 
     const synopPanel = screen.getByRole("tabpanel", { name: "SYNOP" });
-    expect(await within(synopPanel).findByText(synop.raw_tac)).toBeTruthy();
+    expect(
+      await within(synopPanel).findByText(codedReport(synop.raw_tac))
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "METAR" }));
     expect(await screen.findByText(message)).toBeTruthy();
     expect(screen.queryByText("No METAR reports recorded.")).toBeNull();
@@ -605,6 +610,7 @@ it("sends the observation time with the check and drops the checked METAR when a
 // Save and approve on the entry screen.
 const SAVED = {
   body: {},
+  created_at: "2026-11-08T12:01:00Z",
   id: "obs-1",
   kind: "SYNOP",
   observed_at: "2026-11-08T12:00:00Z",
@@ -612,6 +618,90 @@ const SAVED = {
   updated_at: "2026-11-08T12:01:00Z",
 };
 const ACCEPTED = { ...SAVED, state: "accepted" };
+
+it("shows the restored observation and its own readings in the archive", async () => {
+  const restored = { ...ACCEPTED, body: { time_mark_anemograph: "1215" } };
+  const rejected = {
+    ...SAVED,
+    id: "rejected-correction",
+    created_at: "2026-11-08T12:09:00Z",
+    state: "rejected",
+    body: { time_mark_anemograph: "1225" },
+  };
+  const superseded = {
+    ...SAVED,
+    id: "superseded-hour",
+    observed_at: "2026-11-08T13:00:00Z",
+    body: { time_mark_anemograph: "1335" },
+    state: "superseded",
+  };
+  registerHolds(superseded, rejected, restored);
+  render(<ERegister keepsTyped />);
+
+  expect(await screen.findByText("1215")).toBeVisible();
+  expect(screen.getByText("Last observation").parentElement).toHaveTextContent(
+    "2026-11-08 12:00 UTC"
+  );
+  expect(screen.queryByText("1225")).toBeNull();
+  expect(screen.queryByText("1335")).toBeNull();
+});
+
+it("keeps the archive empty when no observation counts", async () => {
+  registerHolds({
+    ...SAVED,
+    state: "rejected",
+    body: { time_mark_anemograph: "1225" },
+  });
+  render(<ERegister keepsTyped />);
+
+  expect(await screen.findByText("No saved observations yet")).toBeVisible();
+  expect(screen.queryByText("1225")).toBeNull();
+});
+
+it("shows the restored entry after rejecting a correction from the archive", async () => {
+  const original = {
+    ...ACCEPTED,
+    body: { time_mark_anemograph: "1215" },
+    raw_tac: "AAXX restored",
+  };
+  const correction = {
+    ...SAVED,
+    id: "correction",
+    created_at: "2026-11-08T12:09:00Z",
+    supersedes_id: original.id,
+    body: { time_mark_anemograph: "1225" },
+  };
+  mocks.list.mockImplementation(({ query }) => {
+    let observations: object[] = [];
+    if (query.kind === "SYNOP") {
+      if (query.limit === 24) {
+        observations = [correction, { ...original, state: "superseded" }];
+      } else if (query.observed_at === correction.observed_at) {
+        observations = [original];
+      } else if (
+        query.state === "draft,qc_pending" &&
+        !mocks.reject.mock.calls.length
+      ) {
+        observations = [correction];
+      }
+    }
+    return Promise.resolve({ data: { observations } });
+  });
+  mocks.reject.mockResolvedValue({
+    data: { ...correction, state: "rejected" },
+  });
+  render(<ERegister keepsTyped />);
+
+  expect(await screen.findByText("1225")).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+  fireEvent.change(screen.getByLabelText("Reason (required)"), {
+    target: { value: "Wrong time mark" },
+  });
+  clickButton("Reject observation");
+  expect(await screen.findByText("1215")).toBeVisible();
+  expect(screen.getByText(codedReport(original.raw_tac))).toBeVisible();
+});
+
 const DRAFT_LABEL = "Draft · QC required";
 const APPROVED_LABEL = "Approved";
 const APPROVED_TEXT = /Approved\. Queued for WIS2/u;
@@ -2409,11 +2499,11 @@ describe("a new observation", () => {
 
     it("has COR when an approved hour is corrected, before and after the save", async () => {
       await keyOver(APPROVED);
-      expect(screen.getByText(SUGGESTED_METAR).textContent).toContain(
-        "METAR COR "
-      );
+      expect(
+        screen.getByText(codedReport(SUGGESTED_METAR)).textContent
+      ).toContain("METAR COR ");
       press("Validate observation");
-      await screen.findByText(MARKED);
+      await screen.findByText(codedReport(MARKED));
 
       press("Save draft");
       await screen.findByRole("alertdialog");
@@ -2423,25 +2513,25 @@ describe("a new observation", () => {
         target: { value: "286" },
       });
       press("Validate observation");
-      await screen.findByText(MARKED);
-      expect(screen.queryByText(PLAIN)).toBeNull();
+      await screen.findByText(codedReport(MARKED));
+      expect(screen.queryByText(codedReport(PLAIN))).toBeNull();
     });
 
     it("gets COR with the question when the form did not know of the approved hour", async () => {
       await keyOver();
       press("Validate observation");
-      await screen.findByText(PLAIN);
+      await screen.findByText(codedReport(PLAIN));
 
       registerHolds(APPROVED);
       press("Save draft");
       await screen.findByRole("alertdialog");
-      expect(screen.queryByText(PLAIN)).toBeNull();
-      expect(screen.getByText(SUGGESTED_METAR).textContent).toContain(
-        "METAR COR "
-      );
+      expect(screen.queryByText(codedReport(PLAIN))).toBeNull();
+      expect(
+        screen.getByText(codedReport(SUGGESTED_METAR)).textContent
+      ).toContain("METAR COR ");
       press(REPLACE);
       await screen.findByText(DRAFT_SAVED);
-      expect(screen.getByText(MARKED)).toBeTruthy();
+      expect(screen.getByText(codedReport(MARKED))).toBeTruthy();
     });
 
     it("gets COR when a colleague approves the entry in the moment of the correction", async () => {
@@ -2455,9 +2545,9 @@ describe("a new observation", () => {
       });
       press(REPLACE);
       await screen.findByText(THEIRS_APPROVED);
-      expect(screen.getByText(SUGGESTED_METAR).textContent).toContain(
-        "METAR COR "
-      );
+      expect(
+        screen.getByText(codedReport(SUGGESTED_METAR)).textContent
+      ).toContain("METAR COR ");
     });
 
     it("has COR for a draft that replaced an approved entry", async () => {
@@ -2465,9 +2555,9 @@ describe("a new observation", () => {
         { ...REPLACEMENT, body: DRAFT.body },
         { ...APPROVED, state: "superseded" }
       );
-      expect(screen.getByText(SUGGESTED_METAR).textContent).toContain(
-        "METAR COR "
-      );
+      expect(
+        screen.getByText(codedReport(SUGGESTED_METAR)).textContent
+      ).toContain("METAR COR ");
     });
 
     it.each([
@@ -2505,11 +2595,11 @@ describe("a new observation", () => {
       "has no COR for %s, and its date is checked in full",
       async (_, held) => {
         await keyOver(...held);
-        expect(screen.getByText(SUGGESTED_METAR).textContent).not.toContain(
-          "COR"
-        );
+        expect(
+          screen.getByText(codedReport(SUGGESTED_METAR)).textContent
+        ).not.toContain("COR");
         press("Validate observation");
-        await screen.findByText(PLAIN);
+        await screen.findByText(codedReport(PLAIN));
         const [call] = mocks.validate.mock.calls.at(-1) ?? [];
         expect(call.body.is_correction).toBe(false);
         expect(screen.queryByText(ADD_BY_HAND)).toBeNull();
@@ -2527,11 +2617,11 @@ describe("a new observation", () => {
       async (_, replaced) => {
         await keyOver({ ...REPLACEMENT, body: DRAFT.body }, ...replaced);
         expect(screen.getByText(ADD_BY_HAND)).toBeTruthy();
-        expect(screen.getByText(SUGGESTED_METAR).textContent).not.toContain(
-          "COR"
-        );
+        expect(
+          screen.getByText(codedReport(SUGGESTED_METAR)).textContent
+        ).not.toContain("COR");
         press("Validate observation");
-        await screen.findByText(PLAIN);
+        await screen.findByText(codedReport(PLAIN));
         const [call] = mocks.validate.mock.calls.at(-1) ?? [];
         expect(call.body.is_correction).toBe(false);
       }
@@ -2557,7 +2647,7 @@ describe("a new observation", () => {
       );
       await keyOver();
       press("Validate observation");
-      await screen.findByText(PLAIN);
+      await screen.findByText(codedReport(PLAIN));
       const keyed = checkedValues();
       cleanup();
 
@@ -2570,8 +2660,8 @@ describe("a new observation", () => {
       await keyOver({ ...APPROVED, body });
       press("Validate observation");
 
-      expect(await screen.findByText(PLAIN)).toBeTruthy();
-      expect(screen.queryByText(MARKED)).toBeNull();
+      expect(await screen.findByText(codedReport(PLAIN))).toBeTruthy();
+      expect(screen.queryByText(codedReport(MARKED))).toBeNull();
     });
 
     it("has no COR when the values just approved are checked once more", async () => {
@@ -2583,8 +2673,8 @@ describe("a new observation", () => {
       // The approval checks before its question and before the save.
       await waitFor(() => expect(mocks.validate).toHaveBeenCalledTimes(3));
       expect(mocks.validate.mock.calls[2]?.[0].body.is_correction).toBe(false);
-      expect(await screen.findByText(PLAIN)).toBeTruthy();
-      expect(screen.queryByText(MARKED)).toBeNull();
+      expect(await screen.findByText(codedReport(PLAIN))).toBeTruthy();
+      expect(screen.queryByText(codedReport(MARKED))).toBeNull();
     });
   });
 

@@ -12,6 +12,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import type { CSSProperties, ReactNode } from "react";
 import type { AdminNavGroup } from "../lib/navigation";
 import { getTabItems } from "../lib/navigation";
+import { signOutOf, toList } from "../lib/sign-out";
 import type { AdminSearchProps } from "./admin-search";
 import { AdminSearch } from "./admin-search";
 import type { AdminBrand, AdminUserSlot } from "./admin-sidebar";
@@ -19,7 +20,10 @@ import { AdminSidebar } from "./admin-sidebar";
 import { AdminTabBar } from "./admin-tab-bar";
 import type { LayoutControlsProps } from "./layout-controls";
 import { LayoutControls } from "./layout-controls";
+import type { NavUserSignOut } from "./nav-user";
+import { SignInWatch } from "./sign-in-watch";
 import { ThemeSwitcher } from "./theme-switcher";
+import { WhoIsSignedIn } from "./who-is-signed-in";
 
 // Keep this string in the server frame. An import from the client tab bar
 // would give cn() a client reference instead of a CSS class.
@@ -40,6 +44,17 @@ export interface AdminShellSlots {
   readonly search?:
     | Pick<AdminSearchProps, "extraEntries" | "fallbackGroup" | "placeholder">
     | boolean;
+  /**
+   * Staff apps: show the person's name with "Not you?" in the top bar, and lock the
+   * page when nothing is done for a while (`SignInWatch`). `account` is whom the page
+   * is for, `signOut` ends the sign-in on this computer. Default: neither.
+   */
+  readonly staffSignIn?: {
+    readonly account: string;
+    /** For an app without `PerAccount`: cover the page of another account. */
+    readonly coverOthers?: boolean;
+    readonly signOut: NavUserSignOut;
+  };
   /** Phone bottom tab bar: shown (default) when any item is flagged `tab`. */
   readonly tabBar?: boolean;
   /** Light/dark/system button on (default) or off. */
@@ -84,11 +99,22 @@ export function AdminShellFrame({
   search,
   tabBar = true,
   themeSwitcher = true,
+  staffSignIn,
   user,
   variant,
 }: AdminShellFrameProps) {
   const searchProps = searchOptions(search);
   const controlProps = controlOptions(layoutControls);
+  const signOut =
+    staffSignIn && signOutOf(staffSignIn.account, staffSignIn.signOut);
+  const sidebarUser = staffSignIn
+    ? {
+        ...user,
+        signOut: toList(user.signOut).map((option) =>
+          signOutOf(staffSignIn.account, option)
+        ),
+      }
+    : user;
   const hasTabBar = tabBar && getTabItems(navigation).length > 0;
 
   return (
@@ -106,7 +132,7 @@ export function AdminShellFrame({
           brand={brand}
           collapsible={collapsible}
           navigation={navigation}
-          user={user}
+          user={sidebarUser}
           variant={variant}
         />
         <SidebarInset
@@ -144,12 +170,31 @@ export function AdminShellFrame({
                 ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {staffSignIn && signOut ? (
+                  <div className="max-sm:hidden">
+                    <WhoIsSignedIn name={user.user.name} signOut={signOut} />
+                  </div>
+                ) : null}
                 {notifications}
                 {controlProps ? <LayoutControls {...controlProps} /> : null}
                 {themeSwitcher ? <ThemeSwitcher /> : null}
               </div>
             </div>
           </header>
+          {staffSignIn && signOut ? (
+            // On a phone the bar has no room for a name: it gets its own line.
+            <div className="flex justify-end border-b px-2 sm:hidden">
+              <WhoIsSignedIn name={user.user.name} signOut={signOut} />
+            </div>
+          ) : null}
+          {staffSignIn && signOut ? (
+            <SignInWatch
+              account={staffSignIn.account}
+              coverOthers={staffSignIn.coverOthers}
+              name={user.user.name}
+              signOut={signOut}
+            />
+          ) : null}
           <div
             className={cn(
               "min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 outline-none has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0",

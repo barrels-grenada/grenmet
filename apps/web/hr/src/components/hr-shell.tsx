@@ -7,7 +7,7 @@ export interface HrShellProps {
   /** The organisation's name; the product name stands in when it is unknown. */
   organisationName: string;
   orgSlug: string;
-  user: { email: string; name: string };
+  user: { email: string; id: string; name: string };
 }
 
 /** The Barrels HR mark: a navy "H", the same for every organisation. */
@@ -46,8 +46,16 @@ export function HrShell({
       }}
       layoutControls={false}
       navigation={navigation}
+      staffSignIn={{
+        account: user.id,
+        coverOthers: true,
+        signOut: { action: "/auth/logout" },
+      }}
       themeSwitcher={false}
-      user={{ user, signOut: { action: "/auth/logout" } }}
+      user={{
+        user: { email: user.email, name: user.name },
+        signOut: { action: "/auth/logout" },
+      }}
     >
       {children}
     </AdminShell>

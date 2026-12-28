@@ -1,0 +1,28 @@
+---
+title: A lock that keeps your work
+summary: Version 1.32.0 locks the staff apps after an hour without use and opens them again with the password or a passkey, with what was typed still on the page. Long METARs can be read whole on a phone.
+date: 2026-12-28
+release: 1.32.0
+apps: [gms, api]
+highlights:
+  - "Staff apps lock after an hour and keep what was typed."
+  - "Long METARs wrap between groups on a phone."
+  - "A password reset link works for one hour."
+---
+
+<New>
+<Entry app="gms">Locked the staff apps after an hour without activity, with a quick unlock that keeps what was typed. #5109</Entry>
+<Entry app="gms">Warned five minutes before the lock, and counted typing as activity. #5109</Entry>
+</New>
+
+<Improved>
+<Entry app="gms">Wrapped long METARs between groups on a phone, and showed when a table goes on sideways. #5125</Entry>
+<Entry app="api">Shortened a password reset link to one hour, followed by the normal sign-in. #5109</Entry>
+<Entry app="api">Let the restore drill try the next release's database updates on a restored backup. #5095</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="gms">Showed gusts with a variable wind in the report preview. #5151</Entry>
+<Entry app="gms">Left rejected and replaced entries out of the last observation. #5151</Entry>
+<Entry>Moved the human check below the Yes and No buttons. #5146</Entry>
+</Fixed>

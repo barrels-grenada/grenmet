@@ -27,8 +27,7 @@ export const keyChangeSchema = z.strictObject({
    */
   vehicle_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   /**
-   * KeySeen
    * What the page showed of the fields you change. 409 when one of them changed since.
    */
-  seen: keySeenSchema,
+  seen: z.union([keySeenSchema, z.null().nullable()]).optional(),
 });

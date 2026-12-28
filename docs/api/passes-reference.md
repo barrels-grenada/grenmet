@@ -45,8 +45,8 @@ can use `GET /levels`, `GET /conditions` and `GET /me` (`levels.read`, or `appli
 The initial level codes are `restricted` (whole restricted area),
 `ramp-terminal` (ramp and terminal), `ramp-operator` (vehicle operator on
 the ramp), `terminal` (terminal building) and `landside`. PUT a code, label,
-enabled flag and `max_months` (default 24) to add or override an organisation choice, with
-the level that was read in `replaces` (null for a new one; 409 when it is different now). The application
+enabled flag and `max_months` (default 24) to add or override an organisation choice.
+You can send the level read in `replaces` (null for a new one) to check for a stale edit. The application
 keeps the label selected at submission. Disabling a level blocks new selections.
 
 The manager publishes the conditions a holder agrees to. Each text is a new version and

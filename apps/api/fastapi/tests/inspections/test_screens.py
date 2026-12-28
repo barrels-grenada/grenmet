@@ -76,6 +76,10 @@ async def test_names_stand_beside_the_account_ids(org: Org) -> None:
     inspection = await org.start(template, location="Apron")
     today = await org.call("GET", "/today", by=org.viewer)
     (planned,) = today["occurrences"]
+    assert (
+        schemas.Occurrence.model_validate(planned).due_at
+        - schemas.Occurrence.model_validate(planned).earliest_start_at
+    ) == timedelta(hours=12)
     assert (planned["assignee_name"], planned["template_name"]) == (
         inspector,
         "Airfield",

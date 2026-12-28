@@ -143,6 +143,13 @@ function Turn({
 }) {
   const last = Math.max(1, Math.ceil(count / ORDERS_ON_PAGE));
   const to = (n: number) => `${base}?show=${show}&page=${n}`;
+  if (page > last) {
+    return (
+      <a className={LINK} href={to(last)}>
+        Last page
+      </a>
+    );
+  }
   return last === 1 ? null : (
     <nav aria-label="Pages" className="flex flex-wrap items-center gap-3">
       {page > 1 ? (

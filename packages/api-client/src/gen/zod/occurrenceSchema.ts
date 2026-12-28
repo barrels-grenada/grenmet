@@ -43,6 +43,10 @@ export const occurrenceSchema = z.object({
    */
   due_at: z.iso.datetime(),
   /**
+   * Earliest Start At
+   */
+  earliest_start_at: z.iso.datetime(),
+  /**
    * Late After
    */
   late_after: z.iso.datetime(),

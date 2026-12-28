@@ -17,8 +17,9 @@ export type Loss = {
    * @pattern \S
    */
   reason: string;
+  loan_id?: string | null;
   /**
    * @description As the key showed it, including in storage. Null before its first recorded move.
    */
-  custody_id: string | null;
+  custody_id?: string | null;
 };

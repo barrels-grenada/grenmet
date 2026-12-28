@@ -86,7 +86,10 @@ const today = (occurrences: object[], ad_hoc: object[] = []) => ({
   today: { ad_hoc, day: "2026-12-24", occurrences },
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("the inspections of today", () => {
   it("starts a planned round with everything the system knows", async () => {
@@ -110,7 +113,11 @@ describe("the inspections of today", () => {
         today([
           round({ due_at: "2026-12-24T08:00:00Z", state: "missed" }),
           round({ state: "late" }),
-          round({ inspection_id: "ins_1", state: "under_way" }),
+          round({
+            inspection_id: "ins_1",
+            plan_id: "ipl_0000000000000001",
+            state: "under_way",
+          }),
         ])
       )
     );
@@ -140,6 +147,28 @@ describe("the inspections of today", () => {
     expect(
       screen.getByText("Its checklist is not published yet.")
     ).toBeVisible();
+  });
+
+  it("offers an early start only from the time FastAPI gives", async () => {
+    vi.useFakeTimers();
+    loads.loadToday.mockResolvedValue(
+      ok(
+        today([
+          round({
+            due_at: "2026-12-25T01:00:00Z",
+            earliest_start_at: "2026-12-24T13:00:00Z",
+            state: "upcoming",
+          }),
+        ])
+      )
+    );
+    vi.setSystemTime(new Date("2026-12-24T10:00:00Z"));
+    await show(InspectionsPage({ params }));
+    expect(screen.queryByRole("button", { name: ANYWAY })).toBeNull();
+    cleanup();
+    vi.setSystemTime(new Date("2026-12-24T13:00:00Z"));
+    await show(InspectionsPage({ params }));
+    expect(screen.getByRole("button", { name: ANYWAY })).toBeVisible();
   });
 
   it("offers no start to somebody who only reads", async () => {
@@ -186,6 +215,36 @@ const inspection = {
 };
 
 describe("one inspection", () => {
+  it("shows a zero reading and its unit in the finished record", async () => {
+    loads.loadInspection.mockResolvedValue(
+      ok({
+        inspection: {
+          ...inspection,
+          answers: [
+            {
+              criterion_key: "lights",
+              number: 0,
+              photo_ids: [],
+              result: "pass",
+            },
+          ],
+          finished_at: DUE,
+          sections: [
+            {
+              criteria: [{ ...criterion, kind: "number", unit: "mm" }],
+              key: "lighting",
+              title: "Lighting",
+            },
+          ],
+          status: "finished",
+        },
+        may: ALL,
+      })
+    );
+    await show(InspectionPage({ params }));
+    expect(screen.getByText("0 mm")).toBeVisible();
+  });
+
   it("opens to be filled in while it is under way", async () => {
     loads.loadInspection.mockResolvedValue(ok({ inspection, may: ALL }));
     await show(InspectionPage({ params }));

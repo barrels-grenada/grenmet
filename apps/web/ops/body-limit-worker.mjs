@@ -6,7 +6,10 @@
 import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";
 import worker from "./.open-next/worker.js";
 import { photoBodyLimit } from "./src/lib/photo-rules.ts";
-import { PROXY_BODY_LIMIT_BYTES as LIMIT } from "./src/lib/proxy-body-limit.ts";
+import {
+  PROXY_BODY_LIMIT_BYTES as LIMIT,
+  largeFormBodyLimit,
+} from "./src/lib/proxy-body-limit.ts";
 
 export {
   BucketCachePurge,
@@ -19,6 +22,8 @@ export default {
     withRequestBodyLimit(
       (limited, limitedEnv, limitedCtx) =>
         worker.fetch(limited, limitedEnv, limitedCtx),
-      photoBodyLimit(request, env.OPS_SESSION_COOKIE_NAME) ?? LIMIT
+      photoBodyLimit(request, env.OPS_SESSION_COOKIE_NAME) ??
+        largeFormBodyLimit(request) ??
+        LIMIT
     )(request, env, ctx),
 };

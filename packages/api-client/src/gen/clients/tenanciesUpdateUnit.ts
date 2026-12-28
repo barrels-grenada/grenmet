@@ -27,7 +27,7 @@ type TenanciesUpdateUnitResponses = {
 
 /**
  * `PUT /api/v1/tenancies/org/units/{unit_id}`
- * @description Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.
+ * @description Replaces the unit, or changes only the edited fields when seen is supplied. A stale edit returns 409.
  * @summary Update a unit
  */
 export function tenanciesUpdateUnit<ThrowOnError extends boolean = true>(

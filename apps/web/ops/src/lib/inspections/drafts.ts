@@ -34,6 +34,10 @@ export function findPoint(sections: Section[], key: string) {
   return null;
 }
 
+export function pointPrint(point: Criterion, section: string): string {
+  return print([section, point]);
+}
+
 /** Whether an answer to this point can be a fault, by FastAPI's rule. */
 export function canFail(point: Criterion): boolean {
   if (point.kind === "number") {
@@ -118,7 +122,10 @@ export function savePoint(sections: Section[], change: PointChange): Changed {
   if (found && isMade(found, point, target, change)) return sections;
   // Sent again with other words: those would be lost without a word.
   if (!change.key && found) return "twice";
-  if (change.key && (!found || print(found.point) !== change.seen)) {
+  if (
+    change.key &&
+    (!found || pointPrint(found.point, found.section.key) !== change.seen)
+  ) {
     return "changed";
   }
   if (found?.section.key === target) {

@@ -14,7 +14,6 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema
 
-from src.exceptions import AppValidationError
 from src.models import BaseModel, TextInput, UtcDateTime
 
 type KeyStatus = Literal["in", "out", "lost", "retired"]
@@ -105,18 +104,17 @@ class PhoneReason(Phone):
 
 
 class Loss(PhoneReason):
+    loan_id: UUID | None = None
     custody_id: UUID | None = Field(
-        description="As the key showed it, including in storage. Null before its first recorded move."
+        default=None,
+        description="As the key showed it, including in storage. Null before its first recorded move.",
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def refuse_old_loss_form(cls, value: object) -> object:
-        if isinstance(value, dict) and "loan_id" in value:
-            raise AppValidationError(
-                "This form is out of date. Open the key again before reporting it lost."
-            )
-        return value
+    @model_validator(mode="after")
+    def identifies_loan_or_custody(self) -> Self:
+        if not {"loan_id", "custody_id"} & self.model_fields_set:
+            raise ValueError("Send the loan or custody shown for this key.")
+        return self
 
 
 class Release(Phone):
@@ -128,13 +126,15 @@ class KeyStep(Phone):
 
 
 class Custody(KeyStep):
-    custody_id: UUID = Field(
-        description="As the key showed it. After any later move of the key the answer is 409."
+    custody_id: UUID | None = Field(
+        default=None,
+        description="As the key showed it. After any later move of the key the answer is 409.",
     )
 
 
 class TakeBack(Custody):
     loan_id: UUID
+    custody_id: UUID
 
 
 class Issue(KeyStep):
@@ -156,6 +156,7 @@ class Issue(KeyStep):
 
 
 class HandOver(Issue):
+    loan_id: UUID | None = None
     custody_id: UUID | None = Field(
         default=None, description="Required for a direct handover at the desk."
     )
@@ -179,13 +180,15 @@ def names_what_it_changes(change: Input, seen: Input) -> None:
 
 
 class KeyChange(KeyDetails):
-    seen: KeySeen = Field(
-        description="What the page showed of the fields you change. 409 when one of them changed since."
+    seen: KeySeen | None = Field(
+        default=None,
+        description="What the page showed of the fields you change. 409 when one of them changed since.",
     )
 
     @model_validator(mode="after")
     def seen_covers(self) -> Self:
-        names_what_it_changes(self, self.seen)
+        if self.seen is not None:
+            names_what_it_changes(self, self.seen)
         return self
 
 
@@ -296,13 +299,15 @@ class VehicleChange(Dates):
     home_place: Label | SkipJsonSchema[None] = None
     registration: str | None = Field(default=None, max_length=80)
     asset_code: str | None = Field(default=None, max_length=100)
-    seen: VehicleSeen = Field(
-        description="What the page showed of the fields you change. 409 when one of them changed since."
+    seen: VehicleSeen | None = Field(
+        default=None,
+        description="What the page showed of the fields you change. 409 when one of them changed since.",
     )
 
     @model_validator(mode="after")
     def seen_covers(self) -> Self:
-        names_what_it_changes(self, self.seen)
+        if self.seen is not None:
+            names_what_it_changes(self, self.seen)
         return self
 
     @field_validator("name", "home_place")

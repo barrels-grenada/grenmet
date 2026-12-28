@@ -27,7 +27,7 @@ type TenanciesUpdateTenantResponses = {
 
 /**
  * `PUT /api/v1/tenancies/org/tenants/{tenant_id}`
- * @description Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.
+ * @description Replaces the company, or changes only the edited fields when seen is supplied. A stale edit returns 409.
  * @summary Update a tenant
  */
 export function tenanciesUpdateTenant<ThrowOnError extends boolean = true>(

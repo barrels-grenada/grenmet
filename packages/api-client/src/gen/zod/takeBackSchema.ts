@@ -25,7 +25,6 @@ export const takeBackSchema = z.strictObject({
     .optional(),
   /**
    * Custody Id
-   * As the key showed it. After any later move of the key the answer is 409.
    */
   custody_id: z.uuid(),
   /**

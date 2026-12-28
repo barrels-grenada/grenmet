@@ -171,6 +171,22 @@ describe("the list of work orders", () => {
     });
     expect(screen.getByText("Page 2 of 3")).toBeVisible();
   });
+
+  it("links to the last page when a list shrinks", async () => {
+    loads.loadAllWork.mockResolvedValue(
+      ok({ me: ALL, orders: { count: 50, data: [] } })
+    );
+    await show(
+      WorkOrdersPage({
+        params,
+        searchParams: Promise.resolve({ page: "2", show: "all" }),
+      })
+    );
+    expect(screen.getByRole("link", { name: "Last page" })).toHaveAttribute(
+      "href",
+      "/gaa/work?show=all&page=1"
+    );
+  });
 });
 
 describe("one work order", () => {

@@ -5,8 +5,9 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from src.fleet.models import Key
+from src.fleet.models import Key, KeyEvent
 from src.notifications.models import Notification
+from src.utils.datetime import utc_now
 from tests.organisations.support import headers_for
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -249,17 +250,41 @@ async def test_lost_in_store_and_unchanged_key(w: World) -> None:
     await w.call(path + "/lost", phone(custody_id=None, reason="Missing."), code=409)
 
 
-async def test_old_loss_form_asks_the_clerk_to_open_the_key_again(w: World) -> None:
+async def test_base_loss_and_found_forms_still_work(w: World) -> None:
     path = await w.key()
     await w.call(path + "/sign-out", phone(**GUEST))
     key = await w.call(path)
-    refused = await w.call(
-        path + "/lost", phone(loan_id=key["loan_id"], reason="Missing."), code=422
-    )
-    assert refused["detail"] == (
-        "This form is out of date. Open the key again before reporting it lost."
-    )
+    stale = phone(loan_id=key["loan_id"], reason="Missing.")
+    await w.call(path + "/lost", phone(loan_id=key["loan_id"], reason="Missing."))
+    await w.call(path + "/found", phone())
+    await w.call(path + "/sign-out", phone(**GUEST))
+    await w.call(path + "/lost", stale, code=409)
     assert (await w.call(path))["status"] == "out"
+
+
+async def test_an_old_api_move_updates_custody_for_the_new_api(w: World) -> None:
+    path = await w.key()
+    await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)))
+    stale = await w.loan(path, reason="Missing.")
+    shown = await w.call(path)
+    key_id = uuid.UUID(shown["id"])
+    key = await w.db.get(Key, key_id, with_for_update=True)
+    assert key is not None
+    key.holder_user_id = w.manager.id
+    move = KeyEvent(
+        organisation_id=w.org,
+        key_id=key_id,
+        loan_id=key.loan_id,
+        holder_user_id=w.manager.id,
+        action="handed_over",
+        recorded_by=w.owner.id,
+        recorded_at=utc_now(),
+    )
+    w.db.add(move)
+    await w.db.commit()
+
+    assert (await w.call(path))["custody_id"] == str(move.id)
+    await w.call(path + "/lost", stale, code=409)
 
 
 @pytest.mark.parametrize(
@@ -292,7 +317,6 @@ async def test_a_late_found_does_not_end_a_newer_loss(w: World) -> None:
     await w.call(path + "/lost", await w.loan(path, reason="Second."))
     await w.call(path + "/found", late, code=409)
     assert (await w.call(path))["status"] == "lost"
-    await w.call(path + "/found", phone(), code=422)
     await w.call(path + "/found", await w.loan(path))
     assert (await w.call(path))["status"] == "in"
 

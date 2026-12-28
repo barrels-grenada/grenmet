@@ -5,6 +5,7 @@ import type { Changed } from "@/lib/inspections/drafts";
 import {
   move,
   NEW_PART,
+  pointPrint,
   print,
   removePoint,
   renamePart,
@@ -86,7 +87,7 @@ describe("a point of a draft", () => {
           key: "c",
           kind: "choice",
           section: "two",
-          seen: print(mixed),
+          seen: pointPrint(mixed, "two"),
         })
       ) as Section[];
       return made[0]?.criteria[0]?.choices?.map((choice) => choice.value);
@@ -96,7 +97,7 @@ describe("a point of a draft", () => {
   });
 
   it("goes to another part, and the part it leaves empty goes away", () => {
-    const seen = print(point("c"));
+    const seen = pointPrint(point("c"), "two");
     expect(shape(savePoint(LIST, sent({ key: "c", seen })))).toEqual([
       "one a b c",
     ]);
@@ -106,7 +107,7 @@ describe("a point of a draft", () => {
         key: "a",
         new_section: "Three",
         section: NEW_PART,
-        seen: print(point("a")),
+        seen: pointPrint(point("a"), "one"),
       })
     );
     expect((made as Section[]).map((s) => s.title)).toEqual([
@@ -117,16 +118,43 @@ describe("a point of a draft", () => {
   });
 
   it("is not saved over what somebody else changed", () => {
-    const seen = print(point("a"));
+    const seen = pointPrint(point("a"), "one");
     const other = [
       { ...LIST[0], criteria: [point("a", { label: "New" }), point("b")] },
     ] as Section[];
     expect(savePoint(other, sent({ key: "a", seen }))).toBe("changed");
-    expect(removePoint(other, { key: "a", seen })).toBe("changed");
+    expect(removePoint(other, { key: "a", seen: print(point("a")) })).toBe(
+      "changed"
+    );
     // Another point is no reason to refuse.
     expect(
-      shape(savePoint(other, sent({ key: "b", seen: print(point("b")) })))
+      shape(
+        savePoint(
+          other,
+          sent({ key: "b", seen: pointPrint(point("b"), "one") })
+        )
+      )
     ).toEqual(["one a b"]);
+  });
+
+  it("refuses a stale edit after the point moved to another part", () => {
+    const original = point("a");
+    const moved = [
+      { ...LIST[0], criteria: [point("b")] },
+      { ...LIST[1], criteria: [point("c"), original] },
+    ] as Section[];
+
+    expect(
+      savePoint(
+        moved,
+        sent({
+          key: "a",
+          label: "New label",
+          seen: pointPrint(original, "one"),
+        })
+      )
+    ).toBe("changed");
+    expect(shape(moved)).toEqual(["one b", "two c a"]);
   });
 
   it("is not removed when it is the last one", () => {
@@ -172,14 +200,18 @@ describe("a point of a draft", () => {
   });
 
   it("is saved already when the same change is sent again", () => {
-    const change = sent({ key: "a", seen: print(point("a")) });
+    const change = sent({ key: "a", seen: pointPrint(point("a"), "one") });
     const once = savePoint(LIST, change) as Section[];
     expect(shape(once)).toEqual(["one a b", "two c"]);
     expect(savePoint(once, change)).toBe(once);
     expect(
       savePoint(
         once,
-        sent({ key: "a", label: "Other words", seen: print(point("a")) })
+        sent({
+          key: "a",
+          label: "Other words",
+          seen: pointPrint(point("a"), "one"),
+        })
       )
     ).toBe("changed");
 
@@ -187,7 +219,7 @@ describe("a point of a draft", () => {
       key: "a",
       new_section: "Three",
       section: NEW_PART,
-      seen: print(point("a")),
+      seen: pointPrint(point("a"), "one"),
     });
     const there = savePoint(LIST, moved) as Section[];
     expect(savePoint(there, moved)).toBe(there);

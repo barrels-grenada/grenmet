@@ -10,6 +10,6 @@ export type TenancyHandoverUpdate = {
    * @description The revision of the check you read.
    * @minimum 0
    */
-  revision: number;
+  revision?: number;
   lines: TenancyObservation[];
 };

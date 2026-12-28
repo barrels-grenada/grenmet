@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { handleAction } from "@/lib/action-route";
 import type { ActionResult } from "@/lib/actions";
+import { keptTextPage } from "@/lib/kept-text";
+import { wantsJson } from "@/lib/request-guards";
 import { WORK_CHANGES } from "@/lib/work/data";
 import { isWorkStep, WORK_STEPS } from "@/lib/work/inputs";
 
@@ -18,12 +20,17 @@ export async function POST(
   const change = WORK_CHANGES[step] as (
     input: unknown
   ) => (token: string, slug: string, id: string) => Promise<ActionResult>;
+  const back = `/${encodeURIComponent(org)}/work/${encodeURIComponent(id)}`;
   return handleAction(
     request,
     Promise.resolve({ org }),
     WORK_STEPS[step] as z.ZodType,
     `work-${step}`,
     (token, slug, input) => change(input)(token, slug, id),
-    `/${encodeURIComponent(org)}/work/${encodeURIComponent(id)}`
+    back,
+    undefined,
+    step === "note" && !wantsJson(request)
+      ? keptTextPage(back, (name) => (name === "text" ? "Note" : undefined))
+      : undefined
   );
 }

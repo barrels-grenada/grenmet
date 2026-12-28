@@ -12,5 +12,5 @@ export type KeyChange = {
   /**
    * @description What the page showed of the fields you change. 409 when one of them changed since.
    */
-  seen: KeySeen;
+  seen?: KeySeen | null;
 };

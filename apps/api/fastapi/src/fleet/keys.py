@@ -153,7 +153,7 @@ async def save(
             )
         wanted = body.model_dump(exclude_unset=True, exclude={"seen"})
         now = {name: getattr(key, name) for name in wanted}
-        shown = body.seen.model_dump()
+        shown = body.seen.model_dump() if body.seen is not None else now.copy()
         if "opens" in wanted and "fleet.key_places.read" not in (
             await grants.effective_keys(session, membership=org.membership)
         ):
@@ -246,10 +246,12 @@ async def _issue(
             raise AuthorizationError(
                 "Only the keys office can do this. You can offer a key you hold to a colleague."
             )
-        elif body.custody_id is None:
+        elif body.custody_id is None and body.loan_id is None:
             raise AppValidationError(
                 "The page did not say who has the key. Open the key again."
             )
+        if body.loan_id is not None and body.loan_id != key.loan_id:
+            raise Conflict("This loan has ended meanwhile. Open the key again.")
         if body.custody_id is not None and body.custody_id != key.custody_id:
             raise Conflict(MOVED_ON)
         if (body.holder_user_id, body.holder_name, body.holder_company) == (
@@ -326,7 +328,17 @@ async def move(
     actor = org.user.id
     if isinstance(body, (s.TakeBack, s.OfferReply)) and body.loan_id != key.loan_id:
         raise Conflict("This loan has ended meanwhile. Open the key again.")
-    if isinstance(body, (s.Loss, s.Custody)) and body.custody_id != key.custody_id:
+    if (
+        isinstance(body, s.Loss)
+        and "loan_id" in body.model_fields_set
+        and body.loan_id != key.loan_id
+    ):
+        raise Conflict("This loan has ended meanwhile. Open the key again.")
+    if (
+        isinstance(body, (s.Loss, s.Custody))
+        and "custody_id" in body.model_fields_set
+        and body.custody_id != key.custody_id
+    ):
         raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
     if (
         isinstance(body, s.OfferReply)

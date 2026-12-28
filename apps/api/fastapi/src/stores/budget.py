@@ -381,7 +381,7 @@ async def set_deputy(
     audit_service.set_actor(session, ctx.user.id)
     deputy = await _lock_deputy(session, ctx.organisation_id)
     current = deputy.user_id if deputy else None
-    if current != payload.replaces or (
+    if ("replaces" in payload.model_fields_set and current != payload.replaces) or (
         "state_key" in payload.model_fields_set
         and payload.state_key != (_deputy_state_key(deputy) if deputy else None)
     ):

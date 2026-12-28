@@ -30,7 +30,7 @@ from .models import (
     VersionStatus,
 )
 from .readers import shows_person
-from .schedule import MAX_CLOSE_MINUTES, occurrences, state_at
+from .schedule import EARLY_START, MAX_CLOSE_MINUTES, occurrences, state_at
 from .schemas import (
     AdHocInspection,
     Occurrence,
@@ -507,6 +507,7 @@ def _occurrence(
         location=plan.location,
         assignee_user_id=plan.assignee_user_id,
         due_at=due,
+        earliest_start_at=due - EARLY_START,
         late_after=late_after,
         missed_after=missed_after,
         state=state,

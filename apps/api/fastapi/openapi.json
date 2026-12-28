@@ -116933,7 +116933,7 @@
           "tenancies"
         ],
         "summary": "Update a unit",
-        "description": "Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
+        "description": "Replaces the unit, or changes only the edited fields when seen is supplied. A stale edit returns 409.",
         "operationId": "tenanciesUpdateUnit",
         "security": [
           {
@@ -117442,7 +117442,7 @@
           "tenancies"
         ],
         "summary": "Update a tenant",
-        "description": "Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
+        "description": "Replaces the company, or changes only the edited fields when seen is supplied. A stale edit returns 409.",
         "operationId": "tenanciesUpdateTenant",
         "security": [
           {
@@ -119454,7 +119454,7 @@
           "tenancies"
         ],
         "summary": "Record handover conditions",
-        "description": "Supply observations in template order, with the revision you read; 409 when it changed. Each save raises the revision.",
+        "description": "Supply observations in template order. If you send the revision, a newer check returns 409. Each save raises the revision.",
         "operationId": "tenanciesUpdateHandover",
         "security": [
           {
@@ -160019,8 +160019,7 @@
         },
         "type": "object",
         "required": [
-          "user_id",
-          "replaces"
+          "user_id"
         ],
         "title": "BudgetDeputySet"
       },
@@ -171772,8 +171771,15 @@
             "title": "Note"
           },
           "custody_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Custody Id",
             "description": "As the key showed it. After any later move of the key the answer is 409."
           }
@@ -171782,8 +171788,7 @@
         "type": "object",
         "required": [
           "client_key",
-          "client_time",
-          "custody_id"
+          "client_time"
         ],
         "title": "Custody"
       },
@@ -180195,6 +180200,18 @@
             ],
             "title": "Due Back At"
           },
+          "loan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Id"
+          },
           "custody_id": {
             "anyOf": [
               {
@@ -188110,15 +188127,19 @@
             "title": "Vehicle Id"
           },
           "seen": {
-            "$ref": "#/components/schemas/KeySeen",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeySeen"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "seen"
-        ],
         "title": "KeyChange"
       },
       "KeyCreate": {
@@ -190506,6 +190527,18 @@
             "pattern": "\\S",
             "title": "Reason"
           },
+          "loan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Id"
+          },
           "custody_id": {
             "anyOf": [
               {
@@ -190525,8 +190558,7 @@
         "required": [
           "client_key",
           "client_time",
-          "reason",
-          "custody_id"
+          "reason"
         ],
         "title": "Loss"
       },
@@ -194811,6 +194843,11 @@
             "format": "date-time",
             "title": "Due At"
           },
+          "earliest_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Earliest Start At"
+          },
           "late_after": {
             "type": "string",
             "format": "date-time",
@@ -194861,6 +194898,7 @@
           "location",
           "assignee_user_id",
           "due_at",
+          "earliest_start_at",
           "late_after",
           "missed_after",
           "state",
@@ -203417,8 +203455,7 @@
         "type": "object",
         "required": [
           "code",
-          "label",
-          "replaces"
+          "label"
         ],
         "title": "PassLevelSave"
       },
@@ -232290,8 +232327,7 @@
           "custody_id": {
             "type": "string",
             "format": "uuid",
-            "title": "Custody Id",
-            "description": "As the key showed it. After any later move of the key the answer is 409."
+            "title": "Custody Id"
           },
           "loan_id": {
             "type": "string",
@@ -233694,7 +233730,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "revision",
           "lines"
         ],
         "title": "TenancyHandoverUpdate"
@@ -234389,6 +234424,7 @@
           },
           "seen": {
             "$ref": "#/components/schemas/TenancyTenantInput",
+            "title": "Seen",
             "description": "The company as the page showed it. 409 when a field you change was changed since."
           }
         },
@@ -234396,8 +234432,7 @@
         "type": "object",
         "required": [
           "company_name",
-          "activity",
-          "seen"
+          "activity"
         ],
         "title": "TenancyTenantUpdate"
       },
@@ -234672,6 +234707,7 @@
           },
           "seen": {
             "$ref": "#/components/schemas/TenancyUnitInput",
+            "title": "Seen",
             "description": "The unit as the page showed it. 409 when a field you change was changed since."
           }
         },
@@ -234682,8 +234718,7 @@
           "name",
           "kind",
           "site",
-          "place",
-          "seen"
+          "place"
         ],
         "title": "TenancyUnitUpdate"
       },
@@ -242134,15 +242169,19 @@
             "title": "Asset Code"
           },
           "seen": {
-            "$ref": "#/components/schemas/VehicleSeen",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSeen"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "seen"
-        ],
         "title": "VehicleChange"
       },
       "VehicleCreate": {

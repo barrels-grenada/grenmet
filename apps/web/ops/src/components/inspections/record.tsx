@@ -18,7 +18,7 @@ export function answerWords(criterion: Criterion, answer: Shown) {
   const value =
     answer.number === null
       ? (answer.choice ?? answer.text)
-      : [answer.number, criterion.unit].filter(Boolean).join(" ");
+      : [String(answer.number), criterion.unit].filter(Boolean).join(" ");
   if (!value) return judged;
   return answer.result === "fail" ? `${value}, ${judged.toLowerCase()}` : value;
 }

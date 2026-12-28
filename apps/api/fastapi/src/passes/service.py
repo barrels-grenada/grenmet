@@ -75,7 +75,7 @@ async def save_level(
     now = next(
         (one for one in await levels(session, org_id) if one.code == payload.code), None
     )
-    if now != payload.replaces:
+    if "replaces" in payload.model_fields_set and now != payload.replaces:
         raise PassConflict(
             "There is a level with this code already. Change that one"
             if payload.replaces is None

@@ -27,5 +27,5 @@ export const custodySchema = z.strictObject({
    * Custody Id
    * As the key showed it. After any later move of the key the answer is 409.
    */
-  custody_id: z.uuid(),
+  custody_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

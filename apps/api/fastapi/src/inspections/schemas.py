@@ -598,6 +598,7 @@ class Occurrence(BaseModel):
     assignee_user_id: uuid.UUID | None
     assignee_name: str | None = None
     due_at: UtcDateTime
+    earliest_start_at: UtcDateTime
     late_after: UtcDateTime
     missed_after: UtcDateTime
     state: OccurrenceState

@@ -1,11 +1,12 @@
 import asyncio
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select
 
 from src.fleet import check_lists
+from src.fleet.models import Vehicle, VehicleEvent
 from src.organisations import entitlements, service
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
@@ -267,6 +268,28 @@ async def test_an_old_queued_check_still_records_safety_faults(w: World) -> None
     queued["client_key"] = str(uuid4())
     await w.call(path + "/checks", queued, code=201)
     assert (await w.call(path))["status"] == "blocked"
+
+
+async def test_an_old_api_release_requires_a_new_check(w: World) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/checks", await w.check(path), code=201)
+    assert (await w.call(path))["drive"] == "yes"
+    vehicle_id = UUID((await w.call(path))["id"])
+    vehicle = await w.db.get(Vehicle, vehicle_id, with_for_update=True)
+    assert vehicle is not None
+    vehicle.released_at = utc_now()
+    release = VehicleEvent(
+        organisation_id=w.org,
+        vehicle_id=vehicle_id,
+        recorded_by=w.owner.id,
+        recorded_at=vehicle.released_at,
+        action="released",
+    )
+    w.db.add(release)
+    await w.db.commit()
+
+    row = await w.call(path)
+    assert (row["drive"], row["release_id"]) == ("check_first", str(release.id))
 
 
 async def test_earlier_reading_and_safety_override(w: World) -> None:

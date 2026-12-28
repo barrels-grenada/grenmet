@@ -89,7 +89,8 @@ times already missed stay missed.
   One not sent with anything yet opens for its uploader and `inspections.persons.read`.
   Location metadata is removed.
 - **Finish.** `{"signature_name": "..."}`. Failed criteria become open findings.
-- **Lists.** `/today` has `occurrences` and `ad_hoc`; `/occurrences?date_from&date_to&state`
+- **Lists.** `/today` has `occurrences` and `ad_hoc`. Each planned round includes
+  `earliest_start_at`, 12 hours before it is due. `/occurrences?date_from&date_to&state`
   (up to 62 days); `/findings?status&severity&open_only&awaiting_check&location&no_location` (worst then
   oldest, with `by_severity` and `by_place` of all unsolved the caller may read, whatever
   the filters). `location` matches exactly; `by_place` is `[{location, count}]`, most

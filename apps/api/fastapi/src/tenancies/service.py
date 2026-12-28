@@ -173,8 +173,12 @@ FIELD_WORDS = {
 }
 
 
-def _merged(now: BaseModel, shown: BaseModel, wanted: dict[str, Any]) -> dict[str, Any]:
+def _merged(
+    now: BaseModel, shown: BaseModel | None, wanted: dict[str, Any]
+) -> dict[str, Any]:
     """The record with the person's own changes. Other fields stay as they are now."""
+    if shown is None:
+        return wanted
     before = now.model_dump()
     overtaken = seen.overtaken(before, shown.model_dump(), wanted)
     if overtaken:

@@ -20,6 +20,10 @@ export type Occurrence = {
   /**
    * Format: `date-time`
    */
+  earliest_start_at: string;
+  /**
+   * Format: `date-time`
+   */
   late_after: string;
   /**
    * Format: `date-time`

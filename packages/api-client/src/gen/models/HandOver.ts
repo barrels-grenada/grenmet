@@ -17,6 +17,7 @@ export type HandOver = {
   holder_name?: string | null;
   holder_company?: string | null;
   due_back_at?: string | null;
+  loan_id?: string | null;
   /**
    * @description Required for a direct handover at the desk.
    */

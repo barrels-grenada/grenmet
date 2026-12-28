@@ -24,5 +24,5 @@ export type VehicleChange = {
   /**
    * @description What the page showed of the fields you change. 409 when one of them changed since.
    */
-  seen: VehicleSeen;
+  seen?: VehicleSeen | null;
 };

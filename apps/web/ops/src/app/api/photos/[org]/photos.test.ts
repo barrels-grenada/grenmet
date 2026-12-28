@@ -48,6 +48,9 @@ beforeEach(() => {
   keepPhoto.mockResolvedValue("f1");
 });
 
+const ENTRY_LIMITS =
+  /photoBodyLimit\(request, env\.OPS_SESSION_COOKIE_NAME\) \?\?\s+largeFormBodyLimit\(request\) \?\?\s+LIMIT/u;
+
 describe("keeping a photo", () => {
   it("passes on the bytes, more than a form may have", async () => {
     const response = await send({}, "x".repeat(300_000));
@@ -111,9 +114,7 @@ describe("keeping a photo", () => {
       join(process.cwd(), "body-limit-worker.mjs"),
       "utf8"
     );
-    expect(entry).toContain(
-      "photoBodyLimit(request, env.OPS_SESSION_COOKIE_NAME) ?? LIMIT"
-    );
+    expect(entry).toMatch(ENTRY_LIMITS);
   });
 
   it("needs a session, and says what the API said", async () => {

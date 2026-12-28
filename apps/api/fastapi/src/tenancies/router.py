@@ -153,7 +153,7 @@ async def create_unit(
     response_model=schemas.TenancyUnitPublic,
     status_code=status.HTTP_200_OK,
     summary="Update a unit",
-    description="Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
+    description="Replaces the unit, or changes only the edited fields when seen is supplied. A stale edit returns 409.",
     operation_id="tenanciesUpdateUnit",
     responses=WRITE_ERRORS,
 )
@@ -238,7 +238,7 @@ async def create_tenant(
     response_model=schemas.TenancyTenantPublic,
     status_code=status.HTTP_200_OK,
     summary="Update a tenant",
-    description="Changes the fields that differ from what the page showed. 409 when somebody changed one of them since.",
+    description="Replaces the company, or changes only the edited fields when seen is supplied. A stale edit returns 409.",
     operation_id="tenanciesUpdateTenant",
     responses=WRITE_ERRORS,
 )
@@ -587,7 +587,7 @@ async def start_handover(
     response_model=schemas.TenancyHandoverPublic,
     status_code=status.HTTP_200_OK,
     summary="Record handover conditions",
-    description="Supply observations in template order, with the revision you read; 409 when it changed. Each save raises the revision.",
+    description="Supply observations in template order. If you send the revision, a newer check returns 409. Each save raises the revision.",
     operation_id="tenanciesUpdateHandover",
     responses=WRITE_ERRORS,
 )

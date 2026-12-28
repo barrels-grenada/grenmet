@@ -26,6 +26,11 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Inspections" };
 
+/** An API from before this field does not send it. */
+type DueRound = Omit<Occurrence, "earliest_start_at"> & {
+  earliest_start_at?: string | undefined;
+};
+
 const ICONS: Record<OccurrenceState, LucideIcon> = {
   done: CircleCheck,
   due: CirclePlay,
@@ -87,9 +92,15 @@ function Start({
   template,
 }: {
   api: string;
-  round: Occurrence;
+  round: DueRound;
   template: TemplatePublic | undefined;
 }) {
+  if (
+    round.earliest_start_at &&
+    Date.now() < Date.parse(round.earliest_start_at)
+  ) {
+    return null;
+  }
   if (!template?.published_version) {
     return <p>Its checklist is not published yet.</p>;
   }
@@ -125,7 +136,7 @@ function Round({
   base: string;
   may: boolean;
   mine: boolean;
-  round: Occurrence;
+  round: DueRound;
   template: TemplatePublic | undefined;
 }) {
   return (

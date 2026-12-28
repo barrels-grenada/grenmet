@@ -6,9 +6,7 @@ Create Date: 2027-01-15
 
 Additive. Existing keys get the last event that moved them.
 
-Code from before this step writes no custody_id. When it still ran after the step (a
-rolling deploy, or a return to the earlier code only), run the UPDATE below again once
-the new code runs everywhere: until then a key it moved cannot be taken back.
+The event updates custody even when an older API writes it.
 """
 
 import sqlalchemy as sa
@@ -38,7 +36,30 @@ def upgrade() -> None:
         WHERE last.key_id = k.id
         """
     )
+    op.execute(
+        """
+        CREATE FUNCTION fleet.update_key_custody() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            UPDATE fleet.key SET custody_id = NEW.id
+            WHERE organisation_id = NEW.organisation_id AND id = NEW.key_id
+              AND custody_id IS DISTINCT FROM NEW.id;
+            RETURN NEW;
+        END;
+        $$
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER update_key_custody AFTER INSERT ON fleet.key_event
+        FOR EACH ROW
+        WHEN (NEW.action IN ('signed_out', 'handed_over', 'taken_back', 'reported_lost', 'found'))
+        EXECUTE FUNCTION fleet.update_key_custody()
+        """
+    )
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER update_key_custody ON fleet.key_event")
+    op.execute("DROP FUNCTION fleet.update_key_custody()")
     op.drop_column("key", "custody_id", schema="fleet")

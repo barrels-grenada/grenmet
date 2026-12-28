@@ -189,7 +189,7 @@ async def update(
     vehicle = await editable(session, org, vehicle_id)
     wanted = body.model_dump(exclude_unset=True, exclude={"seen"})
     now = {field: getattr(vehicle, field) for field in wanted}
-    shown = body.seen.model_dump()
+    shown = body.seen.model_dump() if body.seen is not None else now
     service.refuse_overtaken(seen.overtaken(now, shown, wanted), "vehicle")
     for field, value in seen.changes(now, shown, wanted).items():
         setattr(vehicle, field, value)

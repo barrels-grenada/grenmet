@@ -535,6 +535,34 @@ async def test_two_people_change_a_unit_and_a_company_at_once(
         assert (saved[field], saved[other]) == ("First", "New")
 
 
+async def test_base_client_can_edit_records_and_save_a_check(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    h = await world(db_async)
+    lease_id = await active(async_client, h)
+    for path, body, field in (
+        ("/units", {**UNIT, "code": "K2"}, "name"),
+        ("/tenants", TENANT, "company_name"),
+    ):
+        row = f"{path}/{(await post(async_client, h, path, body))['id']}"
+        saved = await put(async_client, h, row, {**body, field: "New"})
+        assert saved[field] == "New"
+
+    line = {"area": "Hall", "item": "Door", "condition": "Good"}
+    check = await recorded(async_client, h, lease_id, [line])
+    path = "/handovers/" + check["id"]
+    new_line = {**line, "condition": "Worn"}
+    saved = await put(async_client, h, path, {"lines": [new_line]})
+    assert saved["lines"][0]["condition"] == "Worn"
+    assert saved["revision"] == check["revision"] + 1
+    refused = await async_client.put(
+        API + path,
+        headers=h,
+        json={"revision": check["revision"], "lines": [line]},
+    )
+    assert refused.status_code == 409
+
+
 async def test_the_list_says_whether_a_tenancy_is_insured(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:

@@ -114,12 +114,11 @@ export function RequestForm({
           required={false}
           value={draft?.replaces_item ?? ""}
         />
-        <Text
+        <Long
           label="Why this one instead"
           most={500}
           name="substitute_reason"
-          required={false}
-          value={draft?.substitute_reason ?? ""}
+          value={draft?.substitute_reason}
         />
       </fieldset>
       <Text

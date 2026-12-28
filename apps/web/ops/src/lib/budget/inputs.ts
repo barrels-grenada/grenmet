@@ -40,7 +40,11 @@ const fields = {
   requested: amount("Amount you ask for").refine((cents) => cents > 0, {
     message: "The amount you ask for must be more than nothing",
   }),
-  substitute_reason: orNull(500, "why this one instead"),
+  substitute_reason: z
+    .string()
+    .optional()
+    .transform((text) => text?.replace(/\r\n?/gu, "\n"))
+    .pipe(orNull(500, "why this one instead")),
 };
 const seen = {
   revision: z.coerce.number(STALE_FORM).int().positive(),

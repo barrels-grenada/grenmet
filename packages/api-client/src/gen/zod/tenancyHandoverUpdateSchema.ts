@@ -14,7 +14,7 @@ export const tenancyHandoverUpdateSchema = z.strictObject({
    * Revision
    * The revision of the check you read.
    */
-  revision: z.int().min(0),
+  revision: z.int().min(0).optional(),
   /**
    * Lines
    */

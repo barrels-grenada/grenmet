@@ -64,9 +64,9 @@ A key shows a `custody_id`, which changes each time the key moves: sign-out,
 handover, return, loss and recovery. Send it back when returning the key (with the `loan_id`), handing
 it over at the desk, or reporting it lost or found. In storage it still shows the
 last move. Send null only if the key shows no custody ID. When the key moved meanwhile
-the answer is 409. A loss form that sends the old `loan_id` gets 422 and asks the
-clerk to open the key again, since a loan can span multiple custody changes. A holder can also
-include it when making an offer. Answering or withdrawing an offer takes the
+the answer is 409. Older clients can still send the `loan_id` for loss or handover,
+or omit `custody_id` for recovery. A loan can span multiple custody changes. A holder can also
+include `custody_id` when making an offer. Answering or withdrawing an offer takes the
 `loan_id` and the `offer_id`.
 
 - `GET /keys` filters by `status`, `vehicle_id`, `overdue`, `left` and a literal
@@ -136,10 +136,10 @@ Use `PATCH /vehicles/{vehicle_id}` to change `name`, `home_place`, `registration
 Use null to clear the others. The number and kind stay fixed. The `history`
 subroute records one event for each changed detail or date, with its field and the old
 and new value, plus blocks, releases and retirement.
-An update of a vehicle or a key names in `seen` what the page showed of every field it
+An update of a vehicle or a key can name in `seen` what the page showed of every field it
 changes. When one of them has another value by then the answer is 409, names the field
 and nothing is saved; other fields may have changed. For a caller who may not read what
-a key opens, `opens` is replaced without this comparison.
+a key opens, `opens` is replaced without this comparison. Leaving out `seen` saves the fields sent.
 
 Under `/vehicles/{vehicle_id}`, read `check-list` and post to `checks` with
 `list_version`, `release_id` and one answer per point. Send the point's `key` and an

@@ -325,6 +325,10 @@ export function KeyFields({
             name="vehicle_id"
           >
             <option value="">No vehicle</option>
+            {item?.vehicle_id &&
+            !vehicles.some((v) => v.id === item.vehicle_id) ? (
+              <option value={item.vehicle_id}>Current vehicle</option>
+            ) : null}
             {vehicles
               .filter(
                 (v) => v.status !== "retired" || v.id === item?.vehicle_id

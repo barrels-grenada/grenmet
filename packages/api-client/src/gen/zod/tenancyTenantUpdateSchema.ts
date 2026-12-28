@@ -23,8 +23,8 @@ export const tenancyTenantUpdateSchema = z.strictObject({
    */
   active: z.boolean().optional().default(true),
   /**
-   * TenancyTenantInput
+   * Seen
    * The company as the page showed it. 409 when a field you change was changed since.
    */
-  seen: tenancyTenantInputSchema,
+  seen: tenancyTenantInputSchema.optional(),
 });

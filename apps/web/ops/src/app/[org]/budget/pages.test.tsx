@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -28,6 +28,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/budget/data", () => loads);
 
 import { ReportFrame } from "@/components/report-frame";
+import { changeSchema } from "@/lib/budget/inputs";
 import ChangePage from "./[id]/edit/page";
 import RequestPage from "./[id]/page";
 import DeputyPage from "./deputy/page";
@@ -135,6 +136,40 @@ it("changes a draft with the version it was read at", async () => {
   loads.loadForm.mockResolvedValue(ok({ access, draft: request, lines: [] }));
   await show(ChangePage({ params }));
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("keeps the lines of the substitute reason when only the amount changes", async () => {
+  const reason = "Quote expired\nSame supplier";
+  const draft = {
+    ...request,
+    basis: "substitute",
+    can_edit: true,
+    replaces_item: "Old printer",
+    status: "draft",
+    substitute_reason: reason,
+  };
+  loads.loadForm.mockResolvedValue(ok({ access, draft, lines: [] }));
+  await show(ChangePage({ params }));
+  fireEvent.change(
+    screen.getByLabelText("Amount you ask for", { exact: false }),
+    {
+      target: { value: "1200.00" },
+    }
+  );
+  const form = sent("Save the draft");
+  expect(changeSchema.parse(form)).toMatchObject({
+    requested_amount_minor: 120_000,
+    substitute_reason: reason,
+  });
+  expect(
+    changeSchema.parse({
+      ...form,
+      substitute_reason: String(form.substitute_reason).replaceAll(
+        "\n",
+        "\r\n"
+      ),
+    }).substitute_reason
+  ).toBe(reason);
 });
 
 it("offers a decision only where FastAPI lets this person decide", async () => {

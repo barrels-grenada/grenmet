@@ -15,8 +15,6 @@ export type Custody = {
   note?: string | null;
   /**
    * @description As the key showed it. After any later move of the key the answer is 409.
-   *
-   * Format: `uuid`
    */
-  custody_id: string;
+  custody_id?: string | null;
 };

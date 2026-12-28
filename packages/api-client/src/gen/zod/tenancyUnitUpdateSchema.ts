@@ -49,8 +49,8 @@ export const tenancyUnitUpdateSchema = z.strictObject({
    */
   in_use: z.boolean().optional().default(true),
   /**
-   * TenancyUnitInput
+   * Seen
    * The unit as the page showed it. 409 when a field you change was changed since.
    */
-  seen: tenancyUnitInputSchema,
+  seen: tenancyUnitInputSchema.optional(),
 });

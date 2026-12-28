@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +29,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/fleet/keys", () => ({ ...loads, KEY_CONFLICT: "" }));
 
 import { ReportFrame } from "@/components/report-frame";
+import { changeKeySchema } from "@/lib/fleet/key-inputs";
 import KeyPage from "./[id]/page";
 import KeysPage from "./page";
 
@@ -119,6 +126,29 @@ describe("a member's own keys", () => {
 });
 
 describe("the key desk", () => {
+  it("changes only the note when the linked vehicle is outside the list", async () => {
+    loads.loadKey.mockResolvedValue(
+      ok({
+        can: new Set(["fleet.keys.write", "fleet.vehicles.read"]),
+        events: [],
+        key: key({ vehicle_id: "00000000-0000-4000-8000-0000000000aa" }),
+        others,
+        vehicles: [],
+      })
+    );
+    await show(KeyPage({ params }));
+    fireEvent.change(
+      screen.getByLabelText("Note (optional)", { exact: false }),
+      {
+        target: { value: "New note" },
+      }
+    );
+    expect(changeKeySchema.parse(sent("Save the details"))).toEqual({
+      changes: { note: "New note" },
+      seen: { note: null },
+    });
+  });
+
   it("filters by one choice and ignores an unknown one", async () => {
     const desk = { count: 0, data: [] };
     loads.loadKeys.mockResolvedValue(

@@ -37,7 +37,8 @@ class PassLevelInput(BaseModel):
 
 class PassLevelSave(PassLevelInput):
     replaces: PassLevelInput | None = Field(
-        description="The level as the page showed it; null for a new one. 409 when it is different now."
+        default=None,
+        description="The level as the page showed it; null for a new one. 409 when it is different now.",
     )
 
 

@@ -50,7 +50,7 @@ from .models import (
     VersionStatus,
 )
 from .readers import readable, shows_person
-from .schedule import occurrences
+from .schedule import EARLY_START, occurrences
 from .schemas import (
     AnswerKind,
     AnswerPublic,
@@ -71,7 +71,6 @@ from .schemas import (
 from .transitions import move_inspection
 
 #: How far ahead of its due time a planned inspection may be started.
-EARLY_START = timedelta(hours=12)
 #: A due time sent this much before the plan's own is that due time.
 _SAME_DUE = timedelta(seconds=1)
 #: Answers that judge nothing: no evidence is owed and results leave them out.

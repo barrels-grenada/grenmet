@@ -38,6 +38,7 @@ import {
   CORRECTION_SAVED_ALREADY,
   FINISH_CONFLICT,
   finishInspection,
+  loadToday,
   PAUSE_CONFLICT,
   recordAnswer,
   setPaused,
@@ -65,6 +66,38 @@ beforeEach(() => {
   request.mockReset();
   membershipFor.mockResolvedValue({
     organisation: { id: "org_1", name: "Example Airport" },
+  });
+});
+
+it("loads the published checklist of a round beyond the first 100", async () => {
+  const missing = { id: TEMPLATE, name: "Zebra lights", published_version: 3 };
+  request.mockImplementation(({ path }) => {
+    switch (path) {
+      case "/inspections/org/me":
+        return { can: ["inspections.inspections.write"] };
+      case "/inspections/org/places":
+        return { data: [] };
+      case "/inspections/org/today":
+        return {
+          occurrences: [{ inspection_id: null, template_id: TEMPLATE }],
+        };
+      case "/inspections/org/templates":
+        return {
+          count: 101,
+          data: Array.from({ length: 100 }, (_, index) => ({
+            id: String(index),
+          })),
+        };
+      case `/inspections/org/templates/${TEMPLATE}`:
+        return missing;
+      default:
+        throw new Error(path);
+    }
+  });
+
+  await expect(loadToday("tok", "gaa")).resolves.toMatchObject({
+    data: { templates: expect.arrayContaining([missing]) },
+    kind: "ok",
   });
 });
 

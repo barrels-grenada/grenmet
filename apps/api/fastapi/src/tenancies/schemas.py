@@ -9,10 +9,12 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    NonNegativeInt,
     computed_field,
     field_validator,
     model_validator,
 )
+from pydantic.json_schema import SkipJsonSchema
 
 from src.models import BaseModel, UtcDateTime
 from src.utils.email_hash import normalise_email
@@ -67,9 +69,18 @@ class TenancyUnitInput(TenancyInput):
     in_use: bool = True
 
 
+def _when_given[T](value: T | None) -> T:
+    if value is None:
+        raise ValueError("Send the value shown or leave the field out.")
+    return value
+
+
 class TenancyUnitUpdate(TenancyUnitInput):
-    seen: TenancyUnitInput = Field(
-        description="The unit as the page showed it. 409 when a field you change was changed since."
+    seen: Annotated[
+        TenancyUnitInput | SkipJsonSchema[None], AfterValidator(_when_given)
+    ] = Field(
+        default=None,
+        description="The unit as the page showed it. 409 when a field you change was changed since.",
     )
 
 
@@ -101,8 +112,11 @@ class TenancyTenantInput(TenancyInput):
 
 
 class TenancyTenantUpdate(TenancyTenantInput):
-    seen: TenancyTenantInput = Field(
-        description="The company as the page showed it. 409 when a field you change was changed since."
+    seen: Annotated[
+        TenancyTenantInput | SkipJsonSchema[None], AfterValidator(_when_given)
+    ] = Field(
+        default=None,
+        description="The company as the page showed it. 409 when a field you change was changed since.",
     )
 
 
@@ -206,7 +220,9 @@ class TenancyObservation(TenancyTemplateLine):
 
 
 class TenancyHandoverUpdate(TenancyInput):
-    revision: int = Field(ge=0, description="The revision of the check you read.")
+    revision: Annotated[
+        NonNegativeInt | SkipJsonSchema[None], AfterValidator(_when_given)
+    ] = Field(default=None, description="The revision of the check you read.")
     lines: list[TenancyObservation] = Field(min_length=1, max_length=200)
 
 

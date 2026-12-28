@@ -23,5 +23,5 @@ export type TenancyTenantUpdate = {
   /**
    * @description The company as the page showed it. 409 when a field you change was changed since.
    */
-  seen: TenancyTenantInput;
+  seen?: TenancyTenantInput;
 };

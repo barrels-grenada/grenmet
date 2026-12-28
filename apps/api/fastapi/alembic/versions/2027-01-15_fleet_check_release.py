@@ -8,9 +8,7 @@ Additive. A vehicle that was released before gets the event of its last release;
 earlier checks name none, so the vehicle asks for a new check. A fault keeps who has its
 work order; faults with an order from before learn it from the next news.
 
-Code from before this step writes no release_id. When it still ran after the step (a
-rolling deploy, or a return to the earlier code only), run the UPDATE below again once
-the new code runs everywhere: until then a check from before the last release counts.
+The event updates the release ID even when an older API writes it.
 """
 
 import sqlalchemy as sa
@@ -44,9 +42,31 @@ def upgrade() -> None:
         WHERE last.vehicle_id = v.id
         """
     )
+    op.execute(
+        """
+        CREATE FUNCTION fleet.update_vehicle_release() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+            UPDATE fleet.vehicle SET release_id = NEW.id
+            WHERE organisation_id = NEW.organisation_id AND id = NEW.vehicle_id
+              AND release_id IS DISTINCT FROM NEW.id;
+            RETURN NEW;
+        END;
+        $$
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER update_vehicle_release AFTER INSERT ON fleet.vehicle_event
+        FOR EACH ROW WHEN (NEW.action = 'released')
+        EXECUTE FUNCTION fleet.update_vehicle_release()
+        """
+    )
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER update_vehicle_release ON fleet.vehicle_event")
+    op.execute("DROP FUNCTION fleet.update_vehicle_release()")
     op.drop_column("defect", "work_order_assigned_to", schema="fleet")
     for table in ("vehicle_check", "vehicle"):
         op.drop_column(table, "release_id", schema="fleet")

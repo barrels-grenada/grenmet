@@ -37,5 +37,5 @@ export type TenancyUnitUpdate = {
   /**
    * @description The unit as the page showed it. 409 when a field you change was changed since.
    */
-  seen: TenancyUnitInput;
+  seen?: TenancyUnitInput;
 };

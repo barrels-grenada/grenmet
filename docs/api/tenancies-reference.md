@@ -57,8 +57,8 @@ record. The page is empty when that ID is absent from the organisation.
   storage, cargo, land and other. Codes are uppercase and unique per organisation.
   `GET /units` searches code, name, site, place and present tenant. The
   `present_tenant` field shows the occupying company today in Grenada.
-  A PUT of a unit or a company also names in `seen` the record that was shown. Only
-  fields that differ from it are changed; 409 when one of them has another value by then.
+  A PUT of a unit or company may send the record shown in `seen`. With it, only edited
+  fields change, and an edit to a stale field returns 409. Leaving it out replaces the record.
   `DELETE /units/{unit_id}` refuses any tenancy history, even a draft.
 - `POST /tenants` and `PUT /tenants/{tenant_id}` take `company_name`, `activity` and
   `active`. `GET /tenants` searches company and activity. No answer here holds a
@@ -124,8 +124,8 @@ kind and the date.
    and `item`. Select it from `GET /templates`.
 2. `POST /handovers` takes `tenancy_id`, `kind` of `move-in` and `template_id`.
    `PUT /handovers/{check_id}` takes the full list of lines in order with a
-   condition and optional note for each, with the `revision` that was read (0 before the
-   first save); 409 when somebody saved since. Every save raises `revision` and stores the
+   condition and optional note for each. If supplied, the `revision` (0 before the
+   first save) must match or the API returns 409. Every save raises `revision` and stores the
    account in `recorded_by`; history shows who saved and when, without the text.
 3. `POST /handovers/{check_id}/confirm` takes the `revision` that was read and two
    distinct names, `officer` and `representative`. These are the names recorded for

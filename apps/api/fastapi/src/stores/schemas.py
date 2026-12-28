@@ -479,7 +479,8 @@ class BudgetRequestListPublic(BaseModel):
 class BudgetDeputySet(BaseModel):
     user_id: uuid.UUID
     replaces: uuid.UUID | None = Field(
-        description="The deputy that was shown, null when nobody was named. 409 when it is somebody else now."
+        default=None,
+        description="The deputy that was shown, null when nobody was named. 409 when it is somebody else now.",
     )
     state_key: str | None = Field(
         default=None,

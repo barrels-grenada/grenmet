@@ -9,6 +9,7 @@ import {
   inspectionsFinishInspection,
   inspectionsGetInspection,
   inspectionsGetMe,
+  inspectionsGetTemplate,
   inspectionsGetToday,
   inspectionsListPlaces,
   inspectionsListTemplates,
@@ -16,9 +17,11 @@ import {
   inspectionsSetInspectionPaused,
   inspectionsStartInspection,
   placeListSchema,
+  templateDetailSchema,
   templateListSchema,
   todaySchema,
 } from "@barrelsgd/api-client";
+import { z } from "zod";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type { AnswerForm } from "@/lib/inspections/answer";
 import { answerBody, answerProblem } from "@/lib/inspections/answer";
@@ -37,6 +40,14 @@ export const START_CONFLICT =
 
 /** The most checklists FastAPI gives at once. */
 const TEMPLATES = 100;
+
+const todayWithStartSchema = todaySchema.extend({
+  occurrences: todaySchema.shape.occurrences.element
+    .extend({
+      earliest_start_at: z.iso.datetime({ offset: true }).optional(),
+    })
+    .array(),
+});
 
 /** The keys of this product that the person holds; FastAPI checks each again. */
 async function keysOf(token: string, orgId: string) {
@@ -74,7 +85,7 @@ async function placesOf(token: string, orgId: string): Promise<string[]> {
 export function loadToday(token: string, slug: string) {
   return load(token, slug, async (orgId) => {
     const [today, templates, may, places] = await Promise.all([
-      orgRequest(token, orgId, todaySchema, (client) =>
+      orgRequest(token, orgId, todayWithStartSchema, (client) =>
         inspectionsGetToday({ client }).unwrap()
       ),
       orgRequest(token, orgId, templateListSchema, (client) =>
@@ -86,7 +97,29 @@ export function loadToday(token: string, slug: string) {
       keysOf(token, orgId),
       placesOf(token, orgId),
     ]);
-    return { may, places, templates: templates.data, today };
+    const listed = new Set(templates.data.map(({ id }) => id));
+    const missing = new Set(
+      today.occurrences
+        .filter(
+          (round) => !(round.inspection_id || listed.has(round.template_id))
+        )
+        .map((round) => round.template_id)
+    );
+    const referenced = may.write
+      ? await Promise.all(
+          [...missing].map((template_id) =>
+            orgRequest(token, orgId, templateDetailSchema, (client) =>
+              inspectionsGetTemplate({ client, path: { template_id } }).unwrap()
+            )
+          )
+        )
+      : [];
+    return {
+      may,
+      places,
+      templates: [...templates.data, ...referenced],
+      today,
+    };
   });
 }
 

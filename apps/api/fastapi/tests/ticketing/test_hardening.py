@@ -30,7 +30,9 @@ from tests.factories import assign_role, make_role_with_permission, make_user
 from .support import (
     ADMIN,
     SCANNER,
+    UPCOMING,
     bearer,
+    in_hours,
     make_event,
     make_pairing,
     make_ticket,
@@ -488,12 +490,13 @@ async def test_an_event_cannot_close_before_its_event_date(
         headers=headers,
         json={
             "name": "Early close",
-            "event_date": "2026-12-26",
-            "closes_at": "2026-12-25T12:00:00Z",
+            **UPCOMING,
+            "closes_at": in_hours(24).isoformat() + "Z",
         },
     )
 
     assert response.status_code == 422
+    assert "closes_at must not be before the event date" in response.text
 
 
 # --- Typed cap applies only to the printed-number fall-through -----------------

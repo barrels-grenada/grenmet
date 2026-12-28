@@ -41,10 +41,8 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 - **Till** (`src/components/till.tsx`): the signed-in business's Sell and Today tabs. The
   basket (`src/lib/cart.ts`, pure) and the sale in flight live in `Till`, so switching tab
   loses neither. Calls are in `src/lib/sales-api.ts` (generated client, schema-checked).
-  - **Layout** (`SellLayout` in `till.tsx`): on a phone the tiles, or the step after them; from
-    768 px the tiles stay and `basket.tsx`, the cash step and the receipt take turns beside them
-    (`useWide`). `ShopApp` draws the top line (the kit's `AppTop`) through Till's `top` prop, because
-    the tabs in it belong to `Till`. While the cash step is open the tiles are `inert`.
+  - **Layout** (`SellLayout`): from 768 px the basket, cash or receipt sits beside
+    the products. `ShopApp` draws `AppTop`. Cash disables the product controls.
   - **Sell** (`products.tsx`, `basket.tsx`): favourites grid (`GET /commerce/org/favourites`), all products while there are none, search
     over the business's products (loaded client side, up to 1,000), another amount (in a sheet), quantity
     steppers, then a cash step (quick amounts, change, short-by). A product's units are read once on first tap
@@ -98,18 +96,19 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 
 ## Rules
 
-- **Storage (ADR-0086):** `localStorage` holds the session token, the chosen business id,
-  the not-secret fresh-sign-in flag and the install hint's own record
-  (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
-  sale completes, never at sign-in; a snooze must outlive the tab). The possibly-recorded
-  sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; removed on a definite server answer, by a sign-out that has named it, and otherwise when the app is opened after 24 hours, #3778). The pending void (`shopkeeper.void.<user>.<business>.<sale>`: the void id and a save time) follows the same rules (#3881). Expired sale and void records are swept when the app starts or is shown again (`sweepExpiredAttempts`); a forced session end keeps its records so the same person can still ask the server after signing in again. `sessionStorage` holds
-  the sign-in attempt (verifier, state) for the round trip only, and a mark until it is finished. The access token stays in memory. The unfinished basket is
-  `shopkeeper.draft.<user>.<business scope>` (products, prices and counts, no customer; 12 hours, deleted by a
-  charge or a sign-out that has named it). Nothing in IndexedDB or a URL; the service-worker cache holds the
-  app's own files only. `src/components/shop-app.test.tsx` covers the storage split.
-  `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
-  slices) need their own decision before they are stored on the phone. The selling exceptions are the
-  possibly-recorded sale and void above (`localStorage`, per person and business, deleted by a sign-out that has named them, or when the app is opened after 24 hours).
+- **Storage (ADR-0086):** `localStorage` holds the session, business, fresh sign-in
+  flag, install hint (`pwa-kit.install.shopkeeper`) and these records:
+  - `shopkeeper.sale.<user>.<business>` and `shopkeeper.void.<user>.<business>.<sale>`
+    for attempts. No tokens or customer details. Expire after 24 hours. Sign-out
+    deletes named attempts. A forced session end keeps them for the same person.
+  - `shopkeeper.draft.<user>.<business scope>` for the basket, including prices
+    and counts. No customer details. Expires after 12 hours. A charge or sign-out
+    that names it deletes it.
+  `sessionStorage` holds only the in-flight sign-in attempt and unsettled sign-in
+  mark. The access token stays in memory. Nothing is kept in IndexedDB or a URL.
+  The worker caches the app files only. `src/components/shop-app.test.tsx` checks
+  storage. Stock and device data need their own storage decision.
+  `NEXT_PUBLIC_AUTH_URL` defaults to `https://auth.barrels.gd`.
 - Everything stays static: no server actions, no route handlers, no API
   logic in the app. Backend logic goes in FastAPI (`src/commerce/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`

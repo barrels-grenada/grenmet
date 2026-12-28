@@ -130,6 +130,8 @@ path-prefixed, auth-gated routes under `(admin)/`. All are gated by
 The HR document editor checks the file extension and size before upload and
 focuses the error message after a failed submission. The API checks the content.
 
+The duty roster prints the whole month. The week picker is hidden in print.
+
 ## Module notes
 
 - **Notifications + change history (shared across modules):** the header bell (`components/notifications/notification-bell.tsx`, polls unread count every 60s) is passed to the shared `AdminShell` as its `notifications` slot (`components/layout/gms-admin-shell.tsx`); inbox at `/notifications`, email opt-outs under Profile → Notifications, organisation settings in HR Setup → Notifications. `components/audit/record-history.tsx` (`RecordHistory` / `RecordHistoryButton`) shows `/api/v1/audit/{entity_type}/{entity_id}`; the API applies record access and masks sensitive values — never re-derive either client-side.

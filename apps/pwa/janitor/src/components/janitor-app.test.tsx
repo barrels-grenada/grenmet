@@ -55,6 +55,9 @@ function comeBackWith(query: string) {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   env.API_URL = "https://api.example.test";
   window.sessionStorage.clear();
   window.localStorage.clear();
@@ -306,7 +309,12 @@ describe("Janitor Me", () => {
       [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
       [LOGOUT]: () => new Response(null, { status: 204 }),
     });
-    const navigate = vi.fn();
+    const go = vi
+      .spyOn(window.history, "go")
+      .mockImplementation(() => undefined);
+    const navigate = vi.fn((_url: string) => {
+      go.mockClear();
+    });
     render(<JanitorApp navigate={navigate} />);
 
     const meTab = await screen.findByRole("button", { name: "Me" });
@@ -332,11 +340,14 @@ describe("Janitor Me", () => {
     expect(screen.queryByRole("region", { name: "Payslips" })).toBeNull();
     expect(document.body.textContent).not.toMatch(RE_ISSUE_NUMBER);
 
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     // Online, Sign out goes on to auth.barrels.gd, which can end the Barrels
     // account session on this phone too.
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(go).not.toHaveBeenCalled();
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.origin).toBe("https://auth.example.test");
     expect(url.pathname).toBe("/signed-out");

@@ -196,7 +196,9 @@ export function DutyRoster() {
   const phoneBlock = weekBlocks[phoneIndex] ?? 0;
   /** Below lg a whole month is too narrow to read: only the chosen week shows. */
   const phoneHidden = (index: number) =>
-    weekBlocks[index] === phoneBlock ? undefined : "hidden lg:table-cell";
+    weekBlocks[index] === phoneBlock
+      ? undefined
+      : "hidden lg:table-cell print:table-cell";
   function goToBlock(block: number) {
     const first = days.find((_, index) => weekBlocks[index] === block);
     if (first) setPhoneDayIso(first.iso);
@@ -511,7 +513,7 @@ export function DutyRoster() {
         </div>
       )}
 
-      <div className="grid gap-2 lg:hidden">
+      <div className="grid gap-2 lg:hidden print:hidden">
         <div className="flex items-center justify-between gap-2">
           <Button
             className="min-h-11"
@@ -563,11 +565,11 @@ export function DutyRoster() {
         </fieldset>
       </div>
       <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full border-collapse text-center text-xs">
+        <table className="w-full border-collapse text-center text-xs print:table-fixed">
           <thead className="bg-muted/50">
             <tr>
               <th
-                className="border-border bg-muted/50 sticky left-0 z-10 w-40 border-r px-2 py-1.5 text-left font-semibold"
+                className="border-border bg-muted/50 sticky left-0 z-10 w-40 border-r px-2 py-1.5 text-left font-semibold print:w-28"
                 rowSpan={2}
               >
                 Name
@@ -577,12 +579,12 @@ export function DutyRoster() {
                   {d.isSunday && i > 0 ? (
                     <td
                       aria-hidden="true"
-                      className="bg-background hidden w-2 lg:table-cell"
+                      className="bg-background hidden w-2 lg:table-cell print:table-cell"
                     />
                   ) : null}
                   <th
                     className={cn(
-                      "border-border w-7 min-w-6 border-l py-0.5 font-medium",
+                      "border-border w-7 min-w-6 border-l py-0.5 font-medium print:w-auto print:min-w-0",
                       d.isSunday && "text-destructive",
                       phoneHidden(i)
                     )}
@@ -598,7 +600,7 @@ export function DutyRoster() {
                   {d.isSunday && i > 0 ? (
                     <td
                       aria-hidden="true"
-                      className="bg-background hidden w-2 lg:table-cell"
+                      className="bg-background hidden w-2 lg:table-cell print:table-cell"
                     />
                   ) : null}
                   <th
@@ -660,7 +662,7 @@ export function DutyRoster() {
                             {d.isSunday && i > 0 ? (
                               <td
                                 aria-hidden="true"
-                                className="bg-background hidden lg:table-cell"
+                                className="bg-background hidden lg:table-cell print:table-cell"
                               />
                             ) : null}
                             <td

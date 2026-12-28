@@ -8,7 +8,7 @@ import {
   SignOutQuestion,
   StillSignedIn,
 } from "@barrelsgd/pwa-kit/components/shared-phone";
-import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import { leaveApp, useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import {
   deleteDrafts,
   draftKeys,
@@ -234,7 +234,7 @@ export function ShopApp({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -289,7 +289,7 @@ export function ShopApp({
     // would still find the account signed in. Offline, the fresh-credential flag
     // set by `signOut` makes the next sign-in ask for one.
     if (navigator.onLine) {
-      navigate(signedOutAddress(env.AUTH_URL));
+      leaveApp(signedOutAddress(env.AUTH_URL), navigate);
     }
   }
 

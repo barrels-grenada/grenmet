@@ -7,8 +7,9 @@ import { VAN_APP } from "@/lib/van-api";
 // What the driver typed and has not sent (packages/pwa-kit/src/lib/draft.ts). It is
 // never sent by itself: Save sends it, with the id it was first sent under.
 
-/** One product the driver changed. A price left alone is null: today's price applies. */
+/** One product the driver changed. A null price uses the saved list price. */
 export interface DraftLine {
+  readonly listPriceMinor?: number;
   readonly name?: string;
   readonly priceText: string | null;
   readonly productId: string;
@@ -45,6 +46,9 @@ function isLine(value: unknown): value is DraftLine {
   return (
     isText(line?.productId) &&
     (line.name === undefined || isText(line.name)) &&
+    (line.listPriceMinor === undefined ||
+      (Number.isSafeInteger(line.listPriceMinor) &&
+        line.listPriceMinor >= 0)) &&
     isTextOrNull(line?.priceText) &&
     Number.isInteger(line?.quantity) &&
     Number(line?.quantity) >= 0

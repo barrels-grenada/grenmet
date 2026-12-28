@@ -6,7 +6,7 @@ import {
   StillSignedIn,
   WaitingWorkQuestion,
 } from "@barrelsgd/pwa-kit/components/shared-phone";
-import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import { leaveApp, useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   readSignIn,
@@ -235,7 +235,7 @@ export function JanitorApp({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -276,7 +276,7 @@ export function JanitorApp({
     // (page cache) cannot show the last cleaner's name or areas to the next person.
     setScreen({ name: "sign-in", notice: null });
     if (navigator.onLine) {
-      navigate(signedOutAddress(env.AUTH_URL));
+      leaveApp(signedOutAddress(env.AUTH_URL), navigate);
     }
   }
 
@@ -627,7 +627,7 @@ async function stay(
         ? { name: "stayed", person: asked.before }
         : { name: "sign-in", notice: ENDED_NOTICE.expired }
     );
-    navigate(signedOutAddress(env.AUTH_URL));
+    leaveApp(signedOutAddress(env.AUTH_URL), navigate);
   } else if (session.hasSession()) {
     await resume(session, setScreen);
   } else {

@@ -4,7 +4,7 @@ import { AccountBar } from "@barrelsgd/pwa-kit/components/account-bar";
 import { OfflineNotice } from "@barrelsgd/pwa-kit/components/no-connection";
 import type { CountedWork } from "@barrelsgd/pwa-kit/components/shared-phone";
 import { StillSignedIn } from "@barrelsgd/pwa-kit/components/shared-phone";
-import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import { leaveApp, useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import {
   deleteDrafts,
   draftKeys,
@@ -207,7 +207,7 @@ export function ProductApp({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -253,7 +253,7 @@ export function ProductApp({
     // would still find the account signed in. Offline, the fresh-credential flag
     // set by `signOut` makes the next sign-in ask for one.
     if (navigator.onLine) {
-      navigate(signedOutAddress(env.AUTH_URL));
+      leaveApp(signedOutAddress(env.AUTH_URL), navigate);
     }
   }
 

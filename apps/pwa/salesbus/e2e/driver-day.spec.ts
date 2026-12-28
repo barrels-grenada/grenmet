@@ -279,7 +279,9 @@ test("a driver completes three stops and sees the day's totals", {
 
   await page.getByRole("button", { name: "See the day's totals" }).click();
   await expect(
-    page.locator("dd").getByText("XCD 37.50", { exact: true })
+    page
+      .getByRole("definition")
+      .and(page.getByText("XCD 37.50", { exact: true }))
   ).toBeVisible();
   await expect(page.getByText("XCD 30.00")).toBeVisible();
   await expect(page.getByText("Milk 1L × 3")).toBeVisible();

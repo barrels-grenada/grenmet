@@ -58,7 +58,7 @@ export function StopScreen(props: StopScreenProps) {
   );
 }
 
-/** The lines as kept, on today's products. A price left alone is today's price. */
+/** The prices and quantities kept for products still on the list. */
 function linesOf(
   products: readonly ProductChoice[],
   kept: StopDraft | null
@@ -68,7 +68,9 @@ function linesOf(
     return {
       productId: product.id,
       quantity: line?.quantity ?? 0,
-      priceText: line?.priceText ?? moneyText(product.currentPriceMinor),
+      priceText:
+        line?.priceText ??
+        moneyText(line?.listPriceMinor ?? product.currentPriceMinor),
     };
   });
 }
@@ -93,17 +95,31 @@ function soldTotal(lines: readonly LineEntry[]): number {
 /** The lines the driver changed. */
 function changedLines(
   products: readonly ProductChoice[],
-  lines: readonly LineEntry[]
+  lines: readonly LineEntry[],
+  kept: StopDraft | null
 ): StopDraft["lines"] {
   return lines.flatMap(({ priceText, productId, quantity }) => {
     const product = products.find((one) => one.id === productId);
+    const before = kept?.lines.find((one) => one.productId === productId);
+    const listPriceMinor = before
+      ? before.listPriceMinor
+      : (product?.currentPriceMinor ?? undefined);
     const own =
-      product && priceText !== moneyText(product.currentPriceMinor)
+      product &&
+      priceText !== moneyText(listPriceMinor ?? product.currentPriceMinor)
         ? priceText
         : null;
     return quantity === 0 && own === null
       ? []
-      : [{ name: product?.name, priceText: own, productId, quantity }];
+      : [
+          {
+            listPriceMinor,
+            name: product?.name,
+            priceText: own,
+            productId,
+            quantity,
+          },
+        ];
   });
 }
 
@@ -146,7 +162,7 @@ function StopForm({
   const lastSent = useRef<string | null>(kept?.lastSent ?? null);
   const inFlight = useRef(false);
 
-  const changed = changedLines(products, lines);
+  const changed = changedLines(products, lines, kept);
   const typed = (): StopDraft => ({
     arrivedAt: arrivedAt.current,
     cashText,
@@ -274,6 +290,25 @@ function StopForm({
           onRestart={onRestart}
           saving={saving}
         />
+        {skipping
+          ? null
+          : products.map(({ currentPriceMinor, id, name }) => {
+              const before = kept?.lines.find((line) => line.productId === id);
+              if (
+                !before?.quantity ||
+                currentPriceMinor === null ||
+                before.listPriceMinor === currentPriceMinor
+              ) {
+                return null;
+              }
+              return (
+                <p className="bg-pwa-surface rounded-xl p-3" key={id}>
+                  {before.listPriceMinor === undefined
+                    ? `${name} is now ${formatMoney(currentPriceMinor)}. The earlier list price was not kept. Check the price before saving.`
+                    : `${name} changed from ${formatMoney(before.listPriceMinor)} to ${formatMoney(currentPriceMinor)}. Check the price before saving.`}
+                </p>
+              );
+            })}
         {skipping ? (
           <SkipForm
             blocked={missing.length > 0}

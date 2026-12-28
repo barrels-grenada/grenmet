@@ -145,6 +145,9 @@ const SIGNED_IN_ROUTES = {
 };
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   window.sessionStorage.clear();
   window.localStorage.clear();
 });
@@ -1109,6 +1112,43 @@ describe("Salesbus without internet", () => {
     expect(Object.keys(window.localStorage).join()).not.toContain("draft");
   });
 
+  it("shows the old and current prices when a stop comes back", async () => {
+    signInAlready();
+    routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    await openCornerShop();
+    fireEvent.click(screen.getByRole("button", { name: "One more Milk 1L" }));
+    typeCash("12.50");
+    cleanup();
+    const [milk] = PRODUCT_PAGE.data;
+    routeFetch({
+      ...ON_THE_ROAD,
+      [PRODUCTS]: () =>
+        json(
+          200,
+          page([
+            {
+              ...milk,
+              current_price: { ...milk?.current_price, amount_minor: 1500 },
+            },
+          ])
+        ),
+    });
+    render(<VanApp />);
+    await openCornerShop();
+    expect(
+      screen.getByText(
+        "Milk 1L changed from XCD 12.50 to XCD 15.00. Check the price before saving."
+      )
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: "12.50 each, change the price of Milk 1L",
+      })
+    ).toBeVisible();
+    expect(cash()).toHaveValue("12.50");
+  });
+
   it("restores the whole stop and clears every entry on Start again", async () => {
     signInAlready();
     routeFetch(ON_THE_ROAD);
@@ -1156,7 +1196,12 @@ describe("Salesbus without internet", () => {
       ...ON_THE_ROAD,
       "POST /api/v1/auth/sessions/logout": () => json(200, {}),
     });
-    const navigate = vi.fn();
+    const go = vi
+      .spyOn(window.history, "go")
+      .mockImplementation(() => undefined);
+    const navigate = vi.fn((_url: string) => {
+      go.mockClear();
+    });
     render(<VanApp navigate={navigate} />);
     await openCornerShop();
     typeCash("10");
@@ -1166,10 +1211,13 @@ describe("Salesbus without internet", () => {
     finishSlide();
     screen.getByText(RE_NOT_FINISHED);
     expect(navigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
     fireEvent.click(
       screen.getByRole("button", { name: "Sign out and delete it" })
     );
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(go).not.toHaveBeenCalled();
     expect(Object.keys(window.localStorage).join()).not.toContain("draft");
   });
 

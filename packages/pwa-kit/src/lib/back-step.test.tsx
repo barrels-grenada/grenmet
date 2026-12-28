@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useBackStep } from "./back-step";
+import { leaveApp, useBackStep } from "./back-step";
 
 const depth = () => window.history.state?.pwaStep ?? 0;
 /** jsdom moves through the history, and the steps settle, on timers. */
@@ -109,6 +109,25 @@ describe("useBackStep", () => {
     expect(push).toHaveBeenCalledTimes(1);
     expect(depth()).toBe(1);
     push.mockRestore();
+  });
+
+  it("pauses Back while leaving and settles again on return", async () => {
+    const navigate = vi.fn();
+    render(<Screen name="tab" />);
+    await press("tab closed");
+    act(() => screen.getByRole("button", { name: "tab open" }).click());
+    leaveApp("/next", navigate);
+    expect(navigate).toHaveBeenCalledWith("/next");
+    await settled();
+    expect(depth()).toBe(1);
+
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true })
+    );
+    await settled();
+    expect(depth()).toBe(0);
+    await press("tab closed");
+    expect(depth()).toBe(1);
   });
 
   it("drops entries a reload left behind, and undoes Forward", async () => {

@@ -92,7 +92,7 @@ function product(id: string, name: string, priceMinor: number | null) {
   };
 }
 
-function page(data: unknown[]) {
+function page<T>(data: T[]) {
   return { data, count: data.length, page: 1, size: 200 };
 }
 
@@ -2160,6 +2160,59 @@ describe("the phone's Back in the till", () => {
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     await steps(1);
     expect(screen.queryByRole("button", { name: ONE_MORE_MILK })).toBeNull();
+  });
+});
+
+describe("turning a tablet", () => {
+  function openRotatingTill(overrides = {}) {
+    const media = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", () => media);
+    routeFetch({ ...catalogueRoutes(), ...overrides });
+    openTill();
+    return () =>
+      act(() => {
+        media.matches = !media.matches;
+        media.dispatchEvent(new Event("change"));
+      });
+  }
+
+  it("keeps typed cash", async () => {
+    const rotate = openRotatingTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    const cash = await screen.findByLabelText("Cash given (XCD)");
+    fireEvent.change(cash, { target: { value: "16.75" } });
+    rotate();
+    expect(screen.getByLabelText("Cash given (XCD)")).toHaveValue("16.75");
+  });
+
+  it("keeps the other amount and the selected unit", async () => {
+    const [each] = unitPage(MILK_ID, MILK_UNIT).data;
+    const rotate = openRotatingTill({
+      [`GET /api/v1/commerce/org/products/${MILK_ID}/units`]: () =>
+        json(
+          200,
+          page([
+            each,
+            { ...each, id: BREAD_UNIT, name: "six-pack", units_per_unit: 6 },
+          ])
+        ),
+    });
+    await tap(OTHER_AMOUNT);
+    const price = await screen.findByLabelText("Price (XCD)");
+    fireEvent.change(price, { target: { value: "3.25" } });
+    rotate();
+    expect.soft(screen.queryByLabelText("Price (XCD)")).toHaveValue("3.25");
+    const close = screen.queryByRole("button", { name: "Close" });
+    if (close) {
+      fireEvent.click(close);
+      finishSlide();
+    }
+    await tap(MILK_1L);
+    const unit = await screen.findByRole("radio", { name: SIX_PACK });
+    fireEvent.click(unit);
+    rotate();
+    expect(screen.getByRole("radio", { name: SIX_PACK })).toBeChecked();
   });
 });
 

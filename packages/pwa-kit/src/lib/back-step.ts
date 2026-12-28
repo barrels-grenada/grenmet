@@ -16,7 +16,8 @@ interface Step {
 
 const steps: Step[] = [];
 let moving = false;
-let planned = false;
+let planned: ReturnType<typeof setTimeout> | undefined;
+let leaving = false;
 let listening = false;
 
 /** How many entries of ours lie under the one on screen. */
@@ -27,7 +28,7 @@ function depth(): number {
 
 /** Makes the history as deep as the open steps, one move at a time. */
 function settle(): void {
-  if (moving) {
+  if (leaving || moving) {
     return; // The move under way settles again when it has arrived.
   }
   const now = depth();
@@ -43,17 +44,22 @@ function settle(): void {
 
 /** Settles once all screens of this change have opened and closed. */
 function plan(): void {
-  if (planned) {
+  if (leaving || planned !== undefined) {
     return;
   }
-  planned = true;
-  setTimeout(() => {
-    planned = false;
-    settle();
+  planned = setTimeout(() => {
+    planned = undefined;
+    // A page that is gone has no history left to move.
+    if (typeof window !== "undefined") {
+      settle();
+    }
   });
 }
 
 function onPop(): void {
+  if (leaving) {
+    return;
+  }
   if (!moving) {
     // The person went back. A step that refuses to close (a sale on its way) stays
     // open and gets its entry again when the history settles.
@@ -65,10 +71,31 @@ function onPop(): void {
   plan();
 }
 
+function onShow(event: PageTransitionEvent): void {
+  if (event.persisted && leaving) {
+    leaving = false;
+    moving = false;
+    plan();
+  }
+}
+
+/** Pauses Back steps while the browser leaves this page. */
+export function leaveApp(
+  url: string,
+  navigate: (url: string) => void = (next) => window.location.assign(next)
+): void {
+  listen();
+  leaving = true;
+  clearTimeout(planned);
+  planned = undefined;
+  navigate(url);
+}
+
 function listen(): void {
   if (!listening) {
     listening = true;
     window.addEventListener("popstate", onPop);
+    window.addEventListener("pageshow", onShow);
   }
 }
 

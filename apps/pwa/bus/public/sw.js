@@ -3,13 +3,13 @@
 // server said is ever in this cache: no name, price, stop or time.
 //
 // The same file in every app that uses it. Change packages/pwa-kit/scripts/shell-worker.js
-// and copy it to each app's public/sw.js; its shell-worker.test.ts compares them.
+// and run sync-shell-worker.mjs; its shell-worker.test.ts compares them.
 //
 // The page is asked from the network first, so a new version shows at the next
 // opening; the phone's copy serves when there is no answer within a few seconds.
 
-const CACHE = "pwa-shell-v2";
-const OLD_SHELLS = ["bus-shell", "pwa-shell"];
+const CACHE = "pwa-shell-v3";
+const OLD_SHELLS = ["bus-shell", "pwa-shell", "pwa-shell-v2"];
 const PAGE = "/";
 const PAGE_WAIT_MS = 4000;
 const OWN_FILES = /(?:src|href)="(\/(?:_next\/static|icons|fonts)\/[^"]+)"/gu;
@@ -37,7 +37,15 @@ async function keepPage(response) {
     }
   }
   await cache.addAll(missing);
-  await cache.put(PAGE, response);
+  // Keep the shell without the navigation's query.
+  const shell = response.url.includes("?")
+    ? new Response(response.body, {
+        headers: response.headers,
+        status: response.status,
+        statusText: response.statusText,
+      })
+    : response;
+  await cache.put(PAGE, shell);
   // Only the style sheet names the font, and an app may have none: the page is
   // readable without it.
   if (!(await cache.match(FONT))) {

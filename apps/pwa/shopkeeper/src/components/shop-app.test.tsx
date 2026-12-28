@@ -101,6 +101,9 @@ function comeBackWith(query: string) {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   window.sessionStorage.clear();
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -334,12 +337,21 @@ describe("Shop Keeper sign-in at auth.barrels.gd", () => {
   it("sends Sign out on to auth.barrels.gd, which can end the Barrels account session on this phone", async () => {
     signInAlready();
     routeFetch({ ...TILL_ROUTES, [LOGOUT]: () => json(200, {}) });
-    const navigate = vi.fn();
+    const go = vi
+      .spyOn(window.history, "go")
+      .mockImplementation(() => undefined);
+    const navigate = vi.fn((_url: string) => {
+      go.mockClear();
+    });
     render(<ShopApp navigate={navigate} />);
     await screen.findByText("Milk 1L");
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(go).not.toHaveBeenCalled();
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.origin).toBe("https://auth.example.test");
     expect(url.pathname).toBe("/signed-out");

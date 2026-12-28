@@ -68,7 +68,7 @@ function phone(
     location: { origin: ORIGIN },
     skipWaiting: () => undefined,
   };
-  runInNewContext(WORKER, { URL, caches, fetch, self, setTimeout });
+  runInNewContext(WORKER, { Response, URL, caches, fetch, self, setTimeout });
   const run = async (type: string) => {
     let work: Promise<unknown> | undefined;
     handlers.get(type)?.({
@@ -104,6 +104,7 @@ function phone(
 
 function page(body = HTML, extra = {}) {
   return {
+    body,
     clone() {
       return this;
     },
@@ -111,6 +112,7 @@ function page(body = HTML, extra = {}) {
     redirected: false,
     text: () => Promise.resolve(body),
     type: "basic",
+    url: `${ORIGIN}/`,
     ...extra,
   };
 }
@@ -139,13 +141,29 @@ test("opens the kept page without internet, also on the way back from sign-in", 
     return kept;
   });
   await app.start();
-  expect([...app.stores.keys()]).toEqual(["pwa-shell-v2"]);
+  expect([...app.stores.keys()]).toEqual(["pwa-shell-v3"]);
   online = false;
   expect(await app.open(`${ORIGIN}/`)).toBe(kept);
   expect(await app.open(`${ORIGIN}/?code=one&state=two`)).toBe(kept);
-  const names = [...(app.stores.get("pwa-shell-v2")?.keys() ?? [])].join(" ");
+  const names = [...(app.stores.get("pwa-shell-v3")?.keys() ?? [])].join(" ");
   expect(names.includes("/_next/static/a.js")).toBe(true);
   expect(names.includes("code")).toBe(false);
+});
+
+test("keeps the shell without the return address", async () => {
+  let current = page();
+  const app = phone(() => current);
+  app.stores.set("pwa-shell-v2", new Map([["/", current]]));
+  await app.start();
+  const callback = `${ORIGIN}/?code=one&state=two`;
+  current = page(HTML, { url: callback });
+  expect(await app.open(callback)).toBe(current);
+  const kept = [...app.stores.values()]
+    .find((cache) => cache.has("/"))
+    ?.get("/");
+  expect(kept?.url ?? "").not.toContain("?");
+  expect(await kept?.text()).toBe(HTML);
+  expect(app.stores.has("pwa-shell-v2")).toBe(false);
 });
 
 test("works in an app without a font of its own", async () => {
@@ -157,7 +175,7 @@ test("works in an app without a font of its own", async () => {
     return kept;
   });
   await app.start();
-  expect(app.stores.get("pwa-shell-v2")?.get("/")).toBe(kept);
+  expect(app.stores.get("pwa-shell-v3")?.get("/")).toBe(kept);
 });
 
 test("shows the new page when there is internet", async () => {
@@ -166,7 +184,7 @@ test("shows the new page when there is internet", async () => {
   await app.start();
   current = page('<script src="/_next/static/b.js"></script>');
   expect(await app.open(`${ORIGIN}/`)).toBe(current);
-  const files = [...(app.stores.get("pwa-shell-v2")?.keys() ?? [])];
+  const files = [...(app.stores.get("pwa-shell-v3")?.keys() ?? [])];
   expect(files.includes("/_next/static/b.js")).toBe(true);
   expect(files.includes("/_next/static/a.js")).toBe(true);
 });
@@ -222,7 +240,7 @@ test("never keeps an error page or a sign-in gate", async () => {
   ]) {
     answer = page("<p>not the app</p>", extra);
     await app.open(`${ORIGIN}/`);
-    expect(app.stores.get("pwa-shell-v2")?.get("/")).toBe(good);
+    expect(app.stores.get("pwa-shell-v3")?.get("/")).toBe(good);
   }
 });
 

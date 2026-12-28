@@ -119,7 +119,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   and build).
 - Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
   and the build writes `out/sw.js` (`pwa-kit-service-worker`, last step,
-  #2584), which the root layout registers, so the app opens without internet. Do not add `public/_redirects`.
+  #2584). The root layout registers it. No `public/_redirects`.
   `src/pages-files.test.ts` checks all of this.
 - Main controls 56 px; nothing smaller than 44 px; inputs 16 px or more.
 - Tests: `pnpm --filter @barrelsgd/pwa-janitor test`; type check

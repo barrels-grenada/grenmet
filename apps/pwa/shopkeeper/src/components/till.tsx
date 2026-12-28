@@ -382,29 +382,22 @@ function SellLayout({
   readonly still: boolean;
 }) {
   const wide = useWide();
-  if (!wide) {
-    return (
-      step ?? (
-        <>
-          <div className="flex flex-col gap-4 pb-20">{products}</div>
-          <BasketBar {...basket} />
-        </>
-      )
-    );
-  }
   return (
-    <div className="flex min-h-0 flex-1">
-      <div
-        className={`flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6 lg:px-8 ${still ? "opacity-50" : ""}`}
-        inert={still}
-      >
-        {products}
-      </div>
+    <div className="contents md:flex md:min-h-0 md:flex-1">
+      {wide || !step ? (
+        <div
+          className={`flex flex-col gap-4 pb-20 md:min-w-0 md:flex-1 md:overflow-y-auto md:p-6 lg:px-8 ${still ? "opacity-50" : ""}`}
+          inert={still}
+        >
+          {products}
+        </div>
+      ) : null}
       <aside
         aria-label="This sale"
-        className="border-pwa-rule w-[23rem] shrink-0 overflow-y-auto border-l p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] xl:w-[26rem] xl:p-6"
+        className="md:border-pwa-rule contents md:block md:w-[23rem] md:shrink-0 md:overflow-y-auto md:border-l md:p-5 md:pb-[max(1.25rem,env(safe-area-inset-bottom))] xl:w-[26rem] xl:p-6"
       >
-        {step ?? <BasketPane {...basket} />}
+        {step ??
+          (wide ? <BasketPane {...basket} /> : <BasketBar {...basket} />)}
       </aside>
     </div>
   );

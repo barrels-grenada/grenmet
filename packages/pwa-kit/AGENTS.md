@@ -1,10 +1,7 @@
 # @barrelsgd/pwa-kit — agent context
 
-The shared base for every phone app in `apps/pwa/*` (owner decision, November
-2026: all mobile apps are installable React web apps, not native or React
-Native apps, and no app-store listing for now). Built on it today: the events
-scanner (`apps/pwa/printix`), Shop Keeper, Salesbus and Janitor; planned apps
-include GMS Weather, Bus, Parking, Taxi and Traveler.
+Shared base for `apps/pwa/*`. Phone apps are installable React web apps
+(owner decision, November 2026). App-store listings are out of scope.
 
 ## What is here
 
@@ -68,41 +65,8 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
   (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
   `src/headers/csp-headers.ts`.
-- `scripts/shell-worker.js`: the service worker of Bus, Parking, Salesbus and Shop
-  Keeper. It keeps the page and its files so the app opens without internet, asks the
-  network for the page first, and never holds an API answer. Change it here and copy
-  it to each app's `public/sw.js` (`src/lib/shell-worker.test.ts` compares them).
-- `scripts/build-service-worker.mjs` (bin `pwa-kit-service-worker`, Janitor only,
-  #2584): writes `out/sw.js`, which keeps the listed public shell files only,
-  never API answers, sign-in returns or queued work. Janitor registers it; it also serves the label
-  pages (`/a/<label>`), which the shared worker does not.
-
-## The top line, the tabs and two columns
-
-- `components/app-top.tsx` (`AppTop`): the line below, with the notice or the sign-out question
-  that must be read under it. This is the one an app uses.
-- `components/app-bar.tsx` (`AppBar`): one line with the business, the main screens and the
-  account button, which opens a sheet with who is signed in and Sign out. The tabs are one
-  `<nav>`: at the foot on a phone, in the line from 768 px. The page leaves room for them on a
-  phone. `wait` says why nobody may leave now, and switches both ways out off. Shop Keeper and
-  Salesbus use it; Parking has `AccountBar`, which says the same without tabs.
-- `lib/use-wide.ts` (`useWide`): true from 768 px. Only for a part that is a different thing on a
-  phone; everything else changes with `md:` classes. Without `matchMedia` it is the phone.
-- `components/icons.tsx` (`Icon`): the few line icons of these parts. Always decoration.
-- `Sheet` takes `closeButton` for a sheet without a Cancel of its own.
-
-## Without internet, and the phone's Back
-
-- `components/offline-shell.tsx` registers `/sw.js` (in the root layout, production
-  builds only). `components/no-connection.tsx`: `NoConnection` is the whole screen when
-  there is nothing true to show; it shows nothing read earlier and tries again when the
-  internet is back. `OfflineNotice` stands above a screen that was read before. Never
-  show an earlier answer without it.
-- `lib/draft.ts`: what a person typed and has not sent, through a restart. Per person
-  and form in `localStorage`, 12 hours, never sent by itself. The app must sweep on
-  opening (`sweepDrafts`), count drafts in its sign-out question (`draftWork`) and delete
-  them at sign-out. A draft holding a price or a version is checked against the server's
-  before it is used. Not for work that must be sent: that is `work-outbox.ts`.
+- For the shared workers, app bars and offline drafts, see
+  [Phone app kit](../../docs/web/phone-app-kit.md).
 - `lib/back-step.ts` (`useBackStep(open, onBack)`): one call for each screen, sheet or
   tab that Back should close. Nothing else in an app touches the history, except the
   sign-in return, which only replaces its own entry. The kit's `Sheet` has its step.

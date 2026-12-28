@@ -17,7 +17,7 @@ import { APP_STATUS, appStatus } from "./app-status";
 // the Airports Authority website (home page choice, 27 Dec 2026). Apps the owner chose not
 // to list are simply absent; `hidden` counts only the existing launcher keys the
 // status map names so they get no public tile.
-const PICKED = { hidden: 2, live: 15, soon: 24 } as const;
+const PICKED = { hidden: 2, live: 16, soon: 23 } as const;
 // Scan is live but a companion tool: it has a status and a record, not a listing.
 const COMPANIONS = 1;
 const TOTAL = PICKED.hidden + PICKED.live + PICKED.soon;

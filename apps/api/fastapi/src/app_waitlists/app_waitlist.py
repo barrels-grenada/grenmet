@@ -44,7 +44,6 @@ COMING_SOON_APP_NAMES: dict[str, str] = {
     "hr": "HR",
     "jobs": "Barrels Jobs",
     "education": "Learn",
-    "gaa": "Airports Authority",
     "knowledge": "Barrels Knowledge",
     "daily-home": "Barrels daily home",
     "passport": "Barrels Passport",

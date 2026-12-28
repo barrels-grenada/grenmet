@@ -52,7 +52,7 @@ export const APP_STATUS = {
   community: "soon",
   signal: "live",
   games: "live",
-  gaa: "soon",
+  gaa: "live",
   elections: "live",
   streaming: "soon",
   health: "soon",

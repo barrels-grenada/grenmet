@@ -363,8 +363,10 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     install: "open",
     publisher: "barrels",
     category: "airport",
+    kind: "web",
     name: "Airports Authority",
     summary: "The Authority’s website: airports, projects and notices",
+    url: "https://gaa.barrels.gd",
   },
   elections: {
     audiences: ["personal"],

@@ -78,7 +78,7 @@ order:
   does not know who is staff.
 - **Coming soon:** the apps are a plain list with Notify me. The script draws them
   as dashed circles beside the chosen app's entry; "Show as a list" brings the
-  list back. Five or six circles is the aim, more than nine is a list.
+  list back. Four to six circles is the aim, more than nine is a list.
 - **Newsletter**, the page's own links in columns, then the shared footer.
 
 **What shows is decided by the catalogue.** `AREAS` in

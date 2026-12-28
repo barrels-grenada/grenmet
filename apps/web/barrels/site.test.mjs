@@ -417,6 +417,16 @@ test("a test copy links to no live app; the main build only to live ones", () =>
   }
 });
 
+test("the Authority's website is an open tile in the airport band", () => {
+  const html = read("index.html");
+  const airport = html.slice(
+    html.indexOf('id="airport"'),
+    html.indexOf('id="business"')
+  );
+  assert.ok(airport.includes('href="https://gaa.barrels.gd"'));
+  assert.ok(!html.includes('data-soon-id="gaa"'));
+});
+
 test("forms post JSON to FastAPI with the barrels list, never a native submit", () => {
   const forms = read("forms.mjs");
   assert.ok(forms.includes("/api/v1/subscriptions"));

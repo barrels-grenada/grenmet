@@ -45,6 +45,10 @@ export const senderRequestCreateSchema = z.strictObject({
    */
   airport: z.union([z.string().max(80), z.null().nullable()]).optional(),
   /**
+   * Airport Corrected
+   */
+  airport_corrected: z.boolean().optional().default(false),
+  /**
    * Details
    */
   details: z.discriminatedUnion("kind", [

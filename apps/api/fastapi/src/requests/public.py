@@ -108,37 +108,40 @@ async def _lock(session: AsyncSession, name: str) -> None:
     )
 
 
-async def _already_stored(
+async def _stored(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> SenderRequest | None:
     """The request a first try stored, when its answer was lost on the way back."""
-    request: SenderRequest | None = await session.scalar(
+    return await session.scalar(
         select(SenderRequest).where(
             SenderRequest.site_key == site.key,
             SenderRequest.request_key == body.request_key,
         )
     )
-    if request is None:
-        return None
+
+
+def _require_same_answers(
+    request: SenderRequest, site: ResolvedSite, body: SenderRequestCreate
+) -> None:
     if (
         request.organisation_id != site.organisation_id
         or request.email != normalise_email(str(body.email))
         or request.details != body.details.model_dump(mode="json")
-        or (request.name, request.phone, request.airport)
-        != (body.name, body.phone, body.airport)
+        or (request.name, request.phone) != (body.name, body.phone)
+        or (request.airport != body.airport and not body.airport_corrected)
     ):
         raise RequestConflictError("This form was already sent with other answers")
-    return request
 
 
-async def require_sendable(
+async def require_open_or_stored(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> None:
-    """The form is open, or this is a second try of a request that is stored: its
-    sender gets the reference even when the form was closed or a date passed in
-    between."""
-    if await _already_stored(session, site, body) is None:
-        await require_target(session, site, body)
+    """Skip the bot check for a closed kind unless the key may be a replay."""
+    if (
+        body.details.kind not in (await forms(session, site)).kinds
+        and await _stored(session, site, body) is None
+    ):
+        raise FormNotOpenError()
 
 
 async def _saved_since(
@@ -224,8 +227,9 @@ async def submit(
         text("SELECT set_config('lock_timeout', :value, true)"), {"value": LOCK_WAIT}
     )
     await _lock(session, f"requests-send:{site.key}:{body.request_key}")
-    stored = await _already_stored(session, site, body)
+    stored = await _stored(session, site, body)
     if stored is not None:
+        _require_same_answers(stored, site, body)
         return stored
     open_forms = await require_target(session, site, body)
     email = normalise_email(str(body.email))

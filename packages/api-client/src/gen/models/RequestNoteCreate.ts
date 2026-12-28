@@ -12,4 +12,5 @@ export type RequestNoteCreate = {
    * @maxLength 1000
    */
   text: string;
+  opened_at?: string | null;
 };

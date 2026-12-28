@@ -15,7 +15,11 @@ import { env } from "@/lib/env";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
-import { REQUEST_PAGE } from "@/lib/requests/pages";
+import {
+  FOUND_ITEMS_PAGE,
+  foundItemsReturnTo,
+  REQUEST_PAGE,
+} from "@/lib/requests/pages";
 
 const PUBLIC_PATHS = [
   "/signin",
@@ -158,7 +162,15 @@ function route(
       return withCsp(signedOutApi(request));
     }
     const signInUrl = new URL("/signin", request.url);
-    signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
+    signInUrl.searchParams.set(
+      "returnTo",
+      FOUND_ITEMS_PAGE.test(pathname)
+        ? foundItemsReturnTo(
+            pathname,
+            request.nextUrl.searchParams.get("request")
+          )
+        : `${pathname}${search}`
+    );
     return withCsp(NextResponse.redirect(signInUrl));
   }
   return next();

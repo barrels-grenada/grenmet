@@ -173,10 +173,15 @@ describe("RequestForm", () => {
   it.each([
     ["newly required", []],
     ["replaced", ["North"]],
+    [
+      "restored before the refresh",
+      ["North", "MBIA", "Herbert A. Blaize Airport"],
+    ],
   ])(
     "refreshes %s airports and keeps the answers on the form",
     async (_, previous) => {
       open(["feedback"], previous);
+      api.sendRequest.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       api.sendRequest.mockResolvedValueOnce({
         ok: false,
         message: "Please check your answers and try again.",
@@ -202,13 +207,22 @@ describe("RequestForm", () => {
       } else {
         expect(screen.queryByLabelText("Airport")).not.toBeInTheDocument();
       }
-      open(["feedback"], ["MBIA", "Herbert A. Blaize Airport"]);
+      const restored = previous.length > 1;
+      open(
+        ["feedback"],
+        restored ? previous : ["MBIA", "Herbert A. Blaize Airport"]
+      );
       await user.click(screen.getByRole("button", { name: "Send request" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "The airport choices changed"
+        "could not confirm"
+      );
+      expect(type).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Send request" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        restored ? "Please check your answers" : "The airport choices changed"
       );
       const airport = screen.getByLabelText("Airport");
-      expect(airport).toHaveValue("");
+      expect(airport).toHaveValue(restored ? "North" : "");
       expect(type).toHaveValue("compliment");
       expect(screen.getByLabelText("Your message")).toHaveValue("Thank you.");
       expect(screen.getByLabelText("Your name")).toHaveValue("Jane Reader");
@@ -221,7 +235,14 @@ describe("RequestForm", () => {
       expect(await screen.findByText(REFERENCE)).toBeInTheDocument();
       expect(api.sendRequest).toHaveBeenLastCalledWith(
         "https://api.example.test",
-        expect.objectContaining({ airport: "MBIA" })
+        expect.objectContaining({
+          airport: "MBIA",
+          airport_corrected: true,
+          request_key: api.sendRequest.mock.calls[0]?.[1].request_key,
+        })
+      );
+      expect(api.sendRequest.mock.calls[1]?.[1]).toEqual(
+        api.sendRequest.mock.calls[0]?.[1]
       );
     }
   );
@@ -258,7 +279,8 @@ describe("RequestForm", () => {
     api.sendRequest
       .mockResolvedValueOnce({ ok: false, message: "Verification failed." })
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue({ ok: false, message: "Too slow." });
+      .mockResolvedValueOnce({ ok: false, message: "Verification failed." })
+      .mockResolvedValueOnce({ ok: true, data: { reference: REFERENCE } });
     const user = userEvent.setup();
     render(<RequestForm slug="feedback" />);
     await user.selectOptions(
@@ -273,22 +295,21 @@ describe("RequestForm", () => {
     await user.click(send);
     expect(await screen.findByText("Verification failed.")).toBeInTheDocument();
     await user.click(send);
-    expect(
-      await screen.findByText("Could not reach the server. Please try again.")
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "could not confirm"
+    );
     expect(message).toHaveValue("The signs are hard to read.");
-    // The same answers again are the same request; other answers are a new one.
     await user.click(send);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Verification failed."
+    );
     await user.type(message, "!");
+    expect(message).toHaveValue("The signs are hard to read.");
     await user.click(send);
-    // Back to the first answers: still the first request.
-    await user.type(message, "{Backspace}");
-    await user.click(send);
-    await waitFor(() => expect(api.sendRequest).toHaveBeenCalledTimes(5));
+    expect(await screen.findByText(REFERENCE)).toBeInTheDocument();
+    expect(api.sendRequest).toHaveBeenCalledTimes(4);
     const keys = api.sendRequest.mock.calls.map(([, body]) => body.request_key);
-    expect(new Set(keys.slice(0, 3)).size).toBe(1);
-    expect(keys[3]).not.toBe(keys[0]);
-    expect(keys[4]).toBe(keys[0]);
+    expect(new Set(keys).size).toBe(1);
   });
 
   it("sends the same answers again after midnight, but no new ones", async () => {

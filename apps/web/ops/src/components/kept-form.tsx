@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
-import { SEND_AGAIN } from "@/lib/once";
+import { EXPIRED_NOTE_FORM, retryWindowEnded, SEND_AGAIN } from "@/lib/once";
 
 /** Forms on this page with text that is not saved yet. */
 const unsaved = new Set<HTMLFormElement>();
@@ -31,6 +31,7 @@ const NO_ANSWER: Said = {
   next: "look",
   text: "No answer came back, so we do not know whether this was saved. Your text is still here. Check your connection, then look at the page in a new tab before you send it again.",
 };
+const RETRY_EXPIRED: Said = { next: "look", text: EXPIRED_NOTE_FORM };
 
 /** After these the page has changed or may have; reading it here would drop the text. */
 const LOOK_FIRST: ReadonlySet<string | undefined> = new Set([
@@ -54,6 +55,7 @@ function refused(
     return unconfirmed(once);
   }
   const text = answer.message ?? "That did not go through. Try again.";
+  if (text === EXPIRED_NOTE_FORM) return RETRY_EXPIRED;
   if (answer.kind === "partial") return { next: "reload", text };
   return LOOK_FIRST.has(answer.kind) ? { next: "look", text } : { text };
 }
@@ -128,6 +130,7 @@ export function KeptForm({
   className,
   keep,
   once,
+  onceOpenedAt,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
@@ -136,6 +139,8 @@ export function KeptForm({
   keep?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
   once?: string;
+  /** A note's retry window starts when the server rendered its key. */
+  onceOpenedAt?: string;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -146,6 +151,8 @@ export function KeptForm({
   const own = useRef<HTMLFormElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const [request] = useState(once);
+  const [openedAt] = useState(onceOpenedAt);
+  const expired = () => openedAt !== undefined && retryWindowEnded(openedAt);
 
   useEffect(() => {
     const form = own.current;
@@ -183,6 +190,10 @@ export function KeptForm({
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current) return;
+    if (expired()) {
+      setSaid(RETRY_EXPIRED);
+      return;
+    }
     sending.current = true;
     setBusy(true);
     setSaid(null);
@@ -206,9 +217,12 @@ export function KeptForm({
       // Only a part went through, but the text did.
       if (answer?.kind === "partial" && same) unsaved.delete(form);
       if (answer?.kind === "ok") setSaid(TYPED_SINCE);
-      else setSaid(refused(response.status, answer, request));
+      else
+        setSaid(
+          expired() ? RETRY_EXPIRED : refused(response.status, answer, request)
+        );
     } catch {
-      setSaid(unconfirmed(request));
+      setSaid(expired() ? RETRY_EXPIRED : unconfirmed(request));
     }
     sending.current = false;
     setBusy(false);
@@ -226,6 +240,9 @@ export function KeptForm({
     >
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
+      {openedAt ? (
+        <input name="opened_at" type="hidden" value={openedAt} />
+      ) : null}
       <div className="space-y-4" inert={done}>
         {children}
       </div>

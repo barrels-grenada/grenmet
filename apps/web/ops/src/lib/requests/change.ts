@@ -49,7 +49,7 @@ function operation(id: string, input: ChangeRequest) {
         return requestsAssignRequest({ ...call, body }).unwrap();
       }
       case "note": {
-        const body = { text: input.text };
+        const body = { text: input.text, opened_at: input.opened_at };
         return requestsCreateRequestNote({
           ...call,
           body,

@@ -14,4 +14,8 @@ export const requestNoteCreateSchema = z.strictObject({
    * Text
    */
   text: z.string().min(2).max(1000),
+  /**
+   * Opened At
+   */
+  opened_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

@@ -30,6 +30,7 @@ export async function ReportFrame<T>({
   module = "the ops log",
   org,
   path,
+  returnTo = path,
   title,
   what,
   words,
@@ -41,18 +42,20 @@ export async function ReportFrame<T>({
   org: string;
   /** The page's own address, without the query. */
   path: string;
+  /** The page to reopen after sign-in, including any validated query. */
+  returnTo?: string;
   title: string;
   /** What could not be read, for example "The actions". */
   what: string;
   words?: NoticeWords;
 }) {
   const flash = flashOn(await cookies(), path);
-  const session = await requireSession(path);
+  const session = await requireSession(returnTo);
   const menuRead = menuFor(session.accessToken, org);
   const result = await load(session.accessToken);
   const menu = await menuRead;
   if (result.kind === "signed-out") {
-    redirect(`/signin?returnTo=${encodeURIComponent(path)}`);
+    redirect(`/signin?returnTo=${encodeURIComponent(returnTo)}`);
   }
   if (result.kind === "not-found") notFound();
   return (

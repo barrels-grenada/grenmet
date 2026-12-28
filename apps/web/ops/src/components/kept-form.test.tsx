@@ -16,7 +16,9 @@ vi.mock("@/lib/next-page", async () => ({
 }));
 
 import { SEND_AGAIN } from "@/lib/once";
+import { detail, OFFICER } from "@/test/request-fixtures";
 import { KeptForm } from "./kept-form";
+import { RequestForms } from "./requests/request-forms";
 import { WriterProvider } from "./writer";
 
 afterEach(() => {
@@ -25,6 +27,7 @@ afterEach(() => {
 });
 
 const NEW_TAB = /in a new tab$/u;
+const UUID = /^[0-9a-f-]{36}$/u;
 
 /** Whether the browser would ask before the page is left. */
 function leaving() {
@@ -65,38 +68,70 @@ function answer(status: number, body: object) {
   return fetchMock;
 }
 
+function drawNote() {
+  render(
+    <WriterProvider id={OFFICER}>
+      <RequestForms
+        api="/api/org/gaa/requests/req_1/change"
+        choices={null}
+        me={OFFICER}
+        request={detail({ steps: ["note"] })}
+      />
+    </WriterProvider>
+  );
+  fireEvent.click(screen.getByText("Write an internal note"));
+  const text = screen.getByLabelText("Note", { exact: false });
+  fireEvent.input(text, { target: { value: "They phoned." } });
+  return {
+    text,
+    button: screen.getByRole("button", { name: "Save the note" }),
+  };
+}
+
 describe("KeptForm", () => {
   it("retries a note with the same key when the reply after saving is truncated", async () => {
-    const notes = new Map<string, string>();
-    const saveNote = vi.fn((_url: string, init: RequestInit) => {
-      const { request, text } = JSON.parse(String(init.body));
-      const first = !notes.has(request);
-      notes.set(request, text);
-      return Promise.resolve(
-        first
-          ? new Response('{"kind":', { status: 201 })
-          : Response.json({ kind: "ok" }, { status: 201 })
-      );
-    });
+    const saveNote = vi
+      .fn<(_url: string, init: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(new Response('{"kind":', { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ kind: "ok" }, { status: 201 }));
     vi.stubGlobal("fetch", saveNote);
     goTo.mockClear();
-    render(
-      <KeptForm action="/api/org/gaa/requests/req_1/change" once="note-key">
-        <input name="change" type="hidden" value="note" />
-        <textarea aria-label="Note" name="text" />
-        <button type="submit">Save the note</button>
-      </KeptForm>
-    );
-    const text = screen.getByLabelText("Note");
-    fireEvent.input(text, { target: { value: "They phoned." } });
-    const button = screen.getByRole("button", { name: "Save the note" });
+    const { button, text } = drawNote();
     fireEvent.click(button);
     expect(await screen.findByRole("alert")).toHaveTextContent(SEND_AGAIN);
     expect(text).toHaveValue("They phoned.");
     fireEvent.click(button);
     await waitFor(() => expect(goTo).toHaveBeenCalled());
     expect(saveNote).toHaveBeenCalledTimes(2);
-    expect([...notes]).toEqual([["note-key", "They phoned."]]);
+    const bodies = saveNote.mock.calls.map(([, init]) =>
+      JSON.parse(String(init.body))
+    );
+    expect(bodies[0]).toMatchObject({
+      change: "note",
+      opened_at: expect.any(String),
+      request: expect.stringMatching(UUID),
+      text: "They phoned.",
+    });
+    expect(bodies[1]).toEqual(bodies[0]);
+  });
+
+  it("keeps an expired note and directs the writer to history", async () => {
+    const opened = new Date("2027-01-01T12:00:00Z");
+    vi.useFakeTimers({ now: opened, toFake: ["Date"] });
+    try {
+      const fetchMock = answer(502, { kind: "unsure", message: UNSURE });
+      const { button, text } = drawNote();
+      fireEvent.click(button);
+      expect(await screen.findByRole("alert")).toHaveTextContent(SEND_AGAIN);
+      vi.setSystemTime(new Date("2027-01-02T12:00:00Z"));
+      fireEvent.click(button);
+      expect(await screen.findByRole("alert")).toHaveTextContent("notes first");
+      expect(screen.getByRole("link", { name: NEW_TAB })).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(text).toHaveValue("They phoned.");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends the person to look first when it may be saved", async () => {

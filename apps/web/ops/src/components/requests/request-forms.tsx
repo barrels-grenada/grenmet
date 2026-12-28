@@ -243,7 +243,12 @@ function NoteForm({ api }: { api: string }) {
   return (
     <details>
       <summary className={PRESSED}>Write an internal note</summary>
-      <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
+      <KeptForm
+        action={api}
+        className="mt-3 space-y-4"
+        once={randomUUID()}
+        onceOpenedAt={new Date().toISOString()}
+      >
         <input name="change" type="hidden" value="note" />
         <TextBox
           hint="Only colleagues read it. It is removed together with the contact details."

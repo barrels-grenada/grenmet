@@ -27,6 +27,10 @@ export type SenderRequestCreate = {
   email: string;
   phone?: string | null;
   airport?: string | null;
+  /**
+   * @default false
+   */
+  airport_corrected?: boolean;
   details:
     | (LostPropertyDetails & {
         kind: "lost_property";

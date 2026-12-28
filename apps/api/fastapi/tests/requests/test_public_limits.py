@@ -250,6 +250,73 @@ async def test_a_second_try_gets_its_reference_after_the_form_closed(
     assert fresh.status_code == 404
 
 
+@pytest.mark.parametrize("commit_first", [True, False])
+async def test_airport_retry_waits_for_the_original_submission(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    commit_first: bool,
+) -> None:
+    desk = await open_desk(db_async, async_client, airports=("North",))
+    payload = form("feedback", airport="North")
+    url = f"{API}/public/{desk.site_key}/requests"
+    submitted, release, retry_at_lock = (asyncio.Event() for _ in range(3))
+    original_submit = public.submit
+    original_lock = public._lock
+    first_session = None
+
+    async def submit(session, site, body):
+        nonlocal first_session
+        if first_session is not None:
+            return await original_submit(session, site, body)
+        first_session = session
+        stored = await original_submit(session, site, body)
+        submitted.set()
+        await release.wait()
+        if not commit_first:
+            raise public.AppValidationError("First try rolled back")
+        return stored
+
+    async def lock(session, name):
+        if session is not first_session and name.startswith("requests-send:"):
+            retry_at_lock.set()
+        await original_lock(session, name)
+
+    monkeypatch.setattr(public, "submit", submit)
+    monkeypatch.setattr(public, "_lock", lock)
+    first = asyncio.create_task(async_client.post(url, json=payload))
+    retry = None
+    try:
+        await asyncio.wait_for(submitted.wait(), timeout=5)
+        await db_async.execute(
+            update(RequestSettings)
+            .where(RequestSettings.organisation_id == desk.org_id)
+            .values(airports=["South"])
+        )
+        await db_async.commit()
+        retry = asyncio.create_task(async_client.post(url, json=payload))
+        done, _ = await asyncio.wait({retry}, timeout=0.2)
+        assert not done, retry.result().text if done else ""
+        await asyncio.wait_for(retry_at_lock.wait(), timeout=4)
+    finally:
+        release.set()
+        original = await first
+        replay = await retry if retry is not None else None
+
+    assert replay is not None
+    assert (original.status_code, replay.status_code) == (
+        (201, 201) if commit_first else (422, 422)
+    )
+    corrected = {**payload, "airport": "South", "airport_corrected": True}
+    correction = await async_client.post(url, json=corrected)
+    assert correction.status_code == 201, correction.text
+    if commit_first:
+        assert replay.json() == original.json() == correction.json()
+    changed = await async_client.post(url, json={**corrected, "name": "Other Name"})
+    assert changed.status_code == 409, changed.text
+    assert await _count(db_async, desk) == 1
+
+
 async def test_a_second_try_after_midnight_gets_its_reference(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,

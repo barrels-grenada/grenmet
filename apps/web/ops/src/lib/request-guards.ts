@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { reportFormPage } from "@/lib/report-pages";
-import { requestFormPage } from "@/lib/requests/pages";
+import {
+  FOUND_ITEMS_PAGE,
+  foundItemsReturnTo,
+  requestFormPage,
+} from "@/lib/requests/pages";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
@@ -57,9 +61,15 @@ function formPage(pathname: string): string {
 }
 
 export function signInAfterPost(request: Request) {
-  const page = formPage(new URL(request.url).pathname);
+  const { pathname, searchParams } = new URL(request.url);
+  const page = formPage(pathname);
   const url = new URL("/signin", getRequestOrigin(request.headers));
-  url.searchParams.set("returnTo", page);
+  url.searchParams.set(
+    "returnTo",
+    FOUND_ITEMS_PAGE.test(page)
+      ? foundItemsReturnTo(page, searchParams.get("request"))
+      : page
+  );
   const response = NextResponse.redirect(url, {
     headers: { "Cache-Control": "no-store" },
     status: 303,

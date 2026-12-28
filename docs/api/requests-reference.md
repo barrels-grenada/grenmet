@@ -32,11 +32,14 @@ and take at most 32 KiB (413; 411 without a length).
 
 `request_key` is a random UUID the form makes. The same request sent again with the same
 key on the same site answers the first reference and stores nothing; other answers with
-that key are a 409. This holds after the form closes, its airports change or a date in the
-answers passes.
+that key are a 409. After correcting an airport, send the same key with
+`airport_corrected: true` to get the first reference even if the airport differs.
+The other answers must still match. This holds after the form closes, its airports
+change or a date in the answers passes.
 
-Sending works in this order: size, fields, the limit a minute, the site and form, the bot
-check with no transaction open, the limit an hour, the site and form again, the write. The
+The API checks the size, fields, per-minute limit, site and kind before the bot check.
+After the bot check and the hourly limit it checks the site again and takes the
+submission lock. The key is resolved under that lock before airport and date validation. The
 number of saved requests never closes a form. Past 30 an hour in one organisation its mails
 go out one request a minute, each after the last one waiting, and inbox readers get one notice an hour.
 When the next free minute is more than 4 hours away the request is stored without its two
@@ -108,12 +111,17 @@ one's own too, because the history does not hold it.
 
 Assignment with `take: true` assigns the request to the caller and keeps the current
 team. If the request is new and the caller holds `requests.requests.progress`, the same
-transaction records the start. A separate `start` can also send `seen.assignee_user_id` as
+transaction records the start. When `seen` is supplied, Take returns the current request
+without writing if it is already assigned to the caller. Otherwise any assignment
+since that view, including the caller's own, answers 409. A separate `start` can also send `seen.assignee_user_id` as
 shown, including null for nobody. A different assignee answers 409.
 
 Notes take an optional `Idempotency-Key` scoped to the writer and organisation. Within
 24 hours, a repeat with the same request and text returns the current request with
 `Idempotency-Replayed: true`. A repeat with different text or a different request answers 409.
+Ops always sends the key and `opened_at`. The API accepts this optional UTC
+timestamp on a keyed note and refuses it once the form is 24 hours old, even
+if the replay record has expired. Check the notes before sending again from a fresh form.
 
 `PUT /org/settings` and `PATCH /org/found-items/{id}` take `seen` too: the settings, or the
 fields that are changed, as they were shown. Other values there now answer 409 and nothing is

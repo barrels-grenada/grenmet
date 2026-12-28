@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => vi.fn());
 const membershipFor = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session", () => ({
+  getSession: async () => ({ accessToken: "tok", userId: OFFICER }),
+}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   // The operation runs on a client that hands its call to `api`.
@@ -30,6 +33,7 @@ vi.mock("@/lib/actions", async () => {
 });
 
 import { createFetch } from "@barrelsgd/api-client";
+import { POST } from "@/app/api/org/[org]/requests/[id]/change/route";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { detail, OFFICER } from "@/test/request-fixtures";
@@ -39,6 +43,9 @@ import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const SEEN = { collected_item_ids: [], found_item_ids: [], history: 1 };
 const NOTE_KEY = "a10bcffd-b978-4820-a80c-8ad4496565fa";
+const OPENED = new Date().toISOString();
+const MISSING_KEY = /still here.*send it again/u;
+const EXPIRED_FORM = /notes first/u;
 const ID = "req_00000000000000a1";
 const BASE = `/requests/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
@@ -144,13 +151,18 @@ describe("one step on a request", () => {
   it("sends the note's form key to the API", async () => {
     api.mockResolvedValue(detail());
     expect(
-      await change({ change: "note", text: "They phoned.", request: NOTE_KEY })
+      await change({
+        change: "note",
+        text: "They phoned.",
+        request: NOTE_KEY,
+        opened_at: OPENED,
+      })
     ).toMatchObject({ kind: "ok" });
     expect(calls()).toEqual([
       {
         method: "POST",
         path: `${BASE}/notes`,
-        body: { text: "They phoned." },
+        body: { text: "They phoned.", opened_at: OPENED },
         key: NOTE_KEY,
       },
     ]);
@@ -171,6 +183,37 @@ describe("one step on a request", () => {
 });
 
 describe("what a form may send", () => {
+  it.each([
+    [{ opened_at: OPENED }, MISSING_KEY],
+    [
+      { opened_at: "2025-01-01T00:00:00.000Z", request: NOTE_KEY },
+      EXPIRED_FORM,
+    ],
+  ])(
+    "keeps the text of a plain note post with unusable retry fields %o",
+    async (fields, message) => {
+      const origin = "https://ops.test";
+      const response = await POST(
+        new Request(`${origin}/api/org/gaa${BASE}/change`, {
+          headers: { host: "ops.test", origin, "x-forwarded-proto": "https" },
+          method: "POST",
+          body: new URLSearchParams({
+            change: "note",
+            writer: OFFICER,
+            text: "They phoned. <Example>",
+            ...fields,
+          } as Record<string, string>),
+        }),
+        { params: Promise.resolve({ org: "gaa", id: ID }) }
+      );
+      expect(response.status).toBe(422);
+      const html = await response.text();
+      expect(html).toMatch(message);
+      expect(html).toContain("They phoned. &lt;Example&gt;");
+      expect(api).not.toHaveBeenCalled();
+    }
+  );
+
   it.each([
     [{ change: "decline", answer: " " }, "Write the reason"],
     [{ change: "wait", answer: "why" }, "Write the question"],

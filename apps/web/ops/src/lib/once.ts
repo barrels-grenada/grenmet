@@ -6,7 +6,20 @@ import { z } from "zod";
 
 /** Said when no clear answer came back to such a form. */
 export const SEND_AGAIN =
-  "We could not confirm whether this was saved. Your text is still here. Send it again without changing it: it will not be saved twice.";
+  "We could not confirm whether this was saved. Your text is still here. If this form is less than 24 hours old, send it again without changing it. After that, check the page before sending it again.";
+
+export const MISSING_NOTE_KEY =
+  "Your text is still here. Open the request in a new tab and send it again from there.";
+
+export const EXPIRED_NOTE_FORM =
+  "Your text is still here. Check the notes first, then open the request again to send it.";
+
+// FastAPI's shared idempotency record lasts 24 hours from its first use.
+const RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function retryWindowEnded(openedAt: string): boolean {
+  return Date.now() - Date.parse(openedAt) >= RETRY_WINDOW_MS;
+}
 
 export const SAVED_ALREADY =
   "This was saved already, with what you sent the first time. Look for it in a new tab and change it there.";
@@ -19,6 +32,8 @@ export const ONCE_REASONS: Record<string, string> = {
     SAVED_ALREADY,
   "A request with this key is still being processed; retry shortly":
     STILL_SAVING,
+  "This note form is too old. Check the notes first, then open the request again to send it":
+    EXPIRED_NOTE_FORM,
 };
 
 /** Said when a form comes without what the page put in it. */

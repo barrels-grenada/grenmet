@@ -1,8 +1,8 @@
 """Request routes a visitor uses without signing in (#1892, ADR-0025 zone ``public``).
 
 Order of work for a form: the size of the body, the fields, a limit per visitor
-address, the site and its open form, the bot check with no transaction open, a limit
-on tries that passed it, then the site and form again and the write. The first limit
+address, the site and its open kind, the bot check with no transaction open, a limit
+on tries that passed it, then the site again and the locked replay or write. The first limit
 is wide because a whole terminal can share one address; the second is the one that
 bounds what a person who solves the check can send.
 """
@@ -140,8 +140,10 @@ async def read_request_forms(
     description=(
         "Stores the request, tells the site's inbox and mails the sender the "
         "reference. Applies the site's Turnstile policy. The same request again with "
-        "the same `request_key` answers the first reference; other answers with that "
-        "key are a 409. 404 when the site takes no requests or this kind is not open; a "
+        "the same `request_key` answers the first reference. With `airport_corrected`, "
+        "a corrected airport also gets the first reference if the other answers match. "
+        "Other answers with that key are a 409. "
+        "404 when the site takes no requests or this kind is not open; a "
         "request stored before the form closed still answers its reference. "
         "At most 10 a minute, and 60 an hour that passed the bot check, per visitor. "
         "503 when many people send at once and this one waited too long: nothing is "
@@ -162,7 +164,7 @@ async def send_request(
     body: SenderRequestCreate,
 ) -> SenderRequestReceived:
     site = await public.require_site(session, site_key)
-    await public.require_sendable(session, site, body)
+    await public.require_open_or_stored(session, site, body)
     # No transaction is open while Cloudflare is asked.
     await end_transaction(session)
     await require_turnstile(

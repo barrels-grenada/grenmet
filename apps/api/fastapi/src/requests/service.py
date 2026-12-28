@@ -333,24 +333,28 @@ async def _find_as_seen(
     context: OrgContext,
     request_id: str,
     seen: RequestSeen | None,
+    *,
+    taking: bool = False,
 ) -> SenderRequest:
     """The locked request, refused when a colleague did something since it was read.
 
-    One's own steps do not count. A match or a hand-over always does, one's own too:
-    nothing says who did it. Every step, match and hand-over takes this lock, so none slips in between."""
+    One's own steps do not count, except an assignment for Take. If the caller still
+    holds the request, Take is a no-op. A match or hand-over always counts for a write.
+    Every step, match and hand-over takes this lock, so none slips in between."""
     request = await find(session, context, request_id, lock=True)
-    if seen is None:
+    if seen is None or (taking and request.assignee_user_id == context.user.id):
         return request
-    later = await session.scalars(
-        select(RequestEvent.actor_user_id)
+    later = await session.execute(
+        select(RequestEvent.actor_user_id, RequestEvent.action)
         .where(RequestEvent.request_id == request.id)
         .order_by(RequestEvent.id)
         .offset(seen.history)
     )
     shown = (sorted(seen.found_item_ids), sorted(seen.collected_item_ids))
-    if any(who != context.user.id for who in later) or shown != tuple(
-        sorted(ids) for ids in await _item_ids(session, request)
-    ):
+    if any(
+        who != context.user.id or (taking and action == RequestAction.ASSIGNED.value)
+        for who, action in later
+    ) or shown != tuple(sorted(ids) for ids in await _item_ids(session, request)):
         raise RequestConflictError(CHANGED)
     return request
 
@@ -598,7 +602,16 @@ async def assign(
     request_id: str,
     body: RequestAssignment,
 ) -> None:
-    request = await _find_as_seen(session, context, request_id, body.seen)
+    request = await _find_as_seen(
+        session, context, request_id, body.seen, taking=body.take
+    )
+    if (
+        body.take
+        and body.seen is not None
+        and request.assignee_user_id == context.user.id
+    ):
+        await _require_reader(session, request, context.user.id)
+        return
     if is_closed(request):
         raise RequestConflictError("A closed request cannot be assigned")
     assignee = context.user.id if body.take else body.assignee_user_id

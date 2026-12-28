@@ -12,6 +12,7 @@ import { shortDay } from "@/lib/report-format";
 import type { ItemFilters } from "@/lib/requests/found";
 import { ITEMS_ON_PAGE, loadItems } from "@/lib/requests/found";
 import { senderRequestId } from "@/lib/requests/found-inputs";
+import { foundItemsReturnTo } from "@/lib/requests/pages";
 import { CATEGORIES, ITEM_STATES } from "@/lib/requests/words";
 
 export const dynamic = "force-dynamic";
@@ -243,12 +244,15 @@ export default async function FoundItemsPage({
   const filters = filtersOf(asked);
   const request = senderRequestId.safeParse(asked.request).data;
   const base = `/${encodeURIComponent(org)}/requests`;
+  const path = `${base}/found-items`;
+  const returnTo = foundItemsReturnTo(path, request);
   return (
     <ReportFrame
       load={(token) => loadItems(token, org, filters)}
       module="public requests"
       org={org}
-      path={`/${org}/requests/found-items`}
+      path={path}
+      returnTo={returnTo}
       title="found items"
       what="The found items"
     >
@@ -269,10 +273,7 @@ export default async function FoundItemsPage({
             </p>
           </header>
           {items.can_add ? (
-            <NewItemForm
-              airports={airports}
-              api={`/api/org/${encodeURIComponent(org)}/requests/found-items`}
-            />
+            <NewItemForm airports={airports} api={`/api/org${returnTo}`} />
           ) : null}
           <Filters filters={filters} request={request} />
           {items.data.length === 0 ? (

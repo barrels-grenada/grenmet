@@ -12,9 +12,11 @@ from pydantic.json_schema import SkipJsonSchema
 from src import idempotency
 from src.auth import privileged_mfa
 from src.dependencies import SessionDep, TokenDep
+from src.exceptions import AppValidationError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
+from src.utils.datetime import utc_now
 
 from . import found_items, privacy, service
 from .models import (
@@ -198,6 +200,15 @@ async def read_request(
     return await service.detail(session, context, request_id)
 
 
+async def _commit_detail(
+    session: SessionDep, context: OrgContext, request_id: str
+) -> SenderRequestDetail:
+    # A fresh read after commit could refuse access to an already saved change.
+    detail = await service.detail(session, context, request_id)
+    await session.commit()
+    return detail
+
+
 @router.post(
     "/org/requests/{request_id}/start",
     response_model=SenderRequestDetail,
@@ -217,8 +228,7 @@ async def start_request(
     body: SeenForm | SkipJsonSchema[None] = None,
 ) -> SenderRequestDetail:
     await service.start(session, context, request_id, body)
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -241,8 +251,7 @@ async def wait_for_request_sender(
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
     await service.wait_for_sender(session, context, request_id, body)
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.get(
@@ -267,7 +276,9 @@ async def list_request_assignees(
     description=(
         "To a member who may open it, to a team in the settings, or to neither. The "
         "member is notified. With take, assigns to the caller, keeps the current team, "
-        "and starts a new request in the same transaction when the caller may start work."
+        "and starts a new request in the same transaction when the caller may start work. "
+        "With seen, Take leaves a request already assigned to the caller as it is "
+        "and refuses an intervening assignment if the caller no longer holds it."
     ),
     responses=WRITE_ERRORS,
 )
@@ -279,8 +290,7 @@ async def assign_request(
     body: RequestAssignment,
 ) -> SenderRequestDetail:
     await service.assign(session, context, request_id, body)
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -290,7 +300,9 @@ async def assign_request(
     summary="Write an internal note",
     description=(
         "Staff only; it is never mailed to the sender. Reuse the Idempotency-Key "
-        "with the same request and text to retry without writing a second note."
+        "with the same request and text within 24 hours to retry without writing a "
+        "second note. A keyed form may send opened_at to refuse a submission once "
+        "the form is 24 hours old."
     ),
     responses=WRITE_ERRORS,
 )
@@ -303,6 +315,15 @@ async def create_request_note(
     body: RequestNoteCreate,
     key: idempotency.OptionalIdempotencyKey,
 ) -> SenderRequestDetail:
+    now = utc_now()
+    if body.opened_at is not None:
+        if key is None or body.opened_at > now:
+            raise AppValidationError("Open the request again to send this note")
+        if now - body.opened_at >= idempotency.TTL:
+            raise AppValidationError(
+                "This note form is too old. Check the notes first, then open the request again to send it"
+            )
+
     async def record() -> idempotency.HandlerResult:
         await service.write_note(session, context, request_id, body.text)
         # The reply is read afresh, so this record cannot keep an erased note.
@@ -318,11 +339,11 @@ async def create_request_note(
             key=key,
             request_body={"request_id": request_id, "text": body.text},
             handler=record,
+            now=now,
         )
         if result.replayed:
             response.headers["Idempotency-Replayed"] = "true"
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -350,8 +371,7 @@ async def complete_request(
         action=RequestAction.COMPLETED,
         body=body,
     )
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -375,8 +395,7 @@ async def decline_request(
     await service.finish(
         session, context, request_id, action=RequestAction.DECLINED, body=body
     )
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -401,8 +420,7 @@ async def approve_request(
     await service.finish(
         session, context, request_id, action=RequestAction.APPROVED, body=body
     )
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -426,8 +444,7 @@ async def reject_request(
     await service.finish(
         session, context, request_id, action=RequestAction.REFUSED, body=body
     )
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 @router.post(
@@ -449,8 +466,7 @@ async def reopen_request(
     body: RequestReopen,
 ) -> SenderRequestDetail:
     await service.reopen(session, context, request_id, body)
-    await session.commit()
-    return await service.detail(session, context, request_id)
+    return await _commit_detail(session, context, request_id)
 
 
 # Found items

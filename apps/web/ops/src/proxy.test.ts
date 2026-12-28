@@ -61,6 +61,26 @@ describe("posts without a session cookie", () => {
     );
   }
 
+  it.each(["req_00000000000000a1", "jane@example.test", "//outside.test"])(
+    "returns a found-item post with only the valid request reference %s",
+    (from) => {
+      const page = "/gaa/requests/found-items/fnd_1";
+      const query = new URLSearchParams({ request: from, other: "private" });
+      const response = post(`${page.slice(1)}/change?${query}`);
+      const back = from.startsWith("req_") ? `${page}?request=${from}` : page;
+      expect(response.status).toBe(303);
+      const location = new URL(response.headers.get("location") ?? "");
+      expect(location.searchParams.get("returnTo")).toBe(back);
+      expect(response.cookies.getAll()).toMatchObject([
+        { name: "ops_lost.gaa.requests.found-items.fnd_1", path: "/" },
+      ]);
+      const get = proxy(request(`${page}?${query}`));
+      expect(
+        new URL(get.headers.get("location") ?? "").searchParams.get("returnTo")
+      ).toBe(back);
+    }
+  );
+
   describe.each([
     ["incident", "/gaa"],
     ["log-entry", "/gaa"],

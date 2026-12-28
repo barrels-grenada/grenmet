@@ -5,6 +5,7 @@ import { Facts } from "@/components/requests/request-parts";
 import { longDay, when } from "@/lib/report-format";
 import { ITEM_CONFLICT, loadItem } from "@/lib/requests/found";
 import { senderRequestId } from "@/lib/requests/found-inputs";
+import { foundItemsReturnTo } from "@/lib/requests/pages";
 import { CATEGORIES, ITEM_STATES } from "@/lib/requests/words";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +31,14 @@ export default async function FoundItemPage({
   const { request: asked } = await searchParams;
   const request = senderRequestId.safeParse(asked).data;
   const base = `/${encodeURIComponent(org)}/requests`;
+  const path = `${base}/found-items/${encodeURIComponent(id)}`;
   return (
     <ReportFrame
       load={(token) => loadItem(token, org, id)}
       module="public requests"
       org={org}
-      path={`/${org}/requests/found-items/${id}`}
+      path={path}
+      returnTo={foundItemsReturnTo(path, request)}
       title="found item"
       what="The found items"
       words={WORDS}

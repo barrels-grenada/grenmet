@@ -170,7 +170,9 @@ it waits for text that is not saved yet.
    "What to do now" holds only the steps this person may take. "Take it" assigns the
    request to oneself and starts new work in the same save if the officer may start it.
    If the reply is lost, the form prompts the officer to reread the request. Internal
-   notes carry a retry key. The answer has one box and two
+   notes carry a retry key and can be resent for 24 hours after the form opens.
+   After that the form keeps the note and asks the officer to check the history first.
+   The answer has one box and two
    buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
    filled in for the officer: an answer, a reason and a decision are always their own.
 
@@ -182,6 +184,7 @@ it waits for text that is not saved yet.
    the match the request opens, because the sender still has to be told. The name of the
    person who collects and the look at their photo ID are never filled in. A page
    opened from a request offers hand-over only for an item matched to that request.
+   A sign-in from the list or item keeps the validated originating request in the address.
    The request shows collected items even to readers who cannot open item details.
 
 13. **Request settings (`/<org>/requests/settings`):** one form: which forms are open on

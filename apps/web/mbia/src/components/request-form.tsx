@@ -1,6 +1,9 @@
 "use client";
 
-import type { SenderRequestReceived } from "@barrelsgd/api-client";
+import type {
+  SenderRequestCreate,
+  SenderRequestReceived,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
 import Link from "next/link";
@@ -19,6 +22,9 @@ import type { Problems } from "@/lib/requests";
 import { airportField, parseRequest, SENDER_FIELDS } from "@/lib/requests";
 import { loadRequestForms, sendRequest } from "@/lib/requests-api";
 import { useRequestForms } from "@/lib/use-request-forms";
+
+const UNCONFIRMED =
+  "We could not confirm whether your request was received. Your answers are still here. Send it again to check.";
 
 function Received({ received }: { received: SenderRequestReceived }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,17 +73,37 @@ function OpenForm({
   const [received, setReceived] = useState<SenderRequestReceived | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
-  // One id for each set of answers sent from this page: if the reply gets lost, sending
-  // them again gives the first reference instead of a second request.
-  const attempts = useRef(new Map<string, string>());
+  const [pending, setPending] = useState<SenderRequestCreate | null>(null);
+  const sendingNow = useRef(false);
+  const key = useRef<string>(undefined);
+  const lastAnswers = useRef<string>(undefined);
+  const airportCorrected = useRef(false);
 
-  function read(data: FormData) {
+  function readSubmission(form: HTMLFormElement): SenderRequestCreate | null {
+    const data = new FormData(form);
     // Answers that were sent before may be stored, so a day that has passed since
     // then must not stop them.
     const again = parseRequest(definition, airports, data, null);
-    return again.ok && attempts.current.has(JSON.stringify(again.body))
-      ? again
-      : parseRequest(definition, airports, data, new Date());
+    const parsed =
+      again.ok && lastAnswers.current === JSON.stringify(again.body)
+        ? again
+        : parseRequest(definition, airports, data, new Date());
+    if (!parsed.ok) {
+      setProblems(parsed.problems);
+      setMessage("Please correct the marked answers.");
+      const [first] = Object.keys(parsed.problems);
+      form.querySelector<HTMLElement>(`#request-${first}`)?.focus();
+      return null;
+    }
+    lastAnswers.current = JSON.stringify(parsed.body);
+    key.current ??= crypto.randomUUID();
+    // A delayed original can still reach the lock before a corrected send.
+    return {
+      ...parsed.body,
+      request_key: key.current,
+      ...(airportCorrected.current ? { airport_corrected: true } : {}),
+      retention_days: retentionDays,
+    };
   }
 
   async function refreshAirports(messageOnRefusal: string) {
@@ -105,46 +131,43 @@ function OpenForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) {
+    if (sendingNow.current) {
       return;
     }
-    const form = event.currentTarget;
-    const parsed = read(new FormData(form));
-    if (!parsed.ok) {
-      setProblems(parsed.problems);
-      setMessage("Please correct the marked answers.");
-      const [first] = Object.keys(parsed.problems);
-      form.querySelector<HTMLElement>(`#request-${first}`)?.focus();
-      return;
-    }
+    const body = pending ?? readSubmission(event.currentTarget);
+    if (!body) return;
     setProblems({});
     setMessage(null);
+    sendingNow.current = true;
     setSending(true);
-    const answers = JSON.stringify(parsed.body);
-    const key = attempts.current.get(answers) ?? crypto.randomUUID();
-    attempts.current.set(answers, key);
     try {
       const result = await sendRequest(env.NEXT_PUBLIC_API_URL, {
-        ...parsed.body,
-        request_key: key,
-        // What this page shows: the API never keeps the answers longer.
-        retention_days: retentionDays,
+        ...body,
         turnstile_token: turnstileToken ?? undefined,
       });
       if (result.ok) {
         setReceived(result.data);
         return;
       }
-      setMessage(
-        result.checkAirports
-          ? await refreshAirports(result.message)
-          : result.message
-      );
+      if (result.checkAirports) {
+        // The list can change back before the refresh reaches it.
+        airportCorrected.current = true;
+        setPending(null);
+        setMessage(await refreshAirports(result.message));
+      } else if (pending || result.unconfirmed) {
+        setPending(body);
+        setMessage(`${result.message} ${UNCONFIRMED}`);
+      } else {
+        setMessage(result.message);
+      }
     } catch (error) {
       reportError(error, "mbia-request-form");
-      setMessage("Could not reach the server. Please try again.");
+      setPending(body);
+      setMessage(UNCONFIRMED);
     } finally {
+      sendingNow.current = false;
       setSending(false);
+      setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
     }
   }
@@ -170,7 +193,10 @@ function OpenForm({
         </p>
       ) : null}
       {/* A change made while sending would be lost with the form. */}
-      <fieldset className="min-w-0 space-y-6" disabled={sending}>
+      <fieldset
+        className="min-w-0 space-y-6"
+        disabled={sending || pending !== null}
+      >
         {fields.map((field) => (
           <RequestFieldInput
             field={field}
@@ -230,6 +256,7 @@ export function RequestForm({ slug }: { slug: string }) {
     <OpenForm
       airports={state.forms.airports}
       definition={definition}
+      key={definition.kind}
       retentionDays={state.forms.retention_days}
     />
   );

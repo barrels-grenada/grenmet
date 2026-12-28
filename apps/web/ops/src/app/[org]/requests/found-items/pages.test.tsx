@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { detail, foundItem } from "@/test/request-fixtures";
 
 const loads = vi.hoisted(() => ({ loadItem: vi.fn(), loadItems: vi.fn() }));
+const session = vi.hoisted(() => vi.fn());
+const getSession = vi.hoisted(() => vi.fn());
 
 vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve({ get: vi.fn() }),
@@ -14,12 +16,8 @@ vi.mock("@/components/shell", () => ({
 }));
 vi.mock("@/lib/safety/load", () => ({ hasSafety: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: () =>
-    Promise.resolve({
-      accessToken: "tok",
-      email: "a@example.com",
-      userId: "u",
-    }),
+  getSession,
+  requireSession: session,
 }));
 vi.mock("@/lib/requests/found", () => ({
   ...loads,
@@ -27,6 +25,8 @@ vi.mock("@/lib/requests/found", () => ({
   ITEMS_ON_PAGE: 25,
 }));
 
+import { redirect } from "next/navigation";
+import { POST } from "@/app/api/org/[org]/requests/found-items/[id]/change/route";
 import { ReportFrame } from "@/components/report-frame";
 import { FoundItems } from "@/components/requests/request-parts";
 import FoundItemPage from "./[id]/page";
@@ -77,7 +77,14 @@ const one = (item: ReturnType<typeof foundItem>, request?: string) => {
 };
 const button = (name: string) => screen.queryByRole("button", { name });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  session.mockResolvedValue({
+    accessToken: "tok",
+    email: "a@example.com",
+    userId: "u",
+  });
+});
 afterEach(cleanup);
 
 describe("found items", () => {
@@ -197,6 +204,56 @@ describe("found items", () => {
 });
 
 describe("one found item", () => {
+  it("returns an expired plain hand-over post to its originating request context", async () => {
+    const item = foundItem();
+    const path = `/gaa/requests/found-items/${item.id}`;
+    const origin = "https://ops.test";
+    getSession.mockResolvedValueOnce(null);
+    const response = await POST(
+      new Request(`${origin}/api/org${path}/change?request=${REQUEST}`, {
+        body: new URLSearchParams({
+          change: "hand_over",
+          handed_over_to: "Pat",
+        }),
+        headers: { cookie: "ops_session=expired", host: "ops.test", origin },
+        method: "POST",
+      }),
+      { params: Promise.resolve({ org: "gaa", id: item.id }) }
+    );
+    expect(response.status).toBe(303);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/signin");
+    expect(location.searchParams.get("returnTo")).toBe(
+      `${path}?request=${REQUEST}`
+    );
+    expect(
+      response.cookies.get(`ops_lost${path.replaceAll("/", ".")}`)?.value
+    ).toBe("signed-out.post");
+  });
+
+  it.each([REQUEST, "jane@example.test"])(
+    "keeps only a valid request in the sign-in return for %s",
+    async (request) => {
+      const item = foundItem();
+      const path = `/gaa/requests/found-items/${item.id}`;
+      const back = request === REQUEST ? `${path}?request=${REQUEST}` : path;
+      const expired = new Error("redirect");
+      session.mockRejectedValueOnce(expired);
+      await expect(one(item, request)).rejects.toBe(expired);
+      expect(session).toHaveBeenCalledWith(back);
+
+      loads.loadItem.mockResolvedValueOnce({ kind: "signed-out" });
+      const page = await FoundItemPage({
+        params: Promise.resolve({ org: "gaa", id: item.id }),
+        searchParams: Promise.resolve({ request }),
+      });
+      await ReportFrame(page.props as Parameters<typeof ReportFrame>[0]);
+      expect(redirect).toHaveBeenCalledWith(
+        `/signin?returnTo=${encodeURIComponent(back)}`
+      );
+    }
+  );
+
   it("cannot hand over another request's item from a matched search", async () => {
     const matched = foundItem({
       request_id: OTHER_REQUEST,

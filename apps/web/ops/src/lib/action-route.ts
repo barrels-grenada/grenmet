@@ -119,6 +119,22 @@ interface Outcome {
   status: number;
 }
 
+type AnswerRefused = (refusal: Refusal) => NextResponse | undefined;
+
+function refusedPost(
+  { own, result, status }: Outcome,
+  answerRefused?: AnswerRefused
+) {
+  if (result.kind === "ok" || result.kind === "signed-out") return;
+  return answerRefused?.({
+    message: sentence(NOT_SHOWN[result.kind] ?? messageOf(result)),
+    now: nowOf(result),
+    // Never show one person's words to another.
+    raw: own,
+    status,
+  });
+}
+
 async function validateAndRun<S extends z.ZodType>(
   schema: S,
   raw: unknown,
@@ -196,7 +212,7 @@ export async function handleAction<S extends z.ZodType>(
    * the reason and what was typed, instead of a redirect that loses it. A done
    * JSON post then also gets the flash cookie, for the page it opens next.
    */
-  answerRefused?: (refusal: Refusal) => NextResponse
+  answerRefused?: AnswerRefused
 ) {
   const session = await admit(request);
   if (session instanceof NextResponse) return session;
@@ -207,17 +223,15 @@ export async function handleAction<S extends z.ZodType>(
     raw = await readBody(request);
   } catch (error) {
     if (!(error instanceof BodyTooLargeError)) throw error;
-    if (answerRefused && !json) {
-      return answerRefused({ message: TOO_LONG, raw: null, status: 413 });
-    }
-    return tooLarge(request, org, form, json, back);
+    const refusal = json
+      ? undefined
+      : answerRefused?.({ message: TOO_LONG, raw: null, status: 413 });
+    return refusal ?? tooLarge(request, org, form, json, back);
   }
-  const { invalid, own, result, status } = await validateAndRun(
-    schema,
-    raw,
-    session.userId,
-    (input) => run(session.accessToken, org, input)
+  const outcome = await validateAndRun(schema, raw, session.userId, (input) =>
+    run(session.accessToken, org, input)
   );
+  const { invalid, own, result, status } = outcome;
   const page =
     (result.kind === "ok" && result.to) ||
     back ||
@@ -226,15 +240,8 @@ export async function handleAction<S extends z.ZodType>(
     const to = scriptTarget(result, page, Boolean(answerRefused));
     return answerJson(request, form, result, status, to);
   }
-  if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
-    return answerRefused({
-      message: sentence(NOT_SHOWN[result.kind] ?? messageOf(result)),
-      now: nowOf(result),
-      // Never show one person's words to another.
-      raw: own,
-      status,
-    });
-  }
+  const refusal = refusedPost(outcome, answerRefused);
+  if (refusal) return refusal;
   const response = answerForm(
     request,
     form,

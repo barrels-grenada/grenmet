@@ -48,6 +48,8 @@ class SenderRequestCreate(FormModel):
     )
     #: One of the airports the forms route lists; needed when it lists any.
     airport: Line | None = Field(default=None, max_length=80)
+    #: A retry after the airport choices changed can replay the original airport.
+    airport_corrected: bool = False
     details: RequestDetails
     #: The period the page showed, from the forms route. Removal never waits longer.
     retention_days: int = Field(ge=MIN_RETENTION_DAYS, le=MAX_RETENTION_DAYS)
@@ -227,6 +229,8 @@ class RequestNoteCreate(FormModel):
     """An internal note. It is never mailed."""
 
     text: Text = Field(min_length=2, max_length=1000)
+    #: When a keyed form opened. It may be retried for 24 hours from this time.
+    opened_at: UtcDateTime | None = None
 
 
 class RequestAssignment(SeenForm):

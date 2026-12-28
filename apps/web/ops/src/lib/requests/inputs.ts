@@ -1,6 +1,12 @@
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { requestId, STALE_FORM, writer } from "@/lib/once";
+import {
+  EXPIRED_NOTE_FORM,
+  MISSING_NOTE_KEY,
+  retryWindowEnded,
+  STALE_FORM,
+  writer,
+} from "@/lib/once";
 
 /** The forms on one request (#1892). The lengths are those of FastAPI. */
 
@@ -68,7 +74,10 @@ export const changeRequestSchema = z.discriminatedUnion("change", [
   z.object({
     change: z.literal("note"),
     writer,
-    request: requestId,
+    request: z.uuid(MISSING_NOTE_KEY),
+    opened_at: z.iso
+      .datetime(EXPIRED_NOTE_FORM)
+      .refine((openedAt) => !retryWindowEnded(openedAt), EXPIRED_NOTE_FORM),
     text: text(2, "Write the note"),
   }),
   z.object({

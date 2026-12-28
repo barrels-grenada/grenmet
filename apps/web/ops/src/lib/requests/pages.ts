@@ -1,5 +1,7 @@
 /** What the shared guards need to know about the requests (#1892), as in `report-pages.ts`. */
 
+import { senderRequestId } from "@/lib/requests/found-inputs";
+
 const SLUG = "[A-Za-z0-9-]{1,100}";
 const ID = "[A-Za-z0-9_-]{1,100}";
 
@@ -8,6 +10,16 @@ export const REQUEST_PAGE = new RegExp(
   `^/${SLUG}/requests/(?:${ID}|found-items/${ID})$`,
   "u"
 );
+export const FOUND_ITEMS_PAGE = new RegExp(
+  `^/${SLUG}/requests/found-items(?:/${ID})?$`,
+  "u"
+);
+
+/** Carry only the request that led here through a sign-in. */
+export function foundItemsReturnTo(path: string, asked: unknown): string {
+  const request = senderRequestId.safeParse(asked).data;
+  return request ? `${path}?request=${request}` : path;
+}
 
 /** These two are the address of their own page. */
 const OWN_PAGE: ReadonlySet<string> = new Set([

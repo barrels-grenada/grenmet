@@ -15,7 +15,7 @@ import { reportError } from "@/lib/report-error";
 
 export type RequestResult<Data> =
   | { data: Data; ok: true }
-  | { checkAirports?: true; message: string; ok: false };
+  | { checkAirports?: true; message: string; ok: false; unconfirmed?: true };
 
 const path = { site_key: CONTACT_SITE_KEY };
 
@@ -70,7 +70,17 @@ function refusal(
   };
   const message = isBusy(error) ? BUSY : messages[error.status];
   if (message) {
-    if (error.status === 422 && checkAirports) {
+    const { detail, errors } = (error.data ?? {}) as {
+      detail?: unknown;
+      errors?: unknown;
+    };
+    // A validation error in the body parser precedes the submission lock.
+    if (
+      error.status === 422 &&
+      checkAirports &&
+      typeof detail === "string" &&
+      errors === undefined
+    ) {
       return { ok: false, message, checkAirports: true };
     }
     return { ok: false, message };
@@ -79,6 +89,7 @@ function refusal(
   return {
     ok: false,
     message: "Something went wrong on our side. Please try again later.",
+    unconfirmed: true,
   };
 }
 
@@ -92,7 +103,7 @@ async function ask<Data>(
     return { ok: true, data: await call(signal) };
   } catch (error) {
     if (signal.aborted) {
-      return { ok: false, message: messages.slow };
+      return { ok: false, message: messages.slow, unconfirmed: true };
     }
     return refusal(error, messages.notFound, messages.checkAirports ?? false);
   }
@@ -108,7 +119,7 @@ export function sendRequest(
     {
       checkAirports: true,
       notFound: "This form is not available right now.",
-      slow: "This is taking too long. Send it again: if the first try arrived, you get the same reference.",
+      slow: "This is taking too long.",
     }
   );
 }

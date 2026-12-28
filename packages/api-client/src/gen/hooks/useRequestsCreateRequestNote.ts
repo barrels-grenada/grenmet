@@ -68,7 +68,7 @@ export function requestsCreateRequestNoteMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/notes`
- * @description Staff only; it is never mailed to the sender. Reuse the Idempotency-Key with the same request and text to retry without writing a second note.
+ * @description Staff only; it is never mailed to the sender. Reuse the Idempotency-Key with the same request and text within 24 hours to retry without writing a second note. A keyed form may send opened_at to refuse a submission once the form is 24 hours old.
  * @summary Write an internal note
  */
 export function useRequestsCreateRequestNote<TContext>(

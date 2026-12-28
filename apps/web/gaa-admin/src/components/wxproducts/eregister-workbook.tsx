@@ -17,7 +17,14 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import type { ClipboardEvent, DragEvent, FormEvent, ReactNode } from "react";
+import type {
+  ChangeEvent,
+  ClipboardEvent,
+  DragEvent,
+  FormEvent,
+  ReactNode,
+  RefObject,
+} from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { RegisterReference } from "./eregister-reference";
@@ -43,6 +50,12 @@ const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
 const INNER_SPACE = /\s/u;
 const LEADING_SPACE = /^\s/u;
 const LINE_END = /[\r\n]+$/u;
+const KEYBOARD_INSERTIONS = new Set([
+  "insertText",
+  "insertReplacementText",
+  "insertFromPaste",
+  "insertCompositionText",
+]);
 
 interface Station {
   icao: string;
@@ -93,6 +106,7 @@ import {
   cellUpdates,
   cellValue,
   columnKeys,
+  entryEdit,
   FIELD_LABELS,
   fitsEntry,
   isMinusSign,
@@ -409,24 +423,147 @@ export function ERegisterWorkbook({
     // A question that is open was asked before this: its yes would be about less.
     onCloseQuestions();
   };
-  const refuseCut = (
-    event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
-    text: string,
+  const entryEvents = (
+    value: string,
     {
       cell,
       field,
       name = "box",
     }: { cell: string; field: string; name?: string },
-    taken = true
+    change: (text: string, edit: ReturnType<typeof entryEdit>) => void,
+    {
+      takes = () => true,
+      grouped = false,
+      inputRef,
+    }: {
+      takes?: (text: string, beside: boolean) => boolean;
+      grouped?: boolean;
+      inputRef?: RefObject<HTMLInputElement | null>;
+    } = {}
   ) => {
-    const box = event.currentTarget;
-    if (taken && fitsEntry(box, text, event.type === "drop")) return;
-    event.preventDefault();
-    notUsed(
-      cell,
-      field,
-      `The pasted text does not fit in this ${name}, so it was not used. Type the value.`
-    );
+    const pasteMessage = `The pasted text does not fit in this ${name}, so it was not used. Type the value.`;
+    const spaceMessage = `A space does not fit in this ${name}, so it was not used. Type the value without spaces.`;
+    const besideSelection = (box: HTMLInputElement) =>
+      (box.selectionEnd ?? 0) - (box.selectionStart ?? 0) < box.value.length;
+    const fits = (box: HTMLInputElement, text: string, dropped = false) =>
+      takes(text, dropped ? Boolean(value) : besideSelection(box)) &&
+      fitsEntry(box, text, dropped);
+    const refuseCut = (
+      event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
+      text: string,
+      dropped = false
+    ) => {
+      if (fits(event.currentTarget, text, dropped)) return;
+      event.preventDefault();
+      notUsed(cell, field, pasteMessage);
+    };
+    // React synthesizes onBeforeInput from other events, without the native inputType.
+    // A prevented paste never reaches beforeinput. For compositions the browser can
+    // require the edit to go through, so let onChange reject it once.
+    let refused: { inputType: string; message: string } | undefined;
+    // What a composing keyboard offered. The browser cuts it to maxLength first.
+    let offered: { inputType: string; text: string } | undefined;
+    return {
+      onChange: (event: ChangeEvent<HTMLInputElement>) => {
+        const box = event.currentTarget;
+        const text = box.value;
+        const edit = entryEdit(value, text, box.selectionStart);
+        const { added } = edit;
+        const native = event.nativeEvent;
+        const input = native instanceof InputEvent ? native : undefined;
+        const message =
+          refused?.inputType === input?.inputType
+            ? refused?.message
+            : undefined;
+        const cut =
+          offered !== undefined &&
+          offered.inputType === input?.inputType &&
+          offered.text.length > Math.max(1, input.data?.length ?? 0);
+        refused = undefined;
+        offered = undefined;
+        if (message) {
+          notUsed(cell, field, message);
+          return;
+        }
+        if (cut) {
+          notUsed(cell, field, pasteMessage);
+          return;
+        }
+        const data = input?.data?.replace(LINE_END, "") ?? added;
+        if (
+          grouped &&
+          (INNER_SPACE.test(added) ||
+            (!text.includes(data) && INNER_SPACE.test(data)))
+        ) {
+          notUsed(cell, field, spaceMessage);
+          return;
+        }
+        // The input may already have been cut to maxLength. Use the supplied
+        // text to count what the browser tried to put in.
+        const inserted = text.includes(data) ? data : added;
+        if (
+          Math.max(added.length, data.length) > 1 &&
+          ((box.maxLength >= 0 && text.length > box.maxLength) ||
+            !fitsEntry(
+              {
+                maxLength: box.maxLength,
+                value: text.slice(inserted.length),
+                selectionStart: 0,
+                selectionEnd: 0,
+              },
+              data
+            ) ||
+            !takes(added, added.length < text.length))
+        ) {
+          notUsed(cell, field, pasteMessage);
+          return;
+        }
+        change(text, edit);
+      },
+      onDrop: (event: DragEvent<HTMLInputElement>) =>
+        refuseCut(event, event.dataTransfer.getData("text"), true),
+      onPaste: (event: ClipboardEvent<HTMLInputElement>) =>
+        refuseCut(event, event.clipboardData.getData("text")),
+      ref: (box: HTMLInputElement | null) => {
+        if (inputRef) inputRef.current = box;
+        if (!box) return;
+        const beforeInput = (event: InputEvent) => {
+          refused = undefined;
+          offered = undefined;
+          const { data, inputType } = event;
+          if (
+            event.defaultPrevented ||
+            !data ||
+            !KEYBOARD_INSERTIONS.has(inputType)
+          )
+            return;
+          // Composition and autocorrect can replace text outside the selection.
+          const replacesSelection =
+            inputType === "insertText" || inputType === "insertFromPaste";
+          let message: string | undefined;
+          if (replacesSelection && data.length > 1 && !fits(box, data)) {
+            message = pasteMessage;
+          } else if (grouped && INNER_SPACE.test(data.replace(LINE_END, ""))) {
+            message = spaceMessage;
+          }
+          if (!message) {
+            offered = { inputType, text: data.replace(LINE_END, "") };
+            return;
+          }
+          if (event.cancelable) {
+            event.preventDefault();
+            notUsed(cell, field, message);
+          } else {
+            refused = { inputType, message };
+          }
+        };
+        box.addEventListener("beforeinput", beforeInput);
+        return () => {
+          box.removeEventListener("beforeinput", beforeInput);
+          if (inputRef) inputRef.current = null;
+        };
+      },
+    };
   };
   const renderTable = (section: (typeof REGISTER_SECTIONS)[number]) => (
     <RegisterTable
@@ -494,15 +631,15 @@ export function ERegisterWorkbook({
         // What a box takes besides its length: iR one digit, a group in one piece, a
         // keyed sign with no other indicator before it. `beside`: something stays in the
         // box next to it.
+        const grouped = !column.words || Boolean(upper);
         const takes = (text: string, beside: boolean) => {
           if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
           // Its two values are told apart by their place, so a blank would move them.
           if (column.parts && LEADING_SPACE.test(text)) return false;
-          const spaced = column.words && !upper;
           // Beside other digits a blank at an end would be inside the group. The line
           // break that a sheet adds at the end is not inserted.
           const piece = beside ? text.replace(LINE_END, "") : text.trim();
-          if (!spaced && INNER_SPACE.test(piece)) return false;
+          if (grouped && INNER_SPACE.test(piece)) return false;
           return (
             !sign ||
             text.length < 2 ||
@@ -534,50 +671,50 @@ export function ERegisterWorkbook({
               precipIndicator || weatherIndicator ? "numeric" : undefined
             }
             maxLength={maxLength}
-            onChange={(event) => {
-              const text = event.target.value;
-              if (
-                precipIndicator &&
-                text &&
-                !PRECIP_INDICATOR_DIGIT.test(text)
-              ) {
-                notUsed(
-                  cell,
-                  column.key,
-                  "This box takes one digit, 0 to 4, so what was typed was not used."
-                );
-                return;
-              }
-              if (signIsOpen) {
-                // It stays open, so that a sign cleared by mistake can come back.
-                onOpenSign(column.id);
-              }
-              if (upper) {
-                onValueChange(upper.key, text);
-              } else {
-                for (const [key, keyed] of cellUpdates(column, text, values)) {
-                  onValueChange(key, keyed);
+            {...entryEvents(
+              value,
+              target,
+              (text, edit) => {
+                if (
+                  precipIndicator &&
+                  text &&
+                  !PRECIP_INDICATOR_DIGIT.test(text)
+                ) {
+                  notUsed(
+                    cell,
+                    column.key,
+                    "This box takes one digit, 0 to 4, so what was typed was not used."
+                  );
+                  return;
                 }
+                if (signIsOpen) {
+                  // It stays open, so that a sign cleared by mistake can come back.
+                  onOpenSign(column.id);
+                }
+                if (upper) {
+                  onValueChange(upper.key, text);
+                } else {
+                  for (const [key, keyed] of cellUpdates(
+                    column,
+                    text,
+                    values,
+                    edit
+                  )) {
+                    onValueChange(key, keyed);
+                  }
+                }
+                changed(cell, keys);
+                if (precipIndicator && !value && text) {
+                  weatherIndicatorInput.current?.focus();
+                }
+              },
+              {
+                grouped,
+                takes,
+                inputRef: weatherIndicator ? weatherIndicatorInput : undefined,
               }
-              changed(cell, keys);
-              if (precipIndicator && !value && text) {
-                weatherIndicatorInput.current?.focus();
-              }
-            }}
-            onDrop={(event) => {
-              const text = event.dataTransfer.getData("text");
-              refuseCut(event, text, target, takes(text, value !== ""));
-            }}
-            onPaste={(event) => {
-              const text = event.clipboardData.getData("text");
-              const box = event.currentTarget;
-              const selected =
-                (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
-              const beside = selected < box.value.length;
-              refuseCut(event, text, target, takes(text, beside));
-            }}
+            )}
             placeholder={placeholderFor(column, upper !== undefined, shown)}
-            ref={weatherIndicator ? weatherIndicatorInput : undefined}
             value={value}
           />
         );
@@ -687,22 +824,14 @@ export function ERegisterWorkbook({
                     aria-label={`Time mark: ${label}`}
                     className="h-9 w-28 text-center font-mono"
                     maxLength={16}
-                    onChange={(event) => {
-                      onValueChange(key, event.target.value);
-                      changed(key, [key]);
-                    }}
-                    onDrop={(event) =>
-                      refuseCut(event, event.dataTransfer.getData("text"), {
-                        cell: key,
-                        field: key,
-                      })
-                    }
-                    onPaste={(event) =>
-                      refuseCut(event, event.clipboardData.getData("text"), {
-                        cell: key,
-                        field: key,
-                      })
-                    }
+                    {...entryEvents(
+                      values[key] ?? "",
+                      { cell: key, field: key },
+                      (text) => {
+                        onValueChange(key, text);
+                        changed(key, [key]);
+                      }
+                    )}
                     value={values[key] ?? ""}
                   />
                 )}
@@ -1049,22 +1178,14 @@ export function ERegisterWorkbook({
                 className="font-mono text-xs"
                 disabled={approval?.busy || saving}
                 maxLength={400}
-                onChange={(event) => {
-                  onValueChange("metar_text", event.target.value);
-                  changed("metar_text", []);
-                }}
-                onDrop={(event) =>
-                  refuseCut(event, event.dataTransfer.getData("text"), {
-                    cell: "metar_text",
-                    field: "metar_text",
-                  })
-                }
-                onPaste={(event) =>
-                  refuseCut(event, event.clipboardData.getData("text"), {
-                    cell: "metar_text",
-                    field: "metar_text",
-                  })
-                }
+                {...entryEvents(
+                  values.metar_text ?? "",
+                  { cell: "metar_text", field: "metar_text" },
+                  (text) => {
+                    onValueChange("metar_text", text);
+                    changed("metar_text", []);
+                  }
+                )}
                 placeholder="METAR TGPY 071200Z 07015KT 9999 FEW018 28/21 Q1016="
                 value={values.metar_text ?? ""}
               />

@@ -6,6 +6,8 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import DocsPage, { generateStaticParams } from "./page";
 
+// The guide reads the desk address, a server setting that jsdom may not read.
+vi.mock("@/lib/env", () => ({ getCapDeskUrl: () => undefined }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {

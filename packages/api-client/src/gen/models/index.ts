@@ -969,6 +969,7 @@ export { hrListAssignmentsParametersSchemaEnum } from "./HrListAssignmentsParame
 export type { HrMeEmploymentPublic } from "./HrMeEmploymentPublic.js";
 export type { HrMeLeaveBalancePublic } from "./HrMeLeaveBalancePublic.js";
 export type { HrMeOrganisationPublic } from "./HrMeOrganisationPublic.js";
+export type { HrMyWorkPublic } from "./HrMyWorkPublic.js";
 export type { HrRolePublic } from "./HrRolePublic.js";
 export type { IbfLevelPublic } from "./IbfLevelPublic.js";
 export type { IbfMatrixPublic } from "./IbfMatrixPublic.js";
@@ -2090,6 +2091,8 @@ export type { StaffCard } from "./StaffCard.js";
 export type { StaffCreate } from "./StaffCreate.js";
 export type { StaffEventRow } from "./StaffEventRow.js";
 export type { StaffInput } from "./StaffInput.js";
+export type { StaffInvitationPublic } from "./StaffInvitationPublic.js";
+export type { StaffInvitationToken } from "./StaffInvitationToken.js";
 export type { StaffMePublic } from "./StaffMePublic.js";
 export type { StaffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";
 export { staffMePublicPropertiesCmsAccessEnum } from "./StaffMePublicPropertiesCmsAccessEnum.js";

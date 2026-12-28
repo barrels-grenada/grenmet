@@ -1327,6 +1327,14 @@ export {
   authPasskeyEligibilityStatus422Schema,
 } from "./authPasskeyEligibilitySchema.js";
 export {
+  authReadStaffInvitationBodySchema,
+  authReadStaffInvitationErrorSchema,
+  authReadStaffInvitationResponseSchema,
+  authReadStaffInvitationStatus200Schema,
+  authReadStaffInvitationStatus400Schema,
+  authReadStaffInvitationStatus422Schema,
+} from "./authReadStaffInvitationSchema.js";
+export {
   authRecordAccessReviewBodySchema,
   authRecordAccessReviewErrorSchema,
   authRecordAccessReviewPathAssignmentIdSchema,
@@ -9745,6 +9753,14 @@ export {
   hrGetMyTimesheetsStatus422Schema,
 } from "./hrGetMyTimesheetsSchema.js";
 export {
+  hrGetMyWorkErrorSchema,
+  hrGetMyWorkResponseSchema,
+  hrGetMyWorkStatus200Schema,
+  hrGetMyWorkStatus401Schema,
+  hrGetMyWorkStatus403Schema,
+  hrGetMyWorkStatus422Schema,
+} from "./hrGetMyWorkSchema.js";
+export {
   hrGetOrganisationCatalogueErrorSchema,
   hrGetOrganisationCatalogueResponseSchema,
   hrGetOrganisationCatalogueStatus200Schema,
@@ -10635,6 +10651,7 @@ export {
 export { hrMeEmploymentPublicSchema } from "./hrMeEmploymentPublicSchema.js";
 export { hrMeLeaveBalancePublicSchema } from "./hrMeLeaveBalancePublicSchema.js";
 export { hrMeOrganisationPublicSchema } from "./hrMeOrganisationPublicSchema.js";
+export { hrMyWorkPublicSchema } from "./hrMyWorkPublicSchema.js";
 export {
   hrOffboardStaffErrorSchema,
   hrOffboardStaffPathSchema,
@@ -16938,6 +16955,8 @@ export { staffCardSchema } from "./staffCardSchema.js";
 export { staffCreateSchema } from "./staffCreateSchema.js";
 export { staffEventRowSchema } from "./staffEventRowSchema.js";
 export { staffInputSchema } from "./staffInputSchema.js";
+export { staffInvitationPublicSchema } from "./staffInvitationPublicSchema.js";
+export { staffInvitationTokenSchema } from "./staffInvitationTokenSchema.js";
 export { staffMePublicPropertiesCmsAccessEnumSchema } from "./staffMePublicPropertiesCmsAccessEnumSchema.js";
 export { staffMePublicSchema } from "./staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./staffOrganiserRowSchema.js";

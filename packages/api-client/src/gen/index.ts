@@ -119,6 +119,7 @@ export { authNewsletterConfirm } from "./clients/authNewsletterConfirm.js";
 export { authNewsletterPreview } from "./clients/authNewsletterPreview.js";
 export { authNewsletterSubscribe } from "./clients/authNewsletterSubscribe.js";
 export { authPasskeyEligibility } from "./clients/authPasskeyEligibility.js";
+export { authReadStaffInvitation } from "./clients/authReadStaffInvitation.js";
 export { authRecordAccessReview } from "./clients/authRecordAccessReview.js";
 export { authRecoverPassword } from "./clients/authRecoverPassword.js";
 export { authRecoverPasswordHtmlContent } from "./clients/authRecoverPasswordHtmlContent.js";
@@ -719,6 +720,7 @@ export { hrGetMyReadSignDocuments } from "./clients/hrGetMyReadSignDocuments.js"
 export { hrGetMySignature } from "./clients/hrGetMySignature.js";
 export { hrGetMySignedDocuments } from "./clients/hrGetMySignedDocuments.js";
 export { hrGetMyTimesheets } from "./clients/hrGetMyTimesheets.js";
+export { hrGetMyWork } from "./clients/hrGetMyWork.js";
 export { hrGetOrganisationCatalogue } from "./clients/hrGetOrganisationCatalogue.js";
 export { hrGetOrganisationRuleSet } from "./clients/hrGetOrganisationRuleSet.js";
 export { hrGetOrganisations } from "./clients/hrGetOrganisations.js";
@@ -2009,6 +2011,11 @@ export {
   authPasskeyEligibilityQueryOptions,
   useAuthPasskeyEligibility,
 } from "./hooks/useAuthPasskeyEligibility.js";
+export {
+  authReadStaffInvitationMutationKey,
+  authReadStaffInvitationMutationOptions,
+  useAuthReadStaffInvitation,
+} from "./hooks/useAuthReadStaffInvitation.js";
 export {
   authRecordAccessReviewMutationKey,
   authRecordAccessReviewMutationOptions,
@@ -5245,6 +5252,12 @@ export {
   hrGetMyTimesheetsQueryOptions,
   useHrGetMyTimesheets,
 } from "./hooks/useHrGetMyTimesheets.js";
+export type { HrGetMyWorkQueryKey } from "./hooks/useHrGetMyWork.js";
+export {
+  hrGetMyWorkQueryKey,
+  hrGetMyWorkQueryOptions,
+  useHrGetMyWork,
+} from "./hooks/useHrGetMyWork.js";
 export type { HrGetOrganisationCatalogueQueryKey } from "./hooks/useHrGetOrganisationCatalogue.js";
 export {
   hrGetOrganisationCatalogueQueryKey,
@@ -10062,6 +10075,7 @@ export { hrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignment
 export type { HrMeEmploymentPublic } from "./models/HrMeEmploymentPublic.js";
 export type { HrMeLeaveBalancePublic } from "./models/HrMeLeaveBalancePublic.js";
 export type { HrMeOrganisationPublic } from "./models/HrMeOrganisationPublic.js";
+export type { HrMyWorkPublic } from "./models/HrMyWorkPublic.js";
 export type { HrRolePublic } from "./models/HrRolePublic.js";
 export type { IbfLevelPublic } from "./models/IbfLevelPublic.js";
 export type { IbfMatrixPublic } from "./models/IbfMatrixPublic.js";
@@ -11183,6 +11197,8 @@ export type { StaffCard } from "./models/StaffCard.js";
 export type { StaffCreate } from "./models/StaffCreate.js";
 export type { StaffEventRow } from "./models/StaffEventRow.js";
 export type { StaffInput } from "./models/StaffInput.js";
+export type { StaffInvitationPublic } from "./models/StaffInvitationPublic.js";
+export type { StaffInvitationToken } from "./models/StaffInvitationToken.js";
 export type { StaffMePublic } from "./models/StaffMePublic.js";
 export type { StaffMePublicPropertiesCmsAccessEnum } from "./models/StaffMePublicPropertiesCmsAccessEnum.js";
 export { staffMePublicPropertiesCmsAccessEnum } from "./models/StaffMePublicPropertiesCmsAccessEnum.js";
@@ -13075,6 +13091,14 @@ export {
   authPasskeyEligibilityStatus404Schema,
   authPasskeyEligibilityStatus422Schema,
 } from "./zod/authPasskeyEligibilitySchema.js";
+export {
+  authReadStaffInvitationBodySchema,
+  authReadStaffInvitationErrorSchema,
+  authReadStaffInvitationResponseSchema,
+  authReadStaffInvitationStatus200Schema,
+  authReadStaffInvitationStatus400Schema,
+  authReadStaffInvitationStatus422Schema,
+} from "./zod/authReadStaffInvitationSchema.js";
 export {
   authRecordAccessReviewBodySchema,
   authRecordAccessReviewErrorSchema,
@@ -21494,6 +21518,14 @@ export {
   hrGetMyTimesheetsStatus422Schema,
 } from "./zod/hrGetMyTimesheetsSchema.js";
 export {
+  hrGetMyWorkErrorSchema,
+  hrGetMyWorkResponseSchema,
+  hrGetMyWorkStatus200Schema,
+  hrGetMyWorkStatus401Schema,
+  hrGetMyWorkStatus403Schema,
+  hrGetMyWorkStatus422Schema,
+} from "./zod/hrGetMyWorkSchema.js";
+export {
   hrGetOrganisationCatalogueErrorSchema,
   hrGetOrganisationCatalogueResponseSchema,
   hrGetOrganisationCatalogueStatus200Schema,
@@ -22384,6 +22416,7 @@ export {
 export { hrMeEmploymentPublicSchema } from "./zod/hrMeEmploymentPublicSchema.js";
 export { hrMeLeaveBalancePublicSchema } from "./zod/hrMeLeaveBalancePublicSchema.js";
 export { hrMeOrganisationPublicSchema } from "./zod/hrMeOrganisationPublicSchema.js";
+export { hrMyWorkPublicSchema } from "./zod/hrMyWorkPublicSchema.js";
 export {
   hrOffboardStaffErrorSchema,
   hrOffboardStaffPathSchema,
@@ -28687,6 +28720,8 @@ export { staffCardSchema } from "./zod/staffCardSchema.js";
 export { staffCreateSchema } from "./zod/staffCreateSchema.js";
 export { staffEventRowSchema } from "./zod/staffEventRowSchema.js";
 export { staffInputSchema } from "./zod/staffInputSchema.js";
+export { staffInvitationPublicSchema } from "./zod/staffInvitationPublicSchema.js";
+export { staffInvitationTokenSchema } from "./zod/staffInvitationTokenSchema.js";
 export { staffMePublicPropertiesCmsAccessEnumSchema } from "./zod/staffMePublicPropertiesCmsAccessEnumSchema.js";
 export { staffMePublicSchema } from "./zod/staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./zod/staffOrganiserRowSchema.js";

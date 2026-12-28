@@ -1,8 +1,9 @@
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.auth import access as auth_access
 from src.auth import policy as auth_policy
@@ -33,6 +34,7 @@ from src.hr.organisations import (
     require_organisation_permission,
     resolve_organisation,
 )
+from src.staff.models import Organisation
 from src.utils.datetime import utc_now
 from src.utils.phone import grenada_local_phone, normalise_phone
 from src.utils.timezones import local_today
@@ -70,6 +72,7 @@ from .schemas import (
     EmploymentUpdate,
     HrMeEmploymentPublic,
     HrMeLeaveBalancePublic,
+    HrMyWorkPublic,
     HrRolePublic,
     LeavePublic,
     ProfileAuditPublic,
@@ -254,6 +257,43 @@ async def my_employment(
             NOTE_REQUIRED_LEAVE_TYPES, key=lambda leave_type: leave_type.value
         ),
     )
+
+
+async def my_work(*, session: AsyncSession, current_user: User) -> list[HrMyWorkPublic]:
+    """The caller's own live employment as names; a role alone is not a workplace."""
+    supervisor = aliased(User)
+    rows = await session.execute(
+        select(
+            EmploymentRecord,
+            Organisation.name,
+            Department.name,
+            Grade.label,
+            supervisor,
+        )
+        .join(Organisation, Organisation.id == EmploymentRecord.organisation_id)
+        .join(Department, Department.id == EmploymentRecord.department_id)
+        .outerjoin(Grade, Grade.id == EmploymentRecord.grade_id)
+        .outerjoin(
+            supervisor,
+            and_(supervisor.id == EmploymentRecord.supervisor_id, supervisor.is_active),
+        )
+        .where(
+            EmploymentRecord.user_id == current_user.id,
+            live_employment_clause(local_today()),
+        )
+        .order_by(Organisation.name)
+    )
+    return [
+        HrMyWorkPublic(
+            organisation_id=employment.organisation_id,
+            organisation_name=organisation,
+            department_name=department,
+            position=employment.position,
+            grade_label=grade,
+            supervisor_name=(boss.full_name or None) if boss else None,
+        )
+        for employment, organisation, department, grade, boss in rows
+    ]
 
 
 async def list_departments(

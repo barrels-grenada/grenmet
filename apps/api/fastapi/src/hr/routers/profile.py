@@ -8,6 +8,7 @@ from src.auth import step_up
 from src.auth.models import User
 from src.dependencies import (
     CurrentUser,
+    OwnAccountAnyUser,
     SessionDep,
     TokenDep,
     require_global_permission,
@@ -16,6 +17,7 @@ from src.hr import organisations
 from src.hr.schemas import (
     HrMeEmploymentPublic,
     HrMeOrganisationPublic,
+    HrMyWorkPublic,
     OrganisationCreate,
     OrganisationPublic,
     OrganisationUpdate,
@@ -97,6 +99,24 @@ async def read_my_employment(
     return await service.my_employment(
         session=session, current_user=current_user, organisation_id=organisation_id
     )
+
+
+@router.get(
+    "/me/work",
+    response_model=list[HrMyWorkPublic],
+    status_code=status.HTTP_200_OK,
+    summary="Say where I work",
+    description=(
+        "Returns the caller's own live employment as names: organisation, "
+        "department, job and active supervisor. The account app may call it. "
+        "No user ID is accepted; no leave, dates or contact details are returned."
+    ),
+    responses={**AUTHENTICATED},
+)
+async def read_my_work(
+    *, session: SessionDep, current_user: OwnAccountAnyUser
+) -> list[HrMyWorkPublic]:
+    return await service.my_work(session=session, current_user=current_user)
 
 
 @router.post(

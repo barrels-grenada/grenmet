@@ -8,6 +8,7 @@ import type { AccountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPubl
 export type AccountAppPublic = {
   key: string;
   label: string;
+  url: string;
   joined: boolean;
   can_join: boolean;
   /**

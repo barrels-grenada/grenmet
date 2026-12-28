@@ -237,6 +237,7 @@
       "/api/v1/hr/leave-requests/me",
       "/api/v1/hr/leave/working-days",
       "/api/v1/hr/me/organisations",
+      "/api/v1/hr/me/work",
       "/api/v1/hr/organisation",
       "/api/v1/hr/organisations",
       "/api/v1/hr/parking-permits",

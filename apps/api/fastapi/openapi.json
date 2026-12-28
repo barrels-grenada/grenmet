@@ -23967,6 +23967,67 @@
         }
       }
     },
+    "/api/v1/hr/me/work": {
+      "get": {
+        "tags": [
+          "hr"
+        ],
+        "summary": "Say where I work",
+        "description": "Returns the caller's own live employment as names: organisation, department, job and active supervisor. The account app may call it. No user ID is accepted; no leave, dates or contact details are returned.",
+        "operationId": "hrGetMyWork",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HrMyWorkPublic"
+                  },
+                  "type": "array",
+                  "title": "Response Hrgetmywork"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/hr/organisations/{organisation_id}": {
       "patch": {
         "tags": [
@@ -88437,6 +88498,58 @@
         }
       }
     },
+    "/api/v1/auth/onboarding/staff-invitation": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Read a staff invitation",
+        "description": "Public endpoint for the link in the Add staff email: the organisation, department, job, who added the person and the address the invitation is for. Changes nothing, does not spend the link and establishes no session; the person signs in as usual. Works for 7 days.",
+        "operationId": "authReadStaffInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInvitationToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvitationPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown, ended or replaced link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/password/setup": {
       "post": {
         "tags": [
@@ -145545,6 +145658,10 @@
             "type": "string",
             "title": "Label"
           },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
           "joined": {
             "type": "boolean",
             "title": "Joined"
@@ -145590,6 +145707,7 @@
         "required": [
           "key",
           "label",
+          "url",
           "joined",
           "can_join",
           "can_leave"
@@ -180535,6 +180653,63 @@
           "scope"
         ],
         "title": "HrMeOrganisationPublic"
+      },
+      "HrMyWorkPublic": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "organisation_name": {
+            "type": "string",
+            "title": "Organisation Name"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "grade_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Label"
+          },
+          "supervisor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supervisor Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "organisation_name",
+          "department_name"
+        ],
+        "title": "HrMyWorkPublic",
+        "description": "Where the caller works and whom to ask; read by the account app too.\n\nNames only: no dates, leave, pay or contact details."
       },
       "HrRolePublic": {
         "properties": {
@@ -224025,6 +224200,74 @@
           "grade_id"
         ],
         "title": "StaffInput"
+      },
+      "StaffInvitationPublic": {
+        "properties": {
+          "organisation_name": {
+            "type": "string",
+            "title": "Organisation Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "invited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited By",
+            "description": "The person who added them, when known."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_name",
+          "email"
+        ],
+        "title": "StaffInvitationPublic",
+        "description": "What the holder of the emailed link may read before signing in."
+      },
+      "StaffInvitationToken": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 32,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "StaffInvitationToken"
       },
       "StaffMePublic": {
         "properties": {

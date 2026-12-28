@@ -165,6 +165,15 @@ async def test_account_app_token_reads_its_own_account_and_access(
     headers = await _bearer(async_client, secret)
     assert (await async_client.get(ME, headers=headers)).status_code == 200
     assert (await async_client.get(ACCESS, headers=headers)).status_code == 200
+    work = await async_client.get(WORK, headers=headers)
+    assert (work.status_code, work.json()) == (200, [])
+    # Leave and dates stay with the HR app.
+    leave = await async_client.get(
+        "/api/v1/hr/me/employment",
+        params={"organisation_id": "gaa"},
+        headers=headers,
+    )
+    assert leave.status_code == 401
     tickets = await async_client.get(TICKETS, headers=headers)
     assert tickets.status_code == 200, tickets.text
 
@@ -176,10 +185,11 @@ async def test_other_app_token_is_still_refused_on_the_account_reads(
     _ = seeded
     secret = await _session(db_async, "bookings", email="other@example.com")
     headers = await _direct_token(db_async, secret, "bookings")
-    for path in (ME, ACCESS, TICKETS):
+    for path in (ME, ACCESS, TICKETS, WORK):
         assert (await async_client.get(path, headers=headers)).status_code == 401, path
 
 
+WORK = "/api/v1/hr/me/work"
 PROFILE = "/api/v1/auth/users/me/profile"
 PHOTO = "/api/v1/profile-images/me"
 PASSWORD = "Resident-password-123!"

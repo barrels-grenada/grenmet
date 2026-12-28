@@ -2962,25 +2962,35 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
 });
 
 // Runs the built forecast.mjs against a stand-in tile and card, with one answer
-// for each of the two feeds (null: that feed fails).
+// for each of the two feeds (null: that feed fails, "slow": no answer yet).
+// `back` holds the answers after the visitor comes back with the Back button.
 let forecastRuns = 0;
-const forecastPage = async ({ forecast, alerts }) => {
+const forecastPage = async ({ back, ...first }) => {
+  let answers = first;
+  const listeners = {};
   const part = () => ({ hidden: true, textContent: "" });
   const tileParts = {
     "[data-forecast-high]": part(),
     "[data-forecast-line]": part(),
     "[data-forecast-alerts-status]": part(),
   };
-  const headlines = [];
+  let headlines = [];
   const card = {
     hidden: true,
     querySelector: () => ({
-      append: (item) => headlines.push(item.textContent),
+      replaceChildren: (...items) => {
+        headlines = items.map((item) => item.textContent);
+      },
     }),
   };
-  const tile = { dataset: {}, querySelector: (name) => tileParts[name] };
+  const tile = {
+    dataset: { forecast: "" },
+    querySelector: (name) => tileParts[name],
+  };
   const page = {
-    "[data-forecast]": tile,
+    get "[data-forecast]"() {
+      return "forecast" in tile.dataset ? tile : null;
+    },
     "[data-forecast-alerts-card]": card,
   };
   const stand = {
@@ -2989,8 +2999,14 @@ const forecastPage = async ({ forecast, alerts }) => {
       createElement: () => ({ dataset: {}, textContent: "" }),
     },
     location: { hostname: "barrels.gd" },
+    addEventListener: (name, listener) => {
+      listeners[name] = listener;
+    },
     fetch: (url) => {
-      const body = String(url).includes("latest-active") ? alerts : forecast;
+      const body = String(url).includes("latest-active")
+        ? answers.alerts
+        : answers.forecast;
+      if (body === "slow") return new Promise(() => undefined);
       return body
         ? Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
         : Promise.reject(new TypeError("no connection"));
@@ -3006,9 +3022,17 @@ const forecastPage = async ({ forecast, alerts }) => {
     forecastRuns += 1;
     await import(`./dist/forecast.mjs?run=${forecastRuns}`);
     // The script loads by itself; its answers here are already settled.
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20);
-    });
+    const settled = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+    await settled();
+    listeners.pageshow({ persisted: false });
+    if (back) {
+      answers = back;
+      listeners.pageshow({ persisted: true });
+      await settled();
+    }
   } finally {
     for (const [name, descriptor] of before)
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
@@ -3038,6 +3062,7 @@ const FORECAST_BODY = {
 };
 const NOT_CHECKED = /warnings could not be checked/iu;
 const NO_WARNINGS = /No active warnings/u;
+const NO_FORECAST = /forecast is not available right now/u;
 
 test("warnings that could not be read are never shown as calm weather", async () => {
   const failed = await forecastPage({ forecast: FORECAST_BODY, alerts: null });
@@ -3073,4 +3098,35 @@ test("warnings that could not be read are never shown as calm weather", async ()
   assert.equal(warned.status, "");
   assert.ok(!warned.card.hidden, "the card shows");
   assert.deepEqual(warned.headlines, ["Small craft warning"]);
+});
+
+test("a warning waits for no forecast, and is read again after Back", async () => {
+  const warning = (headline) => ({
+    data: [{ status: "Actual", msg_type: "Alert", info: [{ headline }] }],
+  });
+  const slow = await forecastPage({
+    forecast: "slow",
+    alerts: warning("Small craft warning"),
+  });
+  assert.deepEqual(slow.headlines, ["Small craft warning"]);
+  assert.ok(!slow.card.hidden);
+
+  const quiet = { forecast: FORECAST_BODY, alerts: { data: [] } };
+  const storm = { forecast: null, alerts: warning("Storm warning") };
+  const worse = await forecastPage({ ...quiet, back: storm });
+  assert.deepEqual(worse.headlines, ["Storm warning"]);
+  assert.ok(!worse.card.hidden);
+  assert.equal(worse.status, "");
+  assert.ok(worse.unavailable);
+  assert.match(worse.line, NO_FORECAST);
+  const over = await forecastPage({ ...storm, back: quiet });
+  assert.deepEqual(over.headlines, []);
+  assert.ok(over.card.hidden, "an ended warning goes away");
+  assert.match(over.status, NO_WARNINGS);
+  assert.ok(!over.unavailable);
+  const lost = await forecastPage({
+    ...storm,
+    back: { forecast: null, alerts: null },
+  });
+  assert.match(lost.status, NOT_CHECKED);
 });

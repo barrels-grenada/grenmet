@@ -11,6 +11,10 @@ export const NO_ALERTS_TEXT = "No active warnings from GMS.";
 export const ALERTS_UNKNOWN_TEXT =
   "Weather warnings could not be checked. Open the GMS site to see them.";
 
+// For a warning in force that came without a title.
+export const UNNAMED_ALERT_TEXT =
+  "A warning without a title. Open the Alert hub to read it.";
+
 export function forecastRoute(apiOrigin) {
   return `${apiOrigin}/api/v1/wxproducts/public/forecast`;
 }
@@ -77,10 +81,9 @@ export function parseAlerts(body) {
   for (const item of body.data) {
     if (item?.status !== "Actual" || item.msg_type === "Cancel") continue;
     const info = Array.isArray(item.info) ? item.info[0] : null;
-    if (!info) continue;
-    const headline = info.headline || info.event;
-    if (!headline) continue;
-    alerts.push({ headline, severity: info.severity ?? "" });
+    // Never dropped: a missing title must not read as "no warnings".
+    const headline = info?.headline || info?.event || UNNAMED_ALERT_TEXT;
+    alerts.push({ headline, severity: info?.severity ?? "" });
   }
   return alerts;
 }

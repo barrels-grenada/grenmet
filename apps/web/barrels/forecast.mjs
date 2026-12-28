@@ -36,10 +36,8 @@ async function getJson(url) {
 // the line says what the number is and which day it belongs to.
 function renderDay(tile, day) {
   const high = tile.querySelector("[data-forecast-high]");
-  if (day.high !== null) {
-    high.textContent = `${Math.round(day.high)}°`;
-    high.hidden = false;
-  }
+  high.hidden = day.high === null;
+  high.textContent = day.high === null ? "" : `${Math.round(day.high)}°`;
   const name = day.weekday || day.date;
   tile.querySelector("[data-forecast-line]").textContent = [
     day.high === null ? name : `High for ${name}`,
@@ -49,17 +47,28 @@ function renderDay(tile, day) {
     .join(". ");
 }
 
+function renderForecast(tile, forecast) {
+  if (forecast) {
+    // Empty, not deleted: load() finds the tile by this attribute.
+    tile.dataset.forecast = "";
+    renderDay(tile, forecast.days[0]);
+    return;
+  }
+  tile.dataset.forecast = "unavailable";
+  tile.querySelector("[data-forecast-high]").hidden = true;
+  tile.querySelector("[data-forecast-line]").textContent = UNAVAILABLE_TEXT;
+}
+
 function renderAlerts(card, status, alerts) {
   status.textContent = alertsLine(alerts);
-  if (!alerts?.length) return;
-  const list = card.querySelector("[data-forecast-alerts]");
-  for (const { headline, severity } of alerts) {
+  const items = (alerts ?? []).map(({ headline, severity }) => {
     const item = document.createElement("li");
     item.textContent = headline;
     if (severity) item.dataset.severity = severity;
-    list.append(item);
-  }
-  card.hidden = false;
+    return item;
+  });
+  card.querySelector("[data-forecast-alerts]").replaceChildren(...items);
+  card.hidden = items.length === 0;
 }
 
 async function load() {
@@ -67,18 +76,20 @@ async function load() {
   const card = document.querySelector("[data-forecast-alerts-card]");
   if (!(tile && card)) return;
   const status = tile.querySelector("[data-forecast-alerts-status]");
-  const [forecastBody, alertsBody] = await Promise.all([
-    getJson(forecastRoute(API_ORIGIN)),
-    getJson(alertsRoute(API_ORIGIN)),
+  // Each shows as soon as it is read: a warning never waits for the forecast.
+  await Promise.all([
+    getJson(forecastRoute(API_ORIGIN)).then((body) =>
+      renderForecast(tile, parseForecast(body))
+    ),
+    getJson(alertsRoute(API_ORIGIN)).then((body) =>
+      renderAlerts(card, status, parseAlerts(body))
+    ),
   ]);
-  const forecast = parseForecast(forecastBody);
-  if (forecast) renderDay(tile, forecast.days[0]);
-  else {
-    tile.dataset.forecast = "unavailable";
-    tile.querySelector("[data-forecast-line]").textContent = UNAVAILABLE_TEXT;
-  }
-  renderAlerts(card, status, parseAlerts(alertsBody));
 }
 
 // getJson never rejects, and the static tile already names the official source.
 void load();
+// Back and Forward can bring the page back as it was, with old warnings on it.
+addEventListener("pageshow", (event) => {
+  if (event.persisted) void load();
+});

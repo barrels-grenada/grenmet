@@ -374,7 +374,7 @@ const soonSection = (entries, notify) =>
     ? ""
     : `<section aria-labelledby="soon-title" class="soon" id="coming-soon">
 <h2 id="soon-title">Coming soon</h2>
-<p>These apps aren’t open yet. Choose one, leave your email, and we’ll write once, on the day it opens.</p>
+<p>These apps aren’t open yet. Choose one and leave your email. We’ll send a link to confirm it, then write when the app opens.</p>
 <div class="soon-panel" data-soon>
 <div aria-label="Apps coming soon" class="circles" data-soon-circles hidden role="group"></div>
 <ul class="soon-list">${entries.map((entry) => soonEntry(entry, notify)).join("\n")}</ul>

@@ -185,7 +185,9 @@ function setupCircles() {
   };
   toggle.addEventListener("click", () => show(pool.hidden));
   toggle.hidden = false;
-  chooseSoon(entries[0].dataset.soonId);
+  // A link to one app (#soon-<id>) opens with that app chosen.
+  const linked = entries.find(({ id }) => `#${id}` === location.hash);
+  chooseSoon((linked ?? entries[0]).dataset.soonId);
   show(true);
   new ResizeObserver(place).observe(pool);
 }

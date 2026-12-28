@@ -540,14 +540,9 @@ function SidebarMenuButton({
   }
 
   return (
-    <Tooltip>
+    <Tooltip disabled={isMobile || state !== "collapsed"}>
       {comp}
-      <TooltipContent
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        side="right"
-        {...tooltip}
-      />
+      <TooltipContent align="center" side="right" {...tooltip} />
     </Tooltip>
   );
 }

@@ -306,7 +306,9 @@ describe("the workshop", () => {
     await show(VehicleFaultsPage({ params }));
     const row = within(screen.getByRole("region", { name }));
     expect(row.getByRole("heading", { level: 2, name })).toHaveClass("min-w-0");
-    const link = row.getByRole("link", { name: (label) => label.endsWith(name) });
+    const link = row.getByRole("link", {
+      name: (label) => label.endsWith(name),
+    });
     expect(link).toHaveAttribute("href", "/gaa/vehicles/v-1");
   });
 });

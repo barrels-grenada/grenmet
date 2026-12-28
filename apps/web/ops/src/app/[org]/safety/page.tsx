@@ -74,7 +74,7 @@ function Filters({
     <form
       action={base}
       aria-label="Filter the issues"
-      className="grid grid-cols-1 items-end gap-3 sm:flex sm:flex-wrap max-lg:**:data-[slot=native-select]:text-base"
+      className="grid grid-cols-1 items-end gap-3 max-lg:**:data-[slot=native-select]:text-base sm:flex sm:flex-wrap"
       method="get"
     >
       {programmes.length > 1 ? (

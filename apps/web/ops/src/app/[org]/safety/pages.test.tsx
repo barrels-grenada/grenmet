@@ -175,7 +175,9 @@ describe("the list of issues", () => {
   it("sets the step and risk selects to base text below lg", async () => {
     await showList();
     const filters = screen.getByRole("form", { name: "Filter the issues" });
-    expect(filters).toHaveClass("max-lg:**:data-[slot=native-select]:text-base");
+    expect(filters).toHaveClass(
+      "max-lg:**:data-[slot=native-select]:text-base"
+    );
     for (const name of ["Step", "Risk now"]) {
       expect(within(filters).getByRole("combobox", { name })).toHaveAttribute(
         "data-slot",

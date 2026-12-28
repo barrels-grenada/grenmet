@@ -2081,6 +2081,12 @@ def rehearsal_lines(report):
         "",
         f"PostgreSQL: `{report['postgres_image']}`",
         "",
+        (
+            "For the domain databases the rehearsal checks who owns the objects, except "
+            "extensions. Production's privileges are not restored, so a migration that "
+            "lacks one on live can pass here."
+        ),
+        "",
         "| History | From | To | New revisions | Seconds | Result |",
         "| --- | --- | --- | --- | --- | --- |",
     ]

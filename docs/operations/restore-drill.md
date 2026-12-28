@@ -453,9 +453,11 @@ must fail here first. Production's [upgrade to 18](postgres-18-upgrade.md) chang
 `REHEARSAL_POSTGRES_IMAGE` in the script. Until that is done the rehearsal stops, because 17
 cannot read a dump of 18.
 
-The logins have production's rights. Each of the five domain databases gets an ordinary owner of
+What is checked is who owns the objects. Each of the five domain databases gets an ordinary owner of
 its own, restores with it and is migrated with it, as `infra/postgres/init-databases.sh` sets them
-up: a migration that needs more fails here first. The main database is restored and migrated as the
+up: a migration that needs more than an owner may do fails here first. Production's privileges
+(`GRANT` and `REVOKE`) are not restored, so a migration that fails on live because a privilege is
+missing can pass here. The main database is restored and migrated as the
 server's administrator, because the `prestart` service of a deploy does that too (`POSTGRES_USER`).
 The image gets the settings of `prestart` and no others, with throwaway secrets.
 
@@ -480,11 +482,19 @@ quote data. It also gives the times of the revisions before it, which were only 
 failure may have rolled them back. The report also lists each table that is gone or has fewer rows, with both counts. That
 is no failure: read the list, and compare it with what the release is meant to remove.
 
-**What it does not show:** waiting for a lock behind live traffic, because the copy has none
-([Migration lock timeouts](release-runbook.md#migration-lock-timeouts)); the CMS database, which has
-migrations of its own; production's speed, because the times are those of the machine it runs on;
-and a history that `prestart.sh` leaves out, because the drill has run every history before it
-(`apps/api/fastapi/tests/operations/test_schema_release.py` fails on that before a release).
+**What it does not show:**
+
+- Waiting for a lock behind live traffic, because the copy has none
+  ([Migration lock timeouts](release-runbook.md#migration-lock-timeouts)).
+- The CMS database, which has migrations of its own.
+- Production's speed: the times are those of the machine it runs on.
+- A history that `prestart.sh` leaves out, because the drill has run every history before it
+  (`apps/api/fastapi/tests/operations/test_schema_release.py` fails on that before a release).
+- The checks of `prestart.sh` on the old schema, such as its rollback preflight, and what it records
+  after each history before the next one starts: the drill runs the migrations first, so
+  `prestart.sh` only meets the finished schema.
+- A missing privilege, as said above.
+- Who owns an extension: the list of a dump does not say it, so the drill cannot check it.
 
 Keep only the date and PASSED in the repository or the release notes. Row counts stay private.
 

@@ -2759,6 +2759,7 @@ test("a rehearsal accepts a restored release revision with a newer image", () =>
     result: "passed",
   });
   assert.ok(run.stdout.includes("### Migration rehearsal"));
+  assert.ok(run.stdout.includes("Production's privileges are not restored"));
   assert.ok(run.stdout.includes(NEXT_IMAGE));
   assert.ok(run.stdout.includes("| main | h1 | h3 | 2 | 1.75 | passed |"));
   assert.ok(run.stdout.includes("| main | h3 | 1.25 |"));

@@ -45,7 +45,7 @@ export default async function AdvancedPage({ params }: AdvancedProps) {
   if (access.state === "no-access") {
     return (
       <OrganisationPage account={session.userId}>
-        <NoAccess />
+        <NoAccess account={session.userId} />
       </OrganisationPage>
     );
   }

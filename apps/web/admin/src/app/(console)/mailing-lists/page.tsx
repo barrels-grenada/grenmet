@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 export default async function MailingListsPage() {
   const gate = await requireGate("/mailing-lists");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   return (
     <>
       <PageHeader

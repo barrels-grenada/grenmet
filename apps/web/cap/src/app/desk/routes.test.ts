@@ -5,8 +5,11 @@ import { STAFF_ID } from "@/test/desk-gate.fixture";
 const auth = vi.hoisted(() => ({
   clearSessionCookieOnResponse: vi.fn(),
   exchangeSessionForAccessToken: vi.fn(),
+  isLockedAnswer: () => Promise.resolve(false),
+  isSessionLocked: () => false,
   logoutSession: vi.fn(),
   readSessionCookie: vi.fn(),
+  refuseSignOutOfOther: vi.fn(),
   getRequestOrigin: (headers: Headers) => `https://${headers.get("host")}`,
 }));
 vi.mock("@barrelsgd/auth/server", () => auth);
@@ -74,6 +77,20 @@ describe("POST /auth/logout", () => {
     const cleared = response.headers.get("set-cookie");
     expect(cleared).toContain("__Host-cap_desk_not_done=; ");
     expect(cleared).toContain("Secure");
+  });
+
+  it("ends nothing for a page that was opened for another account", async () => {
+    auth.refuseSignOutOfOther.mockResolvedValueOnce(
+      new Response("Nobody was signed out", { status: 409 })
+    );
+    const response = await logout(
+      new Request("https://cap.barrels.gd/auth/logout", {
+        headers: HOST,
+        method: "POST",
+      })
+    );
+    expect(response.status).toBe(409);
+    expect(auth.logoutSession).not.toHaveBeenCalled();
   });
 });
 

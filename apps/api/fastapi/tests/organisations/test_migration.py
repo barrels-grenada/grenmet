@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from src.config import settings
 from tests.database_target import require_owned_database, template_target
+from tests.migration_rehearsal import history_turn
 
 REVISION = "platformorgs20261018"
 
@@ -83,7 +84,7 @@ def before_migration(rehearsal_engine):
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     target = scripts.get_revision(REVISION)
     assert target is not None
-    with rehearsal_engine.connect() as connection:
+    with history_turn(), rehearsal_engine.connect() as connection:
         transaction = connection.begin()
         try:
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))

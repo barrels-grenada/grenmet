@@ -1,3 +1,4 @@
+import { SIGN_IN_OPEN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import { authGetUserMe } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { waitForAccount } from "@/lib/page-account-client";
@@ -6,8 +7,8 @@ import { backgroundClient } from "./eregister-send";
 /** Who is signed in while the page of an account is open. */
 type Who = "asking" | "other" | "own" | "unknown";
 
-/** Somebody comes back to the page, or the connection does. */
-const SIGNS = ["focus", "online"] as const;
+/** Somebody comes back to the page, the connection does, or the page is unlocked. */
+const SIGNS = ["focus", "online", SIGN_IN_OPEN_EVENT] as const;
 
 /**
  * Whether everything in the form was typed while `userId` was the signed-in account.

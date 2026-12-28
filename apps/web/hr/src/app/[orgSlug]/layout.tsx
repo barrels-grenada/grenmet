@@ -70,7 +70,11 @@ export default async function OrganisationLayout({
         })}
         organisationName={access.organisation.name}
         orgSlug={access.organisation.slug}
-        user={{ email: session.email, name: session.name ?? session.email }}
+        user={{
+          email: session.email,
+          id: session.userId,
+          name: session.name ?? session.email,
+        }}
       >
         <LayoutAccountProvider account={session.userId}>
           {children}

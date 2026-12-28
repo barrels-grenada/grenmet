@@ -30,9 +30,10 @@ the organisation's `opspicture.read`** and no write key (`opslog.entries.write`,
 `incidents.incidents.write`), never a controller's own account: the screen is
 unattended and visible, so it must not be able to write or inherit a person's
 access. Sign that account in open the wall address in a full-screen
-or kiosk browser (`F11`), leave it. If the session ends, the screen goes to the
-sign-in page (a controller signs in again; there is no guest or service
-login). Check from 3 m on the real screen before the pilot.
+or kiosk browser (`F11`), leave it. After 1 hour without activity the screen locks
+like every staff page (ADR-0086, amended 27 Dec 2026), because its own refresh is no
+activity: unlock it there. After 12 hours it needs a full sign-in. A sign-in of its own
+for a screen that must stay on is not built, so do not rely on an unattended wall. Check from 3 m on the real screen before the pilot.
 
 ## Common problems
 
@@ -40,6 +41,7 @@ login). Check from 3 m on the real screen before the pilot.
 | --- | --- | --- |
 | "Public warnings cannot be read right now" | The list of public warnings did not answer; the rest of the picture is fresh | Look at the weather site or ask the forecaster. It clears with the next good read (15 s) |
 | "Could not refresh, showing the picture from HH:MM" | API or network down; the screen keeps the last picture | Check status.barrels.gd and the screen's network. Do not rely on the picture until it clears |
+| "Locked" on the wall screen | 1 hour without activity | Unlock with the passkey or password of its account |
 | Sign-in page on the wall screen | Session ended | Sign in again |
 | "Not switched on" on a card | The organisation lacks that module | Entitlements in admin |
 | Forms say "Your role does not allow this" | Missing `opslog.entries.write` or `incidents.incidents.write` | Grant the role in admin |

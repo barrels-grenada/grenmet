@@ -336,6 +336,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "damage",
             "entries",
             "exceptions",
+            "fullness",
             "grants",
             "handovers",
             "hazard-classes",

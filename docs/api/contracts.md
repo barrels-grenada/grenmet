@@ -4307,6 +4307,12 @@ body: `reason` is needed while items are out, otherwise send `{}`.
 The unit and company lists accept an optional exact `unit_id` and `tenant_id`,
 respectively, scoped to the header organisation.
 
+## Barrels Parking
+
+See the [Barrels Parking reference](carpark-reference.md) for `/api/v1/carpark`. The public
+route answers `level: null` when no record is younger than two hours: show "not known",
+never the last level.
+
 ## Airport passes (ADR-0067, issue #1888)
 
 [Pass applications, security checks and visitors](passes-reference.md) use

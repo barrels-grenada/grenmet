@@ -109,12 +109,18 @@ describe("requests API", () => {
     }
   );
 
-  it("asks the form to check its airports after a validation refusal", async () => {
-    client.requestsSendRequest.mockReturnValue(failing(422));
+  it("asks the form to check its airports only when the airport was refused", async () => {
+    const detail = "Choose one of the airports on the form";
+    client.requestsSendRequest.mockReturnValue(failing(422, { detail }));
     expect(await sendRequest(API, BODY)).toMatchObject({
       ok: false,
       checkAirports: true,
     });
+    // The body was refused before the request was looked at.
+    client.requestsSendRequest.mockReturnValue(
+      failing(422, { detail: "Invalid", errors: [] })
+    );
+    expect(await sendRequest(API, BODY)).not.toHaveProperty("checkAirports");
   });
 
   it("says that the form is busy, which is no fault", async () => {
@@ -131,6 +137,7 @@ describe("requests API", () => {
     expect(await sendRequest(API, BODY)).toEqual({
       ok: false,
       message: "Something went wrong on our side. Please try again later.",
+      unconfirmed: true,
     });
     expect(reportError).toHaveBeenCalledOnce();
   });

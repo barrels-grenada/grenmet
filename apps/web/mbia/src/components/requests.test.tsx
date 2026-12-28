@@ -140,6 +140,7 @@ describe("RequestForm", () => {
     ).toHaveFocus();
     expect(api.sendRequest).toHaveBeenCalledWith("https://api.example.test", {
       request_key: expect.stringMatching(UUID),
+      airport_corrected: false,
       retention_days: 180,
       name: "Jane Reader",
       email: "jane@example.test",

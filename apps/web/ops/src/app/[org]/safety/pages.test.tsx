@@ -791,7 +791,7 @@ describe("a new issue", () => {
     });
     fireEvent.click(press);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "it will not be saved twice"
+      "less than 24 hours old, send it again without changing it"
     );
     fireEvent.click(press);
     await waitFor(() => expect(sent).toHaveLength(2));

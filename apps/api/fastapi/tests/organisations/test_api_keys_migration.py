@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from src.config import settings
 from src.database import engine
 from tests.database_target import require_owned_database
+from tests.migration_rehearsal import history_turn
 
 REVISION = "orgapikeys20261020"
 
@@ -24,7 +25,7 @@ async def before_migration(db_async):
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     target = scripts.get_revision(REVISION)
     assert target is not None
-    with engine.connect() as connection:
+    with history_turn(), engine.connect() as connection:
         transaction = connection.begin()
         try:
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))

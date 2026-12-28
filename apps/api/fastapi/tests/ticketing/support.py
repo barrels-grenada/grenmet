@@ -21,7 +21,7 @@ def in_hours(hours: float) -> datetime:
 
 
 #: The dates of an event still to come, for a create call. Worked out from today: a
-#: written date passes one day, and the server also refuses one over a year ahead.
+#: written date passes one day, and the organiser's route refuses one over a year ahead.
 UPCOMING = {
     "event_date": (utc_now() + timedelta(days=30)).date().isoformat(),
     "closes_at": (utc_now() + timedelta(days=31)).isoformat() + "Z",

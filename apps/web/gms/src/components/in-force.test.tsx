@@ -144,6 +144,17 @@ describe("an open page without an answer", () => {
     expect(within(top).getAllByText(END_PASSED)).toHaveLength(1);
   });
 
+  it("gives no number of red warnings once one of them may be over", async () => {
+    openPage(read(warning("a", 60), warning("b", 600), warning("c", 600)));
+    await pass(59);
+    expect(screen.getByText("3 warnings need action now")).toBeInTheDocument();
+    await pass(1);
+    const top = screen.getByRole("region", {
+      name: "Warnings need action now",
+    });
+    expect(within(top).getAllByRole("link")).toHaveLength(3);
+  });
+
   it("does not call a real warning over, or a drill, beside each other", async () => {
     const drill = { ...warning("d", 30), status: "Exercise" };
     const both = { ...read(warning("a", 60), drill), activeCount: 1 };

@@ -32,6 +32,9 @@ export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
     return null;
   }
   const known = urgentIn(alerts);
+  let title = `${known.length} warnings need action now`;
+  if (alerts.mayBeMore) title = "Warnings need action now";
+  if (known.length === 1 && known[0]) title = known[0].event;
 
   return (
     <section
@@ -47,9 +50,7 @@ export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
           className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase"
           id="takeover-title"
         >
-          {known.length === 1
-            ? known[0]?.event
-            : `${known.length} warnings need action now`}
+          {title}
         </h2>
         <ul className="grid gap-3 md:grid-cols-2">
           {urgentIn(read).map((alert) => (

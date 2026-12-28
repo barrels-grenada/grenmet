@@ -10,7 +10,8 @@
 //
 // --no-generate  write the files only; skip the install and the generators
 //
-// It needs what the API tests need: uv, pnpm, PostgreSQL and Redis. Undo it with
+// It needs what the API tests need: uv, pnpm, PostgreSQL and Redis. Start on a branch
+// with nothing uncommitted, or it stops. Undo it with
 // `node scripts/product/remove-product.mjs <name>`.
 import { spawnSync } from "node:child_process";
 import {
@@ -174,6 +175,7 @@ export function readOptions(argv, today = new Date()) {
     throw new UsageError("--title and --short must be one line.");
   }
   assertFree(plan);
+  assertNothingUncommitted(plan.root);
   const last = head(plan.root);
   const date = [
     today.toISOString().slice(0, DATE_LENGTH),
@@ -186,6 +188,23 @@ export function readOptions(argv, today = new Date()) {
     revision: `${plan.name}schema${date.replaceAll("-", "")}`,
     generate: !(plan.custom || argv.includes("--no-generate")),
   };
+}
+
+/** Earlier work must not be mixed with the product, or it is hard to tell apart later. */
+function assertNothingUncommitted(root) {
+  const { status, stdout } = spawnSync(
+    "git",
+    ["status", "--porcelain", "--untracked-files=all"],
+    { cwd: root, encoding: "utf8" }
+  );
+  if (status !== 0) {
+    throw new UsageError(`git gives no answer in ${root}.`);
+  }
+  if (stdout) {
+    throw new UsageError(
+      `Commit or stash these first, so that the product can be undone without them:\n${stdout.trimEnd()}`
+    );
+  }
 }
 
 /** The row of docs/ports.md that the new app takes over, if one is reserved. */

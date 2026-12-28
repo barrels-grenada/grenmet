@@ -156,6 +156,20 @@ test("refuses a name that is no plain word, or that something already has", (t) 
   assert.throws(named("parking"), TAKEN);
 });
 
+test("stops when something is not committed, and writes nothing", (t) => {
+  for (const path of ["AGENTS.md", "notes/mine.txt"]) {
+    const root = fixture(t);
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), "my own work");
+    const before = contents(root);
+    assert.throws(
+      () => plan(root),
+      (error) => error instanceof UsageError && error.message.includes(path)
+    );
+    assert.deepEqual(contents(root), before);
+  }
+});
+
 test("a missing place stops the command before it writes", (t) => {
   const root = fixture(t);
   const trial = plan(root);
@@ -197,6 +211,7 @@ test("the new app is locked to the same packages as the app it copies", () => {
 test("the API client is built after it is generated", async (t) => {
   t.mock.method(console, "log", () => undefined);
   const root = fixture(t);
+  const trial = plan(root);
   const stale = join(root, "packages/api-client/dist/gen/gone.js");
   mkdirSync(join(stale, ".."), { recursive: true });
   writeFileSync(stale, "");
@@ -214,7 +229,7 @@ test("the API client is built after it is generated", async (t) => {
   };
   const withoutApp = await commands();
   assert.equal(existsSync(stale), false);
-  createProduct(plan(root));
+  createProduct(trial);
   for (const seen of [await commands(), withoutApp]) {
     const generated = seen.indexOf("pnpm generate:api-client");
     const built = seen.indexOf("pnpm --filter @barrelsgd/api-client run build");

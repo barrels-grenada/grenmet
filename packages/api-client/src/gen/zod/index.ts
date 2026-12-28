@@ -16839,6 +16839,7 @@ export { statutoryTablesPublicSchema } from "./statutoryTablesPublicSchema.js";
 export { stepUpCeremonyVerifySchema } from "./stepUpCeremonyVerifySchema.js";
 export { stepUpCompletedSchema } from "./stepUpCompletedSchema.js";
 export { stepUpPublicSchema } from "./stepUpPublicSchema.js";
+export { stepUpRefusalBodySchema } from "./stepUpRefusalBodySchema.js";
 export { stepUpRequestCreatedSchema } from "./stepUpRequestCreatedSchema.js";
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./stepUpRequestCreateSchema.js";

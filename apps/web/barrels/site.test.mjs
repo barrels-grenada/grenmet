@@ -417,25 +417,6 @@ test("a test copy links to no live app; the main build only to live ones", () =>
   }
 });
 
-test("every page of a test copy says it is a draft; the live site never does", () => {
-  const notice = "Draft of the new website, for review only";
-  const count = (page) => read(page).split(notice).length - 1;
-  try {
-    for (const branch of ["staging", "dev", "claude/any-branch"]) {
-      buildEnv({ CF_PAGES_BRANCH: branch });
-      for (const page of PAGES)
-        assert.equal(count(page), 1, `${page} ${branch}`);
-    }
-    buildEnv({ CF_PAGES_BRANCH: "main" });
-    for (const page of PAGES) {
-      assert.equal(count(page), 0, `${page} on main`);
-      assert.ok(!read(page).includes("draft-notice"), `${page} on main`);
-    }
-  } finally {
-    buildEnv({});
-  }
-});
-
 test("forms post JSON to FastAPI with the barrels list, never a native submit", () => {
   const forms = read("forms.mjs");
   assert.ok(forms.includes("/api/v1/subscriptions"));

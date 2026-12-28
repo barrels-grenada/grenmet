@@ -76,12 +76,8 @@ partials.store = renderStore(appCatalogue, { notify });
 // The shared Barrels header (ADR-0087), drawn by the same module the React
 // apps use. The grid lists the live apps that have an address.
 const { renderSharedHeaderHtml } = await loadSharedHeader();
-// On every page of a test copy, so nobody takes a draft for the real site.
-const draftNotice = isTestBuild(env)
-  ? '<aside aria-label="Draft" class="draft-notice"><p>Draft of the new website, for review only</p></aside>\n'
-  : "";
 partials["site-header"] = `<a class="skip-link" href="#main">Skip to content</a>
-${draftNotice}${renderSharedHeaderHtml({
+${renderSharedHeaderHtml({
   apps: appCatalogue.apps
     .filter(
       (app) =>

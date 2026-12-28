@@ -116,10 +116,6 @@ scrolls if it is taller than the screen (#2636). Browser opt-out disables
 analytics without counting as an explicit saved choice. The footer keeps the
 author's personal site link.
 
-**Draft notice.** Every page of a build from a branch other than `main` has one
-line above the header: "Draft of the new website, for review only". The live
-site never has it.
-
 **Notify me (#2495).** Each coming-soon entry's "Notify me" link opens an inline
 form in the entry: a visible "Email address" label, the Turnstile check (it
 appears only when the form opens), a "Notify me" submit and a "Close" button.

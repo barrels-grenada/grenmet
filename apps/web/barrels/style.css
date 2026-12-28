@@ -768,22 +768,6 @@ html:has(.privacy-card:not([hidden])) {
     line-height: var(--line-height-body-sm);
   }
 }
-/* Only in builds of a branch other than main (build.mjs). */
-.draft-notice {
-  padding: var(--barrels-space-2) var(--barrels-space-4);
-  margin-top: var(--barrels-space-2);
-  font-size: var(--font-size-body);
-  font-weight: var(--barrels-weight-semibold);
-  line-height: 1.4;
-  color: var(--barrels-print);
-  text-align: center;
-  background: var(--barrels-sun);
-  border-radius: 999px;
-}
-.draft-notice p {
-  margin: 0;
-}
-
 /* Text for screen readers only. The home page's own rules are in home.css. */
 .visually-hidden {
   position: absolute;

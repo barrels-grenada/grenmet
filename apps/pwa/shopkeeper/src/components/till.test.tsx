@@ -40,6 +40,7 @@ const CHARGE_MILK = /Charge XCD 12.50/u;
 const CHARGE = /Charge/u;
 const EXACT = /Exact/u;
 const MILK_1L = /^Milk 1L/u;
+const MILK_AT_SIX = /^Milk 1L.*6\.00/u;
 const ANY_MILK = /Milk/u;
 const MYSTERY_TIN = /Mystery tin/u;
 const NO_PRODUCT_MATCHES_THAT = /No product matches that/u;
@@ -967,6 +968,43 @@ describe("limits and notices", () => {
         product_unit_id: MILK_UNIT,
         quantity: 1,
         unit_price_minor: 1250,
+        vat_rate_bp: 0,
+      },
+    ]);
+  });
+
+  it("uses the refreshed price when units arrive after reconnecting", async () => {
+    let milk = product(MILK_ID, "Milk 1L", 500);
+    const units = Promise.withResolvers<Response>();
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [FAVOURITES]: () => json(200, page([milk])),
+      [PRODUCTS]: () => json(200, page([milk])),
+      [`GET /api/v1/commerce/org/products/${MILK_ID}/units`]: () =>
+        units.promise,
+      [SALES]: () => json(201, receipt({ total_minor: 600 })),
+    });
+    openTill();
+    await tap(MILK_1L);
+    milk = product(MILK_ID, "Milk 1L", 600);
+    window.dispatchEvent(new Event("online"));
+    await screen.findByRole("button", { name: MILK_AT_SIX });
+    units.resolve(json(200, unitPage(MILK_ID, MILK_UNIT)));
+
+    await tap(ONE_ITEM);
+    const basket = within(
+      await screen.findByRole("dialog", { name: "Basket" })
+    );
+    expect(basket.getByRole("listitem")).toHaveTextContent("XCD 6.00");
+    fireEvent.click(basket.getByRole("button", { name: "Charge" }));
+    await tap(EXACT);
+    await tap("Complete sale");
+    await screen.findByText("Sale recorded.");
+    expect((await bodyOf(spy, SALES)).lines).toEqual([
+      {
+        product_unit_id: MILK_UNIT,
+        quantity: 1,
+        unit_price_minor: 600,
         vat_rate_bp: 0,
       },
     ]);

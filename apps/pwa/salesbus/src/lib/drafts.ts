@@ -1,5 +1,6 @@
 import type { DraftSlot } from "@barrelsgd/pwa-kit/lib/draft";
 import { draftKeys, draftSlot } from "@barrelsgd/pwa-kit/lib/draft";
+import { grenadaToday } from "@/lib/money";
 import { browserLocalStorage } from "@/lib/session";
 import { VAN_APP } from "@/lib/van-api";
 
@@ -8,6 +9,7 @@ import { VAN_APP } from "@/lib/van-api";
 
 /** One product the driver changed. A price left alone is null: today's price applies. */
 export interface DraftLine {
+  readonly name?: string;
   readonly priceText: string | null;
   readonly productId: string;
   readonly quantity: number;
@@ -22,7 +24,9 @@ export interface StopDraft {
   readonly lines: readonly DraftLine[];
   readonly note: string;
   readonly reason: string;
+  readonly runDate?: string;
   readonly skipping: boolean;
+  readonly stopLabel?: string;
   readonly visitId: string;
 }
 
@@ -40,6 +44,7 @@ function isLine(value: unknown): value is DraftLine {
   const line = value as Partial<DraftLine> | null;
   return (
     isText(line?.productId) &&
+    (line.name === undefined || isText(line.name)) &&
     isTextOrNull(line?.priceText) &&
     Number.isInteger(line?.quantity) &&
     Number(line?.quantity) >= 0
@@ -53,6 +58,8 @@ export function parseStop(value: unknown): StopDraft | null {
       isText
     ) &&
     isTextOrNull(row?.lastSent) &&
+    (row.runDate === undefined || isText(row.runDate)) &&
+    (row.stopLabel === undefined || isText(row.stopLabel)) &&
     typeof row?.skipping === "boolean" &&
     Array.isArray(row.lines) &&
     row.lines.every(isLine);
@@ -66,9 +73,28 @@ export function parseRoute(value: unknown): RouteDraft | null {
     : null;
 }
 
+export interface DatedStop {
+  readonly label: string;
+  readonly runDate: string;
+  readonly runId: string;
+  readonly stopId: string;
+}
+
+function draftRunDate(kept: StopDraft): string | null {
+  if (kept.runDate) {
+    return kept.runDate;
+  }
+  const arrived = new Date(kept.arrivedAt);
+  return Number.isNaN(arrived.getTime()) ? null : grenadaToday(arrived);
+}
+
 export interface Drafts {
   /** Whether this person left anything unfinished on this phone. */
   readonly any: () => boolean;
+  readonly earlierStops: (
+    today: string,
+    todayRunIds: ReadonlySet<string>
+  ) => DatedStop[];
   readonly route: DraftSlot<RouteDraft>;
   readonly stop: (runId: string, stopId: string) => DraftSlot<StopDraft>;
   /** Whether anything is typed for this stop and not saved. */
@@ -80,6 +106,36 @@ export function draftsOf(userId: string | null, businessId: string): Drafts {
   const stops = new Map<string, DraftSlot<StopDraft>>();
   const drafts: Drafts = {
     any: () => draftKeys(storage, VAN_APP, userId ?? undefined).length > 0,
+    earlierStops(today, todayRunIds) {
+      if (userId === null) {
+        return [];
+      }
+      const prefix = `${VAN_APP}.draft.${userId}.${businessId}.`;
+      const earlier: DatedStop[] = [];
+      for (const key of draftKeys(storage, VAN_APP, userId)) {
+        if (!key.startsWith(prefix)) {
+          continue;
+        }
+        const [runId, stopId] = key.slice(prefix.length).split(".");
+        if (!(runId && stopId) || todayRunIds.has(runId)) {
+          continue;
+        }
+        const kept = drafts.stop(runId, stopId).read();
+        if (!kept) {
+          continue;
+        }
+        const runDate = draftRunDate(kept);
+        if (runDate !== null && runDate < today) {
+          earlier.push({
+            label: kept.stopLabel ?? "stop draft",
+            runDate,
+            runId,
+            stopId,
+          });
+        }
+      }
+      return earlier;
+    },
     route: draftSlot({
       app: VAN_APP,
       parse: parseRoute,

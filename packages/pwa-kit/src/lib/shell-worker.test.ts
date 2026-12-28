@@ -14,7 +14,10 @@ type Item = string | { readonly url: string };
 type Handler = (event: object) => void;
 
 /** The worker in a phone whose network is `network(path)`, or none when it throws. */
-function phone(network: (path: string) => Page) {
+function phone(
+  network: (path: string) => Page,
+  afterPageStored?: (response: Page) => Promise<void> | undefined
+) {
   const stores = new Map<string, Map<string, Page>>([["bus-shell", new Map()]]);
   const handlers = new Map<string, Handler>();
   const pathOf = (item: Item) =>
@@ -40,7 +43,13 @@ function phone(network: (path: string) => Page) {
       delete: (item: Item) => store.delete(pathOf(item)),
       keys: () => [...store.keys()].map((path) => ({ url: ORIGIN + path })),
       match: (item: Item) => store.get(pathOf(item)),
-      put: (item: Item, response: Page) => store.set(pathOf(item), response),
+      async put(item: Item, response: Page) {
+        const path = pathOf(item);
+        store.set(path, response);
+        if (path === "/") {
+          await afterPageStored?.(response);
+        }
+      },
     };
   };
   const caches = {
@@ -50,7 +59,7 @@ function phone(network: (path: string) => Page) {
       const store = [...stores.values()].find((one) => one.has(pathOf(item)));
       return Promise.resolve(store?.get(pathOf(item)));
     },
-    open: (name: string) => cacheOf(name),
+    open: (name: string) => Promise.resolve(cacheOf(name)),
   };
   const self = {
     addEventListener: (type: string, handler: Handler) =>
@@ -106,6 +115,14 @@ function page(body = HTML, extra = {}) {
   };
 }
 
+function gate() {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+}
+
 test("every app has the shared worker unchanged", () => {
   for (const app of ["bus", "carpark", "salesbus", "shopkeeper"]) {
     expect(read(`../../../../apps/pwa/${app}/public/sw.js`), app).toBe(WORKER);
@@ -122,11 +139,11 @@ test("opens the kept page without internet, also on the way back from sign-in", 
     return kept;
   });
   await app.start();
-  expect([...app.stores.keys()]).toEqual(["pwa-shell"]);
+  expect([...app.stores.keys()]).toEqual(["pwa-shell-v2"]);
   online = false;
   expect(await app.open(`${ORIGIN}/`)).toBe(kept);
   expect(await app.open(`${ORIGIN}/?code=one&state=two`)).toBe(kept);
-  const names = [...(app.stores.get("pwa-shell")?.keys() ?? [])].join(" ");
+  const names = [...(app.stores.get("pwa-shell-v2")?.keys() ?? [])].join(" ");
   expect(names.includes("/_next/static/a.js")).toBe(true);
   expect(names.includes("code")).toBe(false);
 });
@@ -140,7 +157,7 @@ test("works in an app without a font of its own", async () => {
     return kept;
   });
   await app.start();
-  expect(app.stores.get("pwa-shell")?.get("/")).toBe(kept);
+  expect(app.stores.get("pwa-shell-v2")?.get("/")).toBe(kept);
 });
 
 test("shows the new page when there is internet", async () => {
@@ -149,9 +166,48 @@ test("shows the new page when there is internet", async () => {
   await app.start();
   current = page('<script src="/_next/static/b.js"></script>');
   expect(await app.open(`${ORIGIN}/`)).toBe(current);
-  const files = [...(app.stores.get("pwa-shell")?.keys() ?? [])];
+  const files = [...(app.stores.get("pwa-shell-v2")?.keys() ?? [])];
   expect(files.includes("/_next/static/b.js")).toBe(true);
-  expect(files.includes("/_next/static/a.js")).toBe(false);
+  expect(files.includes("/_next/static/a.js")).toBe(true);
+});
+
+test("opens the latest page and script offline after overlapping updates", async () => {
+  const older = page('<script src="/_next/static/older.js"></script>');
+  const newer = page('<script src="/_next/static/newer.js"></script>');
+  const script = page("newer script");
+  const stored = gate();
+  const resume = gate();
+  let current = page();
+  let online = true;
+  const app = phone(
+    (path) => {
+      if (!online) {
+        throw new TypeError("Failed to fetch");
+      }
+      return path === "/_next/static/newer.js" ? script : current;
+    },
+    (response) => {
+      if (response !== older) {
+        return Promise.resolve();
+      }
+      stored.open();
+      return resume.opened;
+    }
+  );
+  await app.start();
+  current = older;
+  const first = app.open(`${ORIGIN}/`);
+  await stored.opened;
+  current = newer;
+  expect(await app.open(`${ORIGIN}/`)).toBe(newer);
+  resume.open();
+  await first;
+
+  online = false;
+  expect(await app.open(`${ORIGIN}/`)).toBe(newer);
+  await expect(
+    app.open(`${ORIGIN}/_next/static/newer.js`, { mode: "cors" })
+  ).resolves.toBe(script);
 });
 
 test("never keeps an error page or a sign-in gate", async () => {
@@ -166,7 +222,7 @@ test("never keeps an error page or a sign-in gate", async () => {
   ]) {
     answer = page("<p>not the app</p>", extra);
     await app.open(`${ORIGIN}/`);
-    expect(app.stores.get("pwa-shell")?.get("/")).toBe(good);
+    expect(app.stores.get("pwa-shell-v2")?.get("/")).toBe(good);
   }
 });
 

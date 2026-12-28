@@ -8,7 +8,8 @@
 // The page is asked from the network first, so a new version shows at the next
 // opening; the phone's copy serves when there is no answer within a few seconds.
 
-const CACHE = "pwa-shell";
+const CACHE = "pwa-shell-v2";
+const OLD_SHELLS = ["bus-shell", "pwa-shell"];
 const PAGE = "/";
 const PAGE_WAIT_MS = 4000;
 const OWN_FILES = /(?:src|href)="(\/(?:_next\/static|icons|fonts)\/[^"]+)"/gu;
@@ -42,14 +43,8 @@ async function keepPage(response) {
   if (!(await cache.match(FONT))) {
     await cache.add(FONT).catch(() => undefined);
   }
-  // Files of older versions are dropped once the new page is complete.
-  const wanted = new Set([PAGE, FONT, ...files]);
-  for (const request of await cache.keys()) {
-    const { pathname } = new URL(request.url);
-    if (!wanted.has(pathname)) {
-      await cache.delete(request);
-    }
-  }
+  // Keep files from earlier pages here. Another tab may still be using them.
+  // Clean up retired caches when a new worker takes over.
 }
 
 /** A page that came from here, not a sign-in gate or an error. */
@@ -72,21 +67,15 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((names) =>
-        Promise.all(
-          names
-            .filter((name) => name !== CACHE)
-            .map((name) => caches.delete(name))
-        )
-      )
-      .then(() => self.clients.claim())
+    Promise.all(OLD_SHELLS.map((name) => caches.delete(name))).then(() =>
+      self.clients.claim()
+    )
   );
 });
 
 async function openPage(event) {
-  const kept = await caches.match(PAGE);
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(PAGE);
   const network = fetch(event.request);
   event.waitUntil(
     network
@@ -118,7 +107,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (isOwnFile(url)) {
     event.respondWith(
-      caches.match(url.pathname).then((kept) => kept ?? fetch(request))
+      caches
+        .open(CACHE)
+        .then((cache) => cache.match(url.pathname))
+        .then((kept) => kept ?? fetch(request))
     );
   }
 });

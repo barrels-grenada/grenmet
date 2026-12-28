@@ -788,6 +788,49 @@ describe("Salesbus empty, error and offline states", () => {
     expect(keys).toHaveLength(1);
     expect(keys[0]).toBeTruthy();
   });
+
+  it("shows one route when a retry replays a create already in the list", async () => {
+    signInAlready();
+    const keys: (string | null)[] = [];
+    const created = { ...ROUTE, name: "East run" };
+    routeFetch({
+      ...SIGNED_IN_ROUTES,
+      [RUNS]: () => json(200, page([])),
+      [ROUTES]: () => json(200, page(keys.length > 0 ? [created] : [])),
+      [CREATE_ROUTE]: (request) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        if (keys.length === 1) {
+          throw new TypeError("Failed to fetch");
+        }
+        return json(200, created);
+      },
+    });
+    const openRoutes = async () => {
+      render(<VanApp />);
+      fireEvent.click(await screen.findByRole("button", { name: "Routes" }));
+    };
+    await openRoutes();
+    fireEvent.change(screen.getByLabelText("Route name"), {
+      target: { value: "East run" },
+    });
+    fireEvent.change(screen.getByLabelText(RE_STOPS_ONE_PER_LINE), {
+      target: { value: "Pier" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add route" }));
+    await screen.findByText("No connection. Check the signal and try again.");
+
+    cleanup();
+    await openRoutes();
+    await screen.findByText("East run");
+    expect(screen.getByLabelText("Route name")).toHaveValue("East run");
+    fireEvent.click(screen.getByRole("button", { name: "Add route" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Route name")).toHaveValue("")
+    );
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toEqual([keys[0], keys[0]]);
+    expect(screen.getAllByText("East run")).toHaveLength(1);
+  });
 });
 
 describe("Salesbus start-up", () => {
@@ -826,6 +869,102 @@ describe("Salesbus without internet", () => {
   const typeCash = (value: string) =>
     fireEvent.change(cash(), { target: { value } });
 
+  it("keeps a line after a failed save when the product leaves the catalogue", async () => {
+    signInAlready();
+    const milk = PRODUCT_PAGE.data[0];
+    if (!milk) {
+      throw new Error("The catalogue needs milk");
+    }
+    const others = Array.from({ length: 99 }, (_, index) => ({
+      ...milk,
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      name: `Juice ${String(index).padStart(2, "0")}`,
+      current_price: null,
+    }));
+    let products = page([...others, milk]);
+    const save = vi.fn(async (request: Request) => {
+      const visit = await request.json();
+      if (save.mock.calls.length === 1) {
+        throw new TypeError("Failed to fetch");
+      }
+      return json(201, visitFrom(visit));
+    });
+    const calls = {
+      ...ON_THE_ROAD,
+      [PRODUCTS]: () => json(200, products),
+      [`POST ${BASE}/runs/${RUN_ID}/visits`]: save,
+    };
+    routeFetch(calls);
+    render(<VanApp />);
+    await openCornerShop();
+    fireEvent.click(screen.getByRole("button", { name: "One more Milk 1L" }));
+    typeCash("10");
+    fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
+    await screen.findByText("No connection. Check the signal and try again.");
+
+    cleanup();
+    products = {
+      ...page([
+        { ...milk, name: "Apples", id: "00000000-0000-4000-8000-000000000100" },
+        ...others,
+      ]),
+      count: 101,
+    };
+    render(<VanApp />);
+    await openCornerShop();
+    expect(screen.getByRole("button", { name: "Save stop" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("before saving");
+    expect(screen.getByText("Milk 1L, quantity 1")).toBeVisible();
+    expect(cash()).toHaveValue("10");
+    expect(save).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove Milk 1L" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  });
+
+  it("locks the stop while saving and keeps the entries on refusal", async () => {
+    signInAlready();
+    const reply = Promise.withResolvers<Response>();
+    const save = vi.fn(() => reply.promise);
+    routeFetch({
+      ...ON_THE_ROAD,
+      [`POST ${BASE}/runs/${RUN_ID}/visits`]: save,
+    });
+    render(<VanApp />);
+    await openCornerShop();
+    typeCash("10");
+    fireEvent.click(screen.getByRole("button", { name: "Back to stops" }));
+    await openCornerShop();
+    const more = screen.getByRole("button", { name: "One more Milk 1L" });
+    fireEvent.click(more);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "12.50 each, change the price of Milk 1L",
+      })
+    );
+    const price = screen.getByLabelText("Price of Milk 1L (XCD)");
+    const note = screen.getByLabelText("Note, if needed");
+    const restart = screen.getByRole("button", { name: "Start again" });
+    fireEvent.change(price, { target: { value: "11" } });
+    fireEvent.change(note, { target: { value: "Paid at the door" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    for (const field of [more, price, note, cash(), restart]) {
+      expect(field).toBeDisabled();
+    }
+
+    reply.resolve(json(422, { detail: "Refused" }));
+    await screen.findByRole("alert");
+    for (const field of [more, price, note, cash(), restart]) {
+      expect(field).toBeEnabled();
+    }
+    expect(price).toHaveValue("11");
+    expect(note).toHaveValue("Paid at the door");
+    expect(cash()).toHaveValue("10");
+    expect(screen.getByText("XCD 11.00")).toBeVisible();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("defers catalogue reads on reconnect while a wide stop has typed entries", async () => {
     vi.stubGlobal("matchMedia", () => ({
       addEventListener: vi.fn(),
@@ -849,6 +988,71 @@ describe("Salesbus without internet", () => {
       await screen.findByRole("button", { name: RE_CORNER_SHOP })
     );
     expect(await screen.findByLabelText("Cash taken (XCD)")).toHaveValue("10");
+  });
+
+  it("refreshes Today after Grenada midnight and keeps the dated stop draft", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T03:59:00Z"));
+    try {
+      signInAlready();
+      const dates: (string | null)[] = [];
+      let savedVisit: Record<string, unknown> | undefined;
+      const save = vi.fn(async (request: Request) => {
+        const visit = await request.json();
+        savedVisit = visit;
+        return json(201, visitFrom(visit));
+      });
+      const catalogueRead = Promise.withResolvers<Response>();
+      let holdCatalogue = false;
+      routeFetch({
+        ...ON_THE_ROAD,
+        [PRODUCTS]: () =>
+          holdCatalogue ? catalogueRead.promise : json(200, PRODUCT_PAGE),
+        [RUNS]: (request) => {
+          const date = new URL(request.url).searchParams.get("run_date");
+          dates.push(date);
+          return json(200, page(date === RUN.run_date ? [RUN] : []));
+        },
+        [`POST ${BASE}/runs/${RUN_ID}/visits`]: save,
+      });
+      render(<VanApp />);
+      await openCornerShop();
+      const online = vi
+        .spyOn(navigator, "onLine", "get")
+        .mockReturnValue(false);
+      window.dispatchEvent(new Event("offline"));
+      typeCash("10");
+
+      vi.setSystemTime(new Date("2026-12-06T04:01:00Z"));
+      holdCatalogue = true;
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+      await waitFor(() => expect(dates).toEqual(["2026-12-05", "2026-12-06"]));
+      expect(
+        await screen.findByRole("button", { name: "Start today's run" })
+      ).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Save stop" })).toBeNull();
+      expect(save).not.toHaveBeenCalled();
+
+      cleanup();
+      holdCatalogue = false;
+      catalogueRead.resolve(json(200, PRODUCT_PAGE));
+      render(<VanApp />);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Review Corner Shop from 2026-12-05",
+        })
+      );
+      expect(cash()).toHaveValue("10");
+      fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
+      await screen.findByRole("button", { name: "Start today's run" });
+      expect(savedVisit).toMatchObject({
+        arrived_at: "2026-12-06T03:59:00.000Z",
+        cash_collected_minor: 1000,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says so instead of the stops, and opens them once there is an answer", async () => {

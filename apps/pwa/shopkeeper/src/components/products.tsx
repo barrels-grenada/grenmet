@@ -21,6 +21,13 @@ const TILES = 20;
 const TILE =
   "bg-pwa-background flex h-full min-h-23 w-full flex-col justify-between gap-2 rounded-xl p-3 text-left leading-tight font-semibold md:min-h-27 md:p-3.5";
 
+function findProduct(catalogue: Catalogue, id: string) {
+  return (
+    catalogue.products.find((product) => product.id === id) ??
+    catalogue.favourites.find((product) => product.id === id)
+  );
+}
+
 interface ProductsProps {
   readonly businessId: string;
   readonly cart: Cart;
@@ -79,10 +86,14 @@ export function Products({
   const [adding, setAdding] = useState<string | null>(null);
   const otherField = useRef<HTMLInputElement>(null);
   const units = useRef(new Map<string, TillUnit[]>());
+  const catalogueRef = useRef(catalogue);
+  useLayoutEffect(() => {
+    catalogueRef.current = catalogue;
+  }, [catalogue]);
   const tiles = useRef(new Map<string, HTMLButtonElement>());
   const returnFocusTo = useRef<string | null>(null);
   const [picking, setPicking] = useState<{
-    readonly product: TillProduct;
+    readonly productId: string;
     readonly units: TillUnit[];
   } | null>(null);
 
@@ -93,7 +104,7 @@ export function Products({
   }
   useBackStep(picking !== null, () => {
     if (picking) {
-      closePicker(picking.product.id);
+      closePicker(picking.productId);
     }
   });
   // Focus goes back after the picker has left the page, in the same commit, never on a timer.
@@ -128,15 +139,21 @@ export function Products({
     }
     const [only, ...others] = options;
     if (only && others.length === 0) {
-      addUnit(product, only);
+      addUnit(product.id, only);
       return;
     }
     // More than one unit: the cashier picks, smallest first and preselected.
-    setPicking({ product, units: options });
+    setPicking({ productId: product.id, units: options });
   }
 
-  function addUnit(product: TillProduct, unit: TillUnit) {
+  function addUnit(productId: string, unit: TillUnit) {
+    const product = findProduct(catalogueRef.current, productId);
+    if (!product) {
+      setNotice("That product is no longer in the list.");
+      return;
+    }
     if (product.priceMinor === null) {
+      setNotice(`${product.name} has no price now.`);
       return;
     }
     tryAdd(cartRef.current, {
@@ -170,6 +187,7 @@ export function Products({
 
   const { matches, shown, title } = tilesFor(catalogue, query);
   const search = query.trim();
+  const picked = picking ? findProduct(catalogue, picking.productId) : null;
 
   return (
     <section aria-labelledby="pick-title" className="flex flex-col gap-3.5">
@@ -198,17 +216,29 @@ export function Products({
           {problemMessage(problem)}
         </p>
       ) : null}
-      {picking ? (
+      {picking && picked?.priceMinor != null ? (
         <UnitPicker
-          key={picking.product.id}
+          key={picking.productId}
           onAdd={(unit) => {
-            addUnit(picking.product, unit);
-            closePicker(picking.product.id);
+            addUnit(picking.productId, unit);
+            closePicker(picking.productId);
           }}
-          onCancel={() => closePicker(picking.product.id)}
-          product={picking.product}
+          onCancel={() => closePicker(picking.productId)}
+          product={picked}
           units={picking.units}
         />
+      ) : null}
+      {picking && picked?.priceMinor == null ? (
+        <div className={NOTICE}>
+          <p role="status">That product is no longer available to sell.</p>
+          <button
+            className={BUTTON_QUIET}
+            onClick={() => closePicker(picking.productId)}
+            type="button"
+          >
+            Cancel
+          </button>
+        </div>
       ) : null}
       <h3 className="sr-only">{title}</h3>
       <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-4">

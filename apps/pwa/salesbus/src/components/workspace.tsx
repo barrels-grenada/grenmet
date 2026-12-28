@@ -18,7 +18,7 @@ import { useWide } from "@barrelsgd/pwa-kit/lib/use-wide";
 import type { ComponentProps, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DayScreen } from "@/components/day-screen";
-import { Loading, ProblemNotice } from "@/components/notice";
+import { Loading, ProblemNotice, SECONDARY_BUTTON } from "@/components/notice";
 import { OfficeScreen } from "@/components/office-screen";
 import { nextStop } from "@/components/route-line";
 import { SoFar, useSoFar } from "@/components/so-far";
@@ -30,7 +30,7 @@ import {
   RunNextAction,
   RunOverview,
 } from "@/components/today-screen";
-import type { Drafts, StopDraft } from "@/lib/drafts";
+import type { DatedStop, Drafts, StopDraft } from "@/lib/drafts";
 import { draftsOf } from "@/lib/drafts";
 import { grenadaToday } from "@/lib/money";
 import type { Outcome, Problem } from "@/lib/problems";
@@ -68,6 +68,10 @@ interface Loaded {
   /** Counts the reads: an open stop starts again on the prices of the newest. */
   readonly read: number;
   readonly routes: Route[];
+}
+
+interface DatedRuns {
+  readonly date: string;
   readonly runs: Run[];
 }
 
@@ -82,12 +86,11 @@ export function Workspace({
   top,
 }: WorkspaceProps) {
   const wide = useWide();
-  // True once this business was read: a later read then replaces it in place.
-  const read = useRef(false);
   const [tab, setTab] = useState<Tab>("today");
   const [data, setData] = useState<Loaded | null>(null);
+  const lastCatalogueRead = useRef(0);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [runId, setRunId] = useState<string | null>(null);
+  const [earlierStop, setEarlierStop] = useState<DatedStop | null>(null);
   const [busy, setBusy] = useState(false);
   const drafts: Drafts = useMemo(
     () => draftsOf(session.person()?.id ?? null, business.id),
@@ -105,51 +108,49 @@ export function Workspace({
     [onSessionEnded]
   );
 
-  const load = useCallback(
+  const { datedRuns, loadRuns, rememberRun, run, setRunId } = useDatedRuns(
+    session,
+    business.id,
+    fail
+  );
+  const { saveVisit, savingStop } = useStopSaves(session, business.id);
+
+  const loadCatalogue = useCallback(
     async (shouldDefer?: () => boolean) => {
-      setProblem(null);
-      if (!read.current) {
-        setData(null);
-      }
-      const [routes, runs, products] = await Promise.all([
+      const turn = ++lastCatalogueRead.current;
+      const [routes, products] = await Promise.all([
         listRoutes(session, business.id),
-        listRuns(session, business.id, grenadaToday()),
         listProducts(session, business.id),
       ]);
-      if (shouldDefer?.()) {
+      if (turn !== lastCatalogueRead.current || shouldDefer?.()) {
         return;
       }
       if (!routes.ok) {
         fail(routes.problem);
         return;
       }
-      if (!runs.ok) {
-        fail(runs.problem);
-        return;
-      }
       if (!products.ok) {
         fail(products.problem);
         return;
       }
-      if (!read.current && runs.value.length === 1) {
-        setRunId(runs.value[0]?.id ?? null);
-      }
-      read.current = true;
       setData((current) => ({
         read: (current?.read ?? 0) + 1,
         routes: routes.value,
-        runs: runs.value,
         products: products.value,
       }));
     },
     [session, business.id, fail]
   );
 
+  const load = useCallback(async () => {
+    setProblem(null);
+    await Promise.all([loadCatalogue(), loadRuns()]);
+  }, [loadCatalogue, loadRuns]);
+
   useEffect(() => {
     void load();
   }, [load]);
 
-  const run = data?.runs.find((row) => row.id === runId) ?? null;
   const activeRunId = run?.id ?? null;
   const { visits, clearVisits, addVisit } = useRecordedVisits({
     runId: activeRunId,
@@ -159,14 +160,13 @@ export function Workspace({
     drafts,
     fail,
   });
-  const next = tab === "today" && run && visits ? nextStop(run, visits) : null;
-  const [shown, setStop] = useStopSelection(wide, next?.id ?? null);
-  const openStop = tab === "today" ? shown : null;
-  useReadAgain(load, {
+  const [openStop, setStop] = useStopSelection(wide, tab, run, visits);
+  useReadAgain(loadCatalogue, loadRuns, {
     counting: () =>
-      run !== null && openStop !== null && drafts.typed(run.id, openStop),
+      earlierStop
+        ? drafts.typed(earlierStop.runId, earlierStop.stopId)
+        : run !== null && openStop !== null && drafts.typed(run.id, openStop),
     failed: problem !== null,
-    openStop,
   });
 
   // The phone's Back: from another tab to Today, from a run to the other routes.
@@ -192,6 +192,10 @@ export function Workspace({
     clearVisits();
   }
 
+  function closeEarlierStop(stopId: string) {
+    setEarlierStop((current) => (current?.stopId === stopId ? null : current));
+  }
+
   async function start(route: Route) {
     setBusy(true);
     const outcome = await startRun(session, business.id, route.id);
@@ -201,18 +205,9 @@ export function Workspace({
       return;
     }
     const started = outcome.value;
-    setData((current) =>
-      current
-        ? {
-            ...current,
-            runs: [
-              ...current.runs.filter((row) => row.id !== started.id),
-              started,
-            ],
-          }
-        : current
-    );
-    openRun(started);
+    if (rememberRun(started)) {
+      openRun(started);
+    }
   }
 
   const head = top({ current: tab, items: TABS, onTab: setTab });
@@ -223,13 +218,45 @@ export function Workspace({
       </Page>
     );
   }
-  if (data === null || (tab === "today" && run && visits === null)) {
+  if (
+    data === null ||
+    datedRuns === null ||
+    (tab === "today" && run && visits === null)
+  ) {
     return (
       <Page head={head}>
         <Loading what="your routes" />
       </Page>
     );
   }
+
+  if (tab === "today" && earlierStop) {
+    return (
+      <StopScreen
+        beside={false}
+        draft={drafts.stop(earlierStop.runId, earlierStop.stopId)}
+        key={earlierStop.stopId}
+        label={earlierStop.label}
+        onCancel={() => setEarlierStop(null)}
+        onSaved={() => closeEarlierStop(earlierStop.stopId)}
+        place={`Run from ${earlierStop.runDate}`}
+        products={data.products}
+        runDate={earlierStop.runDate}
+        save={(visit) => saveVisit(earlierStop.runId, visit)}
+        saving={savingStop(earlierStop.runId, earlierStop.stopId)}
+        stopId={earlierStop.stopId}
+      />
+    );
+  }
+
+  const review =
+    tab === "today" ? (
+      <EarlierStops
+        datedRuns={datedRuns}
+        drafts={drafts}
+        onOpen={setEarlierStop}
+      />
+    ) : null;
 
   if (tab === "today" && run && visits) {
     return (
@@ -239,6 +266,7 @@ export function Workspace({
         onEndOfDay={() => setTab("day")}
         onOpenStop={setStop}
         openStop={openStop}
+        review={review}
         run={run}
         soFar={soFar}
         visits={visits}
@@ -248,17 +276,19 @@ export function Workspace({
           <OneStop
             beside={wide}
             draft={drafts.stop(run.id, openStop)}
-            key={`${openStop}.${data.read}`}
+            key={`${run.id}.${openStop}.${data.read}`}
             onClose={() => setStop(null)}
             onSaved={(visit) => {
               addVisit(visit);
+              closeEarlierStop(visit.stop_id);
               setStop((current) =>
                 current === visit.stop_id ? null : current
               );
             }}
             products={data.products}
             run={run}
-            save={(visit) => recordVisit(session, business.id, run.id, visit)}
+            save={(visit) => saveVisit(run.id, visit)}
+            saving={savingStop(run.id, openStop)}
             stopId={openStop}
             visits={visits}
           />
@@ -270,25 +300,30 @@ export function Workspace({
   return (
     <Page head={head}>
       <OfflineNotice />
+      {review}
       {tab === "today" ? (
         <RoutePicker
           busy={busy}
           onOpenRun={openRun}
           onStart={(route) => void start(route)}
           routes={data.routes}
-          runs={data.runs}
+          runs={datedRuns.runs}
         />
       ) : null}
-      {tab === "day" ? <DayScreen load={summaryOf} runs={data.runs} /> : null}
+      {tab === "day" ? (
+        <DayScreen load={summaryOf} runs={datedRuns.runs} />
+      ) : null}
       {tab === "routes" ? (
         <OfficeScreen
           create={(input) => createRoute(session, business.id, input)}
           draft={drafts.route}
           onCreated={(route) =>
-            setData((current) =>
-              current
-                ? { ...current, routes: [...current.routes, route] }
-                : current
+            setData(
+              (current) =>
+                current && {
+                  ...current,
+                  routes: upsertRoute(current.routes, route),
+                }
             )
           }
           routes={data.routes}
@@ -298,9 +333,126 @@ export function Workspace({
   );
 }
 
-function useStopSelection(wide: boolean, next: string | null) {
+function upsertRoute(routes: Route[], route: Route) {
+  return routes.some((row) => row.id === route.id)
+    ? routes.map((row) => (row.id === route.id ? route : row))
+    : [...routes, route];
+}
+
+function EarlierStops({
+  datedRuns,
+  drafts,
+  onOpen,
+}: {
+  readonly datedRuns: DatedRuns;
+  readonly drafts: Drafts;
+  readonly onOpen: (stop: DatedStop) => void;
+}) {
+  const ids = new Set(datedRuns.runs.map((row) => row.id));
+  return drafts.earlierStops(datedRuns.date, ids).map((stop) => (
+    <button
+      className={SECONDARY_BUTTON}
+      key={`${stop.runId}.${stop.stopId}`}
+      onClick={() => onOpen(stop)}
+      type="button"
+    >
+      Review {stop.label} from {stop.runDate}
+    </button>
+  ));
+}
+
+function useDatedRuns(
+  session: VanSession,
+  businessId: string,
+  fail: (problem: Problem) => void
+) {
+  const [datedRuns, setDatedRuns] = useState<DatedRuns | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
+  const lastRead = useRef(0);
+  const loadedDate = useRef<string | null>(null);
+  const loadRuns = useCallback(async () => {
+    const date = grenadaToday();
+    if (loadedDate.current !== date) {
+      setDatedRuns(null);
+    }
+    const turn = ++lastRead.current;
+    const runs = await listRuns(session, businessId, date);
+    if (turn !== lastRead.current) {
+      return;
+    }
+    if (!runs.ok) {
+      fail(runs.problem);
+      return;
+    }
+    if (loadedDate.current !== date) {
+      setRunId(runs.value.length === 1 ? (runs.value[0]?.id ?? null) : null);
+      loadedDate.current = date;
+    }
+    setDatedRuns({ date, runs: runs.value });
+  }, [session, businessId, fail]);
+
+  function rememberRun(started: Run) {
+    if (loadedDate.current !== datedRuns?.date) {
+      return false;
+    }
+    setDatedRuns(
+      (current) =>
+        current && {
+          ...current,
+          runs: [
+            ...current.runs.filter((row) => row.id !== started.id),
+            started,
+          ],
+        }
+    );
+    return true;
+  }
+
+  return {
+    datedRuns,
+    loadRuns,
+    rememberRun,
+    run: datedRuns?.runs.find((row) => row.id === runId) ?? null,
+    setRunId,
+  };
+}
+
+/** A stop stays locked if the driver opens another screen while saving it. */
+function useStopSaves(session: VanSession, businessId: string) {
+  const [waiting, setWaiting] = useState<readonly string[]>([]);
+  const keyOf = (runId: string, stopId: string) => `${runId}.${stopId}`;
+  return {
+    async saveVisit(runId: string, visit: SalesbusVisitCreate) {
+      const key = keyOf(runId, visit.stop_id);
+      setWaiting((current) => [...current, key]);
+      try {
+        return await recordVisit(session, businessId, runId, visit);
+      } finally {
+        setWaiting((current) => current.filter((row) => row !== key));
+      }
+    },
+    savingStop: (runId: string, stopId: string) =>
+      waiting.includes(keyOf(runId, stopId)),
+  };
+}
+
+function useStopSelection(
+  wide: boolean,
+  tab: Tab,
+  run: Run | null,
+  visits: Visit[] | null
+) {
+  const today = tab === "today";
+  const next =
+    today && run && visits ? (nextStop(run, visits)?.id ?? null) : null;
+  const runId = run?.id ?? null;
   const [stop, setStop] = useState<string | null>(null);
   const [wasWide, setWasWide] = useState(wide);
+  const [previousRun, setPreviousRun] = useState(runId);
+  if (previousRun !== runId) {
+    setPreviousRun(runId);
+    setStop(null);
+  }
   // The stop the wide layout opened for the driver stays open on rotation.
   if (wasWide !== wide) {
     setWasWide(wide);
@@ -308,7 +460,8 @@ function useStopSelection(wide: boolean, next: string | null) {
       setStop(next);
     }
   }
-  return [stop ?? (wide ? next : null), setStop] as const;
+  const shown = stop ?? (wide ? next : null);
+  return [today ? shown : null, setStop] as const;
 }
 
 /** Only shows a run once its recorded visits are known. */
@@ -379,20 +532,19 @@ function useRecordedVisits({
 }
 
 /**
- * Back online, what was read before is read again, but not while the driver counts
- * at a stop: that would change prices. It waits until that stop closes.
+ * Back online, refresh today's runs right away. Prices wait until the driver
+ * closes the stop they were working on.
  */
 function useReadAgain(
-  load: (shouldDefer: () => boolean) => Promise<void>,
+  loadCatalogue: (shouldDefer: () => boolean) => Promise<void>,
+  loadRuns: () => Promise<void>,
   {
     counting,
     failed,
-    openStop,
   }: {
     readonly counting: () => boolean;
     /** The screen that says so tries again itself. */
     readonly failed: boolean;
-    readonly openStop: string | null;
   }
 ): void {
   const later = useRef(false);
@@ -404,20 +556,20 @@ function useReadAgain(
       return later.current;
     };
     if (!defer()) {
-      void load(defer);
+      void loadCatalogue(defer);
     }
-  }, [load]);
+  }, [loadCatalogue]);
   useBackOnline(() => {
     if (!failed) {
+      void loadRuns();
       refresh();
     }
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another stop opens
   useEffect(() => {
-    if (later.current) {
+    if (later.current && !isCounting.current()) {
       refresh();
     }
-  }, [refresh, openStop]);
+  });
 }
 
 /**
@@ -427,12 +579,14 @@ function useReadAgain(
 function TodayRun({
   children,
   head,
+  review,
   ...overview
 }: ComponentProps<typeof RunOverview> & {
   /** The open stop. */
   readonly children: ReactNode;
   readonly head: ReactNode;
   readonly onEndOfDay: () => void;
+  readonly review: ReactNode;
   readonly wide: boolean;
 }) {
   const { wide, openStop, onEndOfDay } = overview;
@@ -449,6 +603,7 @@ function TodayRun({
           <div className="md:border-pwa-rule flex min-w-0 flex-1 flex-col pb-[calc(4.25rem+1px+env(safe-area-inset-bottom))] md:w-[36%] md:max-w-88 md:flex-none md:border-r md:pb-0 xl:w-1/4">
             <div className="min-h-0 flex-1 overflow-y-auto pt-4 md:p-5 xl:p-6">
               {wide ? null : <OfflineNotice />}
+              {review}
               <RunOverview {...overview} />
             </div>
             {wide ? null : <RunNextAction {...overview} />}
@@ -517,6 +672,7 @@ function OneStop({
   products,
   run,
   save,
+  saving,
   stopId,
   visits,
 }: {
@@ -527,6 +683,7 @@ function OneStop({
   readonly products: ProductChoice[];
   readonly run: Run;
   readonly save: (visit: SalesbusVisitCreate) => Promise<Outcome<Visit>>;
+  readonly saving: boolean;
   readonly stopId: string;
   readonly visits: readonly Visit[];
 }) {
@@ -552,7 +709,9 @@ function OneStop({
       onSaved={onSaved}
       place={place}
       products={products}
+      runDate={run.run_date}
       save={save}
+      saving={saving}
       stopId={stopId}
     />
   );

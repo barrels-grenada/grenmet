@@ -15,7 +15,7 @@ import { useRef, useState } from "react";
 import { FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/notice";
 import { ProductRows } from "@/components/product-rows";
 import { StopHeader } from "@/components/stop-header";
-import type { StopDraft } from "@/lib/drafts";
+import type { DraftLine, StopDraft } from "@/lib/drafts";
 import { formatMoney, moneyText, parseMoney } from "@/lib/money";
 import type { Outcome } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -34,7 +34,9 @@ interface StopScreenProps {
   /** "Stop 2 of 4" */
   readonly place: string;
   readonly products: ProductChoice[];
+  readonly runDate: string;
   readonly save: (visit: SalesbusVisitCreate) => Promise<Outcome<Visit>>;
+  readonly saving: boolean;
   readonly stopId: string;
 }
 
@@ -101,7 +103,7 @@ function changedLines(
         : null;
     return quantity === 0 && own === null
       ? []
-      : [{ priceText: own, productId, quantity }];
+      : [{ name: product?.name, priceText: own, productId, quantity }];
   });
 }
 
@@ -115,19 +117,25 @@ function StopForm({
   onSaved,
   place,
   products,
+  runDate,
   save,
+  saving,
   stopId,
 }: StopScreenProps & { readonly onRestart: () => void }) {
   const [kept] = useState(() => draft.read());
   const [lines, setLines] = useState<LineEntry[]>(() =>
     linesOf(products, kept)
   );
+  const [missing, setMissing] = useState(() =>
+    (kept?.lines ?? []).filter(
+      (line) => !products.some((product) => product.id === line.productId)
+    )
+  );
   const [cashText, setCashText] = useState(kept?.cashText ?? "");
   const [note, setNote] = useState(kept?.note ?? "");
   const [skipping, setSkipping] = useState(kept?.skipping ?? false);
   const [reason, setReason] = useState(kept?.reason ?? "");
   const [message, setMessage] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
   // One visit id per stop opening. It is kept for a retry of the same entry, so a
   // second send of the same body returns the stored visit. A changed entry gets a
@@ -143,16 +151,26 @@ function StopForm({
     arrivedAt: arrivedAt.current,
     cashText,
     lastSent: lastSent.current,
-    lines: changed,
+    lines: [...changed, ...missing],
     note,
     reason,
+    runDate,
     skipping,
+    stopLabel: label,
     visitId: visitId.current,
   });
   useKeepDraft(draft, isEmpty(typed()) ? null : typed());
 
-  useBackStep(!beside, onCancel);
+  function closeStop() {
+    if (!(saving || inFlight.current)) {
+      onCancel();
+    }
+  }
+  useBackStep(!beside, closeStop);
   function closeReason() {
+    if (saving || inFlight.current) {
+      return;
+    }
     setMessage(null);
     setSkipping(false);
   }
@@ -181,7 +199,7 @@ function StopForm({
   }
 
   async function submit(build: (id: string) => Built) {
-    if (inFlight.current) {
+    if (saving || inFlight.current || missing.length > 0) {
       return;
     }
     const probe = build(visitId.current);
@@ -201,11 +219,9 @@ function StopForm({
     // Before the request leaves: a retry after a restart must send the same visit.
     draft.write(typed());
     inFlight.current = true;
-    setSaving(true);
     setMessage(null);
     const outcome = await save(built.visit);
     inFlight.current = false;
-    setSaving(false);
     if (outcome.ok) {
       draft.clear();
       onSaved(outcome.value);
@@ -221,6 +237,7 @@ function StopForm({
       <span className={FOOT_LABEL}>Note, if needed</span>
       <input
         className={FOOT_INPUT}
+        disabled={saving}
         maxLength={500}
         onChange={(event) => setNote(event.target.value)}
         value={note}
@@ -232,7 +249,7 @@ function StopForm({
     <section className="flex min-h-0 flex-1 flex-col">
       <StopHeader
         label={label}
-        onBack={beside ? null : onCancel}
+        onBack={beside || saving ? null : closeStop}
         onSkip={
           skipping || saving
             ? null
@@ -246,13 +263,20 @@ function StopForm({
         <OfflineNotice />
       </StopHeader>
       <div className="@container min-h-0 flex-1 space-y-4 overflow-y-auto py-3 md:px-5 xl:px-6 [@media(max-height:480px)]:py-2">
-        {kept ? (
-          <div className="[&_button]:min-h-14 [@media(max-height:480px)]:[&_button]:min-h-11">
-            <DraftNotice onClear={onRestart} />
-          </div>
-        ) : null}
+        <RestoredDraft
+          kept={kept !== null}
+          missing={missing}
+          onRemove={(id) =>
+            setMissing((current) =>
+              current.filter((row) => row.productId !== id)
+            )
+          }
+          onRestart={onRestart}
+          saving={saving}
+        />
         {skipping ? (
           <SkipForm
+            blocked={missing.length > 0}
             message={message}
             onBack={closeReason}
             onConfirm={() =>
@@ -263,7 +287,7 @@ function StopForm({
             saving={saving}
           />
         ) : (
-          <>
+          <fieldset className="min-w-0 space-y-4" disabled={saving}>
             <ProductRows
               lines={lines}
               onPrice={setPrice}
@@ -271,11 +295,12 @@ function StopForm({
               products={products}
             />
             {beside ? null : noteField}
-          </>
+          </fieldset>
         )}
       </div>
       {skipping ? null : (
         <StopFoot
+          blocked={missing.length > 0}
           cashText={cashText}
           message={message}
           noteField={beside ? noteField : null}
@@ -293,6 +318,75 @@ function StopForm({
   );
 }
 
+function RestoredDraft({
+  kept,
+  missing,
+  onRemove,
+  onRestart,
+  saving,
+}: {
+  readonly kept: boolean;
+  readonly missing: readonly DraftLine[];
+  readonly onRemove: (id: string) => void;
+  readonly onRestart: () => void;
+  readonly saving: boolean;
+}) {
+  return (
+    <>
+      {kept ? (
+        <fieldset
+          className="min-w-0 [&_button]:min-h-14 [@media(max-height:480px)]:[&_button]:min-h-11"
+          disabled={saving}
+        >
+          <DraftNotice onClear={onRestart} />
+        </fieldset>
+      ) : null}
+      {missing.length > 0 ? (
+        <MissingProducts lines={missing} onRemove={onRemove} saving={saving} />
+      ) : null}
+    </>
+  );
+}
+
+function MissingProducts({
+  lines,
+  onRemove,
+  saving,
+}: {
+  readonly lines: readonly DraftLine[];
+  readonly onRemove: (id: string) => void;
+  readonly saving: boolean;
+}) {
+  return (
+    <fieldset
+      className="bg-pwa-surface min-w-0 space-y-2 rounded-xl p-4"
+      disabled={saving}
+    >
+      <p role="alert">Remove products missing from the list before saving.</p>
+      <ul>
+        {lines.map(({ name, priceText, productId, quantity }) => {
+          const label = name ?? `Product ${productId}`;
+          return (
+            <li className="break-words" key={productId}>
+              <p>
+                {label}, quantity {quantity}
+                {priceText === null ? "" : `, price XCD ${priceText}`}
+              </p>
+              <button
+                className={SECONDARY_BUTTON}
+                onClick={() => onRemove(productId)}
+                type="button"
+              >
+                Remove {label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
 const FOOT_FIELD =
   "border-pwa-rule focus-within:outline-pwa-accent relative block min-w-0 overflow-hidden rounded-xl ring-1 ring-inset ring-pwa-rule focus-within:outline-2";
 const FOOT_LABEL =
@@ -302,6 +396,7 @@ const FOOT_INPUT =
 
 /** What stays under the thumb: the sum, the cash and Save. */
 function StopFoot({
+  blocked,
   cashText,
   message,
   noteField,
@@ -310,6 +405,7 @@ function StopFoot({
   saving,
   total,
 }: {
+  readonly blocked: boolean;
   readonly cashText: string;
   readonly message: string | null;
   /** With room the note stands beside the cash; on a phone it is with the products. */
@@ -334,6 +430,7 @@ function StopFoot({
           </span>
           <input
             className={`${FOOT_INPUT} font-bold tabular-nums`}
+            disabled={saving}
             inputMode="decimal"
             onChange={(event) => onCash(event.target.value)}
             placeholder="0.00"
@@ -345,7 +442,7 @@ function StopFoot({
       {noteField ? <SoldHere total={total} /> : null}
       <button
         className={`${PRIMARY_BUTTON} [@media(max-height:480px)]:min-h-11`}
-        disabled={saving}
+        disabled={saving || blocked}
         onClick={onSave}
         type="button"
       >
@@ -378,6 +475,7 @@ function SoldHere({ total }: { readonly total: number }) {
 }
 
 function SkipForm({
+  blocked,
   message,
   onBack,
   onConfirm,
@@ -385,6 +483,7 @@ function SkipForm({
   reason,
   saving,
 }: {
+  readonly blocked: boolean;
   readonly message: string | null;
   readonly onBack: () => void;
   readonly onConfirm: () => void;
@@ -398,6 +497,7 @@ function SkipForm({
         Why is this stop skipped?
         <input
           className={FIELD}
+          disabled={saving}
           onChange={(event) => onReason(event.target.value)}
           value={reason}
         />
@@ -405,13 +505,18 @@ function SkipForm({
       {message ? <Refusal>{message}</Refusal> : null}
       <button
         className={PRIMARY_BUTTON}
-        disabled={saving}
+        disabled={saving || blocked}
         onClick={onConfirm}
         type="button"
       >
         {saving ? "Saving…" : "Confirm skip"}
       </button>
-      <button className={SECONDARY_BUTTON} onClick={onBack} type="button">
+      <button
+        className={SECONDARY_BUTTON}
+        disabled={saving}
+        onClick={onBack}
+        type="button"
+      >
         Back
       </button>
     </div>

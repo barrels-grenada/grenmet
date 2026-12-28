@@ -202,19 +202,39 @@ export function Workspace({
     return outcome.problem;
   }
 
-  // A form about a car park that somebody changed since starts from what is saved now.
   const { existing } = editing;
-  const draft = useMemo(
-    () =>
-      draftSlot({
-        app: APP_KEY,
-        parse: parseCarParkDraft,
-        scope: `${business.id}.${existing ? `${existing.id}.${existing.revision}` : "new"}`,
-        storage: browserLocalStorage(),
-        userId: session.person()?.id ?? null,
-      }),
-    [business.id, existing, session]
-  );
+  const parkId = existing?.id;
+  const revision = existing?.revision;
+  const draft = useMemo(() => {
+    const options = {
+      app: APP_KEY,
+      parse: parseCarParkDraft,
+      scope: `${business.id}.${parkId ?? "new"}`,
+      storage: browserLocalStorage(),
+      userId: session.person()?.id ?? null,
+    };
+    const current = draftSlot(options);
+    if (revision === undefined) {
+      return current;
+    }
+    const legacy = draftSlot({
+      ...options,
+      scope: `${options.scope}.${revision}`,
+    });
+    return {
+      read: () => current.read() ?? legacy.read(),
+      write: (value: Parameters<typeof current.write>[0]) => {
+        current.write(value);
+        if (current.read()) {
+          legacy.clear();
+        }
+      },
+      clear: () => {
+        current.clear();
+        legacy.clear();
+      },
+    };
+  }, [business.id, parkId, revision, session]);
 
   if (list === null) {
     if (problem?.kind === "no-signal") {

@@ -1786,8 +1786,8 @@ def _fetch_part(
         output = _from_netcdf(data, UKMO_NAMES[label], run, box)
     else:
         output = list(_messages(data))
-        if spec.hosts is DWD_HOSTS and area is not None:
-            output = [_from_triangles(m, spec, path, area) for m in output]
+        if spec.hosts is DWD_HOSTS:  # the readers need a regular grid, also worldwide
+            output = [_from_triangles(m, spec, path, box) for m in output]
         elif area is not None:
             output = [cut(m, area) for m in output]
     return b"".join(output), len(data), len(output), {label}, ""

@@ -335,6 +335,16 @@ class Convert(unittest.TestCase):
             )
         values = eccodes.codes_get_values(result).reshape(9, 13)
         np.testing.assert_allclose(values[:, 0], np.arange(130, 109, -2.5), atol=0.01)
+        # The whole globe goes on a regular grid too, for the readers.
+        field = triangles(lats * 10)
+        with mock.patch.object(
+            md,
+            "_get",
+            side_effect=lambda _hosts, p: centres.get(p.split("/")[2], field),
+        ):
+            data, *_ = md._fetch_part(spec, RUN, 6, next(iter(spec.parts)), None)
+        grid, _ = read(data)
+        self.assertEqual((grid["Ni"], grid["Nj"]), (1441, 721))
 
     def test_met_office_members_become_messages(self) -> None:
         file = Dataset("x.nc", "w", memory=1024)
@@ -528,6 +538,19 @@ class Download(unittest.TestCase):
 
 
 class Readers(unittest.TestCase):
+    def test_the_spread_is_not_mixed_with_the_mean(self) -> None:
+        with tempfile.TemporaryDirectory() as base:
+            folder = Path(base)
+            for name, value in (
+                ("gefs_mean_f000-f120_6h.grib2", 300.15),
+                ("gefs_spread_f000-f120_6h.grib2", 2),
+                ("gefs_mean_pl_f000-f120_12h.grib2", 280),
+                ("gefs_members_sfc_f000-f120_6h.grib2", 310),
+            ):
+                (folder / name).write_bytes(message("2t", value=value))
+            table = mr.point_table(folder)
+        self.assertAlmostEqual(table.loc[24, "temp C"], 27, places=1)
+
     def test_reads_the_difference_from_normal_at_grenada(self) -> None:
         with tempfile.TemporaryDirectory() as base:
             folder = Path(base) / "2026-12-08_00Z"

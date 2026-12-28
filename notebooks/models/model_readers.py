@@ -218,8 +218,12 @@ def point_table(run_dir: Path) -> pd.DataFrame:
     files = [
         path
         for path in sorted(run_dir.glob("*.grib2"))
-        if not path.name.startswith("pl_") and "_f024." not in path.name
+        if not {"pl", "spread", "prob"} & set(path.stem.split("_"))
+        and "_f024." not in path.name
     ]
+    if any("_mean_" in path.name for path in files):
+        # The mean already holds the members.
+        files = [path for path in files if "_members_" not in path.name]
     if not files:
         raise FileNotFoundError(f"No surface files in {run_dir}")
     records = pd.concat([_records(path) for path in files], ignore_index=True)

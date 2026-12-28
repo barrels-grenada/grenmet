@@ -1332,7 +1332,7 @@ services:
   # ── Database UI (staging only, via COMPOSE_PROFILES=staging) ─────────────────
   adminer:
     logging: *bounded-logging
-    image: adminer:6.3.2@sha256:e015fdd6b4fbe785851f034c5fa1455faa44cfea66904580cc101a9a24b918e1
+    image: adminer:6.3.2@sha256:9e38317aec122ba839744361d2d05d0ada789a2374973c78692473cb7b3785ae
     mem_limit: 128m
     restart: always
     profiles: ["staging"]
@@ -1386,7 +1386,7 @@ services:
   # ── Reverse proxy ────────────────────────────────────────────────────────────
   proxy:
     logging: *bounded-logging
-    image: traefik:v3.8@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    image: traefik:v3.8@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     mem_limit: 256m
     mem_reservation: 64m
     restart: always

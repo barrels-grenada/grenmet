@@ -6,7 +6,7 @@
 #   pnpm reset   - Tear down infra with volumes, then start Postgres only
 services:
   postgres:
-    image: postgis/postgis:18-3.7@sha256:7ef5be7f9886f2e5d47862ab9beb1f69e773e72d0148efaf77354784ed532142
+    image: postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
     container_name: grenmet-postgres
     mem_limit: 768m  # the deploy db service value (#2970)
     restart: "no"
@@ -53,7 +53,7 @@ services:
       - grenmet
 
   adminer:
-    image: adminer:6.3.2@sha256:e015fdd6b4fbe785851f034c5fa1455faa44cfea66904580cc101a9a24b918e1
+    image: adminer:6.3.2@sha256:9e38317aec122ba839744361d2d05d0ada789a2374973c78692473cb7b3785ae
     container_name: grenmet-adminer
     restart: "no"
     depends_on:

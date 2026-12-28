@@ -20,7 +20,7 @@ services:
   db:
     # Same major as docker-compose.deploy.yml. A 17 data volume will not start on 18:
     # the image refuses rather than starting an empty database.
-    image: postgres:18
+    image: postgres:19
     restart: always
     volumes:
       - pgdata:/var/lib/postgresql
@@ -135,7 +135,7 @@ services:
 
   # ── Redis + Background worker (CAP outbox) ───────────────────────────────────
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: always
     command: redis-server --save 60 1 --loglevel warning
     volumes:
@@ -281,7 +281,7 @@ services:
 
   # ── Reverse proxy ────────────────────────────────────────────────────────────
   proxy:
-    image: traefik:v3.8@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    image: traefik:v3.8@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     restart: always
     ports:
       - "80:80"

@@ -13,7 +13,7 @@ services:
       timeout: 5s
       retries: 30
   storage-db:
-    image: postgis/postgis:18-3.7@sha256:7ef5be7f9886f2e5d47862ab9beb1f69e773e72d0148efaf77354784ed532142
+    image: postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
     environment:
       POSTGRES_USER: verification
       POSTGRES_PASSWORD: test-only-password
@@ -26,7 +26,7 @@ services:
       timeout: 5s
       retries: 30
   redis:
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     ports: ["127.0.0.1::6379"]
     healthcheck:
       test: [CMD, redis-cli, ping]

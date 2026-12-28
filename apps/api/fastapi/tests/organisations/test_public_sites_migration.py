@@ -44,7 +44,7 @@ async def before_migration(db_async):
                 yield connection, target.module
         finally:
             transaction.rollback()
-        connection.close()
+            connection.close()
 
 
 def _table_exists(connection) -> bool:

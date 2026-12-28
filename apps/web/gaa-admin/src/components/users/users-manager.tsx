@@ -244,7 +244,13 @@ function useManage({
   };
 }
 
-function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
+function StaffList({
+  approvalUserId,
+  onRefusal,
+}: {
+  approvalUserId?: string;
+  onRefusal: (refusal: Refusal) => void;
+}) {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
   const rolesQuery = useAllRoles();
@@ -440,7 +446,10 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
               value={searchQuery}
             />
           </InputGroup>
-          <AddStaffDialog />
+          <AddStaffDialog
+            approvalUserId={approvalUserId}
+            key={approvalUserId}
+          />
           <CreateAccountDialog size="sm" />
         </CardAction>
       </CardHeader>
@@ -507,7 +516,7 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
  * A staff list that is denied for access ends the page as a whole. The table, open
  * dialogs and their queries go together. The next visit starts anew.
  */
-export function UsersManager() {
+export function UsersManager({ approvalUserId }: { approvalUserId?: string }) {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   useStaffRefusal(setRefusal);
   return refusal ? (
@@ -515,6 +524,6 @@ export function UsersManager() {
       <p role="alert">{REFUSED[refusal]}</p>
     </WithoutList>
   ) : (
-    <StaffList onRefusal={setRefusal} />
+    <StaffList approvalUserId={approvalUserId} onRefusal={setRefusal} />
   );
 }

@@ -3,13 +3,18 @@
 import asyncio
 
 import httpx
+import pytest
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User, UserRoleAssignment
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.stores import notifications as n
+from src.stores import router
 from src.stores.access import BUDGET_READ_AS_DEPUTY as READ_AS_DEPUTY
+from src.stores.access import Context
+from src.stores.models import BudgetDeputy, BudgetRequest
+from src.stores.schemas import BudgetRequestPublic
 from tests.stores.budget_support import (
     ALL,
     API,
@@ -119,8 +124,6 @@ async def test_the_deputy_is_read_fresh_when_the_request_reaches_the_last_step(
 
     from sqlalchemy import select
 
-    from src.stores.models import BudgetDeputy
-
     first = await person(db_async, "dept_a", READ)
     second = await person(db_async, "dept_a", READ)
     await name_deputy(db_async, async_client, first)
@@ -148,6 +151,48 @@ async def test_the_deputy_is_read_fresh_when_the_request_reaches_the_last_step(
     assert (await approval).status_code == 200
     assert (await read(async_client, second, created["id"])).status_code == 200
     assert (await read(async_client, first, created["id"])).status_code == 404
+
+
+async def test_naming_a_deputy_waits_for_an_approval_without_an_appointment(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = await person(db_async, "dept_a", READ)
+    await name_deputy(db_async, async_client, first)
+    boss = await _boss(db_async)
+    request_id = (await asked(async_client, boss, submit=True))["id"]
+    await act(async_client, await manager(db_async, "dept_hq"), request_id, "approve")
+    head = await director(db_async, "dept_hq")
+    admin = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
+    next_deputy = await person(db_async, "dept_a", READ)
+    await db_async.execute(delete(BudgetDeputy).where(BudgetDeputy.user_id == first.id))
+    await db_async.commit()
+
+    saving, finish = asyncio.Event(), asyncio.Event()
+    save = router._budget_saved
+
+    async def hold_approval(
+        session: AsyncSession, ctx: Context, req: BudgetRequest
+    ) -> BudgetRequestPublic:
+        assert req.deputy_user_id is None
+        saving.set()
+        await finish.wait()
+        return await save(session, ctx, req)
+
+    monkeypatch.setattr(router, "_budget_saved", hold_approval)
+    async with asyncio.TaskGroup() as tasks:
+        approval = tasks.create_task(act(async_client, head, request_id, "approve"))
+        try:
+            await asyncio.wait_for(saving.wait(), timeout=10)
+            appointment = tasks.create_task(_put(async_client, admin, next_deputy))
+            await wait_until_blocked()
+        finally:
+            finish.set()
+    assert approval.result().status_code == appointment.result().status_code == 200
+    visible = await read(async_client, next_deputy, request_id)
+    assert visible.status_code == 200, visible.text
+    assert visible.json()["can_decide"] is True
 
 
 async def test_an_account_that_is_not_active_cannot_be_named_deputy(

@@ -251,11 +251,22 @@ async def test_a_check_counts_for_the_release_it_was_made_after(
     assert (await w.call(path))["drive"] == "check_first"
 
 
-async def test_a_check_must_say_which_release_it_saw(w: World) -> None:
+async def test_an_old_queued_check_still_records_safety_faults(w: World) -> None:
     path = await w.vehicle()
-    silent = await w.check(path)
-    del silent["release_id"]
-    await w.call(path + "/checks", silent, code=422)
+    queued = await w.check(path)
+    del queued["release_id"]
+    await w.call(path + "/block", phone(reason="Hold"))
+    await w.call(path + "/release", await w.release(path))
+
+    saved = await w.call(path + "/checks", queued, code=201)
+    assert saved["release_id"] is None
+    assert saved == await w.call(path + "/checks", queued, code=201)
+    assert (await w.call(path))["drive"] == "check_first"
+
+    queued["answers"][0].update(answer="fault", remark="Flat tyre")
+    queued["client_key"] = str(uuid4())
+    await w.call(path + "/checks", queued, code=201)
+    assert (await w.call(path))["status"] == "blocked"
 
 
 async def test_earlier_reading_and_safety_override(w: World) -> None:

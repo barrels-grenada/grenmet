@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import integration_events, outbox
 from src.exceptions import AppValidationError
 from src.idempotency import hash_request
+from src.organisations import product_hooks
 from src.organisations import service as organisations
 from src.storage import uploads
 from src.utils.datetime import utc_now
@@ -612,23 +613,47 @@ async def _wait_for_the_work(
     can come, so nothing waits for it; then whoever has the order counts as the one who
     repairs, and the finding says that nobody knows who did."""
     not_done = _order_not_done(finding)
-    if not (not_done or finding.work_order_unheard_id is not None):
+    unheard = finding.work_order_unheard_id is not None
+    linked = finding.work_order_requests > 0
+    if not (not_done or unheard or linked):
         return
     if not await organisations.is_app_enabled(
         session, organisation_id=finding.organisation_id, app_key=WORK_ORDERS_APP
     ):
         if not_done and user_id == finding.work_order_assigned_to:
             raise InspectionRepairerError()
-        finding.repairer_unknown = True
+        if not_done or unheard:
+            finding.repairer_unknown = True
         return
     if not_done:
         raise InspectionConflictError(
             "The work order is not reported done yet. Check it after that"
         )
-    raise InspectionConflictError(
-        "Work orders has not said yet what became of the request. Wait for that, or "
-        "ask for a work order again"
-    )
+    if unheard:
+        raise InspectionConflictError(
+            "Work orders has not said yet what became of the request. Wait for that, or "
+            "ask for a work order again"
+        )
+    if user_id == finding.work_order_repaired_by:
+        return
+    current = finding.work_order_version is not None
+    if not await product_hooks.order_is_settled(
+        session,
+        finding.organisation_id,
+        FINDING_KIND,
+        finding.id,
+        finding.work_order_id,
+        finding.work_order_version if current else finding.previous_order_version,
+        lock=True,
+        request_id=(
+            finding.work_order_request_id
+            if current
+            else finding.previous_order_request_id
+        ),
+    ):
+        raise InspectionConflictError(
+            "Wait for the latest work order update, then reload the finding before checking it"
+        )
 
 
 async def close(

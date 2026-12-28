@@ -72,7 +72,7 @@ async def search(
         case((visible, Key.offer_id)).label("offer_id"),
         func.coalesce(incoming, False).label("offered_to_me"),
         case((Key.status == "out", Key.loan_id)).label("loan_id"),
-        case((Key.status != "in", Key.custody_id)).label("custody_id"),
+        Key.custody_id,
         Key.out_since,
         Key.due_back_at,
         Key.signed_out_by,
@@ -326,9 +326,7 @@ async def move(
     actor = org.user.id
     if isinstance(body, (s.TakeBack, s.OfferReply)) and body.loan_id != key.loan_id:
         raise Conflict("This loan has ended meanwhile. Open the key again.")
-    # What `search` shows: a key in storage has no holder to name.
-    custody = None if key.status == "in" else key.custody_id
-    if isinstance(body, (s.Loss, s.Custody)) and body.custody_id != custody:
+    if isinstance(body, (s.Loss, s.Custody)) and body.custody_id != key.custody_id:
         raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
     if (
         isinstance(body, s.OfferReply)

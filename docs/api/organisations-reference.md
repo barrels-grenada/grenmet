@@ -43,7 +43,8 @@ Keep this file current in the PR that changes the behaviour.
 ## Hooks, bridges and public sites
 
 Work orders registers the settlement check that Fleet calls before releasing a
-vehicle. On release the check holds the work order source lock through commit.
+vehicle and Inspections calls before solving a finding. The check holds the work
+order source lock through commit on both writes.
 
 - **Product hooks (`product_hooks.py`, #2873):** Organisations imports no product module. A product that keeps per-member access in its own tables registers `watch_access(app_key, watcher)` from its manifest `registrations` (Ticketing: `src/ticketing/access_watch.py` reads who holds the app role before a member is removed, demoted, loses a grant or the organisation loses the app, and releases what they lost after the flush). Callers run `pending = await before_access_change(session, organisation_id, app_key=None)` after taking the roster lock and `await after_access_change(pending)` after the change; with `app_key` only that product's watcher runs, and `watches(app_key)` says whether switching the app off needs the lock. Verification decisions go through `service.decide_verification` (`admin_set_verified` + `verification_decided`), which calls every listener registered with `on_verification_decided` in the same transaction (Events: `organiser_verification.organiser_follows` syncs the organiser flag, queues `organiser.approved|rejected` and writes the activity row; installed by `src/events/organisation_hooks.py`). Tests: `tests/organisations/test_product_hooks.py`.
 - **Record links (`record_links.py`, ADR-0067 decision 3):** the registry other organisation-scoped domains use to show a linked record's title to a member (`register(kind, resolver)`, `resolve(...)`); resolvers take the viewer's `Membership`, which is why it lives here. Moved from the kernel `src/record_links.py` (#2873).

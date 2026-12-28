@@ -286,6 +286,57 @@ async def test_done_work_can_still_be_checked_after_a_change(
     assert (order["status"], order["priority"]) == ("in_progress", "urgent")
 
 
+@pytest.mark.parametrize("reopened_finding", [False, True])
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_a_second_repairer_cannot_solve_before_their_news(
+    org: Org, pair: Pair, reopened_finding: bool, cancelled: bool
+) -> None:
+    await grant(org.db, org.id, org.plain, "inspections-supervisor")
+    await grant(org.db, org.id, org.plain, "workorders-officer")
+    await grant(org.db, org.id, org.viewer, "inspections-supervisor")
+    await pair.drain()
+    await pair.press("", team="Electrical")
+    await pair.press("/start")
+    await pair.press("/complete")
+    await pair.drain()
+    path = f"/findings/{pair.finding}"
+    if reopened_finding:
+        await org.call("POST", f"{path}/not-solved", {"note": "Still wet"})
+    shown = await org.call("GET", path)
+    assert shown["work_order_repaired_by"] == str(org.owner.id)
+    sent_back = await pair.press("/resume", reason="Still wet")
+    finished = await pair._ask(
+        "POST",
+        f"/{sent_back['id']}/complete",
+        {"version": sent_back["version"]},
+        by=org.plain,
+    )
+
+    note = {"note": "Dry", "state_key": shown["state_key"]}
+    refused = await org.call("POST", f"{path}/solve", note, by=org.plain, status=409)
+    assert "Wait for the latest work order update" in refused["detail"]
+    if cancelled:
+        await pair.press("/resume", reason="Recheck the drain")
+        finished = await pair.press("/cancel", reason="No further work needed")
+    earlier = await org.db.scalars(
+        select(outbox.Outbox).where(
+            outbox.Outbox.organisation_id == org.id,
+            outbox.Outbox.topic == NEWS,
+            outbox.Outbox.status == "pending",
+            outbox.Outbox.payload["data"]["version"].as_integer() < finished["version"],
+        )
+    )
+    for message in earlier:
+        message.next_attempt_at = utc_now() + timedelta(hours=1)
+    await org.db.commit()
+    await pair.drain(NEWS)
+    checked = {"note": "Dry"}
+    refused = await org.call("POST", f"{path}/solve", checked, by=org.plain, status=403)
+    assert refused["code"] == "repaired_by_you"
+    solved = await org.call("POST", f"{path}/solve", checked, by=org.viewer)
+    assert solved["status"] == "solved"
+
+
 async def test_the_photos_of_a_persons_work_stay_where_they_are(org: Org) -> None:
     template = await org.template()
     inspection = await org.start(

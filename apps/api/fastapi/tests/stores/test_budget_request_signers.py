@@ -4,6 +4,7 @@ told (#1894)."""
 import asyncio
 import importlib.util
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +108,46 @@ async def test_many_requests_for_one_missing_role_are_one_notice(
         await asked(async_client, user, submit=True)
     assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 1
     assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 3
+
+
+async def test_missing_role_notices_follow_grenada_midnight(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    giver = await _role_giver(db_async)
+    user = await requester(db_async)
+    for day, hour in ((27, 23), (28, 0), (28, 4)):
+        monkeypatch.setattr(
+            budget_signers,
+            "utc_now",
+            lambda d=day, h=hour: datetime(2026, 12, d, h, tzinfo=UTC).replace(
+                tzinfo=None
+            ),
+        )
+        await asked(async_client, user, submit=True)
+        notices = await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
+        assert len(notices) == (2 if hour == 4 else 1)
+
+
+async def test_a_missing_organisation_role_is_reported_for_each_department(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    giver = await _role_giver(db_async)
+    for department in ("dept_a", "dept_b", "dept_a"):
+        user = await requester(db_async, department)
+        draft = await asked(async_client, user)
+        req = await db_async.get_one(BudgetRequest, uuid.UUID(draft["id"]))
+        await n.budget_needs_role(
+            db_async,
+            req,
+            "Budget request",
+            role="stores-budget-general-manager",
+            whole_organisation=True,
+            recipients={giver.id},
+            since=datetime(2026, 12, 28, 12, tzinfo=UTC),
+        )
+    assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 2
 
 
 async def test_concurrent_submissions_share_one_missing_role_notice(

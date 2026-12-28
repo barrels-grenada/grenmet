@@ -65,6 +65,10 @@ class WorkOrderOpen(BaseModel):
     reason: str | None = None
 
 
+class WorkOrderCompletion(BaseModel):
+    by: uuid.UUID
+
+
 class WorkOrderChanged(BaseModel):
     organisation_id: str
     source_kind: str = Field(max_length=60)
@@ -77,6 +81,7 @@ class WorkOrderChanged(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
     #: Who did the repair; that person cannot mark the finding solved.
     repaired_by: uuid.UUID | None = None
+    completions: list[WorkOrderCompletion] = Field(default_factory=list)
     #: Who has the order at this version: a member or a team, or nobody.
     assigned_to: uuid.UUID | None = None
     team: str | None = Field(default=None, max_length=100)

@@ -62,8 +62,10 @@ update `opens`. The response hides it unless the writer has the separate grant.
 
 A key shows a `custody_id`, which changes each time the key moves: sign-out,
 handover, return, loss and recovery. Send it back when returning the key (with the `loan_id`), handing
-it over at the desk, or reporting it lost or found. It is null in storage; send null for a
-loss from there. When the key moved meanwhile the answer is 409. A holder can also
+it over at the desk, or reporting it lost or found. In storage it still shows the
+last move. Send null only if the key shows no custody ID. When the key moved meanwhile
+the answer is 409. A loss form that sends the old `loan_id` gets 422 and asks the
+clerk to open the key again, since a loan can span multiple custody changes. A holder can also
 include it when making an offer. Answering or withdrawing an offer takes the
 `loan_id` and the `offer_id`.
 
@@ -125,7 +127,9 @@ or minor fault gives `yes`. An empty date has no effect. Overdue service
 is a separate flag. A vehicle shows the `release_id` of its last release, and a
 check sends back the one it was made against (null when there is none). Only a check
 with the present `release_id` counts, whatever the clock of the phone says. All
-checks stay in history.
+checks stay in history. Older queued checks can omit `release_id`. An omitted ID
+is recorded as null and never satisfies a check after a release. Safety faults in
+those checks still block the vehicle.
 
 Use `PATCH /vehicles/{vehicle_id}` to change `name`, `home_place`, `registration`,
 `asset_code` or the three dates. The first two must have a value when supplied.

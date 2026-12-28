@@ -22,6 +22,7 @@ from src.notifications import service as notification_service
 from src.notifications.events import EventDef
 from src.organisations.models import PlatformOrganisation
 from src.staff.models import Department
+from src.utils.timezones import GRENADA, utc_to_local
 
 from .models import BudgetRequest, BudgetStep, Requisition
 
@@ -602,7 +603,7 @@ async def budget_needs_role(
     """Tell whoever gives roles which one is missing and how wide it must reach. Once a
     day for each role and department: many requests can wait for the same person. They
     are told of their own request too: only they can arrange that another person acts."""
-    reach = "whole" if whole_organisation else req.department_id
+    day = utc_to_local(since, GRENADA).date()
     return await _notify_budget(
         session,
         req,
@@ -614,7 +615,7 @@ async def budget_needs_role(
         # Nobody caused it, so nobody is left out.
         actor_id=NOBODY,
         tell_requester=True,
-        dedupe=f"{req.organisation_id}:{role}:{reach}:{since:%Y-%m-%d}",
+        dedupe=f"{req.organisation_id}:{req.department_id}:{role}:{day}",
         page=None,
         extra={
             "role": role,

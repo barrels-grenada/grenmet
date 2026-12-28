@@ -90,10 +90,14 @@ returns 409. A foreign record ID and an unknown ID both return 404.
 
 Issue supplies `number` and `valid_from`. The approved last day stands, and the level
 must still be in use (409). The API records the issuer and time. Numbers are
-case-insensitive and unique within the organisation. A replacement (also of a card
-already handed in) or a change of details ends an issued predecessor in the same
-transaction. A lost predecessor remains lost. A renewal leaves the prior card on its
-own dates, so its first day comes after them; the ended card may be handed in first.
+case-insensitive and unique within the organisation. A replacement or a change of
+details that starts today or earlier ends an issued predecessor immediately. For a
+future first day, the predecessor can be used through the previous Grenada day,
+within its original approved dates. Issue refuses a first day that would leave a
+gap after a currently valid card. The predecessor can still be reported lost and
+invalidated immediately. A predecessor already lost or handed in stays invalid.
+A renewal leaves the prior card on its own dates, so its first day comes after
+them. The ended card may be handed in first.
 One person has one valid pass on any day: an overlapping second one is refused at issue
 (409) unless the approver allowed it.
 

@@ -371,10 +371,15 @@ async def create_plan(
     )
     if (count or 0) >= MAX_PLANS:
         raise InspectionConflictError(f"At most {MAX_PLANS} plans")
+    name = (
+        body.name
+        or ", ".join(filter(None, (template.name, body.location)))[:120].strip()
+    )
     now = utc_now()
     plan = Plan(
         organisation_id=organisation_id,
-        **body.model_dump(exclude={"frequency"}),
+        **body.model_dump(exclude={"frequency", "name"}),
+        name=name,
         frequency=body.frequency.value,
         active=True,
         created_at=now,

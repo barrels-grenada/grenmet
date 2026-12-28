@@ -204,6 +204,26 @@ def _deputy_state_key(deputy: BudgetDeputy) -> str:
     return hash_request([deputy.user_id, deputy.named_by_user_id, deputy.named_at])
 
 
+async def _lock_deputy(
+    session: AsyncSession, organisation_id: str
+) -> BudgetDeputy | None:
+    # Lock even when there is no appointment. Account locks precede this lock,
+    # then come the appointment row and any request rows.
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"stores:budget-deputy:{organisation_id}", 0)
+            )
+        )
+    )
+    return await session.scalar(
+        select(BudgetDeputy)
+        .where(BudgetDeputy.organisation_id == organisation_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 async def get_deputy(session: AsyncSession, ctx: Context) -> BudgetDeputyPublic:
     if not await access.holds_wide(session, ctx, access.BUDGET_DEPUTY_MANAGE):
         raise StoresPermissionError("Insufficient permission")
@@ -359,37 +379,27 @@ async def set_deputy(
             "they cannot open the requests they are asked to sign"
         )
     audit_service.set_actor(session, ctx.user.id)
-    deputy = await session.scalar(
-        select(BudgetDeputy)
-        .where(BudgetDeputy.organisation_id == ctx.organisation_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    now = deputy.user_id if deputy else None
-    if now != payload.replaces or (
+    deputy = await _lock_deputy(session, ctx.organisation_id)
+    current = deputy.user_id if deputy else None
+    if current != payload.replaces or (
         "state_key" in payload.model_fields_set
         and payload.state_key != (_deputy_state_key(deputy) if deputy else None)
     ):
         raise StoresStateError(
             "This was saved already: this person is the deputy."
-            if deputy and now == user_id and deputy.named_by_user_id == ctx.user.id
+            if deputy and current == user_id and deputy.named_by_user_id == ctx.user.id
             else OTHER_DEPUTY
         )
+    now = utc_now()
     if deputy is None:
-        deputy = BudgetDeputy(organisation_id=ctx.organisation_id, user_id=user_id)
-        # Two administrators naming the first deputy at once both find no row. The
-        # savepoint keeps the audit row of the insert.
-        try:
-            async with session.begin_nested():
-                deputy.named_by_user_id = ctx.user.id
-                session.add(deputy)
-        except IntegrityError as exc:
-            raise StoresStateError(OTHER_DEPUTY) from exc
+        deputy = BudgetDeputy(organisation_id=ctx.organisation_id, named_at=now)
+        session.add(deputy)
+    else:
+        deputy.named_at = max(now, deputy.named_at + timedelta(microseconds=1))
     # Naming the same person again is how somebody else takes over a deputy the
     # asker named: it always records who named and when, hands over, and tells.
     deputy.user_id = user_id
     deputy.named_by_user_id = ctx.user.id
-    deputy.named_at = max(utc_now(), deputy.named_at + timedelta(microseconds=1))
     deputy.can_sign = True
     deputy.can_sign_changed_at = deputy.named_at
     await session.flush()
@@ -416,6 +426,7 @@ async def _read_request(
     request_id: uuid.UUID,
     *,
     lock: bool = False,
+    advance: bool = False,
 ) -> tuple[BudgetRequest, Reach]:
     await access.require_budget_reading(session, ctx)
     # The organisation is in the query that takes the lock: a request of another
@@ -435,6 +446,8 @@ async def _read_request(
         )
         await grants.hold_accounts(session, ctx.user.id, requester_id or ctx.user.id)
         await grants.refuse_deleted_account(session, ctx.user.id)
+        if advance:
+            await _lock_deputy(session, ctx.organisation_id)
         statement = statement.with_for_update(of=BudgetRequest).execution_options(
             populate_existing=True
         )
@@ -600,21 +613,14 @@ async def _announce(
     ``target`` is already the first needed one.
 
     When the request reaches the last step and the deputy signs it, the deputy of
-    this moment is read here with a lock (the request is already locked: request
-    first, then deputy) and stored on it; it keeps that person, whoever is named
-    later. With no deputy who can sign (none named, the asker, named by the asker, no
-    longer employed, lost the role, signed an earlier step) the column stays empty
-    and the request waits for the next person named.
+    this moment is read under the appointment lock and stored on it. It keeps that
+    person, whoever is named later. When the current deputy cannot sign this
+    request, the column stays empty and the request waits for the next appointment.
 
     When nobody can take the step, the person who asked and whoever can repair it are
     told instead (``budget_signers.note_state``)."""
     if target is S.WAITING_GENERAL and req.general_by_deputy:
-        row = await session.scalar(
-            select(BudgetDeputy)
-            .where(BudgetDeputy.organisation_id == req.organisation_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
+        row = await session.get(BudgetDeputy, req.organisation_id)
         deputy_id = row.user_id if row else None
         usable = (
             row is not None
@@ -701,17 +707,28 @@ async def _asked_before(
 
 
 async def create_request(
-    session: AsyncSession, ctx: Context, payload: BudgetRequestCreate, client_key: str
-) -> BudgetRequest:
+    session: AsyncSession,
+    user: User,
+    payload: BudgetRequestCreate,
+    client_key: str,
+    *,
+    page_organisation: str | None,
+) -> tuple[Context, BudgetRequest]:
     """Save a draft, once for each ``client_key``: the same request sent again answers
     the first one as it is now."""
-    await access.require_at_own_desk(session, ctx, access.BUDGET_WRITE)
     # Holds the person's account until the end, so two tries of one person come in turn.
-    await grants.refuse_deleted_account(session, ctx.user.id)
+    await grants.refuse_deleted_account(session, user.id)
+    ctx = await access.context_for(session, user, lock_employment=True)
+    if page_organisation is not None and page_organisation != ctx.organisation_id:
+        raise StoresPermissionError(
+            "You no longer work for the organisation on this page. "
+            "Open the budget page for your current organisation."
+        )
+    await access.require_at_own_desk(session, ctx, access.BUDGET_WRITE)
     client_hash = hash_request(payload.model_dump(mode="json"))
     first = await _asked_before(session, ctx, client_key, client_hash)
     if first is not None:
-        return first
+        return ctx, first
     audit_service.set_actor(session, ctx.user.id)
     req = BudgetRequest(
         organisation_id=ctx.organisation_id,
@@ -727,7 +744,7 @@ async def create_request(
     await session.flush()
     await session.refresh(req)
     logger.info("Budget request created", extra={"budget_request_id": str(req.id)})
-    return req
+    return ctx, req
 
 
 async def update_request(
@@ -761,7 +778,7 @@ async def submit_request(
     session: AsyncSession, ctx: Context, request_id: uuid.UUID, seen: BudgetSubmit
 ) -> BudgetRequest:
     await access.require_at_own_desk(session, ctx, access.BUDGET_SUBMIT)
-    req, reach = await _read_request(session, ctx, request_id, lock=True)
+    req, reach = await _read_request(session, ctx, request_id, lock=True, advance=True)
     _require_owner(ctx, req)
     if not transitions.can_move_budget(req.status, "submit"):
         raise StoresStateError("Only a draft budget request can be submitted")
@@ -914,7 +931,7 @@ async def approve_request(
     round_: int,
     note: str | None,
 ) -> BudgetRequest:
-    req, reach = await _read_request(session, ctx, request_id, lock=True)
+    req, reach = await _read_request(session, ctx, request_id, lock=True, advance=True)
     rule, decisions = await _check_decider(session, ctx, req, reach, (step, round_))
     not_needed = {
         d.step for d in decisions if d.decision is BudgetDecisionKind.NOT_NEEDED

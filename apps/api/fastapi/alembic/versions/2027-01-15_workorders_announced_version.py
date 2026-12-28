@@ -1,7 +1,7 @@
 """Remember the last version of a work order that its source was told.
 
-Orders from before this column say nothing (null); for those the source must know the
-current version.
+Orders from before this column keep null. Settlement can check their audited
+status transition when the source has an older version.
 """
 
 import sqlalchemy as sa

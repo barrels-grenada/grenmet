@@ -594,6 +594,48 @@ async def test_loss_and_replacement_at_once_leave_the_old_pass_invalid(
     assert (await w.post(w.desk, "/check", {"number": "P2"}))["valid"]
 
 
+@pytest.mark.parametrize("report_loss", [None, "before", "after"])
+async def test_a_future_replacement_takes_over_at_midnight_in_grenada(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    report_loss: str | None,
+) -> None:
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1")
+    new = await w.submit(action="replacement", previous_id=old.split("/")[-1])
+    await w.approve(new)
+    tomorrow = local_today() + timedelta(days=1)
+    midnight = local_to_utc(tomorrow, time.min, GRENADA)
+    if report_loss == "before":
+        await w.post(w.desk, old + "/lost", REASON)
+    await w.post(
+        w.desk, new + "/issue", {"number": "P2", "valid_from": tomorrow.isoformat()}
+    )
+    if report_loss == "after":
+        await w.post(w.desk, old + "/lost", REASON)
+
+    monkeypatch.setattr(service, "utc_now", lambda: midnight - timedelta(seconds=1))
+    assert await w.check("P1") == ((False, "lost") if report_loss else (True, None))
+    assert await w.check("P2") == (False, None)
+    monkeypatch.setattr(service, "utc_now", lambda: midnight)
+    assert await w.check("P1") == (False, "lost" if report_loss else "ended")
+    assert await w.check("P2") == (True, None)
+
+
+async def test_a_replacement_cannot_leave_a_gap_after_a_valid_card(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1", last=1)
+    new = await w.submit(action="replacement", previous_id=old.split("/")[-1])
+    await w.approve(new)
+    refused = await w.post(w.desk, new + "/issue", _issue("P2", first=3), 422)
+    assert "first day" in refused["detail"].lower()
+    assert await w.check("P1") == (True, None)
+    await w.post(w.desk, new + "/issue", _issue("P2", first=2))
+
+
 async def test_issue_waits_for_an_account_deletion_in_progress(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

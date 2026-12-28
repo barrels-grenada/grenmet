@@ -19,7 +19,7 @@ from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
 from src.inspections import execution, findings, handlers, service
 from src.inspections.models import Finding, FindingStatus, Inspection
-from src.organisations import grants
+from src.organisations import grants, product_hooks
 from src.organisations.models import Membership, MembershipRole, OrganisationApp
 from src.storage import uploads
 from src.utils.datetime import utc_now
@@ -196,6 +196,16 @@ class Org:
 @pytest.fixture
 async def org(async_client: httpx.AsyncClient, db_async: AsyncSession) -> Org:
     return await Org(async_client, db_async).make()
+
+
+@pytest.fixture
+def reported_work_is_current(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests deliver synthetic Work orders news without creating the order."""
+
+    async def settled(*_: object, **__: object) -> bool:
+        return True
+
+    monkeypatch.setattr(product_hooks, "order_is_settled", settled)
 
 
 async def test_roles(org: Org) -> None:
@@ -447,6 +457,7 @@ async def test_planned_inspection_starts_once_then_is_done(
     assert (await occurrence())["state"] == "done"
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_work_order_message_once_and_answers(org: Org) -> None:
     finding = await org.failed_finding()
     path = f"/findings/{finding}"
@@ -639,6 +650,7 @@ async def test_a_cancelled_order_opens_the_finding_again(org: Org) -> None:
     assert (await org.call("GET", path))["work_order_number"] == "WO-1"
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_the_person_who_repaired_it_cannot_solve_it(org: Org) -> None:
     finding, path = await _asked(org)
     await _hear(org, finding, "done", 1, repaired_by=org.owner.id)
@@ -1259,6 +1271,7 @@ async def test_a_repair_that_did_not_solve_it(org: Org) -> None:
 @pytest.mark.parametrize(
     ("first", "second"), [("not-solved", "solve"), ("solve", "not-solved")]
 )
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_a_check_from_an_old_page_is_refused(
     org: Org, first: str, second: str
 ) -> None:
@@ -1280,6 +1293,7 @@ async def test_a_check_from_an_old_page_is_refused(
     )
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_a_check_after_reading_again_is_taken(org: Org) -> None:
     finding, path = await _asked(org)
     await _hear(org, finding, "done", 2)
@@ -1303,6 +1317,7 @@ async def test_a_check_is_refused_after_the_order_was_sent_back_and_done_again(
 
 @pytest.mark.parametrize("with_key", [True, False])
 @pytest.mark.parametrize("step", ["solve", "not-solved"])
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_two_checks_at_the_same_moment_keep_the_first(
     org: Org, step: str, *, with_key: bool
 ) -> None:
@@ -1437,6 +1452,7 @@ async def test_a_photo_that_comes_late(org: Org) -> None:
     assert len(told["photo_ids"]) == 2
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_solving_publishes_and_the_order_carries_the_photos(
     org: Org, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1950,6 +1966,7 @@ async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(
 
 
 @pytest.mark.parametrize("news", ["done", "refused", "cancelled"])
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_solving_waits_for_the_end_of_a_request_nobody_answered(
     org: Org, news: str
 ) -> None:
@@ -1967,6 +1984,7 @@ async def test_solving_waits_for_the_end_of_a_request_nobody_answered(
     await org.call("POST", f"{path}/solve", note, status=403 if done else 200)
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_a_new_request_takes_the_place_of_one_nobody_answered(org: Org) -> None:
     finding, path = await _asked(org)
     note = {"note": "No answer"}

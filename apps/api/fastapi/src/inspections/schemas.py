@@ -209,7 +209,9 @@ def _different_times(times: list[str]) -> list[str]:
 
 class PlanCreate(TextInput):
     template_id: str = Field(max_length=40)
-    name: Name
+    name: Name | None = Field(
+        default=None, description="Defaults to the checklist name and location."
+    )
     location: Place | None = None
     assignee_user_id: uuid.UUID | None = None
     frequency: PlanFrequency

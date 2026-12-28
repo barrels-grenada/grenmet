@@ -43,6 +43,8 @@ async def work_order_changed(session: AsyncSession, event: IntegrationEvent) -> 
     organisation_id = event.organisation_id
     if organisation_id is None or payload.organisation_id != organisation_id:
         raise outbox.TerminalFailure(f"{event.name} needs one organisation")
+    if payload.status == CANCELLED_STATUS and payload.completions:
+        payload.repaired_by = payload.completions[-1].by
     assignee = payload.assigned_to
     if assignee is not None:
         # Deletion takes this lock before clearing findings. Whichever runs last
@@ -80,7 +82,7 @@ async def _late(
     stored = finding.previous_order_version
     if (
         (unheard or previous)
-        and payload.repaired_by is not None
+        and (payload.repaired_by is not None or payload.status == CANCELLED_STATUS)
         and version is not None
         and (not previous or stored is None or version > stored)
         and finding.work_order_version is None
@@ -88,7 +90,8 @@ async def _late(
     ):
         finding.previous_order_request_id = payload.request_id
         finding.previous_order_version = version
-        _repaired(finding, payload.repaired_by)
+        if payload.repaired_by is not None:
+            _repaired(finding, payload.repaired_by)
     if (
         unheard
         and closed_on_it

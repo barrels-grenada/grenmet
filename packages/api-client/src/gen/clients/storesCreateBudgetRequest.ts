@@ -37,6 +37,7 @@ export function storesCreateBudgetRequest<ThrowOnError extends boolean = true>(
       path?: never;
       query?: never;
       headers?: {
+        "X-Barrels-Organisation"?: string | null;
         "Idempotency-Key"?: string | null;
       };
     },

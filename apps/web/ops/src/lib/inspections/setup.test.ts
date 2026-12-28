@@ -44,7 +44,6 @@ import {
   describedAs,
   makeChecklist,
   makePlan,
-  NAME_TAKEN,
   PLAN_CONFLICT,
 } from "@/lib/inspections/setup";
 import {
@@ -52,7 +51,7 @@ import {
   newPlanSchema,
   PLAN_STEPS,
 } from "@/lib/inspections/setup-inputs";
-import { DRAFT_NOTE, STARTER_BODY } from "@/lib/inspections/starters";
+import { DRAFT_NOTE } from "@/lib/inspections/starters";
 import { noticeFrom } from "@/lib/notice";
 
 const KEY = "00000000-0000-4000-8000-0000000000aa";
@@ -142,39 +141,48 @@ describe("making a checklist", () => {
     ]);
   });
 
-  it("makes no second one with the same name", async () => {
+  it("sends the original key after a colleague edits the draft", async () => {
+    now = { ...checklist, draft: { ...inUse, revision: 2 } };
     await expect(
       makeChecklist("tok", "gaa", { request: KEY, starter: "runway" })
-    ).resolves.toEqual({ kind: "conflict", message: NAME_TAKEN });
-    expect(written()).toEqual([]);
-  });
-
-  it("says that it is made when it is sent again after a lost answer", async () => {
-    const { sections } = STARTER_BODY.runway;
-    const again = { request: KEY, starter: "runway" } as const;
-    const draft = { revision: 1, sections, version: 1 };
-    now = { ...checklist, draft, published: null, published_version: null };
-    await expect(makeChecklist("tok", "gaa", again)).resolves.toMatchObject({
+    ).resolves.toMatchObject({
       kind: "ok",
       to: `/gaa/inspections/checklists/${ID}`,
     });
-    // Somebody worked on it since, or it holds something else.
-    now = { ...now, draft: { ...draft, revision: 2 } };
-    await expect(makeChecklist("tok", "gaa", again)).resolves.toMatchObject({
-      message: NAME_TAKEN,
+    expect(written()).toMatchObject([
+      { key: KEY, path: "/inspections/org/templates" },
+    ]);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the API decide a fresh submission even when an identical draft exists", async () => {
+    const created = "itp_abcdef0123456789";
+    now = {
+      ...checklist,
+      draft: {
+        revision: 1,
+        sections: [{ title: "One", criteria: [{ label: "Lights" }] }],
+        version: 1,
+      },
+      published: null,
+    };
+    request.mockImplementation(({ method, path }) => {
+      if (method === "POST") return { ...now, id: created };
+      return path === AT ? now : { count: 1, data: [checklist] };
     });
-    now = { ...now, draft: { ...draft, sections: [part] } };
-    await expect(makeChecklist("tok", "gaa", again)).resolves.toMatchObject({
-      message: NAME_TAKEN,
+    await expect(
+      makeChecklist("tok", "gaa", {
+        request: KEY,
+        starter: "own",
+        name: "Runway round",
+        label: "Lights",
+        part: "One",
+      })
+    ).resolves.toMatchObject({
+      kind: "ok",
+      to: `/gaa/inspections/checklists/${created}`,
     });
-    const own = { ...again, name: "Runway round", starter: "own" } as const;
-    await expect(
-      makeChecklist("tok", "gaa", { ...own, label: "Lights", part: "One" })
-    ).resolves.toMatchObject({ kind: "ok" });
-    await expect(
-      makeChecklist("tok", "gaa", { ...own, label: "Signs", part: "One" })
-    ).resolves.toMatchObject({ message: NAME_TAKEN });
-    expect(written()).toEqual([]);
+    expect(written()).toMatchObject([{ key: KEY }]);
   });
 
   it("leaves the whole airfield to FastAPI's own draft", async () => {
@@ -366,38 +374,29 @@ describe("changing a checklist", () => {
 describe("a plan", () => {
   const input = newPlanSchema.parse({ ...planForm, template_id: ID });
 
-  it("gets the name of its checklist and place", async () => {
+  it("sends the original key and lets the API name the plan", async () => {
+    plans = [{ ...plan, active: false }];
     await expect(makePlan("tok", "gaa", input)).resolves.toMatchObject({
       kind: "ok",
       to: "/gaa/inspections/plans",
     });
     expect(written()).toMatchObject([
-      { body: { name: "Runway round, Runway", template_id: ID }, key: KEY },
+      { body: { template_id: ID, location: "Runway" }, key: KEY },
     ]);
+    expect(written()[0].body).not.toHaveProperty("name");
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
-  it("is made once, also when it is sent again", async () => {
-    const free = { ...plan, assignee_user_id: null };
-    plans = [free];
+  it("uses the API's response for a new key with the same plan details", async () => {
+    plans = [{ ...plan, assignee_user_id: null }];
+    request.mockImplementation(({ method, path }) => {
+      if (method === "POST") return { ...plan, id: "ipl_abcdef0123456789" };
+      return path.endsWith("/plans") ? { data: plans } : { data: [checklist] };
+    });
     await expect(makePlan("tok", "gaa", input)).resolves.toMatchObject({
       kind: "ok",
-      to: "/gaa/inspections/plans",
     });
-    // FastAPI trims a long name that was cut at a space.
-    const location = `${"a".repeat(105)} side`;
-    const name = `Runway round, ${"a".repeat(105)}`;
-    plans = [{ ...free, location, name }];
-    await expect(
-      makePlan("tok", "gaa", { ...input, plan: { ...input.plan, location } })
-    ).resolves.toMatchObject({ kind: "ok" });
-    const taken = { kind: "conflict", message: NAME_TAKEN };
-    plans = [{ ...free, times: ["07:00"] }];
-    await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
-    plans = [{ ...plan, assignee_user_id: "u2" }];
-    await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
-    plans = [{ ...free, active: false }];
-    await expect(makePlan("tok", "gaa", input)).resolves.toEqual(taken);
-    expect(written()).toEqual([]);
+    expect(written()).toMatchObject([{ key: KEY }]);
   });
 
   it("leaves who has it when the list was not there, and refuses an old page", async () => {

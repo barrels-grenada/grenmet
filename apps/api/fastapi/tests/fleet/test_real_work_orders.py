@@ -24,7 +24,12 @@ from src.workorders import (
     schemas,
 )
 from src.workorders import service as orders
-from src.workorders.models import WorkOrderEvent, WorkOrderStatus, WorkOrderStep
+from src.workorders.models import (
+    WorkOrder,
+    WorkOrderEvent,
+    WorkOrderStatus,
+    WorkOrderStep,
+)
 from tests.organisations.support import headers_for
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -232,6 +237,40 @@ async def test_editing_the_order_details_after_completion_does_not_hold_release(
         await w.db.commit()
     await w.call(f"/defects/{row['id']}/repair", {"note": "New pads"})
     await w.call(path + "/release", await w.release(path), by=w.manager)
+
+
+@pytest.mark.parametrize("later_state", ["unchanged", "sent_back", "done_again"])
+async def test_a_legacy_order_with_unannounced_changes_only_releases_if_done(
+    w: World, shop: Workshop, later_state: str
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/defects", phone(safety=True, note="Brakes"), code=201)
+    await shop.deliver()
+    row = await fault(w)
+    await shop.repair(w.driver)
+    await shop.deliver()
+    order = await shop.step("details", w.manager, title="Brake pads")
+    if later_state != "unchanged":
+        await shop.step("resume", w.manager, reason="Still soft")
+    if later_state == "done_again":
+        await shop.step("complete", w.manager)
+    await w.db.execute(
+        update(WorkOrder)
+        .where(WorkOrder.id == order["id"])
+        .values(announced_version=None)
+    )
+    await w.db.commit()
+    await w.call(f"/defects/{row['id']}/repair", {"note": "New pads"})
+    may_release = later_state == "unchanged"
+    await w.call(
+        path + "/release",
+        await w.release(path),
+        by=w.manager,
+        code=200 if may_release else 409,
+    )
+    assert (await w.call(path))["status"] == (
+        "in_service" if may_release else "blocked"
+    )
 
 
 async def test_the_repair_date_is_right_in_whatever_order_messages_arrive(

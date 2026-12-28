@@ -44345,6 +44345,24 @@
         ],
         "parameters": [
           {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
+          },
+          {
             "name": "Idempotency-Key",
             "in": "header",
             "required": false,
@@ -106849,7 +106867,7 @@
           "fleet"
         ],
         "summary": "Report a missing key",
-        "description": "Send custody_id as the key showed it: null if the key was in storage.",
+        "description": "Send custody_id as the key showed it, including in storage.",
         "operationId": "fleetReportedLostKey",
         "security": [
           {
@@ -168744,7 +168762,7 @@
               }
             ],
             "title": "Release Id",
-            "description": "The release_id the vehicle showed when the check was made. A check made before a later release stays in the history and does not count."
+            "description": "The release_id the vehicle showed when the check was made. Omitted means no release was observed. The check stays in history and its faults are recorded, but it does not count against a later release."
           },
           "list_version": {
             "type": "integer",
@@ -168798,7 +168816,6 @@
         "required": [
           "client_key",
           "client_time",
-          "release_id",
           "list_version",
           "answers"
         ],
@@ -190500,7 +190517,7 @@
               }
             ],
             "title": "Custody Id",
-            "description": "As the key showed it; null for a key in storage."
+            "description": "As the key showed it, including in storage. Null before its first recorded move."
           }
         },
         "additionalProperties": false,
@@ -207238,10 +207255,18 @@
             "title": "Template Id"
           },
           "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Defaults to the checklist name and location."
           },
           "location": {
             "anyOf": [
@@ -207321,7 +207346,6 @@
         "type": "object",
         "required": [
           "template_id",
-          "name",
           "frequency",
           "times"
         ],

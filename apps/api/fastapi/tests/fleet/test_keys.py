@@ -238,14 +238,28 @@ async def test_lost_in_store_and_unchanged_key(w: World) -> None:
     for patch in ({}, {"opens": KEY["opens"]}, {"note": None}):
         await w.call(path, patch, method="PATCH")
     assert (await w.call(path + "/history"))["count"] == 0
+    stale = phone(custody_id=(await w.call(path))["custody_id"], reason="Missing.")
     await w.call(path + "/lost", phone(custody_id=None, reason="Missing."))
-    await w.call(path + "/found", await w.loan(path))
-    # Back in storage it has no holder, so the page shows no move.
-    assert (await w.call(path))["custody_id"] is None
-    await w.call(path + "/lost", phone(custody_id=None, reason="Missing."))
+    recovered = await w.call(path + "/found", await w.loan(path))
+    await w.call(path + "/lost", stale, code=409)
+    assert (await w.call(path))["custody_id"] == recovered["id"]
+    await w.call(path + "/lost", await w.loan(path, reason="Missing again."))
     await w.call(path + "/found", await w.loan(path))
     await w.call(path + "/sign-out", phone(**GUEST))
     await w.call(path + "/lost", phone(custody_id=None, reason="Missing."), code=409)
+
+
+async def test_old_loss_form_asks_the_clerk_to_open_the_key_again(w: World) -> None:
+    path = await w.key()
+    await w.call(path + "/sign-out", phone(**GUEST))
+    key = await w.call(path)
+    refused = await w.call(
+        path + "/lost", phone(loan_id=key["loan_id"], reason="Missing."), code=422
+    )
+    assert refused["detail"] == (
+        "This form is out of date. Open the key again before reporting it lost."
+    )
+    assert (await w.call(path))["status"] == "out"
 
 
 @pytest.mark.parametrize(

@@ -18,7 +18,7 @@ export type Loss = {
    */
   reason: string;
   /**
-   * @description As the key showed it; null for a key in storage.
+   * @description As the key showed it, including in storage. Null before its first recorded move.
    */
   custody_id: string | null;
 };

@@ -16,7 +16,7 @@ from src.openapi_responses import (
 from src.pagination import PaginationDep
 
 from . import access, budget, service
-from .dependencies import StoresContext
+from .dependencies import BudgetPageOrganisation, StoresContext
 from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
     BudgetApprove,
@@ -617,15 +617,19 @@ async def list_budget_requests(
 async def create_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    current_user: CurrentUser,
     payload: BudgetRequestCreate,
     idempotency_key: RequiredIdempotencyKey,
+    organisation: BudgetPageOrganisation = None,
 ) -> Any:
-    return await _budget_saved(
+    ctx, request = await budget.create_request(
         session,
-        ctx,
-        await budget.create_request(session, ctx, payload, idempotency_key),
+        current_user,
+        payload,
+        idempotency_key,
+        page_organisation=organisation,
     )
+    return await _budget_saved(session, ctx, request)
 
 
 @router.get(

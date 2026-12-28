@@ -14,6 +14,7 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema
 
+from src.exceptions import AppValidationError
 from src.models import BaseModel, TextInput, UtcDateTime
 
 type KeyStatus = Literal["in", "out", "lost", "retired"]
@@ -105,8 +106,17 @@ class PhoneReason(Phone):
 
 class Loss(PhoneReason):
     custody_id: UUID | None = Field(
-        description="As the key showed it; null for a key in storage."
+        description="As the key showed it, including in storage. Null before its first recorded move."
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_old_loss_form(cls, value: object) -> object:
+        if isinstance(value, dict) and "loan_id" in value:
+            raise AppValidationError(
+                "This form is out of date. Open the key again before reporting it lost."
+            )
+        return value
 
 
 class Release(Phone):
@@ -374,8 +384,10 @@ class Answer(Input):
 
 class CheckSend(Phone):
     release_id: UUID | None = Field(
+        default=None,
         description="The release_id the vehicle showed when the check was made. "
-        "A check made before a later release stays in the history and does not count."
+        "Omitted means no release was observed. The check stays in history and "
+        "its faults are recorded, but it does not count against a later release.",
     )
     list_version: int = Field(ge=1, le=2147483647)
     odometer_km: int | None = Field(default=None, ge=0, le=2147483647)

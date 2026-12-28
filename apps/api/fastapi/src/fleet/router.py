@@ -279,7 +279,7 @@ async def taken_back_key(
     response_model=s.KeyEventPublic,
     status_code=200,
     summary="Report a missing key",
-    description="Send custody_id as the key showed it: null if the key was in storage.",
+    description="Send custody_id as the key showed it, including in storage.",
     operation_id="fleetReportedLostKey",
     responses=WRITE_ERRORS,
 )

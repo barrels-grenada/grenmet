@@ -225,9 +225,9 @@ async def test_a_return_is_from_the_person_the_desk_saw(w: World) -> None:
         seen["loan_id"],
         str(w.manager.id),
     )
-    await w.call(path + "/take-back", await w.custody(path))
+    returned = await w.call(path + "/take-back", await w.custody(path))
     row = await w.call(path)
-    assert (row["status"], row["custody_id"]) == ("in", None)
+    assert (row["status"], row["custody_id"]) == ("in", returned["id"])
 
 
 async def test_loss_cancels_offer(w: World) -> None:

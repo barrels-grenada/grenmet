@@ -103,7 +103,9 @@ Send an optional `Idempotency-Key` on `POST /plans`, `POST /templates` and
 `POST /templates/starters/daily-airfield`. For 24 hours a repeat by the same
 person in the same organisation returns the same record. Reusing a key for
 different content returns 409. Plan creation checks the 200-plan limit in the
-same transaction as adding the plan and its first schedule period.
+same transaction as adding the plan and its first schedule period. A plan with
+no name takes the checklist name and location when first saved. A retry uses
+the saved plan even if the checklist has since been renamed.
 
 A plan returns `state_key`. Send it with `PATCH /plans/{id}` to change, pause
 or resume the plan. The API checks the key under the plan lock and returns 409
@@ -146,6 +148,8 @@ reply cannot put a deleted account back as the assignee.
 - `done` or `closed` sets `awaiting_check`; a person with
   `inspections.findings.verify` (the supervisor role) then solves the finding,
   never the person in `repaired_by`. The message never closes it.
+  With Work orders on, the solve checks that the order is still settled and the
+  finding has its latest repair update. A reply in transit can require a reload.
 - With `workorders` off nobody waits for `done`; then the person in
   `work_order_assigned_to` cannot solve it either. A finding solved before the work was
   reported done says `repairer_unknown`. Later news settles that, and

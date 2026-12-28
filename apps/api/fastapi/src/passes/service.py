@@ -575,7 +575,8 @@ async def issue(
     await _require_member(session, row)
     level = await _level_in_use(session, row)
     assert row.valid_to is not None
-    if row.valid_to < local_today():
+    today = local_today()
+    if row.valid_to < today:
         raise AppValidationError("The approved last day has passed")
     if not (
         payload.valid_from
@@ -596,7 +597,17 @@ async def issue(
             issuing=True,
         )
         if row.action != PassAction.RENEWAL and old.status == PassStatus.ISSUED:
-            move_pass(old, PassStatus.REPLACED)
+            assert old.valid_from is not None
+            assert old.valid_to is not None
+            if payload.valid_from > today and old.valid_from < payload.valid_from:
+                handover = payload.valid_from - timedelta(days=1)
+                if old.valid_from <= today <= old.valid_to < handover:
+                    raise AppValidationError(
+                        "Choose a first day no later than the day after the current pass ends"
+                    )
+                old.valid_to = min(old.valid_to, handover)
+            else:
+                move_pass(old, PassStatus.REPLACED)
     row.number = payload.number
     row.valid_from = payload.valid_from
     row.issued_by = org.user.id

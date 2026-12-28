@@ -17139,6 +17139,7 @@ export {
   storesCreateBudgetRequestErrorSchema,
   storesCreateBudgetRequestHeaderIdempotencyKeySchema,
   storesCreateBudgetRequestHeadersSchema,
+  storesCreateBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesCreateBudgetRequestResponseSchema,
   storesCreateBudgetRequestStatus201Schema,
   storesCreateBudgetRequestStatus400Schema,

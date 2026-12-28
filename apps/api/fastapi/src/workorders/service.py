@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
 from src.exceptions import AppValidationError, NotFoundError
-from src.organisations import members
+from src.organisations import grants, members
 from src.organisations import service as organisations
 from src.pagination import PaginationParams
 from src.storage import uploads
@@ -693,9 +693,15 @@ async def assign(
     order_id: str,
     actor_id: uuid.UUID,
     body: schemas.WorkOrderAssignment,
+    *,
+    only_open: bool = False,
 ) -> WorkOrder:
     """Give open work to a person or team, or change who has it until it is done."""
+    if body.assigned_to is not None:
+        await grants.hold_accounts(session, body.assigned_to)
     order = await _locked(session, org, order_id, body.version)
+    if only_open and order.status != WorkOrderStatus.OPEN.value:
+        raise WorkOrderConflictError("Only an open work order can be taken")
     if order.status == WorkOrderStatus.DONE.value:
         raise WorkOrderConflictError("The work is done")
     if body.assigned_to and not await organisations.find_membership(
@@ -730,15 +736,13 @@ async def take(
 ) -> WorkOrder:
     """Give an open order to oneself. Work that somebody has is only given over by
     ``assign``."""
-    order = await _locked(session, org, order_id, body.version)
-    if order.status != WorkOrderStatus.OPEN.value:
-        raise WorkOrderConflictError("Only an open work order can be taken")
     return await assign(
         session,
         org,
         order_id,
         user_id,
         schemas.WorkOrderAssignment(version=body.version, assigned_to=user_id),
+        only_open=True,
     )
 
 

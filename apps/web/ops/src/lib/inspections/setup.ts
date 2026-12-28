@@ -47,7 +47,7 @@ import type {
   PlanStep,
 } from "@/lib/inspections/setup-inputs";
 import { isDrafted } from "@/lib/inspections/setup-words";
-import { DRAFT_NOTE, STARTER_BODY, STARTERS } from "@/lib/inspections/starters";
+import { DRAFT_NOTE, STARTER_BODY } from "@/lib/inspections/starters";
 import { onceHeaders, SAVED_ALREADY } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
@@ -166,39 +166,9 @@ export function sectionsOf(checklist: TemplateDetail) {
   return (checklist.draft ?? checklist.published)?.sections ?? [];
 }
 
-const sameName = (one: string, other: string) =>
-  one.trim().toLowerCase() === other.trim().toLowerCase();
-
 const checklistAt = (slug: string, id: string) =>
   `/${encodeURIComponent(slug)}/inspections/checklists/${encodeURIComponent(id)}`;
 
-/** The titles and points of a checklist, to compare two by. */
-const outlineOf = (
-  sections: readonly { criteria: readonly { label: string }[]; title: string }[]
-) =>
-  JSON.stringify(
-    sections.map(({ criteria, title }) => [
-      title,
-      criteria.map(({ label }) => label),
-    ])
-  );
-
-/** Whether a checklist is still as this form makes it: then it was sent again. */
-function isFresh({ draft, published }: TemplateDetail, input: NewChecklist) {
-  if (published || draft?.version !== 1 || draft.revision !== 1) return false;
-  // FastAPI makes this one, so what it holds is not known here.
-  if (input.starter === "airfield") return draft.sections.length > 1;
-  const sections =
-    input.starter === "own"
-      ? [{ criteria: [{ label: input.label }], title: input.part }]
-      : STARTER_BODY[input.starter].sections;
-  return outlineOf(draft.sections) === outlineOf(sections);
-}
-
-/**
- * Check the name for the form's existing duplicate notice. FastAPI makes concurrent
- * sends of the same form count once.
- */
 export function makeChecklist(
   token: string,
   slug: string,
@@ -210,15 +180,6 @@ export function makeChecklist(
     to: checklistAt(slug, id),
   });
   return write(token, slug, NAME_TAKEN, async (orgId) => {
-    const name =
-      input.starter === "own" ? input.name : STARTERS[input.starter].name;
-    const { data } = await allChecklists(token, orgId);
-    const other = data.find((checklist) => sameName(checklist.name, name));
-    if (other) {
-      return isFresh(await oneChecklist(token, orgId, other.id), input)
-        ? made(other.id)
-        : { kind: "conflict", message: NAME_TAKEN };
-    }
     const { id } = await orgRequest(
       token,
       orgId,
@@ -231,7 +192,7 @@ export function makeChecklist(
         const body =
           input.starter === "own"
             ? {
-                name,
+                name: input.name,
                 sections: [
                   {
                     criteria: [
@@ -410,24 +371,11 @@ const plansAt = (slug: string) =>
 
 export function makePlan(token: string, slug: string, input: NewPlan) {
   return write(token, slug, PLAN_CONFLICT, async (orgId) => {
-    const { name: given, ...plan } = input.plan;
-    const [plans, checklists] = await Promise.all([
-      allPlans(token, orgId),
-      allChecklists(token, orgId),
-    ]);
-    const checklist = checklists.data.find((c) => c.id === input.template_id);
-    const name =
-      given ??
-      [checklist?.name ?? "Round", plan.location]
-        .filter(Boolean)
-        .join(", ")
-        .slice(0, 120)
-        .trim();
+    const { plan } = input;
     const body = {
       ...plan,
       // Not on the form when the list of people could not be read: nobody then.
       assignee_user_id: plan.assignee_user_id ?? null,
-      name,
       template_id: input.template_id,
     };
     const done: ActionResult = {
@@ -435,13 +383,6 @@ export function makePlan(token: string, slug: string, input: NewPlan) {
       message: INSPECTION_SUBJECT["plan-new"],
       to: plansAt(slug),
     };
-    // Keep the existing notice for a plan with the same name.
-    const other = plans.data.find((one) => sameName(one.name, name));
-    if (other) {
-      return other.active && isPlanned(other, body)
-        ? done
-        : { kind: "conflict", message: NAME_TAKEN };
-    }
     await orgRequest(token, orgId, planPublicSchema, (client) =>
       inspectionsCreatePlan({
         body,

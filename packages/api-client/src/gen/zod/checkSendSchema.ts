@@ -20,9 +20,9 @@ export const checkSendSchema = z.strictObject({
   client_time: z.iso.datetime(),
   /**
    * Release Id
-   * The release_id the vehicle showed when the check was made. A check made before a later release stays in the history and does not count.
+   * The release_id the vehicle showed when the check was made. Omitted means no release was observed. The check stays in history and its faults are recorded, but it does not count against a later release.
    */
-  release_id: z.union([z.uuid(), z.null().nullable()]),
+  release_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   /**
    * List Version
    */

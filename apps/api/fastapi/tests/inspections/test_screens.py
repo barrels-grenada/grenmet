@@ -17,7 +17,7 @@ from src.auth.shown_names import name_of
 from src.database import async_session_factory
 from src.inspections import execution, schemas, service
 from src.inspections.account_deletion import on_account_deleted
-from src.inspections.models import Finding, Plan, PlanPeriod
+from src.inspections.models import Finding, Plan, PlanPeriod, Template
 from src.organisations.models import Membership, MembershipStatus
 from src.storage import service as storage
 from src.utils.datetime import utc_now
@@ -484,6 +484,27 @@ async def test_overlapping_creation_with_one_key_makes_one_record(
             .where(PlanPeriod.organisation_id == org.id)
         )
         assert count == 1
+
+
+async def test_retry_of_an_unnamed_plan_survives_a_checklist_rename(org: Org) -> None:
+    template_id = await org.template()
+    template = await org.db.get_one(Template, template_id)
+    headers = headers_for(org.owner, org.id) | {"Idempotency-Key": str(uuid.uuid4())}
+    path = "/api/v1/inspections/org/plans"
+    body = {
+        "template_id": template_id,
+        "location": "Runway",
+        "frequency": "daily",
+        "times": ["06:00"],
+    }
+    first = await org.client.post(path, headers=headers, json=body)
+    assert first.status_code == 201, first.text
+    assert first.json()["name"] == f"{template.name}, Runway"
+    template.name = "Revised round"
+    await org.db.commit()
+    replay = await org.client.post(path, headers=headers, json=body)
+    assert replay.status_code == 201, replay.text
+    assert replay.json()["id"] == first.json()["id"]
 
 
 async def test_overlapping_creations_cannot_exceed_the_plan_limit(org: Org) -> None:

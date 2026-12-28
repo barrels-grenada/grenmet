@@ -98,8 +98,8 @@ Check 390, 820, 1180 and 1280 px.
 - **Taxi line** (`journey.tsx`, `JourneyLine`; `.taxi-line` in `globals.css`): one
   very large word or time for each step. The words are in `src/lib/journeys.ts`.
 - **Flight band** (`flight-band.tsx`): asks for the airline while the site has no live
-  times. Movements from the API show under it. The sample board never shows on the
-  first page, because people would plan with it.
+  times. Movements from the API show under it. No example flights
+  anywhere, because people would plan with them.
 - **Facts** (`src/app/page.tsx`): parking, money, porters. `first-page-facts.test.ts`
   fails when the page they come from changes.
 - **Page opening** (`section-hero.tsx`): title on green over the yellow line, with the
@@ -108,7 +108,9 @@ Check 390, 820, 1180 and 1280 px.
   square. Not a card.
 - **Airport page** (`airport-page.tsx`): sign and photo, facts on yellow, text, links.
 - **Flight board** (`flight-board.tsx`): on asphalt, `.tabular` times, status in words,
-  the sample label always. States: empty, sample, research data with its own notice.
+  only with rows from the API, under the notice for research data. States: empty, rows.
+- **Airline links** (`airline-links.tsx`): the flights page when the API has no rows. The
+  status page of the airline when it has one, else its website.
 - **Menu** (`site-menu-sheet.tsx`): the whole site on one green sign.
 - **Footer** (`site-footer.tsx`): the terminal roof, then a person to call.
 - **Buttons**: green on white, yellow on a dark field, ink on yellow. Corners 8 px;
@@ -120,7 +122,7 @@ Check 390, 820, 1180 and 1280 px.
   [Authority's site](./gaa.md).
 - Use `gm-*` tokens or the GMS mark: a different organisation.
 - Add shadows, gradients as decoration, or boxes with a thin border around text.
-- Show sample flight data without its label, or a flight time that is not live as live.
+- Show example flights, or a flight time that is not live as live.
 - Show an airline's mark until the airline supplies its file.
 - Move anything by itself. Smooth scrolling stops with `prefers-reduced-motion`.
 

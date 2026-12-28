@@ -75,7 +75,7 @@ export function PhotoReel() {
             key={photo.href}
           >
             <NavLink
-              className="block size-full overflow-hidden rounded-[14px] focus-visible:-outline-offset-4"
+              className="block size-full overflow-hidden rounded-[14px] [--focus-offset:-4px]"
               href={photo.href}
             >
               <Image

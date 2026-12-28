@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 import { FlightBoard } from "@/components/flight-board";
-import { AIRLINES } from "@/lib/airlines";
+import { AIRLINES, flightStatusPage } from "@/lib/airlines";
 import { useFlightData } from "@/lib/use-flight-data";
 
 function openAirline(event: FormEvent<HTMLFormElement>) {
@@ -11,14 +11,13 @@ function openAirline(event: FormEvent<HTMLFormElement>) {
   const href = new FormData(event.currentTarget).get("airline");
   const airline = AIRLINES.find((candidate) => candidate.href === href);
   if (airline) {
-    window.location.assign(airline.href);
+    window.location.assign(flightStatusPage(airline));
   }
 }
 
 /**
  * "Is your flight on time?" The site has no live times, so it sends the reader
- * to their airline. The sample board never shows here: on the first page people
- * would take it for real flights. Movements from the API show under the question.
+ * to their airline. Movements from the API show under the question.
  */
 export function FlightBand() {
   const data = useFlightData();
@@ -33,8 +32,7 @@ export function FlightBand() {
             Is your flight on time?
           </h2>
           <p className="mt-1.5">
-            This website has no live flight times yet. Your airline has the
-            latest.
+            Live flight times are not shown here. Your airline has the latest.
           </p>
         </div>
         <div>
@@ -67,16 +65,15 @@ export function FlightBand() {
             All airlines that fly here
           </Link>
         </div>
-        {data.source === "sample" ? null : (
+        {data ? (
           <div className="min-w-0 md:col-span-2">
             <FlightBoard
               compact
               fetchedAt={data.fetchedAt}
               flights={data.flights}
-              source={data.source}
             />
           </div>
-        )}
+        ) : null}
       </div>
     </section>
   );

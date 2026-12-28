@@ -794,10 +794,10 @@ What changed from the container build, all accepted for Pages:
 
 - **Sign-in removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
   `MBIA_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
-- **Flight board is fetched in the browser.** `/` and `/flights` are prerendered with the
-  labelled sample board; `useFlightData` then fetches `GET /api/v1/flights/board` and swaps in
+- **Flight board is fetched in the browser.** `/` and `/flights` are prerendered
+  without flights; `useFlightData` then fetches `GET /api/v1/flights/board` and swaps in
   live rows when the API says they are available. Visitors with scripts off, or while the API
-  is down, see the labelled sample board (never presented as live).
+  is down, see links to the airlines.
 - **Contact form posts from the browser** to `POST /api/v1/contact/public/mbia/messages`
   (`src/lib/contact-api.ts`); Turnstile and the per-site rate limit are checked by the API,
   which now sees the visitor's own address. `/api/contact`, `TRUSTED_WEB_SECRET` and
@@ -1306,7 +1306,7 @@ Rollback uses the previous release's committed workflow and Compose definition:
 run it from the previous release's tag, with `image_tag=sha-<commit>` (the full commit
 of that tag).
 
-MBIA's flight board shows labelled sample rows until the API reports live ones
+MBIA links to the airlines until the API reports live flights
 (`apps/web/mbia/AGENTS.md`). The Hono API (`hapi`) was retired on
 2026-09-23 ([ADR-0015](adr/0015-retire-hono-python-backend.md)).
 

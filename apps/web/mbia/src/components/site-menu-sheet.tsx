@@ -13,7 +13,7 @@ import { MAIN_LINKS, NAV_GROUPS } from "@/lib/nav";
 /** The airport switchboard, the same number the footer shows. */
 const PHONE_TEL = "+14734444555";
 const PHONE_DISPLAY = "+1 473 444 4555";
-const FLIGHTS = { label: "Flight times", href: "/flights" };
+const FLIGHTS = { label: "Flight information", href: "/flights" };
 
 /**
  * The whole site on one green sign: what most people come for in large letters,

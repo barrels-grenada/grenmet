@@ -228,11 +228,17 @@ h3 {
   );
 }
 
-/* One visible focus ring for the whole site: ink on light, yellow on dark. */
-:focus-visible {
-  outline: 3px solid var(--gaa-ink);
-  outline-offset: 3px;
+/* One visible focus ring for the whole site: ink on light, yellow on dark. It stands
+   outside the layers, so it also beats the ring of the shared components. A part
+   changes its own ring with the two values, not with outline classes. */
+:root {
+  --focus-ring: var(--gaa-ink);
+  --focus-offset: 3px;
 }
-.on-dark :focus-visible {
-  outline-color: var(--gaa-yellow);
+.on-dark {
+  --focus-ring: var(--gaa-yellow);
+}
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }

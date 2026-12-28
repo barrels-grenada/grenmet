@@ -39,7 +39,7 @@ function Facts() {
   return (
     <section aria-label="Good to know" className="grid md:grid-cols-12">
       <Link
-        className="bg-gaa-parking flex items-center gap-5 px-5 py-9 text-white focus-visible:-outline-offset-8 focus-visible:outline-white md:col-span-7 md:min-h-80 md:gap-6 md:p-6 lg:min-h-100 lg:gap-11 lg:p-9"
+        className="bg-gaa-parking flex items-center gap-5 px-5 py-9 text-white [--focus-offset:-8px] [--focus-ring:white] md:col-span-7 md:min-h-80 md:gap-6 md:p-6 lg:min-h-100 lg:gap-11 lg:p-9"
         href="/travel/parking-at-mbia"
       >
         <span

@@ -5,7 +5,7 @@ Last verified against the code: 2026-12-27.
 Port **3005** (`docs/ports.md`), a static export on Cloudflare Pages (`docs/deployment.md`, "MBIA static export") at `mbia.barrels.gd` (staging `mbia.staging.barrels.gd`); health `/api/health` is a static file. Public website for the **Grenada Airports Authority** (GAA) —
 Maurice Bishop International Airport (GND) + Herbert A. Blaize Airport, Carriacou (CRU).
 Modern redesign of the old WordPress site; the scraped original lives in
-`.source/` (gitignored, reference only). MVP: static MDX + sample flight data,
+`.source/` (gitignored, reference only). MVP: static MDX,
 light mode, no DB. No sign-in, cookies, route handlers (except the prerendered `llms.txt`) or server actions (owner decision, 30 Nov 2026); `scripts/static-export.test.mjs` fails on any. Analytics: `PostHogProvider app="mbia"` runs only after the visitor's stored privacy choice (`/privacy`). Crawler files: `src/app/llms.txt`, `robots.ts`, `sitemap.ts`. `src/lib/zod-csp.ts` turns off Zod's eval probe so `/contact` needs no `unsafe-eval`.
 
 ## The airport on Carriacou
@@ -48,19 +48,15 @@ addresses: never remove a line. The file `public/images/lauriston.jpg` keeps its
 
 ## Flight data
 
-`src/lib/flights.ts` is the FIDS seam: `SAMPLE_FLIGHTS` is honest sample data
-(real carriers/routes for GND & CRU) clearly labelled in the UI. When a live
-feed exists, swap the source in this one file; `FlightBoard` and `/flights`
-consume it via `flightsFor()`.
+`src/lib/flights.ts` is the model for flight rows. The site has no example flights and
+must not get any (release rule, 28 Dec 2026): rows come only from the API.
 
 `src/lib/live-flights.ts` `loadFlightData(apiUrl)` calls FastAPI `GET /api/v1/flights/board`
 (OpenSky "recent movements", flag `FLIGHTS_OPENSKY_ENABLED`, off by default) from the
-browser, through `useFlightData` (`src/lib/use-flight-data.ts`) on `/` and `/flights`. On
-`/flights` the prerendered HTML carries the labelled sample board and live rows replace it
-once fetched; the first page never shows the sample (`flight-band.tsx`). It returns live rows only
-when the API says `available`; otherwise (flag off, API down) the labelled sample
-board. `FlightBoard` shows a banner per `source`: never remove the "sample" label
-for sample data. Live data is previous-day-or-earlier and TGPY only, so Carriacou
+browser, through `useFlightData` (`src/lib/use-flight-data.ts`) on `/` and `/flights`. It returns live
+rows only when the API says `available`, else `null` (flag off, API down, prerendered HTML):
+then `/flights` links to every airline (`airline-links.tsx`) and `/` asks for the airline
+(`flight-band.tsx`). Add an airline address only after opening it. Live data is previous-day-or-earlier and TGPY only, so Carriacou
 shows an empty state when live. Licence: OpenSky is research-only (see
 `docs/strategy/integration-opportunities.md`).
 
@@ -72,8 +68,8 @@ one family, Overpass, from `layout.tsx`. Light only.
 - First page: road sign and taxi line (`journey.tsx`, words in `src/lib/journeys.ts`),
   flight band, facts, photo row, Carriacou. Its facts repeat content pages:
   `src/lib/first-page-facts.test.ts` fails when they drift.
-- `/#departures` and `/#arrivals` choose the journey. Link to them with `NavLink`
-  (a plain link): the router of Next.js does not send `hashchange`.
+- `/#departures` and `/#arrivals` choose the journey. Link to them, and
+  to `/`, with `NavLink`: with a plain link the Back button from a later page fails.
 - Design for phone, upright tablet and desktop: check 390, 820, 1180 and 1280 px.
 - Use `@barrelsgd/ui` primitives per-file (`@barrelsgd/ui/components/ui/<name>`),
   `cn` from `@barrelsgd/ui/lib/utils`. Button uses `asChild` for links.

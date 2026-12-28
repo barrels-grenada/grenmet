@@ -1,6 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { JourneyLine, JourneySign } from "@/components/journey";
+import { NavLink } from "@/components/nav-link";
 import { JOURNEYS } from "@/lib/journeys";
 
 function goTo(hash: string) {
@@ -62,5 +64,40 @@ describe("the journey on the first page", () => {
     const { container } = render(<JourneyLine />);
     expect(container.querySelector("#departures")).not.toBeNull();
     expect(container.querySelector("#arrivals")).not.toBeNull();
+  });
+
+  it("moves with an entry that the router knows, so Back works later", async () => {
+    const pushState = vi.spyOn(window.history, "pushState");
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(
+      <>
+        <JourneySign />
+        <JourneyLine />
+      </>
+    );
+    await userEvent.click(screen.getByRole("link", { name: "Arrivals" }));
+    expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "/#arrivals");
+    expect(scroll).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("heading", { name: JOURNEYS.arrivals.title })
+    ).toBeInTheDocument();
+    pushState.mockRestore();
+  });
+
+  it("goes back to departures with a link to the first page", async () => {
+    window.scrollTo = vi.fn();
+    render(
+      <>
+        <NavLink href="/">Home</NavLink>
+        <JourneySign />
+      </>
+    );
+    goTo("#arrivals");
+    await userEvent.click(screen.getByRole("link", { name: "Home" }));
+    expect(screen.getByRole("link", { name: "Departures" })).toHaveAttribute(
+      "aria-current",
+      "true"
+    );
   });
 });

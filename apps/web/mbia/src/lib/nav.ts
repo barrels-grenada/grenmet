@@ -2,7 +2,7 @@
  * Information architecture for the GAA site.
  *
  * Content sections map 1:1 to `content/<section>/` MDX folders; nav groups
- * are the header dropdowns. Task-based grouping (what a passenger is trying
+ * are the subjects in the menu. Task-based grouping (what a passenger is trying
  * to do), not the org chart.
  */
 
@@ -171,6 +171,7 @@ export const MAIN_LINKS: NavLink[] = [
 ];
 
 export const FOOTER_LINKS: NavLink[] = [
+  { label: "Flight information", href: "/flights" },
   { label: "Lost something?", href: "/travel/lost-and-found" },
   { label: "Baggage rules", href: "/travel/baggage-policies" },
   { label: "Visas", href: "/travel/visa-immigration-guidelines" },

@@ -8,14 +8,8 @@ import type { Journey } from "@/lib/journeys";
 import { JOURNEYS, journeyFromHash } from "@/lib/journeys";
 
 function watchHash(onChange: () => void) {
-  // A link of the router changes the address without a hashchange event.
-  const history = "navigation" in window ? window.navigation : undefined;
   window.addEventListener("hashchange", onChange);
-  history?.addEventListener("currententrychange", onChange);
-  return () => {
-    window.removeEventListener("hashchange", onChange);
-    history?.removeEventListener("currententrychange", onChange);
-  };
+  return () => window.removeEventListener("hashchange", onChange);
 }
 
 /** The address says which journey is chosen, so a link and the Back button work. */
@@ -43,13 +37,15 @@ export function JourneySign() {
       {SIGNS.map(({ journey, Icon }) => {
         const current = chosen === journey;
         return (
-          <a
+          <NavLink
             aria-current={current ? "true" : undefined}
             className={cn(
-              "focus-visible:outline-gaa-yellow grid min-h-28 items-center gap-x-4 gap-y-2.5 border-white p-3.5 text-[clamp(1.1875rem,5.6vw,1.625rem)] font-extrabold tracking-[-0.02em] first:border-r-[3px] focus-visible:-outline-offset-8 lg:grid-cols-[auto_1fr] lg:px-4.5",
-              current ? "text-gaa-green bg-white" : "hover:bg-white/15"
+              "grid min-h-28 items-center gap-x-4 gap-y-2.5 border-white p-3.5 text-[clamp(1.1875rem,5.6vw,1.625rem)] font-extrabold tracking-[-0.02em] [--focus-offset:-8px] first:border-r-[3px] lg:grid-cols-[auto_1fr] lg:px-4.5",
+              current
+                ? "text-gaa-green bg-white [--focus-ring:var(--gaa-ink)]"
+                : "[--focus-ring:var(--gaa-yellow)] hover:bg-white/15"
             )}
-            href={`#${journey}`}
+            href={`/#${journey}`}
             key={journey}
           >
             <Icon
@@ -60,7 +56,7 @@ export function JourneySign() {
               )}
             />
             {JOURNEYS[journey].label}
-          </a>
+          </NavLink>
         );
       })}
     </nav>
@@ -93,8 +89,16 @@ export function JourneyLine() {
       className="on-dark bg-gaa-tar relative text-white"
     >
       {/* Both places exist at all times, so either link lands here. */}
-      <span className="absolute top-0" id="departures" />
-      <span className="absolute top-0" id="arrivals" />
+      <span
+        className="absolute top-0 [--focus-ring:transparent]"
+        id="departures"
+        tabIndex={-1}
+      />
+      <span
+        className="absolute top-0 [--focus-ring:transparent]"
+        id="arrivals"
+        tabIndex={-1}
+      />
       <div className="mx-auto max-w-[80rem] px-5 py-16 md:py-24">
         <h2
           aria-live="polite"

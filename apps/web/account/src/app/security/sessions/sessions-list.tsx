@@ -42,6 +42,11 @@ async function endSessions(ids: readonly string[], account: string) {
   return { refusal: null, revoked };
 }
 
+const NOT_CHECKED =
+  "Nothing was signed out, because we couldn't check your devices. Load this page again, then try again.";
+const ON_THIS_DEVICE =
+  "Nothing was signed out: that app belongs to this device's own sign-in.";
+
 export function SessionsList({
   account,
   currentSessionId,
@@ -71,7 +76,40 @@ export function SessionsList({
   );
   const others = sessions.filter((session) => !isThisDevice(session));
 
-  async function revoke(ids: readonly string[]) {
+  /** The list with the marks of this browser's sign-in: read again when it has none. */
+  async function marked() {
+    if (sessions.every((item) => item.current_sign_in !== undefined)) {
+      return sessions;
+    }
+    const read = await loadSecurity(account).catch(() => null);
+    if (read) setSessions(read.sessions);
+    return read?.sessions ?? null;
+  }
+
+  /** Signs out one device, or without an id all the others. */
+  async function signOut(id?: string) {
+    const known = await marked();
+    if (!known) {
+      setNotice(NOT_CHECKED);
+      return;
+    }
+    const here = known.filter(isThisDevice).map((item) => item.id);
+    if (id !== undefined) {
+      if (here.includes(id)) setNotice(ON_THIS_DEVICE);
+      else await revoke([id], known);
+      return;
+    }
+    const ids = known
+      .map((item) => item.id)
+      .filter((item) => !here.includes(item));
+    if (ids.length > 0) await revoke(ids, known);
+    else setNotice("No other device is signed in.");
+  }
+
+  async function revoke(
+    ids: readonly string[],
+    known: readonly SecuritySessionPublic[]
+  ) {
     const { refusal, revoked } = await endSessions(ids, account);
     if (refusal) {
       setSessions((items) => items.filter((item) => !revoked.has(item.id)));
@@ -86,7 +124,7 @@ export function SessionsList({
       // before: an app that renews its sign-in gets a new one, and is still signed in.
       const renewed = left.sessions.some(
         (item) =>
-          !(isThisDevice(item) || sessions.some(({ id }) => id === item.id))
+          !(isThisDevice(item) || known.some(({ id }) => id === item.id))
       );
       for (const id of renewed ? [] : ids) {
         if (!left.sessions.some((item) => item.id === id)) revoked.add(id);
@@ -115,7 +153,7 @@ export function SessionsList({
             disabled={busy !== null}
             onClick={async () => {
               setBusy("others");
-              await revoke(others.map((session) => session.id));
+              await signOut();
               setBusy(null);
             }}
             type="button"
@@ -169,7 +207,7 @@ export function SessionsList({
                   disabled={busy !== null}
                   onClick={async () => {
                     setBusy(session.id);
-                    await revoke([session.id]);
+                    await signOut(session.id);
                     setBusy(null);
                   }}
                   type="button"

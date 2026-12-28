@@ -14,6 +14,7 @@ vi.mock("../actions", () => ({
 const SIGN_OUT_CHROME = /^Sign out Chrome on Windows/u;
 const SIGN_OUT_SAFARI = /^Sign out Safari on iOS/u;
 const ANOTHER_ACCOUNT = /another account is signed in now/u;
+const NOTHING_ENDED = /^Nothing was signed out/u;
 const NOT_SIGNED_OUT = /couldn't be signed out/u;
 const STAFF_APPS_TOO = /its other staff apps are signed out too/u;
 const LAST_ACTIVE_TWO = /Last active 2 minutes ago/u;
@@ -33,6 +34,7 @@ function session(
     id,
     app_name: "auth",
     client_type: "web",
+    current_sign_in: false,
     user_agent: userAgent,
     ip_address: ip,
     last_used_at: lastUsed,
@@ -153,6 +155,66 @@ describe("SessionsList", () => {
     expect(vi.mocked(revokeSecuritySession).mock.calls).toEqual([
       ["other", "ann"],
     ]);
+  });
+
+  describe("a page that was loaded before the API marked this browser's sign-in", () => {
+    const hr = session("hr", CHROME_WINDOWS, "2026-09-23T11:00:00Z");
+    const unmarked = [hr, ...sessions].map(
+      ({ current_sign_in: _mark, ...item }) => item
+    );
+    const press = (name: string | RegExp) => {
+      render(
+        <SessionsList
+          account="ann"
+          currentSessionId="current"
+          sessions={unmarked}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name }));
+    };
+    beforeEach(() => {
+      vi.mocked(revokeSecuritySession).mockResolvedValue({ status: "ok" });
+      vi.mocked(loadSecurity).mockResolvedValue({
+        sessions: [{ ...hr, current_sign_in: true }, ...sessions],
+      } as never);
+    });
+
+    it("reads the list again and ends only the other devices", async () => {
+      press("Sign out the other 2 devices");
+      await waitFor(() =>
+        expect(vi.mocked(revokeSecuritySession).mock.calls).toEqual([
+          ["other", "ann"],
+        ])
+      );
+      expect(await screen.findByText("Device signed out.")).toBeVisible();
+      expect(screen.getAllByText("This device")).toHaveLength(2);
+    });
+
+    it("does not end an app of this browser that it offered before", async () => {
+      press(SIGN_OUT_CHROME);
+      expect(await screen.findByText(NOTHING_ENDED)).toBeVisible();
+      expect(revokeSecuritySession).not.toHaveBeenCalled();
+    });
+
+    it("ends nothing when the list cannot be read", async () => {
+      vi.mocked(loadSecurity).mockRejectedValue(new Error("no connection"));
+      press("Sign out the other 2 devices");
+      expect(await screen.findByText(NOTHING_ENDED)).toBeVisible();
+      expect(revokeSecuritySession).not.toHaveBeenCalled();
+    });
+
+    it("goes by the page's own session while the API has no marks", async () => {
+      vi.mocked(loadSecurity).mockResolvedValue({
+        sessions: unmarked,
+      } as never);
+      press("Sign out the other 2 devices");
+      await waitFor(() =>
+        expect(vi.mocked(revokeSecuritySession).mock.calls).toEqual([
+          ["hr", "ann"],
+          ["other", "ann"],
+        ])
+      );
+    });
   });
 
   it("stops, and reads nothing, when somebody else is signed in by now", async () => {

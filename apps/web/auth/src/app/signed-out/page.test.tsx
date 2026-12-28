@@ -78,6 +78,8 @@ const NOT_ENDED = /ended your Barrels sessions/u;
 const MAY_STILL_BE_SIGNED_IN = /may still be signed in/u;
 const CHOOSE_SIGN_OUT_ALL = /choose Sign out of all apps/u;
 const MAY_STILL_SHOW = /may still show your name/u;
+const CHECK_STAFF_APPS = /check that they ask you to sign in/u;
+const STAFF_APPS_ENDED = /ended[^.]*staff apps/u;
 const NOT_CONFIRMED = /could not confirm that the staff apps/u;
 const STAYS_SIGNED_IN = /stay signed in until you sign out of them/u;
 const OTHER_DEVICES = /your other devices are still signed in/u;
@@ -283,6 +285,9 @@ describe("the this-phone landing (done=phone)", () => {
     ).toBeTruthy();
     expect(screen.getByText(STAYS_SIGNED_IN)).toBeTruthy();
     expect(screen.getByText(OTHER_DEVICES)).toBeTruthy();
+    // The API may not have ended the staff apps with it: the person checks.
+    expect(screen.getByText(CHECK_STAFF_APPS)).toBeTruthy();
+    expect(screen.queryByText(STAFF_APPS_ENDED)).toBeNull();
     expect(screen.queryByText(EVERYWHERE)).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
   });

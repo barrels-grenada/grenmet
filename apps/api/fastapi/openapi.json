@@ -94583,7 +94583,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/StaffSetup"
+                    "$ref": "#/components/schemas/OrganisationStaffRow"
                   },
                   "title": "Response Hrlistorgstaff"
                 }
@@ -197419,6 +197419,206 @@
         ],
         "title": "OrganisationPublic"
       },
+      "OrganisationStaffRow": {
+        "properties": {
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "account_active": {
+            "type": "boolean",
+            "title": "Account Active",
+            "default": false
+          },
+          "staff_approval_ready": {
+            "type": "boolean",
+            "title": "Staff Approval Ready",
+            "default": false
+          },
+          "registration_pending": {
+            "type": "boolean",
+            "title": "Registration Pending",
+            "default": false
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "department_id": {
+            "type": "string",
+            "title": "Department Id"
+          },
+          "grade_id": {
+            "type": "string",
+            "title": "Grade Id"
+          },
+          "mailbox_ready": {
+            "type": "boolean",
+            "title": "Mailbox Ready"
+          },
+          "email_verified": {
+            "type": "boolean",
+            "title": "Email Verified"
+          },
+          "employment_ready": {
+            "type": "boolean",
+            "title": "Employment Ready"
+          },
+          "employee_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Number"
+          },
+          "employment_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmploymentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "continuous_service_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuous Service Date"
+          },
+          "probation_end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation End Date"
+          },
+          "probation_completed_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation Completed Date"
+          },
+          "service_details_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Details Source"
+          },
+          "supervisor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supervisor Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
+          },
+          "employment_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmploymentStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "name",
+          "number",
+          "department_id",
+          "grade_id",
+          "mailbox_ready",
+          "email_verified",
+          "employment_ready",
+          "status"
+        ],
+        "title": "OrganisationStaffRow"
+      },
       "OrganisationStatus": {
         "type": "string",
         "enum": [
@@ -223514,6 +223714,16 @@
             "title": "Version",
             "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
           },
+          "employment_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmploymentStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "department_name": {
             "anyOf": [
               {
@@ -223558,16 +223768,6 @@
               }
             ],
             "title": "End Date"
-          },
-          "employment_status": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EmploymentStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",

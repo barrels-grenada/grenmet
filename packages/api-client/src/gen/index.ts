@@ -10422,6 +10422,7 @@ export { organisationKind } from "./models/OrganisationKind.js";
 export type { OrganisationPeoplePublic } from "./models/OrganisationPeoplePublic.js";
 export type { OrganisationPreview } from "./models/OrganisationPreview.js";
 export type { OrganisationPublic } from "./models/OrganisationPublic.js";
+export type { OrganisationStaffRow } from "./models/OrganisationStaffRow.js";
 export type { OrganisationStatus } from "./models/OrganisationStatus.js";
 export { organisationStatus } from "./models/OrganisationStatus.js";
 export type { OrganisationSummary } from "./models/OrganisationSummary.js";
@@ -25707,6 +25708,7 @@ export { organisationKindSchema } from "./zod/organisationKindSchema.js";
 export { organisationPeoplePublicSchema } from "./zod/organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./zod/organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./zod/organisationPublicSchema.js";
+export { organisationStaffRowSchema } from "./zod/organisationStaffRowSchema.js";
 export { organisationStatusSchema } from "./zod/organisationStatusSchema.js";
 export { organisationSummarySchema } from "./zod/organisationSummarySchema.js";
 export {

@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, date, datetime
 from email.utils import format_datetime
 from functools import partial
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any
 from xml.etree import ElementTree as ET
 
 from fastapi import APIRouter, Query, Request, Response, status
@@ -16,7 +16,6 @@ from src.cap import (
     channel_status,
     delivery,
     dissemination,
-    edge_cache,
     escalation,
     event_icons,
     mapping,
@@ -95,6 +94,12 @@ router.include_router(profile_draft_router)
 router.include_router(gmspro_router)
 router.include_router(ibf_router)
 public_router = APIRouter(prefix="/api/cap", tags=["cap-public"])
+# Public, same-for-everyone CAP feeds: Cloudflare may keep a good answer for a
+# minute and serve the last good copy while the origin fails (owner decision
+# 2026-11-15, docs/operations/cloudflare-storm-cache.md). Browsers revalidate
+# every time. Errors raise before this header is sent, so they are never stored.
+PUBLIC_FEED_CACHE = "public, max-age=0, s-maxage=60, stale-if-error=86400"
+
 NOT_AS_READ: dict[int | str, dict[str, Any]] = {
     409: {
         "model": ApiError,
@@ -1163,7 +1168,7 @@ async def read_public_warnings(*, session: SessionDep, response: Response) -> An
         # Server-side only (the browser is told no-store). Publish and withdraw
         # invalidate the key; the TTL covers alerts that end by time alone.
         return await cache.cached_json(
-            cache.PUBLIC_WARNINGS, cache.PUBLIC_FEED_TTL_SECONDS, _produce
+            cache.PUBLIC_WARNINGS, cache.PUBLIC_WARNINGS_TTL_SECONDS, _produce
         )
     except SQLAlchemyError, OSError, TimeoutError, ValidationError:
         raise AppException("Warning information is unavailable", 503)
@@ -1179,7 +1184,7 @@ async def read_event_icons(
     *, session: SessionDep, response: Response
 ) -> CapEventIconsPublic:
     result = await event_icons.event_icon_catalogue(session)
-    response.headers["Cache-Control"] = edge_cache.ICONS
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
     return result
 
 
@@ -1194,13 +1199,8 @@ async def read_public_latest_active(*, session: SessionDep, response: Response) 
         result = await service.public_latest_active(session=session)
         return _public_list_view(result).model_dump(mode="json")
 
-    started = utc_now()
-    result = await cache.cached_json(
-        cache.PUBLIC_LATEST_ACTIVE, cache.PUBLIC_FEED_TTL_SECONDS, _produce
-    )
-    response.headers["Cache-Control"] = edge_cache.undated(
-        started=started, now=utc_now()
-    )
+    result = await cache.cached_json(cache.PUBLIC_LATEST_ACTIVE, 30, _produce)
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
     return result
 
 
@@ -1213,11 +1213,8 @@ async def read_public_latest_active(*, session: SessionDep, response: Response) 
 async def read_public_alerts(
     *, session: SessionDep, response: Response
 ) -> CapAlertListPublicView:
-    started = utc_now()
     result = _public_list_view(await service.public_all_alerts(session=session))
-    response.headers["Cache-Control"] = edge_cache.undated(
-        started=started, now=utc_now()
-    )
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
     return result
 
 
@@ -1230,11 +1227,8 @@ async def read_public_alerts(
 async def read_public_past_alerts(
     *, session: SessionDep, response: Response
 ) -> CapAlertListPublicView:
-    started = utc_now()
     result = _public_list_view(await service.public_past_alerts(session=session))
-    response.headers["Cache-Control"] = edge_cache.undated(
-        started=started, now=utc_now()
-    )
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
     return result
 
 
@@ -1248,13 +1242,10 @@ async def read_public_past_alerts(
 async def read_public_alert(
     *, session: SessionDep, response: Response, identifier: str
 ) -> CapAlertPublicView:
-    started = utc_now()
     alert = await service.public_alert_by_identifier(
         session=session, identifier=identifier
     )
-    response.headers["Cache-Control"] = edge_cache.undated(
-        started=started, now=utc_now()
-    )
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
     return CapAlertPublicView.model_validate(alert.model_dump())
 
 
@@ -1276,61 +1267,12 @@ async def download_public_attachment(
     return RedirectResponse(url, headers={"Cache-Control": "no-store"})
 
 
-class _KeptFeed(TypedDict):
-    """A feed as Redis holds it, with what its cache header needs."""
-
-    body: Any
-    warns: bool
-    ends: str | None
-
-
-def _kept_feed(
-    body: Any, alerts: list[CapAlertPublic], now: datetime, *, starts: bool
-) -> _KeptFeed:
-    ends = edge_cache.first_change(alerts, now, starts=starts)
-    return _KeptFeed(
-        body=body,
-        warns=edge_cache.has_warning(alerts, now),
-        ends=ends.isoformat() if ends else None,
-    )
-
-
-def _dated_feed_header(feed: _KeptFeed, started: datetime) -> str:
-    return edge_cache.dated_feed(
-        warns=feed["warns"],
-        ends=datetime.fromisoformat(feed["ends"]) if feed["ends"] else None,
-        started=started,
+async def _active_areas(session: AsyncSession) -> dict[str, Any]:
+    alerts = await service.public_latest_active(session=session)
+    return alerts_to_feature_collection(
+        [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL],
         now=utc_now(),
     )
-
-
-async def _active_areas(session: AsyncSession) -> _KeptFeed:
-    now = utc_now()
-    alerts = await service.public_latest_active(session=session)
-    actual = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
-    areas = alerts_to_feature_collection(actual, now=now)
-    feed = _kept_feed(
-        # A kept copy must tell its age; GeoJSON allows members of our own.
-        {**areas, "generated_at": f"{now.isoformat(timespec='seconds')}Z"},
-        actual,
-        now,
-        starts=True,
-    )
-    # A warning that starts later colours nothing yet, so the map would look clear.
-    feed["warns"] = feed["warns"] and bool(areas["features"])
-    return feed
-
-
-async def _areas_feed(session: AsyncSession, response: Response) -> dict[str, Any]:
-    started = utc_now()
-    feed: _KeptFeed = await cache.cached_json(
-        cache.PUBLIC_GEOJSON,
-        cache.PUBLIC_FEED_TTL_SECONDS,
-        partial(_active_areas, session),
-    )
-    response.headers["Cache-Control"] = _dated_feed_header(feed, started)
-    body: dict[str, Any] = feed["body"]
-    return body
 
 
 @public_router.get(
@@ -1339,7 +1281,11 @@ async def _areas_feed(session: AsyncSession, response: Response) -> dict[str, An
     description="Returns active Actual public CAP alerts as a GeoJSON feature collection for map clients.",
 )
 async def read_alerts_geojson(*, session: SessionDep, response: Response) -> Any:
-    return await _areas_feed(session, response)
+    result = await cache.cached_json(
+        cache.PUBLIC_GEOJSON, 30, partial(_active_areas, session)
+    )
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
+    return result
 
 
 @public_router.get(
@@ -1348,8 +1294,13 @@ async def read_alerts_geojson(*, session: SessionDep, response: Response) -> Any
     description="Returns the cached GeoJSON feature collection of active Actual public CAP alerts.",
 )
 async def read_active_map(*, session: SessionDep, response: Response) -> dict[str, Any]:
-    # Same payload as /alerts.geojson, from the same kept copy.
-    return await _areas_feed(session, response)
+    # Same payload as /alerts.geojson — share its 30s cache instead of
+    # recomputing the FeatureCollection on every hit.
+    result: dict[str, Any] = await cache.cached_json(
+        cache.PUBLIC_GEOJSON, 30, partial(_active_areas, session)
+    )
+    response.headers["Cache-Control"] = PUBLIC_FEED_CACHE
+    return result
 
 
 @public_router.get(
@@ -1362,26 +1313,19 @@ async def read_active_map(*, session: SessionDep, response: Response) -> dict[st
     description="Returns active Actual public CAP alerts and Actual Cancel messages published in the last 24 hours as RSS 2.0.",
 )
 async def read_rss(*, session: SessionDep) -> Response:
-    async def _produce() -> _KeptFeed:
-        now = utc_now()
+    async def _produce() -> str:
         alerts = await service.public_latest_active(session=session)
         cancels = await service.public_recent_cancels(session=session)
-        active = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
-        entries = [*active, *cancels]
+        entries = [alert for alert in alerts.data if alert.status == CapStatus.ACTUAL]
+        entries.extend(cancels)
         entries.sort(key=lambda alert: alert.sent, reverse=True)
-        # Lists warnings that start later too, so a start changes nothing.
-        return _kept_feed(
-            _rss_xml(entries[:100], written=now), active, now, starts=False
-        )
+        return _rss_xml(entries[:100])
 
-    started = utc_now()
-    feed: _KeptFeed = await cache.cached_json(
-        cache.PUBLIC_RSS, cache.PUBLIC_FEED_TTL_SECONDS, _produce
-    )
+    body = await cache.cached_text(cache.PUBLIC_RSS, 30, _produce)
     return Response(
-        content=feed["body"],
+        content=body,
         media_type="application/rss+xml; charset=utf-8",
-        headers={"Cache-Control": _dated_feed_header(feed, started)},
+        headers={"Cache-Control": PUBLIC_FEED_CACHE},
     )
 
 
@@ -1402,14 +1346,11 @@ async def read_cap_xml(*, session: SessionDep, identifier: str) -> Response:
         )
         return snapshot.xml
 
-    started = utc_now()
-    body = await cache.cached_text(
-        cache.public_xml_key(identifier), cache.PUBLIC_FEED_TTL_SECONDS, _produce
-    )
+    body = await cache.cached_text(cache.public_xml_key(identifier), 300, _produce)
     return Response(
         content=body,
         media_type="application/xml; charset=utf-8",
-        headers={"Cache-Control": edge_cache.undated(started=started, now=utc_now())},
+        headers={"Cache-Control": PUBLIC_FEED_CACHE},
     )
 
 
@@ -1427,16 +1368,14 @@ def _rss_date(moment: datetime) -> str:
     return format_datetime(in_utc, usegmt=True)
 
 
-def _rss_xml(alerts: list[CapAlertPublic], *, written: datetime) -> str:
+def _rss_xml(alerts: list[CapAlertPublic]) -> str:
     rss = ET.Element("rss", version="2.0")
     channel = ET.SubElement(rss, "channel")
     ET.SubElement(channel, "title").text = "Grenada CAP Alerts"
     ET.SubElement(channel, "link").text = _absolute_link("/api/cap/latest-active")
-    ET.SubElement(channel, "description").text = (
-        "Active CAP alerts and recent cancellation messages. "
-        f"Written {format_time(written)}."
-    )
-    ET.SubElement(channel, "lastBuildDate").text = _rss_date(written)
+    ET.SubElement(
+        channel, "description"
+    ).text = "Active CAP alerts and recent cancellation messages"
 
     for alert in alerts:
         now = utc_now()

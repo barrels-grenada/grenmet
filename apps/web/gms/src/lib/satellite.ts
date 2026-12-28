@@ -3,7 +3,6 @@ import type { PublicSatelliteImage } from "@barrelsgd/api-client";
 import { publicSatelliteLatestSchema } from "@barrelsgd/api-client";
 import { endpoint } from "@/lib/products";
 import { reportError } from "@/lib/report-error";
-import { sharedRead } from "@/lib/shared-read";
 
 export type SatelliteResult =
   | { status: "ok"; images: PublicSatelliteImage[] }
@@ -12,13 +11,7 @@ export type SatelliteResult =
 const MODEL_SOURCE = "ECMWF";
 
 /** Latest GOES images and ECMWF maps from FastAPI. "unavailable" is never presented as "none". */
-export function fetchSatelliteLatest(): Promise<SatelliteResult> {
-  return sharedRead("satellite", readSatelliteLatest, {
-    isGood: ({ status }) => status === "ok",
-  });
-}
-
-async function readSatelliteLatest(): Promise<SatelliteResult> {
+export async function fetchSatelliteLatest(): Promise<SatelliteResult> {
   try {
     const response = await fetch(endpoint("latest", "wxwatch"), {
       cache: "no-store",

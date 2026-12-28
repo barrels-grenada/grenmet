@@ -32,7 +32,6 @@ from src.cap.schemas import (
     CapEmergencyPublish,
     CapPublishAction,
 )
-from src.utils.datetime import utc_now
 from tests.factories import make_user
 
 from .test_cap_lineage import (
@@ -288,7 +287,7 @@ async def test_public_list_rss_and_desk_follow_each_message_of_the_chain(
     shown = {item.identifier: item for item in past.data}
     assert shown[alert.identifier].replaced_by_identifier == first.identifier
     cancels = await public_queries.public_recent_cancels(session=db_async)
-    rss = etree.fromstring(_rss_xml(cancels, written=utc_now()).encode())
+    rss = etree.fromstring(_rss_xml(cancels).encode())
     assert [t.text for t in rss.iter("title")][1:] == [
         f"Cancelled: {second.identifier}"
     ]

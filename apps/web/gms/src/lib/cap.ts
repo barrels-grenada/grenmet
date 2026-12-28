@@ -8,9 +8,7 @@ import {
 import { captureException } from "@sentry/nextjs";
 import { cache } from "react";
 import type { AlertsResult } from "@/lib/cap-alerts";
-import { nextWarningChange } from "@/lib/cap-alerts";
 import { env } from "@/lib/env";
-import { ONE_WARNING, sharedRead } from "@/lib/shared-read";
 
 // The pure helpers moved to cap-alerts.ts so Client Components can use them
 // without bundling this server-only fetching module.
@@ -30,8 +28,6 @@ export {
 
 const WARNING_FETCH_TIMEOUT_MS = 5000;
 
-const isRead = ({ status }: { status: string }) => status === "ok";
-
 /**
  * The public message is deliberately unchanged, but the failure is reported:
  * a warning feed that goes down must raise an alert, not merely inform whoever
@@ -49,22 +45,16 @@ function reportUnavailable(error: unknown): AlertsResult {
  * reached: on a public warning site an outage must not be presented as an
  * all-clear.
  *
- * Visitors of the same few seconds share one answer (`sharedRead`): a good one only,
- * and no longer than until the next warning starts or ends. React `cache` gives one
- * render the same answer everywhere.
+ * Wrapped in React `cache` so the root layout (masthead) and the weather
+ * layout (alerts panel) share one request per render instead of two.
  */
-export const fetchActiveAlerts = cache(
-  (): Promise<AlertsResult> =>
-    sharedRead("cap:warnings", readActiveAlerts, {
-      changesAt: nextWarningChange,
-      isGood: isRead,
-    })
-);
-
-async function readActiveAlerts(): Promise<AlertsResult> {
+export const fetchActiveAlerts = cache(async (): Promise<AlertsResult> => {
   try {
-    // Never in Next's own cache: it would keep an answer longer than `sharedRead`, and
-    // the page could be stored at build time. The API judges validity by its clock.
+    // Deliberately uncached. The panel must reflect the service's real state on
+    // every request: a cached success would keep rendering while the service is
+    // down, which is the one failure this panel exists to avoid. The upstream
+    // selection endpoint evaluates validity using the server clock. This opts the route out of
+    // static prerendering, which would otherwise bake the panel at build time.
     const response = await fetch(`${env.CAP_API_URL}/api/cap/warnings`, {
       cache: "no-store",
       // A hung service is worse than a refused connection: without a deadline
@@ -86,7 +76,7 @@ async function readActiveAlerts(): Promise<AlertsResult> {
   } catch (error) {
     return reportUnavailable(error);
   }
-}
+});
 
 export type PublicAlertResult =
   | { status: "ok"; alert: CapAlertPublicView }
@@ -96,45 +86,36 @@ export type PublicAlertResult =
 /**
  * One published public warning by CAP identifier, including what to expect,
  * what to do, onset and certainty — the fields the `/warnings` summary omits.
- * Shared for the same seconds as `fetchActiveAlerts`; "not found" for two, so a
- * new warning opens almost at once. A 404 is "not found", not an outage.
+ * Uncached for the same reason as `fetchActiveAlerts`: a warning page must
+ * never show a stale state. A 404 is "not found", not an outage.
  */
 export const fetchPublicAlert = cache(
-  (identifier: string): Promise<PublicAlertResult> =>
-    sharedRead(
-      `${ONE_WARNING}${identifier}`,
-      () => readPublicAlert(identifier),
-      {
-        isGood: isRead,
+  async (identifier: string): Promise<PublicAlertResult> => {
+    try {
+      const response = await fetch(
+        `${env.CAP_API_URL}/api/cap/alerts/${encodeURIComponent(identifier)}`,
+        {
+          cache: "no-store",
+          signal: AbortSignal.timeout(WARNING_FETCH_TIMEOUT_MS),
+        }
+      );
+      if (response.status === 404) {
+        return { status: "not-found" };
       }
-    )
-);
-
-async function readPublicAlert(identifier: string): Promise<PublicAlertResult> {
-  try {
-    const response = await fetch(
-      `${env.CAP_API_URL}/api/cap/alerts/${encodeURIComponent(identifier)}`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(WARNING_FETCH_TIMEOUT_MS),
+      if (!response.ok) {
+        reportUnavailable(new Error(`CAP alert responded ${response.status}`));
+        return { status: "unavailable" };
       }
-    );
-    if (response.status === 404) {
-      return { status: "not-found" };
-    }
-    if (!response.ok) {
-      reportUnavailable(new Error(`CAP alert responded ${response.status}`));
+      return {
+        alert: capAlertPublicViewSchema.parse(await response.json()),
+        status: "ok",
+      };
+    } catch (error) {
+      reportUnavailable(error);
       return { status: "unavailable" };
     }
-    return {
-      alert: capAlertPublicViewSchema.parse(await response.json()),
-      status: "ok",
-    };
-  } catch (error) {
-    reportUnavailable(error);
-    return { status: "unavailable" };
   }
-}
+);
 
 export type PastAlertsResult =
   | { alerts: CapAlertPublicView[]; status: "ok" }
@@ -145,31 +126,28 @@ export type PastAlertsResult =
  * The Past alerts page uses this so an unread feed is never shown as "none".
  */
 export const fetchPastAlertsResult = cache(
-  (): Promise<PastAlertsResult> =>
-    sharedRead("cap:past", readPastAlerts, { isGood: isRead })
-);
-
-async function readPastAlerts(): Promise<PastAlertsResult> {
-  try {
-    const response = await fetch(`${env.CAP_API_URL}/api/cap/past`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(WARNING_FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      reportUnavailable(
-        new Error(`CAP past alerts responded ${response.status}`)
-      );
+  async (): Promise<PastAlertsResult> => {
+    try {
+      const response = await fetch(`${env.CAP_API_URL}/api/cap/past`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(WARNING_FETCH_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        reportUnavailable(
+          new Error(`CAP past alerts responded ${response.status}`)
+        );
+        return { status: "unavailable" };
+      }
+      return {
+        alerts: capAlertListPublicViewSchema.parse(await response.json()).data,
+        status: "ok",
+      };
+    } catch (error) {
+      reportUnavailable(error);
       return { status: "unavailable" };
     }
-    return {
-      alerts: capAlertListPublicViewSchema.parse(await response.json()).data,
-      status: "ok",
-    };
-  } catch (error) {
-    reportUnavailable(error);
-    return { status: "unavailable" };
   }
-}
+);
 
 /**
  * The same list for the "recently ended" all-clear on the alerts page. Failure

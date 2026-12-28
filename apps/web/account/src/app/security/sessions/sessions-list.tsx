@@ -82,7 +82,13 @@ export function SessionsList({
     const left = await loadSecurity(account).catch(() => null);
     if (left) {
       setSessions(left.sessions);
-      for (const id of ids) {
+      // One that is gone went with its sign-in, unless a session is there that was not
+      // before: an app that renews its sign-in gets a new one, and is still signed in.
+      const renewed = left.sessions.some(
+        (item) =>
+          !(isThisDevice(item) || sessions.some(({ id }) => id === item.id))
+      );
+      for (const id of renewed ? [] : ids) {
         if (!left.sessions.some((item) => item.id === id)) revoked.add(id);
       }
     } else {

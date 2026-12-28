@@ -391,7 +391,7 @@ describe("a form that is sent as the page locks", () => {
     sent.mockClear();
     render(
       <>
-        <form onSubmit={sent}>
+        <form id="held" onSubmit={sent}>
           <input aria-label="Remarks" defaultValue="typed words" />
           <button type="submit">Save</button>
         </form>
@@ -496,6 +496,19 @@ describe("a form that is sent as the page locks", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await wait(1);
     expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it("sees a change in a field that stands outside its form", async () => {
+    const box = document.createElement("input");
+    box.setAttribute("form", "held");
+    document.body.append(box);
+    api.mockImplementationOnce(() => open(2 * MINUTE));
+    api.mockImplementation(() => {
+      box.value = "METAR";
+      return open(60 * MINUTE);
+    });
+    expect(await press()).toEqual({ after: 0, atOnce: 0 });
+    box.remove();
   });
 
   it("goes when the API has no lock yet", async () => {

@@ -1155,3 +1155,17 @@ it("keeps the printed sign of a new hour and of the dew point fixed", () => {
     expect(box).toHaveAttribute("readonly");
   }
 });
+
+it("counts the typed METAR as part of the form, and Enter in it saves nothing", () => {
+  const onSubmit = vi.fn();
+  renderWorkbook([], {
+    onSubmit,
+    values: { metar_text: "METAR TGPY", report_type: "AAXX" },
+  });
+  const box = screen.getByLabelText<HTMLInputElement>("METAR or SPECI as sent");
+  const form = document.querySelector("form");
+  expect(form?.contains(box)).toBe(false);
+  expect(box.form).toBe(form);
+  expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+  expect(onSubmit).not.toHaveBeenCalled();
+});

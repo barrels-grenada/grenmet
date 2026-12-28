@@ -78,6 +78,7 @@ const NOT_ENDED = /ended your Barrels sessions/u;
 const MAY_STILL_BE_SIGNED_IN = /may still be signed in/u;
 const CHOOSE_SIGN_OUT_ALL = /choose Sign out of all apps/u;
 const MAY_STILL_SHOW = /may still show your name/u;
+const NOT_CONFIRMED = /could not confirm that the staff apps/u;
 const STAYS_SIGNED_IN = /stay signed in until you sign out of them/u;
 const OTHER_DEVICES = /your other devices are still signed in/u;
 const EVERYWHERE = /ended your Barrels sessions everywhere/u;
@@ -284,6 +285,19 @@ describe("the this-phone landing (done=phone)", () => {
     expect(screen.getByText(OTHER_DEVICES)).toBeTruthy();
     expect(screen.queryByText(EVERYWHERE)).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
+  });
+
+  it("claims only the cleared sign-in when the end was not confirmed", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    await show({ done: "phone-unconfirmed" });
+    expect(
+      screen.getByRole("heading", {
+        name: "Your sign-in was cleared on this phone",
+      })
+    ).toBeTruthy();
+    expect(screen.getByText(NOT_CONFIRMED)).toBeTruthy();
+    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
+    expect(screen.queryByText(EVERYWHERE)).toBeNull();
   });
 
   it("ignores any other value of done", async () => {

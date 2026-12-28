@@ -14,6 +14,7 @@ vi.mock("../actions", () => ({
 const SIGN_OUT_CHROME = /^Sign out Chrome on Windows/u;
 const SIGN_OUT_SAFARI = /^Sign out Safari on iOS/u;
 const ANOTHER_ACCOUNT = /another account is signed in now/u;
+const NOT_SIGNED_OUT = /couldn't be signed out/u;
 const STAFF_APPS_TOO = /its other staff apps are signed out too/u;
 const LAST_ACTIVE_TWO = /Last active 2 minutes ago/u;
 
@@ -80,6 +81,38 @@ describe("SessionsList", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Safari on iOS")).toBeNull();
   });
+
+  it.each([
+    ["one device", SIGN_OUT_SAFARI],
+    ["the other devices", "Sign out the other 1 device"],
+  ])(
+    "does not say that %s was signed out when it renewed its sign-in",
+    async (_what, name) => {
+      vi.mocked(revokeSecuritySession).mockRejectedValue(
+        new Error("Session not found")
+      );
+      vi.mocked(loadSecurity).mockResolvedValue({
+        sessions: [
+          sessions[1],
+          session("renewed", SAFARI_IPHONE, "2026-09-23T10:01:00Z"),
+        ],
+      } as never);
+      render(
+        <SessionsList
+          account="ann"
+          currentSessionId="current"
+          sessions={sessions}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name }));
+
+      expect(await screen.findByText(NOT_SIGNED_OUT)).toBeInTheDocument();
+      // The new one is listed, so that it can be signed out.
+      expect(
+        screen.getByRole("button", { name: SIGN_OUT_SAFARI })
+      ).toBeEnabled();
+    }
+  );
 
   it("puts this device first and does not offer to revoke it", () => {
     render(

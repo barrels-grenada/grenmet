@@ -373,6 +373,7 @@ export function ERegisterWorkbook({
 }: Props) {
   const weatherIndicatorInput = useRef<HTMLInputElement>(null);
   const precipIndicatorHint = useId();
+  const formId = useId();
   const hourHint = pastWeatherHint(values.time_utc ?? observedAt.slice(11, 13));
   const saving = saveStatus === "saving";
   const awaitingReplacement = replacement !== undefined;
@@ -748,7 +749,7 @@ export function ERegisterWorkbook({
         </div>
       </div>
 
-      <form className="flex flex-col gap-6" onSubmit={onSubmit}>
+      <form className="flex flex-col gap-6" id={formId} onSubmit={onSubmit}>
         <fieldset
           className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0"
           disabled={approval?.busy || saving}
@@ -1177,7 +1178,15 @@ export function ERegisterWorkbook({
                 aria-label="METAR or SPECI as sent"
                 className="font-mono text-xs"
                 disabled={approval?.busy || saving}
+                // It stands below the form and is saved with it: tied to it, a change
+                // is seen while the form waits to be sent.
+                form={formId}
                 maxLength={400}
+                name="metar_text"
+                onKeyDown={(event) => {
+                  // Enter saves nothing here, as in any field outside a form.
+                  if (event.key === "Enter") event.preventDefault();
+                }}
                 {...entryEvents(
                   values.metar_text ?? "",
                   { cell: "metar_text", field: "metar_text" },

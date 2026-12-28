@@ -3,12 +3,17 @@ import "server-only";
 import type { Route } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { pageAccountRefusal } from "@/lib/page-account";
+import type { PageRefusal } from "@/lib/page-account";
+import { NOT_SIGNED_IN, pageAccountRefusal } from "@/lib/page-account";
 import type { HrSession } from "@/lib/session";
-import { requireSession } from "@/lib/session";
+import { getSession, requireSession } from "@/lib/session";
 
 /** Next's own header on an action that its client code sends. */
 const ACTION_HEADER = "next-action";
+
+async function isAction(): Promise<boolean> {
+  return (await headers()).has(ACTION_HEADER);
+}
 
 /** The page that says a form was not sent by the person signed in now. */
 export function notDonePath(back: string): Route {
@@ -23,15 +28,26 @@ export function notDonePath(back: string): Route {
  * A plain post (scripts off) is answered with a whole new page, drawn for the
  * person signed in now. A refusal then goes to `/auth/not-done`, which has no forms and
  * links back to `returnTo`.
+ *
+ * A page that was locked, or whose sign-in ended, as the form was sent is answered with a
+ * refusal too: a visit of the sign-in page would lose what was typed. The form then has
+ * the page look at the sign-in (`AccountForm`).
  */
 export async function requirePageSession(
   returnTo: string,
   data: FormData
-): Promise<{ refusal: string | null; session: HrSession }> {
-  const session = await requireSession(returnTo);
-  const refusal = pageAccountRefusal(data, session);
-  if (refusal && !(await headers()).has(ACTION_HEADER)) {
-    redirect(notDonePath(returnTo));
+): Promise<
+  | { refusal: null; session: HrSession }
+  | { refusal: PageRefusal; session: HrSession | null }
+> {
+  const session = await getSession();
+  if (!session) {
+    return (await isAction())
+      ? { refusal: NOT_SIGNED_IN, session }
+      : { refusal: null, session: await requireSession(returnTo) };
   }
+  const refusal = pageAccountRefusal(data, session);
+  if (refusal === null) return { refusal, session };
+  if (!(await isAction())) redirect(notDonePath(returnTo));
   return { refusal, session };
 }

@@ -85,7 +85,7 @@ function CheckField({ field, problem }: FieldProps) {
         >
           <input
             aria-invalid={problem ? true : undefined}
-            className="accent-gaa-navy size-5 shrink-0"
+            className="accent-gaa-green size-5 shrink-0"
             id={index === 0 ? `request-${field.name}` : undefined}
             name={field.name}
             type="checkbox"
@@ -113,7 +113,7 @@ function Control({
     return (
       <NativeSelect
         {...control}
-        className="w-full [&_select]:h-11 [&_select]:text-base"
+        className="w-full [&_select]:h-12 [&_select]:bg-white [&_select]:text-[17px]"
         defaultValue=""
       >
         <NativeSelectOption value="">Choose one</NativeSelectOption>
@@ -133,7 +133,7 @@ function Control({
       {...control}
       {...dayLimits(field, new Date())}
       autoComplete={AUTOCOMPLETE[field.name] ?? "off"}
-      className="h-11 md:text-base"
+      className="h-12 bg-white text-[17px] md:text-[17px]"
       step={field.type === "number" ? 1 : undefined}
       type={INPUT_TYPES[field.type]}
     />

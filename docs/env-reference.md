@@ -143,7 +143,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EMAIL_HASH_PEPPER` | api: settings | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `EMAIL_RENDER_SECRET` | api: email_config; web: auth | yes | no | hidden (secret) |
 | `EMAIL_RENDER_URL` | api: email_config | no | no | unset |
-| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | api: email_config | no | no | `48` |
+| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | api: email_config | no | no | computed |
 | `EMAIL_TEST_USER` | api: email_config | no | no | `"test@example.com"` |
 | `ENVIRONMENT` | api: auth, janitorial/migrations/env, operations/histories, settings, transport/migrations/env, wxproducts/migrations/env, wxwatch/migrations/env | no | no | api auth, api settings: `"local"`; api janitorial/migrations/env, api operations/histories, api transport/migrations/env, api wxproducts/migrations/env, api wxwatch/migrations/env: unset |
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
@@ -344,7 +344,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
 | `SESSION_IDLE_DAYS` | api: auth | no | no | `14` |
 | `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | api: auth | no | no | `12` |
-| `SESSION_PRIVILEGED_IDLE_MINUTES` | api: auth | no | no | `30` |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | api: auth | no | no | `60` |
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
 | `SHOPKEEPER_APP_URL` | api: auth | no | no | `"https://shopkeeper.barrels.gd"` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |

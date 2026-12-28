@@ -24,7 +24,8 @@ function PermissionEditor({
   const client = useQueryClient();
   const groups = useMemo(() => groupPermissions(catalog), [catalog]);
   const [keys, setKeys] = useState(role.permission_keys);
-  const stepUp = useStepUpRetry();
+  const saving = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(saving);
   const retried = useRef(false);
   const save = useMutation({
     mutationFn: () =>
@@ -106,21 +107,23 @@ function PermissionEditor({
           );
         })}
       </div>
-      <Button
-        disabled={save.isPending}
-        onClick={() => {
-          // A prompt left by an earlier refusal must not send this save again.
-          stepUp.cancel();
-          save.mutate();
-        }}
-      >
-        Save {role.name} permissions
-      </Button>
-      {save.isSuccess && <p role="status">Permissions saved.</p>}
-      {save.isError && !stepUp.waiting && (
-        <p role="alert">Unable to save permissions.</p>
-      )}
-      {stepUp.prompt}
+      <div ref={saving} tabIndex={-1}>
+        <Button
+          disabled={save.isPending}
+          onClick={() => {
+            // A prompt left by an earlier refusal must not send this save again.
+            stepUp.cancel();
+            save.mutate();
+          }}
+        >
+          Save {role.name} permissions
+        </Button>
+        {save.isSuccess && <p role="status">Permissions saved.</p>}
+        {save.isError && !stepUp.waiting && (
+          <p role="alert">Unable to save permissions.</p>
+        )}
+        {stepUp.prompt}
+      </div>
     </details>
   );
 }

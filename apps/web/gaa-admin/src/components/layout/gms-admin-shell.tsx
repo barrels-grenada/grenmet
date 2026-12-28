@@ -20,7 +20,7 @@ export interface GmsAdminShellUser {
  * The GMS Admin frame: the shared admin shell (`@barrelsgd/admin-kit`,
  * ADR-0068) with the GMS wordmark as the brand, the portal navigation (items
  * hidden while the focus is GMS-only appear only for who has rights in them), the
- * notification bell in the top bar and the two sign-out choices. The kit draws
+ * notification bell in the top bar, who is signed in and the two sign-out choices. The kit draws
  * the sidebar, search, layout controls and theme switch.
  */
 export function GmsAdminShell({
@@ -53,6 +53,10 @@ export function GmsAdminShell({
           fallbackGroup: "Other",
           placeholder: "Search admin…",
         }}
+        staffSignIn={{
+          account: user.id,
+          signOut: { action: "/auth/logout" },
+        }}
         user={{
           links: [
             { href: "/profile", icon: <CircleUser />, label: "My GMS profile" },
@@ -62,7 +66,7 @@ export function GmsAdminShell({
             {
               action: "/auth/logout-all",
               fields: { account: user.id },
-              label: "Log out of all apps",
+              label: "Log out on every device",
             },
           ],
           user,

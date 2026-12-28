@@ -2,6 +2,7 @@
 import { nhcJobSchema } from "@barrelsgd/api-client";
 import { shouldReportError } from "@barrelsgd/ui/lib/report-error";
 import { afterEach, expect, it, vi } from "vitest";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import { ANN } from "@/test/signed-in";
 import { nhcRequest } from "./nhc-api";
 
@@ -61,4 +62,18 @@ it("asks for a pull in the name of the account of the page only", async () => {
     headers: { "X-CSRF-Token": "proof", "x-page-account": ANN.id },
     method: "POST",
   });
+});
+
+it("says of a read by the clock only that it is no activity", async () => {
+  const fetch = vi.fn(async () => new Response("{}", { status: 503 }));
+  vi.stubGlobal("fetch", fetch);
+  await nhcRequest("jobs/1", nhcJobSchema, { headers: BACKGROUND_READ }).catch(
+    () => undefined
+  );
+  await nhcRequest("editions", nhcJobSchema).catch(() => undefined);
+  expect(fetch.mock.calls).toMatchObject([
+    [expect.any(String), { headers: BACKGROUND_READ }],
+    [expect.any(String), { headers: {} }],
+  ]);
+  expect(fetch.mock.calls[1]?.[1 as never]).toHaveProperty("headers", {});
 });

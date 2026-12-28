@@ -8,20 +8,24 @@
 @source "../../node_modules/@barrelsgd/ui/src";
 
 /*
-  Grenada Airports Authority brand layer, the same palette as the airport
-  website (apps/web/mbia) plus dark values. Light is the default; dark is the
-  reader's own choice. Spec: docs/design/gaa.md.
+  Grenada Airports Authority brand layer. Navy from the wordmark, a clear blue,
+  a pale sky and gold, used as large flat fields. Light is the default; dark is
+  the reader's own choice. Spec: docs/design/gaa.md.
 */
 @layer base {
   :root {
-    --gaa-navy: #0a1e5e;
+    /* Fields that are the same in both themes. */
     --gaa-navy-ink: #071240;
-    --gaa-sea: #0e7fa8;
-    --gaa-gold: #f0b429;
-    --gaa-ink: #101828;
-    --gaa-muted: #52627d;
-    --gaa-mist: #f4f7fb;
-    --gaa-rule: #e2e9f3;
+    --gaa-blue: #1450b8;
+    --gaa-gold: #f7bd36;
+    --gaa-green: #007a47;
+
+    --gaa-navy: #0b1534;
+    --gaa-link: #1450b8;
+    --gaa-ink: #0b1534;
+    --gaa-muted: #4c5a78;
+    --gaa-sky: #d5e6f8;
+    --gaa-rule: #c3d3e6;
     --gaa-paper: #ffffff;
 
     --background: var(--gaa-paper);
@@ -32,28 +36,28 @@
     --popover-foreground: var(--gaa-ink);
     --primary: var(--gaa-navy);
     --primary-foreground: var(--gaa-paper);
-    --secondary: var(--gaa-mist);
+    --secondary: var(--gaa-sky);
     --secondary-foreground: var(--gaa-navy);
-    --muted: var(--gaa-mist);
+    --muted: var(--gaa-sky);
     --muted-foreground: var(--gaa-muted);
-    --accent: var(--gaa-mist);
+    --accent: var(--gaa-sky);
     --accent-foreground: var(--gaa-navy);
     --border: var(--gaa-rule);
     --input: var(--gaa-muted);
-    --ring: var(--gaa-sea);
+    --ring: var(--gaa-link);
     --radius: 0.75rem;
   }
 }
 
-/* Only the values change: every semantic name above follows. Navy ink and gold
-   stay, because the footer and the airport signs are the same in both themes. */
+/* Only the values change: every semantic name above follows. The navy, blue,
+   gold and green fields stay, with the same text on them. */
 .dark {
-  --gaa-navy: #dbe4ff;
-  --gaa-sea: #6bb8e4;
+  --gaa-navy: #eef3ff;
+  --gaa-link: #93bdf7;
   --gaa-ink: #e6ebf7;
-  --gaa-muted: #a7b3cb;
-  --gaa-mist: #121c38;
-  --gaa-rule: #2a3758;
+  --gaa-muted: #b4c0da;
+  --gaa-sky: #1b2c55;
+  --gaa-rule: #34456f;
   --gaa-paper: #0b1228;
 
   --background: var(--gaa-paper);
@@ -64,30 +68,47 @@
   --popover-foreground: var(--gaa-ink);
   --primary: var(--gaa-navy);
   --primary-foreground: var(--gaa-paper);
-  --secondary: var(--gaa-mist);
+  --secondary: var(--gaa-sky);
   --secondary-foreground: var(--gaa-navy);
-  --muted: var(--gaa-mist);
+  --muted: var(--gaa-sky);
   --muted-foreground: var(--gaa-muted);
-  --accent: var(--gaa-mist);
+  --accent: var(--gaa-sky);
   --accent-foreground: var(--gaa-navy);
   --border: var(--gaa-rule);
   /* The shared outline button also fills itself with this colour in dark. */
   --input: var(--gaa-rule);
-  --ring: var(--gaa-sea);
+  --ring: var(--gaa-link);
 }
 
 @theme inline {
   --font-sans: var(--font-inter, ui-sans-serif, system-ui, sans-serif);
   --font-display: var(--font-manrope, var(--font-sans));
 
+  /* Display sizes: Manrope at its heaviest, set tight. */
+  --text-title: clamp(2.5rem, 6.4vw, 6rem);
+  --text-title--line-height: 1.02;
+  --text-title--letter-spacing: -0.045em;
+  --text-head: clamp(2rem, 3.7vw, 3.5rem);
+  --text-head--line-height: 1.06;
+  --text-head--letter-spacing: -0.04em;
+  --text-code: clamp(min(45vw, 8.125rem), 19.6vw, 18.75rem);
+  --text-code--line-height: 0.84;
+  --text-code--letter-spacing: -0.075em;
+  --text-giant: clamp(min(39vw, 7rem), 20.5vw, 20rem);
+  --text-giant--line-height: 0.8;
+  --text-giant--letter-spacing: -0.085em;
+
   --color-gaa-navy: var(--gaa-navy);
   --color-gaa-navy-ink: var(--gaa-navy-ink);
-  --color-gaa-sea: var(--gaa-sea);
+  --color-gaa-link: var(--gaa-link);
+  --color-gaa-blue: var(--gaa-blue);
   --color-gaa-gold: var(--gaa-gold);
+  --color-gaa-green: var(--gaa-green);
   --color-gaa-ink: var(--gaa-ink);
   --color-gaa-muted: var(--gaa-muted);
-  --color-gaa-mist: var(--gaa-mist);
+  --color-gaa-sky: var(--gaa-sky);
   --color-gaa-rule: var(--gaa-rule);
+  --color-gaa-paper: var(--gaa-paper);
 }
 
 /* Anchored headings stop below the top edge of the window. */
@@ -99,9 +120,48 @@ html {
   --tw-prose-body: var(--gaa-ink);
   --tw-prose-headings: var(--gaa-navy);
   --tw-prose-lead: var(--gaa-muted);
-  --tw-prose-links: var(--gaa-sea);
+  --tw-prose-links: var(--gaa-link);
   --tw-prose-bold: var(--gaa-ink);
   --tw-prose-counters: var(--gaa-muted);
   --tw-prose-bullets: var(--gaa-muted);
   --tw-prose-hr: var(--gaa-rule);
+  font-size: 1.0625rem;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* A code of three or four letters, filled with a photo of its airport. */
+.photo-code {
+  color: transparent;
+  background-clip: text;
+  background-size: cover;
+}
+.outline-code {
+  color: transparent;
+  -webkit-text-stroke: 2px #8ea2e0;
+}
+:is(a, button):hover > .outline-code {
+  -webkit-text-stroke-color: var(--gaa-gold);
+}
+/* Windows high contrast removes the photo: the letters must still show. */
+@media (forced-colors: active) {
+  .photo-code,
+  .outline-code {
+    color: CanvasText;
+    -webkit-text-stroke: 0;
+    background: none;
+  }
+}
+
+/* One visible focus ring: blue on light fields, gold on dark ones. */
+:focus-visible {
+  outline: 3px solid var(--gaa-link);
+  outline-offset: 4px;
+}
+.on-dark :focus-visible {
+  outline-color: var(--gaa-gold);
 }

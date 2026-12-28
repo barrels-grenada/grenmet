@@ -15,23 +15,18 @@ export default function RequestsPage() {
     <>
       <SectionHero
         dek="Choose a form below. You get a reference number, and with it you can look up the state of your request."
-        eyebrow="Grenada Airports Authority"
         title="Requests"
       />
-      <div className="mx-auto max-w-7xl space-y-14 px-4 py-14 lg:px-8">
+      <div className="mx-auto max-w-[80rem] space-y-14 px-5 py-14">
         <section>
-          <h2 className="font-display text-gaa-navy mb-6 text-2xl font-semibold">
-            Send a request
-          </h2>
+          <h2 className="text-sign mb-6 font-extrabold">Send a request</h2>
           <RequestList />
         </section>
         <section
-          className="border-gaa-rule max-w-xl scroll-mt-28 rounded-2xl border bg-white p-6"
+          className="bg-gaa-mist -mx-5 max-w-2xl scroll-mt-28 px-5 py-9 sm:mx-0 sm:rounded-[14px] sm:p-10"
           id="look-up"
         >
-          <h2 className="font-display text-gaa-navy mb-5 text-2xl font-semibold">
-            Look up a request
-          </h2>
+          <h2 className="text-sign mb-5 font-extrabold">Look up a request</h2>
           <RequestStatus />
         </section>
       </div>

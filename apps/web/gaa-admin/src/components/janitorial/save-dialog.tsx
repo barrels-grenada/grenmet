@@ -13,7 +13,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
-import { createContext, use, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   STEP_UP_AGAIN_MESSAGE,
@@ -64,7 +64,8 @@ export function SaveDialog({
   const [error, setError] = useState("");
   const [twoStep, setTwoStep] = useState<TwoStepProblem | null>(null);
   const mutation = useMutation({ mutationFn: save });
-  const stepUp = useStepUpRetry(undefined, { offerPasskey: false });
+  const dialog = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(dialog, { offerPasskey: false });
   const locked = mutation.isPending || stepUp.waiting;
 
   /** Closed while it was sent: the dialog is not there to say it, so a toast does. */
@@ -108,7 +109,10 @@ export function SaveDialog({
       }}
       open
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        ref={dialog}
+      >
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -141,7 +145,7 @@ export function SaveDialog({
           </DialogFooter>
         </form>
         {/* A form of its own, so it sits beside that one, not inside it. */}
-        {stepUp.prompt}
+        {stepUp.waiting ? <div className="pt-4">{stepUp.prompt}</div> : null}
       </DialogContent>
     </Dialog>
   );

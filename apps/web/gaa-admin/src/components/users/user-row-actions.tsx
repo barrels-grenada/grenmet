@@ -21,6 +21,7 @@ import {
 } from "@barrelsgd/ui/components/ui/dropdown-menu";
 import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
+import { useRef } from "react";
 import { toast } from "sonner";
 
 import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
@@ -46,7 +47,8 @@ export function UserRowActions({
   const { user, name } = row;
   const queryClient = useQueryClient();
   const updateUserMutation = useAuthUpdateUser();
-  const stepUp = useStepUpRetry();
+  const actions = useRef<HTMLButtonElement>(null);
+  const stepUp = useStepUpRetry(actions);
 
   async function toggleActive(afterStepUp = false) {
     const done = user.is_active ? "deactivated" : "reactivated";
@@ -88,6 +90,7 @@ export function UserRowActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
+          ref={actions}
           render={
             <Button
               aria-label={`Open actions for ${name}`}

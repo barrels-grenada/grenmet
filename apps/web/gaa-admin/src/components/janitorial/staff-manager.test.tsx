@@ -156,7 +156,7 @@ describe("Grant buildings when a code is needed", () => {
     const info = vi.spyOn(toast, "info");
     const sent = serveGrantsNeedingCode(1);
     grantControlTower();
-    await codeField();
+    expect(await codeField()).toHaveFocus();
     expect(
       screen.queryByRole("button", { name: "Use your passkey" })
     ).toBeNull();
@@ -171,6 +171,7 @@ describe("Grant buildings when a code is needed", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
     expect(info).toHaveBeenCalledExactlyOnceWith(STEP_UP_CANCELLED_MESSAGE);
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(screen.getByRole("dialog")).toHaveFocus();
     expect(email).toBeEnabled();
     expect(email).toHaveValue("sam@gaa.example.com");
     expect(tower).toBeChecked();
@@ -327,9 +328,12 @@ describe("Removing a building when a code is needed", () => {
     const sent = serveRemovalNeedingCode(1);
     renderManager();
     fireEvent.click(screen.getByRole("button", { name: REMOVE }));
-    await codeField();
+    expect(await codeField()).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Building grants" })
+    ).toHaveFocus();
     expect(screen.getByRole("button", { name: REMOVE })).toBeEnabled();
     expect(sent).toHaveLength(1);
   });

@@ -602,7 +602,8 @@ function PolicyEditor({
   const fieldId = useId();
   const form = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section);
   // Letting people approve their own requests, or one person approve twice, needs a
   // fresh code. One retry after a good one, with the boxes as they stand then; a
   // second refusal is shown.
@@ -625,7 +626,11 @@ function PolicyEditor({
   };
   // The prompt is a form of its own, so it sits beside this one, not inside it.
   return (
-    <div className="border-border space-y-3 rounded border p-4">
+    <div
+      className="border-border space-y-3 rounded border p-4"
+      ref={section}
+      tabIndex={-1}
+    >
       <form
         className="space-y-3"
         onSubmit={(event) => {

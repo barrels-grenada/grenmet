@@ -758,7 +758,7 @@ it("closes the code prompt when a later policy save goes through without it", as
   );
   fireEvent.click(self);
   fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
-  await screen.findByLabelText("Authenticator code");
+  expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
   fireEvent.click(self);
   fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
   await waitFor(() => expect(sent).toHaveLength(2));

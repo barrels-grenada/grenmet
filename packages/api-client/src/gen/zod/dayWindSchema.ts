@@ -65,4 +65,8 @@ export const dayWindSchema = z.object({
    * Required Hours
    */
   required_hours: z.int().optional().default(18),
+  /**
+   * Window Complete
+   */
+  window_complete: z.boolean().optional().default(true),
 });

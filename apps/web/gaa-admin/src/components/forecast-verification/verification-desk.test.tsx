@@ -12,6 +12,7 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { VerificationDesk } from "./verification-desk";
 
+const RE_FORECASTER = /forecaster/iu;
 const RE_WAITING = /12 days are left out/u;
 const RE_NO_MATCH = /No forecast was matched/u;
 const RE_DAILY = /^Daily forecast/u;
@@ -207,6 +208,7 @@ describe("VerificationDesk", () => {
       screen.getByText("Rain hit rate (POD)").nextSibling
     ).toHaveTextContent("100%");
     expect(screen.getAllByText("No value").length).toBeGreaterThan(0);
+    expect(screen.queryByText(RE_FORECASTER)).not.toBeInTheDocument();
     expect(lastOrg).toBe("org1");
     expect(lastDays).toBe("30");
   });
@@ -282,6 +284,32 @@ describe("VerificationDesk", () => {
     // A single forecast speed stands for the upper end of the range.
     expect(screen.getByText("10 / 13")).toBeInTheDocument();
     expect(screen.getByText(RE_SHARED)).toHaveTextContent("forecast: 4.");
+  });
+
+  it("shows the approved wind hours before the window closes", async () => {
+    const [day] = report.days;
+    body = {
+      ...report,
+      days: [
+        {
+          ...day,
+          wind: {
+            ...day.wind,
+            direction_right: null,
+            error_kt: null,
+            observed_hours: 19,
+            window_complete: false,
+          },
+        },
+      ],
+    };
+    renderDesk();
+    const row = await screen.findByRole("row", { name: RE_DAY });
+    expect(
+      within(row).getByRole("cell", {
+        name: "10 / 13 (19 approved hours, window still open)",
+      })
+    ).toBeInTheDocument();
   });
 
   it("gives every column of numbers its unit", async () => {

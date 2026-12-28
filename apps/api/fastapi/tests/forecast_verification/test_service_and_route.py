@@ -1,13 +1,19 @@
 """Nightly scoring and the organisation read route (#4102)."""
 
+import runpy
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import event, select, update
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from sqlalchemy import event, select, text, update
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState
 from sqlalchemy.util.concurrency import await_only
@@ -25,7 +31,7 @@ from tests.organisations.support import headers_for, make_org
 pytestmark = pytest.mark.asyncio
 
 URL = "/api/v1/forecast-verification/org/mbia"
-TODAY = date(2026, 12, 15)
+TODAY = date(2027, 7, 25)
 PRODUCT = uuid4()
 
 
@@ -80,9 +86,15 @@ def sources(monkeypatch: pytest.MonkeyPatch) -> Sources:
 def _obs(
     day: date, max_c: str | None, min_c: str | None, rain: str | None, **more: Any
 ) -> ObservedDay:
+    maximum = None if max_c is None else Decimal(max_c)
+    if maximum is not None:
+        more.setdefault(
+            "max_readings",
+            ((datetime(day.year, day.month, day.day, 18, tzinfo=UTC), maximum),),
+        )
     return ObservedDay(
         day=day,
-        max_c=None if max_c is None else Decimal(max_c),
+        max_c=maximum,
         min_c=None if min_c is None else Decimal(min_c),
         rain_mm=None if rain is None else Decimal(rain),
         **more,
@@ -148,6 +160,47 @@ async def test_a_rerun_fills_in_a_late_approval_and_adds_no_rows(
     assert stored[day].rain_outcome == "hit"
 
 
+async def test_a_corrected_observation_replaces_the_score(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    day = TODAY - timedelta(days=1)
+    sources.forecasts = [_forecast(day, "31", "24", True)]
+    sources.observed = [_obs(day, "29", None, None)]
+    await service.score_recent(db_async, today=TODAY)
+    await db_async.commit()
+    assert (await _stored(db_async))[day].max_abs_error_c == Decimal(2)
+
+    sources.observed = [_obs(day, "30", None, None)]
+    await service.score_recent(db_async, today=TODAY)
+    await db_async.commit()
+    report = await service.verification(db_async, end=day, days=1)
+    (row,) = report.days
+    assert row.max_abs_error_c == 1.0
+
+
+async def test_a_missing_forecast_has_no_score(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    day = TODAY - timedelta(days=1)
+    sources.observed = [_obs(day, "30", "24", "0")]
+    assert await service.score_recent(db_async, today=TODAY) == 0
+    report = await service.verification(db_async, end=day, days=1)
+    assert report.days == []
+    assert report.summary.max_mae_c is None
+    assert report.summary.min_mae_c is None
+    assert report.summary.csi is None
+
+
+async def test_scoring_starts_on_january_first_2027(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    first = date(2027, 1, 1)
+    earlier = first - timedelta(days=1)
+    sources.forecasts = [_forecast(day, "31", "24", True) for day in (earlier, first)]
+    assert await service.score_recent(db_async, today=first + timedelta(days=1)) == 1
+    assert set(await _stored(db_async)) == {first}
+
+
 async def test_no_registered_source_writes_nothing(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -156,6 +209,7 @@ async def test_no_registered_source_writes_nothing(
     assert await _stored(db_async) == {}
 
 
+@pytest.mark.usefixtures("today")
 async def test_the_job_scores_through_the_session_factory(
     db_async: AsyncSession, sources: Sources
 ) -> None:
@@ -398,6 +452,40 @@ async def test_a_row_keeps_wind_both_nights_and_persistence(
     assert row.method == scoring.METHOD
 
 
+async def test_persistence_maximum_uses_readings_at_publication(
+    db_async: AsyncSession, sources: Sources
+) -> None:
+    day = TODAY - timedelta(days=1)
+    issue = day - timedelta(days=1)
+    sources.forecasts = [
+        replace(
+            _forecast(day, "32", "24", None),
+            published_at=datetime(issue.year, issue.month, issue.day, 22, tzinfo=UTC),
+        )
+    ]
+    sources.observed = [
+        _obs(
+            issue,
+            "33",
+            None,
+            None,
+            max_readings=(
+                (
+                    datetime(issue.year, issue.month, issue.day, 18, tzinfo=UTC),
+                    Decimal(30),
+                ),
+                (datetime(day.year, day.month, day.day, tzinfo=UTC), Decimal(33)),
+            ),
+        ),
+        _obs(day, "33", None, None),
+    ]
+
+    await service.score_recent(db_async, today=TODAY)
+    report = await service.verification(db_async, end=day, days=1)
+    assert report.summary.measures.maximum_c.persistence_mae == 3.0
+    assert report.summary.measures.maximum_c.skill == 0.667
+
+
 async def test_the_wind_of_yesterday_waits_for_the_end_of_its_night(
     db_async: AsyncSession, sources: Sources
 ) -> None:
@@ -407,10 +495,89 @@ async def test_the_wind_of_yesterday_waits_for_the_end_of_its_night(
         _obs(day, "30", "23", None, wind_max_kt=Decimal(12), wind_hours=19)
     ]
     await service.score_recent(db_async, today=TODAY)
-    assert (await _stored(db_async))[day].observed_wind_max_kt is None
+    report = await service.verification(db_async, end=day, days=1)
+    (row,) = report.days
+    assert row.wind is not None
+    assert row.wind.observed_hours == 19
+    assert row.wind.error_kt is None
+    assert row.wind.direction_right is None
+    assert row.wind.window_complete is False
+    await db_async.commit()
     db_async.expire_all()
     await service.score_recent(db_async, today=TODAY + timedelta(days=1))
-    assert (await _stored(db_async))[day].observed_wind_max_kt == 12
+    report = await service.verification(db_async, end=day, days=1)
+    (row,) = report.days
+    assert row.wind is not None
+    assert row.wind.window_complete is True
+    assert row.wind.error_kt == -2.0
+
+
+@pytest.mark.parametrize("legacy_first", [True, False])
+async def test_old_and_new_scores_survive_either_worker_order_and_downgrade(
+    db_async: AsyncSession, sources: Sources, legacy_first: bool
+) -> None:
+    day = date(2027, 1, 10)
+    sources.forecasts = [_forecast(day, "31", "24", True)]
+    sources.observed = [_obs(day, "30", "20", "8", day_min_c=Decimal(25))]
+
+    async def write_legacy() -> None:
+        # The old upsert writes the night's minimum and same-morning rain.
+        await db_async.execute(
+            text(
+                """
+                INSERT INTO forecast_verification.daily_score (
+                    station_id, day, forecast_product_id, forecast_revision,
+                    forecast_published_at, observed_min_c, observed_rain_mm, scored_at
+                )
+                VALUES ('78958', :day, :product, 1, now(), 20, 2, now())
+                ON CONFLICT (station_id, day) DO UPDATE SET
+                    observed_min_c = excluded.observed_min_c,
+                    observed_rain_mm = excluded.observed_rain_mm
+                """
+            ),
+            {"day": day, "product": PRODUCT},
+        )
+        await db_async.commit()
+
+    async def read_legacy() -> tuple[Decimal, Decimal]:
+        row = (
+            await db_async.execute(
+                text(
+                    """
+                    SELECT observed_min_c, observed_rain_mm
+                    FROM forecast_verification.daily_score
+                    WHERE station_id = '78958' AND day = :day
+                    """
+                ),
+                {"day": day},
+            )
+        ).one()
+        return row.observed_min_c, row.observed_rain_mm
+
+    if legacy_first:
+        await write_legacy()
+    await service.score_recent(db_async, today=day + timedelta(days=1))
+    await db_async.commit()
+    if not legacy_first:
+        await write_legacy()
+
+    (new,) = (await service.verification(db_async, end=day, days=1)).days
+    assert (new.observed_min_c, new.observed_rain_mm) == (25, 8)
+    assert await read_legacy() == (Decimal(20), Decimal(2))
+
+    def downgrade(connection: Connection) -> None:
+        versions = Path(__file__).parents[2] / "alembic" / "versions"
+        migration = runpy.run_path(
+            str(versions / "2027-01-16_forecast_verification_wind.py")
+        )
+        with Operations.context(MigrationContext.configure(connection)):
+            migration["downgrade"]()
+
+    await (await db_async.connection()).run_sync(downgrade)
+    try:
+        assert await read_legacy() == (Decimal(20), Decimal(2))
+    finally:
+        await db_async.rollback()
 
 
 async def test_older_days_are_scored_again_once_when_the_rules_change(
@@ -419,7 +586,7 @@ async def test_older_days_are_scored_again_once_when_the_rules_change(
     old = TODAY - timedelta(days=200)
     sources.forecasts = [_forecast(old, "31", "24", True)]
     sources.observed = [_obs(old, "31", "24", "0")]
-    await service.score_recent(db_async, today=old + timedelta(days=1))
+    assert await service.score_recent(db_async, today=old + timedelta(days=1)) == 1
     # As older rules left it.
     await db_async.execute(update(DailyScore).values(method=1, rain_outcome="hit"))
     await db_async.commit()

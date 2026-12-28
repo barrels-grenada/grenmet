@@ -1,6 +1,6 @@
 """Forecast verification: wind, both nights, persistence and the rules used (#4102).
 
-Additive: nullable columns, and ``method`` with 1 for the rows that are there.
+A separate table keeps the old worker and API on their own scores.
 
 Revision ID: verifwind20270116
 Revises: carparkschema20270115
@@ -40,18 +40,35 @@ COLUMNS: tuple[tuple[str, sa.types.TypeEngine[object]], ...] = (
 
 
 def upgrade() -> None:
-    for name, kind in COLUMNS:
-        op.add_column(
-            "daily_score", sa.Column(name, kind, nullable=True), schema=SCHEMA
-        )
-    op.add_column(
-        "daily_score",
-        sa.Column("method", sa.SmallInteger(), nullable=False, server_default="1"),
+    op.create_table(
+        "daily_score_v2",
+        sa.Column("station_id", sa.String(length=20), nullable=False),
+        sa.Column("day", sa.Date(), nullable=False),
+        sa.Column("forecast_product_id", sa.Uuid(), nullable=False),
+        sa.Column("forecast_revision", sa.Integer(), nullable=False),
+        sa.Column("forecast_published_at", sa.DateTime(), nullable=False),
+        sa.Column("forecast_max_c", sa.Numeric(precision=4, scale=1), nullable=True),
+        sa.Column("forecast_min_c", sa.Numeric(precision=4, scale=1), nullable=True),
+        sa.Column("forecast_rain", sa.Boolean(), nullable=True),
+        sa.Column("observed_max_c", sa.Numeric(precision=4, scale=1), nullable=True),
+        sa.Column("observed_min_c", sa.Numeric(precision=4, scale=1), nullable=True),
+        sa.Column("observed_rain_mm", sa.Numeric(precision=6, scale=1), nullable=True),
+        sa.Column("max_abs_error_c", sa.Numeric(precision=4, scale=1), nullable=True),
+        sa.Column("min_abs_error_c", sa.Numeric(precision=4, scale=1), nullable=True),
+        sa.Column("rain_outcome", sa.String(length=20), nullable=True),
+        sa.Column("scored_at", sa.DateTime(), nullable=False),
+        *(sa.Column(name, kind, nullable=True) for name, kind in COLUMNS),
+        sa.Column("wind_window_complete", sa.Boolean(), nullable=False),
+        sa.Column("method", sa.SmallInteger(), nullable=False),
+        sa.CheckConstraint(
+            "rain_outcome IS NULL OR rain_outcome IN "
+            "('hit', 'miss', 'false_alarm', 'correct_negative')",
+            name=op.f("daily_score_v2_rain_outcome_check"),
+        ),
+        sa.PrimaryKeyConstraint("station_id", "day", name=op.f("daily_score_v2_pkey")),
         schema=SCHEMA,
     )
 
 
 def downgrade() -> None:
-    op.drop_column("daily_score", "method", schema=SCHEMA)
-    for name, _ in reversed(COLUMNS):
-        op.drop_column("daily_score", name, schema=SCHEMA)
+    op.drop_table("daily_score_v2", schema=SCHEMA)

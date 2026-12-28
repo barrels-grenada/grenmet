@@ -33,6 +33,8 @@ forecast and observation at their stored precision of one decimal place. The
 daily `wind.required_hours` field defaults to 18 and gives the minimum number
 of approved hours needed to score wind. `wind.observed_max_kt` can still show
 the highest available reading when `wind.observed_hours` is below that minimum.
+When `wind.window_complete` is false, the API returns the approved hour count so far.
+Wind speed error and direction result are null until the window closes.
 
 ## Scoped HR account administration
 

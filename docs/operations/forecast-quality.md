@@ -95,21 +95,21 @@ No acceptance targets or skill scores are introduced by this audit.
 ### First slice: MBIA daily scores (#4102)
 
 A nightly job (`score_forecasts`, 02:20 Grenada) matches each day's published
-forecast to the approved eRegister record at MBIA (78958) and stores both sides; the
-org route `GET /forecast-verification/org/mbia` returns the days and the measures.
+forecast from 1 January 2027 onward to the approved eRegister record at MBIA (78958)
+and stores both sides. The org route `GET /forecast-verification/org/mbia` returns the days and the measures.
 GMS Admin shows them at `/forecast-verification`. Nothing is public, and no result
 names a forecaster. Provisional, pending GMS approval of the definitions above.
 
-The forecast is the evening outlook of the day before, the newest revision saved
-before midnight. A forecast day runs from 07:00 to 07:00. A forecast temperature outside
+Day 1 uses the evening outlook in force before midnight. Tonight uses the outlook
+in force at 18:00. A forecast day runs from 07:00 to 07:00. A forecast temperature outside
 -10 to 50 degrees counts as not given; publishing asks for one within it. The accepted
 reading of an hour counts until a correction of it is accepted.
 
 | Element | Forecast | Observation (`accepted` readings only) |
 | --- | --- | --- |
 | Maximum | `day1Max` | Recorded maximum of the day, from the 14:00 report on; an earlier one repeats the day before |
-| Minimum | `day1Min` | Lowest from 07:00 to 07:00: the minimum recorded at 08:00 the next morning, or a lower value of those hours (below) |
-| Minimum of Tonight | `minTemperature` | Lowest from 18:00 to 07:00 before the day: the minimum recorded at 08:00, or a lower hourly temperature of the night |
+| Minimum | `day1Min` | Lowest from 07:00 to 07:00, using the minimum reported at 08:00 the next morning and the readings in the window |
+| Minimum of Tonight | `minTemperature` | Lowest from 18:00 to 07:00 before the day, using the minimum reported at 08:00 and the readings in the window |
 | Rain, yes or no | `day1RainChance`: Medium or High, or 50 % and over, is yes | 24 hour total read at 08:00 the next morning, yes from 0.2 mm. It covers 08:00 to 08:00 and shares 23 of 24 hours with the forecast |
 | Wind speed | Upper end of the range, or the single value | Highest of the hourly readings (ten minute means) after 07:00 up to 07:00 |
 | Wind direction | `day1WindDirFrom` to `day1WindDirTo` | Mean direction of those readings, weighted by speed |
@@ -117,20 +117,18 @@ reading of an hour counts until a correction of it is accepted.
 The range describes the stronger wind of the day and the nights are calmer, so a
 mean of 24 hours would make a good forecast look too strong. Wind counts on days
 with at least 18 approved hours, direction only above 5 knots. "Variable" and gusts
-are not scored: a gust that was not keyed is not a day without gusts. 
+are not scored: a gust that was not keyed is not a day without gusts.
 
-The minimum recorded at 08:00 covers 12 hours, so it does not show a cold shower of the
-afternoon. The hourly temperatures of the day count too, and so do the minima recorded
-at 20:00 (18 hours back) and 02:00 (24 hours back) when they are below that of 08:00 the
-same morning: they then came after it. A day with fewer than 18 hourly temperatures has
-no minimum (the rule of the wind), nor has one where such a lower value cannot be placed
-because the report of 08:00 that morning is missing. The 18 hours are a rule of the
-24 hour day only: Tonight needs the minimum of 08:00, which covers 20:00 to 08:00, and
-the hourly temperatures add 18:00 to 20:00. Without the minimum of 08:00 the next
-morning there is no score:
-an hourly temperature never stands in for a recorded extreme. A side that is missing gives no
-score, never zero. The later days (2 to 4) are not scored yet; day N's
-minimum would be the lowest of day N's own 24 hours.
+The 08:00 report covers 12 hours and can include a low after 07:00. If the air
+at 08:00 is cooler than at 07:00 (or than the last reading inside the window if
+07:00 is missing), the reported low counts only if a reading inside the window
+is at or below it. A short dip and recovery between 07:00 and 08:00 can go unseen
+in the hourly readings. The forecast day needs at least 18 hourly temperatures.
+It can also use a minimum from the 20:00 or 02:00 report if that minimum is below
+the starting morning's report, which puts it inside the forecast day. A missing
+or uncertain reading leaves the score blank. Wind scoring waits until the window
+closes. The desk shows the approved hours while it is open. Days 2 to 4 are
+outside this scoring method.
 
 | Measure | Definition | Source |
 | --- | --- | --- |
@@ -141,9 +139,9 @@ minimum would be the lowest of day N's own 24 hours.
 | False alarm rate, Peirce score (Hanssen and Kuipers) | False alarms of dry days; hit rate minus that | WMO joint working group |
 | Skill against persistence | 1 minus our mean absolute error over that of persistence | ECMWF, Nurmi 2003 |
 
-Persistence is the newest that was complete in the evening of the issue: the maximum
-of that date and the minimum of the night that ended on it, as the register has them in
-the end, and the 24 hours of minimum, rain and wind that ended that morning. Both are compared
+Maximum temperature persistence uses the latest maximum report on the issue date
+observed by publication time. The other baselines use the night that ended on
+the issue date and the 24 hours of minimum, rain and wind that ended that morning. Both are compared
 over the days that have both. Climatology needs the official normals. Each measure
 carries its number of days and is marked below 30.
 
@@ -151,10 +149,9 @@ The job scores the last 100 days again every night, so a late approval counts, a
 from before the job ran are scored too: both sides are read from what is stored. A
 forecast saved after midnight never counts, so an evening outlook that was not published
 in the system leaves its day without a score for good. A missing reading can still be
-added and approved later. Each
-row keeps the number of the rules it was scored with (`scoring.METHOD`); when that
-number is raised, the next run scores every older day again from the stored forecasts
-and readings, and until then the page leaves those days out.
+added and approved later. Method 2 uses its own table. The nightly job can
+recompute older scores from the original forecasts and readings. The old worker
+and API keep using the method 1 table through rollout and rollback.
 
 Not confirmed: the 0.2 mm limit against the text of WMO-No. 100.
 Results are station results for a national forecast, not national accuracy. A single

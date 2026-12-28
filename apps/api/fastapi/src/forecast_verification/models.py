@@ -32,15 +32,8 @@ def _values(enum: type[Enum]) -> str:
     return ", ".join(f"'{member.value}'" for member in enum)
 
 
-class DailyScore(Base):
-    __tablename__ = "daily_score"
-    __table_args__ = (
-        sa.CheckConstraint(
-            f"rain_outcome IS NULL OR rain_outcome IN ({_values(RainOutcome)})",
-            name="rain_outcome",
-        ),
-        {"schema": SCHEMA},
-    )
+class ScoreColumns:
+    """Columns common to both methods."""
 
     station_id: Mapped[str] = mapped_column(String(20), primary_key=True)
     day: Mapped[date] = mapped_column(primary_key=True)
@@ -57,7 +50,33 @@ class DailyScore(Base):
     max_abs_error_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     min_abs_error_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     rain_outcome: Mapped[str | None] = mapped_column(String(20))
-    # The night before the day (the block Tonight of the same issue). ``observed_min_c``
+    scored_at: Mapped[datetime] = mapped_column(sa.DateTime())
+
+
+class LegacyDailyScore(ScoreColumns, Base):
+    """Method 1 scores, still owned by the old worker."""
+
+    __tablename__ = "daily_score"
+    __table_args__ = (
+        sa.CheckConstraint(
+            f"rain_outcome IS NULL OR rain_outcome IN ({_values(RainOutcome)})",
+            name="rain_outcome",
+        ),
+        {"schema": SCHEMA},
+    )
+
+
+class DailyScore(ScoreColumns, Base):
+    __tablename__ = "daily_score_v2"
+    __table_args__ = (
+        sa.CheckConstraint(
+            f"rain_outcome IS NULL OR rain_outcome IN ({_values(RainOutcome)})",
+            name="rain_outcome",
+        ),
+        {"schema": SCHEMA},
+    )
+
+    # The night before the day (the block Tonight as of 18:00). ``observed_min_c``
     # is the lowest of the day's own 24 hours, 07:00 to 07:00.
     forecast_tonight_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
     observed_tonight_min_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
@@ -71,6 +90,7 @@ class DailyScore(Base):
     observed_wind_mean_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
     observed_wind_dir_deg: Mapped[int | None] = mapped_column(sa.SmallInteger)
     observed_wind_hours: Mapped[int | None] = mapped_column(sa.SmallInteger)
+    wind_window_complete: Mapped[bool]
     observed_gust_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
     # Persistence: what was last observed when the forecast was made.
     persistence_max_c: Mapped[Decimal | None] = mapped_column(sa.Numeric(4, 1))
@@ -79,8 +99,7 @@ class DailyScore(Base):
     persistence_rain: Mapped[bool | None]
     persistence_wind_max_kt: Mapped[Decimal | None] = mapped_column(sa.Numeric(5, 1))
     #: The rules the row was scored with (``scoring.METHOD``).
-    method: Mapped[int] = mapped_column(sa.SmallInteger, default=1, server_default="1")
-    scored_at: Mapped[datetime] = mapped_column(sa.DateTime())
+    method: Mapped[int] = mapped_column(sa.SmallInteger)
 
 
 class ReferenceForecast(Base):

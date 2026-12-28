@@ -170322,6 +170322,11 @@
             "type": "integer",
             "title": "Required Hours",
             "default": 18
+          },
+          "window_complete": {
+            "type": "boolean",
+            "title": "Window Complete",
+            "default": true
           }
         },
         "type": "object",

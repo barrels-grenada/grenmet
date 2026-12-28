@@ -11,15 +11,15 @@ minimum (items 39-42). The maximum is read from 14:00 on: the groups of the earl
 main hours repeat that of the day before. A day with no recorded extreme has none:
 an hourly air temperature never stands in for it. Two minima are given:
 
-- Of the night that ends on the day, 18:00 to 07:00: the minimum in the report of 08:00
-  (12 UTC), or a lower hourly temperature of the night.
-- Of the 24 hours that begin on the day, 07:00 to 07:00: the minimum in the report of
-  08:00 the next morning, or a lower value of those hours: an hourly temperature, or
-  the minimum of the reports of 20:00 and 02:00. These look back 18 and 24 hours, so
-  they count only when they are below that of 08:00 the same morning, which means
-  that they came after it. The day has no minimum when fewer than 18 of its hours have a
-  temperature (the rule of the wind), or when such a lower value cannot be placed
-  because the report of 08:00 the same morning is missing.
+- Tonight runs from 18:00 to 07:00. The forecast day runs from 07:00 to 07:00
+  and needs at least 18 hourly temperatures.
+- Use the lower of the 08:00 report's minimum and the readings in the window.
+  If the air at 08:00 is cooler than at 07:00, or than the last reading in the
+  window if 07:00 is missing, the reported low may be too late. Then a reading
+  in the window must be at or below the reported low.
+- For the forecast day, a lower low from 20:00 or 02:00 counts if it is below
+  the starting morning's report. If that report is missing, a lower low from
+  20:00 or 02:00 leaves the day's minimum unknown.
 
 The periods of the reports are those of WMO Region IV: 12 hours at 12 UTC, 18 at 00
 UTC, 24 at 06 UTC. Rainfall is the 24 hour
@@ -108,10 +108,11 @@ NIGHT_TO = 7
 
 @dataclass
 class _Day:
-    highest: list[float] = field(default_factory=list)
+    maxima: list[tuple[datetime, Decimal]] = field(default_factory=list)
     #: The minimum in the report of 08:00, and in those of 20:00 and 02:00 after it.
     morning_low: float | None = None
     later_lows: list[float] = field(default_factory=list)
+    morning_air: float | None = None
     #: Hourly temperatures of the night that ends on the day, and of the 24 hours from 07:00.
     night_air: list[float] = field(default_factory=list)
     day_air: list[float] = field(default_factory=list)
@@ -133,23 +134,38 @@ def _direction(winds: list[tuple[int | None, int]]) -> int | None:
     return round(math.degrees(math.atan2(east, north))) % 360 or 360
 
 
+def _still_falling(morning_air: float | None, readings: list[float]) -> bool:
+    # Readings are in time order and end at 07:00 or earlier.
+    return bool(readings) and morning_air is not None and morning_air < readings[-1]
+
+
 def _night_low(night: _Day) -> float | None:
     if night.morning_low is None:
         return None
-    return min([night.morning_low, *night.night_air])
+    lowest = min(night.night_air, default=night.morning_low)
+    if lowest > night.morning_low and _still_falling(
+        night.morning_air, night.night_air
+    ):
+        return None
+    return min(lowest, night.morning_low)
 
 
 def _day_low(seen: _Day, following: _Day) -> float | None:
-    """The lowest from 07:00 to 07:00; ``None`` when the readings cannot tell."""
+    """The lowest from 07:00 to 07:00, if the readings place it there."""
     if following.morning_low is None or len(seen.day_hours) < DAY_HOURS_MIN:
         return None
-    lowest = min([following.morning_low, *seen.day_air])
+    lowest = min(seen.day_air)
     later = min(seen.later_lows, default=lowest)
-    if later >= lowest:
-        return lowest
-    if seen.morning_low is None:  # it can be that of the night before
+    if later < min(lowest, following.morning_low):
+        if seen.morning_low is None:
+            return None
+        if later < seen.morning_low:
+            return later
+    if lowest > following.morning_low and _still_falling(
+        following.morning_air, seen.day_air
+    ):
         return None
-    return later if later < seen.morning_low else lowest
+    return min(lowest, following.morning_low)
 
 
 def _observed(day: date, seen: _Day, following: _Day) -> ObservedDay:
@@ -157,7 +173,8 @@ def _observed(day: date, seen: _Day, following: _Day) -> ObservedDay:
     speeds = [speed for _, speed in winds]
     return ObservedDay(
         day=day,
-        max_c=_decimal(max(seen.highest, default=None)),
+        max_c=max((value for _, value in seen.maxima), default=None),
+        max_readings=tuple(seen.maxima),
         min_c=_decimal(_night_low(seen)),
         day_min_c=_decimal(_day_low(seen, following)),
         rain_mm=_decimal(max(seen.rain, default=None)),
@@ -207,9 +224,9 @@ async def observed_days(station: str, first: date, last: date) -> list[ObservedD
 def _add(days: dict[date, _Day], at: datetime, workbook: dict[str, Any]) -> None:
     midnight = public.grenada_day_start(at)
     today = days[(midnight + public.GRENADA_OFFSET).date()]
-    highest = public.temperature(_text(workbook, "s3_max_temp"))
+    highest = _decimal(public.temperature(_text(workbook, "s3_max_temp")))
     if highest is not None and public.is_todays(at, midnight, public.HIGHEST_FROM):
-        today.highest.append(highest)
+        today.maxima.append((at, highest))
     rain = public.rain_24h_mm(_text(workbook, "s3_rainfall_24h"))
     rain_day = _rain_day(at)
     if rain is not None and rain_day is not None:
@@ -217,7 +234,11 @@ def _add(days: dict[date, _Day], at: datetime, workbook: dict[str, Any]) -> None
     # The report of an hour can be stored a few minutes before it.
     hour = at.astimezone(UTC) + public.EARLY + public.GRENADA_OFFSET
     from_seven = days[(hour - DAY_FROM).date()]
-    _add_temperatures(days, from_seven, hour, workbook)
+    # A late 07:00 reading is past the end of both temperature windows.
+    if hour.hour != NIGHT_TO or hour - public.EARLY <= hour.replace(
+        minute=0, second=0, microsecond=0
+    ):
+        _add_temperatures(days, from_seven, hour, workbook)
     _, direction, speed = public.wind(workbook)
     if speed is not None:
         from_seven.winds[hour.hour] = (direction, speed)
@@ -238,6 +259,8 @@ def _add_temperatures(
     air = public.temperature(_text(workbook, "air_temp"))
     if air is None:
         return
+    if hour.hour == MORNING_REPORT:
+        days[hour.date()].morning_air = air
     from_seven.day_air.append(air)
     from_seven.day_hours.add(hour.hour)
     if hour.hour >= NIGHT_FROM:

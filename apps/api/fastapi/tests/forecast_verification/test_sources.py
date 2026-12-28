@@ -147,6 +147,52 @@ async def test_the_forecast_is_the_last_revision_before_the_day_began(
     assert day.rain_expected is False
 
 
+async def test_tonight_uses_the_revision_at_six_not_midnight(
+    weather: async_sessionmaker[AsyncSession],
+) -> None:
+    product = uuid4()
+    await _revision(
+        weather,
+        product=product,
+        revision=1,
+        created=at(9, 21),
+        day1={"minTemperature": "24", "day1Max": "31"},
+    )
+    await _revision(
+        weather,
+        product=product,
+        revision=2,
+        created=at(10, 3),
+        day1={"minTemperature": "20", "day1Max": "32"},
+    )
+    (day,) = await wx_source.forecast_days(DAY, DAY)
+    assert (day.revision, day.max_c, day.tonight_min_c) == (2, Decimal(32), Decimal(24))
+
+
+async def test_withdrawal_counts_even_if_the_draft_changed_issue_date(
+    weather: async_sessionmaker[AsyncSession],
+) -> None:
+    product = uuid4()
+    await _revision(weather, product=product, revision=1, created=at(9, 21))
+    await _revision(
+        weather,
+        product=product,
+        revision=2,
+        created=at(9, 22),
+        action="draft",
+        issued="2026-12-10",
+    )
+    await _revision(
+        weather,
+        product=product,
+        revision=3,
+        created=at(9, 23),
+        action="withdraw",
+        issued="2026-12-10",
+    )
+    assert await wx_source.forecast_days(DAY, DAY) == []
+
+
 async def test_a_withdrawn_or_late_only_forecast_is_not_a_forecast(
     weather: async_sessionmaker[AsyncSession],
 ) -> None:
@@ -251,9 +297,10 @@ async def test_scoring_fails_on_a_missing_deployed_source(
     from unittest.mock import AsyncMock
 
     from src.config import settings
-    from src.forecast_verification import jobs
+    from src.forecast_verification import jobs, service
 
     monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(service, "grenada_today", lambda: date(2027, 1, 2))
     monkeypatch.setattr(wx_database, "create_session", lambda: None)
     monkeypatch.setattr(register_database, "create_session", lambda: None)
     if domain == "eregister":
@@ -309,6 +356,7 @@ def register(
 
 async def test_only_approved_recorded_values_count(register: AsyncSession) -> None:
     # 12:00 UTC and 22:00 UTC are 08:00 and 18:00 in Grenada on 10 December.
+    await _reading(register, at(10, 11), air_temp="241")
     await _reading(
         register,
         at(10, 12),
@@ -347,6 +395,7 @@ async def test_the_extremes_of_the_day_before_do_not_count(
 
     await _reading(register, at(10, 6), s3_max_temp="330", s3_min_temp="221")
     assert await recorded() == (None, None)
+    await _reading(register, at(10, 11), air_temp="243")
     await _reading(register, at(10, 12), s3_max_temp="330", s3_min_temp="243")
     assert await recorded() == (None, Decimal("24.3"))
     # The report of 14:00, stored five minutes early. Its minimum is not the night's.
@@ -370,6 +419,46 @@ async def _hours(
             await _reading(register, when, air_temp="270")
 
 
+async def test_a_low_after_seven_cannot_score_either_window(
+    register: AsyncSession,
+) -> None:
+    await _hours(register, at(10, 12), 21)
+    for hour in (9, 10, 11):
+        await _reading(register, at(11, hour), air_temp="240")
+    await _reading(register, at(11, 11, 30), air_temp="200")
+    await _reading(register, at(11, 12), air_temp="210", s3_min_temp="200")
+    (_, day), (night, _) = await _lows(), await _lows(DAY + timedelta(days=1))
+    assert day is None
+    assert night is None
+
+
+@pytest.mark.parametrize(
+    ("at_seven", "at_eight", "expected"),
+    [
+        ("244", "248", Decimal("24.1")),
+        ("244", "245", Decimal("24.1")),
+        ("244", "244", Decimal("24.1")),
+        ("244", "242", None),
+        (None, "248", Decimal("24.1")),
+        (None, "245", None),
+    ],
+)
+async def test_the_dawn_low_counts_unless_air_is_still_falling(
+    register: AsyncSession,
+    at_seven: str | None,
+    at_eight: str,
+    expected: Decimal | None,
+) -> None:
+    await _hours(register, at(10, 12), 21)
+    await _reading(register, at(11, 9), air_temp="251")
+    await _reading(register, at(11, 10), air_temp="246")
+    if at_seven is not None:
+        await _reading(register, at(11, 11), air_temp=at_seven)
+    await _reading(register, at(11, 12), air_temp=at_eight, s3_min_temp="241")
+    (_, day), (night, _) = await _lows(), await _lows(DAY + timedelta(days=1))
+    assert (night, day) == (expected, expected)
+
+
 async def test_the_minima_of_a_night_and_of_a_day(register: AsyncSession) -> None:
     """The night runs from 18:00 to 07:00, the day from 07:00 to 07:00."""
     # 18:00 the evening before and 08:00: outside the night.
@@ -380,7 +469,8 @@ async def test_the_minima_of_a_night_and_of_a_day(register: AsyncSession) -> Non
     await _reading(register, at(10, 6), air_temp="244", s3_min_temp="190")
     await _reading(register, at(10, 11), air_temp="240")
     # The next morning closes the 24 hours; its own reading is of the next day.
-    await _hours(register, at(10, 13), 23)
+    await _hours(register, at(10, 13), 22)
+    await _reading(register, at(11, 11), air_temp="238")
     await _reading(register, at(11, 12), air_temp="210", s3_min_temp="238")
     assert await _lows() == (Decimal("24.0"), Decimal("23.8"))
 
@@ -399,7 +489,12 @@ async def test_the_minima_of_a_night_and_of_a_day(register: AsyncSession) -> Non
 async def test_the_edges_of_the_night_and_of_the_day(
     register: AsyncSession, hour: datetime, night: str, day: str
 ) -> None:
-    await _hours(register, at(9, 22), 39, hour, at(10, 12), at(11, 12))
+    night_anchor, day_anchor = at(10, 9), at(11, 9)
+    await _hours(
+        register, at(9, 22), 39, hour, at(10, 12), at(11, 12), night_anchor, day_anchor
+    )
+    await _reading(register, night_anchor, air_temp="241")
+    await _reading(register, day_anchor, air_temp="238")
     for morning, low in ((at(10, 12), "241"), (at(11, 12), "238")):
         air = "200" if morning == hour else "270"
         await _reading(register, morning, air_temp=air, s3_min_temp=low)
@@ -411,7 +506,9 @@ async def test_the_edges_of_the_night_and_of_the_day(
 async def test_a_cold_shower_by_day_is_the_minimum_of_the_day(
     register: AsyncSession,
 ) -> None:
-    await _hours(register, at(10, 13), 23, at(10, 19), at(11, 0), at(11, 6))
+    await _hours(register, at(10, 13), 22, at(10, 19), at(11, 0), at(11, 6))
+    await _reading(register, at(11, 11), air_temp="238")
+    await _reading(register, at(10, 11), air_temp="241")
     await _reading(register, at(10, 12), s3_min_temp="241")
     await _reading(register, at(11, 12), s3_min_temp="238")
     # The report of 02:00 looks back 24 hours: 24.1 can be that of the night before.
@@ -429,6 +526,7 @@ async def test_the_report_of_two_at_night_can_hold_the_minimum(
     register: AsyncSession,
 ) -> None:
     await _hours(register, at(10, 13), 23, at(11, 6))
+    await _reading(register, at(10, 11), air_temp="241")
     await _reading(register, at(10, 12), s3_min_temp="241")
     await _reading(register, at(11, 6), s3_min_temp="225")
     await _reading(register, at(11, 12), s3_min_temp="238")
@@ -439,7 +537,8 @@ async def test_a_low_that_can_be_of_the_night_before_leaves_the_day_open(
     register: AsyncSession,
 ) -> None:
     """Without the report of 08:00 nobody knows on which side of it 22.7 was."""
-    await _hours(register, at(10, 13), 23, at(11, 0))
+    await _hours(register, at(10, 13), 22, at(11, 0))
+    await _reading(register, at(11, 11), air_temp="238")
     await _reading(register, at(11, 12), s3_min_temp="238")
     assert await _lows() == (None, Decimal("23.8"))
     await _reading(register, at(11, 0), s3_min_temp="227")
@@ -449,8 +548,10 @@ async def test_a_low_that_can_be_of_the_night_before_leaves_the_day_open(
 async def test_a_whole_day_waits_for_the_report_of_the_next_morning(
     register: AsyncSession,
 ) -> None:
+    await _reading(register, at(10, 11), air_temp="241")
     await _reading(register, at(10, 12), s3_min_temp="241")
-    await _hours(register, at(10, 13), 23, at(11, 0))
+    await _hours(register, at(10, 13), 22, at(11, 0))
+    await _reading(register, at(11, 11), air_temp="250")
     assert await _lows() == (Decimal("24.1"), None)
     await _reading(register, at(11, 12), s3_min_temp="250")
     # As low as at 08:00: it can be that of the night before.
@@ -459,13 +560,14 @@ async def test_a_whole_day_waits_for_the_report_of_the_next_morning(
 
 
 async def test_a_day_with_too_few_hours_has_no_minimum(register: AsyncSession) -> None:
+    await _reading(register, at(10, 11), air_temp="241")
     await _reading(register, at(10, 12), s3_min_temp="241")
     await _reading(register, at(11, 12), s3_min_temp="238")
     await _hours(register, at(10, 13), 17)
     # Stored early beside the reading of the hour itself: still one hour.
     await _reading(register, at(10, 17, 55), air_temp="270")
     assert await _lows() == (Decimal("24.1"), None)
-    await _reading(register, at(11, 8), air_temp="270")
+    await _reading(register, at(11, 8), air_temp="238")
     assert await _lows() == (Decimal("24.1"), Decimal("23.8"))
 
 

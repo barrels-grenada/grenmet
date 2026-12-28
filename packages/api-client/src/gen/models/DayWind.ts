@@ -26,4 +26,8 @@ export type DayWind = {
    * @default 18
    */
   required_hours?: number;
+  /**
+   * @default true
+   */
+  window_complete?: boolean;
 };

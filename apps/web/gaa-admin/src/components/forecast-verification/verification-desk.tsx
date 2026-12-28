@@ -241,12 +241,20 @@ function Measures({ report }: { report: ForecastVerification }) {
 }
 
 /** The upper end of the forecast range against the highest hourly wind. */
-function windText(wind: DayWind | null | undefined): string {
+type WindWithWindow = DayWind & { window_complete?: boolean };
+
+function windText(wind: WindWithWindow | null | undefined): string {
   const pair = `${num(wind?.forecast_max_kt ?? wind?.forecast_min_kt, "", 0)} / ${num(wind?.observed_max_kt, "", 0)}`;
   const hours = wind?.observed_hours;
-  // Earlier responses used 18 hours and did not include the threshold.
+  if (hours === null || hours === undefined) {
+    return pair;
+  }
+  if (wind?.window_complete === false) {
+    return `${pair} (${hours} approved hours, window still open)`;
+  }
+  // Earlier responses used 18 hours.
   const required = wind?.required_hours ?? 18;
-  if (hours !== null && hours !== undefined && hours < required) {
+  if (hours < required) {
     return `${pair} (${hours} of ${required} approved hours, not scored)`;
   }
   return pair;

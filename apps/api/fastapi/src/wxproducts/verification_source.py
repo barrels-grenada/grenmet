@@ -8,10 +8,9 @@ Day 1 is the lowest in those 24 hours. The minimum of the block Tonight
 (``minTemperature``) is the lowest from 18:00 to 07:00 before it (GMS, 24 December 2026).
 
 What is matched: the forecast for a Grenada day as the evening outlook of the
-day before gave it (``day1Max``, ``day1Min``, ``day1RainChance``, ``day1Wind...``). Only the
-newest published revision saved before that day began counts, and a withdrawn
-product is not a forecast: a revision published late, or after the event, never
-creates skill. The public forecast is national; the station comparison says so
+day before gave it (``day1Max``, ``day1Min``, ``day1RainChance``, ``day1Wind...``).
+Day 1 uses the outlook in force before midnight. Tonight uses the outlook
+in force at 18:00. The public forecast is national; the station comparison says so
 (``docs/operations/forecast-quality.md``).
 
 Rain: GMS has not defined the rain chance event, so the reading here is
@@ -26,7 +25,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import RowMapping, text
 
 from src import verification_sources
 from src.verification_sources import ForecastDay
@@ -55,7 +54,14 @@ _SQL = text(
     JOIN authored_products p ON p.id = r.product_id
     WHERE p.kind = :kind
       AND r.action IN ('publish', 'withdraw')
-      AND left(r.content #>> '{values,issuedAt}', 10) BETWEEN :first AND :last
+      AND r.created_at < :stop
+      AND EXISTS (
+          SELECT 1
+          FROM authored_product_revisions candidate
+          WHERE candidate.product_id = r.product_id
+            AND candidate.action = 'publish'
+            AND left(candidate.content #>> '{values,issuedAt}', 10) BETWEEN :first AND :last
+      )
     ORDER BY r.product_id, r.revision
     """
 )
@@ -126,6 +132,18 @@ def _day_start(day: date) -> datetime:
     return datetime(day.year, day.month, day.day, tzinfo=GRENADA).astimezone(UTC)
 
 
+def _target_day(row: RowMapping) -> date | None:
+    values = _values(row["vals"])
+    try:
+        day = date.fromisoformat(str(values.get("issuedAt") or "")[:10]) + timedelta(
+            days=1
+        )
+    except ValueError, OverflowError:
+        return None
+    stated = str(values.get("day1Date") or "")[:10]
+    return day if not stated or stated == day.isoformat() else None
+
+
 async def forecast_days(first: date, last: date) -> list[ForecastDay]:
     """The day-ahead forecast of each Grenada day from ``first`` to ``last``."""
     session = wx_database.create_session()
@@ -138,35 +156,43 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
         "kind": EVENING_KIND,
         "first": (first - timedelta(days=1)).isoformat(),
         "last": (last - timedelta(days=1)).isoformat(),
+        "stop": _day_start(last),
     }
     async with session:
         rows = (await session.execute(_SQL, window)).mappings().all()
-    by_product: dict[Any, list[Any]] = defaultdict(list)
+    by_product: dict[Any, list[RowMapping]] = defaultdict(list)
     for row in rows:
         by_product[row["product_id"]].append(row)
-    # Per target day, the newest revision (across products) saved before the day.
-    chosen: dict[date, Any] = {}
+    chosen: dict[date, RowMapping] = {}
+    tonight: dict[date, RowMapping] = {}
     for revisions in by_product.values():
-        for row in revisions:
-            values = _values(row["vals"])
-            issued = str(values.get("issuedAt") or "")[:10]
-            try:
-                day = date.fromisoformat(issued) + timedelta(days=1)
-            except ValueError:
+        targets = {_target_day(row) for row in revisions if row["action"] == "publish"}
+        for day in targets:
+            if day is None or not first <= day <= last:
                 continue
-            if not first <= day <= last or row["created_at"] >= _day_start(day):
-                continue
-            current = chosen.get(day)
-            if current is None or row["created_at"] > current["created_at"]:
-                chosen[day] = row
+            midnight = _day_start(day)
+            cutoffs = (
+                (chosen, midnight - timedelta(microseconds=1)),
+                (tonight, midnight - timedelta(hours=6)),
+            )
+            for picks, cutoff in cutoffs:
+                active = next(
+                    (row for row in reversed(revisions) if row["created_at"] <= cutoff),
+                    None,
+                )
+                if (
+                    active is None
+                    or active["action"] != "publish"
+                    or _target_day(active) != day
+                ):
+                    continue
+                current = picks.get(day)
+                if current is None or active["created_at"] > current["created_at"]:
+                    picks[day] = active
     days: list[ForecastDay] = []
     for day, row in sorted(chosen.items()):
         values = _values(row["vals"])
-        if row["action"] != "publish":
-            continue
-        stated = str(values.get("day1Date") or "")[:10]
-        if stated and stated != day.isoformat():
-            continue
+        night = tonight.get(day)
         days.append(
             ForecastDay(
                 day=day,
@@ -176,7 +202,9 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
                 max_c=_celsius(values.get("day1Max")),
                 min_c=_celsius(values.get("day1Min")),
                 rain_expected=rain_expected(values.get("day1RainChance")),
-                tonight_min_c=_celsius(values.get("minTemperature")),
+                tonight_min_c=_celsius(_values(night["vals"]).get("minTemperature"))
+                if night is not None
+                else None,
                 **_wind(values),
             )
         )

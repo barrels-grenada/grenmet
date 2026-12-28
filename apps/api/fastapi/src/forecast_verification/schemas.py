@@ -44,6 +44,7 @@ class DayWind(BaseModel):
     direction_right: bool | None
     #: Minimum number of approved hours needed to score the day's wind.
     required_hours: int = scoring.WIND_HOURS_MIN
+    window_complete: bool = True
 
 
 class VerificationDay(BaseModel):
@@ -64,7 +65,7 @@ class VerificationDay(BaseModel):
     max_abs_error_c: float | None
     min_abs_error_c: float | None
     rain_outcome: RainOutcome | None
-    #: The night before the day, from the block Tonight of the same issue. The other
+    #: The night before the day, from the outlook in force at 18:00. The other
     #: minimum is the lowest of the day's own 24 hours.
     forecast_tonight_min_c: float | None = None
     observed_tonight_min_c: float | None = None

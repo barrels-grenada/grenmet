@@ -21,7 +21,13 @@ from src.verification_sources import ForecastDay, ObservedDay
 
 from . import open_meteo, scoring
 from .config import ReferenceConfig, reference_settings
-from .models import DailyScore, RainOutcome, ReferenceFetch, ReferenceForecast
+from .models import (
+    DailyScore,
+    LegacyDailyScore,
+    RainOutcome,
+    ReferenceFetch,
+    ReferenceForecast,
+)
 from .schemas import (
     DayWind,
     DirectionScores,
@@ -42,6 +48,7 @@ logger = logging.getLogger(__name__)
 MBIA_STATION = "78958"
 #: Days back the nightly job rescores, so a late approval fills in its day.
 RESCORE_DAYS = 100
+FIRST_SCORE_DAY = date(2027, 1, 1)
 #: Rows of one write.
 WRITE_ROWS = 500
 #: The longest range one read may ask for.
@@ -52,6 +59,7 @@ BASIS = (
     "record at MBIA (78958). Scores show how the national forecast fared at the "
     "airport, not how accurate it is across Grenada. The forecast matched is the "
     "evening outlook of the day before, as last published before midnight in Grenada. "
+    "Tonight uses the outlook in force at 6 PM. "
     "A forecast day runs from 7 AM to 7 AM: its minimum is the lowest in those 24 "
     "hours, and the minimum of Tonight the lowest from 6 PM to 7 AM before it. "
     "Rain is a 24 hour total of 0.2 mm or more, read at 8 AM the next day, so it "
@@ -59,7 +67,7 @@ BASIS = (
     "forecast calls for rain on Medium or High, or 50 % and over (provisional until "
     "GMS defines the event). Wind is the highest hourly wind of the forecast day "
     "against the upper end of the forecast range. "
-    "A day with no approved record of a value has no score for it."
+    "A day without enough approved readings has no score for that value."
 )
 
 
@@ -74,11 +82,7 @@ def _naive_utc(moment: datetime) -> datetime:
 def _row(
     day: ForecastDay, observed: dict[date, ObservedDay], *, today: date
 ) -> dict[str, object]:
-    """The stored row of a day: both sides, their score and persistence.
-
-    Persistence is the newest that was complete in the evening before the day: the
-    maximum of that date and the minimum of the night that ended on it, as the register
-    has them in the end, and the newest whole 24 hours of minimum, rain and wind."""
+    """The forecast, observations, scores and values for persistence."""
     none = ObservedDay(day=day.day, max_c=None, min_c=None, rain_mm=None)
     one = timedelta(days=1)
     seen = observed.get(day.day, none)
@@ -86,7 +90,12 @@ def _row(
     last_whole = observed.get(day.day - 2 * one, none)
     scored = scoring.score_day(day, seen)
     # The night after yesterday is not over: its winds would be those of a part.
-    wind = seen if day.day + one < today else none
+    wind_window_complete = day.day + one < today
+    maximum_report = max(
+        (reading for reading in before.max_readings if reading[0] <= day.published_at),
+        key=lambda reading: reading[0],
+        default=None,
+    )
     return {
         "station_id": MBIA_STATION,
         "day": day.day,
@@ -106,12 +115,13 @@ def _row(
         "forecast_tonight_min_c": day.tonight_min_c,
         "observed_tonight_min_c": seen.min_c,
         "observed_rain_mm": seen.rain_mm,
-        "observed_wind_max_kt": wind.wind_max_kt,
-        "observed_wind_mean_kt": wind.wind_mean_kt,
-        "observed_wind_dir_deg": wind.wind_dir_deg,
-        "observed_wind_hours": wind.wind_hours,
-        "observed_gust_kt": wind.gust_kt,
-        "persistence_max_c": before.max_c,
+        "observed_wind_max_kt": seen.wind_max_kt,
+        "observed_wind_mean_kt": seen.wind_mean_kt,
+        "observed_wind_dir_deg": seen.wind_dir_deg,
+        "observed_wind_hours": seen.wind_hours,
+        "observed_gust_kt": seen.gust_kt,
+        "wind_window_complete": wind_window_complete,
+        "persistence_max_c": maximum_report[1] if maximum_report else None,
         "persistence_min_c": last_whole.day_min_c,
         "persistence_tonight_min_c": before.min_c,
         "persistence_rain": None
@@ -134,7 +144,9 @@ async def score_recent(session: AsyncSession, *, today: date) -> int:
 
     Today is left out: its observations are not all in. Returns the days written."""
     last = today - timedelta(days=1)
-    first = today - timedelta(days=RESCORE_DAYS)
+    first = max(FIRST_SCORE_DAY, today - timedelta(days=RESCORE_DAYS))
+    if last < first:
+        return 0
     if not verification_sources.sources_ready():
         logger.warning(
             "Forecast verification has no source registered",
@@ -146,7 +158,19 @@ async def score_recent(session: AsyncSession, *, today: date) -> int:
             DailyScore.station_id == MBIA_STATION, DailyScore.method < scoring.METHOD
         )
     )
-    first = min(first, oldest or first)
+    unscored_legacy = await session.scalar(
+        select(func.min(LegacyDailyScore.day)).where(
+            LegacyDailyScore.station_id == MBIA_STATION,
+            LegacyDailyScore.day >= FIRST_SCORE_DAY,
+            ~select(DailyScore.day)
+            .where(
+                DailyScore.station_id == LegacyDailyScore.station_id,
+                DailyScore.day == LegacyDailyScore.day,
+            )
+            .exists(),
+        )
+    )
+    first = max(FIRST_SCORE_DAY, min(first, oldest or first, unscored_legacy or first))
     # Both sources read other databases: no transaction stays open for them.
     await end_transaction(session)
     forecasts = await verification_sources.forecast_days(first, last)
@@ -403,7 +427,7 @@ def _rain_scores(outcomes: list[RainOutcome | None]) -> RainScores:
 
 def _wind_kt(row: DailyScore) -> tuple[Decimal | None, Decimal | None]:
     """Forecast and observed speed; no observed one on a day with too few hours."""
-    whole = scoring.whole_wind(row.observed_wind_hours)
+    whole = row.wind_window_complete and scoring.whole_wind(row.observed_wind_hours)
     return (
         scoring.forecast_wind(row.forecast_wind_min_kt, row.forecast_wind_max_kt),
         row.observed_wind_max_kt if whole else None,
@@ -411,7 +435,7 @@ def _wind_kt(row: DailyScore) -> tuple[Decimal | None, Decimal | None]:
 
 
 def _direction_right(row: DailyScore) -> bool | None:
-    if not scoring.whole_wind(row.observed_wind_hours):
+    if not row.wind_window_complete or not scoring.whole_wind(row.observed_wind_hours):
         return None
     return scoring.direction_right(
         (row.forecast_wind_from_deg, row.forecast_wind_to_deg),
@@ -480,6 +504,7 @@ def _day_wind(row: DailyScore) -> DayWind:
         observed_mean_kt=_float(row.observed_wind_mean_kt),
         observed_dir_deg=row.observed_wind_dir_deg,
         observed_hours=row.observed_wind_hours,
+        window_complete=row.wind_window_complete,
         observed_gust_kt=_float(row.observed_gust_kt),
         error_kt=scoring.signed(*_wind_kt(row)),
         direction_right=_direction_right(row),
@@ -519,6 +544,15 @@ async def verification(
     ).all()
     # A row of older rules is about another period: left out until it is scored again.
     rows = [row for row in stored if row.method == scoring.METHOD]
+    waiting_legacy = await session.scalar(
+        select(func.count())
+        .select_from(LegacyDailyScore)
+        .where(
+            LegacyDailyScore.station_id == MBIA_STATION,
+            LegacyDailyScore.day.between(max(start, FIRST_SCORE_DAY), end),
+            LegacyDailyScore.day.not_in([row.day for row in stored]),
+        )
+    )
     # The reference issued the Grenada day before its target: the same lead as the
     # published evening outlook. A later issue never stands in for it.
     one_day = timedelta(days=1)
@@ -591,5 +625,5 @@ async def verification(
         basis=BASIS,
         summary=summary,
         days=listed,
-        waiting_days=len(stored) - len(rows),
+        waiting_days=len(stored) - len(rows) + (waiting_legacy or 0),
     )

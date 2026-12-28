@@ -83,6 +83,8 @@ class ObservedDay:
     gust_kt: Decimal | None = None
     #: The lowest from 07:00 of the day to 07:00 of the next.
     day_min_c: Decimal | None = None
+    #: Reported maxima with their observation times.
+    max_readings: tuple[tuple[datetime, Decimal], ...] = ()
 
 
 @dataclass(frozen=True)

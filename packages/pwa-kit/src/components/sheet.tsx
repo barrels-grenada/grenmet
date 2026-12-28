@@ -4,9 +4,12 @@ import type { ReactNode, RefObject } from "react";
 import { useId, useRef, useState } from "react";
 import { Drawer } from "vaul";
 import { useBackStep } from "../lib/back-step";
+import { Icon } from "./icons";
 
 interface SheetProps {
   readonly children: ReactNode;
+  /** A button to leave, for a sheet that has no Cancel of its own. */
+  readonly closeButton?: boolean;
   /** Where focus goes when the sheet opens, such as its first field. */
   readonly initialFocus?: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
@@ -34,6 +37,7 @@ interface SheetProps {
  */
 export function Sheet({
   children,
+  closeButton = false,
   initialFocus,
   onClose,
   open,
@@ -86,9 +90,21 @@ export function Sheet({
           ref={sheet}
         >
           <Drawer.Handle className="bg-pwa-rule! mx-auto h-1.5! w-12! rounded-full" />
-          <Drawer.Title className="text-xl font-semibold" id={titleId}>
-            {title}
-          </Drawer.Title>
+          <div className="flex items-center justify-between gap-3">
+            <Drawer.Title className="text-xl font-semibold" id={titleId}>
+              {title}
+            </Drawer.Title>
+            {closeButton ? (
+              <button
+                aria-label="Close"
+                className="-my-2 -mr-2.5 grid size-11 shrink-0 place-items-center"
+                onClick={onClose}
+                type="button"
+              >
+                <Icon name="close" />
+              </button>
+            ) : null}
+          </div>
           <div className="contents" key={opening}>
             {children}
           </div>

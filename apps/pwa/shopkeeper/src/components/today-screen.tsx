@@ -3,6 +3,7 @@
 import { NoConnection } from "@barrelsgd/pwa-kit/components/no-connection";
 import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import { useBackOnline } from "@barrelsgd/pwa-kit/lib/use-online";
+import { useWide } from "@barrelsgd/pwa-kit/lib/use-wide";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatSoldAt, ReceiptView } from "@/components/receipt-view";
 import { ALERT, BUTTON, BUTTON_QUIET, NOTICE } from "@/components/ui";
@@ -33,6 +34,7 @@ export function TodayScreen({
   const [selected, setSelected] = useState<Receipt | null>(null);
   const [more, setMore] = useState(false);
   const [pages, setPages] = useState(1);
+  const wide = useWide();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -72,27 +74,29 @@ export function TodayScreen({
     }
   }
 
-  if (selected) {
-    return (
-      <SaleDetail
-        businessId={businessId}
-        businessName={businessName}
-        onBack={() => setSelected(null)}
-        onVoided={() => {
-          setSelected(null);
-          void load();
-        }}
-        receipt={selected}
-        session={session}
-      />
-    );
+  const detail = selected ? (
+    <SaleDetail
+      businessId={businessId}
+      businessName={businessName}
+      key={selected.id}
+      onBack={() => setSelected(null)}
+      onVoided={() => {
+        setSelected(null);
+        void load();
+      }}
+      receipt={selected}
+      session={session}
+    />
+  ) : null;
+  if (detail && !wide) {
+    return detail;
   }
 
   if (day === null && problem?.kind === "no-signal") {
     return <NoConnection app="Shop Keeper" onRetry={load} />;
   }
 
-  return (
+  const list = (
     <section aria-labelledby="today-title" className="flex flex-col gap-4">
       <h2 className="text-2xl font-semibold tracking-tight" id="today-title">
         Today
@@ -114,47 +118,12 @@ export function TodayScreen({
       ) : null}
       {day ? (
         <>
-          <div className="bg-pwa-surface flex flex-col gap-1 rounded-lg p-4">
-            <p className="text-pwa-muted text-sm">Takings today</p>
-            <p className="text-3xl font-semibold">
-              {formatMoney(day.totalMinor)}
-            </p>
-            <p className="text-pwa-muted text-sm">
-              {day.saleCount} {day.saleCount === 1 ? "sale" : "sales"}
-              {day.voidCount > 0 ? `, ${day.voidCount} voided` : ""}
-            </p>
-          </div>
-          {day.sales.length === 0 ? (
-            <p className={NOTICE} role="status">
-              No sales yet today.
-            </p>
-          ) : (
-            <ul className="divide-pwa-rule flex flex-col divide-y">
-              {day.sales.map((sale) => (
-                <li key={sale.id}>
-                  <button
-                    className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left"
-                    onClick={() => setSelected(sale)}
-                    type="button"
-                  >
-                    <span className="flex flex-col">
-                      <span className="font-semibold">
-                        Receipt {sale.receipt_number}
-                        {sale.kind === "void" ? " (void)" : ""}
-                        {sale.voided_by_sale_id ? " (voided)" : ""}
-                      </span>
-                      <span className="text-pwa-muted text-sm">
-                        {formatSoldAt(sale.sold_at)}
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-semibold">
-                      {formatMoney(sale.total_minor, sale.currency)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <DaySummary day={day} />
+          <SaleRows
+            onOpen={setSelected}
+            open={selected?.id ?? null}
+            sales={day.sales}
+          />
           {day.sales.length < day.count ? (
             <button
               className={BUTTON_QUIET}
@@ -176,6 +145,95 @@ export function TodayScreen({
         </>
       ) : null}
     </section>
+  );
+  // On a tablet or a computer the receipt opens beside the day's sales.
+  return wide ? (
+    <div className="mx-auto grid max-w-5xl grid-cols-2 items-start gap-8">
+      {list}
+      {detail ?? <p className={NOTICE}>Tap a sale to see its receipt here.</p>}
+    </div>
+  ) : (
+    list
+  );
+}
+
+function DaySummary({ day }: { readonly day: DaySales }) {
+  return (
+    <div className="bg-pwa-surface flex flex-col gap-1 rounded-lg p-4">
+      <p className="text-pwa-muted text-sm">Takings today</p>
+      <p className="text-3xl font-semibold">{formatMoney(day.totalMinor)}</p>
+      <p className="text-pwa-muted text-sm">
+        {day.saleCount} {day.saleCount === 1 ? "sale" : "sales"}
+        {day.voidCount > 0 ? `, ${day.voidCount} voided` : ""}
+      </p>
+    </div>
+  );
+}
+
+function SaleRows({
+  onOpen,
+  open,
+  sales,
+}: {
+  readonly onOpen: (sale: Receipt) => void;
+  /** The id of the sale whose receipt is on the page. */
+  readonly open: string | null;
+  readonly sales: readonly Receipt[];
+}) {
+  if (sales.length === 0) {
+    return (
+      <p className={NOTICE} role="status">
+        No sales yet today.
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-pwa-rule flex flex-col divide-y">
+      {sales.map((sale) => (
+        <SaleRow
+          key={sale.id}
+          onOpen={() => onOpen(sale)}
+          open={open === sale.id}
+          sale={sale}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function SaleRow({
+  onOpen,
+  open,
+  sale,
+}: {
+  readonly onOpen: () => void;
+  /** Its receipt is the one on the page. */
+  readonly open: boolean;
+  readonly sale: Receipt;
+}) {
+  return (
+    <li>
+      <button
+        aria-current={open ? "true" : undefined}
+        className="aria-[current]:bg-pwa-surface flex min-h-14 w-full items-center justify-between gap-3 rounded-lg py-2 text-left aria-[current]:px-3"
+        onClick={onOpen}
+        type="button"
+      >
+        <span className="flex flex-col">
+          <span className="font-semibold">
+            Receipt {sale.receipt_number}
+            {sale.kind === "void" ? " (void)" : ""}
+            {sale.voided_by_sale_id ? " (voided)" : ""}
+          </span>
+          <span className="text-pwa-muted text-sm">
+            {formatSoldAt(sale.sold_at)}
+          </span>
+        </span>
+        <span className="shrink-0 font-semibold tabular-nums">
+          {formatMoney(sale.total_minor, sale.currency)}
+        </span>
+      </button>
+    </li>
   );
 }
 

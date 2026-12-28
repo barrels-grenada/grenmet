@@ -1,5 +1,6 @@
 "use client";
 
+import type { AppTabs } from "@barrelsgd/pwa-kit/components/app-bar";
 import { DraftNotice } from "@barrelsgd/pwa-kit/components/draft-notice";
 import {
   NoConnection,
@@ -7,14 +8,19 @@ import {
 } from "@barrelsgd/pwa-kit/components/no-connection";
 import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import { useBackOnline } from "@barrelsgd/pwa-kit/lib/use-online";
+import { useStartAtTop } from "@barrelsgd/pwa-kit/lib/use-start-at-top";
+import { useWide } from "@barrelsgd/pwa-kit/lib/use-wide";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BasketBar, BasketPane } from "@/components/basket";
 import { InstallAfterSale } from "@/components/install-after-sale";
 import type { SaleState } from "@/components/pay-panel";
 import { IDLE_SALE, PayPanel } from "@/components/pay-panel";
+import { Products } from "@/components/products";
 import { ReceiptView } from "@/components/receipt-view";
-import { SellScreen } from "@/components/sell-screen";
 import { TodayScreen } from "@/components/today-screen";
 import { ALERT, BUTTON, NOTICE } from "@/components/ui";
+import type { Cart } from "@/lib/cart";
 import { toSaleBody } from "@/lib/cart";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -44,20 +50,16 @@ interface TillProps {
   readonly business: BusinessChoice;
   /** Told whenever a sale may exist, so sign-out can wait too. */
   readonly onPending?: (pending: boolean) => void;
-  readonly onSwitchBusiness: () => void;
   readonly session: ShopSession;
+  /** Draws the top line with these screens in it, and what stands under it. */
+  readonly top: (tabs: AppTabs<"sell" | "today">) => ReactNode;
 }
 
 /**
  * The till for one business: Sell and Today, a receipt after each sale. The
  * basket and the sale in flight live here, so switching tabs loses neither.
  */
-export function Till({
-  business,
-  onPending,
-  onSwitchBusiness,
-  session,
-}: TillProps) {
+export function Till({ business, onPending, session, top }: TillProps) {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   // A sale that may already exist is restored from localStorage (it survives an app restart), and
@@ -244,81 +246,18 @@ export function Till({
   }, [load]);
   useBackOnline(load);
 
-  const tab = view.name === "today" ? "today" : "sell";
+  /** Tapping a product under a receipt starts the next sale. */
+  function changeBasket(next: Cart) {
+    changeCart(next);
+    if (view.name === "receipt") {
+      setView({ name: "sell" });
+    }
+  }
 
-  return (
+  const picking = view.name === "sell" && !paying;
+  const products = (
     <>
-      <div className="flex flex-col gap-1">
-        <p className="text-pwa-muted text-sm">Business</p>
-        <p className="text-lg font-semibold break-words">{business.name}</p>
-        <button
-          className="text-pwa-accent min-h-11 self-start font-semibold disabled:opacity-60"
-          disabled={pending}
-          onClick={onSwitchBusiness}
-          type="button"
-        >
-          Switch business
-        </button>
-        {pending ? (
-          <p className="text-pwa-muted text-sm">
-            Settle the sale in progress first (check it on the Sell tab) before
-            switching business or signing out.
-          </p>
-        ) : null}
-      </div>
-
-      {catalogue ? (
-        <OfflineNotice>
-          Prices may be out of date, and a sale waits until the signal is back.
-          Your basket stays here.
-        </OfflineNotice>
-      ) : null}
-
-      {view.name === "today" ? (
-        <TodayScreen
-          businessId={business.id}
-          businessName={business.name}
-          session={session}
-        />
-      ) : null}
-
-      {view.name === "receipt" ? (
-        <div className="flex flex-col gap-4">
-          <p className="font-semibold" role="status">
-            Sale recorded.
-          </p>
-          {view.mayDiffer ? (
-            <p className={NOTICE} role="status">
-              {RECEIPT_MAY_DIFFER}
-            </p>
-          ) : null}
-          <ReceiptView businessName={business.name} receipt={view.receipt} />
-          <button
-            className={BUTTON}
-            onClick={() => setView({ name: "sell" })}
-            type="button"
-          >
-            New sale
-          </button>
-          {/* Under the receipt and New sale, never beside Complete sale. */}
-          <InstallAfterSale />
-        </div>
-      ) : null}
-
-      {view.name === "sell" && paying ? (
-        <PayPanel
-          cart={cart}
-          initialCash={slot.current?.cashText ?? ""}
-          onBack={() => setPaying(false)}
-          onCancelSale={cancelSale}
-          onCheckAgain={() => void reconcile()}
-          onConfirmRecorded={confirmRecorded}
-          onOpenToday={() => setView({ name: "today" })}
-          onSubmit={(tendered, cashText) => void submitSale(tendered, cashText)}
-          sale={sale}
-        />
-      ) : null}
-      {view.name === "sell" && !paying && problem ? (
+      {problem ? (
         <CatalogueProblem
           kept={basket.waiting}
           nothing={catalogue === null}
@@ -326,45 +265,179 @@ export function Till({
           problem={problem}
         />
       ) : null}
-      {view.name === "sell" && !paying && basket.cameBack ? (
+      {picking && basket.cameBack ? (
         <DraftNotice onClear={() => changeCart([])}>
           {basket.cameBack}
         </DraftNotice>
       ) : null}
-      {view.name === "sell" && !paying && !problem && catalogue === null ? (
+      {!problem && catalogue === null ? (
         <p className="text-pwa-muted text-base" role="status">
           Loading products…
         </p>
       ) : null}
-      {view.name === "sell" && !paying && catalogue ? (
-        <SellScreen
+      {catalogue ? (
+        <Products
           businessId={business.id}
           cart={cart}
           catalogue={catalogue}
-          onCart={changeCart}
-          onCharge={() => setPaying(true)}
+          onCart={changeBasket}
           session={session}
         />
       ) : null}
+    </>
+  );
+  let step: ReactNode = null;
+  if (view.name === "receipt") {
+    step = (
+      <SaleDone
+        businessName={business.name}
+        onNext={() => setView({ name: "sell" })}
+        view={view}
+      />
+    );
+  } else if (paying) {
+    step = (
+      <PayPanel
+        cart={cart}
+        initialCash={slot.current?.cashText ?? ""}
+        onBack={() => setPaying(false)}
+        onCancelSale={cancelSale}
+        onCheckAgain={() => void reconcile()}
+        onConfirmRecorded={confirmRecorded}
+        onOpenToday={() => setView({ name: "today" })}
+        onSubmit={(tendered, cashText) => void submitSale(tendered, cashText)}
+        sale={sale}
+      />
+    );
+  }
+  const basketProps = {
+    cart,
+    onCart: changeCart,
+    onCharge: () => setPaying(true),
+  };
 
-      <nav
-        aria-label="Shop Keeper"
-        className="bg-pwa-background border-pwa-rule fixed inset-x-0 bottom-0 z-20 border-t pb-[env(safe-area-inset-bottom)]"
-      >
-        <div className="mx-auto grid h-16 w-full max-w-xl grid-cols-2">
-          <TabButton
-            current={tab === "sell"}
-            label="Sell"
-            onClick={() => setView({ name: "sell" })}
-          />
-          <TabButton
-            current={tab === "today"}
-            label="Today"
-            onClick={() => setView({ name: "today" })}
+  return (
+    <>
+      {top({
+        current: view.name === "today" ? "today" : "sell",
+        items: TABS,
+        onTab: (id) =>
+          setView(id === "today" ? { name: "today" } : { name: "sell" }),
+      })}
+
+      {catalogue ? (
+        <div className="contents md:block md:px-6 md:pt-3 md:empty:hidden">
+          <OfflineNotice>
+            Prices may be out of date, and a sale waits until the signal is
+            back. Your basket stays here.
+          </OfflineNotice>
+        </div>
+      ) : null}
+
+      {view.name === "today" ? (
+        <div className="contents md:block md:min-h-0 md:flex-1 md:overflow-y-auto md:p-6 lg:p-8">
+          <TodayScreen
+            businessId={business.id}
+            businessName={business.name}
+            session={session}
           />
         </div>
-      </nav>
+      ) : (
+        <SellLayout
+          basket={basketProps}
+          products={products}
+          step={step}
+          // The basket must not change under the cash step.
+          still={paying}
+        />
+      )}
     </>
+  );
+}
+
+const TABS = [
+  { icon: "basket", id: "sell", label: "Sell" },
+  { icon: "receipt", id: "today", label: "Today" },
+] as const;
+
+/**
+ * Selling. On a phone one thing at a time: the products, or the step after them.
+ * With room for two columns the products stay, and the basket, the cash step and
+ * the receipt take turns on the right.
+ */
+function SellLayout({
+  basket,
+  products,
+  step,
+  still,
+}: {
+  readonly basket: {
+    readonly cart: Cart;
+    readonly onCart: (next: Cart) => void;
+    readonly onCharge: () => void;
+  };
+  readonly products: ReactNode;
+  /** The cash step or the receipt; null while the cashier picks products. */
+  readonly step: ReactNode;
+  readonly still: boolean;
+}) {
+  const wide = useWide();
+  if (!wide) {
+    return (
+      step ?? (
+        <>
+          <div className="flex flex-col gap-4 pb-20">{products}</div>
+          <BasketBar {...basket} />
+        </>
+      )
+    );
+  }
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div
+        className={`flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6 lg:px-8 ${still ? "opacity-50" : ""}`}
+        inert={still}
+      >
+        {products}
+      </div>
+      <aside
+        aria-label="This sale"
+        className="border-pwa-rule w-[23rem] shrink-0 overflow-y-auto border-l p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] xl:w-[26rem] xl:p-6"
+      >
+        {step ?? <BasketPane {...basket} />}
+      </aside>
+    </div>
+  );
+}
+
+/** The receipt of the sale that was just recorded. */
+function SaleDone({
+  businessName,
+  onNext,
+  view,
+}: {
+  readonly businessName: string;
+  readonly onNext: () => void;
+  readonly view: Extract<View, { name: "receipt" }>;
+}) {
+  useStartAtTop();
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="font-semibold" role="status">
+        Sale recorded.
+      </p>
+      {view.mayDiffer ? (
+        <p className={NOTICE} role="status">
+          {RECEIPT_MAY_DIFFER}
+        </p>
+      ) : null}
+      <ReceiptView businessName={businessName} receipt={view.receipt} />
+      <button className={BUTTON} onClick={onNext} type="button">
+        New sale
+      </button>
+      {/* Under the receipt and New sale, never beside Complete sale. */}
+      <InstallAfterSale />
+    </div>
   );
 }
 
@@ -392,22 +465,5 @@ function CatalogueProblem({
         Try again
       </button>
     </div>
-  );
-}
-
-function TabButton(props: {
-  readonly current: boolean;
-  readonly label: string;
-  readonly onClick: () => void;
-}) {
-  return (
-    <button
-      aria-current={props.current ? "page" : undefined}
-      className={`min-h-12 text-base font-semibold ${props.current ? "text-pwa-accent" : "text-pwa-muted"}`}
-      onClick={props.onClick}
-      type="button"
-    >
-      {props.label}
-    </button>
   );
 }

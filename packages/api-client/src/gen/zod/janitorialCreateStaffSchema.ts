@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { janitorialStaffMemberSchema } from "./janitorialStaffMemberSchema.js";
 import { staffCreateSchema } from "./staffCreateSchema.js";
+import { stepUpRefusalBodySchema } from "./stepUpRefusalBodySchema.js";
 
 /**
  * JanitorialStaffMember
@@ -20,10 +21,11 @@ export const janitorialCreateStaffStatus201Schema = janitorialStaffMemberSchema;
 export const janitorialCreateStaffStatus401Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * StepUpRefusalBody
+ * A 403 from a route that can ask for a recent code (ADR-0070): the readable
+ * ``detail``, and ``code`` when a code is what is missing.
  */
-export const janitorialCreateStaffStatus403Schema = apiErrorSchema;
+export const janitorialCreateStaffStatus403Schema = stepUpRefusalBodySchema;
 
 /**
  * ApiError

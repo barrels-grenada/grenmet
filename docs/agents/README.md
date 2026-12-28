@@ -16,6 +16,7 @@ direct them need beyond the root `AGENTS.md`.
 | [extended-rules.md](extended-rules.md) | Follow design, branding, telemetry and monitoring rules. |
 | [primitives.md](primitives.md) | Reuse shared helpers before writing new ones. |
 | [engineering-principles.md](engineering-principles.md) | Choose between options, with the gate behind each principle. |
+| [waiting-work.md](waiting-work.md) | See who has to act next on open work, or record why you stopped. |
 | [routines.md](routines.md) | Run or edit unattended agent routines and their shared rules. |
 | [review-worker.md](review-worker.md) | See what runs on a schedule and where, and run or recover the advisory review worker. |
 | [advisory-audit.md](advisory-audit.md) | Read the standing advisory auditor's timers, checks and issue publishing. |

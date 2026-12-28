@@ -6,16 +6,16 @@ import { LatestReports } from "./eregister-reports";
 
 const SAMPLE_BADGE = /Sample data/u;
 
-const synop: ReportRow[] = [
+const synop = [
   { id: "a", observed: "2026-07-07 23:00", message: "AAXX latest" },
   { id: "b", observed: "2026-07-07 22:00", message: "AAXX older" },
-];
+] satisfies [ReportRow, ReportRow];
 
-function renderReports(state: LiveState = "ready") {
+function renderReports(state: LiveState = "ready", rows: ReportRow[] = synop) {
   render(
     <LatestReports
       reports={{
-        SYNOP: { rows: synop, state },
+        SYNOP: { rows, state },
         METAR: { rows: [], state },
         SPECI: { rows: [], state },
       }}
@@ -47,6 +47,33 @@ it("shows only the latest report until history is opened", () => {
   expect(screen.queryByText(codedReport("AAXX older"))).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View all (2)" }));
   expect(screen.getByText(codedReport("AAXX older"))).toBeTruthy();
+});
+
+it("shows the restored report as latest and keeps the rejected row in history", () => {
+  const [latest, older] = synop;
+  const rejected = { ...latest, id: "correction", message: "AAXX rejected" };
+  renderReports("ready", [
+    { ...rejected, state: "rejected" },
+    { ...latest, state: "accepted" },
+    older,
+  ]);
+
+  expect(screen.getByText("Latest · 2026-07-07 23:00 UTC")).toBeVisible();
+  expect(screen.getByText(codedReport(latest.message))).toBeVisible();
+  expect(screen.queryByText(rejected.message)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View all (3)" }));
+  expect(screen.getByText(rejected.message).closest("tr")).toHaveTextContent(
+    "Rejected"
+  );
+});
+
+it("offers history without a latest line when every row was superseded", () => {
+  renderReports("ready", [{ ...synop[0], state: "superseded" }]);
+  expect(screen.queryByText("Latest · 2026-07-07 23:00 UTC")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View all (1)" }));
+  expect(screen.getByText(synop[0].message).closest("tr")).toHaveTextContent(
+    "Superseded"
+  );
 });
 
 it("says so when a report type has no records", () => {

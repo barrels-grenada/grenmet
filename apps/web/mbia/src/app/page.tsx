@@ -31,13 +31,13 @@ const AIRPORT_CARDS = [
     alt: "Maurice Bishop International Airport terminal with the Caribbean Sea beyond",
   },
   {
-    href: "/airports/lauriston",
+    href: "/airports/herbert-a-blaize",
     code: "CRU",
-    name: "Lauriston Airport, Carriacou",
+    name: "Herbert A. Blaize Airport, Carriacou",
     blurb:
       "Your passage to paradise — the regional hub linking Carriacou and Petite Martinique with Grenada and beyond.",
     image: "/images/lauriston.jpg",
-    alt: "Lauriston Airport runway beside the sea on Carriacou",
+    alt: "Herbert A. Blaize Airport runway beside the sea on Carriacou",
   },
   {
     href: "/airports/pearls",
@@ -96,7 +96,7 @@ function Hero() {
           name: "Grenada Airports Authority",
           siteUrl: env.NEXT_PUBLIC_SITE_URL,
           description:
-            "Flight information and travel guidance for Maurice Bishop International Airport (GND) and Lauriston Airport (CRU).",
+            "Flight information and travel guidance for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport (CRU).",
         })}
       />
       <Image

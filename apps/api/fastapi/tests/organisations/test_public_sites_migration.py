@@ -12,7 +12,7 @@ from sqlalchemy import text
 from src.config import settings
 from src.database import engine
 from tests.database_target import require_owned_database
-from tests.migration_rehearsal import run_with_deadlock_retry
+from tests.migration_rehearsal import history_turn, run_with_deadlock_retry
 
 REVISION = "orgsites20261020"
 
@@ -35,14 +35,15 @@ async def before_migration(db_async):
             ):
                 revision.module.downgrade()
 
-    connection, transaction = run_with_deadlock_retry(engine, downgrade_to_before)
-    try:
-        # The migration's own upgrade and downgrade need the operations context.
-        context = MigrationContext.configure(connection)
-        with Operations.context(context):
-            yield connection, target.module
-    finally:
-        transaction.rollback()
+    with history_turn():
+        connection, transaction = run_with_deadlock_retry(engine, downgrade_to_before)
+        try:
+            # The migration's own upgrade and downgrade need the operations context.
+            context = MigrationContext.configure(connection)
+            with Operations.context(context):
+                yield connection, target.module
+        finally:
+            transaction.rollback()
         connection.close()
 
 

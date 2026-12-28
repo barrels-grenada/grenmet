@@ -27,7 +27,8 @@ const RETRYABLE = new Set([
  */
 export async function retryDelivery(
   alertId: unknown,
-  channel: unknown
+  channel: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapDeliveryChannelPublic>> {
   const id = parseUuid(alertId);
   if (!id || typeof channel !== "string" || !RETRYABLE.has(channel)) {
@@ -38,7 +39,7 @@ export async function retryDelivery(
       })
     );
   }
-  return await runDeskAction("deliveryRetry", (token) =>
+  return await runDeskAction("deliveryRetry", account, (token) =>
     retryCapDelivery(token, id, channel)
   );
 }

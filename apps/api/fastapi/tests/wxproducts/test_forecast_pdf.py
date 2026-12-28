@@ -79,6 +79,7 @@ def test_rain_chance_shows_the_word_or_an_older_percentage():
     assert ("umbrella", "Medium", "Chance of rain") in word
     older = presentation.conditions({"rainChance": "40"})
     assert ("umbrella", "40%", "Chance of rain") in older
+    assert presentation.conditions({"rainChance": "Not given"}) == []
 
 
 def test_conditions_fall_back_to_legacy_free_text():

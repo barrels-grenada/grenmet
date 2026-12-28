@@ -6,12 +6,39 @@ vi.mock("@barrelsgd/auth/server", () => ({ authApiFetch }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
+const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
+vi.mock("./session", async (original) => ({
+  ...(await original<typeof import("./session")>()),
+  exchangeSessionForAccessToken,
+}));
 
 import { AuthApiError } from "@barrelsgd/auth";
 import type { Route } from "next";
-import { acceptTerms, agreeDestination } from "./terms-api";
+import {
+  acceptTerms,
+  agreeDestination,
+  agreeDestinationForSession,
+} from "./terms-api";
 
 afterEach(() => vi.resetAllMocks());
+
+describe("agreeDestinationForSession", () => {
+  const returnTo = "/continue?app=events&state=s" as Route;
+
+  it.each([
+    [true, `${returnTo}&account=ann`],
+    [false, returnTo],
+  ])("names the account of the session (%s)", async (namesAccount, next) => {
+    exchangeSessionForAccessToken.mockResolvedValueOnce({
+      access_token: "token",
+      user: { id: "ann" },
+    });
+    authApiFetch.mockResolvedValueOnce({ needs_acceptance: true });
+    expect(
+      await agreeDestinationForSession("session", returnTo, { namesAccount })
+    ).toBe(`/agree?returnTo=${encodeURIComponent(next)}`);
+  });
+});
 
 describe("agreeDestination", () => {
   it("sends an account that has not agreed to the Agree screen, keeping returnTo", async () => {

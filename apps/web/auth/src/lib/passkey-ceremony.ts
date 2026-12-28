@@ -22,16 +22,25 @@ export interface CeremonyFailure {
   reason: CeremonyReason;
 }
 
-/** An access token for the signed-in account session, or null when signed out. */
-export async function accountAccessToken(): Promise<string | null> {
+/** The signed-in account's id with an access token, or null when signed out. */
+export async function accountSession(): Promise<{
+  accessToken: string;
+  id: string;
+} | null> {
   const session = await readSessionCookie();
   if (!session) return null;
   try {
-    return (await exchangeSessionForAccessToken(session)).access_token;
+    const { access_token, user } = await exchangeSessionForAccessToken(session);
+    return { accessToken: access_token, id: user.id };
   } catch (error) {
     if (isAuthApiError(error) && error.status === UNAUTHORIZED) return null;
     throw error;
   }
+}
+
+/** An access token for the signed-in account session, or null when signed out. */
+export async function accountAccessToken(): Promise<string | null> {
+  return (await accountSession())?.accessToken ?? null;
 }
 
 /** The failure for an API refusal; anything that is not an API error is rethrown. */

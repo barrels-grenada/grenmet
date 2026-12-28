@@ -14,6 +14,7 @@ from src.config import settings
 from src.database import engine
 from tests.database_target import require_owned_database
 from tests.factories import make_user
+from tests.migration_rehearsal import history_turn
 
 REVISION = "membershipgrant20261022"
 
@@ -33,7 +34,7 @@ async def before_migration(db_async, before_migration_user):
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     target = scripts.get_revision(REVISION)
     assert target is not None
-    with engine.connect() as connection:
+    with history_turn(), engine.connect() as connection:
         transaction = connection.begin()
         try:
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))

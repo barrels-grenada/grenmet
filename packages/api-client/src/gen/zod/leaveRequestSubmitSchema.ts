@@ -16,5 +16,5 @@ export const leaveRequestSubmitSchema = z.object({
   /**
    * Co Approver User Ids
    */
-  co_approver_user_ids: z.array(z.uuid()).optional(),
+  co_approver_user_ids: z.array(z.uuid()).max(10).optional(),
 });

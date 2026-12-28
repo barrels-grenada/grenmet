@@ -85,7 +85,8 @@
       "options": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "Not given"
       ],
       "requiredOnPublish": false
     },
@@ -774,7 +775,8 @@
       "options": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "Not given"
       ],
       "requiredOnPublish": false
     },
@@ -1456,7 +1458,8 @@
       "options": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "Not given"
       ],
       "requiredOnPublish": false
     },
@@ -2090,7 +2093,8 @@
       "options": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "Not given"
       ],
       "requiredOnPublish": false
     },
@@ -2487,7 +2491,8 @@
       "options": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "Not given"
       ],
       "requiredOnPublish": false
     },
@@ -2884,7 +2889,8 @@
       "options": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "Not given"
       ],
       "requiredOnPublish": false
     },
@@ -3281,7 +3287,8 @@
       "options": [
         "Low",
         "Medium",
-        "High"
+        "High",
+        "Not given"
       ],
       "requiredOnPublish": false
     },

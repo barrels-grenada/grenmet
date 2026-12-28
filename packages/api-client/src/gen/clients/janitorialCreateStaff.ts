@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialStaffMember } from "../models/JanitorialStaffMember.js";
 import type { StaffCreate } from "../models/StaffCreate.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialCreateStaffResponses = {
   "201": JanitorialStaffMember;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;
@@ -26,7 +27,7 @@ type JanitorialCreateStaffResponses = {
 
 /**
  * `POST /api/v1/janitorial/staff`
- * @description Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately.
+ * @description Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Add a staff member
  */
 export function janitorialCreateStaff<ThrowOnError extends boolean = true>(

@@ -505,7 +505,8 @@ member of a non-entitled organisation 403. Organisation owners and admins
 request access with `POST /models/access-requests`; staff with
 `gmsdash.access.review` list them (`GET /models/access-requests`) and decide
 (`POST /models/access-requests/{id}/decision`), which enables the `gmsdash`
-entitlement. `GET /models/organisations` and `GET /models/access` support the
+entitlement; a superuser who approves needs a fresh step-up (403
+`step_up_required`). `GET /models/organisations` and `GET /models/access` support the
 gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
@@ -2056,6 +2057,13 @@ route refuses SUBMIT on a returned timesheet instance. `PATCH /hr/leave-requests
 refuses `RETURNED`; returning goes through the workflow action so a reason is
 always recorded. Deleting a returned form stays blocked because approval history
 is retained.
+
+Named co-approvers on a leave request (`co_approver_user_ids` on
+`POST /hr/leave-requests` and `POST /hr/leave-requests/{id}/submit`, so also on
+`preview-pdf`, which accepts `LeaveRequestCreate`) are limited to 10 (`maxItems`,
+422 above it). Submitting with the requester among them is refused with 400,
+whatever the department policy's `allow_self_approval` says. Repeated ids, in any
+letter case, become one co-approver step for every HR form (#2273).
 
 ### Department calendar
 
@@ -3678,6 +3686,10 @@ domain-level author/reviewer permissions remain separate acceptance gaps.
 
 ### Janitorial portal
 
+The supervisor problem list and responses to taking or sorting a report include
+`handledByMe`. It says whether the requesting account last took the report on.
+`handledBy` remains the display name in the supervisor and cleaner reads.
+
 `janitorial_0002` adds sites (GND, CRU), area codes, space types, APPA target
 levels, contractor staff, building grants, shifts and a `change_events` history
 to the separate janitorial database. It backs the gaa-admin `/janitor` portal and
@@ -3685,6 +3697,13 @@ will back the janitor PWA. Every edit sends `expectedRevision`; a stale revision
 or duplicate is 409, and each accepted write records history in the same
 transaction. Records are deactivated, never deleted. Staff and grant holders are
 Barrels Login users referenced by id; names come from the auth service.
+
+**Recent code:** a superuser who gives or takes away a building, links a
+contractor's organisation, adds a staff member, switches a contractor or staff member
+on or off, moves a staff member to another contractor, or sets a site's client or
+contractors needs a fresh step-up (403 `step_up_required`, ADR-0070 section 3). A
+`janitorial.scope.manage` or `janitorial.staff.manage` holder does not. A new name, role
+or badge number needs none.
 
 **Scope:** role permissions say what a user may do; active building grants say
 where. Superusers and `janitorial.scope.manage` holders act on every building;
@@ -4266,6 +4285,12 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+
+## Barrels Parking
+
+See the [Barrels Parking reference](carpark-reference.md) for `/api/v1/carpark`. The public
+route answers `level: null` when no record is younger than two hours: show "not known",
+never the last level.
 
 ## Airport passes (ADR-0067, issue #1888)
 

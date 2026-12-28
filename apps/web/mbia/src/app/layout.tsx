@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     template: "%s | Grenada Airports Authority",
   },
   description:
-    "Flight information, travel guidance and services for Maurice Bishop International Airport (GND) and Lauriston Airport, Carriacou (CRU) — connecting you to Grenada and beyond.",
+    "Flight information, travel guidance and services for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU) — connecting you to Grenada and beyond.",
 };
 
 export default function RootLayout({

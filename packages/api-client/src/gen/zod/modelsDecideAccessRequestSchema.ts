@@ -7,6 +7,7 @@ import * as z from "zod";
 import { accessRequestDecideSchema } from "./accessRequestDecideSchema.js";
 import { accessRequestPublicSchema } from "./accessRequestPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { stepUpRefusalBodySchema } from "./stepUpRefusalBodySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -27,10 +28,11 @@ export const modelsDecideAccessRequestStatus200Schema =
 export const modelsDecideAccessRequestStatus401Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * StepUpRefusalBody
+ * A 403 from a route that can ask for a recent code (ADR-0070): the readable
+ * ``detail``, and ``code`` when a code is what is missing.
  */
-export const modelsDecideAccessRequestStatus403Schema = apiErrorSchema;
+export const modelsDecideAccessRequestStatus403Schema = stepUpRefusalBodySchema;
 
 /**
  * ApiError

@@ -6,6 +6,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/form-styles";
+import { PageAccountField } from "@/components/page-account";
 import { StatusBadge } from "@/components/settings-rows";
 import type {
   GalleryAccountApp,
@@ -35,7 +36,6 @@ export type ShelfKind = "yours" | "more";
  * 7 Dec 2026).
  */
 export const STORE_LINK = {
-  href: "https://barrels.gd",
   label: "See every Barrels app at barrels.gd",
 } as const;
 
@@ -178,6 +178,7 @@ function AppKeyForm({
 }) {
   return (
     <form action={action}>
+      <PageAccountField />
       <input name="app" type="hidden" value={appKey} />
       {children}
     </form>

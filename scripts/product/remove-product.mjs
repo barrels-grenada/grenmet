@@ -5,18 +5,19 @@
 // Usage:
 //   node scripts/product/remove-product.mjs <name> [--discard] [--no-generate]
 //
-// --discard      also delete work in the product's folders that is not committed
+// --discard      also delete what is only on this computer: work that is not committed,
+//                and files git ignores, such as settings, notes or a local database
 // --no-generate  change the files only; skip the install and the generators
 //
 // A product whose migration is in dev may hold records in a running database. This
 // command refuses it: that removal is the REMOVED_PRODUCTS work in
 // apps/api/fastapi/src/module_layers.py, which starts with what happens to the data.
 import { spawnSync } from "node:child_process";
-import { existsSync, globSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { UsageError } from "../pwa/new-app.mjs";
+import { appLines, portRow, UsageError } from "../pwa/new-app.mjs";
 import { backendFolders } from "./backend.mjs";
 import { generate } from "./generate.mjs";
 import { migrations } from "./new-product.mjs";
@@ -24,7 +25,10 @@ import { removed, write } from "./registrations.mjs";
 
 const RECORD = (name) => `apps/api/fastapi/src/${name}/product.json`;
 const NAME = /^[a-z][a-z0-9]{2,17}$/u;
-const ENV_FILE = /\/\.env[^/]*$/u;
+// What the tools make again by themselves. Anything else git ignores stops the removal.
+// macOS writes .DS_Store in any folder it shows; it holds only how the window looked.
+const REBUILT =
+  /^!! "?(?:apps\/pwa\/[^/]+\/(?:node_modules|\.next|out|\.turbo|coverage|next-env\.d\.ts|[^/]+\.tsbuildinfo)\/?|apps\/api\/fastapi\/.*\/__pycache__\/(?:[^/]+\.pyc)?|.*\/\.DS_Store)"?$/u;
 const DEV_REF = "+refs/heads/dev:refs/remotes/origin/dev";
 const VERSIONS = "apps/api/fastapi/alembic/versions";
 const PWA_ROW = "| `apps/pwa/<app>/AGENTS.md` |";
@@ -50,17 +54,18 @@ export function readOptions(argv) {
   }
   const record = JSON.parse(readFileSync(join(root, RECORD(name)), "utf8"));
   // The record decides what is deleted, so it is not taken on trust.
-  const known = migrations(root).some(
+  const migration = migrations(root).find(
     ({ path, revision }) =>
       path === record.migration && revision === record.revision
   );
-  if (!known) {
+  if (!migration) {
     throw new UsageError(
       `${RECORD(name)} names the migration ${record.migration} (${record.revision}), which is not there. Correct it first.`
     );
   }
   return {
     ...record,
+    downRevision: migration.downs[0],
     name,
     root,
     discard: values.discard,
@@ -77,10 +82,10 @@ function git(root, ...args) {
   return spawnSync("git", args, { cwd: root, encoding: "utf8" });
 }
 
-/** What would be lost: work that is not committed, and settings files git ignores. */
+/** What would be lost: work that is not committed, and what git ignores. */
 function unsaved(plan) {
   // Untracked files are asked for by name: a person's own git settings can hide them.
-  const show = ["--ignored", "--untracked-files=all"];
+  const show = ["--ignored=matching", "--untracked-files=all"];
   const { status, stdout } = git(
     plan.root,
     ...["status", "--porcelain", ...show, "--", ...ownPaths(plan)]
@@ -88,9 +93,7 @@ function unsaved(plan) {
   if (status !== 0) {
     throw new UsageError("git could not say what is not committed.");
   }
-  return stdout
-    .split("\n")
-    .filter((line) => line && (!line.startsWith("!!") || ENV_FILE.test(line)));
+  return stdout.split("\n").filter((line) => line && !REBUILT.test(line));
 }
 
 /** Throws unless the product can go without losing records or work. */
@@ -104,24 +107,15 @@ function assertRemovable(plan) {
     );
   }
   if (git(plan.root, "rev-parse", "--git-dir").status !== 0) {
-    if (!existsSync(join(plan.root, ".git"))) return;
     throw new UsageError(
       "git does not work in this folder, so it is not certain that nothing would be lost."
     );
   }
   // Only a fresh look says whether it is in dev.
-  if (
-    git(plan.root, "remote", "get-url", "origin").status === 0 &&
-    git(plan.root, "fetch", "--quiet", "origin", DEV_REF).status !== 0
-  ) {
+  if (git(plan.root, "fetch", "--quiet", "origin", DEV_REF).status !== 0) {
     throw new UsageError(
       "Could not fetch origin/dev, so it is not certain that the product never reached it."
     );
-  }
-  if (
-    git(plan.root, "rev-parse", "-q", "--verify", "origin/dev").status !== 0
-  ) {
-    throw new UsageError("There is no origin/dev to compare with.");
   }
   const folder = `origin/dev:apps/api/fastapi/src/${plan.name}`;
   // By revision, not file name: a migration is often dated again before it merges.
@@ -129,6 +123,10 @@ function assertRemovable(plan) {
     plan.root,
     ...["grep", "-qF", plan.revision, "origin/dev", "--", VERSIONS]
   );
+  // 1 is "not found"; anything else is a failure, and then nothing is certain.
+  if (found.status > 1 || found.status === null) {
+    throw new UsageError("git could not search origin/dev for the migration.");
+  }
   if (
     git(plan.root, "cat-file", "-e", folder).status === 0 ||
     found.status === 0
@@ -140,42 +138,38 @@ function assertRemovable(plan) {
   const open = unsaved(plan);
   if (open.length > 0 && !plan.discard) {
     throw new UsageError(
-      `These are not committed and would be lost:\n${open.join("\n")}\nCommit them, or add --discard.`
+      `These are not committed and would be lost:\n${open.join("\n")}\nCommit or move them, or add --discard.`
     );
   }
 }
 
-/** The files new-app.mjs registers an app in, without this app. */
+/**
+ * The files new-app.mjs registers an app in, without this app. Only the exact lines
+ * go; `changed` names the files where another line still speaks of the app.
+ */
 function withoutApp(plan) {
-  const { name, port, reservedRow, root } = plan;
+  const { name, reservedRow, root } = plan;
   const files = new Map();
-  const ours = [`apps/pwa/${name}/`, `apps-pwa-${name}-`, `"dev:pwa:${name}"`];
-  for (const path of [
-    "package.json",
-    ".devcontainer/dependency-volumes.txt",
-    ".devcontainer/devcontainer.json",
-    ...globSync("apps/web/*/Dockerfile", { cwd: root }),
-  ]) {
-    const source = readFileSync(join(root, path), "utf8");
-    files.set(
-      path,
-      source
-        .split("\n")
-        .filter((line) => !ours.some((text) => line.includes(text)))
-        .join("\n")
-    );
-  }
-  const row = `| ${port} | \`@barrelsgd/pwa-${name}\``;
-  files.set(
-    "docs/ports.md",
-    readFileSync(join(root, "docs/ports.md"), "utf8")
+  const changed = [];
+  const without = (path, id, lines, ours, instead = []) => {
+    const kept = readFileSync(join(root, path), "utf8")
       .split("\n")
-      .flatMap((line) => {
-        if (!line.startsWith(row)) return [line];
-        return reservedRow ? [reservedRow] : [];
-      })
-      .join("\n")
+      .flatMap((line) => (lines.includes(line) ? instead : [line]));
+    if (!plan.skipped.includes(id) && kept.some((line) => ours.test(line))) {
+      changed.push(`${path} (${id})`);
+    }
+    files.set(path, kept.join("\n"));
+  };
+  // Each ends where the name ends, so "trial" does not find "trial-pro".
+  const app = new RegExp(
+    `apps/pwa/${name}(?![a-z0-9-])|apps-pwa-${name}-(?:node_modules|next),|"dev:pwa:${name}"|@barrelsgd/pwa-${name}(?![a-z0-9-])`,
+    "u"
   );
+  for (const [path, lines] of appLines(plan)) {
+    without(path, "app-line", lines, app);
+  }
+  const instead = reservedRow ? [reservedRow] : [];
+  without("docs/ports.md", "port-row", [portRow(plan)], app, instead);
   files.set(
     "AGENTS.md",
     readFileSync(join(root, "AGENTS.md"), "utf8")
@@ -187,7 +181,7 @@ function withoutApp(plan) {
       )
       .join("\n")
   );
-  return files;
+  return { files, changed };
 }
 
 /**
@@ -196,7 +190,9 @@ function withoutApp(plan) {
  */
 export function removeProduct(plan) {
   assertRemovable(plan);
-  const { files, changed } = removed(plan, plan.skipped, withoutApp(plan));
+  const app = withoutApp(plan);
+  const { files, changed: blocks } = removed(plan, plan.skipped, app.files);
+  const changed = [...app.changed, ...blocks];
   if (changed.length > 0) {
     throw new UsageError(
       `Nothing was removed. These lines were edited since the product was made. Put them back, or take them out by hand and add the word in brackets to "skipped" in ${RECORD(plan.name)}:\n  ${changed.join("\n  ")}`
@@ -206,6 +202,16 @@ export function removeProduct(plan) {
   for (const path of ownPaths(plan)) {
     rmSync(join(plan.root, path), { force: true, recursive: true });
   }
+}
+
+/**
+ * How a local database lets go of the product. In SQL, because the migration that
+ * "alembic downgrade" needs is gone, and perhaps never was in a commit.
+ */
+export function databaseSteps({ downRevision, name, revision }) {
+  return `A local database that ran with it still names its migration, and the API will not start on it. If yours did, run this in it. It deletes the product's records there:
+  DROP SCHEMA IF EXISTS ${name} CASCADE;
+  UPDATE alembic_version SET version_num = '${downRevision}' WHERE version_num = '${revision}';`;
 }
 
 /** Tracked files that still say the name, outside the generated ones. */
@@ -220,9 +226,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     const plan = readOptions(process.argv.slice(2));
     removeProduct(plan);
     console.log(`Took out ${plan.title}.`);
-    console.log(
-      `A local database that ran with it still names its migration, and the API will not start on it. If so: put ${plan.migration} back, run "alembic downgrade -1", and delete it again.`
-    );
+    console.log(databaseSteps(plan));
     if (plan.generate) {
       console.log("Rebuilding generated files:");
       try {

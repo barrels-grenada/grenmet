@@ -1,10 +1,16 @@
 import type { NewsletterStatus } from "@barrelsgd/api-client";
 import { newsletterSwitchAction } from "@/app/newsletter/actions";
 import { secondaryButtonClass } from "@/components/form-styles";
+import {
+  ACCOUNT_FIELD,
+  OTHER_ACCOUNT,
+  OTHER_ACCOUNT_NOTICE,
+} from "@/lib/page-account";
 
 const MESSAGES: Record<string, string> = {
   failed: "We couldn't save that. Try again in a moment.",
   off: "You are off the Barrels newsletter.",
+  [OTHER_ACCOUNT]: OTHER_ACCOUNT_NOTICE,
   on: "You are on the Barrels newsletter.",
 };
 
@@ -13,9 +19,12 @@ const MESSAGES: Record<string, string> = {
  * mailbox is already proven, so switching on needs no confirmation mail).
  */
 export function NewsletterSwitch({
+  account,
   message,
   newsletter,
 }: {
+  /** The account the page was drawn for: the choice counts for no other. */
+  readonly account: string;
   readonly message: string | undefined;
   readonly newsletter: NewsletterStatus;
 }) {
@@ -34,6 +43,7 @@ export function NewsletterSwitch({
         </p>
       ) : null}
       <form action={newsletterSwitchAction} className="flex flex-col gap-3">
+        <input name={ACCOUNT_FIELD} type="hidden" value={account} />
         <label className="flex items-start gap-3 text-sm" htmlFor="newsletter">
           <input
             className="mt-0.5 size-5 shrink-0"

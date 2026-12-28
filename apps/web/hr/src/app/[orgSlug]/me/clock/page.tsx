@@ -32,7 +32,7 @@ export default async function ClockPage({ params, searchParams }: ClockProps) {
   const { organisation, organisations } = gate;
   const site = typeof query.site === "string" ? query.site.slice(0, 200) : "";
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

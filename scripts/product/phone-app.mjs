@@ -81,7 +81,10 @@ export function renamed(source, plan, path = "file") {
 const PRODUCT_API = `// The __TITLE__ calls. Every answer must match the generated schema before a
 // screen shows it. The business is named in X-Barrels-Organisation.
 
-import type { __CLASS__Overview } from "@barrelsgd/api-client";
+import type {
+  __CLASS__MyOrganisation,
+  __CLASS__Overview,
+} from "@barrelsgd/api-client";
 import {
   __NAME__GetOverview,
   __NAME__GetOverviewResponseSchema,
@@ -99,11 +102,8 @@ export const APP_KEY = "__NAME__";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-export interface BusinessChoice {
-  readonly id: string;
-  readonly name: string;
-  readonly role: "owner" | "admin" | "member";
-}
+/** One business in the picker, as the API answers it. */
+export type BusinessChoice = __CLASS__MyOrganisation;
 
 function signal(): AbortSignal {
   return AbortSignal.timeout(REQUEST_TIMEOUT_MS);

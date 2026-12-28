@@ -74,7 +74,7 @@ function call(orgSlug: string, documentId: string) {
 describe("document download route", () => {
   it("redirects to the storage link the API chose, with the bearer token", async () => {
     const response = await call("gaa", DOC_ID);
-    expect(response.status).toBe(307);
+    expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(
       "https://files.example.test/signed?x=1"
     );

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useConfirmGate } from "@/components/confirm-gate";
 import { errorBoxClass, primaryButtonClass } from "@/components/form-styles";
+import { usePageAccount } from "@/components/page-account";
 import { PasswordField } from "@/components/password-field";
 import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -18,6 +19,7 @@ function readPassword(form: HTMLFormElement): string {
  * stays signed in; every other one ends.
  */
 export function ChangePasswordForm({ twoStep }: { readonly twoStep: boolean }) {
+  const account = usePageAccount();
   const [error, setError] = useState("");
   const [changed, setChanged] = useState(false);
   const hydrated = useHydrated();
@@ -46,13 +48,14 @@ export function ChangePasswordForm({ twoStep }: { readonly twoStep: boolean }) {
       {gate}
       <form
         className="space-y-5"
+        method="post"
         onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
           let password = readPassword(form);
           setError("");
           await run(
-            () => changeAccountPassword(password),
+            () => changeAccountPassword(password, account),
             (result) => {
               if (result.status === "ok") setChanged(true);
               else setError(result.message);

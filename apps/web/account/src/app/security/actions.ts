@@ -21,6 +21,11 @@ import {
 } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
 import { getAuthConfig } from "@/lib/auth-config";
+import {
+  ACCOUNT_FIELD,
+  accountRefusal,
+  PageAccountError,
+} from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import type { EmailChangeState, GuardedResult } from "@/lib/security-types";
 
@@ -54,6 +59,41 @@ async function accessTokenFromCookie(): Promise<string> {
   if (!token) throw new Error(SIGN_IN_TO_MANAGE);
   const session = await exchangeSessionForAccessToken(config, token);
   return session.access_token;
+}
+
+/**
+ * The app token, only when it belongs to the account the page was opened for: another
+ * person may have signed in on this browser since. The check is on the very exchange
+ * that the token comes from.
+ */
+async function accessTokenFor(
+  sessionToken: string,
+  account: unknown,
+  outcome?: string
+): Promise<string> {
+  const { access_token: accessToken, user } =
+    await exchangeSessionForAccessToken(getAuthConfig(), sessionToken);
+  const refusal = accountRefusal(account, user.id, outcome);
+  if (refusal) throw new PageAccountError(refusal);
+  return accessToken;
+}
+
+async function accessTokenFromCookieFor(
+  account: unknown,
+  outcome?: string
+): Promise<string> {
+  const token = await readSessionCookie(getAuthConfig());
+  if (!token) throw new Error(SIGN_IN_TO_MANAGE);
+  return await accessTokenFor(token, account, outcome);
+}
+
+/** The refusal of `accessTokenFor` as a value: the API was not asked for the change. */
+function notThisAccount(error: PageAccountError) {
+  return {
+    status: "error",
+    message: error.message,
+    unchanged: true,
+  } as const;
 }
 
 /**
@@ -110,6 +150,7 @@ async function guarded<T>(
     if (error instanceof ConfirmRequiredError) {
       return { status: "confirm", message: CONFIRM_FIRST };
     }
+    if (error instanceof PageAccountError) return notThisAccount(error);
     reportError(error, area);
     return {
       status: "error",
@@ -138,30 +179,45 @@ export async function loadSecurity() {
   };
 }
 
-export async function beginMfa() {
+export async function beginMfa(account: string) {
   return await guarded("account-security-two-step-setup", async () =>
     authTwofaSetup({
-      client: securityClient(await accessTokenFromCookie()),
+      client: securityClient(await accessTokenFromCookieFor(account)),
     }).unwrap()
   );
 }
 
-export async function activateMfa(code: string, emailCode?: string) {
-  return authTwofaActivate({
-    body: { code, email_code: emailCode },
-    client: securityClient(await accessTokenFromCookie()),
-  }).unwrap();
+/** Turn two-step on. A wrong code throws; a page of another account gets a sentence. */
+export async function activateMfa(
+  code: string,
+  emailCode: string | undefined,
+  account: string
+): Promise<GuardedResult<{ recovery_codes: string[] }>> {
+  try {
+    const value = await authTwofaActivate({
+      body: { code, email_code: emailCode },
+      client: securityClient(await accessTokenFromCookieFor(account)),
+    }).unwrap();
+    return { status: "ok", value };
+  } catch (error) {
+    if (error instanceof PageAccountError) return notThisAccount(error);
+    throw error;
+  }
 }
 
 /**
  * Change the password after "Confirm it's you" (#3083). This device stays signed in
- * and every other session ends, so the cookie is kept.
+ * and every other session ends, so the cookie is kept. `account`, here and below, is
+ * the one the page was opened for: nobody else's account is changed.
  */
-export async function changeAccountPassword(newPassword: string) {
+export async function changeAccountPassword(
+  newPassword: string,
+  account: string
+) {
   return await guarded("account-security-password", async () =>
     authUpdatePasswordMe({
       body: { new_password: newPassword },
-      client: securityClient(await accessTokenFromCookie()),
+      client: securityClient(await accessTokenFromCookieFor(account)),
     }).unwrap()
   );
 }
@@ -176,20 +232,26 @@ export type AddPasswordResult =
 const PASSWORD_PROOF_REQUIRED = "password_proof_required";
 
 /** Email a 6-digit code to the account address, for a session whose proof is old. */
-export async function sendAddPasswordCodeAction(): Promise<EmailChangeState> {
+export async function sendAddPasswordCodeAction(
+  account: string
+): Promise<EmailChangeState> {
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) redirect("/signin");
   try {
-    const { access_token: accessToken } = await exchangeSessionForAccessToken(
-      config,
-      sessionToken
+    const accessToken = await accessTokenFor(
+      sessionToken,
+      account,
+      "No code was sent"
     );
     await authApiFetch(config, "/auth/users/me/password/code", messageParser, {
       accessToken,
       method: "POST",
     });
   } catch (error) {
+    if (error instanceof PageAccountError) {
+      return { error: error.message, codeSent: false };
+    }
     reportError(error, "account-security-password-code");
     return {
       error: isAuthApiError(error)
@@ -205,7 +267,8 @@ export async function sendAddPasswordCodeAction(): Promise<EmailChangeState> {
  * wants fresh proof of the mailbox or `emailCode`. This session stays signed in. */
 export async function addAccountPassword(
   newPassword: string,
-  emailCode?: string
+  emailCode: string | undefined,
+  account: string
 ): Promise<AddPasswordResult> {
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
@@ -213,10 +276,7 @@ export async function addAccountPassword(
   const body: Record<string, string> = { new_password: newPassword };
   if (emailCode) body.email_code = emailCode;
   try {
-    const { access_token: accessToken } = await exchangeSessionForAccessToken(
-      config,
-      sessionToken
-    );
+    const accessToken = await accessTokenFor(sessionToken, account);
     await authApiFetch(config, "/auth/users/me/password", messageParser, {
       accessToken,
       body,
@@ -225,6 +285,9 @@ export async function addAccountPassword(
   } catch (error) {
     if (isAuthApiError(error) && error.code === PASSWORD_PROOF_REQUIRED) {
       return { status: "needs_code" };
+    }
+    if (error instanceof PageAccountError) {
+      return { status: "error", error: error.message };
     }
     reportError(error, "account-security-add-password");
     if (isAuthApiError(error) && error.status === 429) {
@@ -242,21 +305,21 @@ export async function addAccountPassword(
 }
 
 /** New recovery codes, after "Confirm it's you" (#3083). */
-export async function replaceRecoveryCodes() {
+export async function replaceRecoveryCodes(account: string) {
   return await guarded("account-security-recovery-codes", async () =>
     authReplaceRecoveryCodes({
       body: {},
-      client: securityClient(await accessTokenFromCookie()),
+      client: securityClient(await accessTokenFromCookieFor(account)),
     }).unwrap()
   );
 }
 
 /** Turn two-step off, after "Confirm it's you" (#3083). */
-export async function disableMfa() {
+export async function disableMfa(account: string) {
   return await guarded("account-security-two-step-off", async () =>
     authTwofaDisable({
       body: {},
-      client: securityClient(await accessTokenFromCookie()),
+      client: securityClient(await accessTokenFromCookieFor(account)),
     }).unwrap()
   );
 }
@@ -270,11 +333,14 @@ const LOST_APP_REFUSED =
  * confirmation: the password, or an emailed code for an account with none, plus the
  * recovery code (#3083, #1533). Nothing typed is kept in an error.
  */
-export async function disableMfaWithRecoveryCode(proof: {
-  emailCode?: string;
-  password?: string;
-  recoveryCode: string;
-}): Promise<GuardedResult<{ enabled: boolean }>> {
+export async function disableMfaWithRecoveryCode(
+  proof: {
+    emailCode?: string;
+    password?: string;
+    recoveryCode: string;
+  },
+  account: string
+): Promise<GuardedResult<{ enabled: boolean }>> {
   try {
     const value = await authTwofaDisable({
       body: {
@@ -282,10 +348,11 @@ export async function disableMfaWithRecoveryCode(proof: {
         password: proof.password || undefined,
         email_code: proof.emailCode || undefined,
       },
-      client: securityClient(await accessTokenFromCookie()),
+      client: securityClient(await accessTokenFromCookieFor(account)),
     }).unwrap();
     return { status: "ok", value };
   } catch (error) {
+    if (error instanceof PageAccountError) return notThisAccount(error);
     reportError(error, "account-security-two-step-off-recovery");
     return {
       status: "error",
@@ -298,12 +365,19 @@ export async function disableMfaWithRecoveryCode(proof: {
 }
 
 /** Email a code to the account address, the proof for turning two-step off with no password. */
-export async function sendDisableCodeAction(): Promise<EmailChangeState> {
+export async function sendDisableCodeAction(
+  account: string
+): Promise<EmailChangeState> {
   try {
     await authTwofaSendCode({
-      client: securityClient(await accessTokenFromCookie()),
+      client: securityClient(
+        await accessTokenFromCookieFor(account, "No code was sent")
+      ),
     }).unwrap();
   } catch (error) {
+    if (error instanceof PageAccountError) {
+      return { error: error.message, codeSent: false };
+    }
     reportError(error, "account-security-two-step-off-code");
     return {
       error:
@@ -354,9 +428,9 @@ export async function changeEmailAction(
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) redirect("/signin");
   try {
-    const { access_token: accessToken } = await exchangeSessionForAccessToken(
-      config,
-      sessionToken
+    const accessToken = await accessTokenFor(
+      sessionToken,
+      formData.get(ACCOUNT_FIELD)
     );
     if (!emailCode) {
       await authApiFetch(
@@ -383,6 +457,9 @@ export async function changeEmailAction(
         codeSent: Boolean(emailCode),
         confirm: CONFIRM_FIRST,
       };
+    }
+    if (error instanceof PageAccountError) {
+      return { error: error.message, codeSent: Boolean(emailCode) };
     }
     reportError(error, "account-security-email-change");
     return {

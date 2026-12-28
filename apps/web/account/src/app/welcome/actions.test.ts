@@ -14,10 +14,16 @@ vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/account-profile-api", () => ({ updateMyProfile }));
 vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({ accessToken: "tok-1", userId: "ann" })),
 }));
 
 import { finishOnboardingAction } from "./actions";
+
+function form(account = "ann") {
+  const data = new FormData();
+  data.set("account", account);
+  return data;
+}
 
 beforeEach(() => {
   set.mockClear();
@@ -29,7 +35,7 @@ beforeEach(() => {
 describe("finishOnboardingAction", () => {
   it("records the skip on the account so it holds on every device, and keeps the cookie fallback", async () => {
     updateMyProfile.mockResolvedValue({});
-    await expect(finishOnboardingAction()).rejects.toThrow("REDIRECT /");
+    await expect(finishOnboardingAction(form())).rejects.toThrow("REDIRECT /");
 
     expect(updateMyProfile).toHaveBeenCalledWith("tok-1", {
       onboarding_skipped: true,
@@ -50,7 +56,7 @@ describe("finishOnboardingAction", () => {
   it("still sets the cookie and goes home when the account save fails", async () => {
     updateMyProfile.mockRejectedValue(new Error("down"));
 
-    await expect(finishOnboardingAction()).rejects.toThrow("REDIRECT /");
+    await expect(finishOnboardingAction(form())).rejects.toThrow("REDIRECT /");
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -61,5 +67,13 @@ describe("finishOnboardingAction", () => {
       "1",
       expect.any(Object)
     );
+  });
+
+  it("records nothing from a page of another account", async () => {
+    await expect(finishOnboardingAction(form("ben"))).rejects.toThrow(
+      "REDIRECT /"
+    );
+    expect(updateMyProfile).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
   });
 });

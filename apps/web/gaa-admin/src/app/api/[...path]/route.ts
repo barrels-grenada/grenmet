@@ -8,8 +8,15 @@ import { buildApiProxyUrl } from "@/lib/api-proxy-target";
 import { getAuthApiBaseUrl } from "@/lib/auth-config";
 import { isBackgroundRequest } from "@/lib/background-request";
 import { env } from "@/lib/env";
+import { OLD_REGISTER_PAGE, PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
-import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
+import {
+  isOldRegisterCheck,
+  isSameOrigin,
+  isWriteMethod,
+  pageAccountRefusal,
+} from "@/lib/request-guards";
+import type { SessionAccessTokenResponse } from "@/lib/server-session";
 import {
   clearSessionCookieOnResponse,
   exchangeSessionForAccessToken,
@@ -198,14 +205,13 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  let accessToken: string;
+  let session: SessionAccessTokenResponse;
   try {
     // A poll nobody made (the notification bell) must not keep the session alive.
-    const session = await exchangeSessionForAccessToken(
+    session = await exchangeSessionForAccessToken(
       sessionToken,
       isBackgroundRequest(request)
     );
-    accessToken = session.access_token;
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
       const response = NextResponse.json(
@@ -227,6 +233,26 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  if (isOldRegisterCheck(request, upstreamUrl.pathname)) {
+    return NextResponse.json(OLD_REGISTER_PAGE, {
+      headers: { "cache-control": "no-store" },
+    });
+  }
+
+  // The same exchange gave the token the write goes on with, so nobody can sign in
+  // between this check and the write.
+  const refusal = pageAccountRefusal(
+    request,
+    upstreamUrl.pathname,
+    session.user
+  );
+  if (refusal) {
+    return NextResponse.json(refusal, {
+      headers: { "cache-control": "no-store" },
+      status: PAGE_ACCOUNT_STATUS,
+    });
+  }
+
   const bounded = await readBoundedBody(request);
   if (bounded.status === "too-large") {
     return NextResponse.json(
@@ -238,7 +264,7 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   const upstreamResponse = await fetch(upstreamUrl, {
     body: bounded.body,
     cache: "no-store",
-    headers: buildUpstreamHeaders(request, accessToken, upstreamUrl),
+    headers: buildUpstreamHeaders(request, session.access_token, upstreamUrl),
     method: request.method,
     redirect: "manual",
   });

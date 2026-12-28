@@ -12,7 +12,7 @@ import {
   STEP_UP_MESSAGES,
 } from "@/lib/hr-step-up";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot change approval policies in this organisation.";
@@ -42,7 +42,13 @@ export async function savePolicyAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const session = await requireSession(`/${orgSlug}/setup/policies`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/policies`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return error(NO_ACCESS);

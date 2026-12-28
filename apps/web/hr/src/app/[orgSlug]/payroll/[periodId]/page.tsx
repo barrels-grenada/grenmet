@@ -40,7 +40,7 @@ export default async function PayPeriodPage({ params }: PeriodProps) {
   const load = await loadPayPeriod(accessToken, organisation.id, periodId);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

@@ -7,6 +7,8 @@ export interface InviteState {
   needsTotp: boolean;
   /** A neutral confirmation, e.g. after a new code was requested. */
   notice: string | null;
+  /** Once accepted: the security page of the account that has just signed in. */
+  securityHref?: string;
   step: InviteStep;
 }
 

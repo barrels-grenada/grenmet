@@ -2,7 +2,8 @@
 
 - ``mbia``: WMO 78958 station position, ``eregister/config.py``
   (``WIS2BOX_STATION_LATITUDE`` / ``_LONGITUDE``).
-- ``lauriston``: the airfield reference used by ``models_guidance/config.py``. No
+- ``lauriston``: Herbert A. Blaize Airport, under its former name because the key is part
+  of the API. The airfield reference used by ``models_guidance/config.py``. No
   surveyed aerodrome table exists in the repo; confirm before publishing.
 """
 
@@ -26,7 +27,7 @@ LOCATIONS: dict[str, Location] = {
     ),
     "lauriston": Location(
         key="lauriston",
-        name="Lauriston Airport (Carriacou)",
+        name="Herbert A. Blaize Airport (Carriacou)",
         latitude=12.476,
         longitude=-61.472,
     ),

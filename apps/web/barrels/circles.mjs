@@ -112,3 +112,67 @@ export function packCircles(weights, width, height) {
   }
   return circles;
 }
+
+/**
+ * One circle in the hand at a time. `move` and `release` say whether the circles
+ * need drawing. A circle is let go even when the page never hears the release,
+ * as when a menu opens or the pointer leaves the window.
+ */
+export function createDrag() {
+  let drag = null;
+  let dragged = false;
+  const release = (event) => {
+    if (drag?.id !== event.pointerId) return false;
+    const { circle } = drag;
+    const wasHeld = circle.held;
+    circle.held = false;
+    drag = null;
+    return wasHeld;
+  };
+  return {
+    active: () => drag !== null,
+    release,
+    start(circle, event) {
+      if (event.button !== 0) return false;
+      // A new press ends an older one, so no circle stays in the hand.
+      if (drag) drag.circle.held = false;
+      dragged = false;
+      drag = {
+        circle,
+        id: event.pointerId,
+        fromX: circle.x - event.clientX,
+        fromY: circle.y - event.clientY,
+        startX: event.clientX,
+        startY: event.clientY,
+      };
+      return true;
+    },
+    move(event) {
+      if (drag?.id !== event.pointerId) return false;
+      // The button is up already: the page missed the release.
+      if (event.buttons === 0) return release(event);
+      const { circle } = drag;
+      const far = Math.hypot(
+        event.clientX - drag.startX,
+        event.clientY - drag.startY
+      );
+      // A tap that slips a little is still a tap.
+      if (!circle.held && far < 7) return false;
+      circle.held = true;
+      dragged = true;
+      const x = event.clientX + drag.fromX;
+      const y = event.clientY + drag.fromY;
+      circle.vx = (x - circle.x) * 0.6;
+      circle.vy = (y - circle.y) * 0.6;
+      circle.x = x;
+      circle.y = y;
+      return true;
+    },
+    /** Whether this click only ends a drag. A click from the keyboard never does. */
+    endedBy(click) {
+      const ends = dragged && click.detail > 0;
+      dragged = false;
+      return ends;
+    },
+  };
+}

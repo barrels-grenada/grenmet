@@ -5,7 +5,7 @@
 // Coming soon: the list becomes circles that people push around; the chosen
 // circle's entry shows beside them. Nothing moves until it is touched
 // (ADR-0087), and with reduced motion the circles jump to their place.
-import { packCircles, settle, step } from "./circles.mjs";
+import { createDrag, packCircles, settle, step } from "./circles.mjs";
 
 const WHITESPACE = /\s+/u;
 const MAX_RESULTS = 6;
@@ -88,9 +88,7 @@ function setupCircles() {
   let width = 0;
   let height = 0;
   let frame = 0;
-  let drag = null;
-  // A drag ends with a click on the same button; that click chooses nothing.
-  let dragged = false;
+  const drag = createDrag();
 
   const buttons = entries.map((entry) => {
     const button = document.createElement("button");
@@ -125,8 +123,8 @@ function setupCircles() {
       const moved = step(circles, width, height);
       draw();
       still = moved < circles.length * 0.05 ? still + 1 : 0;
-      frames = drag ? 0 : frames + 1;
-      const done = !drag && (still > 8 || frames > MAX_FRAMES);
+      frames = drag.active() ? 0 : frames + 1;
+      const done = !drag.active() && (still > 8 || frames > MAX_FRAMES);
       frame = done ? 0 : requestAnimationFrame(next);
     };
     frame = requestAnimationFrame(next);
@@ -151,20 +149,13 @@ function setupCircles() {
   };
 
   const wire = (button, index) => {
-    button.addEventListener("click", () => {
-      if (dragged) dragged = false;
-      else chooseSoon(entries[index].dataset.soonId);
+    button.addEventListener("click", (event) => {
+      if (!drag.endedBy(event)) chooseSoon(entries[index].dataset.soonId);
     });
     button.addEventListener("pointerdown", (event) => {
-      dragged = false;
-      drag = {
-        circle: circles[index],
-        id: event.pointerId,
-        fromX: circles[index].x - event.clientX,
-        fromY: circles[index].y - event.clientY,
-        startX: event.clientX,
-        startY: event.clientY,
-      };
+      if (!drag.start(circles[index], event)) return;
+      // Keeps the release coming here when the pointer leaves the window.
+      button.setPointerCapture(event.pointerId);
     });
     button.addEventListener("pointerenter", (event) => {
       if (event.pointerType !== "mouse") return;
@@ -179,33 +170,12 @@ function setupCircles() {
   };
   for (const [index, button] of buttons.entries()) wire(button, index);
   window.addEventListener("pointermove", (event) => {
-    if (drag?.id !== event.pointerId) return;
-    const { circle } = drag;
-    const far = Math.hypot(
-      event.clientX - drag.startX,
-      event.clientY - drag.startY
-    );
-    // A tap that slips a little is still a tap.
-    if (!circle.held && far < 7) return;
-    circle.held = true;
-    dragged = true;
-    const x = event.clientX + drag.fromX;
-    const y = event.clientY + drag.fromY;
-    circle.vx = (x - circle.x) * 0.6;
-    circle.vy = (y - circle.y) * 0.6;
-    circle.x = x;
-    circle.y = y;
-    move();
+    if (drag.move(event)) move();
   });
-  const release = (event) => {
-    if (drag?.id !== event.pointerId) return;
-    const wasHeld = drag.circle.held;
-    drag.circle.held = false;
-    drag = null;
-    if (wasHeld) move();
-  };
-  window.addEventListener("pointerup", release);
-  window.addEventListener("pointercancel", release);
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"])
+    window.addEventListener(end, (event) => {
+      if (drag.release(event)) move();
+    });
 
   const show = (asCircles) => {
     panel.classList.toggle("has-circles", asCircles);

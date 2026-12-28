@@ -661,7 +661,9 @@ const {
   renderStore,
 } = await import("./store.build.mjs");
 const { ICONS, PICTURES } = await import("./icons.build.mjs");
-const { isApart, packCircles, settle, step } = await import("./circles.mjs");
+const { createDrag, isApart, packCircles, settle, step } = await import(
+  "./circles.mjs"
+);
 const appCatalogue = await loadCatalogue();
 const storeApps = appCatalogue.apps.filter((app) => app.id !== SELF_ID);
 const APP_ID_ATTRIBUTE = /data-app-id="([\w-]+)"/gu;
@@ -1113,6 +1115,59 @@ test("the airport band says who owns the service, and staff get one sign-in link
   );
   assert.ok(band.includes('href="https://account.barrels.gd/apps"'));
   assert.equal(html.split("Airport staff</b>").length, 2, "one staff tile");
+});
+
+const pointer = (values) => ({
+  button: 0,
+  buttons: 1,
+  clientX: 0,
+  clientY: 0,
+  pointerId: 1,
+  ...values,
+});
+
+test("a dragged circle is let go even when the release is never heard", () => {
+  const drag = createDrag();
+  const circle = { held: false, x: 50, y: 50 };
+  assert.ok(drag.start(circle, pointer({})));
+  assert.ok(drag.move(pointer({ clientX: 40 })));
+  assert.deepEqual([circle.held, circle.x], [true, 90]);
+
+  assert.ok(drag.move(pointer({ buttons: 0, clientX: 200 })), "drawn again");
+  assert.deepEqual([circle.held, circle.x], [false, 90], "does not follow");
+  assert.ok(!drag.active());
+
+  const other = { held: false, x: 10, y: 10 };
+  drag.start(circle, pointer({}));
+  drag.move(pointer({ clientX: 40 }));
+  drag.start(other, pointer({ pointerId: 2 }));
+  assert.ok(!circle.held, "a new press ends the older one");
+  assert.ok(!drag.release(pointer({})), "the old pointer is no longer known");
+  drag.release(pointer({ pointerId: 2 }));
+  assert.ok(!drag.active());
+});
+
+test("only the main button drags, and only the click of a drag picks nothing", () => {
+  const drag = createDrag();
+  const circle = { held: false, x: 50, y: 50 };
+  assert.ok(!drag.start(circle, pointer({ button: 2, buttons: 2 })));
+  assert.ok(!drag.move(pointer({ buttons: 2, clientX: 40 })));
+
+  const pull = () => {
+    drag.start(circle, pointer({}));
+    drag.move(pointer({ clientX: 40 }));
+    drag.release(pointer({}));
+  };
+  pull();
+  assert.ok(drag.endedBy({ detail: 1 }), "the click that ends the drag");
+  assert.ok(!drag.endedBy({ detail: 1 }), "the next click picks");
+  pull();
+  assert.ok(!drag.endedBy({ detail: 0 }), "Enter picks after a drag");
+
+  drag.start(circle, pointer({}));
+  drag.move(pointer({ clientX: 5 }));
+  drag.release(pointer({}));
+  assert.ok(!drag.endedBy({ detail: 1 }), "a tap that slips is a tap");
 });
 
 test("every size has its own band layout, and a last row is always full", () => {

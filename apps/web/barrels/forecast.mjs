@@ -71,19 +71,25 @@ function renderAlerts(card, status, alerts) {
   card.hidden = items.length === 0;
 }
 
+// Only the newest read may write: an older answer that arrives later could hide
+// a warning.
+let newest = 0;
+
 async function load() {
   const tile = document.querySelector("[data-forecast]");
   const card = document.querySelector("[data-forecast-alerts-card]");
   if (!(tile && card)) return;
   const status = tile.querySelector("[data-forecast-alerts-status]");
+  newest += 1;
+  const run = newest;
   // Each shows as soon as it is read: a warning never waits for the forecast.
   await Promise.all([
-    getJson(forecastRoute(API_ORIGIN)).then((body) =>
-      renderForecast(tile, parseForecast(body))
-    ),
-    getJson(alertsRoute(API_ORIGIN)).then((body) =>
-      renderAlerts(card, status, parseAlerts(body))
-    ),
+    getJson(forecastRoute(API_ORIGIN)).then((body) => {
+      if (run === newest) renderForecast(tile, parseForecast(body));
+    }),
+    getJson(alertsRoute(API_ORIGIN)).then((body) => {
+      if (run === newest) renderAlerts(card, status, parseAlerts(body));
+    }),
   ]);
 }
 

@@ -2963,10 +2963,12 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
 
 // Runs the built forecast.mjs against a stand-in tile and card, with one answer
 // for each of the two feeds (null: that feed fails, "slow": no answer yet).
-// `back` holds the answers after the visitor comes back with the Back button.
+// `back` holds the answers after the visitor comes back with the Back button,
+// and `late` what the slow first read answers after that.
 let forecastRuns = 0;
-const forecastPage = async ({ back, ...first }) => {
+const forecastPage = async ({ back, late, ...first }) => {
   let answers = first;
+  const waiting = [];
   const listeners = {};
   const part = () => ({ hidden: true, textContent: "" });
   const tileParts = {
@@ -3003,13 +3005,17 @@ const forecastPage = async ({ back, ...first }) => {
       listeners[name] = listener;
     },
     fetch: (url) => {
-      const body = String(url).includes("latest-active")
-        ? answers.alerts
-        : answers.forecast;
-      if (body === "slow") return new Promise(() => undefined);
-      return body
-        ? Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
-        : Promise.reject(new TypeError("no connection"));
+      const feed = String(url).includes("latest-active")
+        ? "alerts"
+        : "forecast";
+      const answer = (body) =>
+        body
+          ? Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+          : Promise.reject(new TypeError("no connection"));
+      if (answers[feed] !== "slow") return answer(answers[feed]);
+      return new Promise((resolve) => {
+        waiting.push(() => resolve(answer(late[feed])));
+      });
     },
   };
   const before = Object.keys(stand).map((name) => [
@@ -3031,6 +3037,10 @@ const forecastPage = async ({ back, ...first }) => {
     if (back) {
       answers = back;
       listeners.pageshow({ persisted: true });
+      await settled();
+    }
+    if (late) {
+      for (const arrive of waiting) arrive();
       await settled();
     }
   } finally {
@@ -3129,4 +3139,37 @@ test("a warning waits for no forecast, and is read again after Back", async () =
     back: { forecast: null, alerts: null },
   });
   assert.match(lost.status, NOT_CHECKED);
+});
+
+test("an older answer that arrives last never replaces a newer one", async () => {
+  const storm = {
+    data: [
+      {
+        status: "Actual",
+        msg_type: "Alert",
+        info: [{ headline: "Storm warning" }],
+      },
+    ],
+  };
+  // The first read fails late, or answers late with an old empty list.
+  for (const alerts of [null, { data: [] }]) {
+    const page = await forecastPage({
+      forecast: "slow",
+      alerts: "slow",
+      back: { forecast: FORECAST_BODY, alerts: storm },
+      late: { forecast: null, alerts },
+    });
+    assert.deepEqual(page.headlines, ["Storm warning"]);
+    assert.ok(!page.card.hidden, "the warning stays");
+    assert.equal(page.status, "");
+    assert.equal(page.line, "High for Sunday. Mostly sunny");
+    assert.ok(!page.unavailable);
+  }
+  // Positive control: with no newer read, the late answer does show.
+  const alone = await forecastPage({
+    forecast: "slow",
+    alerts: "slow",
+    late: { forecast: FORECAST_BODY, alerts: storm },
+  });
+  assert.deepEqual(alone.headlines, ["Storm warning"]);
 });

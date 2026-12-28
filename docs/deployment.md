@@ -815,7 +815,8 @@ What changed from the container build, all accepted for Pages:
 
 ## GAA corporate static export (Cloudflare Pages)
 
-`apps/web/gaa`, on staging since 27 Dec 2026 (`barrels-gaa-staging`), not live. A Pages project also answers on
+`apps/web/gaa`, on staging since 27 Dec 2026 (`barrels-gaa-staging`) and live since
+28 Dec 2026 (`barrels-gaa`). A Pages project also answers on
 `<project>.pages.dev`, outside the staging pass and the host list, so whoever knows
 that address reads the site with the Authority's logo. The site is published only with
 the owner's release approval. In this order:
@@ -828,7 +829,7 @@ the owner's release approval. In this order:
 2. **Live redirect rule.** `gaa` is on both lists in `cloudflare-hosts.json`, which opens
    nothing by itself. Add only `gaa.staging.barrels.gd` to the live rule by hand. Do not
    use `--apply` for it: see [Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts).
-3. **Production project.** Only after the owner's release approval. Production branch
+3. **Production project (done, 28 Dec 2026; kept for a rebuild).** Only after the owner's release approval. Production branch
    `main`, no preview branches, then `gaa.barrels.gd` in the live rule in the same way.
    `GAA_LAUNCHED` comes last.
 
@@ -1219,8 +1220,8 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 67 hosts (27 Dec 2026).** The live rule admits 64 of them:
-  `hr.barrels.gd`, `ops.barrels.gd` and `gaa.barrels.gd` are left out until each is set up. Production (31): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 67 hosts (27 Dec 2026).** The live rule admits all of them since
+  28 Dec 2026, when `hr.barrels.gd`, `ops.barrels.gd` and `gaa.barrels.gd` opened. Production (31): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (36, each `<name>.staging.barrels.gd`):
@@ -1242,10 +1243,10 @@ those files (the test pins the list). Re-run the script only under the condition
   `games`, `learn`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
   Tunnel. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py` and reads the plan. **Use `--apply`
-  only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers and `gaa.barrels.gd`
-  to its Pages project:** it admits all of them, and before that their visitors get
-  an error instead of the homepage. Until then add a
-  single host to the live rule by hand.
+  only once every listed host is attached to its Worker or Pages project:** it admits all of
+  them, and visitors of a host that is not attached get an error instead of the homepage.
+  Until then add a single host to the live rule by hand. `hr.barrels.gd`, `ops.barrels.gd` and
+  `gaa.barrels.gd`, the last ones missing, are attached since 28 Dec 2026.
 - **Games (27 Dec 2026).** `games.barrels.gd` is on the production list. Its Pages project
   `barrels-games` builds `main` and has the domain attached; the staging project is
   `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.

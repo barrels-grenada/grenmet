@@ -17,7 +17,7 @@ import type { FoundItemUnmatch } from "../models/FoundItemUnmatch.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type RequestsUnmatchFoundItemOptions = {
-  body?: FoundItemUnmatch | null;
+  body?: FoundItemUnmatch;
   path: {
     item_id: string;
   };

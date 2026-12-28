@@ -33,7 +33,7 @@ type RequestsStartRequestResponses = {
 export function requestsStartRequest<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: SeenForm | null;
+      body?: SeenForm;
       path: {
         request_id: string;
       };

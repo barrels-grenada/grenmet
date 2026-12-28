@@ -33,7 +33,7 @@ type RequestsUnmatchFoundItemResponses = {
 export function requestsUnmatchFoundItem<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: FoundItemUnmatch | null;
+      body?: FoundItemUnmatch;
       path: {
         item_id: string;
       };

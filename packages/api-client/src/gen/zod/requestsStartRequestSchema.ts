@@ -80,11 +80,9 @@ export const requestsStartRequestErrorSchema = z.union([
 ]);
 
 /**
- * Body
+ * SeenForm
  */
-export const requestsStartRequestBodySchema = z
-  .union([seenFormSchema, z.null().nullable()])
-  .optional();
+export const requestsStartRequestBodySchema = seenFormSchema.optional();
 
 export const requestsStartRequestPathSchema = z.object({
   request_id: requestsStartRequestPathRequestIdSchema,

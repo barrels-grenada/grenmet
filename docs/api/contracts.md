@@ -301,6 +301,8 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   The export and erase routes need an account session with two-step sign-in.
   No route of this group was released before `request_key` and `retention_days` became
   required and a found item's `description` could be null, so no caller has to change.
+  The body of `start` (`SeenForm`) and `unmatch` (`FoundItemUnmatch`) is optional: leave it
+  out, or name what the page showed so that a stale page gets a 409.
 
 - "Now open" mail for a launched app (additive, #2495): `POST /api/v1/subscriptions/admin/app-open/{app_id}`
   (`subscriptionsSendAppOpen`, body `{dry_run}` default true, 200 `{app_id, dry_run, to_send, already_sent, suppressed, queued}`).

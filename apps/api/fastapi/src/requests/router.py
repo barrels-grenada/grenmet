@@ -7,6 +7,7 @@ from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
+from pydantic.json_schema import SkipJsonSchema
 
 from src import idempotency
 from src.auth import privileged_mfa
@@ -210,7 +211,7 @@ async def start_request(
     session: SessionDep,
     context: Progresser,
     request_id: RequestId,
-    body: SeenForm | None = None,
+    body: SeenForm | SkipJsonSchema[None] = None,
 ) -> SenderRequestDetail:
     await service.start(session, context, request_id, body)
     await session.commit()
@@ -574,7 +575,7 @@ async def unmatch_found_item(
     session: SessionDep,
     context: ItemMatcher,
     item_id: ItemId,
-    body: FoundItemUnmatch | None = None,
+    body: FoundItemUnmatch | SkipJsonSchema[None] = None,
 ) -> FoundItemPublic:
     item = await found_items.unmatch(session, context, item_id, body)
     await session.commit()

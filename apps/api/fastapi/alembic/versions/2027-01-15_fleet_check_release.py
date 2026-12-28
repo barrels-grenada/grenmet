@@ -45,7 +45,7 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE FUNCTION fleet.update_vehicle_release() RETURNS trigger
-        LANGUAGE plpgsql AS $$
+        LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
         BEGIN
             UPDATE fleet.vehicle SET release_id = NEW.id
             WHERE organisation_id = NEW.organisation_id AND id = NEW.vehicle_id

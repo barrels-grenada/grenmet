@@ -39,7 +39,7 @@ def upgrade() -> None:
     op.execute(
         """
         CREATE FUNCTION fleet.update_key_custody() RETURNS trigger
-        LANGUAGE plpgsql AS $$
+        LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
         BEGIN
             UPDATE fleet.key SET custody_id = NEW.id
             WHERE organisation_id = NEW.organisation_id AND id = NEW.key_id

@@ -988,7 +988,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
               // The reply can be without the text; the text listed is of the old values.
               coded:
                 updated.coded ??
-                (sameBody(updated.body, item.body) ? item.coded : null),
+                (JSON.stringify(updated.body) === JSON.stringify(item.body) ||
+                sameBody(updated.body, item.body)
+                  ? item.coded
+                  : null),
             }
           : item
       )

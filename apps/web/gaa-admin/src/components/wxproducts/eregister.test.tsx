@@ -724,17 +724,14 @@ it("shows the restored entry after rejecting a correction from the archive", asy
 });
 
 it.each([
-  { body: { time_mark_anemograph: "1215" }, shown: "AAXX before" },
-  {
-    body: { time_mark_anemograph: "1245" },
-    shown: "Structured SYNOP record",
-  },
+  { workbook: { air_temp: "284" }, shown: "AAXX before" },
+  { workbook: { air_temp: "286" }, shown: "Structured SYNOP record" },
 ])(
   "shows $shown after an acceptance that came back without its text",
-  async ({ body, shown }) => {
+  async ({ workbook, shown }) => {
     const draft = {
       ...SAVED,
-      body: { time_mark_anemograph: "1215" },
+      body: { workbook: { air_temp: "284" } },
       coded: "AAXX before",
     };
     mocks.list.mockImplementation(({ query }) =>
@@ -743,7 +740,7 @@ it.each([
       })
     );
     mocks.accept.mockResolvedValue({
-      data: { ...ACCEPTED, body, coded: null },
+      data: { ...ACCEPTED, body: { workbook }, coded: null },
     });
     render(<ERegister keepsTyped />);
 
@@ -751,7 +748,8 @@ it.each([
     await act(async () => clickButton("Accept observation"));
 
     const synop = screen.getByRole("tabpanel", { name: "SYNOP" });
-    expect(await within(synop).findByText(codedReport(shown))).toBeVisible();
+    expect(await within(synop).findByText("Accepted")).toBeVisible();
+    expect(within(synop).getByText(codedReport(shown))).toBeVisible();
   }
 );
 

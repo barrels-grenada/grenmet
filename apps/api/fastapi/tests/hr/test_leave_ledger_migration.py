@@ -12,6 +12,7 @@ from sqlalchemy import text
 from src.config import settings
 from src.database import engine
 from tests.database_target import require_owned_database
+from tests.migration_rehearsal import history_turn
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ async def old_schema(db_async):
     target = scripts.get_revision("c9d0e1f2a3b4")
     assert target is not None
     migration = target.module
-    with engine.connect() as connection:
+    with history_turn(), engine.connect() as connection:
         transaction = connection.begin()
         try:
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))

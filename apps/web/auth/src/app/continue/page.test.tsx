@@ -482,7 +482,7 @@ describe('/continue asks "Continue as" for everyday phone apps (#3755)', () => {
     expect(startHandoff).not.toHaveBeenCalled();
   });
 
-  it.each(["bus", "janitor", "salesbus", "shopkeeper"])(
+  it.each(["bus", "carpark", "janitor", "salesbus", "shopkeeper"])(
     "never opens %s as the last account without asking",
     async (app) => {
       readSessionCookie.mockResolvedValue("account-session");

@@ -1,24 +1,48 @@
-"""Run a migration downgrade inside a transaction that tolerates a deadlock (#3849).
+"""Help for tests that undo the migration history inside one transaction.
 
-The rehearsal takes ACCESS EXCLUSIVE locks (DROP TABLE) in one long transaction on
-the worker's database. Any other connection of the same worker that is mid-
-transaction (a leftover background task of an earlier test) can close a lock cycle
-with it, and PostgreSQL then aborts one side with DeadlockDetected. The documented
-remedy is to retry: the victim rolls back, the other side finishes and releases its
-locks, and the next attempt runs clear. The first deadlock logs the other backends'
-queries so the leaking test can be named.
+``history_turn`` lets only one of them run at a time. ``run_with_deadlock_retry``
+tolerates a deadlock (#3849): the rehearsal takes ACCESS EXCLUSIVE locks (DROP TABLE)
+in one long transaction on the worker's database. Any other connection of the same
+worker that is mid-transaction (a leftover background task of an earlier test) can
+close a lock cycle with it, and PostgreSQL then aborts one side with DeadlockDetected.
+The documented remedy is to retry: the victim rolls back, the other side finishes and
+releases its locks, and the next attempt runs clear. The first deadlock logs the other
+backends' queries so the leaking test can be named.
 """
 
+import fcntl
 import logging
-from collections.abc import Callable
+import os
+import tempfile
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import OperationalError
 
+from src.config import settings
+
 logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 4
+
+
+@contextmanager
+def history_turn() -> Iterator[None]:
+    """Wait until no other test worker is undoing the migration history.
+
+    Undoing it in one transaction locks every table and index it drops: up to 6,500
+    locks on 28 Dec 2026. PostgreSQL's lock table is shared by all databases of the
+    server and holds about 12,900 on default settings, so two at once make every test
+    fail with "out of shared memory". A file lock, because an advisory lock counts per
+    database and each worker has its own. It ends with the process.
+    """
+    name = f"grenmet-migration-history-{os.getuid()}-{settings.POSTGRES_PORT}.lock"
+    with (Path(tempfile.gettempdir()) / name).open("w") as turn:
+        fcntl.flock(turn, fcntl.LOCK_EX)
+        yield
 
 
 def _is_deadlock(error: OperationalError) -> bool:

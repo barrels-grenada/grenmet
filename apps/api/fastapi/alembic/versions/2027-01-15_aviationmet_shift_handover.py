@@ -6,7 +6,7 @@ deleted, and changed in two cases only: who signed may be removed once
 transaction that records who removed them. The facts have no end date.
 
 Revision ID: aviationmethandover20270115
-Revises: opslogfollow20270113
+Revises: carparkschema20270115
 """
 
 import sqlalchemy as sa
@@ -15,7 +15,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "aviationmethandover20270115"
-down_revision = "opslogfollow20270113"
+down_revision = "carparkschema20270115"
 branch_labels = None
 depends_on = None
 

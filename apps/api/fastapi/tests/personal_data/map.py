@@ -172,6 +172,7 @@ ORGANISATION = frozenset(
         "cap.reference",
         "cap.settings",
         "cap.webhook",
+        "carpark.car_park",
         "cases.action",
         "cases.case",
         "cases.contributing_factor",

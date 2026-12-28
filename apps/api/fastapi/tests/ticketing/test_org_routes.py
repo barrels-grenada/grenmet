@@ -43,7 +43,7 @@ from .org_support import (
     _sign_in,
     make_org_member,
 )
-from .support import ADMIN
+from .support import ADMIN, UPCOMING
 
 pytestmark = pytest.mark.usefixtures("db_async")
 
@@ -315,8 +315,7 @@ async def test_the_admin_create_takes_an_organisation_and_rejects_an_unknown_one
     _, headers = await mfa_admin()
     body = {
         "name": "Owned gala",
-        "event_date": "2026-12-26",
-        "closes_at": "2026-12-27T18:00:00Z",
+        **UPCOMING,
     }
     created = await async_client.post(
         f"{ADMIN}/events",
@@ -332,6 +331,7 @@ async def test_the_admin_create_takes_an_organisation_and_rejects_an_unknown_one
         json={**body, "organisation_id": f"org_{uuid.uuid4().hex}"},
     )
     assert unknown.status_code == 422
+    assert unknown.json()["detail"] == "Organisation not found"
 
 
 # --- Keys and registry --------------------------------------------------------
@@ -585,12 +585,12 @@ async def test_a_suspended_or_unentitled_organisation_cannot_own_an_event(
             headers=headers,
             json={
                 "name": "Refused",
-                "event_date": "2026-12-26",
-                "closes_at": "2026-12-27T18:00:00Z",
+                **UPCOMING,
                 "organisation_id": target.id,
             },
         )
         assert created.status_code == 422, created.text
+        assert "not entitled to Printix" in created.json()["detail"]
     await db_async.refresh(world["ev_none"])
     assert world["ev_none"].organisation_id is None
 

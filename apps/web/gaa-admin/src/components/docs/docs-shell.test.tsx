@@ -19,6 +19,8 @@ const PLAN_OPTION = /Tropical Cyclone Emergency Plan/u;
 const push = vi.hoisted(() => vi.fn());
 const shown = vi.hoisted(() => ({ path: "" }));
 // next/image needs the size of a static import, which the test build lacks.
+// The guide reads the desk address, a server setting that jsdom may not read.
+vi.mock("@/lib/env", () => ({ getCapDeskUrl: () => undefined }));
 vi.mock("@barrelsgd/gms/components/logo", () => ({ Logo: () => null }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({

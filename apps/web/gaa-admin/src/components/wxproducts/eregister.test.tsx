@@ -623,6 +623,9 @@ const SEND_FAILED =
 const CHECKS_FAILED = /the checks could not run/u;
 const NOT_SAVED = /the observation was not saved/u;
 const UNCONFIRMED = /Could not confirm whether it was approved/u;
+const CHECK_SAVED_HOUR =
+  /Could not confirm.*Check the saved hour before pressing again/u;
+const NOT_APPROVED = /Not approved/u;
 const SAVED_AS_DRAFT = /Not approved\. It is saved as a draft/u;
 
 async function openEntryForm(held: object[] = []) {
@@ -778,6 +781,49 @@ it("asks the observer to confirm when the checks have notes, and waits", async (
   await waitFor(() => expect(screen.getByText(APPROVED_TEXT)).toBeTruthy());
   expect(mocks.accept).toHaveBeenCalledTimes(1);
 });
+
+it.each([false, true])(
+  "shows notes first returned by the approval recheck (initial notes: %s)",
+  async (initialNotes) => {
+    const initialMessage = "Read the original gust note";
+    const note = {
+      code: "gust",
+      field: "wind_gust",
+      message: "Read the new gust note",
+      severity: "warning",
+    };
+    checked([note]);
+    mocks.validate.mockResolvedValueOnce({
+      data: {
+        valid: true,
+        issues: initialNotes ? [{ ...note, message: initialMessage }] : [],
+      },
+    });
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockResolvedValue({ data: ACCEPTED });
+    await openEntryForm();
+
+    approve();
+    if (initialNotes) {
+      await screen.findByText(initialMessage, { exact: false });
+      clickButton("Approve anyway");
+    }
+
+    await screen.findByText(note.message, { exact: false });
+    expect(
+      screen.queryByRole("alertdialog", { name: "Confirm approval" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Approve anyway" })
+    ).toBeEnabled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.accept).not.toHaveBeenCalled();
+
+    clickButton("Approve anyway");
+    await screen.findByText(APPROVED_TEXT);
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+  }
+);
 
 it("going back from the confirmation approves nothing", async () => {
   checked([
@@ -1402,6 +1448,37 @@ function editAirTemperature() {
     target: { value: "5" },
   });
 }
+
+it.each([false, true])(
+  "keeps an unclear approval unconfirmed when the next check fails (answered: %s)",
+  async (answered) => {
+    checked([]);
+    mocks.create.mockResolvedValue({ data: SAVED });
+    mocks.accept.mockRejectedValue(new Error("network"));
+    await openEntryForm();
+    approve();
+    await screen.findByText(UNCONFIRMED);
+    if (answered)
+      checked(
+        [
+          {
+            code: "bad",
+            field: "wind_dir",
+            message: "Bad wind direction",
+            severity: "error",
+          },
+        ],
+        false
+      );
+    else mocks.validate.mockResolvedValue({ error: { detail: "unavailable" } });
+
+    await act(async () => approve());
+
+    expect(screen.queryByText(NOT_APPROVED)).toBeNull();
+    expect(screen.getByText(CHECK_SAVED_HOUR)).toBeInTheDocument();
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+  }
+);
 
 it("Save draft after an unclear accept refuses to save while the register cannot say", async () => {
   checked([]);
@@ -4131,8 +4208,11 @@ describe("what was typed and not saved", () => {
 const NOT_USED = /so it was not used/u;
 const NO_VISIBILITY = /Visibility missing/u;
 const CONTINUE = /^Continue \d\d:00 UTC$/u;
+const CONTINUE_OR_NEW = /^(?:Continue \d\d:00 UTC|New observation)$/u;
 const SIGN_OF_AIR = /^Ind\. & Sign \(1Sn\)/u;
 const ONE_DIGIT = /takes one digit, 0 to 4/u;
+const LEFT = /changed or left during the check/u;
+const DRAFT_NOT_SAVED = /Draft could not be saved/u;
 
 describe("what was put into a box and not used", () => {
   const AIR = "Air Temperature (TTT)";
@@ -4265,6 +4345,126 @@ describe("what was put into a box and not used", () => {
     expect(mocks.email).not.toHaveBeenCalled();
     expect(mocks.publish).not.toHaveBeenCalled();
     expect(mocks.correct).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.keys(QUESTIONS))(
+    "closes the question about %s when the station amounts arrive",
+    async (question) => {
+      let load: (value: unknown) => void = () => undefined;
+      mocks.settings.mockReturnValue(
+        new Promise((resolve) => {
+          load = resolve;
+        })
+      );
+      await QUESTIONS[question]?.();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      act(() =>
+        load({
+          data: {
+            pending: [],
+            qfe_offset_hpa: 0.3,
+            qnh_offset_hpa: 0.1,
+            sea_level_offset_hpa: 1,
+            station_id: "78958",
+            total_correction_hpa: 0,
+          },
+        })
+      );
+      await waitFor(() => expect(openQuestions()).toHaveLength(0));
+      expect(mocks.email).not.toHaveBeenCalled();
+      expect(mocks.publish).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(Object.keys(QUESTIONS))(
+    "does not find the question about %s open after a look at the archive",
+    async (question) => {
+      await QUESTIONS[question]?.();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      clickButton("Observation archive");
+      fireEvent.click(screen.getByRole("button", { name: CONTINUE_OR_NEW }));
+      expect(screen.getByLabelText(AIR)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+    }
+  );
+
+  describe("an answer that comes after the question would be out of date", () => {
+    const NOTE = {
+      code: "c",
+      field: "wind_gust",
+      message: "A",
+      severity: "warning",
+    };
+    const lookAtArchive = () => {
+      clickButton("Observation archive");
+      fireEvent.click(screen.getByRole("button", { name: CONTINUE_OR_NEW }));
+    };
+    /** The next answer of `mock` waits until it is let go. */
+    function holdBack(mock: typeof mocks.validate) {
+      let answer: (value: unknown) => void = () => undefined;
+      mock.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      return (value: unknown) => act(async () => answer(value));
+    }
+
+    it.each([
+      ["a look at the archive", lookAtArchive],
+      ["a digit that was not used", () => key(RAIN, "7")],
+    ])("opens no question about notes after %s", async (_name, meanwhile) => {
+      await openEntryForm();
+      key(AIR, "284");
+      const answer = holdBack(mocks.validate);
+      approve();
+      await waitFor(() => expect(mocks.validate).toHaveBeenCalled());
+      meanwhile();
+      await answer({ data: { issues: [NOTE], valid: true } });
+      expect(await screen.findByText(LEFT)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+      nothingWritten();
+      checked([NOTE]);
+      approve();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      nothingWritten();
+    });
+
+    it.each([
+      ["Save draft", () => clickButton("Save draft")],
+      ["Save and approve", approve],
+    ])("opens no question about an entry after %s", async (_name, save) => {
+      await openHeldHour(ACCEPTED);
+      key(AIR, "284");
+      key(RAIN, "3");
+      const answer = holdBack(mocks.validate);
+      const calls = mocks.validate.mock.calls.length;
+      save();
+      await waitFor(() =>
+        expect(mocks.validate.mock.calls.length).toBeGreaterThan(calls)
+      );
+      lookAtArchive();
+      await answer({ data: { issues: [], valid: true } });
+      expect(await screen.findByText(DRAFT_NOT_SAVED)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+      nothingWritten();
+      save();
+      await waitFor(() => expect(openQuestions()).toHaveLength(1));
+      nothingWritten();
+    });
+
+    it("keeps a draft that was saved while the archive was open", async () => {
+      await openEntryForm();
+      key(AIR, "284");
+      const answer = holdBack(mocks.create);
+      clickButton("Save draft");
+      await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+      lookAtArchive();
+      await answer({ data: SAVED });
+      expect(await screen.findByText(DRAFT_SAVED)).toBeTruthy();
+      expect(openQuestions()).toHaveLength(0);
+    });
   });
 
   it("stays when the sign beside the refused digits is typed, and asks", async () => {

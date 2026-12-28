@@ -320,6 +320,45 @@ async def test_a_correction_stops_the_waiting_original(
     }
 
 
+async def test_a_correction_stops_a_base_format_original(
+    send_client: Client, db_async: AsyncSession, provider: Provider
+) -> None:
+    client, _ = send_client
+    original = await send_tests.save(client)
+    await _accept(client, original)
+    old = await _log(db_async, original)
+    for mail in await _mails(db_async, old):
+        mail.dedupe_key = None
+    old.detail = {
+        k: v for k, v in old.detail.items() if k not in {"report", "useful_until"}
+    }
+    queued = await db_async.scalars(
+        select(Outbox).where(Outbox.dedupe_key.in_(old.detail["email_ids"]))
+    )
+    for message in queued:
+        message.payload = {
+            k: v for k, v in message.payload.items() if k != "useless_after"
+        }
+    await db_async.commit()
+    correction = await _replace(client, original, "0290")
+    async with async_session_factory() as worker:
+        # A running worker prevents the hand-off from holding the outbox rows.
+        locked = await worker.scalars(
+            select(Outbox.id)
+            .where(Outbox.dedupe_key.in_(old.detail["email_ids"]))
+            .with_for_update()
+        )
+        assert len(locked.all()) == 2
+        await _accept(client, correction)
+
+    provider.down = False
+    await _drain()
+    assert len(provider.got) == 2
+    assert {mail.status for mail in await _mails(db_async, old)} == {"skipped"}
+    current = await _log(db_async, correction)
+    assert {mail.status for mail in await _mails(db_async, current)} == {"sent"}
+
+
 async def test_a_correction_that_is_not_queued_leaves_the_original_waiting(
     send_client: Client,
     provider: Provider,
@@ -424,6 +463,53 @@ async def _reject_after_reopening(client: httpx.AsyncClient, observation: str) -
             send_tests.qc_url(observation, action), json={"reason": "Wrong after all"}
         )
         assert answer.status_code == 200, answer.text
+
+
+@pytest.mark.parametrize("stop", ["reject", "replace"])
+async def test_an_old_worker_cannot_claim_a_withdrawn_observation_email(
+    send_client: Client, db_async: AsyncSession, stop: str
+) -> None:
+    client, _ = send_client
+    original = await send_tests.save(client)
+    await _accept(client, original)
+    old = await _log(db_async, original)
+    if stop == "reject":
+        await _reject_after_reopening(client, original)
+    else:
+        correction = await _replace(client, original, "0290")
+        await _accept(client, correction)
+
+    async with async_session_factory() as worker:
+        claimed = await worker.scalar(
+            select(Outbox.id)
+            .where(
+                Outbox.topic == notification_service.EMAIL_DELIVER,
+                Outbox.dedupe_key.in_(old.detail["email_ids"]),
+                Outbox.status == "pending",
+                Outbox.next_attempt_at <= utc_now() + timedelta(seconds=1),
+            )
+            .with_for_update(skip_locked=True)
+        )
+    assert claimed is None
+
+
+async def test_reaccepting_a_rejected_observation_queues_new_mail(
+    send_client: Client, provider: Provider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(sends.eregister_settings, "OBS_RECIPIENTS", "a@gms.test")
+    observation = await send_tests.save(client)
+    await _accept(client, observation)
+    await _reject_after_reopening(client, observation)
+    reopened = await client.post(
+        send_tests.qc_url(observation, "reopen"), json={"reason": "Checked again"}
+    )
+    assert reopened.status_code == 200, reopened.text
+    await _accept(client, observation)
+
+    provider.down = False
+    await _drain()
+    assert provider.got == [("a@gms.test", "SYNOP")]
 
 
 async def _never_ran(*_args: object, **_kwargs: object) -> None:

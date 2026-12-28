@@ -15,10 +15,12 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import bindparam, func, or_, select, text
+from sqlalchemy import cast as sql_cast
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outbox as platform_outbox
 from src import recipients as mail_recipients
 from src.audit import service as audit_service
 from src.auth.models import User
@@ -227,7 +229,11 @@ async def _claim(
         .where(
             ERegisterSend.observation_id == observation_id,
             ERegisterSend.target == target,
-            ERegisterSend.status.in_((STATUS_QUEUED, STATUS_SENT)),
+            or_(
+                ERegisterSend.status == STATUS_SENT,
+                (ERegisterSend.status == STATUS_QUEUED)
+                & ERegisterSend.detail["rejected"].as_boolean().is_not(True),
+            ),
         )
     )
     if existing and not resend:
@@ -415,6 +421,7 @@ async def _require_unchanged(
 
 
 _MAIL_KEY = "eregister-mail:"
+_LEGACY_MAIL_KEY = notification_dispatch.OUTBOUND_KEY_PREFIX
 _LOST_EMAIL_LOOKBACK = timedelta(days=7)
 REPLACED_MAIL = "Replaced by another report of the same hour before it was sent"
 REJECTED_MAIL = "The observation was rejected before this email was sent"
@@ -424,20 +431,25 @@ def mail_key(send_id: UUID, mail_id: UUID) -> str:
     return f"{_MAIL_KEY}{send_id}:{mail_id}"
 
 
-def is_observation_mail(key: str) -> bool:
-    return key.startswith(_MAIL_KEY)
+def can_check_mail(key: str) -> bool:
+    return key.startswith((_MAIL_KEY, _LEGACY_MAIL_KEY))
 
 
 async def replaced_reason(session: AsyncSession, key: str) -> str | None:
     """Why the mail with this key must not go out any more, or None. Asked right before
     every try (``mail_check.py``)."""
-    if not is_observation_mail(key):
+    if key.startswith(_MAIL_KEY):
+        send_id, _, mail_id = key.removeprefix(_MAIL_KEY).partition(":")
+        owner = ERegisterSend.id == UUID(send_id)
+    elif key.startswith(_LEGACY_MAIL_KEY):
+        mail_id = key.removeprefix(_LEGACY_MAIL_KEY)
+        owner = sql_cast(ERegisterSend.detail["email_ids"], JSONB).contains([mail_id])
+    else:
         return None
-    send_id, _, mail_id = key.removeprefix(_MAIL_KEY).partition(":")
     row = (
         await session.execute(
             select(ERegisterSend.observation_id, ERegisterSend.detail).where(
-                ERegisterSend.id == UUID(send_id)
+                ERegisterSend.target == TARGET_EMAIL, owner
             )
         )
     ).one_or_none()
@@ -470,7 +482,7 @@ async def _observation_state(
 async def _stop_rejected_emails(session: AsyncSession, observation_id: UUID) -> None:
     """Stop future tries of the rejected observation. The caller holds the hour.
 
-    Only lock the send log, so a provider call already in progress can finish.
+    Leave an email that is already being sent alone.
     """
     rows = await session.scalars(
         select(ERegisterSend)
@@ -485,6 +497,9 @@ async def _stop_rejected_emails(session: AsyncSession, observation_id: UUID) -> 
     )
     for row in rows:
         row.detail = {**(row.detail or {}), "rejected": True}
+        await _hold_email_deliveries(
+            session, row.detail.get("email_ids", []), REJECTED_MAIL
+        )
     # A later restore in the sweep reloads the hour's send rows.
     await session.flush()
 
@@ -519,6 +534,8 @@ async def _replace_waiting_emails(
     report = log.detail.get("report")
     for row in older.all():
         detail = row.detail or {}
+        if detail.get("rejected"):
+            continue
         same = row.observation_id == log.observation_id
         if same and detail.get("report", report) == report:
             continue  # a repeat of this report
@@ -530,9 +547,37 @@ async def _replace_waiting_emails(
             )
         )
         stopped = {str(mail_id) for mail_id in waiting}
+        await _hold_email_deliveries(session, stopped, REPLACED_MAIL)
         stopped.update(detail.get("replaced_email_ids", []))
         if stopped:
             row.detail = {**detail, "replaced_email_ids": sorted(stopped)}
+
+
+async def _pending_email_deliveries(
+    session: AsyncSession, ids: Collection[str]
+) -> Sequence[platform_outbox.Outbox]:
+    if not ids:
+        return []
+    return (
+        await session.scalars(
+            select(platform_outbox.Outbox)
+            .where(
+                platform_outbox.Outbox.topic == notification_service.EMAIL_DELIVER,
+                platform_outbox.Outbox.dedupe_key.in_(ids),
+                platform_outbox.Outbox.status
+                == platform_outbox.OutboxStatus.PENDING.value,
+            )
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+
+
+async def _hold_email_deliveries(
+    session: AsyncSession, ids: Collection[str], reason: str
+) -> None:
+    for row in await _pending_email_deliveries(session, ids):
+        platform_outbox.hold_for_old_workers(row, reason)
 
 
 async def _return_replaced_emails(
@@ -574,6 +619,11 @@ async def _return_replaced_emails(
         detail = row.detail
         if not detail.get("replaced_email_ids"):
             continue
+        if not detail.get("rejected"):
+            for delivery in await _pending_email_deliveries(
+                session, detail["replaced_email_ids"]
+            ):
+                platform_outbox.release_for_old_workers(delivery)
         # As it was before the stop, then read from the mails again.
         dropped = ("replaced_email_ids", "refused", "policy", "not_sent")
         row.detail = {k: v for k, v in detail.items() if k not in dropped}

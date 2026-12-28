@@ -19,7 +19,7 @@ async def _withdrawn(session: AsyncSession, dedupe_key: str) -> str | None:
     # Imported here: this module loads with the manifest.
     from src.eregister import sends
 
-    if not sends.is_observation_mail(dedupe_key):
+    if not sends.can_check_mail(dedupe_key):
         return None
     try:
         # A savepoint, so a failed query leaves the send's transaction usable.

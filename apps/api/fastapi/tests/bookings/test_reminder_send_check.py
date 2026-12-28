@@ -16,8 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.bookings import reminders, waitlist
 from src.bookings.models import Booking, BookingProfile, BookingStatus, WaitlistEntry
+from src.database import async_session_factory
 from src.domains import worker_modules
-from src.notifications import outbox_handlers
+from src.notifications import dispatch, outbox_handlers
+from src.notifications.models import OutboundEmail
 from src.notifications.outbox_handlers import EMAIL_SEND
 from src.outbox import OutboxMessage
 from src.utils.datetime import utc_now
@@ -109,6 +111,33 @@ async def test_a_cancelled_booking_is_not_reminded(
     assert await _reminders(db_async, studio) == []  # its key is free again
 
 
+async def test_a_booking_cancelled_during_rendering_is_not_reminded(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    subjects: Callable[[], list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    studio, receipt, _ = await _waiting_reminder(db_async, async_client)
+    render = dispatch._render_outbound
+    cancelled = False
+
+    async def cancel_during_render(row: OutboundEmail) -> tuple[str, str, str | None]:
+        nonlocal cancelled
+        if row.subject.startswith("Reminder"):
+            token = receipt["manage_token"]
+            response = await async_client.post(f"{API}/public/bookings/{token}/cancel")
+            assert response.status_code == 200, response.text
+            cancelled = True
+        return await render(row)
+
+    monkeypatch.setattr(dispatch, "_render_outbound", cancel_during_render)
+    await _send(db_async)
+
+    assert cancelled
+    assert subjects() == []
+    assert await _reminders(db_async, studio) == []
+
+
 async def _move(
     db: AsyncSession, client: httpx.AsyncClient, receipt: dict, starts_at: str
 ) -> datetime:
@@ -183,6 +212,33 @@ async def test_the_new_time_does_not_wait_for_the_next_try_of_the_old_mail(
     assert len(subjects()) == 1
 
 
+async def test_an_old_worker_cannot_claim_the_reminder_that_was_replaced(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    studio, receipt, slots = await _waiting_reminder(db_async, async_client)
+    [old] = await _reminders(db_async, studio)
+    start = await _move(db_async, async_client, receipt, slots[-1])
+    assert (
+        await reminders.enqueue_due_reminders(
+            db_async, now=start - timedelta(hours=1), organisation_id=studio.org_id
+        )
+        == 1
+    )
+    await db_async.commit()
+
+    async with async_session_factory() as worker:
+        claimed = await worker.scalar(
+            select(outbox.Outbox.id)
+            .where(
+                outbox.Outbox.id == old.id,
+                outbox.Outbox.status == "pending",
+                outbox.Outbox.next_attempt_at <= utc_now() + timedelta(seconds=1),
+            )
+            .with_for_update(skip_locked=True)
+        )
+    assert claimed is None
+
+
 async def test_a_check_that_fails_is_a_failed_try(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
@@ -206,18 +262,55 @@ async def test_a_check_that_fails_is_a_failed_try(
     assert len(subjects()) == 1
 
 
-async def test_a_reminder_of_the_release_before_goes_out(
+@pytest.mark.parametrize("drain_first", [False, True])
+async def test_a_base_reminder_is_rebuilt_after_a_move_across_midnight(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
-    subjects: Callable[[], list[str]],
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    drain_first: bool,
 ) -> None:
-    """Its payload does not say which time it was written for."""
-    studio, _, _ = await _waiting_reminder(db_async, async_client)
+    sent = request.getfixturevalue("sent_emails")
+    studio, receipt, _ = await _booked(db_async, async_client, reminder_lead_hours=48)
+    booking = await _booking_for(db_async, receipt["booking"]["id"])
+    old_start = (utc_now() + timedelta(days=2)).replace(
+        hour=3, minute=30, second=0, microsecond=0
+    )
+    new_start = old_start + timedelta(hours=1)
+    booking.starts_at = booking.blocked_from = old_start
+    booking.ends_at = booking.blocked_until = old_start + timedelta(minutes=30)
+    await db_async.flush()
+    assert (
+        await reminders.enqueue_due_reminders(
+            db_async, now=old_start - timedelta(hours=1), organisation_id=studio.org_id
+        )
+        == 1
+    )
     [row] = await _reminders(db_async, studio)
-    row.payload = {k: v for k, v in row.payload.items() if k != "written_for"}
+    row.payload = {
+        k: v
+        for k, v in row.payload.items()
+        if k not in {"written_for", "useless_after"}
+    }
+    booking.starts_at = booking.blocked_from = new_start
+    booking.ends_at = booking.blocked_until = new_start + timedelta(minutes=30)
     await db_async.commit()
-    await _send(db_async)
-    assert len(subjects()) == 1
+
+    moment = old_start + timedelta(minutes=15)
+    monkeypatch.setattr(reminders, "utc_now", lambda: moment)
+    if drain_first:
+        await _send(db_async, now=moment)
+    assert (
+        await reminders.enqueue_due_reminders(
+            db_async, now=moment, organisation_id=studio.org_id
+        )
+        == 1
+    )
+    await db_async.commit()
+    await _send(db_async, now=moment)
+
+    [mail] = [mail for mail in sent if mail["subject"].startswith("Reminder")]
+    assert "12:30 AM (Grenada time)" in mail["html_content"]
 
 
 def _message(key: str) -> OutboxMessage:

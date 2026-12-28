@@ -870,6 +870,41 @@ async def test_no_try_comes_after_the_provider_forgot_the_key(
     assert row.last_error == dispatch.TOO_LATE_ERROR
 
 
+@pytest.mark.usefixtures("email_on")
+async def test_a_crash_after_acceptance_keeps_the_retry_cutoff(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider = _Provider()
+    topic, address = await _outbox_mail(
+        db_async, monkeypatch, "deliver", useless_after=utc_now() + timedelta(days=3)
+    )
+    monkeypatch.setitem(outbox._RETRY_RULES, topic, retry.rule)
+    monkeypatch.setattr(email_module, "send_email", provider)
+    handler = outbox._HANDLERS[topic]
+
+    async def die(session: AsyncSession, message: outbox.OutboxMessage) -> None:
+        await handler(session, message)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setitem(outbox._HANDLERS, topic, die)
+        with pytest.raises(KeyboardInterrupt):
+            await outbox.drain(db_async, only_topics=[topic])
+    await db_async.rollback()
+    assert provider.inbox == [address]
+    assert len(provider.calls) == 1
+
+    later = utc_now() + timedelta(hours=25)
+    monkeypatch.setattr(dispatch, "utc_now", lambda: later)
+    await outbox.drain(db_async, now=later, only_topics=[topic])
+    assert len(provider.calls) == 1
+    row = await db_async.scalar(
+        select(OutboundEmail).where(OutboundEmail.to_email == address)
+    )
+    assert row is not None
+    assert row.last_error == dispatch.TOO_LATE_ERROR
+
+
 def test_a_warning_gets_no_last_moment_from_a_failure() -> None:
     message = outbox.OutboxMessage(uuid.uuid4(), None, "email.deliver", {}, "k", 0)
     policy = retry.rule(message, outbox.WARNING)

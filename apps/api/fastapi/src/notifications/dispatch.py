@@ -7,7 +7,7 @@ when the render service is unavailable. Delivery itself goes through
 """
 
 import logging
-from collections.abc import Callable, Collection
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +41,7 @@ from .models import (
 logger = logging.getLogger(__name__)
 
 Sender = Callable[..., None]
+OUTBOUND_KEY_PREFIX = "outbound-email/"
 
 # A run of the notification drain stops after this many failures in a row: the provider
 # is down, and the mails not tried stay due and spend no attempt.
@@ -288,7 +289,7 @@ def _next_try(
 def outbound_idempotency_key(row: OutboundEmail) -> str:
     """Resend idempotency key for an ``outbound_email`` row that keeps its id
     across retries (``email.deliver`` and the legacy drain)."""
-    return f"outbound-email/{row.id}"
+    return f"{OUTBOUND_KEY_PREFIX}{row.id}"
 
 
 def _origin(url: str) -> str:
@@ -561,6 +562,8 @@ async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
 async def _withdrawn_reason(session: AsyncSession, row: OutboundEmail) -> str | None:
     """Why a mail held in the queue must no longer go out, e.g. its warning ended."""
     key = getattr(row, "dedupe_key", None)
+    if not key and row.transactional and row.template is None:
+        key = outbound_idempotency_key(row)
     if not key:
         return None
     from src.subscriptions import list_hooks
@@ -613,6 +616,7 @@ async def send_outbound_row(
     reply_to: str | None = None,
     idempotency_key: str | None = None,
     useless_after: datetime | None = None,
+    check: Callable[[], Awaitable[str | None]] | None = None,
 ) -> None:
     """Send one email for the outbox handlers (``outbox_handlers``).
 
@@ -656,6 +660,19 @@ async def send_outbound_row(
             extra["from_name"] = from_name
         if reply_to:
             extra["reply_to"] = reply_to
+        stopped: str | None = None
+
+        async def still_wanted() -> bool:
+            nonlocal stopped
+            stopped = await check() if check is not None else None
+            if stopped is not None:
+                transitions.mark_skipped(row, stopped)
+            return stopped is None
+
+        if check is not None:
+            if not await still_wanted():
+                return
+            extra["before_send"] = still_wanted
         try:
             await email_module.run_send(
                 send,
@@ -672,7 +689,8 @@ async def send_outbound_row(
             transitions.mark_failed(row, failure_reason(exc), retry_at=None)
             await _report_refused(exc, source=source, email_id=str(row.id))
         else:
-            transitions.mark_sent(row)
+            if stopped is None:
+                transitions.mark_sent(row)
 
 
 async def _deliver_outbound(

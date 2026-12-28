@@ -139,6 +139,28 @@ class Outbox(Base):
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
 
+_HELD_DUE_AT = "held_due_at"
+_HELD_REASON = "held_reason"
+_HELD_UNTIL = datetime.fromisoformat("9999-12-31")
+
+
+def hold_for_old_workers(row: Outbox, reason: str) -> None:
+    """Hide a pending row from old workers. This worker can still settle it."""
+    if _HELD_DUE_AT not in row.payload:
+        row.payload = {**row.payload, _HELD_DUE_AT: row.next_attempt_at.isoformat()}
+        row.next_attempt_at = _HELD_UNTIL
+    row.payload = {**row.payload, _HELD_REASON: reason}
+
+
+def release_for_old_workers(row: Outbox) -> None:
+    """Restore the schedule of a held row if it still waits."""
+    if _HELD_DUE_AT in row.payload:
+        payload = dict(row.payload)
+        row.next_attempt_at = datetime.fromisoformat(payload.pop(_HELD_DUE_AT))
+        payload.pop(_HELD_REASON, None)
+        row.payload = payload
+
+
 @dataclass(frozen=True)
 class OutboxMessage:
     """What a handler receives. Treat ``payload`` as personal data."""
@@ -150,11 +172,27 @@ class OutboxMessage:
     dedupe_key: str
     attempts: int
 
+    @classmethod
+    def from_row(cls, row: Outbox) -> OutboxMessage:
+        return cls(
+            row.id,
+            row.organisation_id,
+            row.topic,
+            dict(row.payload),
+            row.dedupe_key,
+            row.attempts,
+        )
+
+    @property
+    def held_reason(self) -> str | None:
+        reason = self.payload.get(_HELD_REASON)
+        return reason if isinstance(reason, str) else None
+
 
 @dataclass(frozen=True)
 class RetryPolicy:
     """How long a failing message is tried. ``until``: no try is planned at or after it.
-    ``remember`` is written into the payload with the failure, for the next try."""
+    ``remember`` is saved before the handler, so it also survives a crash."""
 
     max_attempts: int = MAX_ATTEMPTS
     max_pause_seconds: int = _RETRY_MAX_SECONDS
@@ -388,7 +426,11 @@ async def drain(
         return 0
     due = (
         Outbox.status == OutboxStatus.PENDING.value,
-        Outbox.next_attempt_at <= moment,
+        sa.or_(
+            Outbox.next_attempt_at <= moment,
+            (Outbox.next_attempt_at == _HELD_UNTIL)
+            & (sa.cast(Outbox.payload[_HELD_DUE_AT].astext, sa.DateTime) <= moment),
+        ),
         Outbox.topic.in_(topics),
     )
     ranks = {topic: _PRIORITIES[topic] for topic in topics if topic in _PRIORITIES}
@@ -431,26 +473,31 @@ async def drain(
             if mail_strikes >= _MAIL_STRIKES and topic.startswith("email."):
                 continue
             _forget_message(session, run_info)
-            row = await session.scalar(
+            claim = (
                 select(Outbox)
                 .where(Outbox.id == row_id, *due)
                 .with_for_update(skip_locked=True)
                 .execution_options(populate_existing=True)
             )
+            row = await session.scalar(claim)
             if row is None:
                 continue
             attempts += 1
             regular += int(rank != WARNING)
-            message = OutboxMessage(
-                id=row.id,
-                organisation_id=row.organisation_id,
-                topic=row.topic,
-                payload=dict(row.payload),
-                dedupe_key=row.dedupe_key,
-                attempts=row.attempts,
-            )
+            message = OutboxMessage.from_row(row)
+            policy = _retry_policy(message, rank)
             accepted = email_module.send_counts["accepted"]
             try:
+                if policy.remember:
+                    row.payload = {**row.payload, **policy.remember}
+                    # Keep the cutoff if the provider accepts and this run crashes.
+                    # Reclaim the row before running the handler.
+                    await session.commit()
+                    row = await session.scalar(claim)
+                    if row is None:
+                        continue
+                    message = OutboxMessage.from_row(row)
+                    policy = _retry_policy(message, rank)
                 await _HANDLERS[message.topic](session, message)
                 STATUS_MOVES.require(row.status, OutboxStatus.DONE)
                 row.status = OutboxStatus.DONE.value
@@ -476,7 +523,7 @@ async def drain(
                     exc,
                     now or utc_now(),
                     warning=rank == WARNING,
-                    policy=_retry_policy(message, rank),
+                    policy=policy,
                 )
                 if email_module.is_provider_failure(exc):
                     mail_strikes += 1
@@ -503,11 +550,11 @@ def _forget_message(session: AsyncSession, run_info: dict[Any, Any]) -> None:
 
 
 def _failure_log(error: Exception, **fields: Any) -> dict[str, Any]:
-    """Keyword arguments for the error log of a failed handler: the traceback,
-    except for a mail provider's error, whose message quotes the recipient
-    address. That one is logged by class only (#2727)."""
+    """Email errors are logged by class. Provider and database errors can quote mail."""
     extra = {**fields, "error_type": type(error).__name__}
-    if email_module.is_mail_provider_error(error):
+    if fields.get("topic", "").startswith(
+        "email."
+    ) or email_module.is_mail_provider_error(error):
         return {"extra": extra}
     return {"extra": extra, "exc_info": error}
 
@@ -558,8 +605,6 @@ async def _record_failure(
         next_try = policy.next_try(row.attempts, moment)
         if isinstance(error, TerminalFailure):
             next_try = None
-        if policy.remember:
-            row.payload = {**row.payload, **policy.remember}
     # The exception type only: messages can quote the payload's personal data.
     row.last_error = type(error).__name__
     row.updated_at = moment
@@ -568,7 +613,11 @@ async def _record_failure(
         row.status = OutboxStatus.DEAD.value
         await _run_dead_handler(session, message, error)
     else:
-        row.next_attempt_at = next_try
+        if _HELD_DUE_AT in row.payload:
+            row.payload = {**row.payload, _HELD_DUE_AT: next_try.isoformat()}
+            row.next_attempt_at = _HELD_UNTIL
+        else:
+            row.next_attempt_at = next_try
         logger.warning(
             "Outbox handler failed; will retry",
             extra={

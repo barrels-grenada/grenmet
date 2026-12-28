@@ -8,7 +8,7 @@ hours.
 The whole time must stay under a day. A try that timed out may have been accepted, and
 only the idempotency key then stops a second copy; Resend keeps a key for 24 hours.
 The pauses alone cannot promise that: a stopped worker, or a queue too long for a run,
-puts a try off. So the first failure writes a last moment into the message
+puts a try off. The first try saves a cutoff in the message before sending
 (``KEY_WINDOW``), and ``usefulness`` refuses a try after it.
 
 A warning has no last moment. One still in force after a day of failures goes out,
@@ -37,5 +37,6 @@ def rule(message: outbox.OutboxMessage, rank: int) -> outbox.RetryPolicy:
     if rank == outbox.WARNING or message.attempts > 0:
         return replace(policy, until=until)
     last = utc_now() + KEY_WINDOW
-    until = last if until is None else min(until, last)
-    return replace(policy, until=until, remember=usefulness.entry(until))
+    if until is not None and until <= last:
+        return replace(policy, until=until)
+    return replace(policy, until=last, remember=usefulness.entry(last))

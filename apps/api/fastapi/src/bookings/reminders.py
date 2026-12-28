@@ -34,14 +34,15 @@ from sqlalchemy import (
     exists,
     func,
     literal,
+    or_,
     select,
-    update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.orm.attributes import flag_modified
 
 from src import email_layout as layout
-from src import rls
+from src import outbox, rls
 from src.audit import rls_bypass
 from src.config import settings
 from src.contacts.models import Contact
@@ -198,33 +199,33 @@ async def _enqueue_due_reminders(
 async def _set_moved_aside(
     session: AsyncSession, organisation_id: str | None, moment: datetime
 ) -> None:
-    """Free the key of a reminder that was not sent before its booking moved. Its next try
-    can be hours away, or it was given up, and the new time needs a reminder now. The
-    longer key makes ``_reminder_not_to_send`` drop it. One being sent is left alone."""
+    """Free the key of a changed reminder. A worker already sending it keeps its lock."""
     booking_key = literal(REMINDER_DEDUPE_PREFIX) + cast(Booking.id, String)
     moved = (
-        select(Outbox.id)
+        select(Outbox)
         .join(Booking, Outbox.dedupe_key == booking_key)
         .where(
             Booking.starts_at > moment,
             Outbox.topic == outbox_handlers.EMAIL_SEND,
             Outbox.status.in_((OutboxStatus.PENDING.value, OutboxStatus.DEAD.value)),
-            cast(Outbox.payload["written_for"].astext, DateTime) != Booking.starts_at,
+            or_(
+                Outbox.payload["written_for"].astext.is_(None),
+                cast(Outbox.payload["written_for"].astext, DateTime)
+                != Booking.starts_at,
+            ),
         )
         .with_for_update(of=Outbox, skip_locked=True)
     )
     if organisation_id is not None:
         moved = moved.where(Booking.organisation_id == organisation_id)
-    await session.execute(
-        update(Outbox)
-        .where(Outbox.id.in_(moved))
-        .values(
-            dedupe_key=Outbox.dedupe_key + ":" + cast(Outbox.id, String),
-            # Kept: a mail lost long ago must not count as lost now.
-            updated_at=Outbox.updated_at,
-        )
-        .execution_options(synchronize_session=False)
-    )
+    for row in await session.scalars(moved.execution_options(populate_existing=True)):
+        retired_key = f"{row.dedupe_key}:{row.id}"
+        # Old workers also leave done rows alone.
+        if row.status == OutboxStatus.PENDING.value:
+            outbox.erase_payload(row, row.updated_at)
+        row.dedupe_key = retired_key
+        flag_modified(row, "updated_at")
+    await session.flush()
 
 
 @outbox_handlers.send_check(REMINDER_DEDUPE_PREFIX)
@@ -246,9 +247,12 @@ async def _reminder_not_to_send(
     ).one_or_none()
     if booking is None or booking.status not in REMINDED_STATUSES:
         return "The booking is not on any more"
+    if booking.starts_at <= utc_now():
+        return "The booking has already started"
     written_for = message.payload.get("written_for")
-    # None: queued by a release that did not keep the time in the payload.
-    if written_for is not None and written_for != booking.starts_at.isoformat():
+    if written_for is None:
+        return "The reminder needs to be rebuilt for the current time"
+    if written_for != booking.starts_at.isoformat():
         return "The booking was moved to another time"
     return None
 

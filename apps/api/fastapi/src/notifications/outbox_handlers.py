@@ -59,13 +59,15 @@ def send_check[CheckT: SendCheck](prefix: str) -> Callable[[CheckT], CheckT]:
     return add
 
 
-async def _not_to_send(
-    session: AsyncSession, message: outbox.OutboxMessage
-) -> str | None:
-    for prefix, check in _send_checks.items():
-        if message.dedupe_key.startswith(prefix):
-            return await check(session, message)
-    return None
+def _check_for(dedupe_key: str) -> SendCheck | None:
+    return next(
+        (
+            check
+            for prefix, check in _send_checks.items()
+            if dedupe_key.startswith(prefix)
+        ),
+        None,
+    )
 
 
 # Sign-in codes and password reset links go directly through run_send. The
@@ -242,26 +244,31 @@ async def _email_send_dead(
 )
 async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     row = _log_row(message.payload, message.organisation_id)
-    if reason := await _not_to_send(session, message):
+    registered_check = _check_for(message.dedupe_key)
+
+    async def check() -> str | None:
+        reason = await registered_check(session, message) if registered_check else None
+        if reason is not None:
+            await outbox.free_key(session, message)
+        return reason
+
+    if reason := await check():
         row.attempts = message.attempts + 1
         transitions.mark_skipped(row, reason)
-        _scrub_if_logged_as(row, message.payload)
-        session.add(row)
-        await outbox.free_key(session, message)
-        await session.flush()
-        return
-    await dispatch.send_outbound_row(
-        session,
-        row,
-        attempts=message.attempts + 1,
-        source=EMAIL_SEND,
-        kind=message.payload.get("kind"),
-        from_name=message.payload.get("from_name"),
-        reply_to=message.payload.get("reply_to"),
-        # Each attempt logs a new row, so the outbox message is the stable id.
-        idempotency_key=f"outbox/{message.id}",
-        useless_after=usefulness.from_payload(message.payload),
-    )
+    else:
+        await dispatch.send_outbound_row(
+            session,
+            row,
+            attempts=message.attempts + 1,
+            source=EMAIL_SEND,
+            kind=message.payload.get("kind"),
+            from_name=message.payload.get("from_name"),
+            reply_to=message.payload.get("reply_to"),
+            # Each attempt logs a new row, so the outbox message is the stable id.
+            idempotency_key=f"outbox/{message.id}",
+            useless_after=usefulness.from_payload(message.payload),
+            check=check if registered_check is not None else None,
+        )
     _scrub_if_logged_as(row, message.payload)
     session.add(row)
     await session.flush()
@@ -299,6 +306,10 @@ async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) ->
     # A row that is no longer pending was already settled (for example by an
     # older worker's drain during a deploy): nothing to send.
     if row is None or row.status != OutboundEmailStatus.PENDING.value:
+        return
+    if reason := message.held_reason:
+        row.attempts = message.attempts + 1
+        transitions.mark_skipped(row, reason)
         return
     await dispatch.send_outbound_row(
         session,

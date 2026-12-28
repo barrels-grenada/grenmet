@@ -84,7 +84,7 @@ current in the PR that changes the behaviour.
 
 The guard `tests/test_no_outside_calls_in_transaction_guard.py` lists these as exceptions; each reason below is checked word for word.
 
-- `dispatch.py::send_outbound_row`: Email through the platform outbox: the handler runs inside the outbox row's transaction, whose row lock is the claim, and Resend is given a stable idempotency key so a retry never sends twice. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).
+- `dispatch.py::send_outbound_row`: Email through the platform outbox: the handler runs inside the outbox row's transaction, whose row lock is the claim, and Resend gets the same idempotency key on each try. Before the first try of ordinary or account mail, the runner saves a cutoff of at most 23 hours if the mail could otherwise wait longer. It then claims the row again and runs the handler.
 - `dispatch.py::_deliver`: Legacy notification email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
 - `dispatch.py::_deliver_outbound`: Legacy outbound email drain: the FOR UPDATE SKIP LOCKED row is the claim, and a new claim state would need a migration. Goes with the legacy drain once its backlog count stays 0 (docs/api/worker-reference.md).
 - `cases/photo_discard.py::discard`: The cases.photo_discard outbox handler deletes one stored photo inside the outbox row's transaction, whose row lock is the claim; it touches no other row, and deleting twice does no harm. Ending the transaction needs the outbox to allow a handler to commit part-way (not built).

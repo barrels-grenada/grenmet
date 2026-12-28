@@ -37,10 +37,14 @@ def history_turn() -> Iterator[None]:
     locks on 28 Dec 2026. PostgreSQL's lock table is shared by all databases of the
     server and holds about 12,900 on default settings, so two at once make every test
     fail with "out of shared memory". A file lock, because an advisory lock counts per
-    database and each worker has its own. It ends with the process.
+    database and each worker has its own. It ends with the process, and it counts for
+    the workers of one machine and user only.
     """
     name = f"grenmet-migration-history-{os.getuid()}-{settings.POSTGRES_PORT}.lock"
-    with (Path(tempfile.gettempdir()) / name).open("w") as turn:
+    # The name is predictable, so never follow a link that somebody put there.
+    path = Path(tempfile.gettempdir()) / name
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW
+    with os.fdopen(os.open(path, flags, 0o600), "w") as turn:
         fcntl.flock(turn, fcntl.LOCK_EX)
         yield
 

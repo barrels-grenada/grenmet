@@ -2153,6 +2153,10 @@ describe("two-step sign-in is missing by then", () => {
     expect(
       screen.getByRole("button", { name: "Approve and publish" })
     ).toBeDisabled();
+    expect(screen.getByText("Load this page again first")).toBeVisible();
+    expect(
+      screen.queryByText("Wait for the current step to finish")
+    ).toBeNull();
     expect(router.refresh).not.toHaveBeenCalled();
   });
 });

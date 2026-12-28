@@ -525,6 +525,12 @@ function isBehind(failure: StepFailure | null): boolean {
   );
 }
 
+/** Why no step can be taken now: the page is behind, or one is still running. */
+function waitReason(failure: StepFailure | null, running: boolean) {
+  if (isBehind(failure)) return "Load this page again first";
+  return running ? "Wait for the current step to finish" : null;
+}
+
 /** What to do then, in place of "try again here". */
 function behindItems({ items, kind }: DeskError): string[] {
   const how =
@@ -677,8 +683,8 @@ function ReviewSection({
   onNote,
   onRun,
   permissions,
-  refreshing,
   userId,
+  waitsFor,
 }: {
   readonly alert: CapAlertPublic;
   readonly awaitingReview: boolean;
@@ -692,8 +698,9 @@ function ReviewSection({
   readonly onNote: (value: string) => void;
   readonly onRun: (action: Action) => void;
   readonly permissions: DeskPermissions;
-  readonly refreshing: boolean;
   readonly userId: string;
+  /** What comes before the next step; null when nothing does. */
+  readonly waitsFor: string | null;
 }) {
   return (
     <fieldset className="space-y-4 rounded-lg border p-4" disabled={busy}>
@@ -711,11 +718,7 @@ function ReviewSection({
       </div>
       <AlertCheckResult check={check} />
       <StepButtons
-        blocked={
-          busy || refreshing
-            ? "Wait for the current step to finish"
-            : check.blocked
-        }
+        blocked={waitsFor ?? check.blocked}
         choices={stepChoices(alert, permissions, userId)}
         onChoose={onChoose}
       />
@@ -957,8 +960,8 @@ export function AlertActions({
           onNote={setNote}
           onRun={run}
           permissions={permissions}
-          refreshing={refreshing}
           userId={userId}
+          waitsFor={waitReason(failure, working || refreshing)}
         />
       ) : null}
 

@@ -1,5 +1,9 @@
 # Phone app kit
 
+**Status:** Active reference
+**Owner:** Barrels frontend
+**Last updated:** 2026-12-28
+
 ## Service workers
 
 - `scripts/shell-worker.js`: the service worker of Bus, Parking, Salesbus and Shop

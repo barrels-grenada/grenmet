@@ -16,7 +16,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 const REASON_LABEL = /^Reason/u;
 const NOT_VERIFY_EMAIL = /does not verify the email/u;
 const READY_TO_SIGN_IN = /Ready to sign in/u;
-const STAFF_BASELINE_STEP = /open the Staff baseline tab/u;
+const ADD_STAFF_STEP = /select Add staff and enter/u;
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
@@ -679,7 +679,7 @@ it("does not offer activation for a superuser account", async () => {
   ).not.toBeInTheDocument();
 });
 
-it("gives a next step with a link to HR Setup when staff approval is needed", async () => {
+it("sends a person who waits for staff approval to Add staff, which also finds somebody who registered themselves", async () => {
   server.use(
     http.get("http://localhost/api/v1/auth/onboarding/test-user", () =>
       HttpResponse.json({
@@ -706,18 +706,18 @@ it("gives a next step with a link to HR Setup when staff approval is needed", as
   expect(
     screen.getByText("Staff approval is still required.")
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Open HR Setup" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open Users" })).toHaveAttribute(
     "href",
-    "/hr-setup"
+    "/users"
   );
-  expect(screen.getByText(STAFF_BASELINE_STEP)).toBeInTheDocument();
+  expect(screen.getByText(ADD_STAFF_STEP)).toHaveTextContent(user.email);
 });
 
-it("shows no HR Setup link when the blocker is not staff approval", async () => {
+it("shows no Add staff step when the blocker is not staff approval", async () => {
   mount();
   await screen.findByRole("button", { name: "Create activation link" });
   expect(
-    screen.queryByRole("link", { name: "Open HR Setup" })
+    screen.queryByRole("link", { name: "Open Users" })
   ).not.toBeInTheDocument();
 });
 

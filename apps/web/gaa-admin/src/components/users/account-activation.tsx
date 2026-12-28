@@ -156,13 +156,14 @@ function ActivationDetails({
               ))}
               {app.blockers.includes("staff_approval") ? (
                 <p className="text-sm">
-                  Next step: in HR Setup, open the Staff baseline tab for their
-                  organisation and approve them as staff.{" "}
+                  Next step: on the Users page, select Add staff and enter{" "}
+                  {user.email}. That approves this account with a department, a
+                  grade and roles; it does not make a second one.{" "}
                   <Link
                     className="text-primary underline underline-offset-3"
-                    href="/hr-setup"
+                    href="/users"
                   >
-                    Open HR Setup
+                    Open Users
                   </Link>
                 </p>
               ) : null}

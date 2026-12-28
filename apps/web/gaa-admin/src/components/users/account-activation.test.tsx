@@ -16,7 +16,6 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 const REASON_LABEL = /^Reason/u;
 const NOT_VERIFY_EMAIL = /does not verify the email/u;
 const READY_TO_SIGN_IN = /Ready to sign in/u;
-const ADD_STAFF_STEP = /select Add staff and enter/u;
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
@@ -708,9 +707,8 @@ it("sends a person who waits for staff approval to Add staff, which also finds s
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Open Users" })).toHaveAttribute(
     "href",
-    "/users"
+    `/users?approve=${user.id}`
   );
-  expect(screen.getByText(ADD_STAFF_STEP)).toHaveTextContent(user.email);
 });
 
 it("shows no Add staff step when the blocker is not staff approval", async () => {

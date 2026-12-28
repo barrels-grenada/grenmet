@@ -28,6 +28,7 @@ import {
   it,
   vi,
 } from "vitest";
+import UsersPage from "@/app/(admin)/users/page";
 import { rememberUser, useAllRoles } from "./use-all-pages";
 import { UsersManager } from "./users-manager";
 import {
@@ -40,6 +41,9 @@ const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock("@/lib/auth-config", () => ({
+  getAuthAppUrl: () => "https://auth.example",
 }));
 
 const BASE = "http://localhost";
@@ -190,6 +194,74 @@ function renderUsers() {
 }
 
 describe("UsersManager", () => {
+  it("refuses approval when the address changes after the form opens", async () => {
+    const person = {
+      ...USERS.data[0],
+      id: "00000000-0000-4000-8000-000000000042",
+      email: "pending@example.com",
+    };
+    let email = person.email;
+    const sent = vi.fn();
+    const refused = "This person's details have changed since the page loaded.";
+    server.use(
+      http.get(`${BASE}/api/v1/auth/users/${person.id}`, () =>
+        HttpResponse.json({ ...person, email })
+      ),
+      http.get(`${BASE}/api/v1/hr/organisations`, () =>
+        HttpResponse.json([{ id: "gaa", name: "GAA" }])
+      ),
+      http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+        HttpResponse.json([
+          {
+            id: "GRADE_ONE",
+            department_id: "dept_met",
+            label: "Officer",
+            is_active: true,
+          },
+        ])
+      ),
+      http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+        const body = (await request.json()) as {
+          email: string;
+          expected_user_id?: string;
+        };
+        sent(body);
+        return body.expected_user_id === person.id && body.email !== email
+          ? HttpResponse.json({ detail: refused }, { status: 409 })
+          : HttpResponse.json({ message: "Staff access approved." });
+      })
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        {
+          await UsersPage({
+            searchParams: Promise.resolve({ approve: person.id }),
+          })
+        }
+      </QueryClientProvider>
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText(person.email)).toBeVisible();
+    expect(dialog.queryByLabelText("Email address")).toBeNull();
+
+    email = "moved@example.com";
+    fireEvent.change(await dialog.findByLabelText("Department and grade"), {
+      target: { value: "GRADE_ONE" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Approve staff" }));
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent(refused);
+    expect(sent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        email: person.email,
+        expected_user_id: person.id,
+      })
+    );
+  });
+
   it("shows a desktop table and a phone card list, without bulk checkboxes in the cards", async () => {
     renderUsers();
     await screen.findAllByText("Grove Example07");

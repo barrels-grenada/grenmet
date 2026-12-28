@@ -230,7 +230,13 @@ function useManage({
   };
 }
 
-function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
+function StaffList({
+  approvalUserId,
+  onRefusal,
+}: {
+  approvalUserId?: string;
+  onRefusal: (refusal: Refusal) => void;
+}) {
   const actor = useSessionUser();
   const usersQuery = useAllUsers();
   const rolesQuery = useAllRoles();
@@ -421,7 +427,10 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
               value={searchQuery}
             />
           </InputGroup>
-          <AddStaffDialog />
+          <AddStaffDialog
+            approvalUserId={approvalUserId}
+            key={approvalUserId}
+          />
           <CreateAccountDialog size="sm" />
         </CardAction>
       </CardHeader>
@@ -490,7 +499,7 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
  * (`ONLY_ON_SCREEN`). That is one rule here, and none in each of them. The next visit
  * starts anew.
  */
-export function UsersManager() {
+export function UsersManager({ approvalUserId }: { approvalUserId?: string }) {
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   useStaffRefusal(setRefusal);
   return refusal ? (
@@ -498,6 +507,6 @@ export function UsersManager() {
       <p role="alert">{REFUSED[refusal]}</p>
     </WithoutList>
   ) : (
-    <StaffList onRefusal={setRefusal} />
+    <StaffList approvalUserId={approvalUserId} onRefusal={setRefusal} />
   );
 }

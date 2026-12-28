@@ -156,15 +156,14 @@ function ActivationDetails({
               ))}
               {app.blockers.includes("staff_approval") ? (
                 <p className="text-sm">
-                  Next step: on the Users page, select Add staff and enter{" "}
-                  {user.email}. That approves this account with a department, a
-                  grade and roles; it does not make a second one.{" "}
                   <Link
                     className="text-primary underline underline-offset-3"
-                    href="/users"
+                    href={`/users?approve=${encodeURIComponent(user.id)}`}
                   >
                     Open Users
-                  </Link>
+                  </Link>{" "}
+                  to approve this account and choose its department, grade and
+                  roles.
                 </p>
               ) : null}
             </div>

@@ -6,7 +6,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { isCmsMediaUrl } from "@/lib/cms-images";
 import { env } from "@/lib/env";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 /** Editorial only; reports and datasets are FastAPI products. */
 export const CONTENT_COLLECTIONS = [
@@ -129,12 +129,12 @@ async function getContent(params: {
       .object({ articles: z.array(contentSchema) })
       .safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-cms-contract");
+      reportReadError(parsed.error, "gms-cms-contract");
       return { status: "unavailable", articles: [] };
     }
     return { status: "ok", articles: parsed.data.articles };
   } catch (error) {
-    reportError(error, "gms-cms");
+    reportReadError(error, "gms-cms");
     return { status: "unavailable", articles: [] };
   }
 }
@@ -217,12 +217,12 @@ export const fetchQuestions = cache(async function fetchQuestions(
       .object({ questions: z.array(questionSchema) })
       .safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-cms-questions-contract");
+      reportReadError(parsed.error, "gms-cms-questions-contract");
       return unavailable;
     }
     return { status: "ok", questions: parsed.data.questions };
   } catch (error) {
-    reportError(error, "gms-cms-questions");
+    reportReadError(error, "gms-cms-questions");
     return unavailable;
   }
 });
@@ -321,12 +321,12 @@ export const fetchQuizzes = cache(async function fetchQuizzes(
       .object({ quizzes: z.array(quizSchema) })
       .safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-cms-quizzes-contract");
+      reportReadError(parsed.error, "gms-cms-quizzes-contract");
       return unavailable;
     }
     return { status: "ok", quizzes: parsed.data.quizzes };
   } catch (error) {
-    reportError(error, "gms-cms-quizzes");
+    reportReadError(error, "gms-cms-quizzes");
     return unavailable;
   }
 });
@@ -483,7 +483,7 @@ async function readHomeContent(): Promise<HomeContent | null> {
     if (!response.ok) return null;
     const parsed = homeSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-cms-home-contract");
+      reportReadError(parsed.error, "gms-cms-home-contract");
       return null;
     }
     const { data } = parsed;
@@ -506,7 +506,7 @@ async function readHomeContent(): Promise<HomeContent | null> {
       cardPictures: data.cardPictures,
     };
   } catch (error) {
-    reportError(error, "gms-cms-home");
+    reportReadError(error, "gms-cms-home");
     return null;
   }
 }

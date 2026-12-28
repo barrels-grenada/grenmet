@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "@/lib/env";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 const MAX_AGE = /\bmax-age=(\d+)/u;
 
@@ -52,7 +52,7 @@ export async function proxyCapFeed(
       },
     });
   } catch (error) {
-    reportError(error, "gms-cap-feed");
+    reportReadError(error, "gms-cap-feed");
     return new Response("CAP feed unavailable", {
       status: 503,
       headers: {

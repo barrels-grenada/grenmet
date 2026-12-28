@@ -2,7 +2,7 @@ import "server-only";
 import type { PublicSatelliteImage } from "@barrelsgd/api-client";
 import { publicSatelliteLatestSchema } from "@barrelsgd/api-client";
 import { endpoint } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 import { sharedRead } from "@/lib/shared-read";
 
 export type SatelliteResult =
@@ -29,7 +29,7 @@ async function readSatelliteLatest(): Promise<SatelliteResult> {
     if (!response.ok) return { status: "unavailable", images: [] };
     const parsed = publicSatelliteLatestSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-satellite-contract");
+      reportReadError(parsed.error, "gms-satellite-contract");
       return { status: "unavailable", images: [] };
     }
     return {
@@ -37,7 +37,7 @@ async function readSatelliteLatest(): Promise<SatelliteResult> {
       images: parsed.data.images,
     };
   } catch (error) {
-    reportError(error, "gms-satellite");
+    reportReadError(error, "gms-satellite");
     return { status: "unavailable", images: [] };
   }
 }

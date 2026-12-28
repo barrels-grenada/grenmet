@@ -8,7 +8,7 @@ import {
 import { cache } from "react";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { env } from "@/lib/env";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 // The pure helpers moved to cap-alerts.ts so Client Components can use them
 // without bundling this server-only fetching module.
@@ -34,7 +34,7 @@ const WARNING_FETCH_TIMEOUT_MS = 5000;
  * happens to be looking at the site.
  */
 function reportUnavailable(error: unknown): AlertsResult {
-  reportError(error, "cap-public-warnings");
+  reportReadError(error, "cap-public-warnings");
   return { status: "unavailable" };
 }
 

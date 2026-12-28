@@ -3,7 +3,7 @@ import type { TidesResponse } from "@barrelsgd/api-client";
 import { tidesResponseSchema } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { endpoint } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 /** Prickly Bay, the only tide station the almanac publishes. */
 export const TIDE_STATION = "pric";
@@ -71,12 +71,12 @@ export const fetchPublicTides = cache(async function fetchPublicTides(
     if (!response.ok) return { status: "unavailable" };
     const parsed = tidesResponseSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-tides-contract");
+      reportReadError(parsed.error, "gms-tides-contract");
       return { status: "unavailable" };
     }
     return { status: "ok", tides: parsed.data };
   } catch (error) {
-    reportError(error, "gms-tides");
+    reportReadError(error, "gms-tides");
     return { status: "unavailable" };
   }
 });

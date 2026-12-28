@@ -20,7 +20,7 @@ import {
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { cache } from "react";
 import { env } from "@/lib/env";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 import { sharedRead } from "@/lib/shared-read";
 
 export type ProductsResult =
@@ -55,12 +55,12 @@ async function readPublishedProducts(
     if (!response.ok) return { status: "unavailable", products: [] };
     const parsed = publishedProductsSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-products-contract");
+      reportReadError(parsed.error, "gms-products-contract");
       return { status: "unavailable", products: [] };
     }
     return { status: "ok", products: parsed.data.products };
   } catch (error) {
-    reportError(error, "gms-products");
+    reportReadError(error, "gms-products");
     return { status: "unavailable", products: [] };
   }
 }
@@ -89,12 +89,12 @@ export const fetchPublishedProduct = cache(async function fetchPublishedProduct(
     if (!response.ok) return { status: "unavailable" };
     const parsed = publicProductDetailSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-product-contract");
+      reportReadError(parsed.error, "gms-product-contract");
       return { status: "unavailable" };
     }
     return { status: "ok", product: parsed.data };
   } catch (error) {
-    reportError(error, "gms-product");
+    reportReadError(error, "gms-product");
     return { status: "unavailable" };
   }
 });
@@ -108,12 +108,12 @@ async function readPublicForecast(): Promise<PublicForecast | null> {
     if (!response.ok) return null;
     const parsed = publicForecastSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-forecast-contract");
+      reportReadError(parsed.error, "gms-forecast-contract");
       return null;
     }
     return parsed.data;
   } catch (error) {
-    reportError(error, "gms-forecast");
+    reportReadError(error, "gms-forecast");
     return null;
   }
 }
@@ -136,12 +136,12 @@ async function readSectorOutlook(): Promise<SectorOutlook | null> {
     if (!response.ok) return null;
     const parsed = sectorOutlookSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-sector-outlook-contract");
+      reportReadError(parsed.error, "gms-sector-outlook-contract");
       return null;
     }
     return parsed.data;
   } catch (error) {
-    reportError(error, "gms-sector-outlook");
+    reportReadError(error, "gms-sector-outlook");
     return null;
   }
 }
@@ -163,12 +163,12 @@ async function readCurrentConditions(): Promise<PublicCurrentConditions | null> 
       await response.json()
     );
     if (!parsed.success) {
-      reportError(parsed.error, "gms-current-contract");
+      reportReadError(parsed.error, "gms-current-contract");
       return null;
     }
     return parsed.data;
   } catch (error) {
-    reportError(error, "gms-current");
+    reportReadError(error, "gms-current");
     return null;
   }
 }
@@ -193,12 +193,12 @@ async function readMonthSummary(
       await response.json()
     );
     if (!parsed.success) {
-      reportError(parsed.error, "gms-month-summary-contract");
+      reportReadError(parsed.error, "gms-month-summary-contract");
       return null;
     }
     return parsed.data.summary ?? null;
   } catch (error) {
-    reportError(error, "gms-month-summary");
+    reportReadError(error, "gms-month-summary");
     return null;
   }
 }
@@ -216,12 +216,12 @@ export async function fetchIssuedProducts(limit = 20): Promise<IssuedResult> {
     if (!response.ok) return { status: "unavailable" };
     const parsed = issuedProductsSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-issued-contract");
+      reportReadError(parsed.error, "gms-issued-contract");
       return { status: "unavailable" };
     }
     return { status: "ok", products: parsed.data.products };
   } catch (error) {
-    reportError(error, "gms-issued");
+    reportReadError(error, "gms-issued");
     return { status: "unavailable" };
   }
 }
@@ -253,7 +253,7 @@ export async function proxyProductPdf(id: string): Promise<Response> {
     }
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch (error) {
-    reportError(error, "gms-product-pdf");
+    reportReadError(error, "gms-product-pdf");
     return new Response("Product PDF unavailable", {
       status: 503,
       headers: { "Cache-Control": "no-store" },

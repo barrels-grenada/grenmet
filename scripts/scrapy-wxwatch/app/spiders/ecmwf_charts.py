@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime
 from urllib.parse import urlencode, urlsplit
 
@@ -13,6 +14,37 @@ API = f"https://{HOST}/opencharts-api/v1/products"
 PROJECTION = "opencharts_central_america"
 PRODUCTS = ("medium-wind-10m", "medium-swh-mwd")
 STEP_HOURS = 3
+MONTHS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+VALID_TIME = re.compile(
+    r"\bValid time: ([A-Z][a-z]{2}) ([0-9]{1,2}) ([A-Z][a-z]{2}) ([0-9]{4}) "
+    r"([0-9]{2}) UTC(?=\s|$)"
+)
+
+
+def _valid_time(description: str) -> datetime | None:
+    # OpenCharts uses English names, independent of the collector's locale.
+    match = VALID_TIME.search(description)
+    if match is None:
+        return None
+    weekday, day, month, year, hour = match.groups()
+    valid = datetime(
+        int(year), MONTHS.index(month) + 1, int(day), int(hour), tzinfo=UTC
+    )
+    return valid if WEEKDAYS[valid.weekday()] == weekday else None
 
 
 class EcmwfChartsSpider(WeatherSpider):
@@ -39,14 +71,30 @@ class EcmwfChartsSpider(WeatherSpider):
             )
 
     def parse(self, response, product, valid):
+        given_product = None
         try:
             data = json.loads(response.text)["data"]
-            image_url = data["link"]["href"]
-            title, description = (
-                data["attributes"]["title"],
-                data["attributes"]["description"],
+            attributes = data["attributes"]
+            given_product = attributes.get("name")
+            description = attributes["description"]
+            given_valid = _valid_time(description)
+        except AttributeError, KeyError, TypeError, ValueError:
+            given_valid = None
+
+        if given_product != product or given_valid != valid:
+            self.logger.warning(
+                "Skipping ECMWF chart for %s: asked for valid time %s, got %s (product %.80r)",
+                product,
+                valid,
+                given_valid or "unavailable",
+                given_product if isinstance(given_product, str) else None,
             )
-        except KeyError, TypeError, ValueError:
+            return
+
+        try:
+            image_url = data["link"]["href"]
+            title = attributes["title"]
+        except KeyError, TypeError:
             self.logger.warning("No chart in the answer for %s", product)
             return
         parts = urlsplit(image_url)

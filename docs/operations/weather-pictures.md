@@ -46,13 +46,15 @@ sends beyond that is not stored, and the run counts as failed.
 
 ## 1. The key
 
-The API refuses every delivery until it has the key, and it gets the key only with a
-deploy. So set it before a release.
+In GitHub Settings, open Environments, choose the target environment and check whether
+it already has the `WXWATCH_INGEST_TOKEN` secret. If it does, use its value from the
+password manager in step 3 and leave the environment as it is. If there is no secret,
+generate a key with `openssl rand -hex 32`, save it in the password manager, add it as
+`WXWATCH_INGEST_TOKEN` and deploy the environment so the API picks it up.
 
-1. Make a key: `openssl rand -hex 32`. Keep it in the password manager.
-2. GitHub, Settings, Environments, choose the environment, add the environment secret
-   `WXWATCH_INGEST_TOKEN` with that key. Each environment has a key of its own.
-3. Deploy the environment as usual.
+All collectors in an environment share this key, so replace it at every collector at
+the same time as the API and update the receiver check too if it still uses the ingest
+key because `WXWATCH_RECEIVER_TOKEN` is unset.
 
 ## 2. The storage
 
@@ -137,15 +139,24 @@ Copy the unit files again when they changed (step 4). A release that does not to
 
 ## How to stop it
 
-- **Stop fetching:** `sudo systemctl disable --now` with the timer of step 5. Nine hours
-  after the last map the site no longer draws them.
+1. Disable the timer with `sudo systemctl disable --now wxwatch-collector@ecmwf_charts.timer`.
+2. If a run is still active, wait for `wxwatch-collector@ecmwf_charts.service` to finish
+   or stop it with `sudo systemctl stop wxwatch-collector@ecmwf_charts.service`.
+3. Revoke the storage access key made for this collector in step 2.
+4. Remove `/etc/wxwatch-collector/env`.
+
+Keep `WXWATCH_INGEST_TOKEN` set in the environment. Anyone who still has the shared key
+can deliver to the API. If the machine is given away or may be compromised, replace the
+key everywhere as described in step 1.
+
+Pictures already in the archive stay there. The site stops showing the maps nine hours
+after the last one.
+
 - **The notice about it:** three hours after the last good run, and then once a day for up
   to 14 days, the source raises "Weather image feed stopped". It goes to the people with
   the roles `cap-admin` and `management`, or the roles chosen in the notification settings.
   `WXWATCH_FEED_IGNORED_SOURCES` of the API and the worker silences a source, but the deploy
   does not set it from GitHub yet.
-- **Shut the door:** take `WXWATCH_INGEST_TOKEN` off the environment and deploy. The API
-  refuses deliveries again. Pictures that are already in the archive stay.
 
 ## When something is wrong
 
@@ -153,10 +164,11 @@ A failed run says why in the line `Collection failed: ...`. No key is ever in it
 
 | What the journal says | Why | What to do |
 | --- | --- | --- |
-| `Nothing was fetched: WXWATCH_INGEST_TOKEN ...` | The settings file has no key, or a short one | Step 3 |
+| `Nothing was fetched: WXWATCH_INGEST_TOKEN ...` | The settings file has no valid key | Set the environment's existing key from step 1 in the settings file in step 3 |
 | `Nothing was fetched: the pictures would stay on this computer ...` | The `STORAGE_*` values are missing | Step 3 |
-| `Archive API returned HTTP 503 for /runs` | The API has no key yet | Step 1, then a deploy |
-| `Archive API returned HTTP 401 for /runs` | The two keys differ | Compare step 1 and step 3 |
+| `Archive API returned HTTP 503 for /runs` | The API has no active ingest key | Check the environment secret in step 1 and confirm it has been deployed |
+| `Archive API returned HTTP 401 for /runs` | The collector's key differs from the API's key | Check that the settings file uses the shared key for the target environment |
 | `Archive API returned HTTP 409 for /runs` | Another run of the same source is open. After a crash it stays open for 45 minutes | Wait. It ends by itself |
 | `Archive API returned HTTP ... for /runs/.../finish` | The run could not be closed, after four tries. It stays open for 45 minutes | Wait. It ends by itself |
+| `Skipping ECMWF chart ...` | The response did not contain the requested product and valid time | Check the product and valid time on the source's own page. The next run tries again |
 | `Crawl produced ... usable images; expected at least ...` | The source sent fewer pictures, or old ones | Look at the source's own page. The next run tries again |

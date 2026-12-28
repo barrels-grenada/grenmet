@@ -125,10 +125,15 @@ def test_a_source_of_the_public_site_has_limits_and_keeps_to_its_own_place():
         assert used["METAREFRESH_ENABLED"] is False
 
 
-VALID = datetime(2026, 12, 23, 18, tzinfo=UTC)
+VALID = datetime(2026, 12, 28, 3, tzinfo=UTC)
 WIND_API = (
     "https://charts.ecmwf.int/opencharts-api/v1/products/medium-wind-10m/"
-    "?projection=opencharts_central_america&valid_time=2026-12-23T18%3A00%3A00Z"
+    "?projection=opencharts_central_america&valid_time=2026-12-28T03%3A00%3A00Z"
+)
+CHART_URL = "https://charts.ecmwf.int/streaming/map.png"
+CHART_DESCRIPTION = (
+    "Base time: Sun 27 Dec 2026 18 UTC Valid time: Mon 28 Dec 2026 03 UTC (+9h)"
+    " Area : Central America"
 )
 
 
@@ -141,30 +146,79 @@ def _chart_answer(payload):
     )
 
 
-def _chart(href):
+def _chart(href=CHART_URL, *, name="medium-wind-10m", description=CHART_DESCRIPTION):
+    attributes = {"title": "10 m wind", "name": name}
+    if description is not None:
+        attributes["description"] = description
     return {
         "data": {
             "link": {"href": href},
-            "attributes": {"title": "10 m wind", "description": "Wed 23 Dec 18 UTC"},
+            "attributes": attributes,
         }
     }
 
 
 def test_ecmwf_chart_carries_its_valid_time_and_licence():
     spider = EcmwfChartsSpider()
-    href = "https://charts.ecmwf.int/streaming/map.png"
-    answer = _chart_answer(_chart(href))
+    answer = _chart_answer(_chart())
 
     (request,) = list(spider.parse(answer, "medium-wind-10m", VALID))
 
-    assert request.url == href
+    assert request.url == CHART_URL
     # Never sent on to another place, and never past the host filter.
     assert request.meta["dont_redirect"] is True
     assert request.dont_filter is False
     item = request.meta["item"]
-    assert item["name"] == "2026122318_medium-wind-10m.png"
-    assert item["observation_time"] == "2026-12-23T18:00:00+00:00"
+    assert item["name"] == "2026122803_medium-wind-10m.png"
+    assert item["observation_time"] == "2026-12-28T03:00:00+00:00"
     assert item["raw_metadata"]["licence"] == "CC-BY-4.0"
+
+
+@pytest.mark.parametrize(
+    ("payload", "given_time", "given_product"),
+    [
+        pytest.param(
+            _chart(
+                description=CHART_DESCRIPTION.replace("03 UTC (+9h)", "06 UTC (+12h)")
+            ),
+            "2026-12-28 06:00:00+00:00",
+            "'medium-wind-10m'",
+            id="wrong-time",
+        ),
+        pytest.param(
+            _chart(name="medium-swh-mwd"),
+            "2026-12-28 03:00:00+00:00",
+            "'medium-swh-mwd'",
+            id="wrong-product",
+        ),
+        pytest.param(
+            _chart(description=None),
+            "unavailable",
+            "'medium-wind-10m'",
+            id="missing-description",
+        ),
+        pytest.param(
+            _chart(description=CHART_DESCRIPTION.replace("03 UTC", "03:30 UTC")),
+            "unavailable",
+            "'medium-wind-10m'",
+            id="unreadable-valid-time",
+        ),
+        pytest.param(
+            {"error": ["Chart unavailable"]}, "unavailable", "None", id="error-answer"
+        ),
+    ],
+)
+def test_ecmwf_skips_a_chart_it_did_not_ask_for(
+    payload, given_time, given_product, caplog
+):
+    spider = EcmwfChartsSpider()
+
+    assert list(spider.parse(_chart_answer(payload), "medium-wind-10m", VALID)) == []
+    expected_warning = (
+        "Skipping ECMWF chart for medium-wind-10m: asked for valid time "
+        f"2026-12-28 03:00:00+00:00, got {given_time} (product {given_product})"
+    )
+    assert caplog.messages == [expected_warning]
 
 
 @pytest.mark.parametrize(

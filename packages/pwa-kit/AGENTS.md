@@ -77,6 +77,20 @@ include GMS Weather, Bus, Parking, Taxi and Traveler.
   never API answers, sign-in returns or queued work. Janitor registers it; it also serves the label
   pages (`/a/<label>`), which the shared worker does not.
 
+## The top line, the tabs and two columns
+
+- `components/app-top.tsx` (`AppTop`): the line below, with the notice or the sign-out question
+  that must be read under it. This is the one an app uses.
+- `components/app-bar.tsx` (`AppBar`): one line with the business, the main screens and the
+  account button, which opens a sheet with who is signed in and Sign out. The tabs are one
+  `<nav>`: at the foot on a phone, in the line from 768 px. The page leaves room for them on a
+  phone. `wait` says why nobody may leave now, and switches both ways out off. Shop Keeper and
+  Salesbus use it; Parking has `AccountBar`, which says the same without tabs.
+- `lib/use-wide.ts` (`useWide`): true from 768 px. Only for a part that is a different thing on a
+  phone; everything else changes with `md:` classes. Without `matchMedia` it is the phone.
+- `components/icons.tsx` (`Icon`): the few line icons of these parts. Always decoration.
+- `Sheet` takes `closeButton` for a sheet without a Cancel of its own.
+
 ## Without internet, and the phone's Back
 
 - `components/offline-shell.tsx` registers `/sw.js` (in the root layout, production

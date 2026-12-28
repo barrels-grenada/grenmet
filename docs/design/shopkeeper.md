@@ -39,7 +39,7 @@ The colours are set once, in `apps/pwa/shopkeeper/src/styles/app.css`, as the
 - Manrope throughout, system fallbacks after it. Headings 24 px, body 16 px.
   Inputs are at least 16 px so iPhone does not zoom.
 - Every control is at least 44 px tall, with a visible focus outline.
-- One screen at a time. A screen that replaces another fades in (pwa-kit).
+- On a phone, one screen at a time. A screen that replaces another fades in (pwa-kit).
 
 ## Screens
 
@@ -49,18 +49,26 @@ The colours are set once, in `apps/pwa/shopkeeper/src/styles/app.css`, as the
 2. **Choose a business:** the businesses this person belongs to, with their
    role (Owner, Admin, Staff). A business chosen in this tab opens again after a
    reload.
-3. **Sell:** search, a favourites grid of big tiles (two columns), a custom amount, a basket
-   with one-tap quantity steppers, and a fixed Charge bar above the tab bar. Cash step: the total
-   large, quick amounts (exact, then 5, 10, 20, 50 and 100 notes), change or "Short by".
+3. **Sell:** search, then big tiles: "Other amount" first (dashed, for something that is not in
+   the list, typed in a sheet), then the favourites, or all products while there are none. A
+   product in the basket has a blue border and its count. The basket has one-tap quantity
+   steppers. Cash step: the lines, the total large, quick amounts (exact, then 5, 10, 20, 50 and
+   100 notes), change or "Short by".
 4. **Receipt:** after a sale, the receipt as the server recorded it, Share (system share sheet
    where there is one) and New sale.
 5. **Today:** net takings, sale and void counts, the day's receipts; a receipt opens with a
    confirmed Void. Empty and failed states are written out, never hidden.
 
-A tab bar (Sell, Today) sits at the foot, above the home-indicator safe area.
+## Three sizes
 
-Signed out, the app shows only the sign-in screen. "Sign out" is always on the
-header once signed in.
+One line stands at the top: the business (tap it to change business) and an account button,
+which opens a sheet with who is signed in and "Sign out". The notices that must be read stand
+right under it. Signed out, the app shows only the sign-in screen.
+
+| Size | Sell | Today | Tabs |
+|---|---|---|---|
+| Phone | Tiles in two columns. A bar above the tabs has the basket button with its count (opens the basket in a sheet) and "Charge XCD …". The cash step and the receipt replace the tiles. | The list; a receipt replaces it. | At the foot, under the thumb |
+| Tablet, computer, phone on its side (768 px and wider) | Tiles on the left (two to four columns), the sale on the right: basket, cash step and receipt take turns there. Each side scrolls by itself, and the total and Charge stay at the foot. Under the cash step the tiles are off; under a receipt a tap on a tile starts the next sale. | The list, with the open receipt beside it. | In the top line |
 
 ## Storage
 

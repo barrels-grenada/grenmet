@@ -337,6 +337,7 @@ describe("Shop Keeper sign-in at auth.barrels.gd", () => {
     const navigate = vi.fn();
     render(<ShopApp navigate={navigate} />);
     await screen.findByText("Milk 1L");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
@@ -356,6 +357,7 @@ describe("Shop Keeper sign-in at auth.barrels.gd", () => {
     const navigate = vi.fn();
     render(<ShopApp navigate={navigate} />);
     await screen.findByText("Milk 1L");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     const signIn = await screen.findByRole("button", {
       name: "Sign in with Barrels",

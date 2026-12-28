@@ -1,5 +1,7 @@
 "use client";
 
+import type { AppTabs } from "@barrelsgd/pwa-kit/components/app-bar";
+import { AppTop } from "@barrelsgd/pwa-kit/components/app-top";
 import { OfflineNotice } from "@barrelsgd/pwa-kit/components/no-connection";
 import type { CountedWork } from "@barrelsgd/pwa-kit/components/shared-phone";
 import {
@@ -71,6 +73,8 @@ type Screen =
     }
   | { readonly name: "till"; readonly business: BusinessChoice };
 
+const SETTLE_FIRST =
+  "Settle the sale in progress first (check it on the Sell tab) before switching business or signing out.";
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
 const NOT_CHECKED_NOTICE =
   "No answer, so this phone cannot check who is signed in. Nobody was signed out. Try again when the signal is back.";
@@ -289,37 +293,59 @@ export function ShopApp({
     }
   }
 
-  return (
-    <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom)))]">
-      <header className="flex items-center justify-between gap-3">
-        <p className="text-lg font-semibold">Shop Keeper</p>
-        {screen.name === "businesses" || screen.name === "till" ? (
-          <button
-            className="text-pwa-accent min-h-11 font-semibold disabled:opacity-60"
-            disabled={salePending}
-            onClick={() => {
-              const person = session?.person() ?? null;
-              if (recordsOf(person).length > 0) {
-                setLeaving(person);
-              } else {
-                void signOut(person, []);
-              }
-            }}
-            type="button"
-          >
-            Sign out
-          </button>
-        ) : null}
-      </header>
+  const signedIn = screen.name === "businesses" || screen.name === "till";
+  const open = screen.name === "till" ? screen.business : null;
 
-      {notSignedOut ? (
-        <p
-          className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg font-semibold"
-          role="alert"
-        >
-          {NOT_CHECKED_NOTICE}
-        </p>
-      ) : null}
+  /** The top line, and what must be read before anything under it. */
+  function top(tabs: AppTabs<"sell" | "today"> | null) {
+    const person = session?.person() ?? null;
+    return (
+      <AppTop
+        app="Shop Keeper"
+        business={open?.name ?? null}
+        icon="store"
+        notice={notSignedOut ? NOT_CHECKED_NOTICE : null}
+        onSignOut={() => {
+          if (recordsOf(person).length > 0) {
+            setLeaving(person);
+          } else {
+            void signOut(person, []);
+          }
+        }}
+        onSwitch={() => {
+          if (session && open) {
+            void openBusinesses(session, setScreen, false, open);
+          }
+        }}
+        person={signedIn ? { email: person?.email ?? null } : null}
+        question={
+          leaving && !salePending && signedIn ? (
+            <SignOutQuestion
+              onSignOut={async (counted) => {
+                await signOut(leaving, counted);
+                setLeaving(null);
+              }}
+              onStay={() => setLeaving(null)}
+              waitingWords="not confirmed"
+              work={() => recordsOf(leaving)}
+            />
+          ) : null
+        }
+        tabs={tabs}
+        wait={salePending ? SETTLE_FIRST : null}
+      />
+    );
+  }
+
+  return (
+    <main
+      className={`pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom)))] ${
+        screen.name === "till"
+          ? "md:h-dvh md:min-h-0 md:max-w-none md:gap-0 md:overflow-hidden md:p-0"
+          : ""
+      }`}
+    >
+      {screen.name === "till" ? null : top(null)}
 
       {screen.name === "checking" ? (
         <p className="text-pwa-muted text-base" role="status">
@@ -359,20 +385,6 @@ export function ShopApp({
         />
       ) : null}
 
-      {leaving &&
-      !salePending &&
-      (screen.name === "businesses" || screen.name === "till") ? (
-        <SignOutQuestion
-          onSignOut={async (counted) => {
-            await signOut(leaving, counted);
-            setLeaving(null);
-          }}
-          onStay={() => setLeaving(null)}
-          waitingWords="not confirmed"
-          work={() => recordsOf(leaving)}
-        />
-      ) : null}
-
       {screen.name === "businesses" && session ? (
         <BusinessPicker
           businesses={screen.businesses}
@@ -390,10 +402,8 @@ export function ShopApp({
           business={screen.business}
           key={screen.business.id}
           onPending={setSalePending}
-          onSwitchBusiness={() =>
-            void openBusinesses(session, setScreen, false, screen.business)
-          }
           session={session}
+          top={top}
         />
       ) : null}
     </main>

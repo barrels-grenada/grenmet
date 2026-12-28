@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { AppTop } from "@barrelsgd/pwa-kit/components/app-top";
 import { takeInstallPrompt } from "@barrelsgd/pwa-kit/lib/install-prompt";
 import { installStateKey } from "@barrelsgd/pwa-kit/lib/install-state";
 import {
@@ -10,10 +12,12 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useCallback, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RECEIPT_MAY_DIFFER, Till } from "@/components/till";
 import { INSTALL_APP_ID } from "@/lib/install-id";
 import { parseLogin, ShopSession } from "@/lib/session";
+import { finishSlide } from "@/test/sheet";
 import {
   countCalls,
   json,
@@ -25,7 +29,7 @@ import {
 const ONE_VOIDED = /1 voided/u;
 const BREAD_TEXT = /Bread/u;
 const AT_MOST_100 = /at most 100 different items/u;
-const SHOWING_20 = /Showing 20 of 25 matches/u;
+const SHOWING_20 = /Showing 20 of 25 products/u;
 const SEARCHABLE = /products are searchable/u;
 const MILK_TILE = /^Milk 1L\s*XCD/u;
 const BREAD_TILE = /^Bread\s*XCD/u;
@@ -38,8 +42,8 @@ const EXACT = /Exact/u;
 const MILK_1L = /^Milk 1L/u;
 const ANY_MILK = /Milk/u;
 const MYSTERY_TIN = /Mystery tin/u;
-const NO_FAVOURITES_YET = /No favourites yet/u;
 const NO_PRODUCT_MATCHES_THAT = /No product matches that/u;
+const EMPTY_BASKET = "Open the basket, 0 items";
 const NOTHING_IN_THE_BASKET_YET = /Nothing in the basket yet/u;
 const RECEIPT_7 = /Receipt 7/u;
 const YES_VOID = /Yes, void/u;
@@ -91,6 +95,9 @@ function page(data: unknown[]) {
   return { data, count: data.length, page: 1, size: 200 };
 }
 
+const SWITCH_BUSINESS = /switch business/u;
+const OTHER_AMOUNT = /Other amount/u;
+const ONE_ITEM = "Open the basket, 1 item";
 const ONE_MORE_MILK = "One more Milk 1L (each)";
 const BASKET_KEPT = /Your basket was kept/u;
 const MILK = product(MILK_ID, "Milk 1L", 1250);
@@ -187,17 +194,53 @@ function catalogueRoutes(favourites = [MILK, BREAD]) {
   };
 }
 
+/** The till under the app's own top line, which waits while a sale is pending. */
+function TillWithTop({
+  onPending,
+  onSwitch,
+  session,
+}: {
+  readonly onPending: ((pending: boolean) => void) | undefined;
+  readonly onSwitch: () => void;
+  readonly session: ShopSession;
+}) {
+  const [pending, setPending] = useState(false);
+  const tell = useCallback(
+    (next: boolean) => {
+      setPending(next);
+      onPending?.(next);
+    },
+    [onPending]
+  );
+  return (
+    <Till
+      business={SHOP}
+      onPending={tell}
+      session={session}
+      top={(tabs) => (
+        <AppTop
+          app="Shop Keeper"
+          business={SHOP.name}
+          icon="store"
+          notice={null}
+          onSignOut={vi.fn()}
+          onSwitch={onSwitch}
+          person={null}
+          question={null}
+          tabs={tabs}
+          wait={pending ? "Settle the sale in progress first." : null}
+        />
+      )}
+    />
+  );
+}
+
 function openTill(onPending?: (pending: boolean) => void) {
   const session = new ShopSession({ origin: ORIGIN, storage: null });
   session.adopt(parseLogin(loginBody({})));
   const onSwitch = vi.fn();
   const view = render(
-    <Till
-      business={SHOP}
-      onPending={onPending}
-      onSwitchBusiness={onSwitch}
-      session={session}
-    />
+    <TillWithTop onPending={onPending} onSwitch={onSwitch} session={session} />
   );
   return { onSwitch, unmount: view.unmount };
 }
@@ -247,9 +290,12 @@ describe("selling", () => {
     // Two taps on one product are one line of two, and its unit is read once.
     await waitFor(() =>
       expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
-        "XCD 29.00 (3 items)"
+        "XCD 29.00"
       )
     );
+    expect(
+      screen.getByRole("button", { name: "Open the basket, 3 items" })
+    ).toBeVisible();
     expect(
       countCalls(spy, `GET /api/v1/commerce/org/products/${MILK_ID}/units`)
     ).toBe(1);
@@ -290,7 +336,9 @@ describe("selling", () => {
 
     // A new sale starts with an empty basket.
     fireEvent.click(screen.getByRole("button", { name: "New sale" }));
-    expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: EMPTY_BASKET })
+    ).toBeVisible();
   });
 
   it("sends a double tap on Complete sale once", async () => {
@@ -353,6 +401,7 @@ describe("selling", () => {
     openTill();
     await screen.findByText("Favourites");
 
+    await tap(OTHER_AMOUNT);
     fireEvent.change(screen.getByLabelText("What is it? (optional)"), {
       target: { value: "Phone repair" },
     });
@@ -360,9 +409,10 @@ describe("selling", () => {
       target: { value: "35.5" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add to basket" }));
-    expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
-      "XCD 35.50"
-    );
+    finishSlide();
+    expect(
+      await screen.findByRole("button", { name: CHARGE })
+    ).toHaveTextContent("XCD 35.50");
     await tap(CHARGE);
     fireEvent.click(await screen.findByRole("button", { name: EXACT }));
     fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
@@ -383,12 +433,17 @@ describe("selling", () => {
     routeFetch({ ...catalogueRoutes() });
     openTill();
     await screen.findByText("Favourites");
+    await tap(OTHER_AMOUNT);
     fireEvent.change(screen.getByLabelText("Price (XCD)"), {
       target: { value: "twelve" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add to basket" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Type an amount");
-    expect(screen.getByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
+    await tap("Close");
+    finishSlide();
+    expect(
+      await screen.findByRole("button", { name: EMPTY_BASKET })
+    ).toBeVisible();
   });
 
   it("sends the VAT rate for a registered business", async () => {
@@ -415,16 +470,14 @@ describe("selling", () => {
     routeFetch({ ...catalogueRoutes() });
     openTill();
     await tap(MILK_1L);
-    await tap("One more Milk 1L (each)");
-    expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
-      "XCD 25.00 (2 items)"
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "One fewer Milk 1L (each)" })
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "One fewer Milk 1L (each)" })
-    );
+    await tap(ONE_ITEM);
+    await tap(ONE_MORE_MILK);
+    const basket = screen.getByRole("dialog", { name: "Basket" });
+    expect(
+      within(basket).getByText("XCD 25.00", { selector: "p span" })
+    ).toBeVisible();
+    await tap("One fewer Milk 1L (each)");
+    await tap("Remove Milk 1L (each)");
     expect(screen.getByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
     expect(screen.getByRole("button", { name: "Charge" })).toBeDisabled();
   });
@@ -603,10 +656,10 @@ describe("the install hint", () => {
 });
 
 describe("finding products", () => {
-  it("says so when there are no favourites, and still lets you search", async () => {
+  it("shows the products when there are no favourites, and still lets you search", async () => {
     routeFetch({ ...catalogueRoutes([]) });
     openTill();
-    expect(await screen.findByText(NO_FAVOURITES_YET)).toBeVisible();
+    expect(await screen.findByRole("button", { name: ANY_MILK })).toBeVisible();
     fireEvent.change(screen.getByLabelText("Search products"), {
       target: { value: "brea" },
     });
@@ -828,15 +881,17 @@ describe("limits and notices", () => {
     openTill();
     await screen.findByText("Favourites");
     for (let index = 1; index <= 101; index += 1) {
+      await tap(OTHER_AMOUNT);
       fireEvent.change(screen.getByLabelText("Price (XCD)"), {
         target: { value: String(index) },
       });
       fireEvent.click(screen.getByRole("button", { name: "Add to basket" }));
+      finishSlide();
     }
     expect(screen.getByText(AT_MOST_100)).toBeVisible();
-    expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
-      "(100 items)"
-    );
+    expect(
+      await screen.findByRole("button", { name: "Open the basket, 100 items" })
+    ).toBeVisible();
   });
 
   it("lets the cashier pick a unit, smallest first, and sells that unit", async () => {
@@ -888,11 +943,14 @@ describe("limits and notices", () => {
       countCalls(spy, `GET /api/v1/commerce/org/products/${MILK_ID}/units`)
     ).toBe(1);
     // Lines for different units of one product stay separate.
+    await tap("Open the basket, 2 items");
     expect(screen.getByText("Milk 1L (six-pack)")).toBeVisible();
     expect(screen.getByText("Milk 1L (each)")).toBeVisible();
-    expect(screen.getByRole("button", { name: CHARGE })).toHaveTextContent(
-      "XCD 87.50"
-    );
+    await tap("Close");
+    finishSlide();
+    expect(
+      await screen.findByRole("button", { name: CHARGE })
+    ).toHaveTextContent("XCD 87.50");
 
     fireEvent.click(screen.getByRole("button", { name: CHARGE }));
     fireEvent.click(await screen.findByRole("button", { name: EXACT }));
@@ -1065,7 +1123,7 @@ const NO_RECORD = /We can't find this sale on the server/u;
 const NOTHING_CHARGED = /nothing was charged/u;
 const STILL_CHECKING = /Still checking the last sale/u;
 const CLOSED_APP = /If you close the app before this is settled/u;
-const CHARGE_BREAD = /Charge XCD 4.00 \(1 items\)/u;
+const CHARGE_BREAD = /Charge XCD 4.00/u;
 const TOKEN_WORDS = /token|bearer/iu;
 const CHECKING = /Checking whether this sale was recorded/u;
 const TOO_MANY = /Too many tries/u;
@@ -1127,7 +1185,7 @@ describe("the server decides after a send may have left", () => {
     expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
     expect(screen.queryByLabelText("Cash given (XCD)")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Switch business" })
+      screen.getByRole("button", { name: SWITCH_BUSINESS })
     ).toBeDisabled();
     expect(window.localStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
 
@@ -1151,9 +1209,11 @@ describe("the server decides after a send may have left", () => {
     // The sale was never changed, so the receipt carries no note.
     expect(screen.queryByText(RECEIPT_MAY_DIFFER)).toBeNull();
     expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: SWITCH_BUSINESS })
+      ).toBeEnabled()
+    );
   });
 
   it("unlocks only when the check says 404, and then retries with the same id and body", async () => {
@@ -1169,9 +1229,11 @@ describe("the server decides after a send may have left", () => {
     openTill();
     await pay();
     expect(await screen.findByText(NO_RECORD)).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: SWITCH_BUSINESS })
+      ).toBeEnabled()
+    );
     fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
     await screen.findByText("Sale recorded.");
 
@@ -1254,13 +1316,17 @@ describe("the server decides after a send may have left", () => {
     expect(bodies[1].id).toBe(bodies[0].id);
     expect(bodies[1].tendered_minor).toBe(2000);
     expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: SWITCH_BUSINESS })
+      ).toBeEnabled()
+    );
 
     // The note belongs to that receipt only.
     fireEvent.click(screen.getByRole("button", { name: "New sale" }));
-    expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: EMPTY_BASKET })
+    ).toBeVisible();
     expect(screen.queryByText(RECEIPT_MAY_DIFFER)).toBeNull();
   });
 
@@ -1456,7 +1522,7 @@ describe("the server decides after a send may have left", () => {
     const { onSwitch } = openTill(onPending);
     await pay();
     await screen.findByRole("button", { name: "Check again" });
-    const button = screen.getByRole("button", { name: "Switch business" });
+    const button = screen.getByRole("button", { name: SWITCH_BUSINESS });
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onSwitch).not.toHaveBeenCalled();
@@ -1505,7 +1571,9 @@ describe("the server decides after a send may have left", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Yes, start a new sale" })
     );
-    expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: EMPTY_BASKET })
+    ).toBeVisible();
   });
 
   it("keeps the lock in memory when storage refuses a write", async () => {
@@ -1522,7 +1590,7 @@ describe("the server decides after a send may have left", () => {
     await screen.findByRole("button", { name: "Check again" });
     expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Switch business" })
+      screen.getByRole("button", { name: SWITCH_BUSINESS })
     ).toBeDisabled();
   });
 
@@ -1670,9 +1738,11 @@ describe("the server decides after a send may have left", () => {
     );
     const second = openTill();
     expect(await screen.findByText("Favourites")).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Switch business" })
-    ).toBeEnabled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: SWITCH_BUSINESS })
+      ).toBeEnabled()
+    );
     second.unmount();
 
     const broken = JSON.parse(stored);
@@ -1951,12 +2021,13 @@ describe("a new sale while an old check is still on its way", () => {
     });
     await waitFor(() => expect(screen.queryByText(STILL_CHECKING)).toBeNull());
     expect(screen.queryByText("Sale recorded.")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Cash" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Take cash" })).toBeVisible();
     expect(window.localStorage.getItem(ATTEMPT_KEY)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to basket" }));
     expect(
       await screen.findByRole("button", { name: CHARGE_BREAD })
     ).toBeVisible();
+    await tap(ONE_ITEM);
     expect(screen.getByText("Bread (each)")).toBeVisible();
     expect(countCalls(spy, SALES)).toBe(1);
   });
@@ -1975,7 +2046,7 @@ describe("a basket that was not charged", () => {
     routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
     const { unmount } = openTill();
     await tap(MILK_1L);
-    await screen.findByRole("button", { name: ONE_MORE_MILK });
+    await screen.findByRole("button", { name: ONE_ITEM });
     unmount();
     openTill();
     await screen.findByText(BASKET_KEPT);
@@ -1991,13 +2062,14 @@ describe("a basket that was not charged", () => {
     const { unmount } = openTill();
     await tap(MILK_1L);
     await tap(BREAD_TILE);
-    await screen.findByRole("button", { name: "One more Bread (each)" });
+    await screen.findByRole("button", { name: "Open the basket, 2 items" });
     unmount();
     routeFetch(priced(1300));
     openTill();
     expect(await screen.findByText(BASKET_KEPT)).toHaveTextContent(
       "changed: Milk 1L. Add it again."
     );
+    await tap(ONE_ITEM);
     expect(screen.queryByRole("button", { name: ONE_MORE_MILK })).toBeNull();
     screen.getByRole("button", { name: "One more Bread (each)" });
   });
@@ -2026,11 +2098,11 @@ describe("the phone's Back in the till", () => {
     await tap(CHARGE);
     await steps(1);
     window.history.back();
-    await screen.findByRole("button", { name: ONE_MORE_MILK });
+    await screen.findByRole("button", { name: ONE_ITEM });
     await tap("Today");
     await steps(1);
     window.history.back();
-    await screen.findByRole("button", { name: ONE_MORE_MILK });
+    await screen.findByRole("button", { name: ONE_ITEM });
     await steps(0);
   });
 
@@ -2050,5 +2122,45 @@ describe("the phone's Back in the till", () => {
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     await steps(1);
     expect(screen.queryByRole("button", { name: ONE_MORE_MILK })).toBeNull();
+  });
+});
+
+describe("with room for two columns", () => {
+  /** A tablet: the page reports that two columns fit. */
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      addEventListener: vi.fn(),
+      matches: true,
+      media,
+      removeEventListener: vi.fn(),
+    }));
+  });
+
+  it("keeps the products, with the basket and then the cash step beside them", async () => {
+    routeFetch({ ...catalogueRoutes(), [SALES]: () => json(201, receipt()) });
+    openTill();
+    const side = await screen.findByRole("complementary", {
+      name: "This sale",
+    });
+    expect(within(side).getByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
+    await tap(MILK_1L);
+    expect(await within(side).findByText("Milk 1L (each)")).toBeVisible();
+    // The basket is on the page, so there is no button that opens it.
+    expect(screen.queryByRole("button", { name: ONE_ITEM })).toBeNull();
+
+    await tap(CHARGE);
+    expect(
+      within(side).getByRole("heading", { name: "Take cash" })
+    ).toBeVisible();
+    // Under the cash step nothing may change the basket.
+    expect(screen.getByText("Bread").closest("[inert]")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    expect(await within(side).findByText("Receipt 7")).toBeVisible();
+
+    // The next customer's first product starts the next sale.
+    await tap(BREAD_TILE);
+    expect(await within(side).findByText("Bread (each)")).toBeVisible();
+    expect(screen.queryByText("Receipt 7")).toBeNull();
   });
 });

@@ -41,13 +41,17 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 - **Till** (`src/components/till.tsx`): the signed-in business's Sell and Today tabs. The
   basket (`src/lib/cart.ts`, pure) and the sale in flight live in `Till`, so switching tab
   loses neither. Calls are in `src/lib/sales-api.ts` (generated client, schema-checked).
-  - **Sell** (`sell-screen.tsx`): favourites grid (`GET /commerce/org/favourites`), search
-    over the business's products (loaded client side, up to 1,000), a custom amount, quantity
+  - **Layout** (`SellLayout` in `till.tsx`): on a phone the tiles, or the step after them; from
+    768 px the tiles stay and `basket.tsx`, the cash step and the receipt take turns beside them
+    (`useWide`). `ShopApp` draws the top line (the kit's `AppTop`) through Till's `top` prop, because
+    the tabs in it belong to `Till`. While the cash step is open the tiles are `inert`.
+  - **Sell** (`products.tsx`, `basket.tsx`): favourites grid (`GET /commerce/org/favourites`), all products while there are none, search
+    over the business's products (loaded client side, up to 1,000), another amount (in a sheet), quantity
     steppers, then a cash step (quick amounts, change, short-by). A product's units are read once on first tap
     (`GET /products/{id}/units`): one unit adds straight to the basket, several open a unit picker
     (smallest first, preselected; price = catalogue price x `units_per_unit`), and different units
-    of one product stay separate lines. A product with no price or no unit cannot be added (use a
-    custom amount). Search shows notices when results are cut (20 shown, 1,000 loaded); a sale
+    of one product stay separate lines. A product with no price or no unit cannot be added (use
+    Other amount). Search shows notices when results are cut (20 shown, 1,000 loaded); a sale
     holds at most 100 lines. The VAT rate comes from `GET /commerce/org/settings` and is
     sent per line exactly as the server derives it (`vatRateBp`).
   - **No double sale: the server is the source of truth.** A sale has a client id (also sent as

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { isValidElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadSetupDepartments } from "@/lib/hr-setup";
@@ -29,6 +30,10 @@ vi.mock("@/lib/hr-staff", () => ({
   loadStaffRecord: vi.fn(),
 }));
 vi.mock("./actions", () => ({ addStaffAction: vi.fn() }));
+vi.mock("./[userId]/actions", () => ({
+  changeStatusAction: vi.fn(),
+  moveStaffAction: vi.fn(),
+}));
 
 const GAA = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -235,6 +240,139 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     expect(screen.getByRole("button", { name: "Everyone" })).toHaveAttribute(
       "aria-pressed",
       "true"
+    );
+  });
+
+  it("shows all departments when the selected department is unavailable", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [ADA, PENDING],
+    });
+    const { rerender } = render(await OrganisationStaffPage(params("gaa")));
+    const table = within(screen.getByRole("table", { name: "Staff" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Department" }), {
+      target: { value: "dep-1" },
+    });
+    expect(table.queryByRole("link", { name: BEN_LINK })).toBeNull();
+
+    vi.mocked(loadSetupDepartments).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    rerender(await OrganisationStaffPage(params("gaa")));
+
+    expect(screen.queryByRole("combobox", { name: "Department" })).toBeNull();
+    expect(table.getByRole("link", { name: ADA_LINK })).toBeInTheDocument();
+    expect(table.getByRole("link", { name: BEN_LINK })).toBeInTheDocument();
+  });
+
+  it("keeps an unsaved grade choice when the search hides the record", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [ADA, PENDING],
+    });
+    vi.mocked(loadOrganisationGrades).mockResolvedValue({
+      ok: true,
+      grades: [GRADE, { ...GRADE, id: "grade-2", label: "Senior Officer" }],
+    });
+    render(await OrganisationStaffPage(params("gaa")));
+    const record = () =>
+      within(screen.getByRole("article", { name: ADA.name }));
+    const edit = record().getByText("Edit", { selector: "summary" });
+    fireEvent.click(edit);
+    const grade = record().getByRole("combobox", {
+      name: "Department and grade",
+    });
+    expect(grade).toHaveValue("grade-1");
+    fireEvent.change(grade, { target: { value: "grade-2" } });
+
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: PENDING.name } });
+    expect(screen.queryByRole("heading", { name: ADA.name })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+
+    expect(
+      record().getByRole("combobox", { name: "Department and grade" })
+    ).toHaveValue("grade-2");
+  });
+
+  it("keeps an unselected person's service facts out of the directory props", async () => {
+    const serviceSource = "Unselected staff source for this test";
+    const staff = [
+      ADA,
+      {
+        ...PENDING,
+        service_details_source: serviceSource,
+        continuous_service_date: "2020-08-10",
+        supervisor_id: ADA.user_id,
+      },
+    ];
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({ ok: true, staff });
+
+    const page = await OrganisationStaffPage(params("gaa"));
+    const list: unknown = page.props.children;
+    if (!isValidElement<{ staff: unknown }>(list)) {
+      throw new Error("Expected the staff directory");
+    }
+    const sent = JSON.stringify(list.props.staff);
+    expect(sent).not.toContain(serviceSource);
+    expect(sent).not.toContain("continuous_service_date");
+    expect(sent).not.toContain("supervisor_id");
+    expect(loadStaffRecord).toHaveBeenCalledExactlyOnceWith(
+      "tok-1",
+      GAA.id,
+      ADA.user_id
+    );
+
+    render(page);
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: PENDING.email },
+    });
+    const table = within(screen.getByRole("table", { name: "Staff" }));
+    expect(table.getAllByRole("link")).toHaveLength(1);
+    expect(table.getByRole("link", { name: BEN_LINK })).toBeInTheDocument();
+  });
+
+  it("counts an active person with missing details and excludes an ended person", async () => {
+    const incomplete = {
+      ...ADA,
+      employee_number: null,
+      employment_ready: false,
+      status: "draft",
+    };
+    const staff = [
+      { ...incomplete, employment_status: "TERMINATED" as const },
+      {
+        ...incomplete,
+        name: PENDING.name,
+        user_id: PENDING.user_id,
+        employment_status: "ACTIVE" as const,
+      },
+    ];
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({ ok: true, staff });
+    render(await OrganisationStaffPage(params("gaa")));
+
+    fireEvent.click(screen.getByRole("button", { name: "Needs attention 1" }));
+    const table = within(screen.getByRole("table", { name: "Staff" }));
+    expect(table.queryByRole("link", { name: ADA_LINK })).toBeNull();
+    expect(table.getByRole("link", { name: BEN_LINK })).toHaveTextContent(
+      "No employee number set"
     );
   });
 

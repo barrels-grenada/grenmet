@@ -1374,6 +1374,7 @@ export { organisationKind } from "./OrganisationKind.js";
 export type { OrganisationPeoplePublic } from "./OrganisationPeoplePublic.js";
 export type { OrganisationPreview } from "./OrganisationPreview.js";
 export type { OrganisationPublic } from "./OrganisationPublic.js";
+export type { OrganisationStaffRow } from "./OrganisationStaffRow.js";
 export type { OrganisationStatus } from "./OrganisationStatus.js";
 export { organisationStatus } from "./OrganisationStatus.js";
 export type { OrganisationSummary } from "./OrganisationSummary.js";

@@ -16,6 +16,27 @@ interface StaffStatus {
   short: string;
 }
 
+type HrDetails = Pick<
+  StaffSetup,
+  "employee_number" | "employment_type" | "start_date"
+>;
+
+export type StaffStatusMember = HrDetails &
+  Pick<
+    StaffSetup,
+    | "account_active"
+    | "department_id"
+    | "email_verified"
+    | "employment_ready"
+    | "grade_id"
+    | "name"
+    | "probation_completed_date"
+    | "probation_end_date"
+    | "registration_pending"
+    | "status"
+  > &
+  Pick<StaffRecord, "employment_status">;
+
 function attention(label: string, short: string, detail?: string): StaffStatus {
   return { kind: "attention", label, short, detail };
 }
@@ -24,7 +45,7 @@ function state(label: string, short: string): StaffStatus {
   return { kind: "state", label, short };
 }
 
-export function hasHrDetails(member: StaffSetup): boolean {
+export function hasHrDetails(member: HrDetails): boolean {
   return Boolean(
     member.employee_number?.trim() &&
       member.employment_type &&
@@ -34,7 +55,7 @@ export function hasHrDetails(member: StaffSetup): boolean {
 
 /** One status, in priority order. The date is the server's UTC calendar day. */
 export function getStaffStatus(
-  member: StaffSetup & Pick<StaffRecord, "employment_status">,
+  member: StaffStatusMember,
   today: string
 ): StaffStatus | null {
   if (member.status === "inactive") {
@@ -45,8 +66,7 @@ export function getStaffStatus(
       ? member.employment_status !== "ACTIVE"
       : member.status === "draft" && hasHrDetails(member)
   ) {
-    // The list API has no employment_status. A complete draft indicates
-    // inactive employment. An incomplete draft cannot tell us its state.
+    // Older APIs use a complete draft for inactive employment.
     return state("Employment not active", "Inactive");
   }
   if (member.status !== "ready" && member.status !== "draft") {
@@ -76,7 +96,7 @@ export function getStaffStatus(
   return probationStatus(member, today);
 }
 
-function missingHrDetail(member: StaffSetup) {
+function missingHrDetail(member: StaffStatusMember) {
   if (member.employment_ready) return null;
   if (!member.employee_number?.trim()) {
     return attention("No employee number set", "Number");
@@ -90,7 +110,7 @@ function missingHrDetail(member: StaffSetup) {
   return null;
 }
 
-function probationStatus(member: StaffSetup, today: string) {
+function probationStatus(member: StaffStatusMember, today: string) {
   if (!member.probation_end_date || member.probation_completed_date) {
     return null;
   }
@@ -138,7 +158,7 @@ export function StaffStatusNotice({ status }: { status: StaffStatus | null }) {
   return (
     <div className="bg-warning-soft/30 text-foreground flex gap-3 rounded-lg p-4">
       <CircleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-      <div>
+      <div className="min-w-0 wrap-anywhere">
         <p className="font-semibold">{status.label}</p>
         {status.detail ? <p className="text-sm">{status.detail}</p> : null}
       </div>

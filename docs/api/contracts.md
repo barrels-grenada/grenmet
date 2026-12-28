@@ -3971,6 +3971,10 @@ accept optional `organisation_id`; legacy omitted context remains superuser-only
 department if employment has not yet been recorded. `StaffInput.organisation_id`
 is optional for compatibility but, when supplied, must match the saved department.
 
+`GET /hr/org/staff` adds optional `employment_status` to each row. Its value is
+null when no employment is recorded. The read still requires organisation-wide
+`hr.staff.read`.
+
 `StaffSetup.version` (optional in the schema, so that a client newer than the API still reads the rows; the server always fills it) is an opaque short hash of the stored state the two HR Setup forms can
 change: of the employment its department, grade, employee number, type, start, continuous
 service, probation and source facts and supervisor, of the credential `mailbox_ready`; not

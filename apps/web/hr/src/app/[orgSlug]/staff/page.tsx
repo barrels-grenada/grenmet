@@ -150,7 +150,25 @@ export default async function OrganisationStaffPage({
           ) : null
         }
         selectedId={selected?.user_id}
-        staff={load.staff}
+        staff={load.staff.map((member) => ({
+          account_active: member.account_active,
+          department_id: member.department_id,
+          email: member.email,
+          email_verified: member.email_verified,
+          employee_number: member.employee_number,
+          employment_ready: member.employment_ready,
+          employment_status: member.employment_status,
+          employment_type: member.employment_type,
+          grade_id: member.grade_id,
+          name: member.name,
+          number: member.number,
+          probation_completed_date: member.probation_completed_date,
+          probation_end_date: member.probation_end_date,
+          registration_pending: member.registration_pending,
+          start_date: member.start_date,
+          status: member.status,
+          user_id: member.user_id,
+        }))}
         today={today}
       />
     </WideOrganisationPage>

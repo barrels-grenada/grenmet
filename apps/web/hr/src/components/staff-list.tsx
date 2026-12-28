@@ -22,7 +22,11 @@ import {
   useRef,
   useState,
 } from "react";
+import type { StaffStatusMember } from "@/components/staff-status";
 import { getStaffStatus, StaffStatusLabel } from "@/components/staff-status";
+
+type StaffDirectoryMember = StaffStatusMember &
+  Pick<StaffSetup, "email" | "number" | "user_id">;
 
 interface Filters {
   attentionOnly: boolean;
@@ -42,7 +46,7 @@ let returnToList:
   | undefined;
 
 function indexStaff(
-  staff: StaffSetup[],
+  staff: StaffDirectoryMember[],
   departments: DepartmentSetup[],
   grades: GradeSetup[],
   today: string
@@ -85,7 +89,7 @@ export function StaffList({
   orgSlug: string;
   record?: ReactNode;
   selectedId?: string;
-  staff: StaffSetup[];
+  staff: StaffDirectoryMember[];
   today: string;
 }) {
   const base = `/${orgSlug}/staff`;
@@ -94,7 +98,10 @@ export function StaffList({
     returnToList?.scope === scope ? returnToList : undefined
   );
   const [filters, setFilters] = useState(restore?.filters ?? EMPTY_FILTERS);
-  const { attentionOnly, department, query } = filters;
+  const { attentionOnly, query } = filters;
+  const department = departments.some(({ id }) => id === filters.department)
+    ? filters.department
+    : "";
   const deferredQuery = useDeferredValue(query);
   const router = useRouter();
   const list = useRef<HTMLDivElement>(null);
@@ -299,9 +306,8 @@ export function StaffList({
             data-staff-record-pane
             key={selectedId}
           >
-            {selectionVisible && record ? (
-              record
-            ) : (
+            {record ? <div hidden={!selectionVisible}>{record}</div> : null}
+            {selectionVisible && record ? null : (
               <p className="text-muted-foreground text-sm">
                 {visible.length ? "Select a staff member." : null}
               </p>

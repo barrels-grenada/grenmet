@@ -43,19 +43,27 @@ export function ReadOften() {
   return null;
 }
 
+/** `AbortSignal.timeout`, also for Safari before 16, which doesn't have it. */
+function abortedAfter(ms: number): AbortSignal {
+  if ("timeout" in AbortSignal) return AbortSignal.timeout(ms);
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), ms);
+  return stop.signal;
+}
+
 /**
  * The present version of the warnings, "unavailable" when the site answers that it
  * can't read them, null without an answer from the site. After a return to a release
  * without versions the address is gone; then the page itself must answer.
  */
 async function presentVersion(): Promise<string | null> {
-  const options: RequestInit = {
-    cache: "no-store",
-    // Staging lets a visitor in by a cookie. The route itself reads none.
-    credentials: "same-origin",
-    signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
-  };
   try {
+    const options: RequestInit = {
+      cache: "no-store",
+      // Staging lets a visitor in by a cookie. The route itself reads none.
+      credentials: "same-origin",
+      signal: abortedAfter(CHECK_TIMEOUT_MS),
+    };
     const response = await fetch("/api/alerts/version", options);
     if (response.status === 404) {
       const page = await fetch(window.location.href, {
@@ -95,6 +103,16 @@ function clockFrom(readAt: number) {
     },
     surely: () => readAt + performance.now() - start,
   };
+}
+
+/**
+ * The most time that the first page can have been on its way: since the browser asked for
+ * it, when it says. By then the page is that much older than `readAt` lets it seem.
+ */
+function firstPageTook(): number {
+  const now = performance.now();
+  const [page] = performance.getEntriesByType("navigation");
+  return page ? now - (page as PerformanceNavigationTiming).requestStart : 0;
 }
 
 /** What the page says after silence. Both times are by the site's clock. */
@@ -153,8 +171,13 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   });
   const clock = useRef({ possibly: () => readAt, surely: () => readAt });
   const siteTime = () => clock.current.possibly();
+  /** The most time that this page was on its way. Unknown until the first is there. */
+  const took = useRef<number | undefined>(undefined);
 
   useEffect(() => {
+    const { asked } = times.current;
+    if (took.current === undefined) took.current = firstPageTook();
+    else took.current = asked && clock.current.possibly() - asked;
     clock.current = clockFrom(readAt);
     times.current.answer = readAt;
     // By the new clock, too: the server's own can have gone back since the last reading.
@@ -167,8 +190,10 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
   }, [readAt]);
 
   const silent = silence?.page === readAt;
+  // The times of the checks count from the arrival of the page, or a slow server would get
+  // more of them. What may have ended is judged with the time on the way, too.
   const tick = useEffectEvent(() =>
-    setStoppedClock(clock.current.surely(), siteTime())
+    setStoppedClock(clock.current.surely(), siteTime() + (took.current ?? 0))
   );
   useEffect(() => {
     if (!silent) return;
@@ -259,13 +284,15 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     };
     async function run() {
       if (running) return;
+      running = true;
       let wait = spread(CHECK_EVERY_MS);
-      if (document.visibilityState === "visible") {
-        running = true;
-        wait = await check();
+      try {
+        if (document.visibilityState === "visible") wait = await check();
+      } finally {
+        // Whatever went wrong: a page that stops asking would keep its warnings for good.
         running = false;
+        next(wait);
       }
-      next(wait);
     }
     // Back on the page, also after a short absence: ask at once, then read it again.
     const onVisibility = () => {

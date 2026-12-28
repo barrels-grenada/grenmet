@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe("proxyFeed", () => {
   it.each([
-    ["3 s", 2100, "public, max-age=4, stale-if-error=0"],
+    ["3 s", 2100, "public, max-age=4, must-revalidate, stale-if-error=0"],
     ["all of it", 6100, "no-store"],
   ])("takes the time of a slow body off: %s", async (_, takes, kept) => {
     vi.stubGlobal("fetch", () => {
@@ -28,7 +28,10 @@ describe("proxyFeed", () => {
       });
       return Promise.resolve(
         new Response(body, {
-          headers: { "cache-control": "public, max-age=7, stale-if-error=0" },
+          headers: {
+            "cache-control":
+              "public, max-age=7, must-revalidate, stale-if-error=0",
+          },
         })
       );
     });

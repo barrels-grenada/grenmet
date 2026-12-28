@@ -22,7 +22,8 @@ describe("proxyCapFeed", () => {
             status: 200,
             headers: {
               age: "4",
-              "cache-control": "public, max-age=7, stale-if-error=0",
+              "cache-control":
+                "public, max-age=7, must-revalidate, stale-if-error=0",
               "content-type": "application/rss+xml",
             },
           })
@@ -34,13 +35,13 @@ describe("proxyCapFeed", () => {
     expect(await response.text()).toBe("<rss/>");
     // The API knows when the first warning in the feed ends.
     expect(response.headers.get("cache-control")).toBe(
-      "public, max-age=7, stale-if-error=0"
+      "public, max-age=7, must-revalidate, stale-if-error=0"
     );
     expect(response.headers.get("age")).toBe("4");
   });
 
   it.each([
-    ["3 s", 2100, "public, max-age=4, stale-if-error=0"],
+    ["3 s", 2100, "public, max-age=4, must-revalidate, stale-if-error=0"],
     ["all of it", 6100, "no-store"],
   ])("takes the time of a slow body off: %s", async (_, takes, kept) => {
     vi.stubGlobal("fetch", () => {
@@ -54,7 +55,10 @@ describe("proxyCapFeed", () => {
       });
       return Promise.resolve(
         new Response(body, {
-          headers: { "cache-control": "public, max-age=7, stale-if-error=0" },
+          headers: {
+            "cache-control":
+              "public, max-age=7, must-revalidate, stale-if-error=0",
+          },
         })
       );
     });

@@ -34,7 +34,12 @@ def _directives(header: str) -> dict[str, str]:
 
 def _assert_never_outlives_an_outage(header: str, path: str) -> None:
     directives = _directives(header)
-    assert set(directives) == {"public", "max-age", "stale-if-error"}, path
+    assert set(directives) == {
+        "public",
+        "max-age",
+        "must-revalidate",
+        "stale-if-error",
+    }, path
     assert int(directives["max-age"]) <= edge_cache.EDGE_FRESH_SECONDS, path
     assert directives["stale-if-error"] == "0", path
 
@@ -47,7 +52,7 @@ def test_a_slow_read_uses_up_the_time_at_the_edge() -> None:
     # The last one: the server's clock was set back during the read.
     for spent, left in ((0, 8), (2.5, 5), (30, 0), (-3600, 8)):
         header = edge_cache.warnings(started=NOW, now=NOW + timedelta(seconds=spent))
-        assert header == f"public, max-age={left}, stale-if-error=0"
+        assert header == f"public, max-age={left}, must-revalidate, stale-if-error=0"
 
 
 @pytest.mark.usefixtures("db_async")

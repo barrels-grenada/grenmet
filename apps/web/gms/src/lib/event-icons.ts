@@ -1,9 +1,9 @@
 import "server-only";
 import { capEventIconsPublicSchema } from "@barrelsgd/api-client";
 import type { EventIconCatalogue } from "@barrelsgd/gms/components/event-icon";
-import { captureException } from "@sentry/nextjs";
 import { cache } from "react";
 import { env } from "@/lib/env";
+import { reportError } from "@/lib/report-error";
 
 const ICON_FETCH_TIMEOUT_MS = 1000;
 const ICON_REVALIDATE_SECONDS = 300;
@@ -31,7 +31,7 @@ export const fetchEventIcons = cache(
       if (error instanceof DOMException && error.name === "TimeoutError") {
         return null;
       }
-      captureException(error, { tags: { area: "cap-event-icons" } });
+      reportError(error, "cap-event-icons");
       return null;
     }
   }

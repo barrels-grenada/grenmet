@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EndPassed } from "@/components/in-force";
 import {
   CHECK_EVERY_MS,
   KeepCurrent,
@@ -17,6 +18,7 @@ const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/cap", () => ({ fetchPublicAlert: vi.fn() }));
 
+const CANT_TELL = "This page can't tell what is in effect now.";
 const START = Date.parse("2027-02-02T12:00:00Z");
 
 function shown(identifier: string, expires = "2027-02-02T18:00:00Z") {
@@ -75,6 +77,71 @@ describe("KeepCurrent", () => {
     await pass(CHECK_EVERY_MS);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("keeps asking on a phone without AbortSignal.timeout, and gives up in time", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(1);
+    vi.stubGlobal(
+      "AbortSignal",
+      class {
+        // Safari before 16: no `timeout` here.
+      }
+    );
+    const fetchMock = vi.fn(
+      (_url: string, { signal }: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+    await pass(CHECK_EVERY_MS);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The first question hangs. The next one can only come once it is given up.
+    fetchMock.mockImplementation(async () =>
+      Response.json({ version: warningVersion(shown("b")) })
+    );
+    await pass(CHECK_EVERY_MS);
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again after a check that went wrong in itself", async () => {
+    vi.stubGlobal("fetch", answers(shown("b")));
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+    const wrong = vi.fn();
+    process.once("unhandledRejection", wrong);
+    refresh.mockImplementationOnce(() => {
+      throw new Error("router");
+    });
+    await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await pass(CHECK_EVERY_MS);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    process.off("unhandledRejection", wrong);
+  });
+
+  it("counts the time that the page was on its way before it says what is in effect", async () => {
+    // Asked for 20 s before it was there: the end shown may have passed 20 s earlier.
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      {
+        requestStart: performance.now() - 20_000,
+      } as PerformanceNavigationTiming,
+    ]);
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
+    const alerts = shown("a", "2027-02-02T12:00:45Z");
+    render(
+      <>
+        <KeepCurrent alerts={alerts} readAt={START} />
+        <EndPassed time="2027-02-02T12:00:45Z" />
+      </>
+    );
+    await pass(SILENT_AFTER_MS - 1);
+    expect(screen.queryByText(CANT_TELL)).toBeNull();
+    await pass(1001);
+    expect(screen.getByText(CANT_TELL)).toBeInTheDocument();
+    // It may have, but it isn't sure.
+    expect(screen.getByRole("status")).not.toHaveTextContent("has passed");
   });
 
   it("reads everything again every two minutes without a change", async () => {

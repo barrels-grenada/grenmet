@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { captureException } from "@sentry/nextjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportError } from "./report-error";
@@ -20,6 +21,24 @@ describe("reportError", () => {
   it("reports 5xx responses", () => {
     reportError({ status: 503 }, "cap");
     expect(captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the same failure once a minute on the server, and another at once", () => {
+    vi.useFakeTimers();
+    try {
+      for (let page = 0; page < 1000; page += 1) {
+        reportError(new Error("responded 502"), "warnings");
+      }
+      expect(captureException).toHaveBeenCalledTimes(1);
+      reportError(new Error("responded 500"), "warnings");
+      reportError(new Error("responded 502"), "forecast");
+      expect(captureException).toHaveBeenCalledTimes(3);
+      vi.advanceTimersByTime(60_000);
+      reportError(new Error("responded 502"), "warnings");
+      expect(captureException).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("skips expected 4xx outcomes the UI already explains", () => {

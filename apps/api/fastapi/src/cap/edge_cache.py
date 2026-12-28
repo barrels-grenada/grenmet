@@ -8,7 +8,9 @@ read. Two seconds are left for the way.
 No answer about warnings may outlive those seconds during an outage. Each Cloudflare
 location keeps its own copy, so an old one could hold a warning that was cancelled or
 lack a newer one, and a program that reads it does not look at its date. An error is
-the safer answer (docs/operations/cloudflare-storm-cache.md).
+the safer answer (docs/operations/cloudflare-storm-cache.md). ``must-revalidate`` says so
+to every cache. Cloudflare ignores ``stale-if-error`` while its Always Online is on, and
+then keeps to this one.
 """
 
 import math
@@ -27,4 +29,4 @@ def warnings(*, started: datetime, now: datetime) -> str:
     # Below zero when the server's clock was set back during the read.
     spent = max(0, (_as_naive(now) - _as_naive(started)).total_seconds())
     fresh = max(0, EDGE_FRESH_SECONDS - math.ceil(spent))
-    return f"public, max-age={fresh}, stale-if-error=0"
+    return f"public, max-age={fresh}, must-revalidate, stale-if-error=0"

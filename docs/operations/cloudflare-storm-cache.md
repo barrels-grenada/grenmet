@@ -2,7 +2,7 @@
 
 **Status:** Active runbook. The rules are scripted in `scripts/production/cloudflare-cache-rules.py` and were applied with the other cache rules (see the [proxy runbook](cloudflare-proxy.md) status); differences between the live zone and the script are tracked in #2941. The outage copy has **no recorded drill** yet: until one passes, treat it as unproven  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-27  
+**Last updated:** 2026-12-28  
 
 Goal: during a storm many people read the site at once without overloading the server.
 During an outage satellite images stay readable, and nothing old about a warning looks
@@ -28,7 +28,7 @@ release is the "before" column.
 | --- | --- | --- | --- |
 | Weather site, a page that is opened or reloaded | at once | 5 s | at once; 30 s |
 | Weather site, open and visible: the home page, `/weather`, the pages of a place | 30 s | 35 s | 30 s; 60 s |
-| Weather site, open and visible: everything under `/alerts`, and a page that shows one warning by a link | 30 s | 35 s | never, it did not read itself again |
+| Weather site, open and visible: everything under `/alerts`, small craft, "Plan your week", and a page that shows one warning by a link | 30 s | 35 s | never, it did not read itself again |
 | Weather site, any other open page: the warnings in its masthead | 15 s | 20 s | never |
 | Weather site, any other open page: a bulletin or an outlook in its text | 2 minutes | 2 minutes | never |
 | Weather site, a page in the background | asks nothing; it asks as soon as it is visible | the same | the same |
@@ -102,14 +102,22 @@ again every half minute, as before.
 `proxy-revalidate` or `no-cache`
 ([Cloudflare: revalidation](https://developers.cloudflare.com/cache/concepts/revalidation/#directives-that-disable-stale-while-revalidate)).
 Until 24 December 2026 every header here had `s-maxage`, so there was no outage copy.
-**Never add `s-maxage` to a header in this table.** With `max-age` alone the browser
-follows the same time, counted from when Cloudflare got the copy (`Age`).
+**Never add one of the four to a header with an outage copy in this table.** With `max-age`
+alone the browser follows the same time, counted from when Cloudflare got the copy (`Age`).
+
+Answers about warnings have `must-revalidate` for that reason. Once such a copy is eight
+seconds old, a reader waits for the new answer, also when somebody else has already asked
+for it. By Cloudflare's documentation it serves an expired copy during that wait only with
+`stale-while-revalidate`, which these answers don't have. It also says that Always Online
+switches `stale-if-error` off, so `stale-if-error=0` alone would not be enough. Not tested at
+Cloudflare. No rule of its own is needed for this: the free plan has ten cache rules, and
+staging and production use five each.
 
 In the API rows the 8 is the most: the seconds that the read took are taken off, so 7 is usual.
 
 | Host | Path (GET) | Cache-Control |
 | --- | --- | --- |
-| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map`, `/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}`, `/{identifier}.xml` | `public, max-age=8, stale-if-error=0`: no outage copy. RSS (`description`, `lastBuildDate`) and GeoJSON (`generated_at`) say when they were written. RSS holds the newest 100 warnings and the newest 100 cancellations |
+| api | `/api/cap/rss.xml`, `/alerts.geojson`, `/active-map`, `/latest-active`, `/alerts`, `/past`, `/alerts/{identifier}`, `/{identifier}.xml` | `public, max-age=8, must-revalidate, stale-if-error=0`: no outage copy, and no expired one while Cloudflare asks for a new one. RSS (`description`, `lastBuildDate`) and GeoJSON (`generated_at`) say when they were written. RSS holds the newest 100 warnings and the newest 100 cancellations |
 | api | `/api/cap/event-icons` | `public, max-age=8, stale-if-error=86400` |
 | api | `/api/cap/warnings`, `/api/cap/alerts/{identifier}/attachments/{kind}` (60-second signed redirect) | `no-store` |
 | weather | `/api/alerts/rss`, `/api/alerts/geojson` (CAP feed proxies) | what the API says; errors are `no-store` |

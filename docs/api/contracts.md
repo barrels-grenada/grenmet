@@ -2358,7 +2358,7 @@ these anonymous endpoints:
 Worker results use the attachment route. Previously stored job URLs are unchanged.
 
 Every successful answer above except `warnings` and the attachment redirect (both
-`no-store`) sends `Cache-Control: public, max-age=8, stale-if-error=0`, so Cloudflare may keep
+`no-store`) sends `Cache-Control: public, max-age=8, must-revalidate, stale-if-error=0`, so Cloudflare may keep
 it for eight seconds and never serves an older one while the origin fails: a reader gets an
 error and must try again
 (`docs/operations/cloudflare-storm-cache.md`). RSS and GeoJSON say when they were written: RSS in

@@ -13,6 +13,7 @@ KNOWN_COLUMNS: tuple[str, ...] = (
     "aviationmet.briefing.recipient_name",
     "aviationmet.briefing.recipient_type",
     "aviationmet.briefing.summary",
+    "aviationmet.found_report.text",
     "aviationmet.shift_handover.notes",
     "aviationmet.shift_handover.shift_title",
     "aviationmet.shift_handover_removal.reason",

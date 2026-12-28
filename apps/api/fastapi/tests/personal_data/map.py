@@ -329,6 +329,7 @@ ACCOUNT_ID_ONLY = frozenset(
 NOT_ABOUT_PEOPLE = frozenset(
     {
         "analytics.daily_count",
+        "aviationmet.found_report",
         "cap.snapshot",
         "deleted_username_hold",
         "environment.natural_event",

@@ -550,6 +550,87 @@ it("offers every role, past the first hundred", async () => {
 const OUT_OF_DATE =
   "The list could not be loaded again, so it may be out of date.";
 
+const AUTHENTICATOR_REQUIRED = "Sign in again with your authenticator code.";
+
+it("keeps a refused change and its draft visible when staff list reads also need two-step sign-in", async () => {
+  server.use(
+    http.patch(`${BASE}/api/v1/hr/employment/:id`, () =>
+      HttpResponse.json({ detail: AUTHENTICATOR_REQUIRED }, { status: 403 })
+    )
+  );
+  const { client, visit } = portal();
+  visit(<UsersManager />);
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  const position = await manage.findByLabelText("Position");
+  fireEvent.change(position, { target: { value: "Forecaster" } });
+  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
+  await manage.findByText(AUTHENTICATOR_REQUIRED, { exact: false });
+
+  const reads = vi.fn();
+  for (const list of ["users", "roles", "role-assignments"]) {
+    server.use(
+      http.get(`${BASE}/api/v1/auth/${list}`, () => {
+        reads(list);
+        return HttpResponse.json(
+          { detail: AUTHENTICATOR_REQUIRED },
+          { status: 403 }
+        );
+      })
+    );
+  }
+  await act(async () => {
+    await Promise.all(
+      STAFF_LISTS.map((queryKey) => client.invalidateQueries({ queryKey }))
+    );
+  });
+  expect(await manage.findByText(OUT_OF_DATE)).toBeVisible();
+  expect(
+    manage.getByText("To load the staff lists, sign in with", { exact: false })
+  ).toBeVisible();
+  act(() => client.getQueryCache().onOnline());
+  expect(client.isFetching()).toBe(0);
+  expect(reads.mock.calls.flat().sort()).toEqual([
+    "role-assignments",
+    "role-assignments",
+    "roles",
+    "users",
+  ]);
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(position).toHaveValue("Forecaster");
+  expect(
+    manage.getByText(AUTHENTICATOR_REQUIRED, { exact: false })
+  ).toBeVisible();
+  expect(table).toBeInTheDocument();
+  expect(screen.queryByText("No staff yet")).toBeNull();
+  expect(screen.queryByText(NO_RIGHT, { exact: false })).toBeNull();
+});
+
+it.each([
+  [AUTHENTICATOR_REQUIRED, "sign in with your authenticator code"],
+  ["Set up two-step verification first.", "set up two-step verification"],
+])(
+  "shows the two-step notice when the first staff list read says %s",
+  async (detail, message) => {
+    const asked = vi.fn();
+    server.use(
+      http.get(ASSIGNMENTS, () => {
+        asked();
+        return HttpResponse.json({ detail }, { status: 403 });
+      })
+    );
+    renderUsers();
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
+      "href",
+      "/signin"
+    );
+    expect(asked).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("No staff yet")).toBeNull();
+  }
+);
+
 it("keeps the table and an open Manage when the list cannot be loaded again", async () => {
   let assignments = ROLE_ASSIGNMENTS.data.slice(0, 1);
   let broken = false;
@@ -817,6 +898,43 @@ it("takes the table away too when the roles of the person in Manage are refused"
   );
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText("Grove Example07")).toBeNull();
+});
+
+it("keeps roles selected and stops the batch when the check before assigning needs two-step sign-in", async () => {
+  let refused = false;
+  const checked = vi.fn();
+  const given = vi.fn();
+  server.use(
+    http.get(ASSIGNMENTS, () => {
+      if (!refused) return HttpResponse.json({ data: [], count: 0 });
+      checked();
+      return HttpResponse.json(
+        { detail: AUTHENTICATOR_REQUIRED },
+        { status: 403 }
+      );
+    }),
+    http.post(ASSIGNMENTS, () => {
+      given();
+      return HttpResponse.json({ id: "a-9" }, { status: 201 });
+    })
+  );
+  renderUsers();
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  const staff = await manage.findByRole("checkbox", { name: "staff" });
+  const supervisor = manage.getByRole("checkbox", { name: "hr-supervisor" });
+  fireEvent.click(staff);
+  fireEvent.click(supervisor);
+  const assign = manage.getByRole("button", { name: "Assign" });
+  await waitFor(() => expect(assign).toBeEnabled());
+  refused = true;
+  fireEvent.click(assign);
+  expect(
+    await screen.findByText(`staff was not assigned: ${AUTHENTICATOR_REQUIRED}`)
+  ).toBeVisible();
+  expect(staff).toBeChecked();
+  expect(supervisor).toBeChecked();
+  expect(checked).toHaveBeenCalledOnce();
+  expect(given).not.toHaveBeenCalled();
 });
 
 it("ends the page when only the look before a role is given is refused, and sends no role", async () => {

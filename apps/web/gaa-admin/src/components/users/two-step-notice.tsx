@@ -11,11 +11,21 @@ import { TWO_STEP_NEEDED } from "./superuser-action-error";
  * that did not use the authenticator. The change is then refused once more, nothing is
  * opened, and after those ten minutes the link asks for a new sign-in.
  */
-export function TwoStepNotice({ problem }: { problem: TwoStepProblem }) {
+export function TwoStepNotice({
+  problem,
+  reading = false,
+}: {
+  problem: TwoStepProblem;
+  reading?: boolean;
+}) {
   const securityUrl = useSecurityUrl();
+  const readMessage =
+    problem === "set-up"
+      ? "To load the staff lists, set up two-step verification, then sign in again."
+      : "To load the staff lists, sign in with your authenticator code.";
   return (
     <p className="text-destructive text-sm" role="alert">
-      {TWO_STEP_NEEDED[problem]}{" "}
+      {reading ? readMessage : TWO_STEP_NEEDED[problem]}{" "}
       {problem === "set-up" && securityUrl ? (
         <>
           <a className="underline" href={securityUrl}>

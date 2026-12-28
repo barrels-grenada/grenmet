@@ -89,6 +89,9 @@ TIMEOUT_SECONDS = 60
 LATE_HOURS = 12
 # Copernicus has no list to ask, so a run counts as ready after this time.
 CAMS_HOURS = 11
+# A file that lacks fields is fetched again until its run is this old. The
+# slowest source, the Met Office ensemble, needs about 11 hours.
+RECENT_HOURS = 24
 LEVELS = (1000, 925, 850, 700, 600, 500, 400, 300, 250, 200)
 SNAPSHOT_LEVELS = (850, 700, 500, 300, 250)
 
@@ -1785,6 +1788,8 @@ def _download_file(
                     report.missing += [absent] if absent else []
             if not report.fields:
                 report.status = "not published"
+            elif report.missing:
+                report.status = "incomplete"
             report.missing = _shorten(report.missing, spec)
         else:
             found: set[str] = set()
@@ -1811,7 +1816,7 @@ def _download_file(
     ) as error:
         report.status = "failed"
         report.missing = [str(error)]
-    if report.status != "saved":
+    if report.status not in ("saved", "incomplete"):
         part.unlink(missing_ok=True)
         return report
     part.replace(target)
@@ -1838,6 +1843,9 @@ def download(
     names. A file is written under a temporary name and appears only when every
     step is there, so a stopped download never leaves half a file behind. No new
     file is started once all runs together take ``max_gb`` on disk.
+
+    A file that lacks fields is kept but reported as incomplete, and fetched
+    again on the next call while the run is recent.
     """
     area = area_for(model, area)
     folder = run_folder(model, run, base)
@@ -1855,13 +1863,17 @@ def download(
     folder.mkdir(parents=True, exist_ok=True)
     manifest = _read_manifest(folder)
     reports = []
+    age = datetime.now(UTC).replace(tzinfo=None) - run
+    recent = age < timedelta(hours=RECENT_HOURS)
     with ThreadPoolExecutor(WORKERS) as pool:
         for spec in specs:
             key = _request_key(spec, area)
             known = manifest.get(spec.name, {})
+            lacking = bool(spec.parts and known.get("missing"))
             target = folder / spec.name
             if (
                 not again
+                and not (lacking and recent)
                 and target.exists()
                 and known.get("request") == key
                 and known.get("bytes") == target.stat().st_size
@@ -1870,7 +1882,7 @@ def download(
                     model,
                     run,
                     spec.name,
-                    "already here",
+                    "incomplete" if lacking else "already here",
                     target.stat().st_size / 1e6,
                     0.0,
                     known["fields"],
@@ -1880,7 +1892,7 @@ def download(
                 report = Report(model, run, spec.name, "disk limit")
             else:
                 report = _download_file(model, run, spec, folder, area, pool)
-                if report.status == "saved":
+                if report.status in ("saved", "incomplete"):
                     manifest[spec.name] = {
                         "request": key,
                         "bytes": target.stat().st_size,

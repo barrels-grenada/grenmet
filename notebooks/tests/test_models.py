@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -361,8 +361,38 @@ class Download(unittest.TestCase):
 
         with mock.patch.object(md, "_get", side_effect=get), ThreadPoolExecutor(2) as p:
             report = md._download_file("m", RUN, spec, self.folder, md.AREA, p)
-        self.assertEqual((report.status, report.fields), ("saved", 1))
+        self.assertEqual((report.status, report.fields), ("incomplete", 1))
         self.assertEqual(report.missing, ["R", "T at 12 h"])
+
+    def test_an_incomplete_file_is_fetched_again_while_the_run_is_recent(self) -> None:
+        spec = md._parts_spec("y.grib2", ("https://a",), (6,), {"T": "T", "R": "R"})
+        published = {"T"}
+
+        def get(_hosts: tuple, path: str) -> bytes:
+            if path not in published:
+                raise md.NotPublishedError(path)
+            return message("2t", 6)
+
+        def status(run: datetime) -> tuple[str, list[str], int]:
+            source.reset_mock()
+            [report] = md.download(
+                "m", run, area=None, base=self.folder, say=lambda _line: None
+            )
+            return report.status, report.missing, source.call_count
+
+        now = datetime.now(md.UTC).replace(tzinfo=None)
+        recent, old = now - timedelta(hours=8), now - timedelta(hours=30)
+        with (
+            mock.patch.object(md, "files_for", return_value=[spec]),
+            mock.patch.object(md, "_get", side_effect=get) as source,
+        ):
+            for run in (recent, old):
+                self.assertEqual(status(run), ("incomplete", ["R"], 2))
+            self.assertEqual(status(recent), ("incomplete", ["R"], 2))
+            self.assertEqual(status(old), ("incomplete", ["R"], 0))
+            published.add("R")
+            self.assertEqual(status(recent), ("saved", [], 2))
+            self.assertEqual(status(recent), ("already here", [], 0))
 
     def test_copernicus_is_left_out_without_a_key(self) -> None:
         spec = md.CATALOGUE["cams_dust"][0]

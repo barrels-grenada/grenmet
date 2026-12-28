@@ -37,19 +37,26 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Without the statements everybody who had the action counts as an owner again.
-    op.execute(
-        """
-        UPDATE cases.action SET doer_ids = (
-            SELECT jsonb_agg(person ORDER BY person) FROM (
-                SELECT jsonb_array_elements_text(doer_ids) AS person
-                UNION
-                SELECT said ->> 'user_id'
-                FROM jsonb_array_elements(owner_corrections) AS said
-            ) AS people
+    bind = op.get_bind()
+    # Keep writes out between the counts and the drops.
+    bind.execute(sa.text("LOCK TABLE cases.action IN ACCESS EXCLUSIVE MODE"))
+    # The upgrade copied doer_ids. Empty worker lists are also safe to drop.
+    corrections, worked = bind.execute(
+        sa.text(
+            """
+            SELECT coalesce(sum(jsonb_array_length(owner_corrections)), 0),
+                   count(*) FILTER (WHERE worker_ids <> '[]' AND worker_ids <> doer_ids)
+            FROM cases.action
+            """
         )
-        WHERE owner_corrections <> '[]'
-        """
-    )
+    ).one()
+    found = {
+        "owner correction statements": corrections,
+        "actions with recorded workers": worked,
+    }
+    present = [f"{label} {count}" for label, count in found.items() if count]
+    if present:
+        raise RuntimeError("Downgrade refused. Found " + ", ".join(present) + ".")
+
     for name in reversed(COLUMNS):
         op.drop_column("action", name, schema="cases")

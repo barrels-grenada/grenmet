@@ -29,5 +29,17 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    # Keep writes out between the count and the drops.
+    bind.execute(sa.text("LOCK TABLE fleet.vehicle_event IN ACCESS EXCLUSIVE MODE"))
+    count = bind.execute(
+        sa.text(
+            "SELECT count(*) FROM fleet.vehicle_event "
+            "WHERE text_field IS NOT NULL OR old_text IS NOT NULL OR new_text IS NOT NULL"
+        )
+    ).scalar_one()
+    if count:
+        raise RuntimeError(f"Downgrade refused. Found vehicle detail changes {count}.")
+
     for name in reversed(COLUMNS):
         op.drop_column("vehicle_event", name, schema="fleet")

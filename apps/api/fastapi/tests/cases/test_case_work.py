@@ -942,7 +942,7 @@ async def test_the_reason_of_a_correction_is_for_readers_of_sensitive_changes(
     assert [c["sensitive"] for c in changes] == [True]
 
 
-async def test_going_back_before_the_corrections_keeps_every_earlier_owner(
+async def test_going_back_before_the_corrections_refuses_to_lose_the_statement(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     world = await _world(db_async)
@@ -958,12 +958,17 @@ async def test_going_back_before_the_corrections_keeps_every_earlier_owner(
     step = scripts.get_revision("casesownercorrect20270115").module
     row = {"id": path.rsplit("/", 1)[1]}
 
-    def down_and_up(connection: Connection) -> None:
-        with Operations.context(MigrationContext.configure(connection)):
+    def downgrade(connection: Connection) -> None:
+        with (
+            Operations.context(MigrationContext.configure(connection)),
+            pytest.raises(
+                RuntimeError,
+                match=r"^Downgrade refused\. Found owner correction statements 1\.$",
+            ),
+        ):
             step.downgrade()
-            step.upgrade()
 
-    connection, transaction = run_with_deadlock_retry(engine, down_and_up)
+    connection, transaction = run_with_deadlock_retry(engine, downgrade)
     try:
         doers, workers, said_of = connection.execute(
             text(
@@ -975,5 +980,8 @@ async def test_going_back_before_the_corrections_keeps_every_earlier_owner(
     finally:
         transaction.rollback()
         connection.close()
-    assert str(world.manager.id) in doers
-    assert (workers, said_of) == (doers, [])
+    assert str(world.manager.id) not in doers
+    assert workers == []
+    assert len(said_of) == 1
+    assert said_of[0]["user_id"] == str(world.manager.id)
+    assert said_of[0]["reason"] == "Picked the wrong name"

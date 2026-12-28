@@ -174,10 +174,12 @@ function hourText(at: Date): string {
   return at.toISOString().slice(0, 16);
 }
 
-/** The order of the register's own list; entries of one hour keep their order. */
+/** The register lists the newest hour first, then the newest entry of that hour. */
 function newestFirst(items: RegisterObservationRead[]) {
   return [...items].sort(
-    (a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at)
+    (a, b) =>
+      Date.parse(b.observed_at) - Date.parse(a.observed_at) ||
+      Date.parse(b.created_at) - Date.parse(a.created_at)
   );
 }
 
@@ -250,7 +252,10 @@ function toReportRows(
           .slice(0, 16)
           .replace("T", " ")
       : "Unknown",
-    message: observation.raw_tac ?? `Structured ${observation.kind} record`,
+    message:
+      observation.raw_tac ||
+      (observation.kind === "SYNOP" && observation.coded) ||
+      `Structured ${observation.kind} record`,
     state: observation.state,
   }));
 }
@@ -970,7 +975,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   function showQcDecision(updated: RegisterObservationRead) {
     setLiveObservations((current) =>
-      current.map((item) => (item.id === updated.id ? updated : item))
+      current.map((item) =>
+        item.id === updated.id
+          ? { ...updated, coded: updated.coded ?? item.coded }
+          : item
+      )
     );
     if (updated.state !== "rejected" || !updated.supersedes_id) return;
     // The reject reply contains only the correction. Read the restored row.
@@ -1031,14 +1040,14 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     // An in-place update of the observer's own draft keeps its id.
     setLiveObservations((current) => {
       const others = current.filter((item) => item.id !== saved.id);
-      return [
+      return newestFirst([
         saved,
         ...others.map((item) =>
           item.id === replacedId
             ? { ...item, state: "superseded" as const }
             : item
         ),
-      ].slice(0, 24);
+      ]).slice(0, 24);
     });
     setLiveState("ready");
     return { kind: "saved", record: saved };
@@ -1792,7 +1801,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
             are shown.
           </p>
         </SectionCard>
-        <div className="min-w-80 flex-1">
+        <div className="min-w-0 shrink grow basis-80">
           <LatestReports reports={reports} />
         </div>
       </div>

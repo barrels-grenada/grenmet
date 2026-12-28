@@ -331,6 +331,7 @@ async def test_the_admin_create_takes_an_organisation_and_rejects_an_unknown_one
         json={**body, "organisation_id": f"org_{uuid.uuid4().hex}"},
     )
     assert unknown.status_code == 422
+    assert unknown.json()["detail"] == "Organisation not found"
 
 
 # --- Keys and registry --------------------------------------------------------
@@ -589,6 +590,7 @@ async def test_a_suspended_or_unentitled_organisation_cannot_own_an_event(
             },
         )
         assert created.status_code == 422, created.text
+        assert "not entitled to Printix" in created.json()["detail"]
     await db_async.refresh(world["ev_none"])
     assert world["ev_none"].organisation_id is None
 

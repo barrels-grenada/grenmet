@@ -12,7 +12,7 @@ from pydantic import (
     model_validator,
 )
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, Message, UtcDateTime
 from src.utils.phone import normalise_phone
 from src.utils.text import bounded_text, clean_reason
 
@@ -602,6 +602,67 @@ class SessionTokenRequest(BaseModel):
     session_token: str = Field(min_length=32, max_length=500)
 
 
+class SessionLockRequest(SessionTokenRequest):
+    account: uuid.UUID = Field(description="The account the page was opened for.")
+
+
+class SessionStateRequest(SessionTokenRequest):
+    account: uuid.UUID | None = Field(
+        default=None,
+        description="The account the page was opened for; left out by a page that "
+        "only asks whose session this is.",
+    )
+    active: bool = Field(
+        default=False,
+        description="The person did something on the page: count it as activity.",
+    )
+
+
+class SessionStatePublic(BaseModel):
+    """Where a staff app's session stands. Seconds, so a wrong clock does no harm."""
+
+    account: uuid.UUID
+    name: str
+    status: Literal["open", "locked"]
+    locks_in_seconds: int = Field(description="0 when locked.")
+    ends_in_seconds: int
+    #: What unlocks it. Both false while it is open.
+    password: bool = False
+    passkey: bool = False
+
+
+class PasskeyAssertionResponse(BaseModel):
+    client_data_json: str = Field(alias="clientDataJSON", max_length=4096)
+    authenticator_data: str = Field(alias="authenticatorData", max_length=4096)
+    signature: str = Field(max_length=4096)
+    user_handle: str | None = Field(default=None, alias="userHandle", max_length=256)
+
+
+class PasskeyAssertion(BaseModel):
+    """What ``navigator.credentials.get`` returned, as JSON. Other members are ignored."""
+
+    # A credential ID has at most 1023 bytes, 1364 characters in base64url.
+    id: str = Field(max_length=1400)
+    raw_id: str = Field(alias="rawId", max_length=1400)
+    type: Literal["public-key"]
+    response: PasskeyAssertionResponse
+
+
+class SessionUnlockRequest(SessionLockRequest):
+    """One proof: the password, or the browser's answer to the passkey options."""
+
+    password: str | None = Field(default=None, min_length=1, max_length=128)
+    ceremony_token: str | None = Field(default=None, min_length=32, max_length=256)
+    credential: PasskeyAssertion | None = None
+
+    @model_validator(mode="after")
+    def _one_proof(self) -> Self:
+        passkey = self.ceremony_token is not None and self.credential is not None
+        if (self.password is not None) == passkey:
+            raise ValueError("Send the password or the passkey answer")
+        return self
+
+
 class SessionUserPublic(BaseModel):
     """Minimal user projection returned with browser session credentials.
 
@@ -690,6 +751,14 @@ class PasswordResetSignIn(NewPassword):
     totp_code: str | None = Field(default=None, max_length=64)
     client_type: str = Field(default="web", min_length=1, max_length=50)
     app_name: str | None = Field(default=None, max_length=100)
+
+
+class PasswordResetResponse(Message):
+    # For the sign-in form that follows. The link went to this address.
+    email: str
+    # False for an account still waiting to set a password: password sign-in refuses
+    # it, so the person signs in with an emailed code.
+    password_ready: bool
 
 
 class PasswordResetSignInResponse(BaseModel):

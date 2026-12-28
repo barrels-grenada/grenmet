@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Layer, Source } from "react-map-gl/maplibre";
 import { CapMap } from "@/components/cap/cap-map";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import { reportError } from "@/lib/report-error";
 import { nhcAssetUrl, nhcRequest } from "@/lib/wxproducts/nhc-api";
 import { useEregisterCan } from "./eregister-access";
@@ -144,7 +145,9 @@ export function NhcContentView({
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        const result = await nhcRequest(`jobs/${job.id}`, nhcJobSchema);
+        const result = await nhcRequest(`jobs/${job.id}`, nhcJobSchema, {
+          headers: BACKGROUND_READ,
+        });
         if (!cancelled) {
           setJob(result);
           if (result.status === "success") onPointReady?.(result);

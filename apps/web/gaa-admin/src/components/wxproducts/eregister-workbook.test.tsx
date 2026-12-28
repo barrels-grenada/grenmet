@@ -93,14 +93,22 @@ function renderWorkbook(...args: Parameters<typeof workbook>) {
 }
 
 /** The form with its values, so that one keystroke follows the other. */
-function renderEntry(start: Record<string, string>) {
+function renderEntry(
+  start: Record<string, string>,
+  onCloseQuestions = vi.fn()
+) {
   const held = { values: start };
   function Entry() {
     const [values, setValues] = useState(start);
     const [openSigns, setOpenSigns] = useState<string[]>([]);
+    const [issues, setIssues] = useState<
+      ComponentProps<typeof ERegisterWorkbook>["issues"]
+    >([]);
     held.values = values;
-    return workbook([], {
+    return workbook(issues, {
+      onCloseQuestions,
       onOpenSign: (column) => setOpenSigns((open) => [...open, column]),
+      onValidationIssuesChange: setIssues,
       onValueChange: (key, value) =>
         setValues((current) => ({ ...current, [key]: value })),
       openSigns,
@@ -659,6 +667,265 @@ it("refuses a blank before a pasted digit in a box that holds two values", () =>
   }
 });
 
+const PASTE_REFUSAL =
+  /The pasted text does not fit in this box, so it was not used\. Type the value\./u;
+const SPACE_REFUSAL = /A space does not fit in this box/u;
+
+function beforeInput(
+  box: HTMLInputElement,
+  data: string,
+  inputType: string,
+  cancelable = true
+) {
+  return fireEvent(
+    box,
+    new InputEvent("beforeinput", {
+      bubbles: true,
+      cancelable,
+      data,
+      inputType,
+    })
+  );
+}
+
+it.each(["insertText", "insertFromPaste"])(
+  "refuses an oversized native %s and counts the selection as replaced",
+  (inputType) => {
+    const closeQuestions = vi.fn();
+    renderEntry({ wind_dir: "03" }, closeQuestions);
+    const wind = input("Wind Direction ((ddd) dd)");
+    wind.setSelectionRange(0, 2);
+    expect(beforeInput(wind, "0123", inputType)).toBe(false);
+    expect(screen.getByText(PASTE_REFUSAL)).toBeInTheDocument();
+    expect(closeQuestions).toHaveBeenCalledTimes(1);
+    expect(beforeInput(wind, "035", inputType)).toBe(true);
+    fireEvent.input(wind, { data: "035", inputType, target: { value: "035" } });
+    expect(wind.value).toBe("035");
+    expect(screen.queryByText(PASTE_REFUSAL)).toBeNull();
+  }
+);
+
+const METAR_PREFIX = `METAR ${"FEW010 ".repeat(55)}`;
+
+it.each([
+  ["Air Temperature (TTT)", "air_temp", "02", "028", "insertCompositionText"],
+  [
+    "Wind Direction ((ddd) dd)",
+    "wind_dir",
+    "03",
+    "035",
+    "insertCompositionText",
+  ],
+  [
+    "Wind Direction ((ddd) dd)",
+    "wind_dir",
+    "03",
+    "035",
+    "insertReplacementText",
+  ],
+  [
+    "Time mark: Barograph",
+    "time_mark_barograph",
+    "rain gauge",
+    "rain recorder",
+    "insertReplacementText",
+  ],
+  [
+    "METAR or SPECI as sent",
+    "metar_text",
+    `${METAR_PREFIX}Q101`,
+    `${METAR_PREFIX}Q1016=`,
+    "insertReplacementText",
+  ],
+] as const)(
+  "takes the fitting %s update with a caret and no selection",
+  (label, field, previous, next, inputType) => {
+    const held = renderEntry({ [field]: previous });
+    const box = input(label);
+    box.setSelectionRange(previous.length, previous.length);
+    expect(beforeInput(box, next, inputType)).toBe(true);
+    fireEvent.input(box, { data: next, inputType, target: { value: next } });
+    expect(box.value).toBe(next);
+    expect(held.values[field]).toBe(next);
+    expect(screen.queryByText(PASTE_REFUSAL)).toBeNull();
+  }
+);
+
+it.each([
+  ["028 4", "02845"],
+  ["02", "0284"],
+])(
+  "refuses oversized composition from %s when input reports %s",
+  (stored, value) => {
+    const held = renderEntry({ air_temp: stored });
+    const box = input("Air Temperature (TTT)");
+    const previous = box.value;
+    box.setSelectionRange(previous.length, previous.length);
+    expect(beforeInput(box, "02845", "insertCompositionText")).toBe(true);
+    fireEvent.input(box, {
+      data: "02845",
+      inputType: "insertCompositionText",
+      target: { value },
+    });
+    expect(box.value).toBe(previous);
+    expect(held.values.air_temp).toBe(stored);
+    expect(screen.getByText(PASTE_REFUSAL)).toBeInTheDocument();
+  }
+);
+
+it("takes a group that a phone keyboard composes digit by digit, then refuses one too many", () => {
+  const held = renderEntry({ air_temp: "" });
+  const box = input("Air Temperature (TTT)");
+  const compose = (data: string) => {
+    box.setSelectionRange(box.value.length, box.value.length);
+    fireEvent.compositionUpdate(box, { data });
+    // A browser cannot be stopped here, so the box may hold the new text at first.
+    beforeInput(box, data, "insertCompositionText", false);
+    fireEvent.input(box, {
+      data,
+      inputType: "insertCompositionText",
+      isComposing: true,
+      target: { value: data },
+    });
+  };
+  fireEvent.compositionStart(box, { data: "" });
+  for (const text of ["0", "02", "028", "0284"]) {
+    compose(text);
+    expect(box.value).toBe(text);
+  }
+  // The register keeps a digit too many apart, because nobody entered a sign.
+  expect(held.values.air_temp).toBe("028 4");
+  expect(screen.queryByText(PASTE_REFUSAL)).toBeNull();
+  compose("02845");
+  fireEvent.compositionEnd(box, { data: "02845" });
+  expect(box.value).toBe("0284");
+  expect(held.values.air_temp).toBe("028 4");
+  expect(screen.getByText(PASTE_REFUSAL)).toBeInTheDocument();
+});
+
+it("refuses a suggested word that the browser has already cut to the size of the box", () => {
+  const held = renderEntry({ wind_dir: "07" });
+  const wind = input("Wind Direction ((ddd) dd)");
+  // Chromium offers the whole word in beforeinput and puts in only what fits.
+  wind.setSelectionRange(0, 2);
+  beforeInput(wind, "07014", "insertCompositionText", false);
+  fireEvent.input(wind, {
+    data: "070",
+    inputType: "insertCompositionText",
+    target: { value: "070" },
+  });
+  expect(wind.value).toBe("07");
+  expect(held.values.wind_dir).toBe("07");
+  expect(screen.getByText(PASTE_REFUSAL)).toBeInTheDocument();
+});
+
+it.each(["insertCompositionText", "insertReplacementText"])(
+  "refuses a blank in grouped %s before it reaches the box",
+  (inputType) => {
+    renderEntry({ wind_dir: "03" });
+    const wind = input("Wind Direction ((ddd) dd)");
+    wind.setSelectionRange(2, 2);
+    expect(beforeInput(wind, "0 3", inputType)).toBe(false);
+    expect(wind.value).toBe("03");
+    expect(screen.getByText(SPACE_REFUSAL)).toBeInTheDocument();
+  }
+);
+
+it("keeps the previous value after an oversized noncancelable insertion", () => {
+  renderEntry({ wind_dir: "03" });
+  const wind = input("Wind Direction ((ddd) dd)");
+  wind.setSelectionRange(0, 2);
+  expect(beforeInput(wind, "0123", "insertCompositionText", false)).toBe(true);
+  fireEvent.input(wind, {
+    data: "0123",
+    inputType: "insertCompositionText",
+    target: { value: "0123" },
+  });
+  expect(wind.value).toBe("03");
+  expect(screen.getByText(PASTE_REFUSAL)).toBeInTheDocument();
+  wind.setSelectionRange(2, 2);
+  expect(beforeInput(wind, "5", "insertText")).toBe(true);
+  fireEvent.input(wind, {
+    data: "5",
+    inputType: "insertText",
+    target: { value: "035" },
+  });
+  expect(wind.value).toBe("035");
+});
+
+it("keeps the previous value when only input reports text cut to the box limit", () => {
+  renderEntry({ wind_dir: "0" });
+  const wind = input("Wind Direction ((ddd) dd)");
+  fireEvent.input(wind, {
+    data: "123",
+    inputType: "insertText",
+    target: { value: "012" },
+  });
+  expect(wind.value).toBe("0");
+  expect(screen.getByText(PASTE_REFUSAL)).toBeInTheDocument();
+});
+
+it.each([
+  ["Past Weather (W1W2)", " 52"],
+  ["Past Weather (W1W2)", "5 2"],
+  ["Past Weather (W1W2)", "52 "],
+  ["Air Temperature (TTT)", "28\t4"],
+])(
+  "reports a blank in %s (%j) and keeps the digits in their fields",
+  (label, value) => {
+    const start = { air_temp: "0284", past_wx_1: "5", past_wx_2: "2" };
+    const held = renderEntry(start);
+    const box = input(label);
+    const previous = box.value;
+    fireEvent.change(box, { target: { value } });
+    expect(held.values).toEqual(start);
+    expect(box.value).toBe(previous);
+    expect(screen.getByText(SPACE_REFUSAL)).toBeInTheDocument();
+  }
+);
+
+it("allows deletions in legacy Past Weather while keeping each digit in its group", () => {
+  const held = renderEntry({ past_wx_1: "5", past_wx_2: "5  " });
+  const past = input("Past Weather (W1W2)");
+  fireEvent.input(past, {
+    inputType: "deleteContentForward",
+    target: { value: "5  ", selectionStart: 0, selectionEnd: 0 },
+  });
+  expect(past.value).toBe("5  ");
+  expect(held.values).toEqual({ past_wx_1: "", past_wx_2: "5  " });
+
+  fireEvent.input(past, {
+    inputType: "deleteContentBackward",
+    target: { value: "5 ", selectionStart: 2, selectionEnd: 2 },
+  });
+  expect(past.value).toBe("5 ");
+  expect(held.values).toEqual({ past_wx_1: "", past_wx_2: "5 " });
+  expect(screen.queryByText(SPACE_REFUSAL)).toBeNull();
+});
+
+it("refuses a native single space in Past Weather and keeps spaces in text boxes", () => {
+  renderEntry({ past_wx_1: "5", past_wx_2: "2" });
+  const past = input("Past Weather (W1W2)");
+  past.setSelectionRange(1, 1);
+  expect(beforeInput(past, " ", "insertText")).toBe(false);
+  expect(past.value).toBe("52");
+  for (const [label, value] of [
+    ["Remarks (plain language, regional and national)", "Haze W"],
+    ["Special Phenomena (9SpSpspsp)", "90403 93205"],
+    ["Observer (Initial)", "A B"],
+    ["METAR or SPECI as sent", "METAR TGPY"],
+  ] as const) {
+    const box = input(label);
+    expect(beforeInput(box, value, "insertText")).toBe(true);
+    fireEvent.input(box, {
+      data: value,
+      inputType: "insertText",
+      target: { value },
+    });
+    expect(box.value).toBe(value);
+  }
+});
+
 it("takes several groups in Special Phenomena, but one group 909 above it", () => {
   renderWorkbook([], { values: {} });
   const several = input("Special Phenomena (9SpSpspsp)");
@@ -799,9 +1066,9 @@ it.each<[string, string[], string, string]>([
   [MINUS_DRAFT, ["clear", "051"], "051", "1051"],
   [MINUS_DRAFT, ["over 051"], "051", "1051"],
   [MINUS_DRAFT, ["paste 051"], "051", "1051"],
-  // A pasted tab or hard space does not complete half a reading.
-  [PLUS_DRAFT, ["paste 28\t"], "28", "0 28"],
-  [MINUS_DRAFT, ["paste 05\u00a0"], "05", "1 05"],
+  // A pasted tab or hard space leaves the reading intact.
+  [PLUS_DRAFT, ["paste 28\t"], "284", PLUS_DRAFT],
+  [MINUS_DRAFT, ["paste 05\u00a0"], "050", MINUS_DRAFT],
   [MINUS_DRAFT, ["paste 10511"], "050", "1050"],
 ])(
   "keeps sign and digits together: %j then %j shows %j and stores %j",
@@ -887,4 +1154,18 @@ it("keeps the printed sign of a new hour and of the dew point fixed", () => {
   for (const box of screen.getAllByLabelText(SIGN_BOX)) {
     expect(box).toHaveAttribute("readonly");
   }
+});
+
+it("counts the typed METAR as part of the form, and Enter in it saves nothing", () => {
+  const onSubmit = vi.fn();
+  renderWorkbook([], {
+    onSubmit,
+    values: { metar_text: "METAR TGPY", report_type: "AAXX" },
+  });
+  const box = screen.getByLabelText<HTMLInputElement>("METAR or SPECI as sent");
+  const form = document.querySelector("form");
+  expect(form?.contains(box)).toBe(false);
+  expect(box.form).toBe(form);
+  expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+  expect(onSubmit).not.toHaveBeenCalled();
 });

@@ -16,7 +16,14 @@ import { env } from "@/lib/env";
  * navigation into the console, so nothing about the control plane leaks. The
  * caller supplies the landmark (the shell's, or `PlainPage` outside it).
  */
-export function StaffOnly({ email }: { email?: string }) {
+export function StaffOnly({
+  account,
+  email,
+}: {
+  /** The signed-in account's id: the sign-out is for this person only. */
+  account: string;
+  email?: string;
+}) {
   return (
     <div className="flex min-h-[70vh] items-center justify-center p-4">
       <Card className="w-full max-w-md">
@@ -54,6 +61,9 @@ export function StaffOnly({ email }: { email?: string }) {
               are signed in with.
             </p>
           </div>
+          <p className="text-muted-foreground">
+            Signing out can also end your other staff apps in this browser.
+          </p>
         </CardContent>
         <CardFooter className="flex flex-col gap-2 sm:flex-row">
           <form
@@ -61,8 +71,9 @@ export function StaffOnly({ email }: { email?: string }) {
             className="w-full sm:w-auto"
             method="post"
           >
+            <input name="account" type="hidden" value={account} />
             <Button className="min-h-11 w-full sm:w-auto" type="submit">
-              Sign out of this console
+              Sign out on this browser
             </Button>
           </form>
           <Button

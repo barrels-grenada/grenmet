@@ -3,6 +3,8 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
   exchangeSessionForAccessToken,
+  isLockedAnswer,
+  isSessionLocked,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
 import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
@@ -124,8 +126,20 @@ function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
   return headers;
 }
 
-/** The session gave no token, so nothing was sent on. */
+/**
+ * The session gave no token, or the API no longer takes it, so the change was not made.
+ * A locked session keeps its cookie, for the unlock on the page.
+ */
 function refuseSession(config: AuthConfig, error: unknown): NextResponse {
+  if (isSessionLocked(error)) {
+    return NextResponse.json(
+      {
+        code: "session_locked",
+        detail: "Your desk session is locked. Unlock it to go on.",
+      },
+      { headers: { "Cache-Control": NO_STORE }, status: 401 }
+    );
+  }
   if (isAuthApiError(error) && error.status === 401) {
     const response = refuse(401, "Your desk session has ended.");
     clearSessionCookieOnResponse(config, response);
@@ -142,6 +156,11 @@ function refuseSession(config: AuthConfig, error: unknown): NextResponse {
   }
   reportError(error, "cap-desk-proxy");
   return refuse(503, "The sign-in service did not answer.");
+}
+
+/** A 401 that no unlock can answer: the cookie is of no more use. */
+async function isSessionOver(upstream: Response): Promise<boolean> {
+  return upstream.status === 401 && !(await isLockedAnswer(upstream));
 }
 
 async function handle(request: NextRequest): Promise<NextResponse> {
@@ -200,6 +219,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
+  const over = await isSessionOver(upstream);
   const response = new NextResponse(upstream.body, {
     status: upstream.status,
     headers: {
@@ -209,7 +229,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     },
   });
   clearNote(request, call, response);
-  if (upstream.status === 401) clearSessionCookieOnResponse(config, response);
+  if (over) clearSessionCookieOnResponse(config, response);
   return response;
 }
 

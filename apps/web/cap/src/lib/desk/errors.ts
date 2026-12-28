@@ -79,7 +79,7 @@ function describeAccount(error: unknown): DeskError | null {
   return {
     items: [
       "Somebody else opened this page. What was typed is still here.",
-      `Not ${name}? Keep this page open and tell ${name}. Open the desk in a new tab, choose Sign out in the menu, sign out of Barrels on the page that follows, and sign in as yourself. Then try again here.`,
+      `Not ${name}? Keep this page open and tell ${name}. Open the desk in a new tab, choose Not you? at the top and sign in as yourself. Then try again here.`,
       `Are you ${name}? Reload this page before you go on.`,
     ],
     kind: "account",
@@ -198,6 +198,28 @@ function describeValidation(
   };
 }
 
+/** Refused: the policy, a missing two-step sign-in, or a missing permission. */
+function describeForbidden(error: unknown, text: string): DeskError {
+  const status = 403;
+  if (readCode(error) === SELF_APPROVAL_REFUSED) {
+    return {
+      items: [],
+      kind: "not-allowed",
+      status,
+      title:
+        "The approval policy does not let you approve a warning you wrote or edited. Ask a colleague who can approve warnings to approve it.",
+    };
+  }
+  return (
+    describeTwoStep(status, text) ?? {
+      items: text ? [text] : [],
+      kind: "not-allowed",
+      status,
+      title: "You do not have permission for this action.",
+    }
+  );
+}
+
 export function describeDeskError(error: unknown): DeskError {
   const status = readStatus(error);
   const detail = readDetail(error);
@@ -210,28 +232,13 @@ export function describeDeskError(error: unknown): DeskError {
       items: [],
       kind: "session",
       status,
-      title: "Your desk session has ended. Sign in again, then retry.",
-    };
-  }
-  if (status === 403 && readCode(error) === SELF_APPROVAL_REFUSED) {
-    return {
-      items: [],
-      kind: "not-allowed",
-      status,
       title:
-        "The approval policy does not let you approve a warning you wrote or edited. Ask a colleague who can approve warnings to approve it.",
+        readCode(error) === "session_locked"
+          ? "The desk was locked, so this was not done. Unlock it, then retry."
+          : "Your desk session has ended. Sign in again, then retry.",
     };
   }
-  if (status === 403) {
-    const twoStep = describeTwoStep(status, text);
-    if (twoStep) return twoStep;
-    return {
-      items: text ? [text] : [],
-      kind: "not-allowed",
-      status,
-      title: "You do not have permission for this action.",
-    };
-  }
+  if (status === 403) return describeForbidden(error, text);
   if (status === 422) return describeValidation(status, text, detail);
   if (status === 409 && readCode(error) === ALERT_CHANGED) {
     return { ...CHANGED, status };

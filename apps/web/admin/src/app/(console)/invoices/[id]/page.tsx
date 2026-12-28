@@ -39,7 +39,8 @@ export default async function InvoicePage({
   const id = parseId((await params).id);
   if (!id) notFound();
   const gate = await requireGate(`/invoices/${id}`);
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   const query = await searchParams;
   const rawNotice = query.notice;
   const notice = noticeFor(Array.isArray(rawNotice) ? rawNotice[0] : rawNotice);

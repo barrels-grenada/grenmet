@@ -19,17 +19,17 @@ vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "http://fastapi.test",
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
-vi.mock("@/lib/server-session", () => ({
-  clearSessionCookieOnResponse: vi.fn(),
+const clearSessionCookieOnResponse = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/server-session", async () => ({
+  clearSessionCookieOnResponse,
   exchangeSessionForAccessToken: (...args: unknown[]) =>
     exchangeSessionForAccessToken(...args),
-  isAuthApiError: (error: unknown) =>
-    error instanceof Error && "status" in error,
+  isAuthApiError: (await import("@barrelsgd/auth")).isAuthApiError,
   readSessionCookie: () => readSessionCookie(),
 }));
 
+import { AuthApiError } from "@barrelsgd/auth";
 import { reportError } from "@/lib/report-error";
-import { clearSessionCookieOnResponse } from "@/lib/server-session";
 import { DELETE, GET, PATCH, POST } from "./route";
 
 const POLICY = "content-security-policy-report-only";
@@ -69,6 +69,38 @@ function request(path: string, init: TestRequestInit = {}) {
     },
   });
 }
+
+describe("API proxy route: a session that cannot be used", () => {
+  it.each([
+    ["session_locked", 0],
+    ["session_expired", 1],
+  ])("%s at the exchange clears the cookie %i times", async (code, times) => {
+    signedIn(vi.fn());
+    exchangeSessionForAccessToken.mockRejectedValue(
+      new AuthApiError(401, "Refused.", [], code)
+    );
+    const response = await GET(request("/api/v1/hr/roster"));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ code, detail: "Refused." });
+    expect(clearSessionCookieOnResponse).toHaveBeenCalledTimes(times);
+  });
+
+  it.each([
+    ["session_locked", 0],
+    ["session_expired", 1],
+  ])("%s from the API clears the cookie %i times", async (code, times) => {
+    signedIn(
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ code, detail: "Refused." }, { status: 401 })
+        )
+    );
+    const response = await GET(request("/api/v1/hr/roster"));
+    expect(await response.json()).toMatchObject({ code });
+    expect(clearSessionCookieOnResponse).toHaveBeenCalledTimes(times);
+  });
+});
 
 describe("API proxy route: normal module calls", () => {
   it("forwards a GET to the fixed base with the bearer token and query", async () => {
@@ -120,7 +152,7 @@ describe("API proxy route: the session gives no token", () => {
     const fetcher = vi.fn();
     readSessionCookie.mockResolvedValue("session-token");
     exchangeSessionForAccessToken.mockRejectedValue(
-      Object.assign(new Error(detail), { detail, status })
+      new AuthApiError(status, detail)
     );
     vi.stubGlobal("fetch", fetcher);
     return fetcher;

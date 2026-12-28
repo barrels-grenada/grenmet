@@ -1,3 +1,4 @@
+import { CHECK_SIGN_IN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import {
   cleanup,
   fireEvent,
@@ -32,6 +33,25 @@ describe("QuickActions", () => {
       "/api/org/gaa/incident",
     ]);
     for (const f of forms) expect(f.method).toBe("post");
+  });
+
+  it("keeps what was typed when the page turns out to be locked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json({}, { status: 401 })))
+    );
+    const looked = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener(CHECK_SIGN_IN_EVENT, looked);
+    render(<QuickActions {...props} />);
+    const field = screen.getByLabelText(WHAT_HAPPENED);
+    fireEvent.change(field, { target: { value: "Runway swept" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    expect(
+      await screen.findByText("Not saved yet. Send it again.")
+    ).toBeVisible();
+    window.removeEventListener(CHECK_SIGN_IN_EVENT, looked);
+    expect(looked).toHaveBeenCalledTimes(1);
+    expect(field).toHaveValue("Runway swept");
   });
 
   it("sends who opened the page with both forms", async () => {

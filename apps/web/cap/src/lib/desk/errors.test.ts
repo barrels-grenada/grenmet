@@ -184,3 +184,10 @@ describe("describeDeskError", () => {
     expect(error.items.join(" ")).toContain("reload the page");
   });
 });
+
+it("tells a locked desk from a session that has ended", () => {
+  const title = (data: object) =>
+    describeDeskError({ data, status: 401 }).title;
+  expect(title({ code: "session_locked" })).toContain("The desk was locked");
+  expect(title({})).toContain("has ended");
+});

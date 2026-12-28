@@ -1,5 +1,6 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { CaseRiskGridPublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { FormEvent, ReactNode } from "react";
@@ -137,6 +138,10 @@ export function SafetyForm({
         method: "POST",
       });
       if (response.status === 401) {
+        if (checkSignIn()) {
+          keep("Not saved yet. Your text is still here. Send it again.");
+          return;
+        }
         keep(
           "Your session ended, so this was not saved. Your text is still here.",
           "sign-in"

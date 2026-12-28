@@ -2,6 +2,7 @@ export {
   type AccountStatus,
   accountStatusResponse,
   noticeCookieName,
+  refuseSignOutOfOther,
   signOutOfAllAppsResponse,
   signOutResponse,
 } from "./account-routes";
@@ -35,10 +36,18 @@ export {
   loginWithPassword,
   logoutAllSessions,
   logoutSession,
+  readSessionState,
   refreshSession,
   requestPasswordRecovery,
   resetPassword,
   sessionAccountId,
 } from "./session";
+export {
+  isLockedAnswer,
+  isSessionLocked,
+  loadUnlockPage,
+  sessionLockResponse,
+  signInOrUnlock,
+} from "./session-lock";
 export { switchedOn } from "./switched-on";
 export { addressHeaders } from "./visitor-forward";

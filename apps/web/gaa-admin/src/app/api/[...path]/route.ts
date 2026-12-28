@@ -1,3 +1,4 @@
+import { isLockedAnswer, isSessionLocked } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
@@ -178,6 +179,41 @@ function buildProxyResponse(upstreamResponse: Response): NextResponse {
   });
 }
 
+/** The session gave no token, so nothing was sent on. */
+function refuseSession(error: unknown): NextResponse {
+  if (isAuthApiError(error) && error.status === 401) {
+    const response = NextResponse.json(
+      { code: error.code, detail: error.detail },
+      { status: 401 }
+    );
+    // A locked session is not over: its person unlocks it on the page.
+    if (!isSessionLocked(error)) clearSessionCookieOnResponse(response);
+    return response;
+  }
+  // A clear refusal, before anything was sent on: the page must be able to say that
+  // nothing was changed and which sign-in is missing. The session itself stays.
+  if (
+    isAuthApiError(error) &&
+    error.status === 403 &&
+    twoStepProblemIn(error.detail)
+  ) {
+    return NextResponse.json(
+      { detail: error.detail },
+      { headers: { "cache-control": "no-store" }, status: 403 }
+    );
+  }
+  reportError(error, "api-proxy");
+
+  return NextResponse.json(
+    {
+      detail: isAuthApiError(error)
+        ? error.detail
+        : "Unable to reach the auth service.",
+    },
+    { status: 503 }
+  );
+}
+
 async function handleProxy(request: NextRequest): Promise<NextResponse> {
   const upstreamUrl = buildApiProxyUrl(
     request.nextUrl.pathname,
@@ -214,36 +250,7 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
       isBackgroundRequest(request)
     );
   } catch (error) {
-    if (isAuthApiError(error) && error.status === 401) {
-      const response = NextResponse.json(
-        { detail: error.detail },
-        { status: 401 }
-      );
-      clearSessionCookieOnResponse(response);
-      return response;
-    }
-    // A clear refusal, before anything was sent on: the page must be able to say that
-    // nothing was changed and which sign-in is missing. The session itself stays.
-    if (
-      isAuthApiError(error) &&
-      error.status === 403 &&
-      twoStepProblemIn(error.detail)
-    ) {
-      return NextResponse.json(
-        { detail: error.detail },
-        { headers: { "cache-control": "no-store" }, status: 403 }
-      );
-    }
-    reportError(error, "api-proxy");
-
-    return NextResponse.json(
-      {
-        detail: isAuthApiError(error)
-          ? error.detail
-          : "Unable to reach the auth service.",
-      },
-      { status: 503 }
-    );
+    return refuseSession(error);
   }
 
   if (isOldRegisterCheck(request, upstreamUrl.pathname)) {
@@ -282,9 +289,10 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
     redirect: "manual",
   });
 
+  const locked = await isLockedAnswer(upstreamResponse);
   const response = buildProxyResponse(upstreamResponse);
 
-  if (upstreamResponse.status === 401) {
+  if (upstreamResponse.status === 401 && !locked) {
     clearSessionCookieOnResponse(response);
   }
 

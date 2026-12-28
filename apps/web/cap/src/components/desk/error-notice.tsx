@@ -1,5 +1,26 @@
+"use client";
+
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { ReactNode } from "react";
+import { useEffect } from "react";
 import type { DeskError } from "@/lib/desk/errors";
+
+/** Has the page's own watch look first: a locked page is unlocked where it is. */
+function SignInLink() {
+  useEffect(() => {
+    checkSignIn();
+  }, []);
+  return (
+    <a
+      className="text-info font-medium underline"
+      href="/desk/signin"
+      rel="noopener"
+      target="_blank"
+    >
+      Sign in again (opens a new tab)
+    </a>
+  );
+}
 
 /** A refused or failed desk action, with every problem listed on its own line. */
 export function DeskErrorNotice({
@@ -28,11 +49,7 @@ export function DeskErrorNotice({
           ))}
         </ul>
       ) : null}
-      {error.kind === "session" ? (
-        <a className="text-info font-medium underline" href="/desk/signin">
-          Sign in again
-        </a>
-      ) : null}
+      {error.kind === "session" ? <SignInLink /> : null}
       {error.kind === "two-step" ? (
         <a
           className="text-info font-medium underline"

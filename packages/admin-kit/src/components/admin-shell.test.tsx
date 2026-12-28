@@ -72,6 +72,49 @@ beforeEach(() => {
   window.innerWidth = 1024;
 });
 
+describe("who is signed in", () => {
+  const staffSignIn = {
+    account: "a1",
+    signOut: { action: "/auth/logout" },
+  };
+
+  it("shows the name with Not you?, and asks before it signs the person out", async () => {
+    renderShell({ staffSignIn });
+    const button = within(screen.getByRole("banner")).getByRole("button", {
+      name: `Signed in as ${USER.name} Not you?`,
+    });
+    await userEvent.click(button);
+    const dialog = screen.getByRole("dialog", {
+      name: `Signed in as ${USER.name}`,
+    });
+    // An API from before one sign-in for all staff apps ends this app only.
+    expect(dialog).toHaveTextContent(
+      "That can end the other staff apps on this computer too"
+    );
+    const signOut = within(dialog).getByRole("button", {
+      name: "Sign out here",
+    });
+    expect(signOut.closest("form")).toHaveAttribute("action", "/auth/logout");
+    expect(signOut.closest("form")).toHaveAttribute("method", "post");
+    // Another account can be signed in by the time it is pressed.
+    expect(signOut.closest("form")).toHaveFormValues({ account: "a1" });
+  });
+
+  it("names the account in the sign-out of the sidebar too", async () => {
+    renderShell({ staffSignIn });
+    await userEvent.click(
+      screen.getByRole("button", { name: new RegExp(USER.email, "u") })
+    );
+    const item = await screen.findByRole("menuitem", { name: "Sign out" });
+    expect(item.closest("form")).toHaveFormValues({ account: "a1" });
+  });
+
+  it("is left out of an app that does not ask for it", () => {
+    renderShell();
+    expect(screen.queryByText("Not you?")).toBeNull();
+  });
+});
+
 describe("AdminShellFrame", () => {
   it("makes the skip link the first focusable element, aimed at the content", async () => {
     renderShell();

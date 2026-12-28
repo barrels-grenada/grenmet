@@ -145,7 +145,10 @@ describe("desk shell", () => {
   it("offers Sign out in the user menu, posting to /auth/logout", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate());
     render(await DeskLayout({ children: null }));
-    await userEvent.click(screen.getByRole("button", { name: FORECASTER }));
+    const menu = screen
+      .getAllByRole("button", { name: FORECASTER })
+      .find((button) => button.getAttribute("aria-haspopup") === "menu");
+    await userEvent.click(menu as HTMLElement);
     const item = await screen.findByRole("menuitem", { name: "Sign out" });
     const form = item.closest("form");
     expect(form).toHaveAttribute("action", "/auth/logout");

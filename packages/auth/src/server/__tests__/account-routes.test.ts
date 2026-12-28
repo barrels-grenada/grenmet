@@ -15,6 +15,7 @@ vi.mock("next/headers", () => ({
 
 import {
   accountStatusResponse,
+  refuseSignOutOfOther,
   signOutOfAllAppsResponse,
   signOutResponse,
 } from "../account-routes";
@@ -139,16 +140,76 @@ describe("signOutResponse", () => {
   });
 });
 
+/** What the API says about the locked session of a staff app. */
+function stateOf(account: string) {
+  return Response.json({
+    account,
+    ends_in_seconds: 3600,
+    locks_in_seconds: 0,
+    name: "Kezia Mitchell",
+    passkey: false,
+    password: true,
+    status: "locked",
+  });
+}
+
+describe("refuseSignOutOfOther", () => {
+  const ANN = "0b1f7c9e-0000-4000-8000-000000000002";
+  const BEN = "0b1f7c9e-0000-4000-8000-000000000009";
+  const press = (account: string) =>
+    refuseSignOutOfOther(
+      config,
+      new Request("http://web:3000/auth/logout", {
+        body: new URLSearchParams({ account }),
+        method: "POST",
+      })
+    );
+
+  it("ends nothing for a page of another account, and says so", async () => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(stateOf(BEN));
+    const response = await press(ANN);
+    expect(response?.status).toBe(409);
+    expect(await response?.text()).toContain("Nobody was signed out");
+  });
+
+  it.each([
+    ["the person of the page", ANN, () => stateOf(ANN)],
+    ["a page that names nobody", "", () => stateOf(BEN)],
+    [
+      "a session that is over",
+      ANN,
+      () => Response.json({ detail: "x" }, { status: 401 }),
+    ],
+    ["an outage", ANN, () => Response.json({ detail: "x" }, { status: 503 })],
+  ])("lets %s sign out", async (_, account, answer) => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer());
+    expect(await press(account)).toBeNull();
+  });
+});
+
 describe("signOutOfAllAppsResponse", () => {
   const ANN = "0b1f7c9e-0000-4000-8000-000000000002";
   const BEN = "0b1f7c9e-0000-4000-8000-000000000009";
   const ORIGIN = "https://weather.barrels.test";
 
   /** The API with `signedIn` holding the session; lists the sign-outs it got. */
-  function api(signedIn: string | number, logoutAllStatus = 200) {
+  function api(
+    signedIn: string | number,
+    logoutAllStatus = 200,
+    lockedFor: string | null = null
+  ) {
     const calls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const path = new URL(String(input)).pathname.split("/sessions/")[1] ?? "";
+      if (path === "state") {
+        return Promise.resolve(
+          lockedFor
+            ? stateOf(lockedFor)
+            : Response.json({ detail: "x" }, { status: 404 })
+        );
+      }
       if (path !== "access-token") {
         calls.push(path);
         const status = path === "logout-all" ? logoutAllStatus : 200;
@@ -236,6 +297,13 @@ describe("signOutOfAllAppsResponse", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.text()).toContain("<h1>Nobody was signed out</h1>");
     expect(response.headers.has("set-cookie")).toBe(false);
+  });
+
+  it("ends nothing when the other account is locked", async () => {
+    jar.set("weather_session", "secret");
+    const calls = api(401, 200, ANN);
+    expect((await press(drawnFor(BEN))).status).toBe(409);
+    expect(calls).toEqual([]);
   });
 
   // A page from before an update: somebody who signs out must not stay signed in.

@@ -20,7 +20,7 @@ import { cn } from "@barrelsgd/ui/lib/utils";
 import { useState } from "react";
 import type { QcState } from "./eregister-qc";
 import { QcBadge } from "./eregister-qc";
-import { GRID_CELL, HEAD_ROW, SectionCard } from "./eregister-ui";
+import { CodedReport, GRID_CELL, HEAD_ROW, SectionCard } from "./eregister-ui";
 
 export interface ReportRow {
   id: string;
@@ -41,9 +41,17 @@ export interface ReportList {
   state: LiveState;
 }
 
+export function latestEntry<T extends { state?: QcState }>(
+  rows: readonly T[]
+): T | undefined {
+  return rows.find(
+    ({ state }) => state !== "rejected" && state !== "superseded"
+  );
+}
+
 function ReportPanel({ kind, rows, state }: ReportList & { kind: ReportKind }) {
   const [showAll, setShowAll] = useState(false);
-  const latest = rows[0];
+  const latest = latestEntry(rows);
 
   if (state === "loading") {
     return (
@@ -69,7 +77,7 @@ function ReportPanel({ kind, rows, state }: ReportList & { kind: ReportKind }) {
     );
   }
 
-  if (!latest) {
+  if (rows.length === 0) {
     return (
       <p className="text-muted-foreground px-4 py-3 text-sm" role="status">
         No {kind} reports recorded.
@@ -79,23 +87,26 @@ function ReportPanel({ kind, rows, state }: ReportList & { kind: ReportKind }) {
 
   return (
     <div className="space-y-3 px-4 py-3">
-      <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-        <span>Latest · {latest.observed} UTC</span>
-        {latest.state ? (
-          <QcBadge state={latest.state} />
-        ) : (
-          <Badge variant="secondary">Recorded</Badge>
-        )}
-      </div>
-      <code
-        className={cn(
-          "bg-muted block overflow-x-auto rounded-lg px-3 py-2.5 font-mono text-sm whitespace-nowrap tabular-nums",
-          latest.state === "superseded" && "text-muted-foreground line-through"
-        )}
-      >
-        {latest.message}
-      </code>
-      {rows.length > 1 && (
+      {latest ? (
+        <>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+            <span>Latest · {latest.observed} UTC</span>
+            {latest.state ? (
+              <QcBadge state={latest.state} />
+            ) : (
+              <Badge variant="secondary">Recorded</Badge>
+            )}
+          </div>
+          <code className="bg-muted block rounded-lg px-3 py-2.5 font-mono text-sm wrap-break-word whitespace-pre-wrap tabular-nums">
+            <CodedReport text={latest.message} />
+          </code>
+        </>
+      ) : (
+        <p className="text-muted-foreground text-sm" role="status">
+          No current {kind} report.
+        </p>
+      )}
+      {(!latest || rows.length > 1) && (
         <Button
           aria-expanded={showAll}
           onClick={() => setShowAll((current) => !current)}

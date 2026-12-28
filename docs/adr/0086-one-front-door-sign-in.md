@@ -46,7 +46,7 @@ decided that one front door is worth it.
    apps keep people signed in instead of ending with the tab: Salesbus, Janitor and
    Shop Keeper follow the everyday rule (30 days absolute, 14 days idle; the 24-hour
    caps of #3630 were lifted by the owner on 15 Dec 2026, #3757); the Events Scanner
-   follows the everyday rule too (a privileged person keeps 12 hours, 30 minutes idle); registered tills keep device sign-in (ADR-0063);
+   follows the everyday rule too (a privileged person keeps the work rule, see the amendment of 27 Dec 2026); registered tills keep device sign-in (ADR-0063);
    `auth.barrels.gd` offers "Continue as <name>" for everyday apps, while staff
    tools still ask for a fresh code.
 
@@ -268,6 +268,78 @@ The front door stays email, 6-digit code, account made at verify, and nothing on
 
 1. **The code email also carries a one-tap Continue link**, the same challenge as the code: one use, 10 minutes, and using either spends both. It signs in only the browser that asked for the code (a host cookie whose digest the API holds); on another device it is refused with nothing spent and the page says to go back to the first device. Opening the link only shows a button, so mail scanners spend nothing.
 2. **Newsletter.** An unticked "Send me the Barrels newsletter" box on the sign-in form: a successful code or link confirms the `barrels` list, because the verified mailbox is the double opt-in proof. A public subscribe endpoint serves website boxes by sending a newsletter confirmation email whose link only confirms the subscription: it never signs in, makes an account or records Terms, because a link no browser is bound to must not open a session for whoever presses it. Opening its link changes nothing (the page shows the address and a Confirm button, so mail scanners subscribe nobody); after the button, the page offers "Create your Barrels account", which opens this front door with the address filled in. Verified accounts get an on/off switch on the Account home.
+
+## Amendment, 27 Dec 2026 (sign-in rules by kind of use, lock and quick unlock)
+
+Owner decision: the rules follow NIST SP 800-63B-4, they are the same for every
+organisation and app of the same kind, and going on after a break is easy. The limits
+depend on what an app opens, never on one organisation's working hours.
+
+| Kind of use | After no activity | Full sign-in |
+| --- | --- | --- |
+| Everyday apps: the account, Events, Bus, Salesbus, Janitor, Shop Keeper | 14 days | 30 days |
+| Work apps (staff scope): GMS Admin, Barrels Admin, HR, Operations, the warning desk | locked after 1 hour, quick unlock | 12 hours |
+| CMS, and a person with privileged permissions in an everyday app | 1 hour, then sign in | 12 hours |
+
+1. **Both limits, and why.** NIST SP 800-63B-4 asks for a full sign-in at least every
+   30 days at AAL1, and at AAL2 at least every 24 hours with at most 1 hour without
+   activity. The everyday rule meets AAL1 and the work rule meets AAL2, so neither
+   deviates from it. 12 hours is shorter than the standard asks, because one sign-in now
+   opens every work app.
+2. **Lock, not sign-out.** After the hour a work app refuses every read and write with
+   401 `session_locked`; the session is kept. The page stays open under a cover, so
+   what was typed is not lost. One proof opens it: the passkey, or the password. NIST
+   (section 2.2.3) allows one factor here while the session secret is still in the
+   browser. After 12 hours there is no unlock, only a full sign-in with the
+   authenticator where it is required. Wrong attempts count on the same lockouts as
+   the sign-in; wrong passwords from outside stop the password, not the passkey. An unlock is not a step-up: sensitive actions still ask for their own proof.
+   A form that is sent in the last minutes, or as somebody comes back to the page,
+   waits until the server has said that the session is open, and a write that is refused all the same is answered on the page. So
+   the moment of the lock loses nothing that was typed. When the server does not answer,
+   the form is not sent, the page says so, and the person sends it again. Without a
+   connection the page keeps both limits by its own clock: an hour after the last key or
+   press, and the end. What was typed in that time does not reach the server, so once the
+   connection is back the page can ask for an unlock sooner than that hour. The wall view
+   of Operations is covered at its time too, so no old picture stays on it. A form that
+   changes while it waits is not sent; the page says so. The web apps can be newer than
+   the API during a release or after a return to an older one: an API that does not know
+   the question (404) has no lock, so the page works as before and asks again each minute.
+3. **The unlock is for the same person only.** The page names the account it was opened
+   for. When another account is signed in, the page stays covered. "Sign out and sign in
+   as yourself" leaves the page.
+4. **The passkey ceremony of an unlock runs on the app's own page**, because leaving
+   the page would lose what was typed. This narrows ADR-0082 ("used on the auth site
+   only") for this one purpose: the challenge is made for one session, and the only
+   other origin accepted is the address of that session's app. Adding a passkey and
+   signing in with one stay on `auth.barrels.gd`.
+5. **Typing counts as activity**, and work in one staff app counts for the whole
+   sign-in of that browser. A locked session is never opened by activity, only by an
+   unlock. What a page reads by the clock is no activity, so a screen that nobody uses
+   locks too, also the wall view of Operations: a screen that must stay on needs a
+   sign-in of its own kind, which is not built. A warning comes 5 minutes before the lock ("Stay signed in") and 10 minutes
+   before the end.
+6. **One sign-in opens every staff app** for as long as it lasts and was used for work
+   in the last hour. Replaces the 10 minutes of item 2 above for staff apps; the Events
+   Scanner, and a staff route called with an account session, keep the 10 minutes.
+7. **Sign-out of a staff app ends the sign-in of that browser**: its account session and
+   its other apps. Amends ADR-0017 decision 5 for staff apps. Other devices keep theirs.
+   Ending a staff app from the list of devices ends that device's sign-in the same way.
+   The list marks every app of the sign-in that asks as this device, and "Sign out the
+   other devices" leaves those alone.
+   A new sign-in in the same browser ends the one it replaces, with its staff apps. The
+   name of the person is on every page with "Not you?", and every sign-out names the
+   account of its page: when another one is signed in by then, nothing ends. The account
+   site ends a sign-in of this browser that is past its hour as well, whoever it belongs
+   to: nothing stays open behind a sign-out, and that person signs in in full.
+8. **A password reset link lasts 1 hour** at most and works once. It signs nobody in:
+   the person goes on to the normal sign-in, with any second step. The time is written
+   into a link when it is sent, so a link from before this rule keeps its up to 48 hours;
+   two days after the release none is left. A newer link or a new password ends it sooner.
+
+Rejected: a longer time without activity (outside AAL2); a PIN for the unlock (a new
+secret to keep and to forget, where a passkey already opens with the device's own PIN or
+fingerprint); extending the 12 hours by unlocking (the standard's total limit is
+counted from the full sign-in).
 
 ## Consequences
 

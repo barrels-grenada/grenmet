@@ -5,7 +5,8 @@ idle timeout, counted from its last activity:
 
 - **Privileged** sessions (staff-scope apps, privileged people on any app, and
   CMS): ``SESSION_PRIVILEGED_ABSOLUTE_HOURS`` (12) and
-  ``SESSION_PRIVILEGED_IDLE_MINUTES`` (30).
+  ``SESSION_PRIVILEGED_IDLE_MINUTES`` (60). An idle session of a staff app is locked
+  and opens again with a passkey or a password (``session_lock``); it is not ended.
 - **Ordinary** sessions (account, self-service apps): ``SESSION_EXPIRE_DAYS`` (30)
   and ``SESSION_IDLE_DAYS`` (14).
 - An app's own ``max_session_hours`` (ADR-0061) and ``max_idle_minutes`` can only
@@ -14,7 +15,8 @@ idle timeout, counted from its last activity:
 
 ``rotate_session`` carries ``signed_in_at`` through each refresh, so refreshing
 never extends the absolute lifetime. The idle clock is ``last_used_at``, set by
-the server on every access-token exchange and refresh; a client cannot reset it.
+the server on every access-token exchange and refresh, and for typing that a staff
+app reports; nothing resets it once the timeout has passed but an unlock.
 The decision is computed from the stored row, so sessions issued before this
 policy are held to it as well.
 """
@@ -34,16 +36,23 @@ if TYPE_CHECKING:
     from src.auth.models import Session as AuthSession
 
 EndReason = Literal["expired", "idle"]
+RefusalReason = Literal["expired", "idle", "locked"]
 
 #: Stable ``code`` in the 401 body, next to the sentence in ``detail``.
 SESSION_EXPIRED_CODE: Final = "session_expired"
 SESSION_IDLE_CODE: Final = "session_idle"
+#: Idle, but the person can go on after a quick unlock (``session_lock``).
+SESSION_LOCKED_CODE: Final = "session_locked"
 
-_MESSAGES: Final[dict[EndReason, tuple[str, str]]] = {
+_MESSAGES: Final[dict[RefusalReason, tuple[str, str]]] = {
     "expired": (SESSION_EXPIRED_CODE, "Your session has expired. Sign in again."),
     "idle": (
         SESSION_IDLE_CODE,
         "You were signed out after a period of inactivity. Sign in again.",
+    ),
+    "locked": (
+        SESSION_LOCKED_CODE,
+        "Your session is locked after a period of inactivity. Unlock it to go on.",
     ),
 }
 
@@ -99,10 +108,16 @@ def end_reason(
     return None
 
 
+def can_unlock(db_session: AuthSession) -> bool:
+    """Whether an idle session of this kind is locked, not ended: a staff app's own."""
+    app = find_app(db_session.app_name)
+    return app is not None and app.scope == "staff"
+
+
 class SessionLifetimeError(AuthenticationError):
     """401 for a session past its absolute lifetime or idle timeout."""
 
-    def __init__(self, reason: EndReason) -> None:
+    def __init__(self, reason: RefusalReason) -> None:
         code, message = _MESSAGES[reason]
         super().__init__(message, headers={"WWW-Authenticate": "Bearer"})
         self.extra = {"code": code}

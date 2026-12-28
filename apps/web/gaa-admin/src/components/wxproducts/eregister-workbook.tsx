@@ -120,6 +120,7 @@ import { StationSettingsCard } from "./eregister-station-settings";
 import type { TypedCopy } from "./eregister-typed";
 import { KEPT_HOURS } from "./eregister-typed";
 import {
+  CodedReport,
   PendingSettingsNote,
   RegisterTable,
   SectionCard,
@@ -373,6 +374,7 @@ export function ERegisterWorkbook({
 }: Props) {
   const weatherIndicatorInput = useRef<HTMLInputElement>(null);
   const precipIndicatorHint = useId();
+  const formId = useId();
   const hourHint = pastWeatherHint(values.time_utc ?? observedAt.slice(11, 13));
   const saving = saveStatus === "saving";
   const awaitingReplacement = replacement !== undefined;
@@ -748,7 +750,7 @@ export function ERegisterWorkbook({
         </div>
       </div>
 
-      <form className="flex flex-col gap-6" onSubmit={onSubmit}>
+      <form className="flex flex-col gap-6" id={formId} onSubmit={onSubmit}>
         <fieldset
           className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0"
           disabled={approval?.busy || saving}
@@ -1058,8 +1060,8 @@ export function ERegisterWorkbook({
             <p className="text-destructive text-xs" role="alert">
               Another account is signed in now, so what is typed here is not
               kept and cannot be saved. Are you {station.observer}? Do not
-              reload. In a new tab, ask the other person first, choose Log out
-              of all apps and sign in as yourself, then come back here. Are you
+              reload. In a new tab, ask the other person first, choose Not you?
+              at the top and sign in as yourself, then come back here. Are you
               somebody else? Reload the page before you type.
             </p>
           )}
@@ -1132,7 +1134,7 @@ export function ERegisterWorkbook({
           />
         </fieldset>
       ) : null}
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <SectionCard
           action={<Badge variant="secondary">Preview</Badge>}
           title="SYNOP"
@@ -1162,8 +1164,8 @@ export function ERegisterWorkbook({
               elements are checked). Copy it, or type the report you send; each
               element that differs from the observation is flagged.
             </p>
-            <code className="bg-muted block overflow-x-auto rounded-lg px-3 py-3 font-mono text-xs whitespace-nowrap">
-              {expectedMetar ?? metarPreview}
+            <code className="bg-muted block rounded-lg px-3 py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap">
+              <CodedReport text={expectedMetar ?? metarPreview} />
             </code>
             {correctionInDoubt && (
               <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">
@@ -1177,7 +1179,15 @@ export function ERegisterWorkbook({
                 aria-label="METAR or SPECI as sent"
                 className="font-mono text-xs"
                 disabled={approval?.busy || saving}
+                // It stands below the form and is saved with it: tied to it, a change
+                // is seen while the form waits to be sent.
+                form={formId}
                 maxLength={400}
+                name="metar_text"
+                onKeyDown={(event) => {
+                  // Enter saves nothing here, as in any field outside a form.
+                  if (event.key === "Enter") event.preventDefault();
+                }}
                 {...entryEvents(
                   values.metar_text ?? "",
                   { cell: "metar_text", field: "metar_text" },

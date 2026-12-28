@@ -17,6 +17,11 @@ it("refuses non-staff, shows the signed-in account and offers the way out", () =
     "You are signed in as resident@example.com, and that account does not have access."
   );
   expect(screen.getByRole("heading", { name: "Who to ask" })).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Signing out can also end your other staff apps in this browser."
+    )
+  ).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Organisations" })).toBeNull();
   const signOut = screen.getByRole("button", {
     name: "Sign out on this browser",

@@ -283,7 +283,7 @@ export async function resetPasswordAction(
   return {
     done: {
       email: saved.email ?? "",
-      passwordReady: saved.password_ready ?? true,
+      passwordReady: saved.password_ready ?? null,
       returnTo: await takeResetReturn(),
     },
     error: null,

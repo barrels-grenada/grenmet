@@ -566,6 +566,18 @@ it("sends an account that cannot use a password yet to the emailed code", () => 
   );
 });
 
+it("offers both ways when the API does not say whether the password works yet", () => {
+  setState({ done: { email: "", passwordReady: null, returnTo: null } });
+  render(<ResetPasswordForm token="t" />);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "If your new password does not work yet, use a code sent to your email."
+  );
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(
+    screen.getByRole("link", { name: "Email me a code instead" })
+  ).toHaveAttribute("href", "/?ask=1");
+});
+
 describe("password reset requests keep the way back (#3085)", () => {
   beforeEach(() => setState({}));
 

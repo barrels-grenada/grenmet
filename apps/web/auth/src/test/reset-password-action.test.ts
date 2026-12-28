@@ -82,7 +82,7 @@ describe("resetPasswordAction (#3085)", () => {
       )
     );
     expect(await reset()).toEqual({
-      done: { email: "", passwordReady: true, returnTo: null },
+      done: { email: "", passwordReady: null, returnTo: null },
       error: null,
     });
   });

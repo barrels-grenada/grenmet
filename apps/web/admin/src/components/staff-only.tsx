@@ -62,7 +62,7 @@ export function StaffOnly({
             </p>
           </div>
           <p className="text-muted-foreground">
-            Signing out also ends your other staff apps in this browser.
+            Signing out can also end your other staff apps in this browser.
           </p>
         </CardContent>
         <CardFooter className="flex flex-col gap-2 sm:flex-row">

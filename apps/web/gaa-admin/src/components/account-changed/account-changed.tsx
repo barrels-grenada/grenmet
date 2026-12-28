@@ -44,8 +44,8 @@ export function AccountChanged() {
         <ul className="list-disc space-y-2 pl-5 text-sm">
           <li>
             Are you {pageName}? Keep this page open. Ask {signedInName} first:
-            the next step signs {signedInName} out of all staff apps on this
-            computer. Then, in{" "}
+            the next step signs {signedInName} out here, and can end the other
+            staff apps on this computer too. Then, in{" "}
             <a
               className="text-primary underline"
               href="/"

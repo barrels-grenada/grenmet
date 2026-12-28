@@ -24,8 +24,8 @@ export function NoAccess({
           <EmptyDescription>
             Your Barrels HR access has not been set up, or it has ended. Ask
             your organisation&apos;s HR administrator to give you access, then
-            sign in again. Signing out also ends your other staff apps in this
-            browser.
+            sign in again. Signing out can also end your other staff apps in
+            this browser.
           </EmptyDescription>
         </EmptyHeader>
         <form action="/auth/logout" method="post">

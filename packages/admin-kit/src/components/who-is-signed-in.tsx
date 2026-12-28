@@ -48,9 +48,10 @@ export function WhoIsSignedIn({ name, signOut }: WhoIsSignedInProps) {
           </DialogTitle>
           <DialogDescription>
             What you save is recorded under this name. If you are somebody else,
-            sign {name} out of all staff apps on this computer and sign in as
-            yourself. Typed work that is not saved can be lost, so ask {name}{" "}
-            first.
+            sign {name} out here and sign in as yourself. That can end the other
+            staff apps on this computer too, and typed work that is not saved
+            can be lost, so ask {name} first. The next page says whether this
+            browser is still signed in.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter showCloseButton>

@@ -28,8 +28,8 @@ function asked({ email, full_name, id }: Person) {
     notYou: (
       <>
         Not {name}? Ask {name} first. Then press the button, choose Not you? at
-        the top of the portal and sign in as yourself. That signs {name} out of
-        all staff apps on this computer.
+        the top of the portal and sign in as yourself. That can sign {name} out
+        of the other staff apps on this computer too.
       </>
     ),
   };

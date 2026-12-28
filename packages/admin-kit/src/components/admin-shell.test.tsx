@@ -81,6 +81,10 @@ describe("who is signed in", () => {
     const dialog = screen.getByRole("dialog", {
       name: `Signed in as ${USER.name}`,
     });
+    // An API from before one sign-in for all staff apps ends this app only.
+    expect(dialog).toHaveTextContent(
+      "That can end the other staff apps on this computer too"
+    );
     const signOut = within(dialog).getByRole("button", {
       name: "Sign out here",
     });

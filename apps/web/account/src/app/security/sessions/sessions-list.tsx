@@ -174,10 +174,12 @@ export function SessionsList({
           </p>
         </div>
       ) : null}
-      <p className="text-muted-foreground text-sm">
-        Signing out a staff app ends the whole sign-in on that device: its other
-        staff apps are signed out too.
-      </p>
+      {isMarked(sessions) ? (
+        <p className="text-muted-foreground text-sm">
+          Signing out a staff app ends the whole sign-in on that device: its
+          other staff apps are signed out too.
+        </p>
+      ) : null}
       <ul className="divide-border border-border divide-y border-y">
         {ordered.map((session) => {
           const device = describeDevice(session.user_agent);

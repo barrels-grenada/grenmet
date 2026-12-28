@@ -214,6 +214,7 @@ describe("SessionsList", () => {
       } as never);
       press(name);
       expect(await screen.findByText(NOT_POSSIBLE)).toBeVisible();
+      expect(screen.queryByText(STAFF_APPS_TOO)).toBeNull();
       expect(revokeSecuritySession).not.toHaveBeenCalled();
     });
   });

@@ -678,8 +678,11 @@ async def not_solved(
     move_finding(finding, FindingStatus.OPEN)
     if finding.work_order_id is None:
         finding.work_order_unheard_id = finding.work_order_request_id
-    finding.previous_order_request_id = finding.work_order_request_id
-    finding.previous_order_version = finding.work_order_version
+    # A request without an answer names no repairer, so it does not replace the one
+    # that did: late news of that work still says who did it last.
+    if finding.work_order_version is not None or not finding.previous_order_request_id:
+        finding.previous_order_request_id = finding.work_order_request_id
+        finding.previous_order_version = finding.work_order_version
     # Late news of this request can name the repairer but cannot order work again.
     finding.work_order_request_id = None
     finding.work_order_id = None

@@ -10,7 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from src import integration_events, outbox
 from src.auth.models import User
@@ -24,7 +24,7 @@ from src.workorders import (
     schemas,
 )
 from src.workorders import service as orders
-from src.workorders.models import WorkOrderStatus
+from src.workorders.models import WorkOrderEvent, WorkOrderStatus, WorkOrderStep
 from tests.organisations.support import headers_for
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -211,8 +211,9 @@ async def test_release_waits_when_work_goes_back_before_its_news(
     await w.call(path + "/release", await w.release(path), by=w.manager)
 
 
+@pytest.mark.parametrize("clock_went_back", [False, True])
 async def test_editing_the_order_details_after_completion_does_not_hold_release(
-    w: World, shop: Workshop
+    w: World, shop: Workshop, clock_went_back: bool
 ) -> None:
     path = await w.vehicle()
     await w.call(path + "/defects", phone(safety=True, note="Brakes"), code=201)
@@ -221,6 +222,14 @@ async def test_editing_the_order_details_after_completion_does_not_hold_release(
     await shop.repair(w.driver)
     await shop.deliver()
     await shop.step("details", w.manager, title="Brake pads")
+    if clock_went_back:
+        # The edit came later but its clock says otherwise.
+        await w.db.execute(
+            update(WorkOrderEvent)
+            .where(WorkOrderEvent.what == WorkOrderStep.EDITED.value)
+            .values(created_at=utc_now() - timedelta(hours=1))
+        )
+        await w.db.commit()
     await w.call(f"/defects/{row['id']}/repair", {"note": "New pads"})
     await w.call(path + "/release", await w.release(path), by=w.manager)
 

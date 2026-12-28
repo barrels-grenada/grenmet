@@ -1,12 +1,11 @@
 """Authoritative release check for a linked source."""
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
 
 from src.organisations import product_hooks
 
-from .models import WorkOrder, WorkOrderEvent, WorkOrderStep
+from .models import WorkOrder
 
 _SETTLED = ("done", "closed", "cancelled")
 
@@ -26,35 +25,13 @@ async def is_settled(
         from . import service
 
         await service.lock_source(session, org, kind, source)
-    # An edit of done work increments the version without announcing a new repair.
-    # Read these edits and the current version in one snapshot. Subtracting only
-    # edits after the latest completion still requires news of that completion.
-    completion = aliased(WorkOrderEvent)
-    completed_at = (
-        select(func.max(completion.created_at))
-        .where(
-            completion.organisation_id == org,
-            completion.order_id == WorkOrder.id,
-            completion.what == WorkOrderStep.COMPLETED.value,
-        )
-        .correlate(WorkOrder)
-        .scalar_subquery()
-    )
-    edits = (
-        select(func.count())
-        .select_from(WorkOrderEvent)
-        .where(
-            WorkOrderEvent.organisation_id == org,
-            WorkOrderEvent.order_id == WorkOrder.id,
-            WorkOrderEvent.what == WorkOrderStep.EDITED.value,
-            WorkOrderEvent.created_at > completed_at,
-        )
-        .correlate(WorkOrder)
-        .scalar_subquery()
-    )
+    # A row that this transaction read before the lock may be old: read columns.
     rows = await session.execute(
         select(
-            WorkOrder.id, WorkOrder.status, WorkOrder.version, edits.label("edits")
+            WorkOrder.id,
+            WorkOrder.status,
+            WorkOrder.version,
+            WorkOrder.announced_version,
         ).where(
             WorkOrder.organisation_id == org,
             WorkOrder.source_kind == kind,
@@ -73,9 +50,9 @@ async def is_settled(
     order = orders[0]
     if order.id != order_id or order.status not in _SETTLED:
         return False
-    if order.status == "done":
-        return order.version - order.edits <= version <= order.version
-    return order.version == version
+    # An edit of done work raises the version without telling the source, so ask
+    # whether the source knows the last news, not the last version.
+    return version == (order.announced_version or order.version)
 
 
 def register() -> None:

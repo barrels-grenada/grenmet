@@ -175,6 +175,8 @@ class WorkOrder(WorkOrderRow, Base):
         sa.String(20), default=WorkOrderStatus.OPEN.value
     )
     version: Mapped[int] = mapped_column(default=1)
+    #: The last version its source was told; an edit raises only ``version``.
+    announced_version: Mapped[int | None]
     waiting_reason: Mapped[str | None] = mapped_column(sa.String(500))
     waiting_until: Mapped[date | None]
     waiting_since: Mapped[datetime | None]

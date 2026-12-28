@@ -399,6 +399,7 @@ async def announce(
     it in the key that answer would count as a repeat and be dropped."""
     if order.source_kind is None or order.source_id is None:
         return
+    order.announced_version = order.version
     key = f"{order.id}:{order.version}"
     await messages.publish(
         session,

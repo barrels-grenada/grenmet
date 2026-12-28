@@ -21,7 +21,8 @@ Barrels Grenada owns this organisation module (ADR-0067, #1880). Read the
 - Take service.lock_source before an order row lock. One unfinished order per source;
   WorkOrderRequest remembers every request id, refused ones too.
 - Opening, reopening and sending back take the source lock before writing. Fleet's
-  settlement check holds the same lock through release. Work orders never locks a
+  settlement check holds the same lock through release. It compares with
+  `announced_version`, which `service.announce` sets: never count events by their clock. Work orders never locks a
   Fleet row.
 - messages.WorkOrderChanged is the agreed payload. Change it only together with
   every module that reads it.

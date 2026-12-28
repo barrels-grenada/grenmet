@@ -1514,6 +1514,25 @@ async def test_late_news_still_says_who_repaired_it(org: Org) -> None:
     await org.call("POST", f"{path}/solve", note, status=403)
 
 
+async def test_an_unanswered_request_does_not_hide_who_repaired_last(org: Org) -> None:
+    finding, path = await _asked(org)
+    first = await _request_id(org, finding)
+    await _hear(org, finding, "done", 4, repaired_by=org.owner.id)
+    note = {"note": "The fault is still there"}
+    await org.call("POST", f"{path}/not-solved", note)
+    # Asked again, and opened again before the second request had an answer.
+    await org.call("POST", f"{path}/work-order")
+    second = await _request_id(org, finding)
+    assert second != first
+    await org.call("POST", f"{path}/not-solved", note)
+    # The first order had gone back to work: its last repairer is the one who counts.
+    await _hear(org, finding, "done", 6, request_id=first, repaired_by=org.inspector.id)
+    await _hear(org, finding, "cancelled", 1, request_id=second)
+    assert (await org.call("GET", path))["work_order_repaired_by"] == str(
+        org.inspector.id
+    )
+
+
 async def test_an_older_completion_cannot_replace_the_repairer_after_not_solved(
     org: Org,
 ) -> None:

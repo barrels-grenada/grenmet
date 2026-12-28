@@ -163,8 +163,9 @@ the first blocking event and stays the same through further faults. A stale ID
 returns 409. All safety defects must be repaired. Anyone who recorded a repair
 of any defect since the last release, or was named as a repairer on its work
 order, must leave release to someone else. With Work orders on, Fleet confirms
-that it has heard the current settled version of each linked repair. Changes to
-the details of completed work leave that confirmation valid. Release holds
+that it has heard the last news of each linked repair
+(`work_order.announced_version`). Changes to the details of completed work are no
+news, so they leave that confirmation valid. Release holds
 the source lock through commit, so an order that goes back to work first stops the
 release (409). While Work orders is
 switched off no news can come, so that wait falls away; whoever has the order then counts

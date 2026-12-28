@@ -9,14 +9,17 @@ import {
   REGISTER_OBSERVER,
   REGISTER_REVIEWER,
 } from "./eregister-accounts";
-import { enterSynop, runRegisterStack } from "./eregister-journey";
+import {
+  accountId,
+  enterSynop,
+  PAGE_ACCOUNT_HEADER,
+  runRegisterStack,
+  sending,
+} from "./eregister-journey";
 import { API_URL, freshStorageState } from "./fresh-session";
 import { isJourneyStack } from "./journey-stack";
 
-/** A register write names the account its page was opened for. */
-const PAGE_ACCOUNT_HEADER = "x-page-account";
 const REGISTER = "/api/v1/eregister";
-const STATION = `${REGISTER}/stations/78958`;
 const OBSERVATIONS = `${REGISTER}/observations`;
 const HOURLY = "/wxproducts/hourly";
 const APPROVED = /^Approved\./u;
@@ -27,40 +30,6 @@ const GRENADA_DAY = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
-
-async function accountId(
-  context: BrowserContext,
-  email: string
-): Promise<string> {
-  const response = await context.request.get("/api/v1/auth/users/me");
-  expect(response.status()).toBe(200);
-  const user = (await response.json()) as {
-    id: string;
-    email: string;
-    is_superuser: boolean;
-  };
-  expect(user.email).toBe(email);
-  expect(user.is_superuser).toBe(false);
-  return user.id;
-}
-
-async function sending(
-  context: BrowserContext,
-  origin: string,
-  account: string,
-  enabled?: boolean
-): Promise<boolean> {
-  const response =
-    enabled === undefined
-      ? await context.request.get(`${STATION}/settings`)
-      : await context.request.put(`${STATION}/sending`, {
-          headers: { origin, [PAGE_ACCOUNT_HEADER]: account },
-          data: { enabled },
-        });
-  expect(response.status()).toBe(200);
-  const settings = (await response.json()) as { sends_enabled: boolean };
-  return settings.sends_enabled;
-}
 
 async function expectNoSends(context: BrowserContext, record: string) {
   const response = await context.request.get(`${record}/sends`);

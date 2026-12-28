@@ -505,7 +505,8 @@ member of a non-entitled organisation 403. Organisation owners and admins
 request access with `POST /models/access-requests`; staff with
 `gmsdash.access.review` list them (`GET /models/access-requests`) and decide
 (`POST /models/access-requests/{id}/decision`), which enables the `gmsdash`
-entitlement. `GET /models/organisations` and `GET /models/access` support the
+entitlement; a superuser who approves needs a fresh step-up (403
+`step_up_required`). `GET /models/organisations` and `GET /models/access` support the
 gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
@@ -3701,6 +3702,13 @@ or duplicate is 409, and each accepted write records history in the same
 transaction. Records are deactivated, never deleted. Staff and grant holders are
 Barrels Login users referenced by id; names come from the auth service.
 
+**Recent code:** a superuser who gives or takes away a building, links a
+contractor's organisation, adds a staff member, switches a contractor or staff member
+on or off, moves a staff member to another contractor, or sets a site's client or
+contractors needs a fresh step-up (403 `step_up_required`, ADR-0070 section 3). A
+`janitorial.scope.manage` or `janitorial.staff.manage` holder does not. A new name, role
+or badge number needs none.
+
 **Scope:** role permissions say what a user may do; active building grants say
 where. Superusers and `janitorial.scope.manage` holders act on every building;
 anyone else only on granted buildings (none by default).
@@ -4286,6 +4294,12 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+
+## Barrels Parking
+
+See the [Barrels Parking reference](carpark-reference.md) for `/api/v1/carpark`. The public
+route answers `level: null` when no record is younger than two hours: show "not known",
+never the last level.
 
 ## Airport passes (ADR-0067, issue #1888)
 

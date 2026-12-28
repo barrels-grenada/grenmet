@@ -51,6 +51,8 @@ export interface FieldColumn {
   /** Header name of the upper layer when it differs (Wet Bulb over Dew Point). */
   upperLabel?: string;
   wide?: boolean;
+  /** Holds words or several groups, so spaces belong in its lower box. */
+  words?: boolean;
 }
 
 export interface FixedColumn {
@@ -266,6 +268,7 @@ export const SECTION_3: RegisterGroup = {
     field("s3_special_phenomena", "Special Phenomena", "9SpSpspsp", {
       no: 63,
       size: "md",
+      words: true,
       upperLabel: "Rain timing",
       upper: {
         key: "s3_group_909",
@@ -278,8 +281,12 @@ export const SECTION_3: RegisterGroup = {
     field("s3_remarks", "Remarks", "plain language, regional and national", {
       no: 64,
       wide: true,
+      words: true,
     }),
-    field("observer_initials", "Observer", "Initial", { no: 65 }),
+    field("observer_initials", "Observer", "Initial", {
+      no: 65,
+      words: true,
+    }),
   ],
 };
 
@@ -349,10 +356,11 @@ export function columnKeys(column: FieldColumn): readonly string[] {
   return column.parts ? column.parts.keys : [column.key];
 }
 
-const LINE_BREAK = /[\r\n]/gu;
+const LINE_BREAK = /\r?\n|\r/gu;
+const LAST_LINE_BREAKS = /[\r\n]+$/u;
 const SIGNED_DIGITS = 3;
 const SIGN_GAP = " ";
-const ANY_SPACE = /\s/gu;
+const SPACE = /\s/u;
 /** Slashes alone, of any length: the reading was not made. It has no sign. */
 export const NOT_OBSERVED = /^\/+$/u;
 
@@ -433,34 +441,99 @@ export function cellValue(
   return lead ? `${column.signed.prefix}${lead}` : "";
 }
 
+interface EntryEdit {
+  added: string;
+  end: number;
+  start: number;
+}
+
+/** The changed range in the old value and the text that replaces it. */
+export function entryEdit(
+  previous: string,
+  next: string,
+  caret: number | null = null
+): EntryEdit {
+  const removed = previous.length - next.length;
+  // A deletion beside a repeated digit can match in two places. The caret
+  // after the edit identifies which copy was removed.
+  if (caret !== null && removed > 0) {
+    const end = caret + removed;
+    if (previous.slice(0, caret) + previous.slice(end) === next) {
+      return { added: "", end, start: caret };
+    }
+  }
+  let start = 0;
+  let end = next.length;
+  let previousEnd = previous.length;
+  while (
+    start < end &&
+    start < previousEnd &&
+    previous[start] === next[start]
+  ) {
+    start += 1;
+  }
+  while (
+    end > start &&
+    previousEnd > start &&
+    previous[previousEnd - 1] === next[end - 1]
+  ) {
+    end -= 1;
+    previousEnd -= 1;
+  }
+  return { added: next.slice(start, end), end: previousEnd, start };
+}
+
 /** The stored values a cell edit changes. */
 export function cellUpdates(
   column: FieldColumn,
   text: string,
-  values: Record<string, string>
+  values: Record<string, string>,
+  edit?: EntryEdit
 ): [string, string][] {
+  const previous =
+    column.signed?.role === "sign"
+      ? signDigit(column, values)
+      : cellValue(column, values);
+  const { added, start, end } = edit ?? entryEdit(previous, text);
+  if (!column.words && SPACE.test(added)) return [];
   if (column.parts) {
     const { keys, length, width } = column.parts;
+    if (SPACE.test(previous)) {
+      // While repairing a legacy value, keep the surviving characters on
+      // their original side of the split, even if either field is short.
+      const boundary = (values[keys[0]] ?? "").length;
+      const leftRemoved = Math.min(end, boundary) - Math.min(start, boundary);
+      const leftKept = boundary - leftRemoved;
+      let split = leftKept;
+      if (start <= boundary) {
+        split +=
+          start < boundary && end <= boundary
+            ? added.length
+            : Math.min(added.length, Math.max(0, width - leftKept));
+      }
+      return [
+        [keys[0], text.slice(0, split)],
+        [keys[1], text.slice(split)],
+      ];
+    }
     return [
       [keys[0], text.slice(0, width)],
       [keys[1], text.slice(width, length)],
     ];
   }
   if (!column.signed) return [[column.key, text]];
-  // A pasted tab would fill up half a reading: the register trims it.
-  const keyed = text.replaceAll(ANY_SPACE, "");
   const { digits, lead } = splitSigned(values[column.key] ?? "");
   if (column.signed.role === "sign") {
     // The last digit is the sign, so "0", and "10" keyed with its indicator as on
     // paper, both work, one character at a time too.
-    return [[column.key, joinSigned(keyed.slice(-1), digits)]];
+    return [[column.key, joinSigned(text.slice(-1), digits)]];
   }
   // A printed plus cannot be cleared by hand, so it goes with its last digit, and with
   // a reading that was not made. A minus stays in its own box, or the next digits would
   // be above zero without a word.
-  const unread = !keyed || NOT_OBSERVED.test(keyed);
+  const unread = !text || NOT_OBSERVED.test(text);
   const kept = unread && printedSign(column) && lead !== MINUS ? "" : lead;
-  return [[column.key, joinSigned(kept, keyed)]];
+  return [[column.key, joinSigned(kept, text)]];
 }
 
 /**
@@ -480,6 +553,10 @@ export function fitsEntry(
   const replaced = dropped
     ? 0
     : (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
-  const added = text.replaceAll(LINE_BREAK, "").length;
+  // A browser drops the line breaks at the end and puts a space for every other one,
+  // also for one at the start: "\n0284" would leave " 028".
+  const added = text
+    .replace(LAST_LINE_BREAKS, "")
+    .replaceAll(LINE_BREAK, " ").length;
   return box.value.length - replaced + added <= box.maxLength;
 }

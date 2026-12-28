@@ -2,7 +2,7 @@
 
 **Status:** Never done on staging or production. Rehearsed on 24 December 2026 with invented data on a real PostgreSQL 17, without Docker ([what was tried](#what-was-tried)). The rehearsal with containers comes before the first real use.  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-24  
+**Last updated:** 2026-12-27  
 
 This is the only order for putting a backup in the place of the live database. Other pages link
 here. It holds for all seven databases together: main, wxwatch, weather products, eRegister,
@@ -174,12 +174,13 @@ so they may include items that fell due while the worker was already down.
 For that interval, do not run the bulk updates below as written. Check mail,
 eRegister transfers and social posts individually. Hold back only confirmed
 deliveries and leave unsent items pending. If delivery is uncertain, pause
-before the switch and ask the service owner.
+before the switch and ask the service owner. One exception: while eRegister sending has to stay off, the
+WIS2 statement for that case below still runs.
 
 **What would go out twice.** Step 4 prints what was waiting to be sent when the backup was made, and was
 due before you stopped the site. Most of it went out a minute later, and would go out again after the deploy.
 What fell due while the site was down was sent by nobody: it still goes out. Lines with 0 need
-nothing. For every other line, also `could not be counted`, do this before step 6, in the copy, with the
+nothing, except the eRegister hours for WIS2 while sending has to stay off (see there). For every other line, also `could not be counted`, do this before step 6, in the copy, with the
 command of step 4. That command knows the time of the stop, which the statements call `:'stop_time'`:
 
 - **Mail:** the topics `email.send`, `email.deliver`, `events.notify`, `bookings.slot_opened` and
@@ -221,10 +222,20 @@ command of step 4. That command knows the time of the stop, which the statements
 - **eRegister hours for WIS2** (`eregister_send`): ask the observer on duty whether one of these hours was
   corrected after the backup. If not, leave them: the same file goes out once more. If so, or if
   nobody knows, hold them back. The observer sends them again in step 8.
+  During the [parallel run](eregister-78958-parallel-run-runbook.md), and after it until the GMS lead says that
+  sending may start, no hour may go to WIS2. Then run the second statement instead of the first, also when
+  step 4 showed 0: that count leaves out hours that are tried again later.
 
   ```sql
   UPDATE public.eregister_send SET status = 'failed', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
     WHERE target = 'wis2' AND status = 'queued' AND (next_retry_at IS NULL OR next_retry_at <= :'stop_time');
+  ```
+
+  Only while sending has to stay off:
+
+  ```sql
+  UPDATE public.eregister_send SET status = 'failed', last_error = 'held back at the restore', next_retry_at = NULL, updated_at = now()
+    WHERE target = 'wis2' AND status = 'queued';
   ```
 
 - **Social posts** (`content_distribution_delivery`, and the topics `social.post.…`): look at our
@@ -301,17 +312,22 @@ once and ask for help.
 
 1. On the server, `status` as in step 1 names the new volume and does not say `That deploy has not run yet`.
 2. `https://api.barrels.gd/api/v1/utils/ready/` answers 200.
-3. **Access that was taken away.** Accounts that were blocked, roles that were removed and sessions that were ended
+3. **eRegister sending, before anybody approves an hour.** The switch of station 78958 is back as it was
+   at the backup, so sending can be on again. A switch holder reads the **Sending** card on
+   `/wxproducts/hourly` in GMS Admin. During the
+   [parallel run](eregister-78958-parallel-run-runbook.md), and after it until the GMS lead says that
+   sending may start, it has to say "off": if not, they press **Turn sending off** at once.
+4. **Access that was taken away.** Accounts that were blocked, roles that were removed and sessions that were ended
    after the backup are valid again. Block, remove and end them again now, before you say that the site
    is open. Take them from the people who did it and from the messages about it. The old volume has them too.
-4. Sign in to GMS Admin. Open a record that was damaged: it is whole.
-5. **Warnings, with the forecaster on duty.** The site knows only what the backup knew. A warning
+5. Sign in to GMS Admin. Open a record that was damaged: it is whole.
+6. **Warnings, with the forecaster on duty.** The site knows only what the backup knew. A warning
    that was cancelled after the backup is in force again: cancel it. A warning issued after it is
    gone: issue it again.
-6. The observer types the eRegister hours after the backup in again, from paper, and sends again
-   what was held back in step 5.
-7. Run **Database Backup** by hand and wait for green.
-8. Write down in the [practice record](run-it-alone.md#practice-record): date, backup used, how long
+7. The observer types the eRegister hours after the backup in again, from paper. If sending is on, they
+   also send again what was held back in step 5.
+8. Run **Database Backup** by hand and wait for green.
+9. Write down in the [practice record](run-it-alone.md#practice-record): date, backup used, how long
    the site was down.
 
 **Keep the old volume for at least 14 days.** It is the way back, and the only place with what was

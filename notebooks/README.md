@@ -43,11 +43,15 @@ The dust, hurricane, AI and other global models have one notebook,
 `models/new_models.ipynb`: it downloads the ones you choose and shows their values at
 the airport.
 
+Waves, storm surge and the outlook for weeks and months are in
+`models/ocean_seasonal.ipynb`, about 0.3 GB for one run of all five models.
+
 The same downloads from a terminal, in `notebooks/models`:
 
 ```bash
 python model_downloads.py --models main --runs 4         # last four runs
 python model_downloads.py --models dust noaa_aigfs       # a group and a model
+python model_downloads.py --models ocean seasonal        # waves, surge, months ahead
 python model_downloads.py --models main --runs 4 --keep 8 --max-gb 50
 python model_downloads.py --models noaa_gfs --runs "2026-12-27 06"
 python model_downloads.py --models main --runs 4 --plan  # sizes only
@@ -117,6 +121,29 @@ Checked on 28 December 2026. "Tried" says whether real files were downloaded and
 - `cams_dust` needs a free account at <https://ads.atmosphere.copernicus.eu>. Accept the
   licence on the data set's page, then put your key in the environment as `ADS_API_KEY`,
   or in `~/.cdsapirc`. Never put it in a notebook.
+
+## Waves, storm surge, weeks and months ahead
+
+Checked on 28 December 2026. All are public domain.
+
+| Folder | Model | Runs (UTC) | Core per run | Tried |
+| --- | --- | --- | --- | --- |
+| `noaa_gfs_wave` | GFS waves, 18 km: wind sea and three swells, to 120 h | all four | 0.03 GB | yes |
+| `noaa_gefs_wave` | Chance of high or long waves from 31 members, to 240 h | all four | 0.12 GB | yes |
+| `noaa_stofs` | STOFS-2D-Global: tide and surge at coast points, to 180 h | all four | 0.08 GB | yes |
+| `noaa_cfs` | CFSv2: 45 days every 6 hours, nine monthly means; about 12 h late | all four | 0.09 GB | yes |
+| `noaa_nmme` | Six seasonal models, difference from normal | once a month | about 0.05 GB | no |
+
+- The model tables use two points at sea, `SEA_POINTS` in `model_readers.py`: east and
+  west of Grenada. GEFS waves are higher than GFS waves behind the islands, because its
+  grid is coarser.
+- STOFS has one point in Grenada, Prickly Bay (spelled "Prickley" in the file). Its maps
+  stop at Puerto Rico. Levels are above the geoid, not above the zero of a sea chart, and
+  leave out breaking waves.
+- CFSv2 gives raw values with the errors of the model. NMME gives the difference from
+  normal, so use that one to call a month wet or dry.
+- NMME runs are named after the 8th of the month: `--runs "2026-12-08 00"`. The file names
+  come from the server's list for May 2026. The server was out of reach for a download.
 
 Tests, without network: `notebooks/.venv/bin/python -m unittest discover -s notebooks/tests`
 

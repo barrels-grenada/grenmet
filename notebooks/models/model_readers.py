@@ -21,10 +21,17 @@ import eccodes
 import numpy as np
 import pandas as pd
 import xarray as xr
+from netCDF4 import Dataset, num2date
 
 # TGPY: Maurice Bishop International Airport, Grenada
 TGPY_LAT = 12.0042
 TGPY_LON = -61.7862
+
+# Open water on both sides of Grenada, far enough out to be sea in every model.
+SEA_POINTS = {
+    "Atlantic side": (12.0, -60.75),
+    "Caribbean side": (12.0, -62.25),
+}
 
 RENAME = {
     "prmsl": "msl",
@@ -99,8 +106,8 @@ def nearest_point(
     return ds.sel(latitude=lat, longitude=lon, method="nearest", tolerance=0.5)
 
 
-def _records(path: Path) -> pd.DataFrame:
-    """Every field in the file at TGPY, one row each, in common names and units.
+def _records(path: Path, lat: float = TGPY_LAT, lon: float = TGPY_LON) -> pd.DataFrame:
+    """Every field in the file at one point, one row each, in common names and units.
 
     Reads with ecCodes: cfgrib is slow on files with many fields and drops one
     of two rain totals that end at the same hour.
@@ -109,13 +116,13 @@ def _records(path: Path) -> pd.DataFrame:
     with path.open("rb") as file:
         while (handle := eccodes.codes_grib_new_from_file(file)) is not None:
             try:
-                rows.append(_record(handle))
+                rows.append(_record(handle, lat, lon))
             finally:
                 eccodes.codes_release(handle)
     return pd.DataFrame(rows)
 
 
-def _record(handle: int) -> dict:
+def _record(handle: int, lat: float = TGPY_LAT, lon: float = TGPY_LON) -> dict:
     get = partial(eccodes.codes_get, handle)
     name = get("cfVarName")
     if name == "unknown" and (get("parameterCategory"), get("parameterNumber")) == (
@@ -128,7 +135,7 @@ def _record(handle: int) -> dict:
     name = RENAME.get(name, name)
     aerosol = AEROSOLS.get((name, _optional(handle, "aerosolType")))
     name = aerosol or name
-    value = float(eccodes.codes_get_values(handle)[_nearest_index(handle)])
+    value = float(eccodes.codes_get_values(handle)[_nearest_index(handle, lat, lon)])
     if value == get("missingValue", float):
         value = math.nan  # land, in the wave files
     units = get("units")
@@ -144,6 +151,8 @@ def _record(handle: int) -> dict:
         "hour": get("endStep", int),
         "start": get("startStep", int),
         "member": get("number") if eccodes.codes_is_defined(handle, "number") else 0,
+        "level": get("level", int),
+        "above": _optional(handle, "upperLimit"),
         "value": value,
     }
 
@@ -154,18 +163,18 @@ def _optional(handle: int, key: str) -> int | None:
     return eccodes.codes_get(handle, key, int)
 
 
-def _nearest_index(handle: int) -> int:
-    """Place of the grid point nearest to TGPY in a north-to-south grid."""
+def _nearest_index(handle: int, lat: float = TGPY_LAT, lon: float = TGPY_LON) -> int:
+    """Place of the grid point nearest to a point in a north-to-south grid."""
     get = partial(eccodes.codes_get, handle)
     ni, nj = get("Ni"), get("Nj")
     d_lon = get("iDirectionIncrementInDegrees")
     d_lat = get("jDirectionIncrementInDegrees")
     column = round(
-        ((TGPY_LON - get("longitudeOfFirstGridPointInDegrees")) % 360) / d_lon
+        ((lon - get("longitudeOfFirstGridPointInDegrees")) % 360) / d_lon
     ) % round(360 / d_lon)
-    row = round((get("latitudeOfFirstGridPointInDegrees") - TGPY_LAT) / d_lat)
+    row = round((get("latitudeOfFirstGridPointInDegrees") - lat) / d_lat)
     if get("jScansPositively") or not (0 <= row < nj and column < ni):
-        raise ValueError("TGPY is outside this file, or the grid runs northward")
+        raise ValueError("The point is outside this file, or the grid runs northward")
     return row * ni + column
 
 
@@ -392,3 +401,163 @@ def wave_probabilities(run_dir: Path) -> pd.DataFrame:
     return pd.DataFrame(
         {name: (heights > limit).mean(axis=1) for name, limit in WAVE_LIMITS_M.items()}
     )
+
+
+SWELL_COLUMNS = {"shts": "m", "mpts": "s", "swdir": "from"}
+SEA_COLUMNS = {
+    "swh": "all waves m",
+    "pp1d": "main period s",
+    "mwd": "main from",
+    "shww": "wind sea m",
+    "mpww": "wind sea s",
+    "wvdir": "wind sea from",
+}
+
+
+def swell_table(run_dir: Path, place: str = "Atlantic side") -> pd.DataFrame:
+    """Wind sea and each swell near Grenada, one row per forecast hour.
+
+    Height in metres, period in seconds, and the direction the waves come from in
+    degrees. An empty swell means that the model has no such swell at that hour.
+    """
+    files = sorted(run_dir.glob("swell_*.grib2"))
+    if not files:
+        raise FileNotFoundError(f"No swell files in {run_dir}")
+    records = pd.concat(
+        [_records(path, *SEA_POINTS[place]) for path in files], ignore_index=True
+    )
+    records["column"] = records["name"].map(SEA_COLUMNS)
+    swell = records["name"].isin(list(SWELL_COLUMNS))
+    records.loc[swell, "column"] = [
+        f"swell {level} {SWELL_COLUMNS[name]}"
+        for name, level in records.loc[swell, ["name", "level"]].to_numpy()
+    ]
+    order = [
+        *SEA_COLUMNS.values(),
+        *(f"swell {n} {unit}" for n in (1, 2, 3) for unit in SWELL_COLUMNS.values()),
+    ]
+    table = records.dropna(subset="column").pivot(
+        index="hour", columns="column", values="value"
+    )
+    return table[[column for column in order if column in table]].round(1)
+
+
+def wave_chances(run_dir: Path, place: str = "Atlantic side") -> pd.DataFrame:
+    """Share of the GEFS members (0 to 1) above each height and period, by hour.
+
+    With the mean height and its spread in metres.
+    """
+    point = SEA_POINTS[place]
+    chance = _records(run_dir / "wave_chance_f000-f240_6h.grib2", *point)
+    labels = {"swh": "waves above {} m", "pp1d": "period above {} s"}
+    chance["column"] = [
+        labels[name].format(int(limit))
+        for name, limit in chance[["name", "above"]].to_numpy()
+    ]
+    columns = list(dict.fromkeys(chance.sort_values(["name", "above"])["column"]))
+    table = chance.pivot(index="hour", columns="column", values="value")[columns]
+    for kind in ("spread", "mean"):
+        height = _records(run_dir / f"wave_{kind}_f000-f240_6h.grib2", *point)
+        table.insert(0, f"{kind} m", height.set_index("hour")["value"])
+    return table.round(2)
+
+
+def water_level(run_dir: Path, place: str = "Grenada") -> pd.DataFrame:
+    """Tide, surge and total water level at a coast point, every 6 minutes.
+
+    Metres above the geoid, which is not the zero of a sea chart, and without
+    breaking waves. ``place`` is part of the name in the file.
+    """
+    with Dataset(run_dir / "water_level_points.nc") as file:
+        names = list(file["name"][:])
+        found = [i for i, name in enumerate(names) if place.lower() in name.lower()]
+        if len(found) != 1:
+            raise ValueError(f"{len(found)} places match {place!r} in: {names}")
+        clock = file["time"]
+        moments = num2date(clock[:], clock.units, only_use_cftime_datetimes=False)
+        table = pd.DataFrame(
+            {
+                name.replace("_", " "): np.ma.filled(
+                    file[name][:, found[0]].astype(float), np.nan
+                )
+                for name in ("water_level", "tide", "surge")
+                if name in file.variables
+            },
+            index=pd.DatetimeIndex(np.array(moments, dtype="datetime64[s]")),
+        )
+    table.index.name = "time UTC"
+    return table.round(3)
+
+
+def monthly_outlook(run_dir: Path) -> pd.DataFrame:
+    """CFSv2 monthly means at the grid box nearest to Grenada, one run, one member.
+
+    Raw model values: compare them with the same model's normal values, or use the
+    NMME, before saying that a month will be wet or dry.
+    """
+    records = _records(run_dir / "monthly_sfc_m1-m9.grib2")
+    # A month counts as 30 days in the file.
+    start = pd.Period(run_dir.name[:7], "M")
+    records["month"] = [start + round(hour / 720) for hour in records["start"]]
+    table = records.pivot(index="month", columns="name", values="value")
+    days = table.index.days_in_month
+    return pd.DataFrame(
+        {
+            "rain mm": table["prate"] * 86400 * days,
+            "temp C": table["avg_2t"] - 273.15,
+            "sea or ground C": table["avg_t"] - 273.15,
+            "wind m/s": np.hypot(table["avg_10u"], table["avg_10v"]),
+            "water in air mm": table["tcwv"],
+        }
+    ).round(1)
+
+
+def weekly_rain(run_dir: Path) -> pd.DataFrame:
+    """CFSv2 rain in mm for each of the next six weeks, one column per member."""
+    path = run_dir / "daily_rain_members_d1-d45.grib2"
+    records = _records(path)
+    # The files do not number the members; they come one after the other.
+    records["run"] = records.groupby("hour").cumcount() + 1
+    records["week"] = (records["hour"] - 1) // 168 + 1
+    records = records[records["week"] <= 6]
+    # Each value is the mean rate over the 6 hours before it.
+    records["mm"] = records["value"] * 6 * 3600
+    table = records.pivot_table(
+        index="week", columns="run", values="mm", aggfunc="sum"
+    ).add_prefix("member ")
+    table.columns.name = None
+    return table.assign(mean=table.mean(axis=1)).round(0)
+
+
+def nmme_outlook(run_dir: Path, name: str = "prate") -> pd.DataFrame:
+    """Difference from normal near Grenada for each month ahead, by model.
+
+    ``name`` is ``prate`` (rain), ``tmp2m`` (air) or ``tmpsfc`` (sea). The unit is
+    the one in the file. The first row is the month in which the forecast starts.
+    """
+    columns = {}
+    for path in sorted(run_dir.glob(f"*.{name}.anom.nc")):
+        with Dataset(path) as file:
+            field = next((v for v in file.variables.values() if v.ndim >= 3), None)
+            axes = {} if field is None else dict(enumerate(field.dimensions))
+            lat = next((a for a in axes.values() if a.lower().startswith("lat")), None)
+            lon = next((a for a in axes.values() if a.lower().startswith("lon")), None)
+            if lat is None or lon is None:
+                raise ValueError(f"{path.name}: no map found in {list(file.variables)}")
+            lats, lons = file[lat][:], file[lon][:]
+            place = {
+                lat: int(np.abs(lats - TGPY_LAT).argmin()),
+                lon: int(np.abs((lons - TGPY_LON + 180) % 360 - 180).argmin()),
+            }
+            values = np.ma.filled(
+                field[tuple(place.get(a, slice(None)) for a in axes.values())], np.nan
+            ).squeeze()
+            unit = getattr(field, "units", "unit not given")
+        if values.ndim != 1:
+            raise ValueError(f"{path.name}: expected one value per month")
+        columns[f"{path.name.split(f'.{name}.')[0]} ({unit})"] = pd.Series(values)
+    if not columns:
+        raise FileNotFoundError(f"No NMME files for {name} in {run_dir}")
+    table = pd.DataFrame(columns)
+    table.index = pd.period_range(run_dir.name[:7], periods=len(table), freq="M")
+    return table

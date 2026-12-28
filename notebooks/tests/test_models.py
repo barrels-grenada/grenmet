@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -56,6 +56,21 @@ def message(
     data = eccodes.codes_get_message(handle)
     eccodes.codes_release(handle)
     return data
+
+
+def read(data: bytes) -> tuple[dict, np.ndarray]:
+    """Grid and values of one message."""
+    handle = eccodes.codes_new_from_message(data)
+    keys = (
+        "Ni",
+        "Nj",
+        "latitudeOfFirstGridPointInDegrees",
+        "jDirectionIncrementInDegrees",
+    )
+    grid = {key: eccodes.codes_get(handle, key) for key in keys}
+    values = eccodes.codes_get_values(handle)
+    eccodes.codes_release(handle)
+    return grid, values
 
 
 class Catalogue(unittest.TestCase):
@@ -116,6 +131,31 @@ class Catalogue(unittest.TestCase):
                 self.assertEqual(
                     md.files_for(model, run)[0].urls(run, step)[0], expected
                 )
+
+    def test_months_ahead_go_over_the_new_year(self) -> None:
+        run = datetime(2026, 12, 28, 6)
+        monthly, *_, series = md.files_for("noaa_cfs", run)
+        self.assertEqual(
+            monthly.urls(run, 1),
+            [
+                "cfs.20261228/06/monthly_grib_01/"
+                "flxf.01.2026122806.202701.avrg.grib.grb2"
+            ],
+        )
+        self.assertEqual(md._month(run, -12), "202512")
+        index = md.parse_index(
+            "1:0:d=2026122806:PRATE:surface:1080 hour fcst:\n"
+            "2:50:d=2026122806:PRATE:surface:1086 hour fcst:\n"
+        )
+        lines, _ = md.select(index, series.wanted)
+        self.assertEqual([line["offset"] for line in lines], [0])
+
+    def test_seasonal_models_come_once_a_month(self) -> None:
+        with mock.patch.object(
+            md, "_exists", side_effect=lambda _, path: "/2027" not in path
+        ):
+            runs = md.recent_runs("noaa_nmme", 2, datetime(2027, 1, 3, tzinfo=UTC))
+        self.assertEqual(runs, [datetime(2026, 12, 8), datetime(2026, 11, 8)])
 
     def test_a_maximum_is_not_asked_for_at_the_start(self) -> None:
         spec = md.files_for("dwd_icon", RUN)[0]
@@ -233,6 +273,32 @@ class Cut(unittest.TestCase):
         with self.assertRaises(ValueError):
             md.cut(caribbean, (40, -60, 50, -15))
 
+    def test_two_fields_in_one_message_are_both_kept(self) -> None:
+        first, second = message("2t", value=1), message("2t", value=2)
+        # Section 1 follows the 16-byte start; the second field needs 3 to 7 only.
+        skip = 16 + int.from_bytes(second[16:20], "big")
+        while second[skip + 4] < 3:
+            skip += int.from_bytes(second[skip : skip + 4], "big")
+        body = first[16:-4] + second[skip:]
+        both = first[:8] + (16 + len(body)).to_bytes(8, "big") + body
+        fields = md.split_fields(both)
+        self.assertEqual([read(field)[1].mean() for field in fields], [1, 2])
+        self.assertEqual(md.split_fields(first), [first])
+
+    def test_a_gaussian_grid_becomes_regular(self) -> None:
+        handle = eccodes.codes_grib_new_from_samples("regular_gg_pl_grib2")
+        lats = eccodes.codes_get_array(handle, "latitudes")
+        eccodes.codes_set(handle, "bitsPerValue", 16)
+        eccodes.codes_set_values(handle, lats)
+        data = md.cut(eccodes.codes_get_message(handle), md.AREA)
+        eccodes.codes_release(handle)
+        grid, values = read(data)
+        rows = values.reshape(grid["Nj"], grid["Ni"])[:, 0]
+        first = grid["latitudeOfFirstGridPointInDegrees"]
+        step = grid["jDirectionIncrementInDegrees"]
+        expected = first - step * np.arange(grid["Nj"])
+        np.testing.assert_allclose(rows, expected, atol=0.01)
+
 
 class Convert(unittest.TestCase):
     AREA = (11.0, -63.0, 13.0, -60.0)
@@ -294,6 +360,42 @@ class Convert(unittest.TestCase):
         self.assertEqual(eccodes.codes_get(handle, "number"), 1)
         values = eccodes.codes_get_values(handle).reshape(2, 4)
         np.testing.assert_allclose(values[:, 0], [6, 2], atol=0.001)
+
+    def test_water_level_keeps_the_places_in_the_area(self) -> None:
+        def source(level: float) -> bytes:
+            file = Dataset("points.nc", "w", memory=1024)
+            for name, size in (("time", 2), ("station", 2), ("namelen", 20)):
+                file.createDimension(name, size)
+            clock = file.createVariable("time", "f8", ("time",))
+            clock.units = "seconds since 2026-12-27 00:00:00   ! model time"
+            clock[:] = [21600, 21960]
+            names = file.createVariable("station_name", "S1", ("station", "namelen"))
+            names[:] = np.array(
+                [list(n.ljust(20)) for n in ("Prickley Bay Grenada", "Boston")],
+                dtype="S1",
+            )
+            file.createVariable("x", "f8", ("station",))[:] = [-61.77, -71.05]
+            file.createVariable("y", "f8", ("station",))[:] = [11.98, 42.36]
+            file.createVariable("zeta", "f8", ("time", "station"))[:] = level
+            return bytes(file.close())
+
+        def get(_: tuple, path: str) -> bytes:
+            if path.endswith("swl.nc"):
+                raise md.NotPublishedError(path)
+            return source(0.5 if path.endswith("cwl.nc") else 0.25)
+
+        with (
+            tempfile.TemporaryDirectory() as base,
+            mock.patch.object(md, "_get", side_effect=get),
+        ):
+            (report,) = md.download(
+                "noaa_stofs", RUN, base=Path(base), say=lambda _: None
+            )
+            table = mr.water_level(md.run_folder("noaa_stofs", RUN, Path(base)))
+        self.assertEqual((report.status, report.missing), ("incomplete", ["surge"]))
+        self.assertEqual(table["water level"].tolist(), [0.5, 0.5])
+        self.assertEqual(table["tide"].tolist(), [0.25, 0.25])
+        self.assertEqual(table.index[0], pd.Timestamp("2026-12-27 06:00"))
 
 
 class Disk(unittest.TestCase):
@@ -422,6 +524,27 @@ class Download(unittest.TestCase):
 
 
 class Readers(unittest.TestCase):
+    def test_reads_the_difference_from_normal_at_grenada(self) -> None:
+        with tempfile.TemporaryDirectory() as base:
+            folder = Path(base) / "2026-12-08_00Z"
+            folder.mkdir()
+            with Dataset(folder / "NMME.prate.anom.nc", "w") as file:
+                axes = {
+                    "target": np.arange(3),
+                    "lat": np.arange(-90, 91),
+                    "lon": np.arange(360),
+                }
+                for name, axis in axes.items():
+                    file.createDimension(name, axis.size)
+                    file.createVariable(name, "f4", (name,))[:] = axis
+                field = file.createVariable("fcst", "f4", tuple(axes))
+                field.units = "mm/day"
+                field[:] = 0
+                field[:, 102, 298] = [1, 2, 3]
+            table = mr.nmme_outlook(folder)
+        self.assertEqual(table["NMME (mm/day)"].tolist(), [1, 2, 3])
+        self.assertEqual(str(table.index[1]), "2027-01")
+
     def test_reads_tgpy_from_a_cut_file(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "x.grib2"

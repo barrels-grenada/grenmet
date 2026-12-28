@@ -25,7 +25,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
@@ -34,7 +34,7 @@ from urllib.parse import quote
 import eccodes
 import numpy as np
 import requests
-from netCDF4 import Dataset
+from netCDF4 import Dataset, chartostring, date2num, num2date
 from scipy.spatial import cKDTree
 
 MODELS_DIR = Path(__file__).resolve().parent
@@ -80,6 +80,9 @@ UKMO_HOSTS = ("https://met-office-atmospheric-model-data.s3.eu-west-2.amazonaws.
 UKMO_ENS_HOSTS = (
     "https://met-office-global-ensemble-model-data.s3.eu-west-2.amazonaws.com",
 )
+STOFS_HOSTS = ("https://noaa-gestofs-pds.s3.amazonaws.com",)
+CFS_HOSTS = ("https://noaa-cfs-pds.s3.amazonaws.com",)
+NMME_HOSTS = ("https://ftp.cpc.ncep.noaa.gov/NMME/realtime_anom",)
 CANADA_HOSTS = ("https://dd.weather.gc.ca",)
 CAMS_URL = "https://ads.atmosphere.copernicus.eu/api"
 
@@ -124,6 +127,8 @@ class FileSpec:
     # Fields that do not exist at step 0, such as a maximum since the last hour.
     not_at_start: tuple[str, ...] = ()
     cams: bool = False
+    # Water level at named places, as a time series: one netCDF file per field.
+    points: bool = False
 
 
 @dataclass
@@ -1034,6 +1039,216 @@ def _cams_dust() -> list[FileSpec]:
 
 
 # These follow storms, so their files are known only once the run is chosen.
+def _noaa_gfs_wave() -> list[FileSpec]:
+    """Wind sea and up to three swells, each with height, period and direction.
+
+    The Atlantic grid, about 18 km, west of 50 W. The files of ``noaa_gfs`` have
+    only the total height, which hides a long swell under a short wind sea.
+    """
+
+    def urls(run: datetime, step: int) -> list[str]:
+        return [
+            f"gfs.{run:%Y%m%d}/{run:%H}/wave/gridded/"
+            f"gfswave.t{run:%H}z.atlocn.0p16.f{step:03d}.grib2"
+        ]
+
+    names = "HTSGW PERPW DIRPW WVHGT WVPER WVDIR UGRD VGRD"
+    wanted = _noaa_wanted(
+        {name: rf"{name}:surface:" for name in names.split()}
+        | {
+            f"{name} {n}": rf"{name}:{n} in sequence:"
+            for name in ("SWELL", "SWPER", "SWDIR")
+            for n in (1, 2, 3)
+        }
+    )
+    g = GFS_HOSTS
+    return [
+        FileSpec("swell_f000-f120_3h.grib2", g, _span(0, 120, 3), urls, wanted),
+        FileSpec(
+            "swell_f123-f384_3h.grib2", g, _span(123, 384, 3), urls, wanted, full=True
+        ),
+    ]
+
+
+WAVE_CHANCES = {"HTSGW": (1, 2, 3, 4), "PERPW": (9, 11, 13, 15)}
+
+
+def _noaa_gefs_wave() -> list[FileSpec]:
+    """Chance of high or long waves from 31 members, to 10 days."""
+
+    def urls(names: Iterable[str]) -> Callable[[datetime, int], list[str]]:
+        members = tuple(names)
+        return lambda run, step: [
+            f"gefs.{run:%Y%m%d}/{run:%H}/wave/gridded/"
+            f"gefs.wave.t{run:%H}z.{name}.global.0p25.f{step:03d}.grib2"
+            for name in members
+        ]
+
+    chances = _noaa_wanted(
+        {
+            f"{name} above {limit}": rf"{name}:surface:[^:]*:prob >{limit}:"
+            for name, limits in WAVE_CHANCES.items()
+            for limit in limits
+        }
+    )
+    height = _noaa_wanted({"HTSGW": r"HTSGW:surface:"})
+    swell = {
+        f"{name} {n}": rf"{name}:{n} in sequence:"
+        for name in ("SWELL", "SWPER", "SWDIR")
+        for n in (1, 2)
+    }
+    g, steps = GEFS_HOSTS, _span(0, 240, 6)
+    return [
+        FileSpec("wave_chance_f000-f240_6h.grib2", g, steps, urls(["prob"]), chances),
+        FileSpec("wave_mean_f000-f240_6h.grib2", g, steps, urls(["mean"]), height),
+        FileSpec("wave_spread_f000-f240_6h.grib2", g, steps, urls(["spread"]), height),
+        FileSpec(
+            "wave_members_f000-f240_12h.grib2",
+            g,
+            _span(0, 240, 12),
+            urls(GEFS_MEMBERS),
+            height | _noaa_wanted(swell),
+            full=True,
+        ),
+    ]
+
+
+def _noaa_stofs() -> list[FileSpec]:
+    """Tide and storm surge at places on the coast, every 6 minutes to 180 h.
+
+    Grenada's place is Prickly Bay. The maps on a regular grid stop at Puerto
+    Rico, and the files with every point of the model are 10 GB and more.
+    """
+    folder = "stofs_2d_glo.{run:%Y%m%d}/stofs_2d_glo.t{run:%H}z.points."
+    names = {"water level": "cwl", "tide": "htp", "surge": "swl"}
+    parts = {name: f"{folder}{short}.nc" for name, short in names.items()}
+    spec = _parts_spec("water_level_points.nc", STOFS_HOSTS, (0,), parts)
+    return [replace(spec, points=True)]
+
+
+# Whole months after the month in which the run starts.
+CFS_MONTHS = tuple(range(1, 10))
+CFS_DAYS = 45
+
+
+def _month(start: datetime, ahead: int) -> str:
+    months = start.year * 12 + start.month - 1 + ahead
+    return f"{months // 12}{months % 12 + 1:02d}"
+
+
+def _noaa_cfs() -> list[FileSpec]:
+    """Weeks to months ahead: monthly means, and 6-hourly values to 45 days."""
+
+    def monthly(kind: str) -> Callable[[datetime, int], list[str]]:
+        return lambda run, ahead: [
+            f"cfs.{run:%Y%m%d}/{run:%H}/monthly_grib_01/"
+            f"{kind}.01.{run:%Y%m%d%H}.{_month(run, ahead)}.avrg.grib.grb2"
+        ]
+
+    def series(
+        names: Iterable[str], members: Iterable[int]
+    ) -> Callable[[datetime, int], list[str]]:
+        pairs = [(name, member) for member in members for name in names]
+        return lambda run, _: [
+            f"cfs.{run:%Y%m%d}/{run:%H}/time_grib_{member:02d}/"
+            f"{name}.{member:02d}.{run:%Y%m%d%H}.daily.grb2"
+            for name, member in pairs
+        ]
+
+    def to_day_45(patterns: dict[str, str]) -> dict[str, Callable[[dict], bool]]:
+        """A series file has every hour to 10 months in one file."""
+
+        def early(line: dict) -> bool:
+            hour = re.search(r":(\d+) hour fcst", line["text"])
+            return hour is not None and int(hour[1]) <= CFS_DAYS * 24
+
+        return {
+            label: lambda line, matches=matches: matches(line) and early(line)
+            for label, matches in _noaa_wanted(patterns).items()
+        }
+
+    surface = _noaa_wanted(
+        {
+            "PRATE": r"PRATE:surface:",
+            "TMP 2 m": r"TMP:2 m above ground:",
+            "TMAX 2 m": r"TMAX:2 m above ground:",
+            "TMIN 2 m": r"TMIN:2 m above ground:",
+            "TMP surface": r"TMP:surface:",
+            "SOILW 0-0.1 m": r"SOILW:0-0\.1 m below ground:",
+            "PWAT": rf"PWAT:{_COLUMN}:",
+            "wind 10 m": r"UGRD:10 m above ground:",
+        }
+    )
+    upper = _noaa_wanted(
+        {
+            "PRMSL": r"PRMSL:mean sea level:",
+            "HGT": r"HGT:(?:200|500|850) mb:",
+            "wind": r"UGRD:(?:200|850) mb:",
+            "VPOT": r"VPOT:200 mb:",
+        }
+    )
+    daily = {
+        "PRATE": r"PRATE:surface:",
+        "TMP 2 m": r"TMP:2 m above ground:",
+        "UGRD": r"UGRD:(?:200|850) mb:",
+        "VGRD": r"VGRD:(?:200|850) mb:",
+        "VPOT": r"VPOT:200 mb:",
+    }
+    h, last = CFS_HOSTS, (CFS_DAYS * 24,)
+    names = ("prate", "tmp2m", "wnd850", "wnd200", "chi200")
+    return [
+        FileSpec("monthly_sfc_m1-m9.grib2", h, CFS_MONTHS, monthly("flxf"), surface),
+        FileSpec("monthly_pl_m1-m9.grib2", h, CFS_MONTHS, monthly("pgbf"), upper),
+        FileSpec(
+            "daily_rain_members_d1-d45.grib2",
+            h,
+            last,
+            series(["prate"], range(1, 5)),
+            to_day_45({"PRATE": daily["PRATE"]}),
+        ),
+        FileSpec("daily_d1-d45.grib2", h, last, series(names, [1]), to_day_45(daily)),
+    ]
+
+
+# In the folder of 8 May 2026; "NMME" is the mean of the others.
+NMME_MODELS = (
+    "NMME",
+    "CFSv2",
+    "CanESM5",
+    "GEM5.2_NEMO",
+    "NASA_GEOS5v2",
+    "NCAR_CCSM4",
+    "NCAR_CESM1",
+)
+NMME_DAY = 8  # the folder of each month is named after its 8th, at 00 UTC
+
+
+def _noaa_nmme() -> list[FileSpec]:
+    """How far each coming month is from normal, from six seasonal models.
+
+    New once a month. The files are small and global, and are kept as they are.
+    """
+
+    def urls(model: str, name: str) -> Callable[[datetime, int], list[str]]:
+        return lambda run, _: [
+            f"ENSMEAN/{run:%Y%m%d%H}00/{model}.{name}.{run:%Y%m}.ENSMEAN.anom.nc"
+        ]
+
+    return [
+        FileSpec(
+            f"{model}.{name}.anom.nc",
+            NMME_HOSTS,
+            (0,),
+            urls(model, name),
+            {name: lambda _: True},
+            runs=(0,),
+            whole_file=True,
+        )
+        for model in NMME_MODELS
+        for name in ("prate", "tmp2m", "tmpsfc")
+    ]
+
+
 BY_STORM: dict[str, Callable[[Iterable[str]], list[FileSpec]]] = {
     "noaa_hafs": _noaa_hafs,
     "nhc_tracks": _nhc_tracks,
@@ -1058,6 +1273,11 @@ CATALOGUE: dict[str, list[FileSpec]] = {
     "canada_geps": _canada_geps(),
     "noaa_hafs": _noaa_hafs(["<storm>"]),
     "nhc_tracks": _nhc_tracks(["<storm>"]),
+    "noaa_gfs_wave": _noaa_gfs_wave(),
+    "noaa_gefs_wave": _noaa_gefs_wave(),
+    "noaa_stofs": _noaa_stofs(),
+    "noaa_cfs": _noaa_cfs(),
+    "noaa_nmme": _noaa_nmme(),
 }
 # Short names for --models. The first six models are the ones that the analysis
 # and compare notebooks read.
@@ -1066,6 +1286,8 @@ GROUPS: dict[str, list[str]] = {
     "main": list(CATALOGUE)[:6],
     "dust": ["noaa_gefs_aerosol", "dwd_icon_art", "cams_dust"],
     "hurricane": ["noaa_hafs", "nhc_tracks"],
+    "ocean": ["noaa_gfs_wave", "noaa_gefs_wave", "noaa_stofs"],
+    "seasonal": ["noaa_cfs", "noaa_nmme"],
     "ai": ["ecmwf_aifs", "ecmwf_aifs_ens", "dwd_aicon", "noaa_aigfs"],
 }
 # What to write beside any map or table made from the data.
@@ -1297,8 +1519,35 @@ def _messages(data: bytes) -> Iterator[bytes]:
         position += length
 
 
+def split_fields(message: bytes) -> list[bytes]:
+    """One message per field. NOAA puts both parts of the wind in one message.
+
+    ecCodes reads only the first field of such a message. A GRIB2 message is a
+    16-byte start, numbered sections (length in 4 bytes, number in 1) and "7777".
+    Sections 2 to 7 may repeat; one that is left out is the same as before.
+    """
+    sections: dict[int, bytes] = {}
+    fields = []
+    position = 16
+    while message[position : position + 4] != b"7777":
+        length = int.from_bytes(message[position : position + 4], "big")
+        number = message[position + 4]
+        if length < 5 or position + length > len(message) - 4:
+            raise ValueError("A GRIB message has a section of the wrong length")
+        section = message[position : position + length]
+        # A sixth section with 254 says: use the bitmap of the field before.
+        if not (number == 6 and section[5] == 254):
+            sections[number] = section
+        if number == 7:
+            body = b"".join(sections[n] for n in sorted(sections)) + b"7777"
+            total = (16 + len(body)).to_bytes(8, "big")
+            fields.append(message[:8] + total + body)
+        position += length
+    return fields
+
+
 def cut(message: bytes, area: tuple[float, float, float, float]) -> bytes:
-    """Cut a regular latitude-longitude message to south, west, north, east.
+    """Cut a latitude-longitude message to south, west, north, east.
 
     A regional grid, such as a hurricane model's, is cut to the part that it
     shares with the area. The result always runs from north to south.
@@ -1306,6 +1555,8 @@ def cut(message: bytes, area: tuple[float, float, float, float]) -> bytes:
     south, west, north, east = area
     handle = eccodes.codes_new_from_message(message)
     try:
+        if eccodes.codes_get(handle, "gridType") == "regular_gg":
+            _even_rows(handle, south, north)
         ni = eccodes.codes_get(handle, "Ni")
         nj = eccodes.codes_get(handle, "Nj")
         d_lon = eccodes.codes_get(handle, "iDirectionIncrementInDegrees")
@@ -1350,6 +1601,27 @@ def cut(message: bytes, area: tuple[float, float, float, float]) -> bytes:
         return eccodes.codes_get_message(handle)
     finally:
         eccodes.codes_release(handle)
+
+
+def _even_rows(handle: int, south: float, north: float) -> None:
+    """Turn a Gaussian grid into a regular one with the rows from south to north.
+
+    Its rows are evenly spaced to a thousandth of a degree away from the poles.
+    """
+    ni, nj = eccodes.codes_get(handle, "Ni"), eccodes.codes_get(handle, "Nj")
+    lats = eccodes.codes_get_array(handle, "distinctLatitudes")
+    values = eccodes.codes_get_values(handle).reshape(nj, ni)
+    if lats[0] < lats[-1]:
+        raise ValueError("Expected a Gaussian grid from north to south")
+    rows = np.flatnonzero((lats >= south) & (lats <= north))
+    if rows.size < 2 or max(abs(south), abs(north)) > 80:
+        raise ValueError("A Gaussian grid can only be cut away from the poles")
+    top, bottom = lats[rows[0]], lats[rows[-1]]
+    eccodes.codes_set(handle, "gridType", "regular_ll")
+    _set_grid(
+        handle, ni, rows.size, top, 0.0, (top - bottom) / (rows.size - 1), 360 / ni
+    )
+    eccodes.codes_set_values(handle, values[rows].ravel())
 
 
 @cache
@@ -1521,6 +1793,62 @@ def _fetch_part(
     return b"".join(output), len(data), len(output), {label}, ""
 
 
+def _fetch_points(
+    spec: FileSpec, run: datetime, area: tuple | None, part: Path
+) -> tuple[int, int, list[str]]:
+    """Water level at the places in the area: (bytes fetched, fields, absent)."""
+    south, west, north, east = area or (-90.0, -180.0, 90.0, 180.0)
+    fetched, absent, columns = 0, [], {}
+    for label, path in spec.parts.items():
+        try:
+            data = _get(spec.hosts, path.format(run=run))
+        except NotPublishedError:
+            absent.append(label)
+            continue
+        fetched += len(data)
+        with _netcdf_lock, Dataset("points.nc", memory=data) as file:
+            lats, lons = file["y"][:], file["x"][:]
+            inside = np.flatnonzero(
+                (lats >= south) & (lats <= north) & (lons >= west) & (lons <= east)
+            )
+            names = chartostring(file["station_name"][:])[inside]
+            clock = file["time"]
+            columns[label] = {
+                "names": [str(name).strip() for name in names],
+                "lat": lats[inside],
+                "lon": lons[inside],
+                "time": num2date(clock[:], clock.units.split("!")[0].strip()),
+                "level": np.ma.filled(file["zeta"][:, inside].astype(float), np.nan),
+            }
+    if not columns:
+        return fetched, 0, absent
+    first = next(iter(columns.values()))
+    if any(
+        other["names"] != first["names"] or list(other["time"]) != list(first["time"])
+        for other in columns.values()
+    ):
+        raise ValueError("The water level files do not have the same places or times")
+    with _netcdf_lock, Dataset(part, "w") as file:
+        file.source = "NOAA STOFS-2D-Global, metres above the geoid"
+        file.createDimension("time", len(first["time"]))
+        file.createDimension("place", len(first["names"]))
+        clock = file.createVariable("time", "f8", ("time",))
+        clock.units = f"seconds since {run:%Y-%m-%d %H}:00:00"
+        clock[:] = date2num(first["time"], clock.units)
+        file.createVariable("name", str, ("place",))[:] = np.array(
+            first["names"], dtype=object
+        )
+        for key in ("lat", "lon"):
+            file.createVariable(key, "f4", ("place",))[:] = first[key]
+        for label, column in columns.items():
+            level = file.createVariable(
+                label.replace(" ", "_"), "f4", ("time", "place"), zlib=True
+            )
+            level.units = "m"
+            level[:] = column["level"]
+    return fetched, len(columns), absent
+
+
 def _cams_key() -> str | None:
     """The person's own key, from ADS_API_KEY or from ``~/.cdsapirc``."""
     if os.environ.get("ADS_API_KEY"):
@@ -1571,6 +1899,7 @@ def _fetch_remote(
         raise ValueError(f"{path}: {len(lines)} fields wanted, {len(output)} read")
     for message, line in zip(output, lines, strict=True):
         check_message(message, line)
+    output = [part for message in output for part in split_fields(message)]
     count = len(output)
     if area is not None:
         output = [cut(message, area) for message in output]
@@ -1636,6 +1965,8 @@ def recent_runs(
     if model == "nhc_tracks":
         # Each file holds every forecast of the storm so far.
         return [run] if storms(model, run) else []
+    if model == "noaa_nmme":
+        return _recent_months(count, run)
     for _ in range(count + 8):
         if is_complete(model, run, now):
             found.append(run)
@@ -1645,6 +1976,21 @@ def recent_runs(
     if model in BY_STORM:
         return found
     raise NotPublishedError(f"Only {len(found)} complete runs of {model} found")
+
+
+def _recent_months(count: int, now: datetime) -> list[datetime]:
+    """The newest months of the NMME, which comes out once a month."""
+    first = CATALOGUE["noaa_nmme"][0]
+    found: list[datetime] = []
+    for back in range(count + 2):
+        run = datetime.strptime(  # noqa: DTZ007
+            f"{_month(now, -back)}{NMME_DAY:02d}", "%Y%m%d"
+        )
+        if _exists(first.hosts, first.urls(run, 0)[0]):
+            found.append(run)
+            if len(found) == count:
+                return found
+    raise NotPublishedError(f"Only {len(found)} months of the NMME found")
 
 
 def parse_run(text: str) -> datetime:
@@ -1771,6 +2117,15 @@ def _download_file(
             report.fetched_megabytes = part.stat().st_size / 1e6
             with part.open("rb") as file:
                 report.fields = eccodes.codes_count_in_file(file)
+        elif spec.points:
+            fetched, report.fields, report.missing = _fetch_points(
+                spec, run, area, part
+            )
+            report.fetched_megabytes = fetched / 1e6
+            if not report.fields:
+                report.status = "not published"
+            elif report.missing:
+                report.status = "incomplete"
         elif spec.parts:
             jobs = [
                 (step, label)
@@ -1805,8 +2160,9 @@ def _download_file(
             if not report.fields:
                 report.status = "nothing found"
     except NotPublishedError as error:
-        report.status = "no storms" if spec.whole_file else "not published"
-        report.missing = [] if spec.whole_file else [str(error)]
+        no_storm = model in BY_STORM and spec.whole_file
+        report.status = "no storms" if no_storm else "not published"
+        report.missing = [] if no_storm else [str(error)]
     except (
         requests.RequestException,
         OSError,
@@ -1960,7 +2316,9 @@ def coverage() -> list[dict]:
             },
             "set": "full" if spec.full else "core",
             "source": SOURCES[model.split("_", maxsplit=1)[0]],
-            "fields": "storm tracks" if spec.whole_file else ", ".join(spec.wanted),
+            "fields": "storm tracks"
+            if model in BY_STORM and spec.whole_file
+            else ", ".join(spec.wanted),
         }
         for model, specs in CATALOGUE.items()
         for spec in specs

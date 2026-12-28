@@ -33,6 +33,16 @@ export function DeskErrorNotice({
           Sign in again
         </a>
       ) : null}
+      {error.kind === "two-step" ? (
+        <a
+          className="text-info font-medium underline"
+          href="/desk/signin"
+          rel="noopener"
+          target="_blank"
+        >
+          Sign in (opens a new tab)
+        </a>
+      ) : null}
       {action}
     </div>
   );

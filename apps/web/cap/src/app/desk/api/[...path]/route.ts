@@ -1,10 +1,11 @@
-import type { SessionUserPublic } from "@barrelsgd/auth";
+import type { AuthConfig, SessionUserPublic } from "@barrelsgd/auth";
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
   exchangeSessionForAccessToken,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
@@ -123,6 +124,26 @@ function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
   return headers;
 }
 
+/** The session gave no token, so nothing was sent on. */
+function refuseSession(config: AuthConfig, error: unknown): NextResponse {
+  if (isAuthApiError(error) && error.status === 401) {
+    const response = refuse(401, "Your desk session has ended.");
+    clearSessionCookieOnResponse(config, response);
+    return response;
+  }
+  // A clear refusal, before anything was sent on: the page must be able to say that
+  // nothing was done and which sign-in is missing. The session itself stays.
+  if (
+    isAuthApiError(error) &&
+    error.status === 403 &&
+    twoStepProblemIn(error.detail)
+  ) {
+    return refuse(403, error.detail);
+  }
+  reportError(error, "cap-desk-proxy");
+  return refuse(503, "The sign-in service did not answer.");
+}
+
 async function handle(request: NextRequest): Promise<NextResponse> {
   const path = request.nextUrl.pathname.slice(DESK_API_PREFIX.length);
   // Only the allow-listed template and its UUIDs reach the upstream URL below.
@@ -145,13 +166,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   try {
     exchange = await exchangeSessionForAccessToken(config, sessionToken);
   } catch (error) {
-    if (isAuthApiError(error) && error.status === 401) {
-      const response = refuse(401, "Your desk session has ended.");
-      clearSessionCookieOnResponse(config, response);
-      return response;
-    }
-    reportError(error, "cap-desk-proxy");
-    return refuse(503, "The sign-in service did not answer.");
+    return refuseSession(config, error);
   }
 
   const otherPage = refuseOtherPage(request, exchange.user, call);

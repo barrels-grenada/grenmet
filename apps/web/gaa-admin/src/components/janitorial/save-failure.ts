@@ -1,3 +1,4 @@
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { ZodError } from "zod";
 import {
   isRefusal,
@@ -5,7 +6,6 @@ import {
   notKnownMessage,
   twoStepProblem,
 } from "@/components/users/superuser-action-error";
-import type { TwoStepProblem } from "@/lib/two-step-refusal";
 import { errorMessage } from "./api";
 
 /** Found on the screen before anything was sent, and said as it is. */

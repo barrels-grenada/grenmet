@@ -1,3 +1,4 @@
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import { checkWords } from "@/lib/desk/check-words";
 import { ACCOUNT_CHANGED, PAGE_OUT_OF_DATE } from "@/lib/desk/page-account";
 
@@ -19,6 +20,7 @@ export interface DeskError {
     | "schema"
     | "session"
     | "state"
+    | "two-step"
     | "unavailable"
     | "validation";
   status: number | null;
@@ -84,6 +86,38 @@ function describeAccount(error: unknown): DeskError | null {
     status: readStatus(error),
     title: `Not done: ${name} is signed in now.`,
   };
+}
+
+const TWO_STEP = {
+  "set-up": {
+    how: "Sign in to the desk in a new tab. The pages that follow show how to set up two-step sign-in.",
+    title: "Not done: your account has no two-step sign-in yet.",
+  },
+  "sign-in": {
+    how: "Sign in to the desk in a new tab, with your authenticator or a recovery code.",
+    title: "Not done: your sign-in did not use your authenticator.",
+  },
+} as const;
+
+/** Two-step sign-in is missing, so nothing was sent to the warning service. */
+function describeTwoStep(status: number, text: string): DeskError | null {
+  const problem = twoStepProblemIn(text);
+  if (!problem) return null;
+  const { how, title } = TWO_STEP[problem];
+  return {
+    items: [how, "Keep this page open, then try again here."],
+    kind: "two-step",
+    status,
+    title,
+  };
+}
+
+/**
+ * True when it is the sign-in that was refused. Reading the page again would then take
+ * away what was typed: it brings the other person's page, or the sign-in page.
+ */
+export function mustKeepPage({ kind }: DeskError): boolean {
+  return kind === "account" || kind === "two-step";
 }
 
 function readDetail(error: unknown): unknown {
@@ -189,6 +223,8 @@ export function describeDeskError(error: unknown): DeskError {
     };
   }
   if (status === 403) {
+    const twoStep = describeTwoStep(status, text);
+    if (twoStep) return twoStep;
     return {
       items: text ? [text] : [],
       kind: "not-allowed",

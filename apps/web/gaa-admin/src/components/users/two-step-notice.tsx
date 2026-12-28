@@ -1,6 +1,6 @@
 "use client";
 
-import type { TwoStepProblem } from "@/lib/two-step-refusal";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { useSecurityUrl } from "./security-url";
 import { TWO_STEP_NEEDED } from "./superuser-action-error";
 

@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { useMutation } from "@tanstack/react-query";
 import { Pencil, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -34,7 +35,6 @@ import {
 } from "@/components/users/superuser-action-error";
 import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
-import type { TwoStepProblem } from "@/lib/two-step-refusal";
 import {
   grantBuildings,
   linkContractorOrganisation,

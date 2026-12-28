@@ -1,6 +1,6 @@
 import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
-import type { TwoStepProblem } from "@/lib/two-step-refusal";
-import { twoStepProblemIn } from "@/lib/two-step-refusal";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import { hrApiErrorMessage } from "../hr/api-error";
 
 export interface SuperuserActionFailure {

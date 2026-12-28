@@ -2,6 +2,7 @@ import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
@@ -23,7 +24,6 @@ import {
   isAuthApiError,
   readSessionCookie,
 } from "@/lib/server-session";
-import { twoStepProblemIn } from "@/lib/two-step-refusal";
 
 /**
  * Largest request body the proxy will read. The biggest upload staff make

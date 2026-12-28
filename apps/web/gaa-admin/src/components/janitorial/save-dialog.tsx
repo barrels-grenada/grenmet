@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@barrelsgd/ui/components/ui/dialog";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
@@ -21,7 +22,6 @@ import {
 } from "@/components/users/superuser-action-error";
 import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
-import type { TwoStepProblem } from "@/lib/two-step-refusal";
 import { saveFailure } from "./save-failure";
 
 const LockedContext = createContext(false);

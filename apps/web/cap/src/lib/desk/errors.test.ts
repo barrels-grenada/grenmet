@@ -142,6 +142,26 @@ describe("describeDeskError", () => {
     expect(outage.title).toMatch(PATTERN_2);
   });
 
+  it.each([
+    [
+      "Set up two-step verification and save recovery codes in account security before using privileged staff tools (mfa_enrolment_required)",
+      "Not done: your account has no two-step sign-in yet.",
+    ],
+    [
+      "Sign in again with your authenticator or recovery code before using privileged staff tools",
+      "Not done: your sign-in did not use your authenticator.",
+    ],
+  ])(
+    "says that nothing was done when two-step sign-in is missing: %s",
+    (detail, title) => {
+      const error = describeDeskError(failure(403, detail));
+      expect(error).toMatchObject({ kind: "two-step", status: 403, title });
+      expect(error.items.join(" ")).toContain("Keep this page open");
+      // The same words from a server that failed prove nothing about the action.
+      expect(describeDeskError(failure(503, detail)).title).toMatch(PATTERN_2);
+    }
+  );
+
   it("names who is signed in and says what each of the two does next", () => {
     const error = describeDeskError({
       data: { code: "account_changed", signed_in: "Ben Next" },

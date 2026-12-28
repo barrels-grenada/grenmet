@@ -1980,3 +1980,80 @@ describe("another person signed in after the page was opened", () => {
     ).toBeVisible();
   });
 });
+
+describe("two-step sign-in is missing by then", () => {
+  const NO_CODE = "Not done: your sign-in did not use your authenticator.";
+  const NEW_TAB = { name: "Sign in (opens a new tab)" };
+
+  function noTwoStep() {
+    const error = Object.assign(new Error("failed"), {
+      data: {
+        detail:
+          "Sign in again with your authenticator or recovery code before using privileged staff tools",
+      },
+      name: "ResponseError",
+      status: 403,
+    });
+    return { unwrap: () => Promise.reject(error) };
+  }
+
+  it("says that nothing was published, and keeps the page and the reason", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(noTwoStep());
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+
+    expect(await screen.findByText(NO_CODE)).toBeVisible();
+    expect(screen.getByText(TRY_HERE)).toBeVisible();
+    expect(screen.getByRole("link", NEW_TAB)).toHaveAttribute(
+      "target",
+      "_blank"
+    );
+    // Read again, the page would be the sign-in page.
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
+  });
+
+  it("does not ask to load the page again when the read before the first step finds it", async () => {
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    api.capGetAlert.mockReset();
+    api.capGetAlert.mockReturnValue(noTwoStep());
+    fireEvent.change(screen.getByLabelText(AUDIT_NOTE), {
+      target: { value: "Checked with the radar" },
+    });
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(NO_CODE)).toBeVisible();
+    expect(screen.getByText(TRY_HERE)).toBeVisible();
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Reload the page");
+    expect(api.capApproveAlert).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(AUDIT_NOTE)).toHaveValue(
+      "Checked with the radar"
+    );
+  });
+
+  it("takes no further step from a page whose first step was done", async () => {
+    acceptAll();
+    api.capApproveAlert.mockReturnValue(noTwoStep());
+    show(own({ lifecycle_state: "DRAFT" }), ALL, AUTHOR);
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(NO_CODE)).toBeVisible();
+    expect(screen.queryByText(TRY_HERE)).toBeNull();
+    const notice = screen.getByRole("alert");
+    expect(notice).toHaveTextContent(STANDS);
+    expect(notice).toHaveTextContent("with your authenticator or a recovery");
+    expect(notice).not.toHaveTextContent("somebody else");
+    expect(
+      screen.getByRole("button", { name: "Load this page again" })
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Approve and publish" })
+    ).toBeDisabled();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+});

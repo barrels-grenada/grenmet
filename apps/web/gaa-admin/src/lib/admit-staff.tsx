@@ -1,5 +1,6 @@
 import { userPublicSchema } from "@barrelsgd/api-client";
 import { SessionUserProvider } from "@barrelsgd/auth";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -17,7 +18,6 @@ import {
 } from "@/lib/server-session";
 import { signInPath } from "@/lib/sign-in-path";
 import { switchedOn } from "@/lib/switched-on";
-import { twoStepProblemIn } from "@/lib/two-step-refusal";
 import type { MenuRights } from "@/navigation/sidebar-items";
 import { MENU_SWITCHES, NO_MENU_RIGHTS } from "@/navigation/sidebar-items";
 

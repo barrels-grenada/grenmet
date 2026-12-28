@@ -40,7 +40,7 @@ import {
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
 import { checkWords, gapNotice } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
-import { CHANGED, describeDeskError } from "@/lib/desk/errors";
+import { CHANGED, describeDeskError, mustKeepPage } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 import type { StepChoice, StepFailure } from "@/lib/desk/publish-steps";
 import {
@@ -502,21 +502,30 @@ function EmergencySection({
 }
 
 /**
- * A step was done before another account was found: the page still offers that step, and
- * it is not read again by itself, because that would bring the other person's page.
+ * A step was done before the sign-in was refused: the page still offers that step, and
+ * it is not read again by itself (`mustKeepPage`).
  */
 function isBehind(failure: StepFailure | null): boolean {
-  return failure?.error.kind === "account" && failure.failedAt > 0;
+  return (
+    failure !== null && mustKeepPage(failure.error) && failure.failedAt > 0
+  );
 }
 
-const BEHIND = [
-  "The steps before this one were done, so this page is behind.",
-  "Is somebody else signed in? Sign in as yourself in a new tab first. Then load this page again: it shows where the warning stands and what is left to do.",
-];
+/** What to do then, in place of "try again here". */
+function behindItems({ items, kind }: DeskError): string[] {
+  const how =
+    kind === "two-step"
+      ? items[0]
+      : "Is somebody else signed in? Sign in as yourself in a new tab first.";
+  return [
+    "The steps before this one were done, so this page is behind.",
+    `${how} Then load this page again: it shows where the warning stands and what is left to do.`,
+  ];
+}
 
 /** Which step failed, where the warning stands now, and why. */
 function StepFailureNotice({ failure }: { readonly failure: StepFailure }) {
-  const { error } = failure;
+  const { error, state } = failure;
   return (
     <DeskErrorNotice
       action={
@@ -526,14 +535,19 @@ function StepFailureNotice({ failure }: { readonly failure: StepFailure }) {
           </Button>
         ) : null
       }
-      error={isBehind(failure) ? { ...error, items: BEHIND } : error}
+      error={
+        isBehind(failure) ? { ...error, items: behindItems(error) } : error
+      }
     >
       {failure.steps.length > 1 ? (
         <p className="font-semibold">
           Stopped at {stepLine(failure.steps, failure.failedAt)}.
         </p>
       ) : null}
-      <p>{stateSentence(failure.state)}</p>
+      {/* Without a state it says to load the page again: not when it must be kept. */}
+      {state === null && mustKeepPage(error) ? null : (
+        <p>{stateSentence(state)}</p>
+      )}
     </DeskErrorNotice>
   );
 }
@@ -828,8 +842,7 @@ export function AlertActions({
       setError(problem);
       // The reason was written for the older text.
       if (problem.kind === "changed") setEmergencyReason("");
-      // Reading the page again would replace it by the other person's.
-      if (problem.kind === "account") return;
+      if (mustKeepPage(problem)) return;
       check.again();
     } finally {
       setBusy(false);
@@ -857,7 +870,7 @@ export function AlertActions({
       setFailure(outcome);
       // The first step took the note with it.
       if (outcome.failedAt > 0) setNote("");
-      if (outcome.error.kind === "account") {
+      if (mustKeepPage(outcome.error)) {
         setBusy(false);
         return;
       }

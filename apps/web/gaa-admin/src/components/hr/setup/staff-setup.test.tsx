@@ -1,6 +1,12 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { delay, HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { toast } from "sonner";
@@ -696,18 +702,22 @@ const POLICY = {
 /** Serve one policy whose first `refusals` saves need a fresh code; returns what was sent. */
 function servePolicy(refusals: number) {
   const sent: unknown[] = [];
+  let stored = POLICY;
   server.use(
     http.get(`${BASE}/api/v1/hr/setup/policies`, () =>
-      HttpResponse.json([POLICY])
+      HttpResponse.json([stored])
     ),
     http.put(`${BASE}/api/v1/hr/setup/policies/:key`, async ({ request }) => {
-      sent.push(await request.json());
-      return sent.length <= refusals
-        ? HttpResponse.json(
-            { detail: "Step-up required", code: "step_up_required" },
-            { status: 403 }
-          )
-        : HttpResponse.json({ ...POLICY, allow_self_approval: true });
+      const change = (await request.json()) as Partial<typeof POLICY>;
+      sent.push(change);
+      if (sent.length <= refusals) {
+        return HttpResponse.json(
+          { detail: "Step-up required", code: "step_up_required" },
+          { status: 403 }
+        );
+      }
+      stored = { ...stored, ...change };
+      return HttpResponse.json(stored);
     }),
     http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
       HttpResponse.json({ step_up_verified_at: "2026-12-21T10:00:00Z" })
@@ -740,6 +750,36 @@ it("asks for a fresh code before weakening an approval policy, then saves it (#2
     require_distinct_approvers: true,
   };
   await waitFor(() => expect(sent).toEqual([change, change]));
+  // The list was read again with the new value, and the keyboard stays at the policy.
+  await waitFor(() =>
+    expect(
+      screen.getByLabelText("Allow someone to approve their own request")
+    ).toHaveAttribute("checked")
+  );
+  expect(document.activeElement).toContainElement(
+    screen.getByRole("button", { name: "Save policy" })
+  );
+  expect(document.body).not.toHaveFocus();
+});
+
+it("puts the keyboard in the code field, and back at the policy when it is cancelled", async () => {
+  const sent = servePolicy(1);
+  renderSetup();
+  const self = await screen.findByLabelText(
+    "Allow someone to approve their own request"
+  );
+  fireEvent.click(self);
+  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+  expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+  // The box around this policy, and no larger part of the page.
+  const place = document.activeElement as HTMLElement;
+  expect(within(place).getAllByRole("button")).toEqual([
+    screen.getByRole("button", { name: "Save policy" }),
+  ]);
+  expect(place).toContainElement(self);
+  expect(self).toBeChecked();
+  expect(sent).toHaveLength(1);
 });
 
 it("says so, and stops, when a policy is refused again after the code", async () => {

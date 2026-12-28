@@ -10,6 +10,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import type { RefObject } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
@@ -592,6 +593,7 @@ function policyName({ key }: PolicyPublic): string {
     : key.replaceAll(":", " · ").replaceAll("_", " ");
 }
 
+/** The box stays when the list is read again, so it can keep the keyboard focus. */
 function PolicyEditor({
   policy,
   onSaved,
@@ -599,11 +601,36 @@ function PolicyEditor({
   policy: PolicyPublic;
   onSaved: () => void;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  return (
+    <div
+      className="border-border space-y-3 rounded border p-4"
+      ref={box}
+      tabIndex={-1}
+    >
+      <PolicyForm
+        box={box}
+        key={JSON.stringify(policy)}
+        onSaved={onSaved}
+        policy={policy}
+      />
+    </div>
+  );
+}
+
+function PolicyForm({
+  box,
+  policy,
+  onSaved,
+}: {
+  box: RefObject<HTMLDivElement | null>;
+  policy: PolicyPublic;
+  onSaved: () => void;
+}) {
   const fieldId = useId();
   const form = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
-  const section = useRef<HTMLDivElement>(null);
-  const stepUp = useStepUpRetry(section);
+  const stepUp = useStepUpRetry(box);
   // Letting people approve their own requests, or one person approve twice, needs a
   // fresh code. One retry after a good one, with the boxes as they stand then; a
   // second refusal is shown.
@@ -626,11 +653,7 @@ function PolicyEditor({
   };
   // The prompt is a form of its own, so it sits beside this one, not inside it.
   return (
-    <div
-      className="border-border space-y-3 rounded border p-4"
-      ref={section}
-      tabIndex={-1}
-    >
+    <>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -665,7 +688,7 @@ function PolicyEditor({
         {message && <p role="status">{message}</p>}
       </form>
       {stepUp.prompt}
-    </div>
+    </>
   );
 }
 
@@ -916,11 +939,7 @@ function SetupForms({
         their original policy.
       </p>
       {policies.map((policy) => (
-        <PolicyEditor
-          key={JSON.stringify(policy)}
-          onSaved={onSaved}
-          policy={policy}
-        />
+        <PolicyEditor key={policy.key} onSaved={onSaved} policy={policy} />
       ))}
     </>
   );

@@ -10,7 +10,15 @@ import {
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { toast } from "sonner";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { AddStaffDialog } from "./add-staff-dialog";
 import {
   STEP_UP_AGAIN_MESSAGE,
@@ -525,6 +533,54 @@ it("locks the form while the first request is still running", async () => {
   await prompt;
   expect(screen.getByLabelText("reader")).toBeDisabled();
 });
+
+it.each([
+  ["the person was added", 200, /^Done\./u],
+  ["nobody was added", 409, "This person was added by someone else; retry"],
+])(
+  "gives the keyboard its place back when %s without a code",
+  async (_, status, said) => {
+    serveRoleNeedingCode(0);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(`${BASE}/api/v1/hr/org/staff`, async () => {
+        await held;
+        return HttpResponse.json(
+          status === 200
+            ? { message: "Account created." }
+            : { detail: said, code: "conflict" },
+          { status }
+        );
+      })
+    );
+    await fillStaffForm();
+    const button = screen
+      .getAllByRole("button", { name: "Add staff" })
+      .at(-1) as HTMLElement;
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+    // A browser does this by itself when a button is locked; jsdom does not.
+    button.blur();
+    expect(document.body).toHaveFocus();
+    const shown: unknown[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView() {
+      shown.push(this);
+    };
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+    answer();
+    expect(shown).toEqual([await screen.findByText(said)]);
+    expect(document.body).not.toHaveFocus();
+    expect(document.activeElement).toContainElement(
+      screen.getByLabelText("Email address")
+    );
+  }
+);
 
 it("ends the change when another organisation is chosen", async () => {
   const sent = serveRoleNeedingCode(1);

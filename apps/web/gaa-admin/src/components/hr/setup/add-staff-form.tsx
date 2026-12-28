@@ -76,6 +76,11 @@ function whyNotSaved(error: unknown): string | null {
   return isRefusal(error) ? hrApiErrorMessage(error) : null;
 }
 
+/** The role list is long: on a phone the answer would appear below the visible part. */
+function bringIntoView(answer: HTMLElement | null) {
+  answer?.scrollIntoView?.({ block: "nearest" });
+}
+
 /**
  * Add staff (#3237): one form for the account, department, grade, roles and
  * approval. The same form approves a self-registered pending account.
@@ -166,6 +171,8 @@ export function AddStaffForm({
       }
     } finally {
       setBusy(false);
+      // A browser takes the focus from a button that is locked while it saves.
+      if (document.activeElement === document.body) section.current?.focus();
     }
   }
 
@@ -277,7 +284,11 @@ export function AddStaffForm({
           </div>
         </fieldset>
         {message && (
-          <p role={failed ? "alert" : "status"}>
+          <p
+            className="scroll-mb-4"
+            ref={bringIntoView}
+            role={failed ? "alert" : "status"}
+          >
             {failed ? message : `Done. ${message}`}
           </p>
         )}

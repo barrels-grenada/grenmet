@@ -3,8 +3,8 @@
 The shared base for every phone app in `apps/pwa/*` (owner decision, November
 2026: all mobile apps are installable React web apps, not native or React
 Native apps, and no app-store listing for now). Built on it today: the events
-scanner (`apps/pwa/printix`), Shop Keeper, Salesbus, Janitor and Bus; planned:
-GMS Weather, Parking, Taxi, Traveler.
+scanner (`apps/pwa/printix`), Shop Keeper, Salesbus, Janitor, Bus and Parking;
+planned: GMS Weather, Taxi, Traveler.
 
 ## What is here
 

@@ -14,7 +14,7 @@ import {
   parseDaysRequested,
 } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 const NO_ACCESS = "You cannot request leave in this organisation.";
 const TRY_AGAIN = "We could not send your leave request just now. Try again.";
@@ -22,6 +22,17 @@ const TRY_AGAIN = "We could not send your leave request just now. Try again.";
 function text(data: FormData, key: string): string {
   const value = data.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** Why the request is not signed yet, or null. */
+function checkSignature(version: string, data: FormData): string | null {
+  if (!version) {
+    return "Save your signature before you send a leave request.";
+  }
+  if (!isUuid(version) || data.get("sign_consent") !== "on") {
+    return "Tick the box to sign this request with your saved signature.";
+  }
+  return null;
 }
 
 /**
@@ -38,7 +49,13 @@ export async function requestLeaveAction(
   _previous: LeaveRequestState,
   data: FormData
 ): Promise<LeaveRequestState> {
-  const session = await requireSession(`/${orgSlug}/me/leave/new`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/me/leave/new`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };
@@ -70,17 +87,9 @@ export async function requestLeaveAction(
   }
 
   const signatureVersion = text(data, "signature_version");
-  if (!signatureVersion) {
-    return {
-      status: "error",
-      message: "Save your signature before you send a leave request.",
-    };
-  }
-  if (!isUuid(signatureVersion) || data.get("sign_consent") !== "on") {
-    return {
-      status: "error",
-      message: "Tick the box to sign this request with your saved signature.",
-    };
+  const signatureProblem = checkSignature(signatureVersion, data);
+  if (signatureProblem) {
+    return { status: "error", message: signatureProblem };
   }
   const coApprovers = parseCoApprovers(
     data

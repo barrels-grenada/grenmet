@@ -28,6 +28,10 @@ const UNLISTED = new Map([
     "bus",
     "for airport staff only, given out by the office; not listed on barrels.gd (owner, 24 December 2026)",
   ],
+  [
+    "carpark",
+    "for airport staff only; visitors see the car parks on the airport website; not listed on barrels.gd (owner, 27 December 2026)",
+  ],
 ]);
 const NAME_FIELD = /\bname: "([^"]+)"/u;
 const START_URL_FIELD = /start_url: "([^"]+)"/u;

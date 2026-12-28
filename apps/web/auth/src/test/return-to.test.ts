@@ -253,7 +253,7 @@ const STAGING = {
     events: "https://events.staging.barrels.gd",
   },
   hosts:
-    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmspro.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd,https://janitor.staging.barrels.gd,https://bus.staging.barrels.gd,https://hr.staging.barrels.gd,https://ops.staging.barrels.gd",
+    "https://account.staging.barrels.gd,https://admin.staging.barrels.gd,https://bookings.staging.barrels.gd,https://cap.staging.barrels.gd,https://cms.staging.barrels.gd,https://gmspro.staging.barrels.gd,https://scan.staging.barrels.gd,https://shopkeeper.staging.barrels.gd,https://salesbus.staging.barrels.gd,https://janitor.staging.barrels.gd,https://bus.staging.barrels.gd,https://park.staging.barrels.gd,https://hr.staging.barrels.gd,https://ops.staging.barrels.gd,https://learn.staging.barrels.gd",
 };
 
 describe("getSafeReturnTo: the staging compose configuration", () => {
@@ -263,12 +263,13 @@ describe("getSafeReturnTo: the staging compose configuration", () => {
       ...Object.values(STAGING.apps),
       ...STAGING.hosts.split(","),
     ];
-    expect(origins).toHaveLength(20);
+    expect(origins).toHaveLength(22);
     // The browser-only till app (ADR-0063) signs in here too; name it so the
     // list cannot lose it without this test noticing.
     expect(origins).toContain("https://shopkeeper.staging.barrels.gd");
     expect(origins).toContain("https://salesbus.staging.barrels.gd");
     expect(origins).toContain("https://janitor.staging.barrels.gd");
+    expect(origins).toContain("https://park.staging.barrels.gd");
     for (const origin of origins) {
       // An address of this app itself comes back as its path.
       const own = origin === STAGING.apps.auth;
@@ -276,6 +277,19 @@ describe("getSafeReturnTo: the staging compose configuration", () => {
         own ? "/start?x=1" : `${origin}/start?x=1`
       );
     }
+  });
+
+  it("returns to the Learn page a sign-in link was opened from", () => {
+    const page = "/math-lab/sets";
+    configure(STAGING);
+    expect(getSafeReturnTo(`https://learn.staging.barrels.gd${page}`)).toBe(
+      `https://learn.staging.barrels.gd${page}`
+    );
+    expect(getSafeReturnTo(`https://learn.barrels.gd${page}`)).toBeNull();
+    configure({ nodeEnv: "development" });
+    expect(getSafeReturnTo(`http://localhost:3046${page}`)).toBe(
+      `http://localhost:3046${page}`
+    );
   });
 
   it("returns to the staff console and studio, which a leading-dot entry never reached", () => {

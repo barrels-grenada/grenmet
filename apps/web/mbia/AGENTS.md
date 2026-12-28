@@ -3,10 +3,18 @@
 Last verified against the code: 2026-12-09.
 
 Port **3005** (`docs/ports.md`), a static export on Cloudflare Pages (`docs/deployment.md`, "MBIA static export") at `mbia.barrels.gd` (staging `mbia.staging.barrels.gd`); health `/api/health` is a static file. Public website for the **Grenada Airports Authority** (GAA) —
-Maurice Bishop International Airport (GND) + Lauriston Airport, Carriacou (CRU).
+Maurice Bishop International Airport (GND) + Herbert A. Blaize Airport, Carriacou (CRU).
 Modern redesign of the old WordPress site; the scraped original lives in
 `.source/` (gitignored, reference only). MVP: static MDX + sample flight data,
 light mode, no DB. No sign-in, cookies, route handlers (except the prerendered `llms.txt`) or server actions (owner decision, 30 Nov 2026); `scripts/static-export.test.mjs` fails on any. Analytics: `PostHogProvider app="mbia"` runs only after the visitor's stored privacy choice (`/privacy`). Crawler files: `src/app/llms.txt`, `robots.ts`, `sitemap.ts`. `src/lib/zod-csp.ts` turns off Zod's eval probe so `/contact` needs no `unsafe-eval`.
+
+## The airport on Carriacou
+
+Its name is **Herbert A. Blaize Airport** since 11 June 2026: AIRAC AIP SUP 17/26
+of AIP Eastern Caribbean (<https://caa.gov.tt/wp-content/uploads/2026/05/AIRAC-AIP-SUP-17_26-1.pdf>).
+The codes CRU and TGPZ did not change. Use the former name, Lauriston Airport,
+only as the former name and in history. `public/_redirects` forwards the old
+addresses: never remove a line. The file `public/images/lauriston.jpg` keeps its name.
 
 ## Content pipeline
 
@@ -16,6 +24,7 @@ light mode, no DB. No sign-in, cookies, route handlers (except the prerendered `
   old-URL → new-route mapping; `ROUTE_MAP` rewrites internal links.
 - Re-running **overwrites** generated MDX. Hand-authored MDX (the three
   fee/schedule PDF pages in `content/business/`) must stay out of `PAGE_MAP`.
+  A converted page that is edited by hand later goes into `HAND_EDITED` there.
 - PDFs live in `public/documents/`; curated photos in `public/images/`
   (originals in `.source/`, keep additions small and compressed).
 - Collections: single `pages` collection (`content-collections.ts`), sections
@@ -31,7 +40,7 @@ light mode, no DB. No sign-in, cookies, route handlers (except the prerendered `
 - `src/lib/content.ts` wraps the generated collection; pure helpers in
   `src/lib/content-utils.ts` (unit-testable without the generated module —
   component tests must not import `content.ts`).
-- Hand-crafted routes: `/` (home), `/flights`, `/airports{,/mbia,/lauriston,
+- Hand-crafted routes: `/` (home), `/flights`, `/airports{,/mbia,/herbert-a-blaize,
   /pearls}`, `/contact`, `/requests{,/[kind]}`. MDX routes: `/[section]` + `/[section]/[slug]`.
 
 ## Flight data
@@ -48,7 +57,7 @@ prerendered HTML and the first render carry the labelled sample board; live rows
 it once fetched. It returns live rows only
 when the API says `available`; otherwise (flag off, API down) the labelled sample
 board. `FlightBoard` shows a banner per `source`: never remove the "sample" label
-for sample data. Live data is previous-day-or-earlier and TGPY only, so Lauriston
+for sample data. Live data is previous-day-or-earlier and TGPY only, so Carriacou
 shows an empty state when live. Licence: OpenSky is research-only (see
 `docs/strategy/integration-opportunities.md`).
 
@@ -95,6 +104,13 @@ shown as "Verification failed".
 the API which kinds are open first: a closed kind is never offered, so do not link a kind
 from content pages before the airport has opened it. A form renders only after that answer, so
 nothing can be sent before the page is ready. Assistance asks for the kind of help only.
+
+## Car parks
+
+`/travel/parking-at-mbia` shows how full the car parks are (`src/components/car-park-status.tsx`,
+`src/lib/car-parks-api.ts`) above its MDX text. It shows nothing while loading, when the API
+answers 404 (the airport does not have Barrels Parking) or an empty list, and after a failure:
+an old answer must not look new. The rates in the MDX are the airport's own text.
 
 ## Static export
 

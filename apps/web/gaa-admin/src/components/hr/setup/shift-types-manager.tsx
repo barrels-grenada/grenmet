@@ -44,6 +44,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { failureText } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 
 type Category = "WORK" | "OFF" | "LEAVE" | "HOLIDAY";
@@ -190,8 +191,7 @@ function ShiftTypeDialog({
       setOpen(false);
     } catch (error) {
       reportError(error, "hr-shift-catalogue");
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Could not save shift type: ${detail}`);
     }
   }
@@ -404,8 +404,7 @@ export function ShiftTypesManager({
       );
     } catch (error) {
       reportError(error, "hr-shift-catalogue");
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Could not update shift: ${detail}`);
     }
   }

@@ -22,6 +22,7 @@ import {
   grenadaInputToIso,
 } from "@/lib/desk/dissemination";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 const TIME_ERROR: DeskError = {
   items: [],
@@ -65,12 +66,16 @@ export function DisseminationForm({ alertId }: { alertId: string }) {
     const note = String(data.get("note") ?? "").trim();
     save(
       () =>
-        recordDissemination(alertId, {
-          channel: String(data.get("channel") ?? ""),
-          disseminated_at: when,
-          note: note || null,
-          recipient: recipient || null,
-        }),
+        recordDissemination(
+          alertId,
+          {
+            channel: String(data.get("channel") ?? ""),
+            disseminated_at: when,
+            note: note || null,
+            recipient: recipient || null,
+          },
+          pageAccount()
+        ),
       {
         focusAfterFailure: submitRef,
         focusAfterSave: channelRef,

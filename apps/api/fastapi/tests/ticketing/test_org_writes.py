@@ -31,7 +31,7 @@ from .org_support import (
     _organiser,
     _sign_in,
 )
-from .support import make_ticket, scan
+from .support import UPCOMING, make_ticket, scan
 
 ADMIN = f"{settings.API_V1_STR}/ticketing/admin"
 PAIRING_FIELDS = {
@@ -73,8 +73,7 @@ async def test_the_organiser_creates_an_event_owned_by_their_organisation(
         headers=headers,
         json={
             "name": "Boxing Day",
-            "event_date": "2026-12-26",
-            "closes_at": "2026-12-27T18:00:00Z",
+            **UPCOMING,
             "organisation_id": world["org_b"].id,
         },
     )
@@ -99,8 +98,7 @@ async def test_the_gate_lead_cannot_create_or_close_events(
         headers=headers,
         json={
             "name": "No",
-            "event_date": "2026-12-26",
-            "closes_at": "2026-12-27T18:00:00Z",
+            **UPCOMING,
         },
     )
     closed = await async_client.post(
@@ -400,8 +398,7 @@ async def test_admin_routes_are_unchanged_by_the_organiser_writes(
         headers=headers,
         json={
             "name": "Admin",
-            "event_date": "2026-12-26",
-            "closes_at": "2026-12-27T18:00:00Z",
+            **UPCOMING,
         },
     )
     assert created.status_code == 201
@@ -682,7 +679,9 @@ async def test_organiser_event_dates_are_bounded(
         },
     )
     assert far.status_code == 422
+    assert "no more than a year ahead" in far.text
     assert late.status_code == 422
+    assert "no more than 7 days after the event date" in late.text
 
 
 async def test_a_foreign_and_a_missing_ticket_or_pairing_answer_the_same_404(

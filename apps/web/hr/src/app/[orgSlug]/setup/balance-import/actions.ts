@@ -6,7 +6,7 @@ import { CSV_MAX_CHARS } from "@/lib/balance-import-state";
 import { importStaffBalances } from "@/lib/hr-setup-balance-import";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 const NO_ACCESS = "You cannot import leave balances in this organisation.";
 
@@ -29,7 +29,13 @@ export async function importBalancesAction(
   _previous: BalanceImportState,
   data: FormData
 ): Promise<BalanceImportState> {
-  const session = await requireSession(`/${orgSlug}/setup/balance-import`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/balance-import`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return error(NO_ACCESS);

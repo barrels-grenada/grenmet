@@ -89,7 +89,12 @@ const accountUrl = vi.hoisted(() =>
 vi.mock("@/lib/app-links", () => ({
   getAppHrefs: () => ({ weather: "https://weather.example.test" }),
 }));
-vi.mock("@/lib/account-links", () => ({ accountPageUrl: accountUrl }));
+vi.mock("@/lib/account-links", () => ({
+  accountPageUrlFor: (account: string, path: string) => {
+    const url = accountUrl(path);
+    return url && `${url}?for=${account}`;
+  },
+}));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const agreeDestination = vi.hoisted(() =>
   vi.fn((): Promise<string | null> => Promise.resolve(null))
@@ -432,7 +437,9 @@ describe("signed-in visitors", () => {
   }
 
   it("are sent to the account home, not shown a profile here", async () => {
-    expect(await attempt({})).toBe("REDIRECT:https://account.barrels.gd/");
+    expect(await attempt({})).toBe(
+      `REDIRECT:https://account.barrels.gd/?for=${user.id}`
+    );
   });
 
   it("still go to the return target when one is given", async () => {

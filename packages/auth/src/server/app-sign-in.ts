@@ -9,6 +9,7 @@ import { noticeCookieName } from "./account-routes";
 import { authApiFetch, writeSessionCookieOnResponse } from "./auth-api-fetch";
 import { getRequestOrigin, getSafeLocalReturnTo } from "./auth-redirect";
 import { isProductionRuntime } from "./env";
+import { sessionAccountId } from "./session";
 
 /**
  * Single sign-on through auth.barrels.gd (ADR-0017). Mount `startAppSignIn`
@@ -96,6 +97,30 @@ export function startAppSignIn(
     stateCookieName(config),
     `${state}.${encodeURIComponent(returnTo)}`,
     stateCookieOptions(STATE_MAX_AGE_SECONDS)
+  );
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+/**
+ * For a link that names its person (`account`): straight to `returnTo` when this app is
+ * already open for them, so that such a link leaves no second session and touches no
+ * sign-in that another tab has begun. Null when a sign-in is needed, also when the auth
+ * service can't say whose session it is.
+ */
+export async function keepAppSession(
+  config: AuthConfig,
+  request: NextRequest
+): Promise<NextResponse | null> {
+  const account = request.nextUrl.searchParams.get("account");
+  const token = request.cookies.get(config.sessionCookieName)?.value;
+  if (!(account && token)) return null;
+  const open = await sessionAccountId(config, token).catch(() => null);
+  if (open !== account) return null;
+  const returnTo =
+    getSafeLocalReturnTo(request.nextUrl.searchParams.get("returnTo")) ?? "/";
+  const response = NextResponse.redirect(
+    new URL(returnTo, getRequestOrigin(request.headers))
   );
   response.headers.set("Cache-Control", "no-store");
   return response;

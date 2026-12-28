@@ -29,7 +29,8 @@ function refused(msg: string) {
  */
 export async function recordPostEventReview(
   alertId: unknown,
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapPostEventReviewPublic>> {
   const id = parseUuid(alertId);
   const parsed = capPostEventReviewCreateSchema.safeParse(input);
@@ -37,7 +38,7 @@ export async function recordPostEventReview(
     return refused("Write the note first, up to 4,000 characters.");
   }
   return withRefusalTitle(
-    await runDeskAction("postEventRecord", (token) =>
+    await runDeskAction("postEventRecord", account, (token) =>
       recordCapPostEventReview(token, id, parsed.data)
     ),
     "The note could not be saved."

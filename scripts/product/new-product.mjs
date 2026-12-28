@@ -54,6 +54,8 @@ const DEPLOYED = [
   "infra/docker/staging.env",
 ];
 const HOSTS = /[a-z0-9.-]+\.barrels\.gd(?![a-z0-9.-]*[a-z0-9-])/gu;
+// The lists of host names in docs/ports.md. A name kept for a planned product is free.
+const HOST_LIST = /^- \*\*(?!Reserved sector products)[^*]+:\*\* (.*)\.$/gmu;
 const CONTROL = /\p{Cc}/u;
 const DATE_LENGTH = "2027-01-01".length;
 // Python keywords, SQL words and folder names that would break or confuse.
@@ -137,6 +139,23 @@ function assertFree(plan) {
   }
 }
 
+/** Throws when the address already leads to something else, or its name is kept. */
+function assertAddressFree({ root, site }) {
+  const { host } = new URL(site);
+  const read = (path) => readFileSync(join(root, path), "utf8");
+  const taken = DEPLOYED.find((path) =>
+    read(path).match(HOSTS)?.includes(host)
+  );
+  const names = [...read("docs/ports.md").matchAll(HOST_LIST)].flatMap(
+    ([, list]) => list.split(", ")
+  );
+  if (taken || names.includes(hostLabel(site))) {
+    throw new UsageError(
+      `${host} is taken (${taken ?? "docs/ports.md, the lists of host names"}).`
+    );
+  }
+}
+
 /** Reads the command line into a checked plan. Throws UsageError on bad input. */
 export function readOptions(argv, today = new Date()) {
   const plan = readAppOptions(argv.filter((flag) => flag !== "--no-generate"));
@@ -150,13 +169,7 @@ export function readOptions(argv, today = new Date()) {
       "--scanner is not possible here yet: the new app would still forbid the camera."
     );
   }
-  const { host } = new URL(plan.site);
-  const taken = DEPLOYED.find((path) =>
-    readFileSync(join(plan.root, path), "utf8").match(HOSTS)?.includes(host)
-  );
-  if (taken) {
-    throw new UsageError(`${host} belongs to another app (${taken}).`);
-  }
+  assertAddressFree(plan);
   if (CONTROL.test(plan.title + plan.short)) {
     throw new UsageError("--title and --short must be one line.");
   }

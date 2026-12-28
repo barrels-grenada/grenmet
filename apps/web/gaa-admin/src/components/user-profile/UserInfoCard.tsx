@@ -14,6 +14,7 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { useId, useState } from "react";
+import { pageAccountReason } from "@/lib/page-account";
 
 const TITLE_OPTIONS: { label: string; value: Title }[] = [
   { value: "MR", label: "Mr" },
@@ -128,8 +129,11 @@ export default function UserInfoCard({
         })
       );
       closeModal();
-    } catch {
-      setError("Unable to save your changes. Please try again.");
+    } catch (caught) {
+      setError(
+        pageAccountReason(caught) ??
+          "Unable to save your changes. Please try again."
+      );
     } finally {
       setSubmitting(false);
     }

@@ -1,0 +1,13 @@
+# Cloudflare Pages response headers (copied to out/ by the site build).
+# The build adds a "noindex" header unless GAA_LAUNCHED is "true".
+#
+# The content policy is sent as report-only and names no report address: it
+# lists what the site needs, which is nothing from another host.
+# X-Frame-Options: DENY means that no other site may show this one in a frame.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'

@@ -14,6 +14,7 @@ import { janitorialSetSiteContractor } from "../clients/janitorialSetSiteContrac
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
 import type { SiteContractorSet } from "../models/SiteContractorSet.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialSetSiteContractorOptions = {
   body: SiteContractorSet;
@@ -42,7 +43,7 @@ export function janitorialSetSiteContractorMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -61,7 +62,7 @@ export function janitorialSetSiteContractorMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/janitorial/sites/{site_id}/contractors/{contractor_id}`
- * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.
+ * @description Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Link a contractor to a site it serves
  */
 export function useJanitorialSetSiteContractor<TContext>(
@@ -69,7 +70,7 @@ export function useJanitorialSetSiteContractor<TContext>(
     mutation?: UseMutationOptions<
       JanitorialSiteLinks,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetSiteContractorOptions,
       TContext
@@ -98,7 +99,7 @@ export function useJanitorialSetSiteContractor<TContext>(
   ) as UseMutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -107,7 +108,7 @@ export function useJanitorialSetSiteContractor<TContext>(
   return useMutation<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext
@@ -121,7 +122,7 @@ export function useJanitorialSetSiteContractor<TContext>(
   ) as UseMutationResult<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteContractorOptions,
     TContext

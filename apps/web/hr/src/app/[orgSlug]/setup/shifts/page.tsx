@@ -34,7 +34,7 @@ export default async function SetupShiftsPage({ params }: ShiftsProps) {
   const load = await loadShiftTypes(accessToken);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

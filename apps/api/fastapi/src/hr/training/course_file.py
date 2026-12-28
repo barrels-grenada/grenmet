@@ -103,7 +103,10 @@ def _checked(payload: CourseFileInput, current: list[TrainingLesson]) -> str:
 async def load(
     *, session: AsyncSession, actor: User, payload: CourseFileInput
 ) -> CourseFileReport:
-    organisation_id = await lessons.organisation_to_set(
+    authorise = (
+        lessons.lock_course_to_set if payload.save else lessons.organisation_to_set
+    )
+    organisation_id = await authorise(
         session, actor, payload.organisation_id, payload.department_id
     )
     course = await lessons.load_course(

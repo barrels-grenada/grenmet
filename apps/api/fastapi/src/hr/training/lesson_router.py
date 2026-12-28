@@ -11,6 +11,7 @@ from src.feature_flags.releases import TRAINING_COURSE
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 from src.pagination import PaginationDep
+from src.utils.query_types import SqlText
 
 from . import checks, course_file, lesson_record, lessons, levels
 from .lesson_schemas import (
@@ -40,9 +41,9 @@ router = APIRouter()
 # The last parameter of every route, so authentication answers first.
 CourseOn = Annotated[None, Depends(require_flag(TRAINING_COURSE.key))]
 
-OrganisationId = Annotated[str, Query(min_length=1, max_length=100)]
+OrganisationId = Annotated[SqlText, Query(min_length=1, max_length=100)]
 DepartmentId = Annotated[
-    str | None,
+    SqlText | None,
     Query(max_length=100, description="Left out, the caller's own department."),
 ]
 REFUSED: dict[int | str, dict[str, Any]] = {

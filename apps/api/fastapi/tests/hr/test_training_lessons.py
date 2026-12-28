@@ -4,13 +4,16 @@ import asyncio
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
 from fastapi.routing import APIRoute
+from pydantic import ValidationError
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
@@ -19,10 +22,10 @@ from src.auth.utils import create_access_token
 from src.config import settings
 from src.feature_flags import service as flags
 from src.hr.models import Department, EmploymentRecord, EmploymentStatus
-from src.hr.training import checks, levels
+from src.hr.training import checks, lessons, levels
 from src.hr.training.lesson_router import router
-from src.hr.training.lessons import _free_number
-from src.hr.training.models import TrainingLesson, TrainingLevelEntry
+from src.hr.training.lesson_schemas import TrainingLevelInput
+from src.hr.training.models import TrainingLesson, TrainingLevelEntry, TrainingPath
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 from tests.factories import (
@@ -132,12 +135,12 @@ class Office:
             },
         )
 
-    async def progress(self, user: User, **params: Any) -> Any:
+    async def progress(self, user: User, *, expect: int = 200, **params: Any) -> Any:
         return await self.send(
             "GET",
             "/training-progress",
             user,
-            200,
+            expect,
             params={"organisation_id": "gaa", **params},
         )
 
@@ -184,6 +187,15 @@ def cell(body: Any, user: User, lesson_id: str) -> Any:
 # ── Lessons and paths ────────────────────────────────────────────────────────
 
 
+async def test_course_lock_compiles_to_for_no_key_update() -> None:
+    session = AsyncMock(spec=AsyncSession)
+    await lessons.lock_course(session, "ops")
+    (statement,) = session.execute.await_args.args
+    assert str(statement.compile(dialect=postgresql.dialect())).endswith(
+        "FOR NO KEY UPDATE"
+    )
+
+
 async def test_a_path_shows_its_lessons_in_its_own_order(office: Office) -> None:
     one, two, three = [(await office.lesson(n))["id"] for n in (1, 2, 3)]
     await office.path(lesson_ids=[three, one])
@@ -201,24 +213,177 @@ async def test_a_path_shows_its_lessons_in_its_own_order(office: Office) -> None
     assert [c["lesson_id"] for c in other["data"][0]["cells"]] == [three, one]
 
 
-async def test_a_role_held_only_by_assignment_may_record_a_level(
-    office: Office, db_async: AsyncSession
-) -> None:
+@pytest.fixture
+async def assigned_editor(office: Office, db_async: AsyncSession) -> User:
     # ``assign_role`` also stores the role on the person, which real grants do not.
-    recorder = await make_user(db_async)
+    editor = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, *KEYS)
     db_async.add(
         UserRoleAssignment(
             organisation_id="gaa",
-            user_id=recorder.id,
+            user_id=editor.id,
             role_id=role.id,
             scope=RoleAssignmentScope.DEPARTMENT,
             department_id=office.department.id,
         )
     )
     await db_async.commit()
-    lesson = (await office.lesson(by=recorder))["id"]
-    await office.level(recorder, office.learner, lesson, "can_teach")
+    return editor
+
+
+async def test_a_role_held_only_by_assignment_may_record_a_level(
+    office: Office, assigned_editor: User
+) -> None:
+    lesson = (await office.lesson(by=assigned_editor))["id"]
+    await office.level(assigned_editor, office.learner, lesson, "can_teach")
+
+
+async def test_an_assigned_role_may_read_and_manage_lessons(
+    office: Office, assigned_editor: User
+) -> None:
+    lesson = await office.lesson()
+    lesson_id = lesson["id"]
+    await office.path(lesson_ids=[lesson_id])
+    entry = await office.level(office.manager, office.learner, lesson_id, "seen")
+
+    course = await office.send(
+        "GET", "/training-course", assigned_editor, 200, params=ORG
+    )
+    assert course["can_set"]
+    assert course["lessons"][0]["id"] == lesson_id
+    progress = await office.progress(assigned_editor)
+    assert cell(progress, office.learner, lesson_id)["can_withdraw"]
+    changed = await office.send(
+        "PUT",
+        f"/training-lessons/{lesson_id}",
+        assigned_editor,
+        200,
+        json={"title": "Revised", "updated_at": lesson["updated_at"]},
+    )
+    assert changed["title"] == "Revised"
+    await office.send(
+        "POST",
+        f"/training-levels/{entry['id']}/withdraw",
+        assigned_editor,
+        200,
+        json={**ORG, "reason": "Filed in error"},
+    )
+    record = await office.send(
+        "GET",
+        "/training-lesson-record",
+        assigned_editor,
+        200,
+        params={**ORG, "user_id": str(office.learner.id)},
+    )
+    assert record["lessons"][0]["entries"][0]["withdrawn_at"] is not None
+
+
+@pytest.mark.parametrize("edit", [False, True])
+@pytest.mark.parametrize("change", ["lesson ended", "learner moved"])
+async def test_path_saves_wait_for_the_course_and_employment(
+    office: Office, db_async: AsyncSession, edit: bool, change: str
+) -> None:
+    lesson_id = (await office.lesson())["id"]
+    path = await office.path() if edit else None
+    payload = {
+        "name": "Assigned lessons",
+        "everyone": False,
+        "lesson_ids": [lesson_id],
+        "member_ids": [str(office.learner.id)],
+    }
+    if change == "lesson ended":
+        await lessons.end(
+            session=db_async,
+            actor=office.manager,
+            model=TrainingLesson,
+            row_id=uuid.UUID(lesson_id),
+        )
+    else:
+        await db_async.execute(
+            update(EmploymentRecord)
+            .where(EmploymentRecord.user_id == office.learner.id)
+            .values(department_id=office.elsewhere.id)
+        )
+    async with asyncio.TaskGroup() as tasks:
+        save = tasks.create_task(
+            office.send(
+                "PUT",
+                f"/training-paths/{path['id']}",
+                office.manager,
+                400,
+                json={**payload, "updated_at": path["updated_at"]},
+            )
+            if path
+            else office.path(expect=400, **payload)
+        )
+        try:
+            await wait_until_blocked()
+            if path and change == "lesson ended":
+                await db_async.execute(
+                    select(TrainingPath.id)
+                    .where(TrainingPath.id == uuid.UUID(path["id"]))
+                    .with_for_update(nowait=True)
+                )
+        finally:
+            await db_async.commit()
+    assert save.result()["detail"] == (
+        "Choose lessons of this department"
+        if change == "lesson ended"
+        else "Choose people who work in this department"
+    )
+
+
+@pytest.mark.parametrize("field", ["organisation_id", "department_id"])
+async def test_course_query_rejects_nul(office: Office, field: str) -> None:
+    response = await office.send(
+        "GET",
+        "/training-course",
+        office.manager,
+        422,
+        params={**ORG, field: "bad\x00id"},
+    )
+    assert response["errors"][0]["loc"] == ["query", field]
+
+
+async def test_level_input_rejects_nul_in_organisation(office: Office) -> None:
+    lesson_id = (await office.lesson())["id"]
+    await office.level(
+        office.manager,
+        office.learner,
+        lesson_id,
+        "seen",
+        organisation_id="gaa\x00",
+        expect=422,
+    )
+
+
+@pytest.mark.parametrize("too_early", ["0001-01-01", "1899-12-31"])
+def test_level_input_accepts_dates_from_1900(too_early: str) -> None:
+    payload = {
+        **ORG,
+        "submission_id": uuid.uuid4(),
+        "lesson_id": uuid.uuid4(),
+        "user_id": uuid.uuid4(),
+        "level": "seen",
+    }
+    with pytest.raises(ValidationError) as error:
+        TrainingLevelInput.model_validate({**payload, "taught_on": too_early})
+    assert error.value.errors()[0]["loc"] == ("taught_on",)
+    assert TrainingLevelInput.model_validate(
+        {**payload, "taught_on": "1900-01-01"}
+    ).taught_on == date(1900, 1, 1)
+
+
+async def test_an_unreadable_department_is_refused(office: Office) -> None:
+    await office.path(lesson_ids=[(await office.lesson())["id"]])
+    for department_id in (office.department.id, "unknown-department"):
+        await office.send(
+            "GET",
+            "/training-progress",
+            office.stranger,
+            403,
+            params={**ORG, "department_id": department_id},
+        )
 
 
 async def test_only_the_key_holder_changes_the_course(office: Office) -> None:
@@ -300,7 +465,7 @@ async def test_a_lesson_changes_and_ends_and_keeps_its_number(
     ("used", "free"), [(set(), 1), ({1, 7}, 8), ({1, 999}, 2), (set(range(1000)), None)]
 )
 def test_the_next_number_was_never_used(used: set[int], free: int | None) -> None:
-    assert _free_number(used) == free
+    assert lessons._free_number(used) == free
 
 
 @pytest.mark.parametrize(
@@ -559,8 +724,9 @@ async def test_a_trainer_reaches_only_their_own_department(
     record.department_id = office.elsewhere.id
     await db_async.commit()
     await office.level(office.trainer, office.learner, lesson, "seen", expect=403)
-    old = await office.progress(office.trainer, department_id=office.department.id)
-    assert old["data"] == []
+    await office.progress(
+        office.trainer, expect=403, department_id=office.department.id
+    )
 
 
 async def test_the_key_reaches_only_its_department(office: Office) -> None:
@@ -770,12 +936,6 @@ async def test_the_page_offers_only_levels_that_can_be_given(office: Office) -> 
     assert cell(body, office.learner, lesson)["may_give"] == [*three, "can_teach"]
     assert cell(body, office.manager, lesson)["may_give"] == []
     assert cell(body, office.trainer, lesson)["can_withdraw"]
-
-
-async def test_another_department_is_not_shown(office: Office) -> None:
-    await office.path(lesson_ids=[(await office.lesson())["id"]])
-    body = await office.progress(office.stranger, department_id=office.department.id)
-    assert body["data"] == []
 
 
 async def test_every_route_is_off_in_production(

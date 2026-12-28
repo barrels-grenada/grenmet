@@ -205,13 +205,13 @@ class TrainingCoursePublic(BaseModel):
     )
 
 
-class TrainingLevelInput(BaseModel):
+class TrainingLevelInput(TextInput):
     submission_id: uuid.UUID
     organisation_id: str = Field(min_length=1, max_length=100)
     lesson_id: uuid.UUID
     user_id: uuid.UUID
     level: TrainingLevel
-    taught_on: date
+    taught_on: date = Field(ge=date(1900, 1, 1), description="On or after 1900-01-01.")
     trained_by: uuid.UUID | None = Field(
         default=None, description="Who taught; left out, the caller."
     )
@@ -252,7 +252,7 @@ class CheckAnswer(BaseModel):
     option: int = Field(ge=0, le=5, description="The chosen option, counted from 0.")
 
 
-class CheckAnswersInput(BaseModel):
+class CheckAnswersInput(TextInput):
     organisation_id: str = Field(min_length=1, max_length=100)
     questions_version: str = Field(max_length=64)
     answers: list[CheckAnswer] = Field(min_length=1, max_length=20)
@@ -289,7 +289,7 @@ class CourseFileQuestion(CheckQuestion):
     lesson: int = Field(ge=1, le=999, description="The number of its lesson.")
 
 
-class CourseFileInput(BaseModel):
+class CourseFileInput(TextInput):
     organisation_id: str = Field(min_length=1, max_length=100)
     department_id: str = Field(min_length=1, max_length=100)
     lessons: list[CourseFileLesson] = Field(min_length=1, max_length=200)

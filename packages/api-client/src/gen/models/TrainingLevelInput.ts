@@ -28,6 +28,8 @@ export type TrainingLevelInput = {
    */
   level: TrainingLevel;
   /**
+   * @description On or after 1900-01-01.
+   *
    * Format: `date`
    */
   taught_on: string;

@@ -7,6 +7,7 @@ from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, NOT_FOUND
 from src.pagination import PaginationDep
+from src.utils.query_types import SqlText
 
 from . import matrix, requirements, service
 from .lesson_router import router as lesson_router
@@ -39,7 +40,7 @@ async def read_training_records(
     session: SessionDep,
     current_user: CurrentUser,
     pagination: PaginationDep,
-    organisation_id: str,
+    organisation_id: SqlText,
     user_id: uuid.UUID | None = None,
     include_archived: bool = False,
 ) -> Any:
@@ -67,8 +68,8 @@ async def read_training_employees(
     session: SessionDep,
     current_user: CurrentUser,
     pagination: PaginationDep,
-    organisation_id: str,
-    search: Annotated[str, Query(max_length=100)] = "",
+    organisation_id: SqlText,
+    search: Annotated[SqlText, Query(max_length=100)] = "",
 ) -> Any:
     return await service.list_employees(
         session=session,
@@ -131,7 +132,7 @@ async def archive_training_record(
     )
 
 
-OrganisationId = Annotated[str, Query(min_length=1, max_length=100)]
+OrganisationId = Annotated[SqlText, Query(min_length=1, max_length=100)]
 
 
 @router.get(
@@ -148,8 +149,8 @@ async def read_training_matrix(
     current_user: CurrentUser,
     pagination: PaginationDep,
     organisation_id: OrganisationId,
-    department_id: Annotated[str | None, Query(max_length=100)] = None,
-    search: Annotated[str, Query(max_length=100)] = "",
+    department_id: Annotated[SqlText | None, Query(max_length=100)] = None,
+    search: Annotated[SqlText, Query(max_length=100)] = "",
     needs_action: bool = False,
     own_only: bool = False,
 ) -> Any:

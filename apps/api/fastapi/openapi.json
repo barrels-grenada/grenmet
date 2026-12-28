@@ -238422,7 +238422,8 @@
           "taught_on": {
             "type": "string",
             "format": "date",
-            "title": "Taught On"
+            "title": "Taught On",
+            "description": "On or after 1900-01-01."
           },
           "trained_by": {
             "anyOf": [

@@ -33,6 +33,7 @@ export const trainingLevelInputSchema = z.object({
   level: trainingLevelSchema,
   /**
    * Taught On
+   * On or after 1900-01-01.
    */
   taught_on: z.iso.date(),
   /**

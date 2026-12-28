@@ -26,6 +26,7 @@ vi.mock("@/lib/hr-training", () => ({
 
 const FROM_THE_FIRST_DAY = /from your first day at work until your last/u;
 const LESSON_LINK = /^1\. Made-up lesson/u;
+const LESSONS_UNAVAILABLE = /We could not load your lessons/u;
 const USER = "22222222-2222-4222-8222-222222222222";
 
 const LESSON = "33333333-3333-4333-8333-333333333333";
@@ -256,6 +257,42 @@ it.each([true, false])(
       expect(
         screen.queryByRole("button", { name: "Record" })
       ).not.toBeInTheDocument();
+    } else {
+      expect(
+        screen.getByText("No current lessons to show.")
+      ).toBeInTheDocument();
+    }
+  }
+);
+
+it.each(["not-granted", "unavailable"] as const)(
+  "keeps the lesson record link when progress is %s",
+  async (reason) => {
+    vi.mocked(loadProgress).mockResolvedValue({ ok: false, reason });
+    vi.mocked(loadTrainingMatrix).mockResolvedValue({ ok: false, reason });
+    vi.mocked(loadTrainingRecords).mockResolvedValue({
+      ok: true,
+      value: { can_create: false, count: 0, data: [], page: 1, size: 20 },
+    });
+    render(
+      await MyTrainingPage({
+        params: Promise.resolve({ orgSlug: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(
+      screen.getByRole("link", { name: "My lesson record to print" })
+    ).toHaveAttribute("href", "/gaa/training/lessons/record");
+    if (reason === "not-granted") {
+      expect(
+        screen.getByText("No current lessons to show.")
+      ).toBeInTheDocument();
+      expect(screen.queryByText(LESSONS_UNAVAILABLE)).toBeNull();
+    } else {
+      expect(screen.getByText(LESSONS_UNAVAILABLE)).toHaveAttribute(
+        "role",
+        "alert"
+      );
     }
   }
 );

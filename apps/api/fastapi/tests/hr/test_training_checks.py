@@ -11,12 +11,14 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth.models import User, UserRoleAssignment
+from src.hr.training import lessons
 from src.hr.training.models import TrainingCheckResult, TrainingLesson
 from src.utils.datetime import utc_now
-from tests.hr.test_training_lessons import ORG, Office, cell, office
+from tests.hr.test_training_lessons import ORG, Office, assigned_editor, cell, office
 from tests.utils.lock_waits import wait_until_blocked
 
-__all__ = ["office"]
+__all__ = ["assigned_editor", "office"]
 
 FILE: dict[str, Any] = {
     "lessons": [
@@ -71,6 +73,38 @@ async def course(office: Office) -> Any:
         200,
         params={"organisation_id": "gaa"},
     )
+
+
+@pytest.mark.parametrize("from_file", [False, True])
+async def test_lesson_writes_recheck_grant_after_course_lock(
+    office: Office, db_async: AsyncSession, assigned_editor: User, from_file: bool
+) -> None:
+    location = {**ORG, "department_id": office.department.id}
+    if from_file:
+        route = "/training-course/load"
+        preview = await office.send(
+            "POST", route, assigned_editor, 200, json={**location, **FILE}
+        )
+        payload = {**location, **FILE, "save": True, "checked": preview["checked"]}
+    else:
+        route = "/training-lessons"
+        payload = {**location, "number": 1, "title": "Made-up lesson"}
+
+    await lessons.lock_course(db_async, office.department.id)
+    await db_async.execute(
+        update(UserRoleAssignment)
+        .where(UserRoleAssignment.user_id == assigned_editor.id)
+        .values(effective_to=utc_now())
+    )
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(
+            office.send("POST", route, assigned_editor, 403, json=payload)
+        )
+        try:
+            await wait_until_blocked()
+        finally:
+            await db_async.commit()
+    assert (await course(office))["lessons"] == []
 
 
 async def answer(
@@ -412,6 +446,25 @@ async def test_a_character_that_cannot_be_stored_is_refused(office: Office) -> N
     content = copy.deepcopy(FILE)
     content["questions"][0]["options"][0] = "No\u0000"
     await load(office, content, expect=422)
+    await load(office, {**FILE, "organisation_id": "gaa\x00"}, expect=422)
+
+
+async def test_check_answers_reject_nul_in_organisation(office: Office) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    url = f"/training-lessons/{lesson['id']}"
+    read = await office.send("GET", url, office.learner, 200, params=ORG)
+    await office.send(
+        "POST",
+        f"{url}/answers",
+        office.learner,
+        422,
+        json={
+            "organisation_id": "gaa\x00",
+            "questions_version": read["questions_version"],
+            "answers": [{"question_id": "L01-Q1", "option": 1}],
+        },
+    )
 
 
 async def test_saving_requires_the_same_check_and_department_state(

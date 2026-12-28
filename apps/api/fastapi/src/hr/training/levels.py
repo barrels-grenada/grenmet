@@ -328,6 +328,8 @@ async def read_progress(
     department, departments = await lessons.choose_department(
         session, readable | ({own} if own else set()), own, department_id
     )
+    if department is None and department_id is not None:
+        raise AppException("You cannot see the lessons of this department", 403)
     result = TrainingProgressPublic(
         department=department,
         departments=departments,

@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.service import record_change
+from src.auth.access import load_effective_roles
 from src.auth.models import User
 from src.exceptions import AppException, NotFoundError
 from src.hr.models import Department, EmploymentRecord
@@ -128,7 +129,7 @@ async def choose_department(
 
 
 async def lock_course(session: AsyncSession, department_id: str) -> None:
-    # A row lock on the lessons alone cannot stop another request adding a lesson.
+    # FOR NO KEY UPDATE serializes course edits and allows foreign key checks.
     await session.execute(
         select(Department.id)
         .where(Department.id == department_id)
@@ -151,7 +152,6 @@ async def load_course(
     if not include_ended:
         query = query.where(TrainingLesson.ended_at.is_(None))
     if hold:
-        await lock_course(session, department_id)
         query = query.with_for_update().execution_options(populate_existing=True)
     lessons = list(await session.scalars(query))
     paths = {
@@ -270,6 +270,20 @@ async def organisation_to_set(
     return access.organisation_id
 
 
+async def lock_course_to_set(
+    session: AsyncSession, actor: User, organisation_id: str, department_id: str
+) -> str:
+    organisation_id = await organisation_to_set(
+        session, actor, organisation_id, department_id
+    )
+    await lock_course(session, department_id)
+    editor = await session.get(User, actor.id, populate_existing=True)
+    if editor is None or not editor.is_active:
+        raise AppException("You cannot change the lessons of this department", 403)
+    await load_effective_roles(session, editor)
+    return await organisation_to_set(session, editor, organisation_id, department_id)
+
+
 async def flush_or_conflict(session: AsyncSession, message: str) -> None:
     try:
         await session.flush()
@@ -278,21 +292,41 @@ async def flush_or_conflict(session: AsyncSession, message: str) -> None:
 
 
 async def _locked[Row: TrainingLesson | TrainingPath](
-    session: AsyncSession, actor: User, model: type[Row], row_id: uuid.UUID, key: str
+    session: AsyncSession,
+    actor: User,
+    model: type[Row],
+    row_id: uuid.UUID,
+    key: str,
+    *,
+    hold_course: bool = False,
 ) -> Row:
     """The row, held for this change; not found also when it is out of scope."""
+    refused = NotFoundError(
+        "Lesson not found" if model is TrainingLesson else "Path not found"
+    )
+    query = select(model).where(model.id == row_id, model.ended_at.is_(None))
+    if hold_course:
+        location = (
+            await session.execute(
+                query.with_only_columns(model.department_id, model.organisation_id)
+            )
+        ).one_or_none()
+        if (
+            location is None
+            or location.department_id
+            not in await permitted_departments(
+                session, actor, location.organisation_id, key
+            )
+        ):
+            raise refused
+        await lock_course(session, location.department_id)
     row = await session.scalar(
-        select(model)
-        .where(model.id == row_id, model.ended_at.is_(None))
-        .with_for_update()
-        .execution_options(populate_existing=True)
+        query.with_for_update().execution_options(populate_existing=True)
     )
     if row is None or row.department_id not in await permitted_departments(
         session, actor, row.organisation_id, key
     ):
-        raise NotFoundError(
-            "Lesson not found" if model is TrainingLesson else "Path not found"
-        )
+        raise refused
     return row
 
 
@@ -321,10 +355,9 @@ NAME_TAKEN = "Another path of this department has this name"
 async def add_lesson(
     *, session: AsyncSession, actor: User, payload: TrainingLessonInput
 ) -> TrainingLessonPublic:
-    organisation_id = await organisation_to_set(
+    organisation_id = await lock_course_to_set(
         session, actor, payload.organisation_id, payload.department_id
     )
-    await lock_course(session, payload.department_id)
     lesson = TrainingLesson(
         **payload.model_dump(exclude={"organisation_id"}),
         organisation_id=organisation_id,
@@ -450,16 +483,39 @@ async def _fill_path(
     """Put exactly these lessons and people on the path."""
     lessons = set(
         await session.scalars(
-            select(TrainingLesson.id).where(
+            select(TrainingLesson.id)
+            .where(
                 TrainingLesson.department_id == path.department_id,
                 TrainingLesson.ended_at.is_(None),
+                TrainingLesson.id.in_(payload.lesson_ids),
             )
+            .order_by(TrainingLesson.id)
+            .with_for_update(read=True, key_share=True)
         )
     )
     if not set(payload.lesson_ids) <= lessons:
         raise AppException("Choose lessons of this department", 400)
     if payload.member_ids:
-        here = {person.id for person in await people_of(session, path.department_id)}
+        # Transfers lock the user before employment. Take the membership FK locks
+        # in that order too, before holding the selected employment rows stable.
+        await session.execute(
+            select(User.id)
+            .where(User.id.in_(payload.member_ids))
+            .order_by(User.id)
+            .with_for_update(read=True, key_share=True)
+        )
+        here = set(
+            await session.scalars(
+                select(EmploymentRecord.user_id)
+                .where(
+                    EmploymentRecord.user_id.in_(payload.member_ids),
+                    EmploymentRecord.department_id == path.department_id,
+                    works_here_now(local_today()),
+                )
+                .order_by(EmploymentRecord.user_id)
+                .with_for_update(read=True)
+            )
+        )
         if not set(payload.member_ids) <= here:
             raise AppException("Choose people who work in this department", 400)
     before_lessons = list(
@@ -521,7 +577,7 @@ async def _fill_path(
 async def add_path(
     *, session: AsyncSession, actor: User, payload: TrainingPathInput
 ) -> TrainingPathPublic:
-    organisation_id = await organisation_to_set(
+    organisation_id = await lock_course_to_set(
         session, actor, payload.organisation_id, payload.department_id
     )
     path = TrainingPath(
@@ -546,7 +602,9 @@ async def change_path(
     path_id: uuid.UUID,
     payload: TrainingPathChange,
 ) -> TrainingPathPublic:
-    path = await _locked(session, actor, TrainingPath, path_id, COURSE_SET_KEY)
+    path = await _locked(
+        session, actor, TrainingPath, path_id, COURSE_SET_KEY, hold_course=True
+    )
     _check_version(path, payload.updated_at)
     path.name, path.name_key = payload.name, text_key(payload.name)
     path.everyone = payload.everyone
@@ -564,7 +622,9 @@ async def end(
     model: type[TrainingLesson] | type[TrainingPath],
     row_id: uuid.UUID,
 ) -> None:
-    row = await _locked(session, actor, model, row_id, COURSE_REMOVE_KEY)
+    row = await _locked(
+        session, actor, model, row_id, COURSE_REMOVE_KEY, hold_course=True
+    )
     row.ended_at = row.updated_at = utc_now()
     row.ended_by = actor.id
     await session.flush()

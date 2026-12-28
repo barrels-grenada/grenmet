@@ -109,6 +109,7 @@ function Lessons({
   progress: Awaited<ReturnType<typeof loadProgress>>;
 }) {
   const mine = progress.ok ? progress.value.data[0] : undefined;
+  const unavailable = !progress.ok && progress.reason === "unavailable";
   const otherLessons =
     progress.ok && mine
       ? progress.value.lessons.filter(
@@ -126,11 +127,14 @@ function Lessons({
       >
         My lesson record to print
       </Link>
-      {progress.ok ? null : (
+      {unavailable ? (
         <p className="text-muted-foreground" role="alert">
           We could not load your lessons just now. Refresh the page to try
           again.
         </p>
+      ) : null}
+      {unavailable || mine ? null : (
+        <p className="text-muted-foreground">No current lessons to show.</p>
       )}
       {progress.ok && mine && mine.cells.length > 0 ? (
         <>

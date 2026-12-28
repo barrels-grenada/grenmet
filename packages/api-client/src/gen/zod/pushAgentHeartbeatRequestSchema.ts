@@ -30,7 +30,7 @@ export const pushAgentHeartbeatRequestSchema = z.object({
     .optional(),
   /**
    * Oldest Pending At
-   * Time with a zone, at most ten minutes ahead. Send null to clear.
+   * Time with a zone, from the year 2000 to ten minutes ahead. Send null to clear.
    */
   oldest_pending_at: z
     .union([z.iso.datetime(), z.null().nullable()])

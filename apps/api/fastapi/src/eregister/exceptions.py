@@ -1,5 +1,7 @@
 """eRegister exceptions for messages that more than one module raises."""
 
+from datetime import datetime, timedelta
+
 from fastapi import status
 
 from src.exceptions import AppException, NotFoundError
@@ -23,6 +25,27 @@ class HourHeldError(AppException):
 class ReadingBatchTooLargeError(AppException):
     def __init__(self) -> None:
         super().__init__("Reading batch too large", status.HTTP_413_CONTENT_TOO_LARGE)
+
+
+class UploadCutOffError(AppException):
+    """The connection ended before the whole batch had arrived. Nobody reads the
+    answer. 408 is not one of the refusals for which a sender sets readings aside."""
+
+    def __init__(self) -> None:
+        super().__init__("The upload was cut off", status.HTTP_408_REQUEST_TIMEOUT)
+
+
+class UploadAllowanceUsedError(AppException):
+    """The device has stored all it may on this UTC day (429 until the next)."""
+
+    def __init__(self, now: datetime) -> None:
+        midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        wait = midnight + timedelta(days=1) - now
+        super().__init__(
+            "This device has stored all it may today",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(int(wait.total_seconds()))},
+        )
 
 
 class RegisterDatabaseUnavailableError(AppException):

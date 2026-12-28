@@ -12,7 +12,7 @@ export const LABEL_MAX = 120;
 
 /**
  * How long a code may work, in minutes. The API allows up to 48 hours; the screen
- * offers 24 at most while an unused code cannot be cancelled.
+ * offers 24 at most, because an unused code can be cancelled in the API but not here.
  */
 export const EXPIRY_CHOICES = [
   { minutes: 60, label: "1 hour" },

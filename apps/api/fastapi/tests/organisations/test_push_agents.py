@@ -862,6 +862,8 @@ async def test_heartbeat_validates_backlog_and_ignores_upload_time(
         {"oldest_pending_at": "2025-01-01T12:00:00"},
         {"oldest_pending_at": "2025-01-01T1200001234567Z"},
         {"oldest_pending_at": "2025-01-01T12:00:00-03:60"},
+        {"oldest_pending_at": "0001-01-01T12:00:00Z"},
+        {"oldest_pending_at": "1999-12-31T23:59:59Z"},
         {"oldest_pending_at": (utc_now() + timedelta(minutes=11)).isoformat() + "Z"},
     ):
         response = await async_client.post(HEARTBEAT, headers=token, json=invalid)

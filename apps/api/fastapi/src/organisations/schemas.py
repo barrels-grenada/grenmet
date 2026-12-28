@@ -562,7 +562,10 @@ class PushAgentHeartbeatRequest(BaseModel):
     pending_count: int | None = Field(default=None, strict=True, ge=0, le=1_000_000)
     oldest_pending_at: UtcDateTime | None = Field(
         default=None,
-        description="Time with a zone, at most ten minutes ahead. Send null to clear.",
+        description=(
+            "Time with a zone, from the year 2000 to ten minutes ahead. "
+            "Send null to clear."
+        ),
     )
 
     @field_validator("oldest_pending_at", mode="before")
@@ -576,6 +579,8 @@ class PushAgentHeartbeatRequest(BaseModel):
             raise ValueError("Time outside the supported range") from None
         if instant > utc_now() + timedelta(minutes=10):
             raise ValueError("Time is more than ten minutes ahead")
+        if instant.year < 2000:
+            raise ValueError("Time is before the year 2000")
         return instant
 
 

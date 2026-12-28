@@ -69,7 +69,7 @@ export function eregisterUploadStationReadingsMutationOptions<
 
 /**
  * `POST /api/v1/eregister/public/station-readings/{binding_id}`
- * @description Send up to 500 readings (256 KiB) with the station's device token. Each station of an organisation, instant and tag keeps its first content. Repeats count as duplicates and changed content counts as a conflict. No register entry or message is created.
+ * @description Send up to 500 readings (256 KiB) with the station's device token. Each station of an organisation, instant and tag keeps its first content. Repeats count as duplicates and changed content counts as a conflict. No register entry or message is created. A device may store 32 MiB in a UTC day, about 150,000 readings. The batch that reaches it is stored whole; after it 429 until the next day.
  * @summary Store raw readings from a paired station
  */
 export function useEregisterUploadStationReadings<TContext>(

@@ -3014,7 +3014,7 @@ contain a null character.
 | 401 | Stop and keep the queue until paired again. The token is missing, invalid, unknown, expired or revoked. User sessions, API keys and other schemes also fail. |
 | 403 | Keep the queue. Check device purpose and organisation suspension. |
 | 404 | Keep the queue. Check the binding and `ORG_PUSH_AGENTS_ENABLED`. A wrong binding reveals nothing about the station. |
-| 429 | Wait for `Retry-After` seconds. Uploads allow 30 per minute per device and share the 120 per minute address limit with heartbeats. |
+| 429 | Wait for `Retry-After` seconds. Uploads allow 30 per minute per device and share the 120 per minute address limit with heartbeats. A device may also store 32 MiB in a UTC day, about 150,000 usual readings; the batch that reaches it is stored whole, and `Retry-After` then points to the next UTC day. Duplicates and conflicts store nothing and use none of it. |
 | 503, other server errors or lost reply | Back off and retry the unchanged batch. Database outages give 503. |
 
 The receipt gives UTC `received_at` and integer counts `stored`, `duplicates`
@@ -3022,7 +3022,8 @@ and `conflicts`. The first reading for an organisation, binding, instant and tag
 stored, whichever of its devices sent it.
 An exact match of value, ordered status words and raw line counts as a duplicate.
 Any difference counts as a conflict. This also applies within a batch, in input
-order. The API logs the conflicting tag, time and device id without the value.
+order. The API logs one line per batch with the number of conflicts, the device id and
+the tag and time of the first, without the value.
 
 ### Public current conditions
 

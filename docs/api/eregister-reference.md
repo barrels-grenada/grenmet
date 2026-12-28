@@ -24,7 +24,13 @@ the upload stores nothing. **Decision:** a removal in the moment between that ch
 commit does not stop the batch, because closing that gap would hold a lock across two
 databases. The route commits the batch before updating the device's `last_upload_at`
 in the application database. A failed timestamp update leaves the receipt valid.
-There is no read route. These rows never enter the manual register, the decoded
+A device may store 32 MiB in a UTC day (`DAILY_BYTES`, about 150,000 usual readings).
+`station_upload_allowance` (migration `eregister_0016`) keeps the size of the rows that the
+device stored on its latest day, written in the same transaction as the readings. The batch
+that reaches the limit is stored whole and logged once; later ones get 429 until midnight UTC.
+There is no read route. **For the route that will read these values:** the first content of
+an instant and tag stays, so a value sent with a stolen token would stand before the real
+one. `device_id` tells which device sent it. These rows never enter the manual register, the decoded
 observation store, WIS2, public pages or messages.
 
 **Open retention decision.** GMS must specify how long to keep raw readings.

@@ -54,10 +54,12 @@ import { AddStaffDialog } from "./add-staff-dialog";
 import { CreateAccountDialog } from "./create-account-dialog";
 import { ManageUserDialog } from "./manage-user-dialog";
 import { PagesNotice, RetryNotice } from "./pages-notice";
+import { twoStepProblem } from "./superuser-action-error";
+import { TwoStepNotice } from "./two-step-notice";
 import type { Refusal } from "./use-all-pages";
 import {
-  ONLY_ON_SCREEN,
   onceMoreUnlessRefused,
+  STAFF_LIST_OPTIONS,
   useAllRoles,
   useAllUsers,
   useStaffRefusal,
@@ -78,9 +80,19 @@ const REFUSED: Record<Refusal, string> = {
 /** What this page needs to know of a list query. */
 interface ListQuery<T> {
   data: T | undefined;
+  error: unknown;
   isError: boolean;
   isFetching: boolean;
   refetch: (options: { cancelRefetch: boolean }) => unknown;
+}
+
+/** What is missing in the sign-in, when one of the lists was refused for it. */
+function twoStepProblemOf(queries: readonly { error: unknown }[]) {
+  return (
+    queries
+      .map(({ error }) => twoStepProblem(error))
+      .find((problem) => problem !== null) ?? null
+  );
 }
 
 // With part of the list missing, "no match" would not be known to be true.
@@ -145,10 +157,12 @@ function ListNotices({
   const outdated = [people, roles, assignments].filter(
     (query) => query.isError && query.data
   );
+  const problem = twoStepProblemOf(outdated);
   const peopleGap = people.data?.gap ?? null;
   const rolesGap = roles.data?.gap ?? null;
   return (
     <>
+      {problem ? <TwoStepNotice problem={problem} reading /> : null}
       {outdated.length > 0 ? (
         <RetryNotice
           busy={outdated.some((query) => query.isFetching)}
@@ -236,7 +250,7 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
   const rolesQuery = useAllRoles();
   const assignmentsQuery = useAuthGetRoleAssignments(
     {},
-    { query: { ...ONLY_ON_SCREEN, retry: onceMoreUnlessRefused } }
+    { query: { ...STAFF_LIST_OPTIONS, retry: onceMoreUnlessRefused } }
   );
 
   const roles = useMemo(() => rolesQuery.data?.items ?? [], [rolesQuery.data]);
@@ -368,17 +382,22 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
   const loading = queries.some((query) => query.isPending);
 
   if (loadFailed) {
+    const problem = twoStepProblemOf(queries);
     return (
       <WithoutList>
-        <RetryNotice
-          busy={queries.some((query) => query.isFetching && query.isFetched)}
-          message="Unable to load user management. Please try again."
-          onRetry={() => {
-            for (const query of queries) {
-              query.refetch({ cancelRefetch: false });
-            }
-          }}
-        />
+        {problem ? (
+          <TwoStepNotice problem={problem} reading />
+        ) : (
+          <RetryNotice
+            busy={queries.some((query) => query.isFetching && query.isFetched)}
+            message="Unable to load user management. Please try again."
+            onRetry={() => {
+              for (const query of queries) {
+                query.refetch({ cancelRefetch: false });
+              }
+            }}
+          />
+        )}
       </WithoutList>
     );
   }
@@ -485,10 +504,8 @@ function StaffList({ onRefusal }: { onRefusal: (refusal: Refusal) => void }) {
 }
 
 /**
- * The first staff list that is refused, for the table or for one person, ends the page as
- * a whole: the table, an open Manage and every other dialog go, and the lists with them
- * (`ONLY_ON_SCREEN`). That is one rule here, and none in each of them. The next visit
- * starts anew.
+ * A staff list that is denied for access ends the page as a whole. The table, open
+ * dialogs and their queries go together. The next visit starts anew.
  */
 export function UsersManager() {
   const [refusal, setRefusal] = useState<Refusal | null>(null);

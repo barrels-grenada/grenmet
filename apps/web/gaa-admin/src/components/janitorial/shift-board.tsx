@@ -9,7 +9,6 @@ import type {
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import {
@@ -38,7 +37,7 @@ import {
   saveZone,
 } from "./api";
 import { InactiveBadge } from "./portal";
-import { ActiveCheckbox, SaveDialog } from "./save-dialog";
+import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 
 /** Scheduled assignments for one zone and day, earliest shift first. */
 export function cellAssignments(
@@ -493,7 +492,7 @@ function ZoneDialog({
                       htmlFor={`${id}-a${area.id}`}
                       key={area.id}
                     >
-                      <Checkbox
+                      <DialogCheckbox
                         checked={areaIds.has(area.id)}
                         id={`${id}-a${area.id}`}
                         onCheckedChange={(value) =>

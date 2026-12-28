@@ -15,16 +15,26 @@ import { matchQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { Pages } from "@/lib/read-pages";
 import { readPages } from "@/lib/read-pages";
+import { twoStepProblem } from "./superuser-action-error";
 
 // The keys start with the generated ones, so invalidating a list refreshes these.
 // readPages retries each page itself. Never replay a refused list.
 
-/** The reader is not signed in any more (401), or may not read this (403). */
+/** A refused read (including a 403 that requires two-step sign-in). */
 export type Refusal = 401 | 403;
 
 export function refusalOf(error: unknown): Refusal | null {
   if (!error || typeof error !== "object" || !("status" in error)) return null;
   return error.status === 401 || error.status === 403 ? error.status : null;
+}
+
+/**
+ * The refusal that takes a page away: the reader is not signed in any more, or may not read
+ * this. Not when only the two-step sign-in is missing: the page then says how to sign in, and
+ * what is typed stays.
+ */
+export function endedAccess(error: unknown): Refusal | null {
+  return twoStepProblem(error) ? null : refusalOf(error);
 }
 
 /** For a list that is not paged: once more after a failure, but never after a refusal. */
@@ -42,6 +52,12 @@ export function onceMoreUnlessRefused(
  */
 export const ONLY_ON_SCREEN = { gcTime: 0, staleTime: 0 } as const;
 
+export const STAFF_LIST_OPTIONS = {
+  ...ONLY_ON_SCREEN,
+  refetchOnReconnect: (query: { state: { error: unknown } }) =>
+    !refusalOf(query.state.error),
+};
+
 const ALL_USERS = [...authGetUsersQueryKey({}), "all-pages"];
 const ALL_ROLES = [...authGetRolesQueryKey({}), "all-pages"];
 
@@ -54,8 +70,8 @@ const STAFF_LISTS = [
 ];
 
 /**
- * Tells when one of the staff lists is refused, whoever on the page read it. The cache
- * says it here before it tells the screens, so no old row is drawn beside the refusal.
+ * Ends access when one of the staff lists is refused, whoever on the page read it.
+ * A two-step refusal leaves the session and any open form in place.
  */
 export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
   const queryClient = useQueryClient();
@@ -63,7 +79,7 @@ export function useStaffRefusal(onRefusal: (refusal: Refusal) => void) {
     () =>
       queryClient.getQueryCache().subscribe((event) => {
         if (event.type !== "updated" || event.action.type !== "error") return;
-        const refusal = refusalOf(event.action.error);
+        const refusal = endedAccess(event.action.error);
         const { query } = event;
         if (
           refusal &&
@@ -104,7 +120,7 @@ export function rememberUser(queryClient: QueryClient) {
 
 export function useAllUsers() {
   return useQuery<Pages<UserPublic>, ResponseError>({
-    ...ONLY_ON_SCREEN,
+    ...STAFF_LIST_OPTIONS,
     queryKey: ALL_USERS,
     retry: false,
     queryFn: ({ signal }) =>
@@ -120,7 +136,7 @@ export function useAllUsers() {
 
 export function useAllRoles() {
   return useQuery<Pages<RolePublic>, ResponseError>({
-    ...ONLY_ON_SCREEN,
+    ...STAFF_LIST_OPTIONS,
     queryKey: ALL_ROLES,
     retry: false,
     queryFn: ({ signal }) =>

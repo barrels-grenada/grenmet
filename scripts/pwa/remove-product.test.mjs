@@ -58,6 +58,8 @@ test("two products can be taken out in either order", (t) => {
   const before = contents(root);
   createProduct(plan(root));
   const first = contents(root);
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "the first product");
   createProduct(
     readOptions(["zebra", "--port", "3098", "--title", "Zebra", "--root", root])
   );
@@ -90,6 +92,7 @@ test("removal leaves the lines of an app whose name starts the same", (t) => {
   for (const [path, source] of registrations(other)) {
     writeFileSync(join(root, path), source);
   }
+  git(root, "commit", "-qam", "another app");
   const before = contents(root);
   createProduct(plan(root));
   removeProduct(removal(root));

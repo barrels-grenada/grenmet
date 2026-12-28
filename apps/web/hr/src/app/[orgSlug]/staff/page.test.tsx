@@ -1,7 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
-import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
+import { loadSetupDepartments } from "@/lib/hr-setup";
+import {
+  loadOrganisationGrades,
+  loadOrganisationStaff,
+  loadStaffRecord,
+} from "@/lib/hr-staff";
 import OrganisationStaffPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -16,9 +21,12 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("@/lib/hr-setup", () => ({ loadSetupDepartments: vi.fn() }));
 vi.mock("@/lib/hr-staff", () => ({
   loadOrganisationGrades: vi.fn(),
   loadOrganisationStaff: vi.fn(),
+  loadStaffRecord: vi.fn(),
 }));
 vi.mock("./actions", () => ({ addStaffAction: vi.fn() }));
 
@@ -54,8 +62,8 @@ const PENDING = {
   email: "ben@example.com",
   name: "Ben Example",
   number: "S-002",
-  department_id: "dep-1",
-  grade_id: "grade-1",
+  department_id: "dep-2",
+  grade_id: "grade-2",
   mailbox_ready: false,
   email_verified: false,
   employment_ready: false,
@@ -73,6 +81,18 @@ const GRADE = {
   is_active: true,
 };
 
+const DEPARTMENTS = [
+  { id: "dep-1", organisation_id: GAA.id, code: "MET", name: "Meteorology" },
+  {
+    id: "dep-2",
+    organisation_id: GAA.id,
+    code: "OPS",
+    name: "Airport Operations",
+  },
+];
+
+const ADA_LINK = /^Ada Example/u;
+const BEN_LINK = /^Ben Example/u;
 const ADMIN_ONLY_NOTICE = /The staff list is for HR administrators/u;
 
 function params(orgSlug: string) {
@@ -81,6 +101,20 @@ function params(orgSlug: string) {
 
 beforeEach(() => {
   vi.mocked(loadMyOrganisations).mockReset();
+  vi.mocked(loadSetupDepartments).mockReset().mockResolvedValue({
+    ok: true,
+    departments: DEPARTMENTS,
+  });
+  vi.mocked(loadStaffRecord)
+    .mockReset()
+    .mockResolvedValue({
+      ok: true,
+      record: {
+        ...ADA,
+        department_name: "Meteorology",
+        grade_label: "Officer",
+      },
+    });
   vi.mocked(loadOrganisationStaff).mockReset();
   vi.mocked(loadOrganisationGrades).mockReset();
   vi.mocked(loadOrganisationGrades).mockResolvedValue({
@@ -107,23 +141,101 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     expect(loadOrganisationStaff).toHaveBeenCalledWith("tok-1", GAA.id);
     expect(screen.getByText("2 staff records")).toBeInTheDocument();
 
-    const items = within(
-      screen.getByRole("list", { name: "Staff" })
-    ).getAllByRole("listitem");
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("Ada Example");
-    expect(items[0]).toHaveTextContent("HR details ready");
-    expect(items[0]).toHaveTextContent("Account:enabled");
-    expect(items[0]).toHaveTextContent("Employee number:E-100");
+    const table = within(screen.getByRole("table", { name: "Staff" }));
     expect(
-      within(items[0] as HTMLElement).getByRole("link", { name: "Ada Example" })
+      table.getAllByRole("columnheader").map((cell) => cell.textContent)
+    ).toEqual(["Name", "Department", "Grade", "Number", "Needs attention"]);
+    const [, ada, ben] = table.getAllByRole("row");
+    expect(ada).toHaveTextContent("Meteorology");
+    expect(ada).toHaveTextContent("Officer");
+    expect(ada).toHaveTextContent("E-100");
+    expect(ada).not.toHaveTextContent("ada@example.com");
+    expect(
+      within(ada as HTMLElement).getByRole("link", { name: ADA_LINK })
     ).toHaveAttribute("href", `/gaa/staff/${ADA.user_id}`);
+    expect(ben).toHaveTextContent("Staff access awaiting approval");
+    expect(ben).not.toHaveTextContent("Email not confirmed");
+    expect(ben).not.toHaveTextContent("Account disabled");
+    expect(loadStaffRecord).toHaveBeenCalledWith("tok-1", GAA.id, ADA.user_id);
+    expect(
+      screen.getByRole("heading", { name: "Ada Example" })
+    ).toBeInTheDocument();
+  });
 
-    expect(items[1]).toHaveTextContent("Ben Example");
-    expect(items[1]).toHaveTextContent("HR details incomplete");
-    expect(items[1]).toHaveTextContent("Staff access:approval needed");
-    expect(items[1]).toHaveTextContent("Email:verification pending");
-    expect(items[1]).toHaveTextContent("Employee number:not set");
+  it("opens the requested record only when the staff list contains that id", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [ADA, PENDING],
+    });
+    await OrganisationStaffPage({
+      ...params("gaa"),
+      searchParams: Promise.resolve({ record: PENDING.user_id }),
+    });
+    await OrganisationStaffPage({
+      ...params("gaa"),
+      searchParams: Promise.resolve({ record: "unknown" }),
+    });
+    expect(loadStaffRecord).toHaveBeenNthCalledWith(
+      1,
+      "tok-1",
+      GAA.id,
+      PENDING.user_id
+    );
+    expect(loadStaffRecord).toHaveBeenNthCalledWith(
+      2,
+      "tok-1",
+      GAA.id,
+      ADA.user_id
+    );
+  });
+
+  it("searches all identity fields and combines the filters with the attention count", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [ADA, PENDING],
+    });
+    render(await OrganisationStaffPage(params("gaa")));
+    const search = screen.getByRole("searchbox", {
+      name: "Name, number or email",
+    });
+    const table = () => within(screen.getByRole("table", { name: "Staff" }));
+    for (const query of [" aDA ", "-100", "S-001", "da@EXAMPLE"]) {
+      fireEvent.change(search, { target: { value: query } });
+      expect(table().getAllByRole("link")).toHaveLength(1);
+      expect(table().getByRole("link", { name: ADA_LINK })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Needs attention 0" })
+      ).toBeInTheDocument();
+    }
+
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Needs attention 1" }));
+    expect(table().getAllByRole("link")).toHaveLength(1);
+    expect(table().getByRole("link", { name: BEN_LINK })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Department" }), {
+      target: { value: "dep-1" },
+    });
+    expect(
+      screen.getByRole("button", { name: "Needs attention 0" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("No staff found.")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear search and filters" })
+    );
+    expect(table().getAllByRole("link")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Everyone" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
   });
 
   it("shows a withdrawn credential, and someone whose employment is not active", async () => {
@@ -146,10 +258,17 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
       ],
     });
     render(await OrganisationStaffPage(params("gaa")));
-    const [withdrawn] = screen.getAllByRole("listitem");
+    const [, withdrawn] = screen.getAllByRole("row");
     expect(withdrawn).toHaveTextContent("Staff credential withdrawn");
     expect(withdrawn).not.toHaveTextContent("Staff access");
-    expect(screen.getByText("Employment not active")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("table", { name: "Staff" })).getAllByText(
+        "Employment not active"
+      ).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: "Needs attention 0" })
+    ).toBeInTheDocument();
   });
 
   it("says plainly when the organisation has no staff records yet", async () => {
@@ -164,7 +283,7 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
       screen.getByText("No staff records for this organisation yet.")
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("list", { name: "Staff" })
+      screen.queryByRole("table", { name: "Staff" })
     ).not.toBeInTheDocument();
   });
 
@@ -182,7 +301,7 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     expect(screen.getByText(ADMIN_ONLY_NOTICE)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("list", { name: "Staff" })
+      screen.queryByRole("table", { name: "Staff" })
     ).not.toBeInTheDocument();
   });
 
@@ -267,7 +386,7 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
 
     expect(loadOrganisationGrades).toHaveBeenCalledWith("tok-1", GAA.id);
     expect(
-      screen.getByText("Add staff", { selector: "summary" })
+      screen.getByText("Add staff", { selector: "summary span" })
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Email address")).toBeRequired();
     expect(
@@ -306,6 +425,35 @@ describe("organisation staff list (/<orgSlug>/staff)", () => {
     render(await OrganisationStaffPage(params("gaa")));
 
     expect(screen.getByText("1 staff record")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Needs attention 0" })
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
+  });
+  it("keeps the person and grade when the department names cannot be read", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    vi.mocked(loadOrganisationStaff).mockResolvedValue({
+      ok: true,
+      staff: [ADA],
+    });
+    vi.mocked(loadSetupDepartments).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    render(await OrganisationStaffPage(params("gaa")));
+
+    const table = within(screen.getByRole("table", { name: "Staff" }));
+    expect(table.getByRole("link", { name: ADA_LINK })).toBeInTheDocument();
+    expect(table.getByText("Officer")).toBeInTheDocument();
+    expect(table.queryByText("Meteorology")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: "Department" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Needs attention 0" })
+    ).toBeInTheDocument();
   });
 });

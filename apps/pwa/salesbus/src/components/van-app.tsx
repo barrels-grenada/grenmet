@@ -1,9 +1,13 @@
 "use client";
 
-import { AccountBar } from "@barrelsgd/pwa-kit/components/account-bar";
+import type { AppTabs } from "@barrelsgd/pwa-kit/components/app-bar";
+import { AppTop } from "@barrelsgd/pwa-kit/components/app-top";
 import { OfflineNotice } from "@barrelsgd/pwa-kit/components/no-connection";
 import type { CountedWork } from "@barrelsgd/pwa-kit/components/shared-phone";
-import { StillSignedIn } from "@barrelsgd/pwa-kit/components/shared-phone";
+import {
+  SignOutQuestion,
+  StillSignedIn,
+} from "@barrelsgd/pwa-kit/components/shared-phone";
 import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import {
   deleteDrafts,
@@ -21,6 +25,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
 import { SignInScreen } from "@/components/sign-in-screen";
+import type { Tab } from "@/components/workspace";
 import { Workspace } from "@/components/workspace";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
@@ -258,42 +263,32 @@ export function VanApp({
     }
   }
 
-  const signedIn = screen.name === "businesses" || screen.name === "work";
   const person = session?.person() ?? null;
+  const top = (tabs: AppTabs<Tab> | null) => (
+    <VanTop
+      notSignedOut={notSignedOut}
+      onSignOut={signOut}
+      onSwitch={(business) => {
+        if (session) {
+          void openBusinesses(session, setScreen, false, business);
+        }
+      }}
+      person={person}
+      screen={screen}
+      tabs={tabs}
+    />
+  );
+  const working = screen.name === "work";
 
   return (
-    <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:max-w-4xl">
-      {signedIn && session ? (
-        <AccountBar
-          app="Salesbus"
-          onSignOut={(counted) => signOut(session.person(), counted)}
-          onSwitch={
-            screen.name === "work"
-              ? () =>
-                  void openBusinesses(
-                    session,
-                    setScreen,
-                    false,
-                    screen.business
-                  )
-              : null
-          }
-          work={() => unfinishedOf(session.person())}
-        />
-      ) : (
-        <header className="flex min-h-11 items-center">
-          <p className="text-lg font-semibold">Salesbus</p>
-        </header>
-      )}
-
-      {notSignedOut ? (
-        <p
-          className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg font-semibold"
-          role="alert"
-        >
-          {NOT_CHECKED_NOTICE}
-        </p>
-      ) : null}
+    <main
+      className={`pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 ${
+        working
+          ? "md:h-dvh md:min-h-0 md:max-w-none md:overflow-hidden md:px-0"
+          : "gap-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+      }`}
+    >
+      {working ? null : top(null)}
 
       {screen.name === "checking" ? (
         <p className="text-pwa-muted text-lg" role="status">
@@ -335,9 +330,69 @@ export function VanApp({
           key={screen.business.id}
           onSessionEnded={() => setScreen(endedScreen)}
           session={session}
+          top={top}
         />
       ) : null}
     </main>
+  );
+}
+
+/** The top line, with the question before a sign-out that deletes something. */
+function VanTop({
+  notSignedOut,
+  onSignOut,
+  onSwitch,
+  person,
+  screen,
+  tabs,
+}: {
+  readonly notSignedOut: boolean;
+  readonly onSignOut: (
+    leaving: SignedIn | null,
+    counted: readonly CountedWork[]
+  ) => Promise<void>;
+  readonly onSwitch: (from: BusinessChoice) => void;
+  readonly person: SignedIn | null;
+  readonly screen: Screen;
+  readonly tabs: AppTabs<Tab> | null;
+}) {
+  const [asking, setAsking] = useState(false);
+  useBackStep(asking, () => setAsking(false));
+  const signedIn = screen.name === "businesses" || screen.name === "work";
+  const business = screen.name === "work" ? screen.business : null;
+  return (
+    <AppTop
+      app="Salesbus"
+      business={business?.name ?? null}
+      icon="van"
+      notice={notSignedOut ? NOT_CHECKED_NOTICE : null}
+      onSignOut={() => {
+        if (unfinishedOf(person).length > 0) {
+          setAsking(true);
+        } else {
+          void onSignOut(person, []);
+        }
+      }}
+      onSwitch={() => {
+        if (business) {
+          onSwitch(business);
+        }
+      }}
+      person={signedIn ? { email: person?.email ?? null } : null}
+      question={
+        asking && signedIn ? (
+          <SignOutQuestion
+            onSignOut={async (counted) => {
+              await onSignOut(person, counted);
+              setAsking(false);
+            }}
+            onStay={() => setAsking(false)}
+            work={() => unfinishedOf(person)}
+          />
+        ) : null
+      }
+      tabs={tabs}
+    />
   );
 }
 

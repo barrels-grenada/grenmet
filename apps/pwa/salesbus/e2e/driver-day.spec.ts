@@ -2,9 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 const HARBOUR = /Harbour Distributors/u;
-const CORNER = /Corner Shop/u;
-const BAY = /Bay Mart/u;
-const HILL = /Hill Shop/u;
+const CORNER = /^Corner Shop/u;
+const BAY = /^Bay Mart/u;
+const HILL = /^Hill Shop/u;
 const API = "http://localhost:3099";
 const ORG = "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d";
 const MILK = "9f1e2d3c-4b5a-4698-8a7b-6c5d4e3f2a1b";
@@ -239,12 +239,12 @@ test("a driver completes three stops and sees the day's totals", {
   await page.getByRole("button", { name: CORNER }).click();
   await page.getByRole("button", { name: "One more Milk 1L" }).click();
   await page.getByRole("button", { name: "One more Milk 1L" }).click();
-  await page.getByLabel("Cash collected (XCD)").fill("25");
+  await page.getByLabel("Cash taken (XCD)").fill("25");
   await page.getByRole("button", { name: "Save stop" }).click();
 
   await page.getByRole("button", { name: BAY }).click();
   await page.getByRole("button", { name: "One more Milk 1L" }).click();
-  await page.getByLabel("Cash collected (XCD)").fill("5");
+  await page.getByLabel("Cash taken (XCD)").fill("5");
   await page.getByRole("button", { name: "Save stop" }).click();
 
   await page.getByRole("button", { name: HILL }).click();

@@ -11,6 +11,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VanApp } from "@/components/van-app";
 import { BUSINESS_STORAGE_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
+import { finishSlide } from "@/test/sheet";
 import { countCalls, json, loginBody, routeFetch } from "@/test/van-fetch";
 
 vi.mock("@/env", () => ({
@@ -34,9 +35,10 @@ const PENDING_KEY = "barrels:sign-in:pending";
 const RE_HAS_CODE = /code=/u;
 
 const RE_HARBOUR_DISTRIBUTORS = /Harbour Distributors/u;
-const RE_CORNER_SHOP = /Corner Shop/u;
-const RE_BAY_MART = /Bay Mart/u;
-const RE_HILL_SHOP = /Hill Shop/u;
+const RE_SWITCH = /switch business/u;
+const RE_CORNER_SHOP = /^Corner Shop/u;
+const RE_BAY_MART = /^Bay Mart/u;
+const RE_HILL_SHOP = /^Hill Shop/u;
 const RE_ALREADY_SAVED_BY_SOMEONE_ELSE = /already saved by someone else/u;
 const RE_NO_ROUTES_YET = /No routes yet/u;
 const RE_STOPS_ONE_PER_LINE = /Stops, one per line/u;
@@ -316,7 +318,9 @@ describe("Salesbus sign-in at auth.barrels.gd", () => {
     const navigate = vi.fn();
     render(<VanApp navigate={navigate} />);
     await screen.findByText("North run");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    finishSlide();
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.origin).toBe("https://auth.example.test");
@@ -351,7 +355,9 @@ describe("Salesbus sign-in at auth.barrels.gd", () => {
     const navigate = vi.fn();
     render(<VanApp navigate={navigate} />);
     await screen.findByText("North run");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    finishSlide();
     const signIn = await screen.findByRole("button", {
       name: "Sign in with Barrels",
     });
@@ -464,14 +470,14 @@ describe("Salesbus day", () => {
     const more = screen.getByRole("button", { name: "One more Milk 1L" });
     fireEvent.click(more);
     fireEvent.click(more);
-    fireEvent.change(screen.getByLabelText("Cash collected (XCD)"), {
+    fireEvent.change(screen.getByLabelText("Cash taken (XCD)"), {
       target: { value: "25" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
     // Stop 2: one milk, cash 5.
     fireEvent.click(await screen.findByRole("button", { name: RE_BAY_MART }));
     fireEvent.click(screen.getByRole("button", { name: "One more Milk 1L" }));
-    fireEvent.change(screen.getByLabelText("Cash collected (XCD)"), {
+    fireEvent.change(screen.getByLabelText("Cash taken (XCD)"), {
       target: { value: "5" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
@@ -536,7 +542,7 @@ describe("Salesbus day", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: RE_CORNER_SHOP })
     );
-    fireEvent.change(screen.getByLabelText("Cash collected (XCD)"), {
+    fireEvent.change(screen.getByLabelText("Cash taken (XCD)"), {
       target: { value: "10" },
     });
     const save = screen.getByRole("button", { name: "Save stop" });
@@ -546,9 +552,9 @@ describe("Salesbus day", () => {
 
     await waitFor(() => expect(bodies).toHaveLength(1));
     gate.open?.();
-    expect(
+    await within(
       await screen.findByRole("button", { name: RE_CORNER_SHOP })
-    ).toBeDisabled();
+    ).findByText("Done");
     expect(bodies).toHaveLength(1);
   });
 
@@ -575,7 +581,7 @@ describe("Salesbus day", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: RE_CORNER_SHOP })
     );
-    fireEvent.change(screen.getByLabelText("Cash collected (XCD)"), {
+    fireEvent.change(screen.getByLabelText("Cash taken (XCD)"), {
       target: { value: "10" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
@@ -583,12 +589,12 @@ describe("Salesbus day", () => {
     expect(
       await screen.findByText("No connection. Check the signal and try again.")
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Cash collected (XCD)")).toHaveValue("10");
+    expect(screen.getByLabelText("Cash taken (XCD)")).toHaveValue("10");
     fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
 
-    expect(
+    await within(
       await screen.findByRole("button", { name: RE_CORNER_SHOP })
-    ).toBeDisabled();
+    ).findByText("Done");
     expect(ids).toHaveLength(2);
     expect(ids[0]).toBe(ids[1]);
   });
@@ -607,7 +613,7 @@ describe("Salesbus day", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: RE_CORNER_SHOP })
     );
-    fireEvent.change(screen.getByLabelText("Cash collected (XCD)"), {
+    fireEvent.change(screen.getByLabelText("Cash taken (XCD)"), {
       target: { value: "10" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save stop" }));
@@ -754,7 +760,7 @@ const ON_THE_ROAD = {
 };
 
 describe("Salesbus without internet", () => {
-  const cash = () => screen.getByLabelText("Cash collected (XCD)");
+  const cash = () => screen.getByLabelText("Cash taken (XCD)");
   const openCornerShop = async () =>
     fireEvent.click(
       await screen.findByRole("button", { name: RE_CORNER_SHOP })
@@ -839,7 +845,10 @@ describe("Salesbus without internet", () => {
     render(<VanApp navigate={navigate} />);
     await openCornerShop();
     typeCash("10");
+    fireEvent.click(screen.getByRole("button", { name: "Back to stops" }));
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    finishSlide();
     screen.getByText(RE_NOT_FINISHED);
     expect(navigate).not.toHaveBeenCalled();
     fireEvent.click(
@@ -863,6 +872,87 @@ describe("Salesbus without internet", () => {
     });
     render(<VanApp />);
     await screen.findByText(RE_KEPT);
+  });
+});
+
+describe("a stop on the route", () => {
+  const CORNER = RUN.stops[0]?.id ?? "";
+  const RECORDED = {
+    ...ON_THE_ROAD,
+    [`GET ${BASE}/runs/${RUN_ID}/visits`]: () =>
+      json(200, [
+        visitFrom({
+          id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4e",
+          stop_id: CORNER,
+          outcome: "visited",
+          arrived_at: "2026-12-05T13:10:00Z",
+          lines: [{ product_id: MILK, quantity: 2, unit_price_minor: 1250 }],
+          cash_collected_minor: 2000,
+        }),
+      ]),
+  };
+
+  it("shows what was recorded, and offers the next stop", async () => {
+    signInAlready();
+    routeFetch(RECORDED);
+    render(<VanApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: RE_CORNER_SHOP })
+    );
+    expect(screen.getByText("2 × Milk 1L")).toBeInTheDocument();
+    expect(screen.getByText("XCD 20.00")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save stop" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to stops" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Bay Mart" }));
+    screen.getByText("Stop 2 of 3");
+  });
+
+  it("changes a price in place, and keeps its box open while it is no amount", async () => {
+    signInAlready();
+    routeFetch(ON_THE_ROAD);
+    render(<VanApp />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: RE_CORNER_SHOP })
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "12.50 each, change the price of Milk 1L",
+      })
+    );
+    const box = screen.getByLabelText("Price of Milk 1L (XCD)");
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.blur(box);
+    expect(screen.getByLabelText("Price of Milk 1L (XCD)")).toBe(box);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "11" } });
+    fireEvent.blur(box);
+    screen.getByRole("button", {
+      name: "11 each, change the price of Milk 1L",
+    });
+  });
+
+  it("stands beside the route where there is room, the next one first", async () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      addEventListener: vi.fn(),
+      matches: true,
+      media,
+      removeEventListener: vi.fn(),
+    }));
+    signInAlready();
+    routeFetch(RECORDED);
+    render(<VanApp />);
+    await screen.findByRole("heading", { name: "Bay Mart" });
+    // Both are on the page, and there is nothing to go back from.
+    screen.getByRole("button", { name: RE_CORNER_SHOP });
+    expect(screen.queryByRole("button", { name: "Back to stops" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cash taken (XCD)"), {
+      target: { value: "10" },
+    });
+    // Another stop and back: what was typed is still there.
+    fireEvent.click(screen.getByRole("button", { name: RE_HILL_SHOP }));
+    expect(screen.getByLabelText("Cash taken (XCD)")).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: RE_BAY_MART }));
+    expect(screen.getByLabelText("Cash taken (XCD)")).toHaveValue("10");
   });
 });
 
@@ -893,7 +983,7 @@ describe("the phone's Back in Salesbus", () => {
     await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
     back();
     await screen.findByRole("button", { name: RE_CORNER_SHOP });
-    fireEvent.click(screen.getByRole("button", { name: "Switch business" }));
+    fireEvent.click(screen.getByRole("button", { name: RE_SWITCH }));
     await screen.findByRole("heading", { name: "Choose a business" });
     await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
     back();

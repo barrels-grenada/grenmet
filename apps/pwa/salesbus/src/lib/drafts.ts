@@ -71,12 +71,14 @@ export interface Drafts {
   readonly any: () => boolean;
   readonly route: DraftSlot<RouteDraft>;
   readonly stop: (runId: string, stopId: string) => DraftSlot<StopDraft>;
+  /** Whether anything is typed for this stop and not saved. */
+  readonly typed: (runId: string, stopId: string) => boolean;
 }
 
 export function draftsOf(userId: string | null, businessId: string): Drafts {
   const storage = browserLocalStorage();
   const stops = new Map<string, DraftSlot<StopDraft>>();
-  return {
+  const drafts: Drafts = {
     any: () => draftKeys(storage, VAN_APP, userId ?? undefined).length > 0,
     route: draftSlot({
       app: VAN_APP,
@@ -94,5 +96,7 @@ export function draftsOf(userId: string | null, businessId: string): Drafts {
       stops.set(scope, slot);
       return slot;
     },
+    typed: (runId, stopId) => drafts.stop(runId, stopId).read() !== null,
   };
+  return drafts;
 }

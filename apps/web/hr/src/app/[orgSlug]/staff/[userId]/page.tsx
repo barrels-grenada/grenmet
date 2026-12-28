@@ -49,7 +49,7 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
   if (access.state === "no-access") {
     return (
       <OrganisationPage account={session.userId}>
-        <NoAccess />
+        <NoAccess account={session.userId} />
       </OrganisationPage>
     );
   }

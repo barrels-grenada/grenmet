@@ -1580,6 +1580,41 @@ export {
   authSendEmailChangeCodeStatus429Schema,
 } from "./authSendEmailChangeCodeSchema.js";
 export {
+  authSessionStateBodySchema,
+  authSessionStateErrorSchema,
+  authSessionStateResponseSchema,
+  authSessionStateStatus200Schema,
+  authSessionStateStatus401Schema,
+  authSessionStateStatus404Schema,
+  authSessionStateStatus409Schema,
+  authSessionStateStatus422Schema,
+  authSessionStateStatus429Schema,
+} from "./authSessionStateSchema.js";
+export {
+  authSessionUnlockOptionsBodySchema,
+  authSessionUnlockOptionsErrorSchema,
+  authSessionUnlockOptionsResponseSchema,
+  authSessionUnlockOptionsStatus200Schema,
+  authSessionUnlockOptionsStatus400Schema,
+  authSessionUnlockOptionsStatus401Schema,
+  authSessionUnlockOptionsStatus404Schema,
+  authSessionUnlockOptionsStatus409Schema,
+  authSessionUnlockOptionsStatus422Schema,
+  authSessionUnlockOptionsStatus429Schema,
+} from "./authSessionUnlockOptionsSchema.js";
+export {
+  authSessionUnlockBodySchema,
+  authSessionUnlockErrorSchema,
+  authSessionUnlockResponseSchema,
+  authSessionUnlockStatus200Schema,
+  authSessionUnlockStatus400Schema,
+  authSessionUnlockStatus401Schema,
+  authSessionUnlockStatus404Schema,
+  authSessionUnlockStatus409Schema,
+  authSessionUnlockStatus422Schema,
+  authSessionUnlockStatus429Schema,
+} from "./authSessionUnlockSchema.js";
+export {
   authSignInOptionsErrorSchema,
   authSignInOptionsResponseSchema,
   authSignInOptionsStatus200Schema,
@@ -14927,6 +14962,8 @@ export {
 } from "./passesSubmitSchema.js";
 export { passInvalidReasonSchema } from "./passInvalidReasonSchema.js";
 export { passIssueSchema } from "./passIssueSchema.js";
+export { passkeyAssertionResponseSchema } from "./passkeyAssertionResponseSchema.js";
+export { passkeyAssertionSchema } from "./passkeyAssertionSchema.js";
 export { passkeyCeremonyVerifySchema } from "./passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
@@ -14943,6 +14980,7 @@ export { passReasonSchema } from "./passReasonSchema.js";
 export { passReviewReasonSchema } from "./passReviewReasonSchema.js";
 export { passSearchSchema } from "./passSearchSchema.js";
 export { passStatusSchema } from "./passStatusSchema.js";
+export { passwordResetResponseSchema } from "./passwordResetResponseSchema.js";
 export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";
 export { passwordResetSignInSchema } from "./passwordResetSignInSchema.js";
 export { pauseChangeSchema } from "./pauseChangeSchema.js";
@@ -16749,10 +16787,15 @@ export { sendObservationBodySchema } from "./sendObservationBodySchema.js";
 export { sendObservationRequestSchema } from "./sendObservationRequestSchema.js";
 export { serviceCalendarViewSchema } from "./serviceCalendarViewSchema.js";
 export { sessionAccessTokenResponseSchema } from "./sessionAccessTokenResponseSchema.js";
+export { sessionLockRequestSchema } from "./sessionLockRequestSchema.js";
 export { sessionLoginRequestSchema } from "./sessionLoginRequestSchema.js";
 export { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
 export { sessionPublicSchema } from "./sessionPublicSchema.js";
+export { sessionStatePublicPropertiesStatusEnumSchema } from "./sessionStatePublicPropertiesStatusEnumSchema.js";
+export { sessionStatePublicSchema } from "./sessionStatePublicSchema.js";
+export { sessionStateRequestSchema } from "./sessionStateRequestSchema.js";
 export { sessionTokenRequestSchema } from "./sessionTokenRequestSchema.js";
+export { sessionUnlockRequestSchema } from "./sessionUnlockRequestSchema.js";
 export { sessionUserPublicSchema } from "./sessionUserPublicSchema.js";
 export { settlementCashSchema } from "./settlementCashSchema.js";
 export { settlementChannelPropertiesChannelEnumSchema } from "./settlementChannelPropertiesChannelEnumSchema.js";

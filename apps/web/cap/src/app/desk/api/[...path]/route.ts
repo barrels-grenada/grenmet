@@ -1,8 +1,10 @@
-import type { SessionUserPublic } from "@barrelsgd/auth";
+import type { AuthConfig, SessionUserPublic } from "@barrelsgd/auth";
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
   exchangeSessionForAccessToken,
+  isLockedAnswer,
+  isSessionLocked,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
 import type { NextRequest } from "next/server";
@@ -123,6 +125,27 @@ function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
   return headers;
 }
 
+/** A locked session keeps its cookie, for the unlock on the page. */
+function refuseSession(error: unknown, config: AuthConfig): NextResponse {
+  if (isSessionLocked(error)) {
+    return NextResponse.json(
+      {
+        code: "session_locked",
+        detail: "Your desk session is locked. Unlock it to go on.",
+      },
+      { headers: { "Cache-Control": NO_STORE }, status: 401 }
+    );
+  }
+  const response = refuse(401, "Your desk session has ended.");
+  clearSessionCookieOnResponse(config, response);
+  return response;
+}
+
+/** A 401 that no unlock can answer: the cookie is of no more use. */
+async function isSessionOver(upstream: Response): Promise<boolean> {
+  return upstream.status === 401 && !(await isLockedAnswer(upstream));
+}
+
 async function handle(request: NextRequest): Promise<NextResponse> {
   const path = request.nextUrl.pathname.slice(DESK_API_PREFIX.length);
   // Only the allow-listed template and its UUIDs reach the upstream URL below.
@@ -146,9 +169,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     exchange = await exchangeSessionForAccessToken(config, sessionToken);
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
-      const response = refuse(401, "Your desk session has ended.");
-      clearSessionCookieOnResponse(config, response);
-      return response;
+      return refuseSession(error, config);
     }
     reportError(error, "cap-desk-proxy");
     return refuse(503, "The sign-in service did not answer.");
@@ -185,6 +206,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
+  const over = await isSessionOver(upstream);
   const response = new NextResponse(upstream.body, {
     status: upstream.status,
     headers: {
@@ -194,7 +216,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     },
   });
   clearNote(request, call, response);
-  if (upstream.status === 401) clearSessionCookieOnResponse(config, response);
+  if (over) clearSessionCookieOnResponse(config, response);
   return response;
 }
 

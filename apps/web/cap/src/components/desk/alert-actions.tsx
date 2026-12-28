@@ -1,5 +1,6 @@
 "use client";
 
+import { SIGN_IN_OPEN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { CapAlertPublic } from "@barrelsgd/api-client";
 import {
   capCancelAlert,
@@ -24,7 +25,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { useId, useRef, useState, useTransition } from "react";
+import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { AlertCheck } from "@/components/desk/alert-check";
 import { AlertCheckResult, useAlertCheck } from "@/components/desk/alert-check";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
@@ -65,6 +66,15 @@ type Dialog = "cancel" | "emergency" | "expire" | null;
 
 /** Opens a dialog from the button pressed, so the focus can return to it. */
 type OpenDialog = (dialog: Dialog, event: MouseEvent<HTMLElement>) => void;
+
+/**
+ * After these the page is not read again: it would be replaced by the other person's,
+ * or by the sign-in page, and what was typed here would be gone.
+ */
+const KEEPS_PAGE: ReadonlySet<DeskError["kind"]> = new Set([
+  "account",
+  "session",
+]);
 
 const STATE_TEXT: Record<string, string> = {
   DRAFT: "Draft. Nothing has gone out yet.",
@@ -501,6 +511,9 @@ function EmergencySection({
   );
 }
 
+const OPEN_AGAIN =
+  "The desk is open again. The last step was not done: check how the warning stands, then try again.";
+
 /**
  * A step was done before another account was found: the page still offers that step, and
  * it is not read again by itself, because that would bring the other person's page.
@@ -751,7 +764,12 @@ export function AlertActions({
   // the reason for a cancellation goes out with the Cancel message.
   const [note, setNote] = useState("");
   const [withdrawReason, setWithdrawReason] = useState("");
-  const [emergencyReason, setEmergencyReason] = useState("");
+  // Written for one text of the warning: asked for again once that is another one.
+  const version = alert.content_version ?? alert.updated_at;
+  const [emergency, setEmergency] = useState({ reason: "", version });
+  const emergencyReason = emergency.version === version ? emergency.reason : "";
+  const setEmergencyReason = (reason: string) =>
+    setEmergency({ reason, version });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [chosen, setChosen] = useState<StepChoice | null>(null);
   const [error, setError] = useState<DeskError | null>(null);
@@ -771,6 +789,23 @@ export function AlertActions({
   );
   const isAuthor = isAuthorOf(alert, userId);
   const updatable = canIssueUpdate(alert, permissions);
+
+  const { again: checkAgain } = check;
+  const signedOut = (error ?? failure?.error)?.kind === "session";
+  // Before the page shows that it was locked: an unlock right after that must be heard.
+  useLayoutEffect(() => {
+    if (!signedOut) return;
+    // Unlocked: now the page can say how the warning stands, not that it is locked.
+    const opened = () => {
+      setError(null);
+      setFailure(null);
+      setMessage(OPEN_AGAIN);
+      checkAgain();
+      startRefresh(() => router.refresh());
+    };
+    window.addEventListener(SIGN_IN_OPEN_EVENT, opened);
+    return () => window.removeEventListener(SIGN_IN_OPEN_EVENT, opened);
+  }, [checkAgain, router, signedOut]);
 
   // Back to the button after "Go back"; to the result once a step was started.
   const finalFocus: FinalFocus = () =>
@@ -828,8 +863,7 @@ export function AlertActions({
       setError(problem);
       // The reason was written for the older text.
       if (problem.kind === "changed") setEmergencyReason("");
-      // Reading the page again would replace it by the other person's.
-      if (problem.kind === "account") return;
+      if (KEEPS_PAGE.has(problem.kind)) return;
       check.again();
     } finally {
       setBusy(false);
@@ -857,7 +891,7 @@ export function AlertActions({
       setFailure(outcome);
       // The first step took the note with it.
       if (outcome.failedAt > 0) setNote("");
-      if (outcome.error.kind === "account") {
+      if (KEEPS_PAGE.has(outcome.error.kind)) {
         setBusy(false);
         return;
       }

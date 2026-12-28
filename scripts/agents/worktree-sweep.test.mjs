@@ -9,6 +9,7 @@ import {
   knownOutput,
   parseArgs,
   run,
+  scanCache,
   scanGenerated,
 } from "./worktree-sweep.mjs";
 
@@ -325,7 +326,7 @@ test("key stores, SSH keys and service-account files block", () => {
 test("a folder past the walk cap keeps the worktree", () => {
   const dir = mkdtempSync(join(tmpdir(), "sweep-cap-"));
   mkdirSync(join(dir, "dist"));
-  for (let i = 0; i < 20_001; i++)
+  for (let i = 0; i < 60_001; i++)
     writeFileSync(join(dir, "dist", `f${i}.js`), "");
   const hits = scanGenerated(dir, "dist");
   assert.equal(hits.length, 1);
@@ -337,6 +338,23 @@ test("a folder past the walk cap keeps the worktree", () => {
   assert.equal(verdict.remove, false);
   assert.match(verdict.why, TOO_MANY);
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("a folder of exactly the walk cap still passes", () => {
+  const files = (count) => () =>
+    Array.from({ length: count }, (_, i) => ({
+      name: `f${i}.js`,
+      isDirectory: () => false,
+      isFile: () => true,
+    }));
+  assert.deepEqual(scanGenerated("/x", "dist", { list: files(60_000) }), []);
+  const over = scanGenerated("/x", "dist", { list: files(60_001) });
+  assert.match(over[0], TOO_MANY);
+  // The same limit holds for a tool cache.
+  const cache = (count) =>
+    scanCache("/x", ".ruff_cache", { list: files(count) });
+  assert.deepEqual(cache(60_000), []);
+  assert.match(cache(60_001)[0], TOO_MANY);
 });
 
 test("the idle check is repeated right before each removal", () => {
@@ -480,4 +498,247 @@ test("a worktree the quarantine keeps by policy (locked, copied) is not a failur
   });
   assert.equal(code, 0);
   assert.ok(lines.includes("keep locked: locked worktree"));
+});
+
+test("a compiled file with a secret-like name passes only beside its own source", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-compiled-"));
+  const pkg = join(dir, "packages/api");
+  try {
+    mkdirSync(join(pkg, "src/gen"), { recursive: true });
+    mkdirSync(join(pkg, "dist/gen"), { recursive: true });
+    writeFileSync(
+      join(pkg, "package.json"),
+      JSON.stringify({ main: "./dist/index.js" })
+    );
+    writeFileSync(join(pkg, "src/gen/tokenSchema.ts"), "");
+    for (const ext of [".js", ".js.map", ".d.ts", ".d.ts.map"])
+      writeFileSync(join(pkg, `dist/gen/tokenSchema${ext}`), "");
+    const line = "!! packages/api/dist/";
+    assert.deepEqual(blockingFiles(line, dir), []);
+    // The same file listed on its own gets the same answer.
+    const loose = "!! packages/api/dist/gen/tokenSchema.js";
+    assert.deepEqual(blockingFiles(loose, dir), []);
+    assert.equal(
+      blockingFiles("!! packages/api/dist/gen/secret.js", dir).length,
+      1
+    );
+    // Our builds write no such file, and only TypeScript is compiled.
+    writeFileSync(join(pkg, "src/gen/tokenList.js"), "");
+    const foreign = ["tokenSchema.cjs", "tokenSchema.mjs", "tokenList.js"];
+    for (const name of foreign) {
+      const path = join(pkg, "dist/gen", name);
+      writeFileSync(path, "");
+      const hit = `!! packages/api/dist/gen/${name}`;
+      assert.deepEqual(blockingFiles(line, dir), [hit]);
+      assert.deepEqual(blockingFiles(hit, dir), [hit]);
+      rmSync(path);
+    }
+    for (const name of ["secret.js", "tokenSchema.json", ".env", "a.pem"])
+      writeFileSync(join(pkg, "dist/gen", name), "");
+    assert.deepEqual(blockingFiles(line, dir).sort(), [
+      "!! packages/api/dist/gen/.env",
+      "!! packages/api/dist/gen/a.pem",
+      "!! packages/api/dist/gen/secret.js",
+      "!! packages/api/dist/gen/tokenSchema.json",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a secret-like file in a cache or hook folder blocks, a type checker's own file does not", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-cache-secret-"));
+  const secrets = [
+    "credentials.json",
+    "service-account.json",
+    "service-account.meta.json",
+    "api-token.txt",
+    "secrets.json",
+  ];
+  try {
+    for (const folder of [".ruff_cache", ".mypy_cache", ".husky/_"]) {
+      const inside = join(dir, folder, "3.14");
+      mkdirSync(inside, { recursive: true });
+      for (const name of secrets) {
+        const path = `${folder}/3.14/${name}`;
+        writeFileSync(join(dir, path), "{}");
+        assert.deepEqual(blockingFiles(`!! ${folder}/`, dir), [`!! ${path}`]);
+        assert.equal(blockingFiles(`!! ${path}`, dir).length, 1, path);
+        rmSync(join(dir, path));
+      }
+      assert.deepEqual(blockingFiles(`!! ${folder}/`, dir), []);
+    }
+    const cached = ".mypy_cache/3.14/google/credentials";
+    mkdirSync(join(dir, cached), { recursive: true });
+    for (const file of [
+      ".mypy_cache/3.14/secrets.meta.json",
+      ".mypy_cache/3.14/tokenize.data.json",
+      `${cached}/__init__.meta.ff`,
+    ]) {
+      writeFileSync(join(dir, file), "{}");
+      assert.deepEqual(blockingFiles(`!! ${file}`, dir), [], file);
+    }
+    assert.deepEqual(blockingFiles("!! .mypy_cache/", dir), []);
+    // The exception is the type checker's: the same name elsewhere blocks.
+    writeFileSync(join(dir, ".ruff_cache/secrets.meta.json"), "{}");
+    assert.equal(blockingFiles("!! .ruff_cache/", dir).length, 1);
+    // A cache inside a folder with such a name is still only a cache.
+    mkdirSync(join(dir, "apps/tokens/.ruff_cache"), { recursive: true });
+    assert.deepEqual(blockingFiles("!! apps/tokens/.ruff_cache/", dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("nothing with a secret-like name on its path passes, in any folder that is cleared", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-rule-"));
+  const caches = [
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".hypothesis",
+    ".content-collections",
+    ".husky/_",
+  ];
+  const outputs = ["pkg/dist", "pkg/build", "pkg/coverage"];
+  const blocked = (path) => {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), "{}");
+    const top = [...caches, ...outputs].find((c) => path.startsWith(`${c}/`));
+    // As one collapsed folder, as a collapsed parent folder and on its own.
+    const parent = path.slice(0, path.lastIndexOf("/"));
+    for (const line of [`!! ${top}/`, `!! ${parent}/`, `!! ${path}`])
+      assert.equal(blockingFiles(line, dir).length, 1, line);
+    rmSync(join(dir, top), { recursive: true });
+  };
+  try {
+    mkdirSync(join(dir, "pkg"));
+    writeFileSync(
+      join(dir, "pkg/package.json"),
+      JSON.stringify({ main: "./dist/a.js", module: "./build/a.js" })
+    );
+    for (const folder of [...caches, ...outputs])
+      for (const path of [
+        "x/credentials.json",
+        "x/private-keys/production.json",
+        "x/secrets/production.json",
+        "x/secrets/deep/production.json",
+      ])
+        blocked(`${folder}/${path}`);
+    // A folder that cannot be a module is not the type checker's.
+    blocked(".mypy_cache/3.14/private-keys/production.meta.json");
+    // Below a module named `secrets` only the type checker's own files pass.
+    const own = ".mypy_cache/3.14/secrets/deep/__init__.meta.json";
+    mkdirSync(join(dir, own, ".."), { recursive: true });
+    writeFileSync(join(dir, own), "{}");
+    for (const line of ["!! .mypy_cache/", "!! .mypy_cache/3.14/secrets/"])
+      assert.deepEqual(blockingFiles(line, dir), [], line);
+    assert.deepEqual(blockingFiles(`!! ${own}`, dir), []);
+    // Compiled Python needs its source when its name is secret-like.
+    mkdirSync(join(dir, "src/__pycache__"), { recursive: true });
+    writeFileSync(join(dir, "src/__pycache__/tokens.cpython-314.pyc"), "");
+    assert.equal(blockingFiles("!! src/__pycache__/", dir).length, 1);
+    writeFileSync(join(dir, "src/tokens.py"), "");
+    assert.deepEqual(blockingFiles("!! src/__pycache__/", dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a plain file with the name of a tool cache is somebody's own file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-cache-file-"));
+  try {
+    for (const name of [
+      ".mypy_cache",
+      ".pytest_cache",
+      ".ruff_cache",
+      ".hypothesis",
+      ".content-collections",
+      ".husky/_",
+    ])
+      for (const path of [name, `apps/api/${name}`, `dist/${name}`]) {
+        const line = `!! ${path}`;
+        assert.deepEqual(blockingFiles(line, dir), [line]);
+      }
+    mkdirSync(join(dir, ".ruff_cache"));
+    assert.deepEqual(blockingFiles("!! .ruff_cache/", dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a secret-like folder in build output blocks before any rule that passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-output-order-"));
+  try {
+    for (const output of ["dist", "coverage", "build"]) {
+      const folder = `${output}/secrets`;
+      mkdirSync(join(dir, folder, ".ruff_cache"), { recursive: true });
+      mkdirSync(join(dir, folder, "__pycache__"));
+      for (const rest of [
+        ".ruff_cache/",
+        ".ruff_cache/notes.txt",
+        ".mypy_cache/3.14/app.meta.json",
+        "__pycache__/",
+        "tsconfig.tsbuildinfo",
+      ]) {
+        const line = `!! ${folder}/${rest}`;
+        assert.deepEqual(blockingFiles(line, dir), [line]);
+      }
+      // The type checker's own module names still pass, and a package's folders.
+      assert.deepEqual(
+        blockingFiles(
+          `!! ${output}/.mypy_cache/3.14/secrets/app.meta.json\n!! .mypy_cache/3.14/${output}/secrets/app.meta.json\n!! node_modules/pkg/${output}/tokens/app.js`,
+          dir
+        ),
+        []
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("husky, Python and tool caches pass when ignored, other content in them blocks", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-caches-"));
+  try {
+    mkdirSync(join(dir, "src/__pycache__"), { recursive: true });
+    writeFileSync(join(dir, "src/__pycache__/a.cpython-314.pyc"), "");
+    mkdirSync(join(dir, ".ruff_cache"));
+    const ignored = [
+      "!! .husky/_/husky.sh",
+      "!! .ruff_cache/",
+      "!! apps/web/x/next-env.d.ts",
+      "!! apps/web/x/tsconfig.tsbuildinfo",
+      "!! src/__pycache__/",
+    ].join("\n");
+    assert.deepEqual(blockingFiles(ignored, dir), []);
+    writeFileSync(join(dir, "src/__pycache__/notes.md"), "");
+    assert.deepEqual(blockingFiles(ignored, dir), [
+      "!! src/__pycache__/notes.md",
+    ]);
+    assert.equal(blockingFiles("?? .husky/_/mine.sh", dir).length, 1);
+    assert.equal(blockingFiles("!! .husky/notes.md", dir).length, 1);
+    assert.equal(blockingFiles("!! .husky/_/.env", dir).length, 1);
+    assert.equal(blockingFiles("!! x/tsconfig.tsbuildinfo/", dir).length, 1);
+    mkdirSync(join(dir, ".hypothesis/private"), { recursive: true });
+    writeFileSync(join(dir, ".hypothesis/server.pem"), "");
+    assert.deepEqual(blockingFiles("!! .hypothesis/", dir).sort(), [
+      "!! .hypothesis/private",
+      "!! .hypothesis/server.pem",
+    ]);
+    // A type checker names its cache files after modules such as `secrets`.
+    mkdirSync(join(dir, ".mypy_cache/3.14"), { recursive: true });
+    writeFileSync(join(dir, ".mypy_cache/3.14/secrets.meta.json"), "{}");
+    assert.deepEqual(blockingFiles("!! .mypy_cache/", dir), []);
+    // Only a tsconfig*.json declares an output folder, not its ignored cache.
+    mkdirSync(join(dir, "pkg"));
+    writeFileSync(join(dir, "pkg/package.json"), "{}");
+    writeFileSync(
+      join(dir, "pkg/tsconfig.tsbuildinfo"),
+      '{"outDir":"./build"}'
+    );
+    assert.equal(knownOutput(dir, "pkg/build"), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

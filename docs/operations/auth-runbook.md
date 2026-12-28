@@ -22,8 +22,10 @@ FastAPI also calls `POST /api/email/render` to render email templates.
 1. Open GMS Admin and use your own approved staff account. If Auth asks who is signing
    in, check the name and choose **Use another account** as needed. If GMS Admin opens
    directly, check the name in the account menu before entering an observation.
-2. To start the GMS Admin sign-in from Auth, your last sign-in must be within ten
-   minutes. If Auth asks you to sign in again, follow that prompt. If it opens the
+2. One sign-in opens GMS Admin and every other staff app of this browser for up to 12
+   hours, while you worked in one of them in the last hour. After an hour without
+   activity the page is locked: unlock it with your passkey or password, and what you
+   typed is still there. If Auth asks you to sign in again, follow that prompt. If it opens the
    password form and you use emailed codes, choose **Email me a code instead**.
 3. If prompted to **Set up two-step verification**, choose **Open account security**,
    set up your authenticator, save your recovery codes and sign in again. If asked to
@@ -59,7 +61,8 @@ liveness and readiness rules: [infrastructure](../infrastructure.md#health-check
 | Sign-in loops after the code step | `AUTH_APP_URL` wrong, or `AUTH_ALLOWED_RETURN_HOSTS` on auth lacks the app's host | The owner corrects the variable and redeploys with the owner's go ([env](../env.md)) |
 | Return link goes to the account home instead of the app | `returnTo` failed the safe-return check (`src/lib/return-to.ts`) | The target host must be allowed; check the host list |
 | Emails look unstyled or are not sent | The email render endpoint fails or `EMAIL_RENDER_SECRET` differs from the API's | Check auth logs and the shared secret |
-| 401 from the session exchange | Session expired or revoked | Clear the cookie and sign in again |
+| 401 `session_locked` from the session exchange | A staff app was not used for an hour; the session is kept | Unlock the page with the passkey or password. Do not clear the cookie: that ends the sign-in and loses typed work |
+| Any other 401 from the session exchange | The sign-in ended: its 12 hours are over, or it was signed out | Sign in again. Keep an open page open and use its "Sign in again" link, which opens a new tab |
 | Old password, security or sessions links return 308 | By design: those pages moved to the account app (ADR-0057) | Use `account.barrels.gd` |
 
 ## Roll back
@@ -72,4 +75,4 @@ production deploys need the owner's go. For an incident, start with the
 
 Do not roll back the API image to a release from before encrypted TOTP support without
 reading the warning in the incident runbook (Rollback). To end all sessions, use
-**Sign out of all apps** in Auth or **Log out of all apps** in GMS Admin.
+**Sign out of all apps** in Auth or **Log out on every device** in GMS Admin.

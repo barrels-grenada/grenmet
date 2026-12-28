@@ -63,7 +63,7 @@ export default async function VehicleFaultsPage({
               return (
                 <section aria-label={name} key={id}>
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-lg font-semibold break-words">
+                    <h2 className="min-w-0 text-lg font-semibold">
                       {name}
                     </h2>
                     <a

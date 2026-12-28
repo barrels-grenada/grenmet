@@ -297,6 +297,7 @@ export default async function HandoverListPage({
           : "Shift handover"
       }
     >
+      <h1 className="text-2xl font-semibold">Shift handover</h1>
       <a className={LINK} href={`${base}/log`}>
         Back to the log
       </a>

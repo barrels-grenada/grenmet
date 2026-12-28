@@ -96,6 +96,7 @@ export default async function IncidentsPage({
           : "Incidents"
       }
     >
+      <h1 className="text-2xl font-semibold">Incidents</h1>
       <nav aria-label="Incident filter" className="flex flex-wrap gap-2">
         <a className={`hover:bg-muted ${COMPACT_LINK}`} href={base}>
           Back to Now

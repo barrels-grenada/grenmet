@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +32,20 @@ import LogPage from "./page";
 afterEach(cleanup);
 
 describe("the ops log page", () => {
+  it("shows one page heading in the main area", async () => {
+    render(
+      await LogPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    const headings = within(screen.getByRole("main")).getAllByRole("heading", {
+      level: 1,
+    });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("Ops log");
+  });
+
   it("allows a picker with a long log name to shrink within the filter row", async () => {
     render(
       await LogPage({

@@ -291,6 +291,24 @@ describe("the workshop", () => {
       .map((part) => part.getAttribute("aria-label"));
     expect(names).toEqual(["Truck 2, Crew truck", "Car 1, Crew truck"]);
   });
+
+  it("lets a long vehicle heading shrink beside its link", async () => {
+    const word = "AirportMaintenance".repeat(10);
+    const name = `Truck 2, ${word}`;
+    loads.loadFaults.mockResolvedValue(
+      ok({
+        can,
+        count: 1,
+        faults: [FAULT],
+        vehicles: new Map([["v-1", vehicle({ name: word })]]),
+      })
+    );
+    await show(VehicleFaultsPage({ params }));
+    const row = within(screen.getByRole("region", { name }));
+    expect(row.getByRole("heading", { level: 2, name })).toHaveClass("min-w-0");
+    const link = row.getByRole("link", { name: (label) => label.endsWith(name) });
+    expect(link).toHaveAttribute("href", "/gaa/vehicles/v-1");
+  });
 });
 
 describe("the details", () => {

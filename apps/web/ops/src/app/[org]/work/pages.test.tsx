@@ -190,6 +190,21 @@ describe("one work order", () => {
   };
   const mine = { assigned_to: "u-me", status: "in_progress" };
 
+  it("constrains the work and note field to the same grid on narrow screens", async () => {
+    const word = "RunwayLighting".repeat(12);
+    await open({
+      ...mine,
+      title: word,
+      description: `Fault: ${word}`,
+      checks: [check({ label: word })],
+    });
+    const heading = screen.getByRole("heading", { level: 1, name: word });
+    const grid = heading.closest(".grid");
+    const note = screen.getByRole("textbox", { name: "Add a note" });
+    expect(grid).toHaveClass("grid-cols-1");
+    expect(note.closest(".grid")).toBe(grid);
+  });
+
   it("can be given to a person, by somebody who may, until it is done", async () => {
     const may = { ...ALL, assign: true, start: false };
     const people = [

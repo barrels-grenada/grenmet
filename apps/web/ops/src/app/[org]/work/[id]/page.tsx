@@ -241,7 +241,7 @@ function Order({ me, order, org, people }: Part & { people: People | null }) {
   return (
     // The work beside its notes where there is room, such as on a tablet sideways.
     <div className="@container">
-      <div className="grid gap-x-10 gap-y-6 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-6 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
           <header className="space-y-1">
             <p className="text-muted-foreground">{order.number}</p>

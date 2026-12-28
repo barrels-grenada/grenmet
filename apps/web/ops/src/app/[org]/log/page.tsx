@@ -99,6 +99,7 @@ export default async function LogPage({
         result.kind === "ok" ? `${result.organisationName}, ops log` : "Ops log"
       }
     >
+      <h1 className="text-2xl font-semibold">Ops log</h1>
       <div className="flex flex-wrap gap-2">
         <a className={`hover:bg-muted ${COMPACT_LINK}`} href={base}>
           Back to Now

@@ -238,13 +238,14 @@ export function createProduct(plan) {
 }
 
 /**
- * How to undo it with git. The stash keeps everything that is not committed, also work
- * that was there before; the second line clears what git ignores in the new folders.
+ * How to undo it with git. What git ignores in the new folders goes first, while the
+ * app's own .gitignore still says what that is. The stash keeps everything that is not
+ * committed, also work that was there before.
  */
 export function undoSteps(plan) {
   const folders = [...backendFolders(plan), `apps/pwa/${plan.name}`].join(" ");
-  return `  git stash push --include-untracked
-  git clean -fdX ${folders}
+  return `  git clean -fdX ${folders}
+  git stash push --include-untracked
   node scripts/product/generate.mjs`;
 }
 
@@ -296,7 +297,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     }
     console.log(`\n${handSteps(plan)}`);
     console.log(
-      `\nTry it: pnpm dev:pwa:${plan.name}.\n\nTo undo it before the first commit:\n${undoSteps(plan)}`
+      `\nTry it: pnpm dev:pwa:${plan.name}.\n\nTo undo it before the first commit (settings files such as .env.local in the new folders are deleted, the rest is kept in the stash):\n${undoSteps(plan)}`
     );
   } catch (error) {
     if (error instanceof UsageError) {

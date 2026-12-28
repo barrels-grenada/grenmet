@@ -11,11 +11,16 @@ import {
 import { join } from "node:path";
 import test from "node:test";
 import { generate, lockedLike } from "../product/generate.mjs";
-import { createProduct, head, readOptions } from "../product/new-product.mjs";
+import {
+  createProduct,
+  head,
+  readOptions,
+  undoSteps,
+} from "../product/new-product.mjs";
 import { renamed } from "../product/phone-app.mjs";
 import { added, blocks } from "../product/registrations.mjs";
 import { UsageError } from "./new-app.mjs";
-import { API, contents, fixture, plan, repo } from "./product-fixture.mjs";
+import { API, contents, fixture, git, plan, repo } from "./product-fixture.mjs";
 
 const PLACEHOLDER = /__[A-Z_]+__/u;
 const TEXT = /\.(?:py|md|json|tsx?|mjs|css)$/u;
@@ -154,6 +159,26 @@ test("refuses a name that is no plain word, or that something already has", (t) 
   }
   // HR's parking permits own the `parking.` keys.
   assert.throws(named("parking"), TAKEN);
+});
+
+test("the git lines it prints put everything away again", (t) => {
+  const root = fixture(t);
+  const before = contents(root);
+  const trial = plan(root);
+  createProduct(trial);
+  // What working on it leaves behind; the app's own .gitignore names the last one.
+  for (const path of [
+    "apps/pwa/trial/node_modules/next/index.js",
+    "apps/pwa/trial/next-env.d.ts",
+    `${API}/src/trial/__pycache__/a.pyc`,
+  ]) {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), "");
+  }
+  const lines = undoSteps(trial).split("\n");
+  assert.equal(lines.pop().trim(), "node scripts/product/generate.mjs");
+  for (const line of lines) git(root, ...line.trim().split(" ").slice(1));
+  assert.deepEqual(contents(root), before);
 });
 
 test("a missing place stops the command before it writes", (t) => {

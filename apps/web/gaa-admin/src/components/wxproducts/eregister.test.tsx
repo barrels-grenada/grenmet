@@ -172,7 +172,7 @@ it("keeps the register and aviation reports gated when the SYNOP read is refused
   expect(
     screen.getByText("METAR reports are shown to register staff only.")
   ).toBeTruthy();
-  expect(screen.queryByText(codedReport(metar.raw_tac))).toBeNull();
+  expect(document.body).not.toHaveTextContent(metar.raw_tac);
 });
 
 it("says no observations are saved when the live read is empty", async () => {

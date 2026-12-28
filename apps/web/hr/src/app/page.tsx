@@ -1,3 +1,5 @@
+import { SignInWatch } from "@barrelsgd/admin-kit/components/sign-in-watch";
+import { signOutOf } from "@barrelsgd/admin-kit/lib/sign-out";
 import type { Metadata } from "next";
 import { PageAccountProvider } from "@/components/account-form";
 import { NoAccess } from "@/components/no-access";
@@ -31,7 +33,7 @@ export default async function OrganisationPickerPage() {
       </p>
     );
   } else if (load.organisations.length === 0) {
-    body = <NoAccess />;
+    body = <NoAccess account={session.userId} />;
   } else {
     body = <OrganisationList organisations={load.organisations} />;
   }
@@ -42,6 +44,12 @@ export default async function OrganisationPickerPage() {
       id="main-content"
     >
       <PageAccountProvider account={session.userId}>
+        <SignInWatch
+          account={session.userId}
+          coverOthers
+          name={session.name ?? session.email}
+          signOut={signOutOf(session.userId, { action: "/auth/logout" })}
+        />
         <header className="space-y-1">
           <p className="text-muted-foreground text-sm font-medium">
             Barrels HR

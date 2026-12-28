@@ -88,7 +88,7 @@ import { DataTable } from "@barrelsgd/admin-kit/components/data-table";
 
 The standard is `docs/web/admin-kit.md` (ADR-0068). Layout comes from GMS Admin; colour comes from each app.
 
-- The kit draws, the app decides: no API calls, no session reading, no permission checks, no `process.env`, no brand colours (semantic tokens only: no `--gm-*`, no hard-coded colours), never a GAA or Barrels mark. Apps pass `brand`, `navigation` (already filtered by role, `filterNavigation`), `user` and the optional slots.
+- The kit draws, the app decides: no API calls, no session reading, no permission checks, no `process.env`, no brand colours (semantic tokens only: no `--gm-*`, no hard-coded colours), never a GAA or Barrels mark. Apps pass `brand`, `navigation` (already filtered by role, `filterNavigation`), `user` and the optional slots. One exception: `staffSignIn` (`{account, signOut}`, staff apps only) adds the name with "Not you?", the warning before the sign-in locks or ends, and the lock itself; it talks to the app's own `POST /auth/lock` (`packages/auth` README, "Lock and unlock").
 - Pass icons as elements (`<House />`), not components, so a Server Component can hand the navigation to the shell. Functions (`isActive`) cannot cross that boundary: use `activeMatch` unless the config lives in a client module.
 - Detail pages: `activePrefixes: ["/studio/x/bookings"]` keeps an item current on pages it owns; a direct match on another item still wins.
 - Touch: sidebar rows, the sidebar toggle, search and the icon buttons are 44 px under `pointer-coarse:` and 32 px with a mouse.

@@ -52,15 +52,6 @@ const userParser = {
   parse: (payload: unknown) => userPublicSchema.parse(payload),
 };
 
-/** The person's app token, exchanged from this app's own session cookie. */
-async function accessTokenFromCookie(): Promise<string> {
-  const config = getAuthConfig();
-  const token = await readSessionCookie(config);
-  if (!token) throw new Error(SIGN_IN_TO_MANAGE);
-  const session = await exchangeSessionForAccessToken(config, token);
-  return session.access_token;
-}
-
 /**
  * The app token, only when it belongs to the account the page was opened for: another
  * person may have signed in on this browser since. The check is on the very exchange
@@ -162,12 +153,20 @@ async function guarded<T>(
   }
 }
 
-/** Security details, read on the server with the current session. */
-export async function loadSecurity() {
+/**
+ * Security details, read on the server with the current session. A page that is open
+ * already names its `account`: it then gets nobody else's.
+ */
+export async function loadSecurity(account?: string) {
   const config = getAuthConfig();
   const token = await readSessionCookie(config);
   if (!token) throw new Error(SIGN_IN_TO_MANAGE);
   const currentSession = await exchangeSessionForAccessToken(config, token);
+  const refusal =
+    account === undefined
+      ? null
+      : accountRefusal(account, currentSession.user.id);
+  if (refusal) throw new PageAccountError(refusal);
   const security = await authGetAccountSecurity({
     client: securityClient(currentSession.access_token),
   }).unwrap();
@@ -390,11 +389,18 @@ export async function sendDisableCodeAction(
   return { error: null, codeSent: true };
 }
 
-export async function revokeSecuritySession(id: string) {
-  return authRevokeSecuritySession({
-    path: { session_id: id },
-    client: securityClient(await accessTokenFromCookie()),
-  }).unwrap();
+/** Sign one session out. A failed call throws; a page of another account gets a sentence. */
+export async function revokeSecuritySession(id: string, account: string) {
+  try {
+    await authRevokeSecuritySession({
+      path: { session_id: id },
+      client: securityClient(await accessTokenFromCookieFor(account)),
+    }).unwrap();
+    return { status: "ok" } as const;
+  } catch (error) {
+    if (error instanceof PageAccountError) return notThisAccount(error);
+    throw error;
+  }
 }
 
 /** The sentence for a refused email change. The API's wording is kept for a 4xx. */

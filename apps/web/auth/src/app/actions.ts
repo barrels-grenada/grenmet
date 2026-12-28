@@ -7,10 +7,7 @@ import { reportError } from "@/lib/report-error";
 import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
 import { returnForAccount } from "@/lib/return-for-account";
 import { getRequestedAppName, getSafeReturnTo } from "@/lib/return-to";
-import type {
-  PasswordResetSignInResponse,
-  SessionLoginResponse,
-} from "@/lib/session";
+import type { SessionLoginResponse } from "@/lib/session";
 import {
   clearSessionCookie,
   createSession,
@@ -19,7 +16,7 @@ import {
   logoutSession,
   readSessionCookie,
   requestPasswordRecovery,
-  resetPasswordAndSignIn,
+  resetPassword,
   writeSessionCookie,
 } from "@/lib/session";
 import type { SignedInPerson } from "@/lib/signed-in-person";
@@ -127,6 +124,9 @@ export async function signInAction(
 
 /** Where "Sign out of Barrels on this phone" lands: its own page, never `all=1`. */
 const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone" as Route;
+/** The same when the API did not confirm it: the page then claims less. */
+const SIGNED_OUT_UNCONFIRMED_PATH =
+  "/signed-out?done=phone-unconfirmed" as Route;
 const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 
 /**
@@ -134,7 +134,8 @@ const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
  * - that account is still signed in: what the button says;
  * - another account is signed in now: none, and the person is asked who is
  *   signing in;
- * - nobody is: none are left to end;
+ * - nobody is: this browser's session. It can be past its hour without activity, and
+ *   is then kept for an unlock until it is ended here (ADR-0086);
  * - unknown (an outage), or the form names no account (a page from before an
  *   update): this browser's session only, whoever it belongs to, so a sign-out is
  *   never refused and never reaches another device.
@@ -142,7 +143,7 @@ const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 async function sessionsToEnd(
   account: string,
   wanted: "all" | "one"
-): Promise<"all" | "one" | "none" | "ask"> {
+): Promise<"all" | "one" | "ask"> {
   if (!account) return "one";
   let person: SignedInPerson | null;
   try {
@@ -151,7 +152,7 @@ async function sessionsToEnd(
     reportError(error, "auth-session");
     return "one";
   }
-  if (!person) return "none";
+  if (!person) return "one";
   return person.id === account ? wanted : "ask";
 }
 
@@ -168,16 +169,16 @@ async function endSession({
   if (sessions === "ask") redirect(whoIsSigningInPath(null));
 
   const sessionToken = await readSessionCookie();
-  let endedAll = false;
+  let ended = false;
 
-  if (sessionToken && sessions !== "none") {
+  if (sessionToken) {
     try {
       if (sessions === "all") {
         await logoutAllSessions(sessionToken);
-        endedAll = true;
       } else {
         await logoutSession(sessionToken);
       }
+      ended = true;
     } catch {
       // Clearing the local cookie still signs the browser out even if the upstream
       // session is already gone.
@@ -187,7 +188,12 @@ async function endSession({
   await clearSessionCookie();
   // Only a confirmed end of every session may land on the page that says so;
   // otherwise the plain signed-out page tells the truth (this browser only).
-  if (returnTo === SIGNED_OUT_ALL_PATH && !endedAll) redirect("/signed-out");
+  if (returnTo === SIGNED_OUT_ALL_PATH && !(ended && sessions === "all")) {
+    redirect("/signed-out");
+  }
+  if (returnTo === SIGNED_OUT_THIS_DEVICE_PATH && !ended) {
+    redirect(SIGNED_OUT_UNCONFIRMED_PATH);
+  }
   redirect(returnTo ?? "/");
 }
 
@@ -247,68 +253,39 @@ export async function forgotPasswordAction(
   }
 }
 
+/** The person signs in next, with the new password: the link alone opens nothing. */
 export async function resetPasswordAction(
   _previousState: ResetPasswordState,
   formData: FormData
 ): Promise<ResetPasswordState> {
   const token = readString(formData, "token");
   const newPassword = readString(formData, "new_password");
-  const totpCode = readString(formData, "totp_code");
 
   if (!token) {
-    return {
-      error: "Reset token is missing. Request a new link.",
-      next: null,
-      success: false,
-    };
+    return { error: "Reset token is missing. Request a new link." };
   }
 
   if (!newPassword) {
-    return { error: "New password is required.", next: null, success: false };
+    return { error: "New password is required." };
   }
 
-  let response: PasswordResetSignInResponse;
+  let saved: Awaited<ReturnType<typeof resetPassword>>;
   try {
-    response = await resetPasswordAndSignIn({ token, newPassword, totpCode });
+    saved = await resetPassword({ token, newPassword });
   } catch (error) {
     reportError(error, "auth-reset-password");
-    if (isAuthApiError(error) && error.detail === MFA_REQUIRED_DETAIL) {
-      // The first attempt without a code is the prompt, not a failure. Nothing
-      // has changed yet and the link still works.
-      return {
-        error: totpCode
-          ? "That code was not accepted. Try the current code from your authenticator."
-          : null,
-        next: "mfa",
-        success: false,
-      };
-    }
     return {
       error: isAuthApiError(error)
         ? error.detail
         : "Unable to reach the auth service.",
-      next: null,
-      success: false,
     };
   }
-
-  const session = response.session;
-  if (!session) {
-    // Saved, but this account has to sign in with an emailed code.
-    return { error: null, next: null, success: true };
-  }
-
-  try {
-    await writeSessionCookie(session.session_token, session.session_expires_at);
-  } catch (error) {
-    reportError(error, "auth-session");
-    return {
-      error:
-        "Your password was changed, but we could not sign you in. Sign in with your new password.",
-      next: null,
-      success: false,
-    };
-  }
-
-  redirect(returnForAccount(await takeResetReturn(), session.user.id) ?? "/");
+  return {
+    done: {
+      email: saved.email ?? "",
+      passwordReady: saved.password_ready ?? null,
+      returnTo: await takeResetReturn(),
+    },
+    error: null,
+  };
 }

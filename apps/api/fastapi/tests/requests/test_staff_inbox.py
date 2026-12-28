@@ -3,11 +3,12 @@
 import asyncio
 import json
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +17,7 @@ from src.audit.models import AuditEntry
 from src.notifications.models import Notification, OutboundEmail
 from src.requests import router, service
 from src.requests.models import RequestSettings, SenderRequest
-from src.utils.datetime import utc_now
+from src.requests.schemas import RequestNoteCreate
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 from tests.requests.support import API, ITEM, PAST, Desk, open_desk
@@ -624,25 +625,73 @@ async def test_note_retry_records_one_note(
     assert changed.status_code == 409, changed.text
 
 
+@pytest.mark.parametrize(
+    "opened_at",
+    [
+        "2026-12-28T12:00:00.123Z",
+        "2026-12-28T16:00:00.123+04:00",
+        "2026-12-28T12:00:00.123",
+    ],
+    ids=["page-utc", "offset", "no-zone"],
+)
 async def test_an_expired_note_form_cannot_recreate_its_note(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
+    opened_at: str,
 ) -> None:
     desk = await open_desk(db_async, async_client)
     base = f"/requests/{await desk.request_id()}"
-    opened = utc_now()
+    opened = datetime(2026, 12, 28, 12, microsecond=123000, tzinfo=UTC).replace(
+        tzinfo=None
+    )
+    monkeypatch.setattr(router, "utc_now", lambda: opened)
     headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
-    body = {"text": "They phoned.", "opened_at": opened.isoformat()}
+    body = {"text": "They phoned.", "opened_at": opened_at}
     first = await desk.post(f"{base}/notes", headers, body)
     assert first.status_code == 201, first.text
-    later = opened + idempotency.TTL + timedelta(minutes=1)
+    later = opened + idempotency.TTL + timedelta(seconds=1)
     monkeypatch.setattr(router, "utc_now", lambda: later)
     refused = await desk.post(f"{base}/notes", headers, body)
     assert refused.status_code == 422, refused.text
     assert "notes first" in refused.json()["detail"]
     current = await async_client.get(f"{API}/org{base}", headers=desk.owner_headers)
     assert current.json()["history"] == first.json()["history"]
+
+
+async def test_a_note_form_from_the_future_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    base = f"/requests/{await desk.request_id()}"
+    now = datetime(2026, 12, 28, 12, tzinfo=UTC).replace(tzinfo=None)
+    monkeypatch.setattr(router, "utc_now", lambda: now)
+    headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
+    refused = await desk.post(
+        f"{base}/notes",
+        headers,
+        {"text": "They phoned.", "opened_at": "2026-12-28T12:01:00.000Z"},
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == "Open the request again to send this note"
+
+
+def test_note_opened_at_must_fit_in_utc() -> None:
+    with pytest.raises(ValidationError, match="The date is out of range"):
+        RequestNoteCreate.model_validate(
+            {"text": "They phoned.", "opened_at": "0001-01-01T00:00:00+04:00"}
+        )
+
+
+def test_note_opened_at_is_an_optional_date_time() -> None:
+    schema = RequestNoteCreate.model_json_schema()
+    assert schema["required"] == ["text"]
+    assert schema["properties"]["opened_at"]["anyOf"] == [
+        {"type": "string", "format": "date-time"},
+        {"type": "null"},
+    ]
 
 
 async def test_a_found_item_sent_twice_is_one_item(

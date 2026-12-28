@@ -1,11 +1,11 @@
 """API shapes of public requests (#1892)."""
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from enum import Enum
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, EmailStr, Field, model_validator
+from pydantic import AfterValidator, EmailStr, Field, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
@@ -235,6 +235,17 @@ class RequestNoteCreate(FormModel):
     text: Text = Field(min_length=2, max_length=1000)
     #: When a keyed form opened. It may be retried for 24 hours from this time.
     opened_at: UtcDateTime | None = None
+
+    @field_validator("opened_at")
+    @classmethod
+    def _opened_at_in_utc(cls, value: datetime | None) -> datetime | None:
+        # The note route compares this with utc_now(), a naive UTC time.
+        if value is None or value.tzinfo is None:
+            return value
+        try:
+            return value.astimezone(UTC).replace(tzinfo=None)
+        except OverflowError as error:
+            raise ValueError("The date is out of range") from error
 
 
 class RequestAssignment(SeenForm):

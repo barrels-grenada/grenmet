@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { grantCreateSchema } from "./grantCreateSchema.js";
 import { janitorialGrantSchema } from "./janitorialGrantSchema.js";
+import { stepUpRefusalBodySchema } from "./stepUpRefusalBodySchema.js";
 
 /**
  * Response Janitorialcreategrants
@@ -22,10 +23,11 @@ export const janitorialCreateGrantsStatus201Schema = z.array(
 export const janitorialCreateGrantsStatus401Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * StepUpRefusalBody
+ * A 403 from a route that can ask for a recent code (ADR-0070): the readable
+ * ``detail``, and ``code`` when a code is what is missing.
  */
-export const janitorialCreateGrantsStatus403Schema = apiErrorSchema;
+export const janitorialCreateGrantsStatus403Schema = stepUpRefusalBodySchema;
 
 /**
  * ApiError

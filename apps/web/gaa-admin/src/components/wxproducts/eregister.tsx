@@ -110,6 +110,7 @@ type SaveOutcome =
   | { kind: "saved"; record: RegisterObservationRead }
   | { kind: "approved"; id: string }
   | { kind: "confirm"; holder: RegisterObservationRead }
+  | { kind: "review" }
   | { kind: "rejected" }
   | null;
 
@@ -234,8 +235,8 @@ function heldMessage(state: string): string {
 
 function unconfirmedMessage(sameValues: boolean): string {
   return sameValues
-    ? "Could not confirm whether it was approved. Try again to check, and do not save it again until it is confirmed."
-    : "Could not confirm whether the earlier values were approved. Your changes are not saved. Try again to check.";
+    ? "Could not confirm whether it was approved. Check the saved hour before pressing again."
+    : "Could not confirm whether the earlier values were approved. Your changes are not saved. Check the saved hour before pressing again.";
 }
 
 function toReportRows(
@@ -444,6 +445,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // station amounts that the pressures are worked out from.
   const [approvedShown, setApprovedShown] = useState<string | null>(null);
   const [approvalNotes, setApprovalNotes] = useState(0);
+  const shownNotes = useRef(new Set<string>());
+  const notesReplacement = useRef<RegisterObservationRead | undefined>(
+    undefined
+  );
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   // True for the whole of an approval run (the lock), whatever message it shows.
   const [approvalBusy, setApprovalBusy] = useState(false);
@@ -659,6 +664,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   // The question is about the notes of an earlier check.
   function closeApprovalQuestion() {
+    shownNotes.current.clear();
+    notesReplacement.current = undefined;
     setApprovalStatus((current) =>
       current === "confirming" ? "idle" : current
     );
@@ -710,6 +717,39 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   function pendingApproval(): PendingApproval | null {
     const pending = unconfirmedRef.current;
     return pending?.iso === iso ? pending : null;
+  }
+
+  function approvalFailure(message: string) {
+    const pending = pendingApproval();
+    setApprovalStatus("error");
+    setApprovalMessage(
+      pending ? unconfirmedMessage(pending.key === formKey) : message
+    );
+  }
+
+  function reviewApprovalNotes(
+    issues: readonly ValidationIssue[],
+    closed: number,
+    confirmed?: RegisterObservationRead
+  ): boolean {
+    const notes = issues
+      .filter((issue) => issue.severity === "warning")
+      .map(({ cell, code, field, message }) =>
+        JSON.stringify([cell, code, field, message])
+      );
+    if (earlierHour) notes.push(JSON.stringify([earlierHour]));
+    if (notes.every((note) => shownNotes.current.has(note))) return false;
+    if (closed !== closedCount.current) {
+      approvalFailure(
+        "Not approved: the form was changed or left during the check. Read the notes and press again."
+      );
+      return true;
+    }
+    for (const note of notes) shownNotes.current.add(note);
+    notesReplacement.current = confirmed;
+    setApprovalNotes(notes.length);
+    setApprovalStatus("confirming");
+    return true;
   }
 
   /** The entries of the list for the hour shown. */
@@ -789,7 +829,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   }
 
   async function saveObservation(
-    confirmed?: RegisterObservationRead
+    confirmed?: RegisterObservationRead,
+    reviewNotes?: (issues: readonly ValidationIssue[]) => boolean
   ): Promise<SaveOutcome> {
     setSaveState("saving");
     // An unclear accept is settled before anything is saved: the register may
@@ -827,6 +868,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     if (!checked?.valid) {
       setSaveState(checked ? "idle" : "unchecked");
       return null;
+    }
+    if (reviewNotes?.(checked.issues)) {
+      setSaveState("idle");
+      return { kind: "review" };
     }
     const record = {
       station_id: STATION.number,
@@ -998,7 +1043,12 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     if (noSignal()) return null;
     setSaving(true);
     try {
-      const result = await saveObservation(confirmed);
+      const result = await saveObservation(
+        confirmed,
+        action === "approve"
+          ? (issues) => reviewApprovalNotes(issues, closed, confirmed)
+          : undefined
+      );
       if (result?.kind === "confirm") {
         // Another entry holds the hour, or other values in the same one: the readings
         // are only here, and nothing of them can be sent.
@@ -1039,7 +1089,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     if (saved?.key === formKey) return saved.record.id;
     const result = await persistDraft("draft");
     if (!result || result.kind === "rejected") return null;
-    if (result.kind === "confirm") return;
+    if (result.kind === "confirm" || result.kind === "review") return;
     return result.kind === "saved" ? result.record.id : result.id;
   });
 
@@ -1150,18 +1200,16 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     }
     const result = await persistDraft("approve", confirmed, closed);
     if (result?.kind === "rejected") {
-      setApprovalStatus("error");
-      setApprovalMessage("Not approved: the observation was not saved.");
+      approvalFailure("Not approved: the observation was not saved.");
       return;
     }
     if (!result) {
-      setApprovalStatus("error");
-      setApprovalMessage(
+      approvalFailure(
         "Not approved: the observation was not saved. Fix any errors above, or try again."
       );
       return;
     }
-    if (result.kind === "confirm") return;
+    if (result.kind === "confirm" || result.kind === "review") return;
     if (result.kind === "approved") {
       await announceApproved(result.id);
       return;
@@ -1273,8 +1321,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     try {
       await work();
     } catch {
-      setApprovalStatus("error");
-      setApprovalMessage(
+      approvalFailure(
         "Something went wrong and it is not certain whether it was approved. Check the observation list before trying again."
       );
     } finally {
@@ -1285,39 +1332,25 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   const startApproval = () =>
     guardedApproval(async () => {
+      shownNotes.current.clear();
       const closed = closedCount.current;
       const checked = await checkObservation();
       if (!checked?.valid) {
-        setApprovalStatus("error");
-        setApprovalMessage(
+        approvalFailure(
           checked
             ? "Not approved: fix the errors listed above."
             : "Not approved: the checks could not run. Try again."
         );
         return;
       }
-      const notes =
-        checked.issues.filter((issue) => issue.severity === "warning").length +
-        (earlierHour ? 1 : 0);
-      if (notes > 0 && closed !== closedCount.current) {
-        setApprovalStatus("error");
-        setApprovalMessage(
-          "Not approved: the form was changed or left during the check. Read the notes and press again."
-        );
-        return;
-      }
-      if (notes > 0) {
-        setApprovalNotes(notes);
-        setApprovalStatus("confirming");
-        return;
-      }
+      if (reviewApprovalNotes(checked.issues, closed)) return;
       await runApproval(undefined, closed);
     });
 
   const approval: ApprovalController = {
     busy: approvalBusy,
-    cancel: () => setApprovalStatus("idle"),
-    confirm: () => guardedApproval(runApproval),
+    cancel: closeApprovalQuestion,
+    confirm: () => guardedApproval(() => runApproval(notesReplacement.current)),
     message: approvalMessage,
     start: startApproval,
     status: approvalStatus,

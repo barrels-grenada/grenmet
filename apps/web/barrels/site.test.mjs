@@ -28,7 +28,10 @@ const CONNECT_SRC = /connect-src ([^;]*);/u;
 const QUOTED = /"([^"]+)"/u;
 const BUILD = new URL("./build.mjs", import.meta.url).pathname;
 const TEST_SITE_KEY = "0xTESTKEY";
-const buildWith = (key) => execFileSync("node", [BUILD, key]);
+// The tests read the live site (branch main) unless they name another branch.
+const LIVE_BUILD = { ...processEnv, CF_PAGES_BRANCH: "main" };
+const buildWith = (key) =>
+  execFileSync("node", [BUILD, key], { env: LIVE_BUILD });
 before(() => {
   buildWith(TEST_SITE_KEY);
 });
@@ -339,7 +342,7 @@ test("quotedOrigins finds URLs in all three quote styles", () => {
 
 const buildEnv = (env) =>
   execFileSync("node", [BUILD, TEST_SITE_KEY], {
-    env: { ...processEnv, CF_PAGES_BRANCH: "", ...env },
+    env: { ...LIVE_BUILD, ...env },
   });
 
 test("apiOriginFor: production only for the main branch (#2183)", () => {
@@ -361,7 +364,7 @@ test("a preview build calls staging; the main build calls production (#2183)", (
   try {
     for (const [env, origin] of [
       [{ CF_PAGES_BRANCH: "dev" }, STAGING_API_ORIGIN],
-      [{}, STAGING_API_ORIGIN],
+      [{ CF_PAGES_BRANCH: "" }, STAGING_API_ORIGIN],
       [{ CF_PAGES_BRANCH: "main" }, PRODUCTION_API_ORIGIN],
     ]) {
       buildEnv(env);
@@ -385,7 +388,7 @@ test("a preview build calls staging; the main build calls production (#2183)", (
 const LINKING_FILE = /\.html$|^llms\.txt$|^forecast-logic\.mjs$/u;
 // The status page has no staging copy and only shows the live services.
 const LIVE_APP =
-  /https:\/\/(?!status\.)(?:[a-z0-9-]+\.)?barrels\.gd(?![\w-]|\.\w)/u;
+  /https:\/\/(?:(?:www\.)?babydollbeautybar\.com|(?!status\.)(?:[a-z0-9-]+\.)?barrels\.gd)(?![\w-]|\.\w)/u;
 
 test("a test copy links to no live app; the main build only to live ones", () => {
   const linking = () =>
@@ -393,12 +396,13 @@ test("a test copy links to no live app; the main build only to live ones", () =>
       .filter((file) => LINKING_FILE.test(file))
       .map((file) => [file, read(file)]);
   try {
-    for (const branch of ["staging", "dev"]) {
+    // The preview of a pull request is built with no branch name.
+    for (const branch of ["staging", "dev", ""]) {
       buildEnv({ CF_PAGES_BRANCH: branch });
       const files = linking();
       assert.ok(files.length > 9, "every page was read");
       for (const [file, text] of files)
-        assert.doesNotMatch(text, LIVE_APP, `${file} on ${branch}`);
+        assert.doesNotMatch(text, LIVE_APP, `${file} on "${branch}"`);
       assert.ok(
         read("index.html").includes(
           'href="https://bookings.staging.barrels.gd/studio/signup"'

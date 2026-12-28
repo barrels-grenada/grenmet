@@ -9,6 +9,8 @@ const HOME = "barrels.staging.barrels.gd";
 // One label at most before barrels.gd, so a staging address never matches.
 const LIVE_ADDRESS =
   /https:\/\/(?:([a-z0-9-]+)\.)?barrels\.gd(?![\w-]|\.\w)/giu;
+// A client's site outside barrels.gd; its test copy books at a demo studio.
+const BABYDOLL = /https:\/\/(?:www\.)?babydollbeautybar\.com(?![\w-]|\.\w)/giu;
 // The status page has no staging copy; it only shows the live services.
 const NO_STAGING_COPY = new Set(["staging", "status"]);
 
@@ -29,15 +31,17 @@ export function isStagingAddress(address: string | undefined): boolean {
   );
 }
 
-/** The text (an address, a page, a script) with every live Barrels address on staging. */
+/** The text (an address, a page, a script) with every live app address on staging. */
 export function withStagingAddresses(text: string): string {
-  return text.replace(LIVE_ADDRESS, (address, label?: string) => {
-    const name = label?.toLowerCase();
-    if (name === undefined || name === "www") return `https://${HOME}`;
-    return NO_STAGING_COPY.has(name)
-      ? address
-      : `https://${name}.staging.barrels.gd`;
-  });
+  return text
+    .replace(BABYDOLL, "https://babydoll.staging.barrels.gd")
+    .replace(LIVE_ADDRESS, (address, label?: string) => {
+      const name = label?.toLowerCase();
+      if (name === undefined || name === "www") return `https://${HOME}`;
+      return NO_STAGING_COPY.has(name)
+        ? address
+        : `https://${name}.staging.barrels.gd`;
+    });
 }
 
 /** `address` in the environment of `own`, the site's own address. */

@@ -28,13 +28,21 @@ describe.each(["conversations", "quickstart"])(
       settings.desk = undefined;
     });
 
-    it.each(["https://cap.barrels.gd/desk", undefined])(
-      "opens the live desk and says LIVE when the desk is %s",
+    it("opens the live desk and says LIVE on the live site", () => {
+      settings.desk = "https://cap.barrels.gd/desk";
+      const { desks, text } = guide(path);
+      expect(desks).toEqual(["https://cap.barrels.gd/desk"]);
+      expect(text).toContain(LIVE);
+    });
+
+    it.each([undefined, "http://localhost:3010/desk"])(
+      "has no desk link when the desk is %s",
       (desk) => {
         settings.desk = desk;
         const { desks, text } = guide(path);
-        expect(desks).toEqual(["https://cap.barrels.gd/desk"]);
-        expect(text).toContain(LIVE);
+        expect(desks).toEqual([]);
+        expect(text).toContain("cap.barrels.gd/desk (not linked here)");
+        expect(text).not.toContain("LIVE");
       }
     );
 

@@ -21,6 +21,8 @@ instead, because FastAPI files a ``model`` under the route's own media type.
 
 from typing import Any
 
+from pydantic import Field
+
 from src.models import ApiError, ErrorMessage
 
 type ResponseMap = dict[int | str, dict[str, Any]]
@@ -28,6 +30,18 @@ type ResponseMap = dict[int | str, dict[str, Any]]
 #: A 429 is either the rate limiter's ``{"error"}`` or an application lockout's
 #: ``{"detail"}``. Documented as the union so neither shape is claimed away.
 RateLimitedBody = ApiError | ErrorMessage
+
+
+class StepUpRefusalBody(ApiError):
+    """A 403 from a route that can ask for a recent code (ADR-0070): the readable
+    ``detail``, and ``code`` when a code is what is missing."""
+
+    code: str | None = Field(
+        default=None,
+        description="`step_up_required` when a recent code is needed; left out for "
+        "every other refusal. Match on this, never on detail.",
+    )
+
 
 UNAUTHENTICATED: ResponseMap = {
     401: {"model": ApiError, "description": "Missing or invalid credentials"},

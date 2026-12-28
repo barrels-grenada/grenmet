@@ -68,9 +68,13 @@ def _current() -> dict[str, Any]:
     }
 
 
+def _text() -> str:
+    return json.dumps(_current(), indent=2) + "\n"
+
+
 def _snapshot() -> dict[str, Any]:
     if os.environ.get("PERMISSION_CATALOGUE_UPDATE") == "1":
-        SNAPSHOT.write_text(json.dumps(_current(), indent=2) + "\n", encoding="utf-8")
+        SNAPSHOT.write_text(_text(), encoding="utf-8")
     snapshot: dict[str, Any] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     return snapshot
 
@@ -92,6 +96,15 @@ def test_catalogue_and_role_keys_match_the_snapshot() -> None:
             "If deliberate, rerun with PERMISSION_CATALOGUE_UPDATE=1."
         )
     assert current == snapshot
+
+
+def test_the_snapshot_is_the_file_an_update_writes() -> None:
+    """A file joined by hand can hold the same facts in another order. The next
+    update would then show changes nobody made."""
+    _snapshot()
+    assert SNAPSHOT.read_text(encoding="utf-8") == _text(), (
+        "Rerun with PERMISSION_CATALOGUE_UPDATE=1."
+    )
 
 
 def test_organisation_bound_keys_match_the_snapshot() -> None:

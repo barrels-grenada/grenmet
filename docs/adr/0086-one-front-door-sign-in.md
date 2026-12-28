@@ -293,8 +293,8 @@ depend on what an app opens, never on one organisation's working hours.
    browser. After 12 hours there is no unlock, only a full sign-in with the
    authenticator where it is required. Wrong attempts count on the same lockouts as
    the sign-in; wrong passwords from outside stop the password, not the passkey. An unlock is not a step-up: sensitive actions still ask for their own proof.
-   A form that is sent in the last minutes waits until the server has said that the
-   session is open, and a write that is refused all the same is answered on the page. So
+   A form that is sent in the last minutes, or as somebody comes back to the page,
+   waits until the server has said that the session is open, and a write that is refused all the same is answered on the page. So
    the moment of the lock loses nothing that was typed. When the server does not answer,
    the form is not sent, the page says so, and the person sends it again. Without a
    connection the page keeps both limits by its own clock: an hour after the last key or

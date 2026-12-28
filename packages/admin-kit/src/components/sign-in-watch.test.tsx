@@ -511,6 +511,58 @@ describe("a form that is sent as the page locks", () => {
     box.remove();
   });
 
+  /** Somebody was in another window, comes back and presses Save before the answer. */
+  async function returnAndPress(answer: () => Promise<Response> | Response) {
+    api.mockImplementation(() => open(60 * MINUTE));
+    await press("Leave");
+    sent.mockClear();
+    api.mockClear();
+    api.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          setTimeout(
+            () => Promise.resolve(answer()).then(resolve, reject),
+            500
+          );
+        })
+    );
+    fireEvent.focus(window);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const atOnce = sent.mock.calls.length;
+    await wait(1);
+    return { after: sent.mock.calls.length, atOnce };
+  }
+
+  it("stays when the sign-in ended while somebody was in another window", async () => {
+    expect(
+      await returnAndPress(() =>
+        Response.json({ detail: "over" }, { status: 401 })
+      )
+    ).toEqual({ after: 0, atOnce: 0 });
+    expect(screen.getByRole("dialog", { name: "Sign in again" })).toBeVisible();
+    expect(screen.getByLabelText("Remarks")).toHaveValue("typed words");
+  });
+
+  it.each([
+    ["it is open", () => open(60 * MINUTE)],
+    ["the API has no lock yet", noLock],
+  ])(
+    "goes once after a return when %s, and the next one at once",
+    async (_what, answer) => {
+      expect(await returnAndPress(answer)).toEqual({ after: 1, atOnce: 0 });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(sent).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it("stays, and says so, when a return gets no answer", async () => {
+    expect(
+      await returnAndPress(() => Promise.reject(new TypeError("no connection")))
+    ).toEqual({ after: 0, atOnce: 0 });
+    expect(screen.getByRole("alert")).toHaveTextContent("Not sent");
+    expect(screen.getByLabelText("Remarks")).toHaveValue("typed words");
+  });
+
   it("goes when the API has no lock yet", async () => {
     api.mockImplementation(() => noLock());
     expect(await press()).toEqual({ after: 1, atOnce: 1 });

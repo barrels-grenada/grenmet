@@ -198,6 +198,8 @@ function useWatch(account: string, coverOthers: boolean) {
   /** The number of the last question, and of the last one whose answer was used. */
   const asked = useRef(0);
   const used = useRef(0);
+  /** The question asked when somebody last came back: until it is answered, a form waits. */
+  const cameBack = useRef(0);
 
   const apply = useCallback(
     (answer: LockAnswer) => {
@@ -259,6 +261,7 @@ function useWatch(account: string, coverOthers: boolean) {
       if (document.hidden) return;
       coverIfDue();
       ask(false);
+      cameBack.current = asked.current;
     };
     const first = setTimeout(check, 0);
     const timer = setInterval(check, CHECK_EVERY_MS);
@@ -352,7 +355,9 @@ function useWatch(account: string, coverOthers: boolean) {
     // One that waits is held whatever is known by now: pressed again, it would go twice.
     const isHeld = (form: HTMLFormElement) =>
       !isSignInForm(form) &&
-      (waiting.has(form) || isNear(latest.current, Date.now()));
+      (waiting.has(form) ||
+        used.current < cameBack.current ||
+        isNear(latest.current, Date.now()));
     // Before React and before the browser: a form sent as the page locks would come
     // back as a sign-in page, without what was typed.
     const hold = (event: SubmitEvent) => {
@@ -504,8 +509,10 @@ function LockScreen({
 /**
  * Watches the sign-in of a staff page (ADR-0086): counts typing and clicking as
  * activity, warns before the page locks or the sign-in ends, holds a form that is sent
- * at that moment until the server has said it is open, and covers the page once it is not. The page behind stays as it is, so unlocking gives back what was typed. The
- * server refuses every read and write while it is locked, whatever this shows.
+ * at that moment, or as somebody comes back to the page, until the server has said it is
+ * open, and covers the page once it is not. The page behind stays as it is, so unlocking
+ * gives back what was typed. The server refuses every read and write while it is locked,
+ * whatever this shows.
  */
 export function SignInWatch(props: SignInWatchProps) {
   const { ask, take, unsent, watched } = useWatch(

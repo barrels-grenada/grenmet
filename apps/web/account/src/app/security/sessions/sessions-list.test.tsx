@@ -15,6 +15,8 @@ const SIGN_OUT_CHROME = /^Sign out Chrome on Windows/u;
 const SIGN_OUT_SAFARI = /^Sign out Safari on iOS/u;
 const ANOTHER_ACCOUNT = /another account is signed in now/u;
 const NOTHING_ENDED = /^Nothing was signed out/u;
+const NOT_POSSIBLE =
+  /isn't possible at the moment\. Try again in a few minutes/u;
 const NOT_SIGNED_OUT = /couldn't be signed out/u;
 const STAFF_APPS_TOO = /its other staff apps are signed out too/u;
 const LAST_ACTIVE_TWO = /Last active 2 minutes ago/u;
@@ -203,17 +205,16 @@ describe("SessionsList", () => {
       expect(revokeSecuritySession).not.toHaveBeenCalled();
     });
 
-    it("goes by the page's own session while the API has no marks", async () => {
+    it.each([
+      ["the other devices", "Sign out the other 2 devices"],
+      ["one device", SIGN_OUT_SAFARI],
+    ])("does not end %s while the API has no marks", async (_what, name) => {
       vi.mocked(loadSecurity).mockResolvedValue({
         sessions: unmarked,
       } as never);
-      press("Sign out the other 2 devices");
-      await waitFor(() =>
-        expect(vi.mocked(revokeSecuritySession).mock.calls).toEqual([
-          ["hr", "ann"],
-          ["other", "ann"],
-        ])
-      );
+      press(name);
+      expect(await screen.findByText(NOT_POSSIBLE)).toBeVisible();
+      expect(revokeSecuritySession).not.toHaveBeenCalled();
     });
   });
 

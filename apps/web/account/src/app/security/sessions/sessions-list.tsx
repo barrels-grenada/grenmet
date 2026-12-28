@@ -44,8 +44,14 @@ async function endSessions(ids: readonly string[], account: string) {
 
 const NOT_CHECKED =
   "Nothing was signed out, because we couldn't check your devices. Load this page again, then try again.";
+const NOT_POSSIBLE =
+  "Nothing was signed out: signing out other devices isn't possible at the moment. Try again in a few minutes.";
 const ON_THIS_DEVICE =
   "Nothing was signed out: that app belongs to this device's own sign-in.";
+
+/** Whether the API says which sessions belong to this browser's sign-in. */
+const isMarked = (sessions: readonly SecuritySessionPublic[]) =>
+  sessions.every((item) => item.current_sign_in !== undefined);
 
 export function SessionsList({
   account,
@@ -78,9 +84,7 @@ export function SessionsList({
 
   /** The list with the marks of this browser's sign-in: read again when it has none. */
   async function marked() {
-    if (sessions.every((item) => item.current_sign_in !== undefined)) {
-      return sessions;
-    }
+    if (isMarked(sessions)) return sessions;
     const read = await loadSecurity(account).catch(() => null);
     if (read) setSessions(read.sessions);
     return read?.sessions ?? null;
@@ -91,6 +95,11 @@ export function SessionsList({
     const known = await marked();
     if (!known) {
       setNotice(NOT_CHECKED);
+      return;
+    }
+    // Without the marks an app of this browser looks like another device.
+    if (!isMarked(known)) {
+      setNotice(NOT_POSSIBLE);
       return;
     }
     const here = known.filter(isThisDevice).map((item) => item.id);

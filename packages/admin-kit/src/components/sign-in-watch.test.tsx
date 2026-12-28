@@ -127,6 +127,23 @@ describe("once it is locked", () => {
     });
   });
 
+  it("opens in an older browser too, which has no AbortSignal.timeout", async () => {
+    vi.stubGlobal(
+      "AbortSignal",
+      Object.assign(() => undefined, { timeout: undefined })
+    );
+    api.mockImplementation((body) =>
+      body.action === "unlock" ? open(60 * MINUTE) : locked()
+    );
+    await show();
+    fireEvent.change(screen.getByLabelText("Your password"), {
+      target: { value: "secret words" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    await wait(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("says why a password was refused, and empties the field", async () => {
     api.mockImplementation((body) =>
       body.action === "unlock"

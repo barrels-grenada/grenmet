@@ -4,6 +4,8 @@
  * HttpOnly cookie.
  */
 
+import { timeoutSignal } from "./timeout-signal";
+
 export const LOCK_PATH = "/auth/lock";
 
 const TIMEOUT_MS = 10_000;
@@ -30,13 +32,14 @@ interface Posted {
 }
 
 async function post(body: object): Promise<Posted | null> {
+  const timeout = timeoutSignal(TIMEOUT_MS);
   try {
     const response = await fetch(LOCK_PATH, {
       body: JSON.stringify(body),
       cache: "no-store",
       headers: { "content-type": "application/json" },
       method: "POST",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: timeout.signal,
     });
     const parsed: unknown = await response.json().catch(() => null);
     return {
@@ -45,6 +48,8 @@ async function post(body: object): Promise<Posted | null> {
     };
   } catch {
     return null;
+  } finally {
+    timeout.clear();
   }
 }
 

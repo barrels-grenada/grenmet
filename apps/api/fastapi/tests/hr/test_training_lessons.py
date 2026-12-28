@@ -12,16 +12,25 @@ import httpx
 import pytest
 from fastapi.routing import APIRoute
 from pydantic import ValidationError
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
+from src.auth.models import (
+    Permission,
+    RoleAssignmentScope,
+    RolePermissionLink,
+    User,
+    UserRoleAssignment,
+)
 from src.auth.utils import create_access_token
+from src.baseline.console_guard import TRUSTED
 from src.config import settings
 from src.feature_flags import service as flags
+from src.hr import service as hr_service
 from src.hr.models import Department, EmploymentRecord, EmploymentStatus
+from src.hr.schemas import EmploymentUpdate
 from src.hr.training import checks, lessons, levels
 from src.hr.training.lesson_router import router
 from src.hr.training.lesson_schemas import TrainingLevelInput
@@ -300,6 +309,9 @@ async def test_path_saves_wait_for_the_course_and_employment(
         )
     else:
         await db_async.execute(
+            select(User.id).where(User.id == office.learner.id).with_for_update(of=User)
+        )
+        await db_async.execute(
             update(EmploymentRecord)
             .where(EmploymentRecord.user_id == office.learner.id)
             .values(department_id=office.elsewhere.id)
@@ -331,6 +343,72 @@ async def test_path_saves_wait_for_the_course_and_employment(
         if change == "lesson ended"
         else "Choose people who work in this department"
     )
+
+
+async def test_path_change_rechecks_the_role_key_after_the_course_lock(
+    office: Office, db_async: AsyncSession, assigned_editor: User
+) -> None:
+    path = await office.path()
+    role_id = await db_async.scalar(
+        select(UserRoleAssignment.role_id).where(
+            UserRoleAssignment.user_id == assigned_editor.id
+        )
+    )
+    permission_id = await db_async.scalar(
+        select(Permission.id).where(Permission.key == lessons.COURSE_SET_KEY)
+    )
+    await lessons.lock_course(db_async, office.department.id)
+    await db_async.execute(
+        delete(RolePermissionLink).where(
+            RolePermissionLink.role_id == role_id,
+            RolePermissionLink.permission_id == permission_id,
+        )
+    )
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(
+            office.send(
+                "PUT",
+                f"/training-paths/{path['id']}",
+                assigned_editor,
+                404,
+                json={
+                    "name": "Revised",
+                    "everyone": True,
+                    "lesson_ids": [],
+                    "member_ids": [],
+                    "updated_at": path["updated_at"],
+                },
+            )
+        )
+        try:
+            await wait_until_blocked()
+        finally:
+            await db_async.commit()
+    assert (
+        await db_async.scalar(
+            select(TrainingPath.name).where(TrainingPath.id == uuid.UUID(path["id"]))
+        )
+        == path["name"]
+    )
+
+
+async def test_lesson_ending_rechecks_superuser_after_the_course_lock(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = await office.lesson()
+    editor = await make_user(db_async, superuser=True)
+    await lessons.lock_course(db_async, office.department.id)
+    await db_async.execute(
+        update(User).where(User.id == editor.id).values(is_superuser=False)
+    )
+    url = f"/training-lessons/{lesson['id']}"
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(office.send("DELETE", url, editor, 404))
+        try:
+            await wait_until_blocked()
+        finally:
+            await db_async.commit()
+    await office.send("GET", url, office.manager, 200, params=ORG)
 
 
 @pytest.mark.parametrize("field", ["organisation_id", "department_id"])
@@ -1068,6 +1146,30 @@ async def test_repeated_submission_returns_the_original_even_after_withdrawal(
     assert (
         await db_async.scalar(select(func.count()).select_from(TrainingLevelEntry)) == 2
     )
+
+
+async def test_recording_waits_for_a_transfer_before_locking_employment(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = (await office.lesson())["id"]
+    admin = await make_user(db_async, superuser=True)
+    await db_async.execute(
+        select(User.id).where(User.id == office.learner.id).with_for_update(of=User)
+    )
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(
+            office.level(office.manager, office.learner, lesson, "seen", expect=403)
+        )
+        await wait_until_blocked()
+        transferred = await hr_service.update_employment_for_user(
+            session=db_async,
+            current_user=admin,
+            target_user_id=office.learner.id,
+            employment_update=EmploymentUpdate(department_id=office.elsewhere.id),
+            console_guard=TRUSTED,
+        )
+        assert transferred.department_id == office.elsewhere.id
+        await db_async.commit()
 
 
 @pytest.mark.parametrize("change", ["lesson ended", "learner moved", "trainer lowered"])

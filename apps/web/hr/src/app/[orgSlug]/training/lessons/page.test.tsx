@@ -197,6 +197,29 @@ describe("Lessons (/<orgSlug>/training/lessons)", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("could not load");
   });
+
+  it("offers a way back to available lessons when a department is refused", async () => {
+    vi.mocked(loadProgress).mockResolvedValue({
+      ok: false,
+      reason: "not-granted",
+    });
+    vi.mocked(loadCourse).mockResolvedValue({
+      ok: false,
+      reason: "not-granted",
+    });
+    render(
+      await LessonsPage({
+        params: Promise.resolve({ orgSlug: "gaa" }),
+        searchParams: Promise.resolve({ department: "old", page: "2" }),
+      })
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "You cannot see lessons in this department."
+    );
+    expect(
+      screen.getByRole("link", { name: "View available lessons" })
+    ).toHaveAttribute("href", "/gaa/training/lessons");
+  });
 });
 
 describe("Lessons that are switched off", () => {

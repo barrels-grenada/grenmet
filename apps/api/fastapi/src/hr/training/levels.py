@@ -151,6 +151,14 @@ async def record_level(
     if lesson is None:
         raise refused
     department = lesson.department_id
+    trained_by = payload.trained_by or actor.id
+    # Match transfers: take the entry's user FK locks before employment locks.
+    await session.execute(
+        select(User.id)
+        .where(User.id.in_({actor.id, payload.user_id, trained_by}))
+        .order_by(User.id)
+        .with_for_update(read=True, key_share=True)
+    )
     rows = await session.execute(
         select(
             EmploymentRecord.user_id,
@@ -192,7 +200,6 @@ async def record_level(
         ):
             raise refused
 
-    trained_by = payload.trained_by or actor.id
     first = await session.scalar(
         select(TrainingLevelEntry).where(
             TrainingLevelEntry.recorded_by == actor.id,

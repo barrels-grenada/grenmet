@@ -270,6 +270,19 @@ async def organisation_to_set(
     return access.organisation_id
 
 
+async def _reload_course_actor(
+    session: AsyncSession, actor: User, refused: AppException
+) -> User:
+    # Effective roles can already be cached, including roles held only by assignment.
+    for role in actor.roles:
+        session.expire(role, ["permissions"])
+    editor = await session.get(User, actor.id, populate_existing=True)
+    if editor is None or not editor.is_active:
+        raise refused
+    await load_effective_roles(session, editor)
+    return editor
+
+
 async def lock_course_to_set(
     session: AsyncSession, actor: User, organisation_id: str, department_id: str
 ) -> str:
@@ -277,10 +290,11 @@ async def lock_course_to_set(
         session, actor, organisation_id, department_id
     )
     await lock_course(session, department_id)
-    editor = await session.get(User, actor.id, populate_existing=True)
-    if editor is None or not editor.is_active:
-        raise AppException("You cannot change the lessons of this department", 403)
-    await load_effective_roles(session, editor)
+    editor = await _reload_course_actor(
+        session,
+        actor,
+        AppException("You cannot change the lessons of this department", 403),
+    )
     return await organisation_to_set(session, editor, organisation_id, department_id)
 
 
@@ -323,6 +337,8 @@ async def _locked[Row: TrainingLesson | TrainingPath](
     row = await session.scalar(
         query.with_for_update().execution_options(populate_existing=True)
     )
+    if hold_course and row is not None:
+        actor = await _reload_course_actor(session, actor, refused)
     if row is None or row.department_id not in await permitted_departments(
         session, actor, row.organisation_id, key
     ):

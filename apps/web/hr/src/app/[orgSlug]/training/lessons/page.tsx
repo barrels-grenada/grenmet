@@ -70,6 +70,8 @@ export default async function LessonsPage({
   ]);
   const path = `/${organisation.slug}/training/lessons`;
   const canSet = course.ok && (course.value.can_set || course.value.can_remove);
+  const departmentRefused =
+    filters.departmentId && !load.ok && load.reason === "not-granted";
 
   return (
     <OrganisationPage account={gate.account}>
@@ -124,11 +126,18 @@ export default async function LessonsPage({
           />
         </>
       ) : (
-        <p className="text-muted-foreground" role="alert">
-          {load.reason === "not-granted"
-            ? "You cannot see lessons in this organisation."
-            : "We could not load the lessons just now. Refresh the page to try again."}
-        </p>
+        <div>
+          <p className="text-muted-foreground" role="alert">
+            {load.reason === "not-granted"
+              ? `You cannot see lessons in this ${departmentRefused ? "department" : "organisation"}.`
+              : "We could not load the lessons just now. Refresh the page to try again."}
+          </p>
+          {departmentRefused ? (
+            <Link className={LINK_CLASS} href={hrefWith(path, {})}>
+              View available lessons
+            </Link>
+          ) : null}
+        </div>
       )}
     </OrganisationPage>
   );

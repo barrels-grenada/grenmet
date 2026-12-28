@@ -38,7 +38,8 @@ export default async function ReceivablesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const gate = await requireGate("/receivables");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   const page = pageNumber((await searchParams).page);
   const report = await getReceivables(gate.accessToken, page);
   const money = (minor: number) => `${report.currency} ${formatMinor(minor)}`;

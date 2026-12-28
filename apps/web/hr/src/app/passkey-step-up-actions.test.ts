@@ -18,11 +18,11 @@ vi.mock("@/lib/hr-passkey-step-up", async (importOriginal) => ({
   ...api,
 }));
 vi.mock("@/lib/report-error", () => report);
+const signedIn = () =>
+  Promise.resolve({ accessToken: "tok-1", userId: "signed-in" });
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({
-    accessToken: "tok-1",
-    userId: "signed-in",
-  })),
+  getSession: signedIn,
+  requireSession: signedIn,
 }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {

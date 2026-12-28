@@ -271,6 +271,10 @@ On 7 Dec 2026 the repository had:
 
 ## Build order
 
+This is the order of 7 December 2026, kept as a record. Since 28 December 2026 the
+order is in the [Scrum plan](../scrum.md#releases-ch-18-fixed-sprint-flexible-scope)
+and its GitHub milestones.
+
 | Sprint | Dates | Work |
 | --- | --- | --- |
 | Sprint 2 | 7–13 Dec 2026 | This record; documentation fixes; production baseline (#2872) |

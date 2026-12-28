@@ -40,7 +40,7 @@ import type {
   ReportList,
   ReportRow,
 } from "./eregister-reports";
-import { LatestReports } from "./eregister-reports";
+import { LatestReports, latestEntry } from "./eregister-reports";
 import {
   describeSends,
   failedReason,
@@ -968,6 +968,27 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
   }
 
+  function showQcDecision(updated: RegisterObservationRead) {
+    setLiveObservations((current) =>
+      current.map((item) => (item.id === updated.id ? updated : item))
+    );
+    if (updated.state !== "rejected" || !updated.supersedes_id) return;
+    // The reject reply contains only the correction. Read the restored row.
+    void hourHolder(updated.observed_at).then(
+      (restored) => {
+        if (!restored || restored.id !== updated.supersedes_id) return;
+        setLiveObservations((current) =>
+          current.map((item) =>
+            item.id === restored.id && item.state === "superseded"
+              ? restored
+              : item
+          )
+        );
+      },
+      () => undefined
+    );
+  }
+
   async function saveCorrection(
     holder: RegisterObservationRead,
     body: Record<string, unknown>
@@ -1481,7 +1502,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     METAR: live ? liveAviation.METAR : registerStatus,
     SPECI: live ? liveAviation.SPECI : registerStatus,
   };
-  const latestBody = liveObservations[0]?.body;
+  const latest = latestEntry(liveObservations);
+  const latestBody = latest?.body;
   const latestValues: Record<string, string> =
     live && latestBody
       ? Object.fromEntries(
@@ -1576,7 +1598,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
   }
 
-  const lastObserved = lastObservedLabel(liveState, liveObservations[0]);
+  const lastObserved = lastObservedLabel(liveState, latest);
 
   return (
     <div className="flex flex-col gap-6">
@@ -1756,14 +1778,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       </div>
 
       {live ? (
-        <QcQueue
-          onDecided={(updated) =>
-            setLiveObservations((current) =>
-              current.map((item) => (item.id === updated.id ? updated : item))
-            )
-          }
-          userId={sessionUser.id}
-        />
+        <QcQueue onDecided={showQcDecision} userId={sessionUser.id} />
       ) : null}
 
       {/* Daily summaries beside the latest reports */}

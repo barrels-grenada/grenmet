@@ -50,7 +50,7 @@ export async function openMyScreen(
       ready: false,
       page: (
         <OrganisationPage account={session.userId}>
-          <NoAccess />
+          <NoAccess account={session.userId} />
         </OrganisationPage>
       ),
     };

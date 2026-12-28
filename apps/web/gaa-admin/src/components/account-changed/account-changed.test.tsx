@@ -84,7 +84,7 @@ it("says who opened the page and who is signed in now, until it is closed", asyn
   expect(dialog.textContent).toContain("Ann Joseph opened this page.");
   expect(dialog.textContent).toContain("What you typed is still here");
   expect(dialog.textContent).toContain(
-    "Ask Ben Baptiste first: the next step signs Ben Baptiste out everywhere"
+    "Ask Ben Baptiste first: the next step signs Ben Baptiste out here, and can end the other staff apps on this computer too"
   );
 
   await userEvent.click(screen.getByRole("button", { name: "Close" }));

@@ -55,6 +55,18 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the account session secret travels in the body, not a header; a wrong one is 401",
     (
         "POST",
+        "/auth/sessions/state",
+    ): "Authenticated by the session token in the body, locked or open.",
+    (
+        "POST",
+        "/auth/sessions/unlock/options",
+    ): "Authenticated by the session token in the body, locked or open.",
+    (
+        "POST",
+        "/auth/sessions/unlock",
+    ): "Authenticated by the session token in the body, locked or open.",
+    (
+        "POST",
         "/auth/sessions/logout",
     ): "the account session secret travels in the body, not a header; a wrong one is 401",
     (

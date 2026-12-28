@@ -66,6 +66,9 @@ it("reports calm, variable, north and m/s wind", () => {
 it("adds a gust only when it exceeds the mean by 10 kt", () => {
   expect(wind("09", "12", "4", "22")).toBe("09012G22KT");
   expect(wind("09", "12", "4", "18")).toBe("09012KT");
+  expect(wind("99", "15", "4", "26")).toBe("VRB15G26KT");
+  expect(wind("99", "15", "4", "24")).toBe("VRB15KT");
+  expect(wind("99", "05", "1", "11")).toBe("VRB10G21KT");
 });
 
 it("maps visibility code table 4377 to METAR metres", () => {

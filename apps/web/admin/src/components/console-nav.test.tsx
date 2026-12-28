@@ -66,6 +66,7 @@ describe("ConsoleShell", () => {
     pathname.current = path;
     return render(
       <ConsoleShell
+        account="a1"
         email="staff@barrels.gd"
         holder={{
           isSuperuser,

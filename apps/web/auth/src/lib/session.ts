@@ -1,4 +1,3 @@
-export type { PasswordResetSignInResponse } from "@barrelsgd/api-client";
 export type {
   MessageResponse,
   SessionAccessTokenResponse,
@@ -8,8 +7,7 @@ export type {
 } from "@barrelsgd/auth";
 export { AuthApiError, isAuthApiError } from "@barrelsgd/auth";
 
-import type { PasswordResetSignInResponse } from "@barrelsgd/api-client";
-import { passwordResetSignInResponseSchema } from "@barrelsgd/api-client";
+import { passwordResetResponseSchema } from "@barrelsgd/api-client";
 import type {
   MessageResponse,
   SessionAccessTokenResponse,
@@ -26,11 +24,11 @@ import {
   readSessionCookie as _readSessionCookie,
   refreshSession as _refreshSession,
   requestPasswordRecovery as _requestPasswordRecovery,
-  resetPassword as _resetPassword,
   writeSessionCookie as _writeSessionCookie,
   authApiFetch,
 } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
+import { reportError } from "./report-error";
 
 // ---------------------------------------------------------------------------
 // Config-bound wrappers — keep the auth-app call-sites free of boilerplate.
@@ -74,11 +72,22 @@ export function readSessionCookie(): Promise<string | null> {
   return _readSessionCookie(getAuthConfig());
 }
 
-export function writeSessionCookie(
+/**
+ * Puts a new sign-in in this browser. The one it replaces ends, with the staff apps it
+ * opened (ADR-0086): nothing here could sign them out later.
+ */
+export async function writeSessionCookie(
   sessionToken: string,
   sessionExpiresAt: string
 ): Promise<void> {
-  return _writeSessionCookie(getAuthConfig(), sessionToken, sessionExpiresAt);
+  const replaced = await readSessionCookie();
+  await _writeSessionCookie(getAuthConfig(), sessionToken, sessionExpiresAt);
+  if (!replaced || replaced === sessionToken) return;
+  // The new sign-in stands whatever comes of this. Its secret is gone from the browser
+  // now, so a failure is tried once more and then reported.
+  await logoutSession(replaced)
+    .catch(() => logoutSession(replaced))
+    .catch((error: unknown) => reportError(error, "replaced-sign-in"));
 }
 
 export function clearSessionCookie(): Promise<void> {
@@ -95,35 +104,26 @@ export function requestPasswordRecovery(
   return _requestPasswordRecovery(getAuthConfig(), email);
 }
 
-/** Reset the password and open a session in one step (#3085). */
-export async function resetPasswordAndSignIn(input: {
+/** An API from before the update answers the message only (auth goes live first). */
+const resetResponseSchema = passwordResetResponseSchema.partial({
+  email: true,
+  password_ready: true,
+});
+
+/** Set a new password with the emailed link. It signs nobody in. */
+export async function resetPassword(input: {
   token: string;
   newPassword: string;
-  totpCode?: string;
-  appName?: string | null;
-}): Promise<PasswordResetSignInResponse> {
+}) {
   return await authApiFetch(
     getAuthConfig(),
-    "/auth/password/reset/sign-in",
-    passwordResetSignInResponseSchema,
+    "/auth/password/reset",
+    resetResponseSchema,
     {
-      body: {
-        token: input.token,
-        new_password: input.newPassword,
-        totp_code: input.totpCode || null,
-        client_type: "web",
-        app_name: input.appName ?? null,
-      },
+      body: { new_password: input.newPassword, token: input.token },
       method: "POST",
     }
   );
-}
-
-export function resetPassword(input: {
-  token: string;
-  newPassword: string;
-}): Promise<MessageResponse> {
-  return _resetPassword(getAuthConfig(), input);
 }
 
 // ---------------------------------------------------------------------------

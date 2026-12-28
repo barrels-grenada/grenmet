@@ -132,7 +132,7 @@ Checked on 28 December 2026. All are public domain.
 | `noaa_gefs_wave` | Chance of high or long waves from 31 members, to 240 h | all four | 0.12 GB | yes |
 | `noaa_stofs` | STOFS-2D-Global: tide and surge at coast points, to 180 h | all four | 0.08 GB | yes |
 | `noaa_cfs` | CFSv2: 45 days every 6 hours, nine monthly means; about 12 h late | all four | 0.09 GB | yes |
-| `noaa_nmme` | Six seasonal models, difference from normal | once a month | about 0.05 GB | no |
+| `noaa_nmme` | Five seasonal models, difference from normal | once a month | 0.04 GB | yes |
 
 - The model tables use two points at sea, `SEA_POINTS` in `model_readers.py`: east and
   west of Grenada. GEFS waves are higher than GFS waves behind the islands, because its
@@ -142,8 +142,8 @@ Checked on 28 December 2026. All are public domain.
   leave out breaking waves.
 - CFSv2 gives raw values with the errors of the model. NMME gives the difference from
   normal, so use that one to call a month wet or dry.
-- NMME runs are named after the 8th of the month: `--runs "2026-12-08 00"`. The file names
-  come from the server's list for May 2026. The server was out of reach for a download.
+- NMME runs are named after the 8th of the month: `--runs "2026-12-08 00"`. NASA's
+  model has been absent since November 2026, so it is not in the list.
 
 Tests, without network: `notebooks/.venv/bin/python -m unittest discover -s notebooks/tests`
 

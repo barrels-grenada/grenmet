@@ -1210,13 +1210,13 @@ def _noaa_cfs() -> list[FileSpec]:
     ]
 
 
-# In the folder of 8 May 2026; "NMME" is the mean of the others.
+# In the folder of December 2026; "NMME" is the mean of the others. NASA_GEOS5v2 has
+# been absent since November 2026.
 NMME_MODELS = (
     "NMME",
     "CFSv2",
     "CanESM5",
     "GEM5.2_NEMO",
-    "NASA_GEOS5v2",
     "NCAR_CCSM4",
     "NCAR_CESM1",
 )
@@ -1224,14 +1224,14 @@ NMME_DAY = 8  # the folder of each month is named after its 8th, at 00 UTC
 
 
 def _noaa_nmme() -> list[FileSpec]:
-    """How far each coming month is from normal, from six seasonal models.
+    """How far each coming month is from normal, from five seasonal models.
 
     New once a month. The files are small and global, and are kept as they are.
     """
 
     def urls(model: str, name: str) -> Callable[[datetime, int], list[str]]:
         return lambda run, _: [
-            f"ENSMEAN/{run:%Y%m%d%H}00/{model}.{name}.{run:%Y%m}.ENSMEAN.anom.nc"
+            f"ENSMEAN/{run:%Y%m%d%H}/{model}.{name}.{run:%Y%m}.ENSMEAN.anom.nc"
         ]
 
     return [

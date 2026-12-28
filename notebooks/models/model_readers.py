@@ -532,8 +532,9 @@ def weekly_rain(run_dir: Path) -> pd.DataFrame:
 def nmme_outlook(run_dir: Path, name: str = "prate") -> pd.DataFrame:
     """Difference from normal near Grenada for each month ahead, by model.
 
-    ``name`` is ``prate`` (rain), ``tmp2m`` (air) or ``tmpsfc`` (sea). The unit is
-    the one in the file. The first row is the month in which the forecast starts.
+    ``name`` is ``prate`` (rain, in mm for the whole month), ``tmp2m`` (air) or
+    ``tmpsfc`` (sea), both in degrees C. The first row is the month in which the
+    forecast starts.
     """
     columns = {}
     for path in sorted(run_dir.glob(f"*.{name}.anom.nc")):
@@ -549,15 +550,21 @@ def nmme_outlook(run_dir: Path, name: str = "prate") -> pd.DataFrame:
                 lat: int(np.abs(lats - TGPY_LAT).argmin()),
                 lon: int(np.abs((lons - TGPY_LON + 180) % 360 - 180).argmin()),
             }
-            values = np.ma.filled(
-                field[tuple(place.get(a, slice(None)) for a in axes.values())], np.nan
-            ).squeeze()
-            unit = getattr(field, "units", "unit not given")
-        if values.ndim != 1:
-            raise ValueError(f"{path.name}: expected one value per month")
-        columns[f"{path.name.split(f'.{name}.')[0]} ({unit})"] = pd.Series(values)
+            if list(axes.values()) != ["target", lat, lon]:
+                raise ValueError(f"{path.name}: unexpected order {field.dimensions}")
+            maps = np.ma.filled(field[:].astype(float), np.nan)
+            maps[(maps == 0).all(axis=(1, 2))] = np.nan  # NMME fills up with zeros
+            values = maps[:, place[lat], place[lon]]
+            months = [
+                pd.Period("1960-01", "M") + int(ahead) for ahead in file["target"][:]
+            ]
+            expected = "mm/s" if name == "prate" else "K"
+            if field.units != expected:
+                raise ValueError(f"{path.name}: {field.units}, not {expected}")
+        column = pd.Series(values, index=months)
+        if name == "prate":
+            column *= 86400 * column.index.days_in_month
+        columns[path.name.split(f".{name}.")[0]] = column
     if not columns:
         raise FileNotFoundError(f"No NMME files for {name} in {run_dir}")
-    table = pd.DataFrame(columns)
-    table.index = pd.period_range(run_dir.name[:7], periods=len(table), freq="M")
-    return table
+    return pd.DataFrame(columns).dropna(how="all").round(1)

@@ -156,6 +156,10 @@ class Catalogue(unittest.TestCase):
         ):
             runs = md.recent_runs("noaa_nmme", 2, datetime(2027, 1, 3, tzinfo=UTC))
         self.assertEqual(runs, [datetime(2026, 12, 8), datetime(2026, 11, 8)])
+        self.assertEqual(
+            md.files_for("noaa_nmme", runs[0])[0].urls(runs[0], 0),
+            ["ENSMEAN/2026120800/NMME.prate.202612.ENSMEAN.anom.nc"],
+        )
 
     def test_a_maximum_is_not_asked_for_at_the_start(self) -> None:
         spec = md.files_for("dwd_icon", RUN)[0]
@@ -530,7 +534,7 @@ class Readers(unittest.TestCase):
             folder.mkdir()
             with Dataset(folder / "NMME.prate.anom.nc", "w") as file:
                 axes = {
-                    "target": np.arange(3),
+                    "target": 803 + np.arange(3),
                     "lat": np.arange(-90, 91),
                     "lon": np.arange(360),
                 }
@@ -538,12 +542,12 @@ class Readers(unittest.TestCase):
                     file.createDimension(name, axis.size)
                     file.createVariable(name, "f4", (name,))[:] = axis
                 field = file.createVariable("fcst", "f4", tuple(axes))
-                field.units = "mm/day"
-                field[:] = 0
-                field[:, 102, 298] = [1, 2, 3]
+                field.units = "mm/s"
+                field[:] = 0  # the last month stays empty
+                field[:2, 102, 298] = np.array([1, 2]) / 86400
             table = mr.nmme_outlook(folder)
-        self.assertEqual(table["NMME (mm/day)"].tolist(), [1, 2, 3])
-        self.assertEqual(str(table.index[1]), "2027-01")
+        self.assertEqual(table["NMME"].tolist(), [31, 62])
+        self.assertEqual([str(m) for m in table.index], ["2026-12", "2027-01"])
 
     def test_reads_tgpy_from_a_cut_file(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

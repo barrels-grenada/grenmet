@@ -4,6 +4,8 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Spinner } from "@barrelsgd/ui/components/ui/spinner";
 import { Download, RotateCcw, Save, Send } from "lucide-react";
 import type { ReactNode } from "react";
+import { useRef } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 
 interface FormActionBarProps {
   isSaving?: boolean;
@@ -41,9 +43,15 @@ export function FormActionBar({
   submitLabel = "Submit",
 }: FormActionBarProps) {
   const busy = isSaving || isSubmitting;
+  const bar = useRef<HTMLDivElement>(null);
+  useKeepFocus(busy, bar);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div
+      className="flex flex-wrap items-center justify-between gap-3"
+      ref={bar}
+      tabIndex={-1}
+    >
       <p className="text-muted-foreground min-h-5 text-xs">{statusHint}</p>
 
       <div className="flex flex-wrap items-center gap-2">

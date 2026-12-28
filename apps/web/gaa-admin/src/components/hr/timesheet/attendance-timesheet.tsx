@@ -17,6 +17,7 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { downloadBlob } from "@/components/document/pdf-preview";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";
 import { ruleWarningsFrom } from "../roster/rule-codes";
@@ -113,6 +114,7 @@ function AttendanceShift({
   const locked =
     shift.review_status === "PENDING" || shift.review_status === "APPROVED";
   const pending = save.isPending || submit.isPending || correction.isPending;
+  useKeepFocus(pending);
   const id = shift.roster_assignment_id;
   async function persist(
     review: boolean,

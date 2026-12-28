@@ -62,6 +62,7 @@ import { AlmanacFillButton } from "@/components/wxproducts/almanac-fill-button";
 import type { PdfPreviewRequest } from "@/components/wxproducts/forecast-pdf-frame";
 import { ProductPdfPreview } from "@/components/wxproducts/product-pdf-preview";
 import { RainChanceDialog } from "@/components/wxproducts/rain-chance-dialog";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
 import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
@@ -496,6 +497,7 @@ function ProductEditor({
   const [focusTarget, setFocusTarget] = useState<{ id: string } | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [pending, startTransition] = useTransition();
+  useKeepFocus(pending);
   // After a refusal the history and the previews go, because they came from the API. So does an
   // answer that is still on its way. What somebody typed stays.
   const refused = useRef(refusals);

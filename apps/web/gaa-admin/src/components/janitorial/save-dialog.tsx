@@ -22,6 +22,7 @@ import {
 } from "@/components/users/superuser-action-error";
 import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { saveFailure } from "./save-failure";
 
 const LockedContext = createContext(false);
@@ -67,6 +68,7 @@ export function SaveDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const stepUp = useStepUpRetry(dialog, { offerPasskey: false });
   const locked = mutation.isPending || stepUp.waiting;
+  useKeepFocus(locked, dialog);
 
   /** Closed while it was sent: the dialog is not there to say it, so a toast does. */
   function say(message: string) {

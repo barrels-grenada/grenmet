@@ -25,6 +25,7 @@ import { addStaff } from "./setup-api";
 
 /** The ordinary staff role is always given by approval, so it is not a choice. */
 const STAFF_ROLE = "staff";
+const NOT_VERIFIED_CODE = "email_verification_required";
 const ROLE_NOT_LOADED =
   "Nobody was added. A role that you ticked is missing here, because not all roles could be loaded. Load the roles again, then save once more.";
 
@@ -63,7 +64,7 @@ export function isConflict(error: unknown): boolean {
 }
 
 /** Why nothing was saved, or null when nobody knows whether it was. */
-function whyNotSaved(error: unknown): string | null {
+function whyNotSaved(error: unknown, email: string): string | null {
   // What was typed is checked before it is sent.
   if (error instanceof ZodError) {
     return error.issues
@@ -73,7 +74,12 @@ function whyNotSaved(error: unknown): string | null {
       )
       .join("; ");
   }
-  return isRefusal(error) ? hrApiErrorMessage(error) : null;
+  if (!isRefusal(error)) return null;
+  const why = hrApiErrorMessage(error);
+  // The API speaks to the owner of the address there, and starts with its own code word.
+  return why.includes(NOT_VERIFIED_CODE)
+    ? `Nothing was saved. ${email} is not confirmed yet, and only the staff role can be given before that. Untick the other roles and save again. The person confirms the address by signing in with an emailed code. Then you can give the other roles.`
+    : why;
 }
 
 /** The role list is long: on a phone the answer would appear below the visible part. */
@@ -154,7 +160,7 @@ export function AddStaffForm({
       onDone?.(result);
     } catch (error) {
       if (!isStepUpRequired(error)) {
-        const why = whyNotSaved(error);
+        const why = whyNotSaved(error, body.email);
         const text =
           why ?? notKnownMessage("this was saved", `the person in ${checkIn}`);
         fail(text, body.email);

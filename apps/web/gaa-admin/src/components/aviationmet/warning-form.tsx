@@ -6,6 +6,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import type {
   FieldErrors,
   WarningFormValues,
@@ -73,6 +74,7 @@ export function WarningForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const create = useAviationmetCreateWarning();
+  useKeepFocus(create.isPending);
 
   function set<K extends keyof WarningFormValues>(
     key: K,

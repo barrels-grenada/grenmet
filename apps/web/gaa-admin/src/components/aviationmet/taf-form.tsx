@@ -9,6 +9,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import type {
   ChangeValues,
   GroupErrors,
@@ -298,6 +299,7 @@ export function TafForm(props: TafFormProps) {
   const create = useAviationmetCreateTaf();
   const update = useAviationmetUpdateTaf();
   const pending = create.isPending || update.isPending;
+  useKeepFocus(pending);
   const headers = { "X-Barrels-Organisation": organisationId };
   const amending = mode.kind === "amend";
 

@@ -582,6 +582,35 @@ it.each([
   }
 );
 
+it("tells the administrator what to do when the address is not confirmed yet", async () => {
+  serveRoleNeedingCode(0);
+  server.use(
+    http.post(`${BASE}/api/v1/hr/org/staff`, () =>
+      HttpResponse.json(
+        {
+          code: "email_verification_required",
+          detail:
+            "email_verification_required: verify your email address before you receive a staff role",
+        },
+        { status: 403 }
+      )
+    )
+  );
+  await fillStaffForm();
+  fireEvent.click(await screen.findByLabelText("reader"));
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add staff" }).at(-1) as HTMLElement
+  );
+  const said = await screen.findByRole("alert");
+  expect(said).toHaveTextContent(
+    "Nothing was saved. new@example.com is not confirmed yet"
+  );
+  expect(said).toHaveTextContent("Untick the other roles and save again.");
+  expect(said).not.toHaveTextContent("email_verification_required");
+  expect(said).not.toHaveTextContent("your email");
+  expect(screen.getByLabelText("reader")).toBeChecked();
+});
+
 it("ends the change when another organisation is chosen", async () => {
   const sent = serveRoleNeedingCode(1);
   server.use(

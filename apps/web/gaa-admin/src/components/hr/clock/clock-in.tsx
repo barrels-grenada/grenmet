@@ -10,6 +10,7 @@ import {
 } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { pageAccountReason } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 
@@ -100,6 +101,7 @@ export function ClockIn({ initialCode = "" }: ClockInProps) {
   const [result, setResult] = useState<ClockResult>();
   const [error, setError] = useState<string>();
   const clockMutation = useHrClock();
+  useKeepFocus(clockMutation.isPending);
 
   async function submit() {
     setError(undefined);

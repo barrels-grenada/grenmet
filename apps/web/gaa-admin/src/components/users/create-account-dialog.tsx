@@ -18,6 +18,7 @@ import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { reportError } from "@/lib/report-error";
 import { AccountActivation } from "./account-activation";
 import { CmsAccessControl } from "./cms-access-control";
@@ -44,6 +45,7 @@ function CreateAccount({
   const [user, setUser] = useState<UserPublic | null>(null);
   const [error, setError] = useState<string | null>(null);
   const create = useAuthCreateOnboardingAccount();
+  useKeepFocus(create.isPending);
   const queries = useQueryClient();
   // Each opening is its own and ends when the dialog closes: an answer that comes
   // after that only refreshes the list, whether the dialog is open again or not.

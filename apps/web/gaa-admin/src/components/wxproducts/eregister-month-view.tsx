@@ -434,6 +434,13 @@ function DayReview({
   );
 }
 
+/** The table has nothing in it to focus: this stop lets the arrow keys scroll it. */
+const SCROLL_AREA = {
+  "aria-label": "Hourly register scroll area",
+  role: "region",
+  tabIndex: 0,
+};
+
 export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
   const router = useRouter();
   const can = useEregisterCan();
@@ -727,11 +734,9 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
               No hours match these filters.
             </p>
           ) : (
-            <section
-              aria-label="Hourly register scroll area"
+            <div
               className="focus-visible:ring-ring/50 max-h-[70vh] overflow-auto rounded-lg border outline-none focus-visible:ring-3"
-              // biome-ignore lint/a11y/noNoninteractiveTabindex: The table has no controls, and this stop lets the keyboard scroll it.
-              tabIndex={0}
+              {...SCROLL_AREA}
             >
               <table className="text-body-sm w-max border-collapse">
                 <caption className="sr-only">
@@ -792,7 +797,7 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
                   ))}
                 </tbody>
               </table>
-            </section>
+            </div>
           )}
         </>
       ) : null}

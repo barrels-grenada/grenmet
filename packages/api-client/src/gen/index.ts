@@ -11137,6 +11137,7 @@ export type { StatutoryTablesPublic } from "./models/StatutoryTablesPublic.js";
 export type { StepUpCeremonyVerify } from "./models/StepUpCeremonyVerify.js";
 export type { StepUpCompleted } from "./models/StepUpCompleted.js";
 export type { StepUpPublic } from "./models/StepUpPublic.js";
+export type { StepUpRefusalBody } from "./models/StepUpRefusalBody.js";
 export type { StepUpRequest } from "./models/StepUpRequest.js";
 export type { StepUpRequestCreate } from "./models/StepUpRequestCreate.js";
 export type { StepUpRequestCreated } from "./models/StepUpRequestCreated.js";
@@ -28505,6 +28506,7 @@ export { statutoryTablesPublicSchema } from "./zod/statutoryTablesPublicSchema.j
 export { stepUpCeremonyVerifySchema } from "./zod/stepUpCeremonyVerifySchema.js";
 export { stepUpCompletedSchema } from "./zod/stepUpCompletedSchema.js";
 export { stepUpPublicSchema } from "./zod/stepUpPublicSchema.js";
+export { stepUpRefusalBodySchema } from "./zod/stepUpRefusalBodySchema.js";
 export { stepUpRequestCreatedSchema } from "./zod/stepUpRequestCreatedSchema.js";
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./zod/stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./zod/stepUpRequestCreateSchema.js";

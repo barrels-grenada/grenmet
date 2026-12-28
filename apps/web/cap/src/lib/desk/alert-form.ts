@@ -111,7 +111,8 @@ const PRODUCTS: readonly GmsProduct[] = ["Outlook", "Watch", "Warning"];
  * The status a new warning starts with. Staging is for rehearsal, so a new
  * warning there starts as Exercise (the public feeds label it a drill and no
  * email, push or webhook goes out); anywhere else it starts as Actual. The
- * forecaster can still pick Actual on staging to test the public feed. The
+ * forecaster can pick and save Actual on staging, but the API does not publish
+ * it there. The
  * environment name is the deployment's own (`NEXT_PUBLIC_SENTRY_ENVIRONMENT`),
  * never a host check.
  */

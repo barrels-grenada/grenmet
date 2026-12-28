@@ -2107,6 +2107,7 @@ export type { StatutoryTablesPublic } from "./StatutoryTablesPublic.js";
 export type { StepUpCeremonyVerify } from "./StepUpCeremonyVerify.js";
 export type { StepUpCompleted } from "./StepUpCompleted.js";
 export type { StepUpPublic } from "./StepUpPublic.js";
+export type { StepUpRefusalBody } from "./StepUpRefusalBody.js";
 export type { StepUpRequest } from "./StepUpRequest.js";
 export type { StepUpRequestCreate } from "./StepUpRequestCreate.js";
 export type { StepUpRequestCreated } from "./StepUpRequestCreated.js";

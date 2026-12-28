@@ -36,6 +36,11 @@ describe("withStagingAddresses", () => {
     ],
     ["https://barrels.gd/terms", "https://barrels.staging.barrels.gd/terms"],
     ["https://www.barrels.gd/", "https://barrels.staging.barrels.gd/"],
+    ["https://babydollbeautybar.com/", "https://babydoll.staging.barrels.gd/"],
+    [
+      "https://www.babydollbeautybar.com",
+      "https://babydoll.staging.barrels.gd",
+    ],
     ["See https://barrels.gd.", "See https://barrels.staging.barrels.gd."],
   ])("moves %s", (live, staging) => {
     expect(withStagingAddresses(live)).toBe(staging);
@@ -47,6 +52,8 @@ describe("withStagingAddresses", () => {
     "https://status.barrels.gd/",
     "https://barrels.gd.example.com",
     "https://notbarrels.gd",
+    "https://babydollbeautybar.com.example.com",
+    "hello@babydollbeautybar.com",
     "https://example.com/barrels.gd",
     "support@barrels.gd",
   ])("leaves %s alone", (text) => {
@@ -55,7 +62,7 @@ describe("withStagingAddresses", () => {
 
   it("moves every app of the catalogue", () => {
     for (const { url } of publicApps())
-      if (url && new URL(url).hostname.endsWith("barrels.gd"))
+      if (url)
         expect(isStagingAddress(withStagingAddresses(url)), url).toBe(true);
     // The homepage's staging name is the one the edge lets through.
     expect(STAGING_NAMES.has("barrels")).toBe(true);

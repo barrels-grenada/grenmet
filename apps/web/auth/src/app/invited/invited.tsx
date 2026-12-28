@@ -109,6 +109,15 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/** Reads the invitation that the address of this page carries. */
+function openInvitation(): Promise<InvitationRead> {
+  const token =
+    new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+  return readInvitationAction(token).catch(
+    (): InvitationRead => ({ status: "unavailable" })
+  );
+}
+
 /**
  * Steps 1 and 2 of 4 for a new member of staff: who invited them and what that
  * means, then the emailed code. The token stays in the address, so a reload shows
@@ -116,22 +125,16 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
  */
 export function Invited() {
   const [read, setRead] = useState<InvitationRead | null>(null);
-  const [attempt, setAttempt] = useState(0);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: "Try again" reads once more.
   useEffect(() => {
     let current = true;
-    const token =
-      new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
-    readInvitationAction(token)
-      .catch((): InvitationRead => ({ status: "unavailable" }))
-      .then((result) => {
-        if (current) setRead(result);
-      });
+    openInvitation().then((result) => {
+      if (current) setRead(result);
+    });
     return () => {
       current = false;
     };
-  }, [attempt]);
+  }, []);
 
   if (read === null) {
     return (
@@ -146,7 +149,7 @@ export function Invited() {
       <Unavailable
         onRetry={() => {
           setRead(null);
-          setAttempt((count) => count + 1);
+          openInvitation().then(setRead);
         }}
       />
     );

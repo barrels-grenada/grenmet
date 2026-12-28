@@ -216,7 +216,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "CONTINUE",
     pattern: CONTINUE,
-    sources: [at(AUTH_EMAIL_FORM, '"Please wait…" : "Continue"')],
+    sources: [at(AUTH_EMAIL_FORM, ': "Continue"')],
   },
   {
     // A signed-out visitor sent from a protected page gets "Sign in or create

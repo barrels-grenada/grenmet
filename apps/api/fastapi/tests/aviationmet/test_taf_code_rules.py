@@ -115,23 +115,11 @@ def test_the_desk_writes_it_and_both_readers_accept_it(
             "clouds": [],
             "vertical_visibility_ft": 100,
         },
-        {"wind_direction_deg": None, "wind_speed_kt": None, "gust_kt": 30},
     ],
 )
 def test_the_desk_refuses_what_its_text_could_not_say(base: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         _text(base)
-
-
-@pytest.mark.parametrize("extra", [{"wind_direction_deg": 80}, {"gust_kt": 20}])
-def test_a_calm_wind_with_a_direction_or_a_gust_is_refused_not_left_out(
-    extra: dict[str, int],
-) -> None:
-    calm = {"wind_direction_deg": None, "wind_speed_kt": 0, **extra}
-    with pytest.raises(ValidationError, match="A calm wind"):
-        _text(calm)
-    with pytest.raises(ValidationError, match="A calm wind"):
-        _text({}, {"indicator": "TEMPO", **_hours(2, 4), **calm})
 
 
 @pytest.mark.parametrize("direction", [None, 0])
@@ -140,9 +128,17 @@ def test_a_calm_wind_is_written_as_zeros(direction: int | None) -> None:
     assert " 00000KT " in f" {text} "
 
 
-def test_a_gust_without_a_wind_in_a_change_is_refused_not_left_out() -> None:
-    with pytest.raises(ValidationError, match="A gust needs a wind speed"):
-        _text({}, {"indicator": "TEMPO", **_hours(2, 4), "gust_kt": 30})
+@pytest.mark.asyncio
+async def test_a_gust_without_a_wind_stops_the_check_but_saves(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    body = _body()
+    body["forecast"]["changes"][0]["gust_kt"] = 30
+    draft = await _draft(async_client, world, forecast=body["forecast"])
+    answer = await _check(async_client, world, draft["id"])
+    assert answer.status_code == 422, answer.text
+    assert "Change group 1: A gust needs a wind speed" in answer.json()["detail"]
 
 
 @pytest.mark.parametrize(("first", "last"), [(-2, 2), (22, 26), (24, 26)])
@@ -293,6 +289,84 @@ async def test_switched_off_the_findings_are_advice_as_before(
     assert issued.status_code == 200, issued.text
     # The text is out and cannot change: no findings, which is not "none found".
     assert issued.json()["findings"] is None
+
+
+@pytest.mark.parametrize("new_value", ["PROB30 TEMPO", "PROB40 TEMPO", "VV002"])
+@pytest.mark.asyncio
+async def test_new_values_wait_for_the_switch(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    new_value: str,
+) -> None:
+    world = await _world(db_async)
+    headers = world.h(world.forecaster)
+    draft = await _draft(async_client, world)
+    body = _body()
+    if new_value == "VV002":
+        body["forecast"]["base"].update(clouds=[], vertical_visibility_ft=200)
+    else:
+        body["forecast"]["changes"][0]["indicator"] = new_value
+    with monkeypatch.context() as disabled:
+        disabled.setattr(service_taf, "code_rules_on", _off)
+        for refused in (
+            await async_client.post(TAFS, headers=headers, json=body),
+            await async_client.put(f"{TAFS}/{draft['id']}", headers=headers, json=body),
+        ):
+            assert refused.status_code == 422, refused.text
+            assert "TAF coding rules are off" in refused.json()["detail"]
+        saved = await async_client.get(f"{TAFS}/{draft['id']}", headers=headers)
+        assert saved.json()["forecast"] == draft["forecast"]
+    allowed = await async_client.post(TAFS, headers=headers, json=body)
+    assert allowed.status_code == 201, allowed.text
+
+
+@pytest.mark.asyncio
+async def test_switching_off_never_holds_back_an_amendment(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    _opens(monkeypatch, timedelta(hours=24))
+    body = _body()
+    body["forecast"]["base"].update(clouds=[], vertical_visibility_ft=200)
+    draft = await _draft(async_client, world, forecast=body["forecast"])
+    assert (await _check(async_client, world, draft["id"])).status_code == 200
+    assert (await _issue(async_client, world, draft["id"])).status_code == 200
+    monkeypatch.setattr(service_taf, "code_rules_on", _off)
+    amended = await async_client.post(
+        f"{TAFS}/{draft['id']}/amend",
+        headers=world.h(world.forecaster),
+        json={"reason": "Fog clears earlier"},
+    )
+    assert amended.status_code == 201, amended.text
+    assert amended.json()["forecast"]["base"]["vertical_visibility_ft"] == 200
+
+
+@pytest.mark.asyncio
+async def test_a_calm_legacy_draft_saves_with_or_without_rules(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    world = await _world(db_async)
+    body = _body()
+    body["forecast"]["base"].update(wind_speed_kt=0, gust_kt=None)
+    headers = world.h(world.forecaster)
+    with monkeypatch.context() as disabled:
+        disabled.setattr(service_taf, "code_rules_on", _off)
+        saved = await async_client.post(TAFS, headers=headers, json=body)
+        assert saved.status_code == 201, saved.text
+        draft = saved.json()
+        assert "09000KT" in draft["text"]
+        assert draft["forecast"]["base"]["wind_direction_deg"] == 90
+    saved = await async_client.put(f"{TAFS}/{draft['id']}", headers=headers, json=body)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["stopped"] is True
+    refused = await _check(async_client, world, draft["id"], revision=2)
+    assert refused.status_code == 422, refused.text
+    assert "A calm wind" in refused.json()["detail"]
 
 
 # --- the earliest time of issue ------------------------------------------------------

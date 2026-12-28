@@ -136,6 +136,22 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("SET LOCAL lock_timeout = '5s'")
+    op.execute(
+        "LOCK TABLE aviationmet.found_report, aviationmet.sent_report IN ACCESS EXCLUSIVE MODE"
+    )
+    recorded = (
+        op.get_bind()
+        .execute(
+            sa.text(
+                "SELECT EXISTS (SELECT 1 FROM aviationmet.sent_report)"
+                " OR EXISTS (SELECT 1 FROM aviationmet.found_report)"
+            )
+        )
+        .scalar_one()
+    )
+    if recorded:
+        raise RuntimeError("Downgrade refused: sent reports exist. Keep the schema.")
     op.execute("DROP TRIGGER found_report_append_only ON aviationmet.found_report")
     op.execute("DROP FUNCTION aviationmet.found_report_is_append_only()")
     op.execute("DROP TRIGGER sent_report_kept ON aviationmet.sent_report")

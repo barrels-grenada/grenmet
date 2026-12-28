@@ -56,6 +56,7 @@ export interface ProductRecord {
   /** Grenada time as stored, "YYYY-MM-DDTHH:MM"; empty on an undated draft. */
   issuedAt: string;
   kind: ProductKind;
+  publishedIssuedAt?: string | null;
   publishedRevision: number | null;
   revision: number;
 }
@@ -245,18 +246,17 @@ interface Found {
 const NOTHING: Found = { state: "not-started" };
 const DRAFT: Found = { draftSaved: true, state: "draft" };
 
-function isFor(record: ProductRecord, duty: ProductDuty, at: Date): boolean {
-  if (record.kind !== duty.kind) return false;
+function isFor(issuedAt: string, duty: ProductDuty, at: Date): boolean {
   // Four outlooks go out on one day, so the hour says which one it is.
   if (duty.kind === "outlook") {
-    const issued = CLOCK.test(record.issuedAt.slice(11))
-      ? moment(record.issuedAt.slice(0, 10), record.issuedAt.slice(11))
+    const issued = CLOCK.test(issuedAt.slice(11))
+      ? moment(issuedAt.slice(0, 10), issuedAt.slice(11))
       : null;
     if (!issued) return false;
     const early = at.getTime() - issued.getTime();
     return early <= OUTLOOK_EARLY && early > OUTLOOK_EARLY - OUTLOOK_SPACING;
   }
-  return record.issuedAt.slice(0, 10) === grenadaDay(at);
+  return issuedAt.slice(0, 10) === grenadaDay(at);
 }
 
 function findProduct(
@@ -264,14 +264,34 @@ function findProduct(
   at: Date,
   records: readonly ProductRecord[]
 ): Found {
-  const mine = records.filter((record) => isFor(record, duty, at));
-  if (mine.some((record) => record.publishedRevision === record.revision)) {
-    return { state: "issued" };
+  let found = NOTHING;
+  for (const record of records) {
+    if (record.kind !== duty.kind) continue;
+    const draft = isFor(record.issuedAt, duty, at);
+    // Older replies only have one issue date.
+    const publishedAt =
+      record.publishedIssuedAt === undefined ||
+      record.publishedRevision === record.revision
+        ? record.issuedAt
+        : record.publishedIssuedAt;
+    if (
+      record.publishedRevision !== null &&
+      publishedAt &&
+      isFor(publishedAt, duty, at)
+    ) {
+      if (!draft || record.publishedRevision === record.revision) {
+        return { state: "issued" };
+      }
+      found = { note: "Published, then saved again", state: "check" };
+    } else if (
+      draft &&
+      record.publishedRevision !== record.revision &&
+      found === NOTHING
+    ) {
+      found = DRAFT;
+    }
   }
-  if (mine.some((record) => record.publishedRevision !== null)) {
-    return { note: "Published, then saved again", state: "check" };
-  }
-  return mine.length > 0 ? DRAFT : NOTHING;
+  return found;
 }
 
 /** When the validity of a TAF starts, and by when it should be out. */

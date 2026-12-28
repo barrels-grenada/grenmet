@@ -323,6 +323,21 @@ describe("shiftStatus for products", () => {
     expect(one("morning", "")).toBe("late");
   });
 
+  it("matches the published and draft marine revisions to their own days", () => {
+    const marine = {
+      ...issued("marine-forecast", "2026-12-29T05:00", { revision: 3 }),
+      publishedIssuedAt: "2026-12-28T05:00",
+    };
+    const records = products(marine);
+    const atDawn = (day: string, now: string) =>
+      duty(
+        shiftStatus(shiftAt(`${day}T05:30`), records, at(now)),
+        "Marine Forecast"
+      );
+    expect(atDawn("2026-12-28", "2026-12-28T05:30").state).toBe("issued");
+    expect(atDawn("2026-12-29", "2026-12-29T05:10").state).toBe("draft");
+  });
+
   it("asks for a look when it was saved again after it was published", () => {
     const again = issued("morning", "2026-12-24T07:00", { revision: 3 });
     expect(state(products(again), "2026-12-24T08:00").state).toBe("check");

@@ -122,7 +122,10 @@ export const EMPTY_CHANGE: ChangeValues = {
 };
 
 export type GroupErrors = Partial<
-  Record<keyof GroupValues | "fromTime" | "toTime" | "group", string>
+  Record<
+    keyof GroupValues | "fromTime" | "toTime" | "group" | "indicator",
+    string
+  >
 >;
 
 export interface TafFormErrors {
@@ -243,13 +246,6 @@ function windErrors(
   else if (direction.value !== undefined && speed.value === undefined) {
     errors.speed = "A wind direction needs a wind speed";
   }
-  if (gust.value !== undefined && speed.value === undefined && !speed.error) {
-    errors.speed ??= "A gust needs a wind speed";
-  }
-  // Its text would be 00000KT, without either.
-  if (speed.value === 0 && (direction.value || gust.value)) {
-    errors.speed = "A calm wind (0 kt) has no direction and no gust";
-  }
   if (
     !gust.error &&
     gust.value !== undefined &&
@@ -296,7 +292,11 @@ function requiredErrors(
   return out;
 }
 
-function parseGroup(values: GroupValues, base: boolean): GroupResult {
+function parseGroup(
+  values: GroupValues,
+  base: boolean,
+  codeRules: boolean
+): GroupResult {
   const speed = whole(values.speed, "Wind speed", 250);
   const gust = whole(values.gust, "Gust", 250);
   const direction = whole(values.direction, "Wind direction", 360);
@@ -307,6 +307,9 @@ function parseGroup(values: GroupValues, base: boolean): GroupResult {
   if (visibility.error) errors.visibility = visibility.error;
   if (weather.error) errors.weather = weather.error;
   if (clouds.error) errors.clouds = clouds.error;
+  if (clouds.verticalVisibility !== undefined && !codeRules) {
+    errors.clouds = "Vertical visibility needs the TAF coding rules to be on.";
+  }
   const hasWxOrCloud =
     (weather.codes?.length ?? 0) > 0 ||
     (clouds.layers?.length ?? 0) > 0 ||
@@ -330,7 +333,9 @@ function parseGroup(values: GroupValues, base: boolean): GroupResult {
       cavok: values.cavok,
       clouds: clouds.layers ?? [],
       gust_kt: gust.value ?? null,
-      vertical_visibility_ft: clouds.verticalVisibility ?? null,
+      ...(clouds.verticalVisibility === undefined
+        ? {}
+        : { vertical_visibility_ft: clouds.verticalVisibility }),
       visibility_m: visibility.value ?? null,
       weather: weather.codes ?? [],
       wind_direction_deg: direction.value ?? null,
@@ -415,10 +420,14 @@ function toTimeError(times: ChangeTimes, given: boolean): string | null {
 function changeErrors(
   change: ChangeValues,
   from: Date | null,
-  to: Date | null
+  to: Date | null,
+  codeRules: boolean
 ): { errors: GroupErrors; parsed?: TafChange } {
-  const result = parseGroup(change, false);
+  const result = parseGroup(change, false, codeRules);
   const errors = { ...result.errors };
+  if (!codeRules && change.indicator.endsWith(" TEMPO")) {
+    errors.indicator = "PROB TEMPO needs the TAF coding rules to be on.";
+  }
   const start = parseUtcInput(change.fromTime);
   const end = change.toTime === "" ? null : parseUtcInput(change.toTime);
   const times = { end, from, hoursOnly: change.indicator !== "FM", start, to };
@@ -443,7 +452,8 @@ function changeErrors(
 export function validateTafForm(
   values: TafFormValues,
   mode: TafMode,
-  now: Date
+  now: Date,
+  codeRules = false
 ): { errors: TafFormErrors; payload?: TafCreate } {
   const errors: TafFormErrors = {};
   const aerodrome = values.aerodrome.trim().toUpperCase();
@@ -454,7 +464,7 @@ export function validateTafForm(
   const to = parseUtcInput(values.validTo);
   Object.assign(errors, windowErrors(mode, from, to, now));
 
-  const base = parseGroup(values.base, true);
+  const base = parseGroup(values.base, true, codeRules);
   if (Object.keys(base.errors).length > 0) errors.base = base.errors;
 
   const changes: TafChange[] = [];
@@ -464,7 +474,7 @@ export function validateTafForm(
       errors.validFrom ?? `At most ${MAX_CHANGES} change groups`;
   }
   for (const change of values.changes) {
-    const result = changeErrors(change, from, to);
+    const result = changeErrors(change, from, to, codeRules);
     changeProblems.push(result.errors);
     if (result.parsed) changes.push(result.parsed);
   }

@@ -10,6 +10,10 @@ import * as z from "zod";
  */
 export const handoverAcceptSchema = z.object({
   /**
+   * Seen Removals
+   */
+  seen_removals: z.union([z.int().min(0), z.null().nullable()]).optional(),
+  /**
    * Remark
    */
   remark: z

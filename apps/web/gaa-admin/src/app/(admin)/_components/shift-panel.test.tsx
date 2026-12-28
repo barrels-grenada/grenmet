@@ -4,11 +4,13 @@ import type { ShiftRecords } from "@/lib/shift/shift-status";
 
 const mocks = vi.hoisted(() => ({
   catalogue: vi.fn(),
+  handover: vi.fn(),
   on: new Set<string>(),
   records: vi.fn(),
 }));
 vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => mocks.on }));
 vi.mock("./shift-loaders", () => ({
+  loadLatestHandover: mocks.handover,
   loadShiftCatalogue: mocks.catalogue,
   loadShiftRecords: mocks.records,
 }));
@@ -78,6 +80,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-24T19:30:00Z"));
   mocks.catalogue.mockResolvedValue({ data: CATALOGUE, ok: true });
   mocks.records.mockResolvedValue(RECORDS);
+  mocks.handover.mockResolvedValue({ data: null, ok: true });
 });
 
 afterEach(() => {
@@ -109,6 +112,48 @@ it("shows what this shift owes and where each duty stands", async () => {
     screen.getByRole("link", { name: "Evening Forecast" }).getAttribute("href")
   ).toBe("/wxproducts/fcsts");
   expect(screen.getByText(CONTACT)).toBeTruthy();
+});
+
+it("shows the newest signed handover even with no late duties", async () => {
+  const unavailable = { message: "Unavailable.", ok: false };
+  mocks.records.mockResolvedValue({
+    ...RECORDS,
+    observations: unavailable,
+    products: { ...unavailable, message: "Forecasts unavailable." },
+  });
+  mocks.handover.mockResolvedValue({
+    ok: true,
+    data: {
+      id: "avh_1",
+      accepted_at: "2026-12-24T18:00:00Z",
+      shift_title: "Morning shift",
+      items: [
+        { key: "fault", state: "open", text: "Anemometer reads zero" },
+        { key: "closed", state: "closed", text: "Printer jam" },
+      ],
+    },
+  });
+  render(await ShiftPanel({}));
+  const handover = screen.getByRole("region", { name: "Last handover" });
+  expect(within(handover).getByText("Morning shift")).toBeTruthy();
+  expect(within(handover).getByText("Signed by both people.")).toBeTruthy();
+  expect(within(handover).getByText("Anemometer reads zero")).toBeTruthy();
+  expect(within(handover).queryByText("Printer jam")).toBeNull();
+  expect(within(handover).getByRole("link")).toHaveAttribute(
+    "href",
+    "/handover"
+  );
+  expect(screen.queryByText("Late")).toBeNull();
+});
+
+it("says when the last handover could not be read", async () => {
+  mocks.handover.mockResolvedValue({
+    message: "We could not read the last handover.",
+    ok: false,
+  });
+  render(await ShiftPanel({}));
+  expect(screen.getByText("We could not read the last handover.")).toBeTruthy();
+  expect(screen.queryByText("No open items.")).toBeNull();
 });
 
 it("keeps what the shift before left open", async () => {

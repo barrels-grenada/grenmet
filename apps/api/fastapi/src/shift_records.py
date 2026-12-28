@@ -66,6 +66,7 @@ class ProductState:
     issued_at: str
     revision: int
     published_revision: int | None
+    published_issued_at: str | None = None
 
 
 @dataclass(frozen=True)

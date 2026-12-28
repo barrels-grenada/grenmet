@@ -1,9 +1,11 @@
+import type { HandoverPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ComponentProps } from "react";
 import { grenadaClock } from "@/lib/shift/clock";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
+import { carriedItems } from "@/lib/shift/handover";
 import type {
   DutyState,
   DutyStatus,
@@ -22,7 +24,11 @@ import { switchedOn } from "@/lib/switched-on";
 import { Panel } from "./panel";
 import type { SendableReport } from "./sent-form";
 import { SentForm } from "./sent-form";
-import { loadShiftCatalogue, loadShiftRecords } from "./shift-loaders";
+import {
+  loadLatestHandover,
+  loadShiftCatalogue,
+  loadShiftRecords,
+} from "./shift-loaders";
 
 const BADGES: Record<
   DutyState,
@@ -166,6 +172,37 @@ function problems(records: ShiftRecords): string[] {
   );
 }
 
+function LastHandover({ handover }: { handover: HandoverPublic | null }) {
+  if (!handover) return null;
+  const openItems = carriedItems(handover, false);
+  return (
+    <section aria-labelledby="last-handover" className="space-y-1">
+      <h3 className="text-sm font-medium" id="last-handover">
+        Last handover
+      </h3>
+      <Link className="text-primary text-sm hover:underline" href="/handover">
+        {handover.shift_title}
+      </Link>
+      <p className="text-muted-foreground text-xs">
+        {handover.accepted_at
+          ? "Signed by both people."
+          : "Waiting for the incoming person to sign."}
+      </p>
+      {openItems.length > 0 ? (
+        <ul aria-label="Open items" className="divide-y text-sm">
+          {openItems.map((item) => (
+            <li className="py-1 break-words" key={item.key}>
+              {item.text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground text-xs">No open items.</p>
+      )}
+    </section>
+  );
+}
+
 /**
  * What the shift at work owes and where each duty stands, from the saved
  * products, TAFs and register hours, with what the shift before left open.
@@ -180,16 +217,23 @@ export async function ShiftPanel({ className }: { className?: string }) {
     ? shiftsAround(now, hours)
     : { current: [], previous: null };
   const shifts = previous ? [...current, previous] : current;
-  const records = await loadShiftRecords(daysToRead(shifts));
+  const [records, lastHandover] = await Promise.all([
+    loadShiftRecords(daysToRead(shifts)),
+    loadLatestHandover(),
+  ]);
+  const handover = lastHandover.ok ? lastHandover.data : null;
   const leftOpen = previous
     ? stillOpen(shiftStatus(previous, records, now))
     : [];
   const notes = problems(records);
+  if (!lastHandover.ok) notes.push(lastHandover.message);
   if (!hours) notes.unshift(catalogue.ok ? NO_SHIFT_HOURS : catalogue.message);
 
   return (
     <Panel
-      action={{ href: "/handover", label: "Shift handover" }}
+      action={
+        handover ? undefined : { href: "/handover", label: "Shift handover" }
+      }
       className={className}
       description="What this shift owes, from the saved records. Times are Grenada time."
       title="This shift"
@@ -202,6 +246,7 @@ export async function ShiftPanel({ className }: { className?: string }) {
             ))}
           </ul>
         ) : null}
+        <LastHandover handover={handover} />
         {previous && leftOpen.length > 0 ? (
           <section aria-labelledby="shift-left-open">
             <h3 className="text-sm font-medium" id="shift-left-open">

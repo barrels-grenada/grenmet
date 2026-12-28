@@ -31,7 +31,13 @@ from .config import aviationmet_settings
 from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictError
 from .models import Taf, TafMessageType, TafStatus
 from .schemas import MAX_LEAD, PAST_TOLERANCE
-from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
+from .schemas_taf import (
+    MIN_VALIDITY,
+    ChangeIndicator,
+    TafCreate,
+    TafForecast,
+    TafUpdate,
+)
 from .service import naive_utc, second_person_required, taf_issue_time
 from .taf_schedule import (
     TafIssueTime,
@@ -129,8 +135,10 @@ CODING_CHECK_FAILED = AviationIssue(
 IWXXM_ENCODER_FAILED = "The IWXXM encoder failed (see the API log)"
 
 
-def text_of(taf: Taf) -> str:
-    return taf.issued_text or rendering_taf.render_taf(taf, now=utc_now())
+def text_of(taf: Taf, *, legacy_calm: bool = False) -> str:
+    return taf.issued_text or rendering_taf.render_taf(
+        taf, now=utc_now(), legacy_calm=legacy_calm
+    )
 
 
 def fault_place(exc: Exception) -> str:
@@ -139,7 +147,32 @@ def fault_place(exc: Exception) -> str:
     return f"{Path(last.filename).name}:{last.lineno}"
 
 
-def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
+def _wind_findings(forecast: TafForecast) -> list[AviationIssue]:
+    issues = []
+    for index, group in enumerate((forecast.base, *forecast.changes)):
+        if group.gust_kt is not None and group.wind_speed_kt is None:
+            message = "A gust needs a wind speed."
+        elif group.wind_speed_kt == 0 and (
+            group.wind_direction_deg or group.gust_kt is not None
+        ):
+            message = "A calm wind (0 kt) has no direction and no gust."
+        else:
+            continue
+        issues.append(
+            AviationIssue(
+                severity="error",
+                code="wind_fields",
+                group="Base forecast" if index == 0 else f"Change group {index}",
+                message=message,
+                rule="WMO-No. 306 FM 51; ICAO Annex 3 App. 5",
+            )
+        )
+    return issues
+
+
+def findings_of(
+    taf: Taf, text: str, *, code_rules: bool = True
+) -> list[AviationIssue] | None:
     """What the coding rules say about the text (#4102). A warning is advice. An error
     stops the check and the issue (``errors_of``). A fault in the rules themselves is a
     warning, so it never holds back a TAF or fails a request.
@@ -148,7 +181,12 @@ def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
     if taf.status not in _OPEN:
         return None
     try:
-        return validate_aviation(
+        findings = (
+            _wind_findings(TafForecast.model_validate(taf.forecast))
+            if code_rules
+            else []
+        )
+        return findings + validate_aviation(
             "TAF",
             taf.aerodrome,
             text,
@@ -169,6 +207,25 @@ def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
 
 async def code_rules_on(session: AsyncSession) -> bool:
     return await is_enabled(session, MET_TAF_CODE_RULES.key)
+
+
+async def _require_writable_forecast(
+    session: AsyncSession, forecast: TafForecast
+) -> None:
+    """Values an API from before these rules cannot read wait for the switch. An
+    amendment copies what is stored already, so it is never held back by this."""
+    probability_tempo = any(
+        change.indicator in (ChangeIndicator.PROB30_TEMPO, ChangeIndicator.PROB40_TEMPO)
+        for change in forecast.changes
+    )
+    vertical_visibility = any(
+        group.vertical_visibility_ft is not None
+        for group in (forecast.base, *forecast.changes)
+    )
+    if (probability_tempo or vertical_visibility) and not await code_rules_on(session):
+        raise AppValidationError(
+            "TAF coding rules are off. PROB TEMPO and vertical visibility cannot be saved."
+        )
 
 
 async def issue_time_in_use(
@@ -262,6 +319,7 @@ async def create_taf(
         status=TafStatus.DRAFT.value,
         drafted_by=author.id,
     )
+    await _require_writable_forecast(session, payload.forecast)
     _apply(taf, payload)
     _require_window(taf)
     session.add(taf)
@@ -297,6 +355,7 @@ async def update_taf(
             raise AppValidationError(
                 "An amendment cannot extend past the end of the TAF it amends"
             )
+    await _require_writable_forecast(session, payload.forecast)
     _apply(taf, payload)
     if (
         taf.message_type == TafMessageType.ORIGINAL.value
@@ -367,6 +426,7 @@ async def issue_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
     superseded: Taf | None = None
+    rules = await code_rules_on(session)
     if taf.status == TafStatus.CHECKED.value:
         _require_not_ended(taf)
         if taf.supersedes_id:
@@ -381,7 +441,7 @@ async def issue_taf(
                 raise WarningConflictError("The TAF this amends is no longer issued")
             _require_not_ended(superseded)
             await _require_standing(session, superseded)
-        if await code_rules_on(session):
+        if rules:
             # Again: it can have been checked before the rules stopped anything.
             _require_coding(taf)
             if taf.supersedes_id is None:
@@ -397,7 +457,9 @@ async def issue_taf(
         # A cancellation has no forecast to compare with.
         if superseded.message_type != TafMessageType.CANCELLATION.value:
             taf.delta = delta_against(superseded, taf)
-    taf.issued_text = rendering_taf.render_taf(taf, now=utc_now())
+    taf.issued_text = rendering_taf.render_taf(
+        taf, now=utc_now(), legacy_calm=not rules
+    )
     await session.flush()
     return taf
 

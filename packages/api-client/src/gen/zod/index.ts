@@ -20132,6 +20132,7 @@ export {
 } from "./wxproductsLoadObservationsSchema.js";
 export {
   wxproductsLoadProductsErrorSchema,
+  wxproductsLoadProductsQueryIncludePublishedIssueDateSchema,
   wxproductsLoadProductsQueryIssueDateSchema,
   wxproductsLoadProductsQueryKindSchema,
   wxproductsLoadProductsQueryLimitSchema,

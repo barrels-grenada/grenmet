@@ -275,6 +275,28 @@ async def test_products_by_day_of_issue_with_the_undated_drafts(
     }
 
 
+async def test_the_published_issue_day_survives_a_draft_for_tomorrow(
+    weather: async_sessionmaker[AsyncSession],
+) -> None:
+    async with weather() as session:
+        await session.execute(
+            text(
+                "INSERT INTO authored_products (id, kind, draft, revision, published)"
+                " VALUES (gen_random_uuid(), 'marine-forecast', "
+                " CAST(:draft AS jsonb), 3, CAST(:published AS jsonb))"
+            ),
+            {
+                "draft": '{"values":{"issuedAt":"2026-12-29T05:00"}}',
+                "published": '{"values":{"issuedAt":"2026-12-28T05:00"},"revision":2}',
+            },
+        )
+        await session.commit()
+    for day in (date(2026, 12, 28), date(2026, 12, 29)):
+        [row] = await wx_source.product_states(day, day)
+        assert row.issued_at == "2026-12-29T05:00"
+        assert row.published_issued_at == "2026-12-28T05:00"
+
+
 async def test_a_register_that_is_off_says_so(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

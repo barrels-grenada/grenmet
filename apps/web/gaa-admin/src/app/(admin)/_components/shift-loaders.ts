@@ -2,6 +2,7 @@ import "server-only";
 
 import type {
   HandoverPage,
+  HandoverPublic,
   ShiftDuty,
   ShiftRecords as ShiftSummary,
   TafIssueTime,
@@ -100,7 +101,11 @@ function loadProducts(day: string): Promise<Reading<ProductRecord[]>> {
     async () =>
       wxproductsLoadProducts({
         client: await signedInClient(),
-        query: { issue_date: day, limit: PRODUCT_LIMIT },
+        query: {
+          include_published_issue_date: true,
+          issue_date: day,
+          limit: PRODUCT_LIMIT,
+        },
         throwOnError: false,
       }),
     ({ products }) => {
@@ -112,6 +117,7 @@ function loadProducts(day: string): Promise<Reading<ProductRecord[]>> {
       return products.map((product) => ({
         issuedAt: product.values.issuedAt ?? "",
         kind: product.kind,
+        publishedIssuedAt: product.publishedIssuedAt,
         publishedRevision: product.publishedRevision,
         revision: product.revision,
       }));
@@ -278,17 +284,37 @@ export async function loadShiftMetar(
 }
 
 /** A page of shift handovers, newest first. */
+async function listHandovers(
+  organisationId: string,
+  page: number,
+  size: number
+) {
+  return await aviationmetListHandovers({
+    client: await signedInClient(),
+    headers: { "X-Barrels-Organisation": organisationId },
+    query: { page, size },
+    throwOnError: false,
+  });
+}
+
 export function loadHandovers(page = 1): Promise<Reading<HandoverPage>> {
   return readMet(
     "the shift handovers",
-    async (organisationId) =>
-      aviationmetListHandovers({
-        client: await signedInClient(),
-        headers: { "X-Barrels-Organisation": organisationId },
-        query: { page, size: HANDOVERS_ON_A_PAGE },
-        throwOnError: false,
-      }),
+    (organisationId) =>
+      listHandovers(organisationId, page, HANDOVERS_ON_A_PAGE),
     (found) => found
+  );
+}
+
+export function loadLatestHandover(): Promise<Reading<HandoverPublic | null>> {
+  return readMet(
+    "the last handover",
+    async (organisationId) => {
+      const answer = await listHandovers(organisationId, 1, 1);
+      if (answer.response?.status === 403) return { data: [] };
+      return { data: answer.data?.data, response: answer.response };
+    },
+    (found) => found[0] ?? null
   );
 }
 
@@ -332,6 +358,7 @@ export async function loadShiftRecords(days: {
           found.products.map((product) => ({
             issuedAt: product.issued_at,
             kind: product.kind as ProductRecord["kind"],
+            publishedIssuedAt: product.published_issued_at,
             publishedRevision: product.published_revision,
             revision: product.revision,
           }))

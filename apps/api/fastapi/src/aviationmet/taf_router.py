@@ -73,8 +73,8 @@ async def _public(
     )
     shown = []
     for taf, signers in zip(tafs, names, strict=True):
-        text = service_taf.text_of(taf)
-        findings = service_taf.findings_of(taf, text)
+        text = service_taf.text_of(taf, legacy_calm=not rules)
+        findings = service_taf.findings_of(taf, text, code_rules=rules)
         worked_out = {
             "forecast": taf.forecast or None,
             "text": text,

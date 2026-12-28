@@ -26,10 +26,10 @@ def _speed(knots: int) -> str:
     return "P99" if knots > 99 else f"{knots:02d}"
 
 
-def _wind(group: TafGroup) -> str | None:
+def _wind(group: TafGroup, *, legacy_calm: bool) -> str | None:
     if group.wind_speed_kt is None:
         return None
-    if group.wind_speed_kt == 0:
+    if group.wind_speed_kt == 0 and not legacy_calm:
         return "00000KT"
     direction = (
         "VRB" if group.wind_direction_deg is None else f"{group.wind_direction_deg:03d}"
@@ -43,8 +43,8 @@ def _cloud(layer: CloudLayer) -> str:
     return f"{layer.amount.value}{layer.height_ft // 100:03d}{kind}"
 
 
-def _group(group: TafGroup) -> list[str]:
-    parts = [_wind(group)]
+def _group(group: TafGroup, *, legacy_calm: bool) -> list[str]:
+    parts = [_wind(group, legacy_calm=legacy_calm)]
     if group.cavok:
         parts.append("CAVOK")
     elif group.visibility_m is not None:
@@ -57,24 +57,24 @@ def _group(group: TafGroup) -> list[str]:
     return [part for part in parts if part]
 
 
-def _change(change: TafChange) -> list[str]:
+def _change(change: TafChange, *, legacy_calm: bool) -> list[str]:
     start = _day_hour(change.from_time)
     if change.indicator.value == "FM":
         lead = f"FM{change.from_time:%d%H%M}"
     else:
         end = _end_day_hour(change.to_time) if change.to_time else start
         lead = f"{change.indicator.value} {start}/{end}"
-    return [lead, *_group(change)]
+    return [lead, *_group(change, legacy_calm=legacy_calm)]
 
 
-def render_forecast(forecast: TafForecast) -> list[str]:
-    parts = _group(forecast.base)
+def render_forecast(forecast: TafForecast, *, legacy_calm: bool = False) -> list[str]:
+    parts = _group(forecast.base, legacy_calm=legacy_calm)
     for change in forecast.changes:
-        parts.extend(_change(change))
+        parts.extend(_change(change, legacy_calm=legacy_calm))
     return parts
 
 
-def render_taf(taf: Taf, *, now: datetime) -> str:
+def render_taf(taf: Taf, *, now: datetime, legacy_calm: bool = False) -> str:
     origin = taf.issued_at or now
     period = f"{_day_hour(taf.valid_from)}/{_end_day_hour(taf.valid_to)}"
     head = ["TAF"]
@@ -85,4 +85,4 @@ def render_taf(taf: Taf, *, now: datetime) -> str:
     if taf.message_type == TafMessageType.CANCELLATION.value:
         return " ".join([*head, "CNL"]) + "="
     forecast = TafForecast.model_validate(taf.forecast)
-    return " ".join([*head, *render_forecast(forecast)]) + "="
+    return " ".join([*head, *render_forecast(forecast, legacy_calm=legacy_calm)]) + "="

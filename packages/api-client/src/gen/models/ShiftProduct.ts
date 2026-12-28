@@ -8,4 +8,5 @@ export type ShiftProduct = {
   issued_at: string;
   revision: number;
   published_revision: number | null;
+  published_issued_at?: string | null;
 };

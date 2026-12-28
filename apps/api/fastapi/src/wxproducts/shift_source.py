@@ -30,6 +30,8 @@ async def _product_states(first: date, last: date) -> list[ProductState]:
     if session is None:
         raise Unavailable
     issued = func.coalesce(AuthoredProduct.draft["values"]["issuedAt"].astext, "")
+    published = AuthoredProduct.published["values"]["issuedAt"].astext
+    day_range = (first.isoformat(), last.isoformat())
     try:
         async with session:
             rows = (
@@ -39,13 +41,13 @@ async def _product_states(first: date, last: date) -> list[ProductState]:
                         issued,
                         AuthoredProduct.revision,
                         AuthoredProduct.published["revision"].as_integer(),
+                        published,
                     )
                     .where(
                         or_(
                             issued == "",
-                            func.left(issued, 10).between(
-                                first.isoformat(), last.isoformat()
-                            ),
+                            func.left(issued, 10).between(*day_range),
+                            func.left(published, 10).between(*day_range),
                         )
                     )
                     .order_by(AuthoredProduct.updated_at.desc())

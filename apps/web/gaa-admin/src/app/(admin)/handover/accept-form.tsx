@@ -14,7 +14,13 @@ import { acceptHandover } from "./actions";
 import { NO_ANSWER } from "./no-answer";
 
 /** The incoming person's signature, after the two have talked it through. */
-export function AcceptForm({ handoverId }: { handoverId: string }) {
+export function AcceptForm({
+  handoverId,
+  seenRemovals,
+}: {
+  handoverId: string;
+  seenRemovals: number;
+}) {
   const id = useId();
   const [remark, setRemark] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +34,7 @@ export function AcceptForm({ handoverId }: { handoverId: string }) {
         setError(null);
         start(async () => {
           const outcome = await named((account) =>
-            acceptHandover(account, handoverId, remark)
+            acceptHandover(account, handoverId, remark, seenRemovals)
           ).catch(() => NO_ANSWER);
           if ("error" in outcome) setError(outcome.error);
         });

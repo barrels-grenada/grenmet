@@ -220,6 +220,7 @@ async def accept_handover(
     handover_id: str,
     user: User,
     remark: str | None,
+    seen_removals: int | None = None,
 ) -> HandoverPublic:
     await _one_at_a_time(session, organisation_id)
     row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)
@@ -230,6 +231,10 @@ async def accept_handover(
         raise WarningConflictError("This handover was corrected. Accept the new one.")
     if row.created_by == user.id:
         raise WarningConflictError("Someone else has to accept your handover")
+    if seen_removals is not None and seen_removals != len(shown.removals):
+        raise WarningConflictError(
+            "Words were removed. Read the handover again before signing."
+        )
     now = utc_now()
     session.add(
         ShiftHandoverAcceptance(

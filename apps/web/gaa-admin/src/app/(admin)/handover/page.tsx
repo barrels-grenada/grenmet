@@ -130,7 +130,11 @@ function NewestPanel({
           </Button>
         ) : null}
         {mayAccept(newest, canAccept) ? (
-          <AcceptForm handoverId={newest.id} key={newest.id} />
+          <AcceptForm
+            handoverId={newest.id}
+            key={newest.id}
+            seenRemovals={newest.removals.length}
+          />
         ) : null}
         {canRemove ? (
           <RemoveForm handoverId={newest.id} key={`remove-${newest.id}`} />
@@ -176,7 +180,10 @@ function Earlier({
               <div className="space-y-4 pt-3">
                 <HandoverView handover={row} />
                 {mayAccept(row, canAccept) ? (
-                  <AcceptForm handoverId={row.id} />
+                  <AcceptForm
+                    handoverId={row.id}
+                    seenRemovals={row.removals.length}
+                  />
                 ) : null}
                 {canRemove ? <RemoveForm handoverId={row.id} /> : null}
               </div>

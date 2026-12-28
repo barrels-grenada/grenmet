@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  handovers: vi.fn(),
   hours: vi.fn(),
   mine: vi.fn(),
   products: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("@barrelsgd/api-client", () => ({
   aviationmetGetMyAccess: vi.fn(),
   aviationmetGetSettings: mocks.settings,
   aviationmetGetShiftRecords: mocks.summary,
+  aviationmetListHandovers: mocks.handovers,
   aviationmetListSentReports: mocks.sent,
   aviationmetListWarnings: vi.fn(),
   aviationmetListTafs: mocks.tafs,
@@ -41,6 +43,7 @@ vi.mock("react", async (importOriginal) => ({
 
 import {
   loadAerodromeWarnings,
+  loadLatestHandover,
   loadShiftCatalogue,
   loadShiftMetar,
   loadShiftRecords,
@@ -238,5 +241,26 @@ it("reads the settings of the office, also from an API of before them", async ()
   expect(await saved()).toEqual({
     shiftDuties: null,
     tafIssueTime: "undecided",
+  });
+});
+
+it("asks for one handover and keeps a failed read distinct from a refusal", async () => {
+  mocks.handovers.mockResolvedValueOnce(ok({ data: [{ id: "avh_1" }] }));
+  expect(await loadLatestHandover()).toEqual({
+    data: { id: "avh_1" },
+    ok: true,
+  });
+  expect(mocks.handovers).toHaveBeenCalledWith(
+    expect.objectContaining({
+      headers: { "X-Barrels-Organisation": "org" },
+      query: { page: 1, size: 1 },
+    })
+  );
+  mocks.handovers.mockResolvedValueOnce({ response: { status: 403 } });
+  expect(await loadLatestHandover()).toEqual({ data: null, ok: true });
+  mocks.handovers.mockResolvedValueOnce({ response: { status: 503 } });
+  expect(await loadLatestHandover()).toEqual({
+    message: "We could not read the last handover.",
+    ok: false,
   });
 });

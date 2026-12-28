@@ -63143,6 +63143,16 @@
             }
           },
           {
+            "name": "include_published_issue_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Published Issue Date"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -178978,6 +178988,18 @@
       },
       "HandoverAccept": {
         "properties": {
+          "seen_removals": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Removals"
+          },
           "remark": {
             "anyOf": [
               {
@@ -188718,6 +188740,17 @@
               }
             ],
             "title": "Publishedrevision"
+          },
+          "publishedIssuedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publishedissuedat"
           },
           "updatedAt": {
             "type": "string",
@@ -199849,6 +199882,17 @@
               }
             ],
             "title": "Publishedrevision"
+          },
+          "publishedIssuedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publishedissuedat"
           },
           "updatedAt": {
             "type": "string",
@@ -222969,6 +223013,17 @@
               }
             ],
             "title": "Published Revision"
+          },
+          "published_issued_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Issued At"
           }
         },
         "type": "object",

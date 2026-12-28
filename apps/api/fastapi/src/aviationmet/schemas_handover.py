@@ -133,6 +133,7 @@ class HandoverCreate(TextInput):
 
 
 class HandoverAccept(TextInput):
+    seen_removals: int | None = Field(default=None, ge=0)
     remark: Annotated[str, Text, Field(max_length=1000)] | None = None
 
 
@@ -229,6 +230,7 @@ class ShiftProduct(BaseModel):
     issued_at: str
     revision: int
     published_revision: int | None
+    published_issued_at: str | None = None
 
 
 class ShiftHour(BaseModel):

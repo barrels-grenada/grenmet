@@ -43,8 +43,9 @@ HOURS = 24
 MAX_TEXT = 1000
 #: Every routine TAF of ours is for a day.
 TAF_LENGTH = timedelta(hours=24)
-#: Two missed runs of the job. A longer silence can hide a TAF: that list has no history.
-PAUSE = timedelta(minutes=30)
+METAR_PAUSE = timedelta(minutes=30)
+# The TAF list has no history. One missed poll leaves a gap.
+TAF_PAUSE = timedelta(minutes=15)
 
 type List = Literal["metar", "taf"]
 LISTS: tuple[List, ...] = ("metar", "taf")
@@ -231,12 +232,13 @@ async def _keep(
                 )
             ).all()
         )
+    pause = TAF_PAUSE if which == "taf" else METAR_PAUSE
     lengthened = await session.scalar(
         update(ReportLookup)
         .where(
             ReportLookup.aerodrome == AERODROME,
             ReportLookup.list == which,
-            ReportLookup.answered_at >= now - PAUSE,
+            ReportLookup.answered_at >= now - pause,
         )
         .values(answered_at=now)
         .returning(ReportLookup.answered_since)

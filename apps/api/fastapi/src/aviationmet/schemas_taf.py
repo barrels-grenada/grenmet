@@ -201,12 +201,6 @@ class TafFields(BaseModel):
         for group in (self.forecast.base, *self.forecast.changes):
             if not all(_is_weather(code) for code in group.weather):
                 raise ValueError("Present weather is a coded group such as -TSRA or BR")
-            if group.gust_kt is not None and group.wind_speed_kt is None:
-                # Its text would leave the gust out.
-                raise ValueError("A gust needs a wind speed")
-            if group.wind_speed_kt == 0 and (group.wind_direction_deg or group.gust_kt):
-                # Its text would be 00000KT, without either.
-                raise ValueError("A calm wind (0 kt) has no direction and no gust")
         return self
 
 

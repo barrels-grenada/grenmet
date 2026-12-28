@@ -85,12 +85,12 @@ it("tells an account that could not be checked from one without the right", asyn
 });
 
 it("gives the API's reason, and says so when there was no answer", async () => {
-  mocks.accept.mockResolvedValue(refused(409, "Already accepted."));
-  expect(await acceptHandover(ANN, "avh_1", " ok ")).toEqual({
-    error: "Already accepted. Copy your notes before you reload the page.",
+  mocks.accept.mockResolvedValue(refused(409, "Words were removed."));
+  expect(await acceptHandover(ANN, "avh_1", " ok ", 0)).toEqual({
+    error: "Words were removed. Copy your notes before you reload the page.",
   });
   expect(mocks.accept).toHaveBeenCalledWith(
-    expect.objectContaining({ body: { remark: "ok" } })
+    expect.objectContaining({ body: { remark: "ok", seen_removals: 0 } })
   );
   mocks.accept.mockResolvedValue(refused(422, [{ msg: "private text" }]));
   expect(await acceptHandover(ANN, "avh_1", "")).toEqual({

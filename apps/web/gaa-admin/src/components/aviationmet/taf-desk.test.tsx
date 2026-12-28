@@ -26,17 +26,26 @@ import {
   it,
   vi,
 } from "vitest";
+import { AccountChanged } from "@/components/account-changed/account-changed";
+import { closeAccountChange, waitForAccount } from "@/lib/page-account-client";
 import { queryClient as appClient } from "@/lib/query-client";
 
 vi.mock("@/lib/page-account-client", async (importOriginal) => {
-  const { createClient } = await import("@barrelsgd/api-client");
+  const actual =
+    await importOriginal<typeof import("@/lib/page-account-client")>();
   return {
-    ...(await importOriginal<typeof import("@/lib/page-account-client")>()),
-    useAccountClient: () =>
-      createClient({
-        baseURL: "http://localhost",
-        headers: { "x-page-account": "page-user" },
-      }),
+    ...actual,
+    useAccountClient: () => {
+      const client = actual.accountClient({
+        email: "ann@example.test",
+        full_name: "Ann",
+        id: "page-user",
+        is_active: true,
+        is_superuser: false,
+      });
+      client.setConfig({ baseURL: "http://localhost" });
+      return client;
+    },
   };
 });
 
@@ -236,6 +245,8 @@ beforeAll(() => {
 afterEach(() => {
   server.resetHandlers();
   cleanup();
+  closeAccountChange();
+  waitForAccount(false);
   keys = ALL_KEYS;
   me = "bob";
   orgs = [ORG];
@@ -1641,6 +1652,51 @@ describe("TafDesk when a press cannot go out at once", () => {
 });
 
 describe("TafDesk drafting", () => {
+  it("keeps the draft and shows the account change after a refused save", async () => {
+    me = "alice";
+    rows = [
+      taf({
+        forecast: {
+          base: {
+            wind_speed_kt: 12,
+            wind_direction_deg: 90,
+            visibility_m: 9999,
+          },
+          changes: [],
+        },
+        valid_from: routineWindow().from,
+        valid_to: routineWindow().to,
+      }),
+    ];
+    server.use(
+      http.get(`${API}/settings`, () =>
+        HttpResponse.json({ require_second_person: false })
+      ),
+      http.put(`${API}/tafs/t1`, ({ request }) => {
+        expect(request.headers.get("x-page-account")).toBe("page-user");
+        return HttpResponse.json(
+          {
+            code: "account_changed",
+            detail: "Another person is signed in now.",
+            signed_in: { email: "ben@example.test", name: "Ben" },
+          },
+          { status: 412 }
+        );
+      })
+    );
+    render(<AccountChanged />);
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit draft" }));
+    const speed = await screen.findByLabelText("Wind speed (kt)", {
+      selector: "#base-speed",
+    });
+    fireEvent.change(speed, { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Ben");
+    expect(speed).toHaveValue("15");
+  });
+
   it("prefills the next routine window and refuses an off-schedule start before sending", async () => {
     renderDesk();
     fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));

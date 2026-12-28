@@ -310,11 +310,13 @@ function ReadingNote({
 
 /** An AMD is edited against the TAF it amends, so its end is held fixed. */
 function DraftEditor({
+  codeRules,
   done,
   now,
   organisationId,
   taf,
 }: {
+  codeRules: boolean;
   done: () => void;
   now: () => Date;
   organisationId: string;
@@ -337,6 +339,7 @@ function DraftEditor({
   }
   return (
     <TafForm
+      codeRules={codeRules}
       draft={taf}
       mode={
         original.data
@@ -525,6 +528,7 @@ function Desk({
 
       {drafting ? (
         <TafForm
+          codeRules={issueTimeSetting}
           mode={{ kind: "new" }}
           now={() => new Date()}
           onCancel={() => setDrafting(false)}
@@ -593,6 +597,7 @@ function Desk({
             readAgain={read.readAgain}
             renderEditor={(taf, done) => (
               <DraftEditor
+                codeRules={issueTimeSetting}
                 done={done}
                 now={() => new Date()}
                 organisationId={organisationId}

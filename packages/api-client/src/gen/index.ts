@@ -31900,6 +31900,7 @@ export {
 } from "./zod/wxproductsLoadObservationsSchema.js";
 export {
   wxproductsLoadProductsErrorSchema,
+  wxproductsLoadProductsQueryIncludePublishedIssueDateSchema,
   wxproductsLoadProductsQueryIssueDateSchema,
   wxproductsLoadProductsQueryKindSchema,
   wxproductsLoadProductsQueryLimitSchema,

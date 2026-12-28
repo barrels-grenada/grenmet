@@ -174,11 +174,26 @@ afterEach(() => {
 });
 
 it("lets the incoming person sign what the outgoing one wrote", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([
+      {
+        ...NEWEST,
+        removals: [
+          {
+            places: 1,
+            reason: "requested",
+            removed_at: "2026-12-24T18:00:00Z",
+            removed_by_name: "Example Admin",
+          },
+        ],
+      },
+    ])
+  );
   await open();
   expect(screen.getByText("Haze from the east")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
   await waitFor(() =>
-    expect(mocks.accept).toHaveBeenCalledWith(ANN, "avh_1", "")
+    expect(mocks.accept).toHaveBeenCalledWith(ANN, "avh_1", "", 1)
   );
 });
 
@@ -373,7 +388,7 @@ it("lets an earlier handover still be taken over", async () => {
   await open();
   fireEvent.click(screen.getByRole("button", { hidden: true, name: ACCEPT }));
   await waitFor(() =>
-    expect(mocks.accept).toHaveBeenCalledWith(ANN, "avh_1", "")
+    expect(mocks.accept).toHaveBeenCalledWith(ANN, "avh_1", "", 0)
   );
 });
 

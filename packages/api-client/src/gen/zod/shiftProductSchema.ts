@@ -25,4 +25,8 @@ export const shiftProductSchema = z.object({
    * Published Revision
    */
   published_revision: z.union([z.int(), z.null().nullable()]),
+  /**
+   * Published Issued At
+   */
+  published_issued_at: z.union([z.string(), z.null().nullable()]).optional(),
 });

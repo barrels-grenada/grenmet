@@ -259,7 +259,7 @@ async def test_an_answer_that_never_ends_is_given_up(
         async def __aiter__(self) -> AsyncIterator[bytes]:
             while True:
                 yield b" "
-                await asyncio.sleep(0.01)
+                await asyncio.sleep(0.01)  # sleep-ok: a slow drip
 
     monkeypatch.setattr(report_lookup, "TOTAL_SECONDS", 0.05)
     client = httpx.AsyncClient(
@@ -272,8 +272,8 @@ async def test_an_answer_that_never_ends_is_given_up(
 async def test_a_silence_ends_the_time_that_was_watched(
     db_async: AsyncSession,
 ) -> None:
-    # Two missed runs are none; a longer pause can hide a TAF.
-    for minutes in (0, 30, 70, 80):
+    # A missed run can hide a TAF.
+    for minutes in (0, 10, 70, 80):
         now = NOW + timedelta(minutes=minutes)
         await report_lookup.run(db_async, now=now, client=_site(QUIET_METAR, QUIET_TAF))
         await db_async.commit()
@@ -285,7 +285,25 @@ async def test_a_silence_ends_the_time_that_was_watched(
     assert [
         ((first - NOW).total_seconds() / 60, (last - NOW).total_seconds() / 60)
         for first, last in rows
-    ] == [(0, 30), (70, 80)]
+    ] == [(0, 10), (70, 80)]
+
+
+async def test_one_missed_poll_leaves_a_gap_only_in_the_taf_coverage(
+    db_async: AsyncSession,
+) -> None:
+    for minutes in (0, 20):
+        await report_lookup.run(
+            db_async,
+            now=NOW + timedelta(minutes=minutes),
+            client=_site(QUIET_METAR, QUIET_TAF),
+        )
+        await db_async.commit()
+    rows = (await db_async.scalars(select(ReportLookup))).all()
+    assert sorted((row.list, row.answered_since) for row in rows) == [
+        ("metar", NOW),
+        ("taf", NOW),
+        ("taf", NOW + timedelta(minutes=20)),
+    ]
 
 
 async def test_the_report_that_arrived_first_comes_first(

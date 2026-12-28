@@ -164,6 +164,17 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("SET LOCAL lock_timeout = '5s'")
+    op.execute("LOCK TABLE aviationmet.shift_handover IN ACCESS EXCLUSIVE MODE")
+    signed = (
+        op.get_bind()
+        .execute(sa.text("SELECT EXISTS (SELECT 1 FROM aviationmet.shift_handover)"))
+        .scalar_one()
+    )
+    if signed:
+        raise RuntimeError(
+            "Downgrade refused: signed handovers exist. Keep the schema."
+        )
     for table in _KEPT:
         op.execute(f"DROP TRIGGER {table}_kept ON aviationmet.{table}")
     op.execute("DROP FUNCTION aviationmet.shift_handover_is_kept()")

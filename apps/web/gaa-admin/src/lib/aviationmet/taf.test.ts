@@ -207,9 +207,43 @@ describe("validateTafForm", () => {
     expect(r.errors.base?.weather).toBeTruthy();
   });
 
+  it("does not send new forecast values while the rules are off", () => {
+    const base = { ...GOOD.base, clouds: "VV002" };
+    const mode = { kind: "new" } as const;
+    expect(
+      validateTafForm({ ...GOOD, base }, mode, NOW).payload
+    ).toBeUndefined();
+    const changes = [
+      {
+        ...GOOD.base,
+        indicator: "PROB30 TEMPO",
+        fromTime: "2026-12-17T14:00",
+        toTime: "2026-12-17T16:00",
+      },
+    ];
+    expect(
+      validateTafForm({ ...GOOD, changes }, mode, NOW).payload
+    ).toBeUndefined();
+    expect(
+      validateTafForm({ ...GOOD, changes }, mode, NOW, true).payload?.forecast
+        .changes
+    ).toMatchObject([{ indicator: "PROB30 TEMPO" }]);
+    expect(
+      validateTafForm(GOOD, mode, NOW).payload?.forecast.base
+    ).not.toHaveProperty("vertical_visibility_ft");
+  });
+
+  it("saves a calm legacy draft with direction 090", () => {
+    const base = { ...GOOD.base, speed: "0" };
+    expect(
+      validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW).payload?.forecast
+        .base
+    ).toMatchObject({ wind_direction_deg: 90, wind_speed_kt: 0 });
+  });
+
   it("sends a vertical visibility and shows it again", () => {
     const base = { ...GOOD.base, clouds: "VV002", visibility: "0300" };
-    const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW);
+    const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW, true);
     expect(r.payload?.forecast.base).toMatchObject({
       clouds: [],
       vertical_visibility_ft: 200,
@@ -218,10 +252,20 @@ describe("validateTafForm", () => {
     expect(valuesFromTaf(stored).base.clouds).toBe("VV002");
   });
 
-  it("asks for the wind of a gust, or the text would leave it out", () => {
-    const base = { ...GOOD.base, direction: "", gust: "30", speed: "" };
-    const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW);
-    expect(r.errors.base?.speed).toBe("A gust needs a wind speed");
+  it("lets a change group with a gust and no speed be saved for correction", () => {
+    const changes = [
+      {
+        ...GOOD.base,
+        direction: "",
+        fromTime: "2026-12-17T14:00",
+        gust: "30",
+        indicator: "TEMPO",
+        speed: "",
+        toTime: "2026-12-17T16:00",
+      },
+    ];
+    const r = validateTafForm({ ...GOOD, changes }, { kind: "new" }, NOW, true);
+    expect(r.payload?.forecast.changes?.[0]?.gust_kt).toBe(30);
   });
 
   it.each([
@@ -229,13 +273,11 @@ describe("validateTafForm", () => {
     ["", "20"],
     ["360", ""],
   ])(
-    "refuses a calm wind with direction %j and gust %j: the text would leave it out",
+    "lets a calm draft with direction %j and gust %j be saved for correction",
     (direction, gust) => {
       const base = { ...GOOD.base, direction, gust, speed: "0" };
-      const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW);
-      expect(r.errors.base?.speed).toBe(
-        "A calm wind (0 kt) has no direction and no gust"
-      );
+      const r = validateTafForm({ ...GOOD, base }, { kind: "new" }, NOW, true);
+      expect(r.payload?.forecast.base.wind_speed_kt).toBe(0);
     }
   );
 

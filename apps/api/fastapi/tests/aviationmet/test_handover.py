@@ -405,6 +405,25 @@ async def test_an_administrator_takes_a_person_out_of_every_copy(
         assert short.status_code == 422, short.text
 
 
+async def test_an_incoming_signature_must_match_the_removals_seen(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, observer, forecaster = await _staffed(db_async)
+    made = await _write(async_client, world, observer, _body())
+    url = f"{HANDOVERS}/{made['id']}"
+    removed = await async_client.post(
+        f"{url}/removals",
+        headers=world.h(world.owner),
+        json={"words": "thickening", "reason": "mistake"},
+    )
+    assert removed.status_code == 200, removed.text
+    for count, status in ((len(made["removals"]), 409), (1, 200)):
+        answer = await async_client.post(
+            f"{url}/accept", headers=world.h(forecaster), json={"seen_removals": count}
+        )
+        assert answer.status_code == status, answer.text
+
+
 async def test_removed_words_do_not_come_back_with_an_open_correction(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

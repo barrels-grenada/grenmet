@@ -153,6 +153,7 @@ async def accept_handover(
         handover_id=handover_id,
         user=org.user,
         remark=payload.remark,
+        seen_removals=payload.seen_removals,
     )
     await session.commit()
     return accepted

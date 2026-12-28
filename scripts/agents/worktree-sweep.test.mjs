@@ -645,6 +645,59 @@ test("nothing with a secret-like name on its path passes, in any folder that is 
   }
 });
 
+test("a plain file with the name of a tool cache is somebody's own file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-cache-file-"));
+  try {
+    for (const name of [
+      ".mypy_cache",
+      ".pytest_cache",
+      ".ruff_cache",
+      ".hypothesis",
+      ".content-collections",
+      ".husky/_",
+    ])
+      for (const path of [name, `apps/api/${name}`, `dist/${name}`]) {
+        const line = `!! ${path}`;
+        assert.deepEqual(blockingFiles(line, dir), [line]);
+      }
+    mkdirSync(join(dir, ".ruff_cache"));
+    assert.deepEqual(blockingFiles("!! .ruff_cache/", dir), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a secret-like folder in build output blocks before any rule that passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sweep-output-order-"));
+  try {
+    for (const output of ["dist", "coverage", "build"]) {
+      const folder = `${output}/secrets`;
+      mkdirSync(join(dir, folder, ".ruff_cache"), { recursive: true });
+      mkdirSync(join(dir, folder, "__pycache__"));
+      for (const rest of [
+        ".ruff_cache/",
+        ".ruff_cache/notes.txt",
+        ".mypy_cache/3.14/app.meta.json",
+        "__pycache__/",
+        "tsconfig.tsbuildinfo",
+      ]) {
+        const line = `!! ${folder}/${rest}`;
+        assert.deepEqual(blockingFiles(line, dir), [line]);
+      }
+      // The type checker's own module names still pass, and a package's folders.
+      assert.deepEqual(
+        blockingFiles(
+          `!! ${output}/.mypy_cache/3.14/secrets/app.meta.json\n!! .mypy_cache/3.14/${output}/secrets/app.meta.json\n!! node_modules/pkg/${output}/tokens/app.js`,
+          dir
+        ),
+        []
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("husky, Python and tool caches pass when ignored, other content in them blocks", () => {
   const dir = mkdtempSync(join(tmpdir(), "sweep-caches-"));
   try {

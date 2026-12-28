@@ -172,14 +172,35 @@ function compiledFromSource(root, path, exists = existsSync) {
   return SOURCE_EXTENSIONS.some((ext) => exists(join(root, source + ext)));
 }
 
-/** The tool cache or hook folder a path is in: its name, and what follows it. */
-function cacheOf(parts) {
-  if (`${parts.join("/")}/`.startsWith(HUSKY_GENERATED))
-    return { name: HUSKY_GENERATED, rest: parts.slice(2) };
-  const at = parts.findIndex((part) => TOOL_CACHE.has(part));
+/**
+ * The tool cache or hook folder a path is in: its name, the folders before it and
+ * what follows it. A plain file that only has the name of one is not a cache:
+ * then `name` is null and `before` holds all folders of the path.
+ */
+function cacheOf(parts, isFolder) {
+  const folders = isFolder ? parts : parts.slice(0, -1);
+  if (`${folders.join("/")}/`.startsWith(HUSKY_GENERATED))
+    return { name: HUSKY_GENERATED, before: [], rest: parts.slice(2) };
+  const at = folders.findIndex((part) => TOOL_CACHE.has(part));
   return at < 0
-    ? { name: null, rest: [] }
-    : { name: parts[at], rest: parts.slice(at + 1) };
+    ? { name: null, before: folders, rest: [] }
+    : {
+        name: parts[at],
+        before: parts.slice(0, at),
+        rest: parts.slice(at + 1),
+      };
+}
+
+/**
+ * True when a folder below dist, coverage or build has a secret-like name. The
+ * walk of a wholly ignored output folder blocks it too.
+ */
+function secretFolderInOutput(folders) {
+  if (folders.some((part) => HEAVY.has(part))) return false;
+  const at = folders.findIndex((part) => SMALL_GENERATED.has(part));
+  return (
+    at >= 0 && folders.slice(at + 1).some((part) => SECRET_NAME.test(part))
+  );
 }
 
 /**
@@ -223,9 +244,10 @@ export function scanCache(
     if (seen > cap) return [...found, `${current} (too many files)`];
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
-      const { name: cache, rest } = cacheOf(path.split("/"));
-      if (blocksInCache(rest, entry.isDirectory(), cache)) found.push(path);
-      else if (entry.isDirectory()) stack.push(path);
+      const isFolder = entry.isDirectory();
+      const { name: cache, rest } = cacheOf(path.split("/"), isFolder);
+      if (blocksInCache(rest, isFolder, cache)) found.push(path);
+      else if (isFolder) stack.push(path);
     }
   }
   return found;
@@ -296,9 +318,6 @@ function entryVerdict(entry, structuredOk) {
 /** The same for an ignored entry in a dist, coverage or build folder. */
 function outputBlocks(line, { path, parts, isFolder, dir, scan }) {
   const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
-  // The walk blocks a folder with a secret-like name; so does its own line.
-  const folders = parts.slice(at + 1, isFolder ? undefined : -1);
-  if (folders.some((part) => SECRET_NAME.test(part))) return [line];
   const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));
   if (!isFolder)
     return nameBlocks(parts.at(-1) ?? "", structuredOk) &&
@@ -328,7 +347,9 @@ function lineBlocks(line, dir, scan) {
           (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
         )
       : [];
-  const { name: cache, rest } = cacheOf(parts);
+  const { name: cache, before, rest } = cacheOf(parts, isFolder);
+  // Before the rules that pass something: none of them may hide such a folder.
+  if (secretFolderInOutput(before)) return [line];
   if (cache) {
     const blocked =
       parts.some((part) => PRIVATE_IN_CACHE.test(part)) ||

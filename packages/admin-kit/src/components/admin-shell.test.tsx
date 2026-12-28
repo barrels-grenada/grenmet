@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NAVIGATION, USER } from "../test/fixtures";
@@ -214,6 +220,68 @@ describe("touch targets", () => {
     expect(
       screen.getByRole("button", { name: "Toggle Sidebar" }).className
     ).toContain("pointer-coarse:size-11");
+  });
+});
+
+describe("phone menu", () => {
+  const openers = ["Toggle Sidebar", "More"];
+
+  it.each(
+    openers.flatMap(
+      (name) =>
+        [
+          [name, true],
+          [name, false],
+        ] as const
+    )
+  )(
+    "%s restores focus after Escape (opener focused: %s)",
+    async (name, focusOpener) => {
+      window.innerWidth = 390;
+      renderShell();
+      const opener = screen.getByRole("button", { name });
+      const skipLink = screen.getByRole("link", { name: "Skip to content" });
+      const focused = focusOpener ? opener : skipLink;
+      focused.focus();
+      expect(focused).toHaveFocus();
+      fireEvent.click(opener);
+
+      const sheet = await screen.findByRole("dialog", { name: "Sidebar" });
+      const reports = within(sheet).getByRole("link", { name: "Reports" });
+      reports.focus();
+      expect(reports).toHaveFocus();
+      const account = within(sheet).getByRole("button", { name: RE_3 });
+      const user = userEvent.setup();
+      await user.click(account);
+      const menu = await screen.findByRole("menu");
+      await waitFor(() =>
+        expect(menu.contains(document.activeElement)).toBe(true)
+      );
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(sheet).toBeInTheDocument();
+      await waitFor(() => expect(account).toHaveFocus());
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull();
+      await waitFor(() => expect(opener).toHaveFocus());
+    }
+  );
+
+  it("has a named, touch-sized Close button that returns focus to the opener", async () => {
+    window.innerWidth = 390;
+    renderShell();
+    const opener = screen.getByRole("button", { name: "More" });
+    fireEvent.click(opener);
+
+    const sheet = await screen.findByRole("dialog", { name: "Sidebar" });
+    const close = within(sheet).getByRole("button", { name: "Close" });
+    expect(close).toHaveClass("size-11");
+    await userEvent.click(close);
+
+    expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull();
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });
 

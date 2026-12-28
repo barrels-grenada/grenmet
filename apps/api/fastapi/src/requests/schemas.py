@@ -193,13 +193,17 @@ class SenderRequestDetail(SenderRequestSummary):
     can_open_found_items: bool
 
 
+#: As long as the column (``FoundItem.id``).
+FoundItemId = Annotated[str, Field(max_length=40)]
+
+
 class RequestSeen(FormModel):
     """What the page showed when the person decided."""
 
     #: Lines in ``history``.
     history: int = Field(ge=1)
-    found_item_ids: list[str] = Field(max_length=200)
-    collected_item_ids: list[str] = Field(max_length=200)
+    found_item_ids: list[FoundItemId] = Field(max_length=200)
+    collected_item_ids: list[FoundItemId] = Field(max_length=200)
     #: Checked when starting work. Null means nobody was shown as the assignee.
     assignee_user_id: uuid.UUID | None = None
 

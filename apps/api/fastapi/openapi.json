@@ -212533,7 +212533,8 @@
           },
           "found_item_ids": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 40
             },
             "type": "array",
             "maxItems": 200,
@@ -212541,7 +212542,8 @@
           },
           "collected_item_ids": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 40
             },
             "type": "array",
             "maxItems": 200,

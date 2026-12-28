@@ -20,6 +20,7 @@ from collections.abc import Iterable
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.access import load_effective_roles
 from src.auth.models import User
 from src.exceptions import AppException, NotFoundError
 from src.hr.models import EmploymentRecord
@@ -173,6 +174,8 @@ async def record_level(
     recorder = await session.get(User, actor.id, populate_existing=True)
     if recorder is None or not recorder.is_active:
         raise refused
+    # Reading the person again put back only the roles stored on the person.
+    await load_effective_roles(session, recorder)
     by_key = department in await permitted_departments(
         session, recorder, lesson.organisation_id, LEVEL_RECORD_KEY
     )

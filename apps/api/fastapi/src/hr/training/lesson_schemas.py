@@ -298,7 +298,9 @@ class CourseFileInput(BaseModel):
         default=False, description="False only reports what would change."
     )
     checked: str | None = Field(
-        default=None, description="From a successful check, required to save."
+        default=None,
+        max_length=64,
+        description="From a successful check, required to save.",
     )
     new_titles: bool = Field(
         default=False,

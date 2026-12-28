@@ -14,7 +14,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth.models import RoleAssignmentScope, User
+from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import create_access_token
 from src.config import settings
 from src.feature_flags import service as flags
@@ -199,6 +199,26 @@ async def test_a_path_shows_its_lessons_in_its_own_order(office: Office) -> None
     assert mine["data"][0]["paths"] == ["Basics", "Observers"]
     other = await office.progress(office.colleague, own_only=True)
     assert [c["lesson_id"] for c in other["data"][0]["cells"]] == [three, one]
+
+
+async def test_a_role_held_only_by_assignment_may_record_a_level(
+    office: Office, db_async: AsyncSession
+) -> None:
+    # ``assign_role`` also stores the role on the person, which real grants do not.
+    recorder = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, *KEYS)
+    db_async.add(
+        UserRoleAssignment(
+            organisation_id="gaa",
+            user_id=recorder.id,
+            role_id=role.id,
+            scope=RoleAssignmentScope.DEPARTMENT,
+            department_id=office.department.id,
+        )
+    )
+    await db_async.commit()
+    lesson = (await office.lesson(by=recorder))["id"]
+    await office.level(recorder, office.learner, lesson, "can_teach")
 
 
 async def test_only_the_key_holder_changes_the_course(office: Office) -> None:

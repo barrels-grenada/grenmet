@@ -231,7 +231,8 @@ export function LessonTextForm({
       <AccountForm
         {...form}
         aria-label={`Text of ${lesson.title}`}
-        className="grid max-w-2xl gap-4 pt-3 text-sm"
+        // One column that may be narrower than a long web address in the text.
+        className="grid max-w-2xl grid-cols-1 gap-4 pt-3 text-sm"
         state={state}
       >
         <HiddenFields

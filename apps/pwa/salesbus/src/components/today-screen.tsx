@@ -3,111 +3,123 @@
 import type {
   SalesbusRoutePublic as Route,
   SalesbusRunPublic as Run,
+  SalesbusRunSummary as RunSummary,
   SalesbusVisitPublic as Visit,
 } from "@barrelsgd/api-client";
 import { Empty, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/notice";
+import { nextStop, RouteLine, stopStatus } from "@/components/route-line";
+import { Total } from "@/components/so-far";
+import { moneyText } from "@/lib/money";
 
-type StopStatus = "waiting" | "done" | "skipped";
-
-const STATUS_WORDS: Record<StopStatus, string> = {
-  waiting: "Waiting",
-  done: "Done",
-  skipped: "Skipped",
-};
-
-/** Each stop's status from the visits recorded so far. */
-export function stopStatus(
-  stopId: string,
-  visits: readonly Visit[]
-): StopStatus {
-  const visit = visits.find((row) => row.stop_id === stopId);
-  if (!visit) {
-    return "waiting";
-  }
-  return visit.outcome === "visited" ? "done" : "skipped";
-}
-
-interface TodayProps {
-  readonly busy: boolean;
-  readonly onBack: () => void;
+interface RunOverviewProps {
+  /** Back to the other routes, where today has more than one run. */
+  readonly onBack: (() => void) | null;
   readonly onEndOfDay: () => void;
-  readonly onOpenRun: (run: Run) => void;
   readonly onOpenStop: (stopId: string) => void;
-  readonly onStart: (route: Route) => void;
-  readonly routes: Route[];
-  readonly run: Run | null;
-  readonly runs: Run[];
-  readonly visits: Visit[];
+  /** The stop that stands beside the route. Null on a phone. */
+  readonly openStop: string | null;
+  readonly run: Run;
+  /** The server's totals; null while they are not known. */
+  readonly soFar: RunSummary | null;
+  readonly visits: readonly Visit[];
+  readonly wide: boolean;
 }
 
-/** Today: the run's stops in order, or the routes to start a run from. */
-export function TodayScreen(props: TodayProps) {
-  const { run } = props;
-  if (run === null) {
-    return <RoutePicker {...props} />;
-  }
+/**
+ * Today's run: how far it is, and its stops on a line. On a phone the next step
+ * is one big button under the thumb.
+ */
+export function RunOverview({
+  onBack,
+  onEndOfDay,
+  onOpenStop,
+  openStop,
+  run,
+  soFar,
+  visits,
+  wide,
+}: RunOverviewProps) {
   const done = run.stops.filter(
-    (stop) => stopStatus(stop.id, props.visits) !== "waiting"
+    (stop) => stopStatus(stop.id, visits) !== "waiting"
   ).length;
+  const next = nextStop(run, visits);
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-semibold tracking-tight">
-          {run.route_name}
-        </h2>
-        <p className="text-pwa-muted text-lg">
-          {done} of {run.stops.length} stops done
-        </p>
-        {props.runs.length > 1 ? (
+    <section className="flex flex-col gap-4 pb-24 md:pb-0">
+      <h2 className="text-2xl font-bold tracking-tight break-words">
+        {run.route_name}
+      </h2>
+      <dl className="flex gap-7">
+        <Total label="stops done" value={`${done} of ${run.stops.length}`} />
+        {soFar ? (
+          <Total
+            label="cash so far, XCD"
+            value={moneyText(soFar.cash_collected_minor)}
+          />
+        ) : null}
+      </dl>
+      <div className="-mx-2.5">
+        <RouteLine
+          onOpen={onOpenStop}
+          open={openStop}
+          run={run}
+          visits={visits}
+        />
+      </div>
+      {onBack ? (
+        <button
+          className="text-pwa-accent min-h-14 self-start text-lg font-semibold"
+          onClick={onBack}
+          type="button"
+        >
+          Other routes
+        </button>
+      ) : null}
+      {wide ? null : (
+        <div className="bg-pwa-background border-pwa-rule fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 border-t px-5 py-3">
           <button
-            className="text-pwa-accent min-h-11 self-start font-semibold"
-            onClick={props.onBack}
+            className={`${PRIMARY_BUTTON} w-full truncate`}
+            onClick={() => (next ? onOpenStop(next.id) : onEndOfDay())}
             type="button"
           >
-            Other routes
+            {next ? `Open ${next.label}` : "See the day's totals"}
           </button>
-        ) : null}
-      </div>
-      <ol className="flex flex-col gap-3">
-        {run.stops.map((stop) => {
-          const status = stopStatus(stop.id, props.visits);
-          return (
-            <li key={stop.id}>
-              <button
-                className="border-pwa-rule flex min-h-16 w-full items-center justify-between gap-3 rounded-xl border-2 px-4 text-left disabled:opacity-70"
-                disabled={status !== "waiting"}
-                onClick={() => props.onOpenStop(stop.id)}
-                type="button"
-              >
-                <span className="min-w-0 text-lg font-semibold break-words">
-                  {stop.position}. {stop.label}
-                </span>
-                <span
-                  className={
-                    status === "waiting"
-                      ? "text-pwa-accent shrink-0 text-base font-semibold"
-                      : "text-pwa-muted shrink-0 text-base font-semibold"
-                  }
-                >
-                  {STATUS_WORDS[status]}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <button
-        className={PRIMARY_BUTTON}
-        onClick={props.onEndOfDay}
-        type="button"
-      >
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Beside the route once every stop is behind the driver. */
+export function AllDone({ onEndOfDay }: { readonly onEndOfDay: () => void }) {
+  return (
+    <section className="flex flex-col items-start gap-4 p-8">
+      <h2 className="text-2xl font-bold tracking-tight">Every stop is done</h2>
+      <p className="text-pwa-muted text-lg">
+        Tap a stop to see what was recorded.
+      </p>
+      <button className={PRIMARY_BUTTON} onClick={onEndOfDay} type="button">
         See the day's totals
       </button>
     </section>
   );
 }
 
-function RoutePicker({ busy, onOpenRun, onStart, routes, runs }: TodayProps) {
+interface RoutePickerProps {
+  readonly busy: boolean;
+  readonly onOpenRun: (run: Run) => void;
+  readonly onStart: (route: Route) => void;
+  readonly routes: Route[];
+  readonly runs: Run[];
+}
+
+/** The routes to start or open today's run from. */
+export function RoutePicker({
+  busy,
+  onOpenRun,
+  onStart,
+  routes,
+  runs,
+}: RoutePickerProps) {
   if (routes.length === 0) {
     return (
       <Empty>No routes yet. Open the Routes tab on a laptop to add one.</Empty>
@@ -121,13 +133,16 @@ function RoutePicker({ busy, onOpenRun, onStart, routes, runs }: TodayProps) {
           const existing = runs.find((row) => row.route_id === route.id);
           return (
             <li
-              className="border-pwa-rule flex flex-col gap-3 rounded-xl border-2 p-4"
+              className="border-pwa-rule flex flex-col gap-3 rounded-xl border-2 p-4 md:flex-row md:flex-wrap md:items-center"
               key={route.id}
             >
-              <p className="text-lg font-semibold break-words">{route.name}</p>
-              <p className="text-pwa-muted text-base">
-                {route.stops.length} stops
-              </p>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <p className="text-xl font-bold break-words">{route.name}</p>
+                <p className="text-pwa-muted text-base">
+                  {route.stops.length}{" "}
+                  {route.stops.length === 1 ? "stop" : "stops"}
+                </p>
+              </div>
               {existing ? (
                 <button
                   className={SECONDARY_BUTTON}

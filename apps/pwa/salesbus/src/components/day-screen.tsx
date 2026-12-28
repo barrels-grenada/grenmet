@@ -32,7 +32,7 @@ export function DayScreen({ load, runs }: DayProps) {
     return <Empty>No run today yet. Start one on the Today tab.</Empty>;
   }
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex flex-col gap-5">
       <h2 className="text-2xl font-semibold tracking-tight">End of day</h2>
       {runs.map((run) => (
         <SummaryCard key={run.id} load={load} run={run} />
@@ -75,12 +75,12 @@ function SummaryCard({
   return (
     <article className="border-pwa-rule flex flex-col gap-4 rounded-xl border-2 p-4">
       <h3 className="text-xl font-semibold break-words">{run.route_name}</h3>
-      <dl className="grid grid-cols-2 gap-3">
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Figure label="Stops visited" value={String(summary.visited_count)} />
         <Figure label="Stops skipped" value={String(summary.skipped_count)} />
         <Figure label="Sales" value={formatMoney(summary.sales_total_minor)} />
         <Figure
-          label="Cash collected"
+          label="Cash taken"
           value={formatMoney(summary.cash_collected_minor)}
         />
       </dl>

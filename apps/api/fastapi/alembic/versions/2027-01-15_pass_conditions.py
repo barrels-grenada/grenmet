@@ -40,5 +40,26 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    # Keep writes out between the counts and the drops.
+    bind.execute(
+        sa.text(
+            "LOCK TABLE passes.access_pass, passes.conditions IN ACCESS EXCLUSIVE MODE"
+        )
+    )
+    found = {
+        "published conditions": bind.execute(
+            sa.text("SELECT count(*) FROM passes.conditions")
+        ).scalar_one(),
+        "card return times": bind.execute(
+            sa.text(
+                "SELECT count(*) FROM passes.access_pass WHERE collected_at IS NOT NULL"
+            )
+        ).scalar_one(),
+    }
+    present = [f"{label} {count}" for label, count in found.items() if count]
+    if present:
+        raise RuntimeError("Downgrade refused. Found " + ", ".join(present) + ".")
+
     op.drop_column("access_pass", "collected_at", schema="passes")
     op.drop_table("conditions", schema="passes")

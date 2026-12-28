@@ -21,8 +21,11 @@ import { RetryNotice } from "@/components/users/pages-notice";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
+  twoStepProblem,
 } from "@/components/users/superuser-action-error";
+import { TwoStepNotice } from "@/components/users/two-step-notice";
 import {
+  endedAccess,
   ONLY_ON_SCREEN,
   onceMoreUnlessRefused,
   refusalOf,
@@ -631,6 +634,7 @@ function PolicyForm({
   const form = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
   const stepUp = useStepUpRetry(box);
+  const showsDistinct = policy.key !== "cap";
   // Letting people approve their own requests, or one person approve twice, needs a
   // fresh code. One retry after a good one, with the boxes as they stand then; a
   // second refusal is shown.
@@ -641,7 +645,9 @@ function PolicyForm({
     try {
       await savePolicy(policy.key, {
         allow_self_approval: data.get("self") === "on",
-        require_distinct_approvers: data.get("distinct") === "on",
+        require_distinct_approvers: showsDistinct
+          ? data.get("distinct") === "on"
+          : policy.require_distinct_approvers,
       });
       toast.success(`${policyName(policy)}: saved for future submissions.`);
       onSaved();
@@ -673,7 +679,7 @@ function PolicyForm({
           />
           Allow someone to approve their own request
         </label>
-        {policy.key !== "cap" && (
+        {showsDistinct && (
           <label className="flex gap-2" htmlFor={`${fieldId}-distinct`}>
             <input
               defaultChecked={policy.require_distinct_approvers}
@@ -760,7 +766,8 @@ function isScreenQuery(queryKey: readonly unknown[]): boolean {
  * is read. After a failed read the details of a person can be typed but not saved, and nobody
  * can be approved, until a read succeeds. One refusal (401 or 403) of any read of the screen removes what it kept, the
  * dialog of a new account too, and says that access has ended; it shows again only after a
- * read succeeds.
+ * read succeeds. A refusal for want of the two-step sign-in removes nothing: it says how to
+ * sign in.
  */
 export function StaffSetupManager({
   organisationId,
@@ -795,7 +802,7 @@ export function StaffSetupManager({
           event.type !== "updated" ||
           event.action.type !== "error" ||
           endedNow.current ||
-          !refusalOf(event.action.error) ||
+          !endedAccess(event.action.error) ||
           !isScreenQuery(event.query.queryKey)
         )
           return;
@@ -807,6 +814,7 @@ export function StaffSetupManager({
       }),
     [queryClient]
   );
+  const problem = twoStepProblem(setup.error);
   const readAgain = async () => {
     await invalidateKeys(queryClient, [SETUP_KEY]);
     // A read that the next one cut short keeps the success of the one before, but is out of date.
@@ -846,7 +854,8 @@ export function StaffSetupManager({
       )}
       {ended && <RetryNotice busy={false} message={ACCESS_ENDED} />}
       {!ended && setup.isPending && <p role="status">Loading staff setup…</p>}
-      {!ended && setup.isError && (
+      {!ended && problem && <TwoStepNotice problem={problem} reading />}
+      {!ended && setup.isError && (setup.data || !problem) && (
         <RetryNotice
           busy={setup.isFetching}
           message={

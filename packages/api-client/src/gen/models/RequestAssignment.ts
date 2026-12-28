@@ -12,4 +12,8 @@ export type RequestAssignment = {
   seen?: RequestSeen | null;
   assignee_user_id?: string | null;
   team?: string | null;
+  /**
+   * @default false
+   */
+  take?: boolean;
 };

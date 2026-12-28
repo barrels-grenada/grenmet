@@ -17,7 +17,7 @@ import type { RequestForm as FormDefinition } from "@/lib/request-kinds";
 import { requestFormBySlug } from "@/lib/request-kinds";
 import type { Problems } from "@/lib/requests";
 import { airportField, parseRequest, SENDER_FIELDS } from "@/lib/requests";
-import { sendRequest } from "@/lib/requests-api";
+import { loadRequestForms, sendRequest } from "@/lib/requests-api";
 import { useRequestForms } from "@/lib/use-request-forms";
 
 function Received({ received }: { received: SenderRequestReceived }) {
@@ -52,7 +52,7 @@ function Received({ received }: { received: SenderRequestReceived }) {
 }
 
 function OpenForm({
-  airports,
+  airports: initialAirports,
   definition,
   retentionDays,
 }: {
@@ -60,6 +60,7 @@ function OpenForm({
   definition: FormDefinition;
   retentionDays: number;
 }) {
+  const [airports, setAirports] = useState(initialAirports);
   const [problems, setProblems] = useState<Problems>({});
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -77,6 +78,29 @@ function OpenForm({
     return again.ok && attempts.current.has(JSON.stringify(again.body))
       ? again
       : parseRequest(definition, airports, data, new Date());
+  }
+
+  async function refreshAirports(messageOnRefusal: string) {
+    try {
+      const forms = await loadRequestForms(env.NEXT_PUBLIC_API_URL);
+      if (!forms?.kinds.includes(definition.kind)) {
+        return "This form is not available right now. Your answers are still here.";
+      }
+      const next = forms.airports;
+      if (
+        airports.length === next.length &&
+        airports.every((airport, i) => airport === next[i])
+      ) {
+        return messageOnRefusal;
+      }
+      setAirports(next);
+      return next.length
+        ? "The airport choices changed. Check the airport and send your request again. Your other answers are still here."
+        : "The form no longer asks for an airport. Your other answers are still here. Send your request again.";
+    } catch (error) {
+      reportError(error, "mbia-request-forms");
+      return "We could not check the airport choices. Your answers are still here. Please try again.";
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -111,7 +135,11 @@ function OpenForm({
         setReceived(result.data);
         return;
       }
-      setMessage(result.message);
+      setMessage(
+        result.checkAirports
+          ? await refreshAirports(result.message)
+          : result.message
+      );
     } catch (error) {
       reportError(error, "mbia-request-form");
       setMessage("Could not reach the server. Please try again.");

@@ -125,11 +125,12 @@ function operation(id: string, input: ChangeItem) {
         return requestsUnmatchFoundItem({ ...call, body }).unwrap();
       }
       case "hand_over": {
-        const { handed_over_to, matched_request_id } = input;
+        const { handed_over_to, matched_request_id, origin_request_id } = input;
         const body = {
           handed_over_to,
           identity_checked: true,
           matched_request_id,
+          origin_request_id,
         };
         return requestsHandOverFoundItem({ ...call, body }).unwrap();
       }

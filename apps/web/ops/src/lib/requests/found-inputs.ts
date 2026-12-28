@@ -41,9 +41,11 @@ const was = z
 
 /** The match the page showed, empty for none: an item matched to another request
  * meanwhile must not be handed over on what was read here. */
-const REQUEST_ID = z.string().regex(/^req_[0-9a-f]{16}$/u, STALE_FORM);
+export const senderRequestId = z
+  .string()
+  .regex(/^req_[0-9a-f]{16}$/u, STALE_FORM);
 const shownMatch = z.union(
-  [z.literal("").transform(() => null), REQUEST_ID],
+  [z.literal("").transform(() => null), senderRequestId],
   STALE_FORM
 );
 
@@ -80,17 +82,18 @@ export const changeItemSchema = z.discriminatedUnion("change", [
   z.object({
     change: z.literal("match"),
     writer,
-    request_id: REQUEST_ID,
+    request_id: senderRequestId,
   }),
   z.object({
     change: z.literal("unmatch"),
     writer,
-    matched_request_id: REQUEST_ID,
+    matched_request_id: senderRequestId,
   }),
   z.object({
     change: z.literal("hand_over"),
     writer,
     matched_request_id: shownMatch,
+    origin_request_id: senderRequestId.optional(),
     handed_over_to: text(2, 120, "Write who collected it"),
     identity_checked: z.literal("1", "Check the person's photo ID first"),
   }),

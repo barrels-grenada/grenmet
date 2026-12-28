@@ -4,13 +4,13 @@ import { ItemForms } from "@/components/requests/item-forms";
 import { Facts } from "@/components/requests/request-parts";
 import { longDay, when } from "@/lib/report-format";
 import { ITEM_CONFLICT, loadItem } from "@/lib/requests/found";
+import { senderRequestId } from "@/lib/requests/found-inputs";
 import { CATEGORIES, ITEM_STATES } from "@/lib/requests/words";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Found item" };
 
-const REQUEST_ID = /^req_[0-9a-f]{16}$/u;
 /** For a plain post, whose notice carries no sentence of its own. */
 const WORDS = {
   "item-change": {
@@ -28,7 +28,7 @@ export default async function FoundItemPage({
 }) {
   const { org, id } = await params;
   const { request: asked } = await searchParams;
-  const request = asked && REQUEST_ID.test(asked) ? asked : undefined;
+  const request = senderRequestId.safeParse(asked).data;
   const base = `/${encodeURIComponent(org)}/requests`;
   return (
     <ReportFrame
@@ -89,7 +89,7 @@ export default async function FoundItemPage({
             </header>
             <Facts facts={facts} />
             <ItemForms
-              api={`/api/org/${encodeURIComponent(org)}/requests/found-items/${encodeURIComponent(id)}/change`}
+              api={`/api/org/${encodeURIComponent(org)}/requests/found-items/${encodeURIComponent(id)}/change${request ? `?request=${request}` : ""}`}
               item={item}
               request={request}
             />

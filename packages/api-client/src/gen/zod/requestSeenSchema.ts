@@ -22,4 +22,8 @@ export const requestSeenSchema = z.strictObject({
    * Collected Item Ids
    */
   collected_item_ids: z.array(z.string()).max(200),
+  /**
+   * Assignee User Id
+   */
+  assignee_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

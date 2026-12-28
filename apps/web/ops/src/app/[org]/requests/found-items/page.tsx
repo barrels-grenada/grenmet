@@ -11,6 +11,7 @@ import { dayWindow, grenadaToday } from "@/lib/log-day";
 import { shortDay } from "@/lib/report-format";
 import type { ItemFilters } from "@/lib/requests/found";
 import { ITEMS_ON_PAGE, loadItems } from "@/lib/requests/found";
+import { senderRequestId } from "@/lib/requests/found-inputs";
 import { CATEGORIES, ITEM_STATES } from "@/lib/requests/words";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Found items" };
 
 const PAGE_NUMBER = /^[1-9]\d{0,3}$/u;
-const REQUEST_ID = /^req_[0-9a-f]{16}$/u;
 
 interface Asked {
   category?: string;
@@ -223,7 +223,7 @@ function Row({ href, item }: { href: string; item: FoundItemPublic }) {
             {item.description ?? "Description removed"}
           </span>
         </span>
-        <span className="text-sm">
+        <span className="min-w-0 text-sm wrap-anywhere">
           Found {shortDay(item.found_on)}, {item.place_found}
         </span>
       </a>
@@ -241,9 +241,7 @@ export default async function FoundItemsPage({
   const { org } = await params;
   const asked = await searchParams;
   const filters = filtersOf(asked);
-  const request = REQUEST_ID.test(asked.request ?? "")
-    ? asked.request
-    : undefined;
+  const request = senderRequestId.safeParse(asked.request).data;
   const base = `/${encodeURIComponent(org)}/requests`;
   return (
     <ReportFrame

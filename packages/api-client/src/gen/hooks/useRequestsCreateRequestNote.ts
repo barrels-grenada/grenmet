@@ -24,6 +24,7 @@ type RequestsCreateRequestNoteOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -67,7 +68,7 @@ export function requestsCreateRequestNoteMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/notes`
- * @description Staff only; it is never mailed to the sender.
+ * @description Staff only; it is never mailed to the sender. Reuse the Idempotency-Key with the same request and text to retry without writing a second note.
  * @summary Write an internal note
  */
 export function useRequestsCreateRequestNote<TContext>(

@@ -33,6 +33,7 @@ import FoundItemPage from "./[id]/page";
 import FoundItemsPage from "./page";
 
 const REQUEST = "req_00000000000000a1";
+const OTHER_REQUEST = "req_00000000000000b2";
 const BACKPACK = /Bag or luggage, FND-/u;
 const NO_AIRPORTS = /The list of airports could not be read/u;
 const MATCHED = /One item is matched to this request/u;
@@ -51,9 +52,10 @@ const ok = (data: unknown) => ({
 const list = (
   asked: Record<string, string>,
   canAdd = true,
-  airports = [""]
+  airports = [""],
+  item = foundItem()
 ) => {
-  const items = { can_add: canAdd, count: 1, data: [foundItem()] };
+  const items = { can_add: canAdd, count: 1, data: [item] };
   loads.loadItems.mockResolvedValue(
     ok({ airports: airports.filter(Boolean), items })
   );
@@ -111,6 +113,47 @@ describe("found items", () => {
     expect(screen.getByText(MATCHED)).toBeVisible();
   });
 
+  it.each([true, false])(
+    "shows collected and outstanding items with item access %s",
+    (opens) => {
+      const outstanding = foundItem().id;
+      const collected = "fnd_00000000000000c3";
+      const request = detail({
+        can_open_found_items: opens,
+        collected_item_ids: [collected],
+        found_item_ids: [outstanding, collected],
+      });
+      render(<FoundItems base="/gaa/requests" request={request} />);
+      if (opens) {
+        expect(
+          screen.getByRole("link", { name: "Collected item 2" })
+        ).toHaveAttribute(
+          "href",
+          `/gaa/requests/found-items/${collected}?request=${REQUEST}`
+        );
+        expect(
+          screen.getByRole("link", { name: "Matched item 1" })
+        ).toHaveAttribute(
+          "href",
+          `/gaa/requests/found-items/${outstanding}?request=${REQUEST}`
+        );
+      } else {
+        expect(screen.getByText("One item has been collected.")).toBeVisible();
+        expect(screen.getByText(MATCHED)).toBeVisible();
+        expect(screen.queryByRole("link")).not.toBeInTheDocument();
+      }
+    }
+  );
+
+  it("lets a maximum-length location shrink and wrap", async () => {
+    const place = "A".repeat(200);
+    await list({}, false, [], foundItem({ place_found: place }));
+    expect(screen.getByText(new RegExp(place, "u"))).toHaveClass(
+      "min-w-0",
+      "wrap-anywhere"
+    );
+  });
+
   it("fill in the only airport, and never the kind of item", async () => {
     await list({}, true, ["North"]);
     expect(screen.getByLabelText("Airport")).toHaveValue("North");
@@ -154,6 +197,31 @@ describe("found items", () => {
 });
 
 describe("one found item", () => {
+  it("cannot hand over another request's item from a matched search", async () => {
+    const matched = foundItem({
+      request_id: OTHER_REQUEST,
+      state: "matched",
+      steps: ["hand_over"],
+    });
+    await list({ request: REQUEST, state: "matched" }, false, [], matched);
+    const href =
+      screen.getByRole("link", { name: BACKPACK }).getAttribute("href") ?? "";
+    cleanup();
+    await one(
+      matched,
+      new URL(href, "https://ops.test").searchParams.get("request") ?? undefined
+    );
+    expect(
+      screen.getByText(
+        "This item is matched to a different request. Open that request to record the hand-over."
+      )
+    ).toBeVisible();
+    expect(screen.queryByText("Hand it over")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Open the request it belongs to" })
+    ).toHaveAttribute("href", `/gaa/requests/${OTHER_REQUEST}`);
+  });
+
   it("is matched only on the way from a request", async () => {
     await one(foundItem({ steps: ["match"] }));
     expect(screen.getByText(FROM_THERE)).toBeVisible();
@@ -165,12 +233,20 @@ describe("one found item", () => {
 
   it("starts a hand-over with an empty name and an empty tick", async () => {
     await one(
-      foundItem({ request_id: REQUEST, state: "matched", steps: ["hand_over"] })
+      foundItem({
+        request_id: REQUEST,
+        state: "matched",
+        steps: ["hand_over"],
+      }),
+      REQUEST
     );
     const name = screen.getByLabelText("Who collected it");
     expect(name).toHaveValue("");
     // The browser offers no earlier collector.
     expect(name).toHaveAttribute("autocomplete", "off");
+    expect(
+      new FormData(name.closest("form") ?? undefined).get("origin_request_id")
+    ).toBe(REQUEST);
     expect(screen.getByRole("checkbox", { hidden: true })).not.toBeChecked();
     expect(button("Record it")).toBeNull();
   });

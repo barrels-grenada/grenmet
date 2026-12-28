@@ -8,7 +8,7 @@ request can say something about a person's health, so it needs a key of its own.
 import uuid
 from collections.abc import Mapping, Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -156,16 +156,24 @@ async def visible_kinds(
     return frozenset(kinds)
 
 
-async def find(
-    session: AsyncSession, context: OrgContext, request_id: str, *, lock: bool = False
-) -> SenderRequest:
-    statement = select(SenderRequest).where(
+async def _visible_request(
+    session: AsyncSession, context: OrgContext, request_id: str
+) -> Select[tuple[SenderRequest]]:
+    return select(SenderRequest).where(
         SenderRequest.id == request_id,
         SenderRequest.organisation_id == context.organisation_id,
         SenderRequest.kind.in_(await visible_kinds(session, context.membership)),
     )
+
+
+async def find(
+    session: AsyncSession, context: OrgContext, request_id: str, *, lock: bool = False
+) -> SenderRequest:
+    statement = await _visible_request(session, context, request_id)
     if lock:
-        statement = statement.with_for_update()
+        statement = statement.with_for_update().execution_options(
+            populate_existing=True
+        )
     request: SenderRequest | None = await session.scalar(statement)
     if request is None:
         raise RequestNotFoundError()
@@ -266,8 +274,24 @@ async def _item_ids(
 async def detail(
     session: AsyncSession, context: OrgContext, request_id: str
 ) -> SenderRequestDetail:
-    request = await find(session, context, request_id)
-    events = await events_of(session, request.id)
+    # The assignee and history are one view, even when an assignment commits mid-read.
+    statement = await _visible_request(session, context, request_id)
+    rows = (
+        await session.execute(
+            statement.add_columns(RequestEvent)
+            .outerjoin(
+                RequestEvent,
+                (RequestEvent.request_id == SenderRequest.id)
+                & (RequestEvent.organisation_id == SenderRequest.organisation_id),
+            )
+            .order_by(RequestEvent.id)
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    if not rows:
+        raise RequestNotFoundError()
+    request = rows[0][0]
+    events = [event for _, event in rows if event is not None]
     mails = await mail.states(session, request, events)
     people = {request.assignee_user_id, *(event.actor_user_id for event in events)}
     names = await shown_names.names_of(session, {who for who in people if who})
@@ -395,6 +419,16 @@ async def _drop_earlier_mail(session: AsyncSession, request: SenderRequest) -> N
     )
 
 
+def _start_work(
+    session: AsyncSession, request: SenderRequest, context: OrgContext
+) -> None:
+    if is_closed(request):
+        # The same move exists for reopening, which needs another key.
+        raise RequestConflictError("A closed request must be reopened first")
+    move_request(request, RequestState.IN_PROGRESS)
+    _record(session, request, context, RequestAction.STARTED)
+
+
 async def start(
     session: AsyncSession,
     context: OrgContext,
@@ -403,11 +437,13 @@ async def start(
 ) -> None:
     seen = body.seen if body else None
     request = await _find_as_seen(session, context, request_id, seen)
-    if is_closed(request):
-        # The same move exists for reopening, which needs another key.
-        raise RequestConflictError("A closed request must be reopened first")
-    move_request(request, RequestState.IN_PROGRESS)
-    _record(session, request, context, RequestAction.STARTED)
+    if (
+        seen is not None
+        and "assignee_user_id" in seen.model_fields_set
+        and request.assignee_user_id != seen.assignee_user_id
+    ):
+        raise RequestConflictError(CHANGED)
+    _start_work(session, request, context)
     await session.flush()
 
 
@@ -565,23 +601,31 @@ async def assign(
     request = await _find_as_seen(session, context, request_id, body.seen)
     if is_closed(request):
         raise RequestConflictError("A closed request cannot be assigned")
+    assignee = context.user.id if body.take else body.assignee_user_id
+    team = request.team if body.take else body.team
     # A team taken out of the settings stays on the request until somebody changes it.
-    if body.team is not None and body.team != request.team:
+    if team is not None and team != request.team:
         settings = await get_settings(session, context.organisation_id)
-        if body.team not in settings.teams:
+        if team not in settings.teams:
             raise AppValidationError("Choose one of the teams in the settings")
-    if body.assignee_user_id is not None:
-        await _require_reader(session, request, body.assignee_user_id)
-    is_new = body.assignee_user_id != request.assignee_user_id
-    request.assignee_user_id = body.assignee_user_id
-    request.team = body.team
+    if assignee is not None:
+        await _require_reader(session, request, assignee)
+    changed_person = assignee != request.assignee_user_id
+    request.assignee_user_id = assignee
+    request.team = team
     _record(session, request, context, RequestAction.ASSIGNED)
-    if is_new and body.assignee_user_id is not None:
+    if body.take and request.state == RequestState.NEW.value:
+        held = await grants.effective_keys(session, membership=context.membership)
+        if steps.RequestStep.START in steps.allowed(
+            request, held, own=_is_own(request, context)
+        ):
+            _start_work(session, request, context)
+    if changed_person and assignee is not None:
         await notification_service.notify(
             session,
             event_key=notifications.ASSIGNED,
             organisation_id=request.organisation_id,
-            recipients=[body.assignee_user_id],
+            recipients=[assignee],
             context={"reference": request.reference},
             entity_type="request",
             entity_id=request.id,

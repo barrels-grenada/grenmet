@@ -7,7 +7,7 @@ import {
   SentIn,
 } from "@/components/requests/request-parts";
 import { when } from "@/lib/report-format";
-import { REQUEST_CONFLICT, TAKEN_NOT_STARTED } from "@/lib/requests/change";
+import { REQUEST_CONFLICT } from "@/lib/requests/change";
 import { loadRequest } from "@/lib/requests/load";
 import { KINDS, STATES } from "@/lib/requests/words";
 import { requireSession } from "@/lib/session";
@@ -22,7 +22,6 @@ const WORDS = {
   "request-change": {
     conflict: REQUEST_CONFLICT,
     "not-found": "This request was not found.",
-    partial: TAKEN_NOT_STARTED,
   },
 };
 

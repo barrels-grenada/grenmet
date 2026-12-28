@@ -77,13 +77,29 @@ function ShownMatch({ item }: { item: FoundItemPublic }) {
   );
 }
 
-function HandOverForm({ api, item }: FormProps) {
+function HandOverForm({
+  api,
+  item,
+  request,
+}: FormProps & { request?: string }) {
+  if (request && item.request_id !== request) {
+    return (
+      <p>
+        {item.request_id
+          ? "This item is matched to a different request. Open that request to record the hand-over."
+          : "Match this item to the request before recording the hand-over."}
+      </p>
+    );
+  }
   return (
     <details>
       <summary className={PRESSED}>Hand it over</summary>
       <KeptForm action={api} className="mt-3 max-w-2xl space-y-4">
         <input name="change" type="hidden" value="hand_over" />
         <ShownMatch item={item} />
+        {request ? (
+          <input name="origin_request_id" type="hidden" value={request} />
+        ) : null}
         <label className="block">
           Who collected it
           <input
@@ -153,7 +169,9 @@ export function ItemForms({
         What to do now
       </h2>
       {can.has("match") ? <MatchForm api={api} request={request} /> : null}
-      {can.has("hand_over") ? <HandOverForm api={api} item={item} /> : null}
+      {can.has("hand_over") ? (
+        <HandOverForm api={api} item={item} request={request} />
+      ) : null}
       {can.has("unmatch") ? (
         <KeptForm action={api}>
           <ShownMatch item={item} />

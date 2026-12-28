@@ -112,6 +112,8 @@ export function FoundItems({
 }) {
   const { can_open_found_items: opens, details, id, steps } = request;
   const matched = request.found_item_ids;
+  const collected = new Set(request.collected_item_ids);
+  const outstanding = matched.filter((item) => !collected.has(item)).length;
   const lost = details?.kind === "lost_property" ? details : null;
   const looks = steps.includes("match") && lost !== null;
   if (matched.length === 0 && !looks) return null;
@@ -125,20 +127,32 @@ export function FoundItems({
         Found items
       </h2>
       {matched.length > 0 && !opens ? (
-        <p>
-          {matched.length === 1
-            ? "One item is matched to this request."
-            : `${matched.length} items are matched to this request.`}{" "}
-          Your role cannot open found items.
-        </p>
+        <div className="space-y-1">
+          {collected.size > 0 ? (
+            <p>
+              {collected.size === 1
+                ? "One item has been collected."
+                : `${collected.size} items have been collected.`}
+            </p>
+          ) : null}
+          {outstanding > 0 ? (
+            <p>
+              {outstanding === 1
+                ? "One item is matched to this request."
+                : `${outstanding} items are matched to this request.`}
+            </p>
+          ) : null}
+          <p>Your role cannot open found items.</p>
+        </div>
       ) : null}
       {(opens ? matched : []).map((item, index) => (
         <a
           className={LINK}
-          href={`${base}/found-items/${encodeURIComponent(item)}`}
+          href={`${base}/found-items/${encodeURIComponent(item)}?request=${encodeURIComponent(id)}`}
           key={item}
         >
-          Matched item {matched.length > 1 ? index + 1 : ""}
+          {collected.has(item) ? "Collected item" : "Matched item"}{" "}
+          {matched.length > 1 ? index + 1 : ""}
         </a>
       ))}
       {looks ? (

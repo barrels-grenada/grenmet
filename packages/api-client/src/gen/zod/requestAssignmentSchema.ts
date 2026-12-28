@@ -20,4 +20,8 @@ export const requestAssignmentSchema = z.strictObject({
    * Team
    */
   team: z.union([z.string().max(80), z.null().nullable()]).optional(),
+  /**
+   * Take
+   */
+  take: z.boolean().optional().default(false),
 });

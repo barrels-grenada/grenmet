@@ -38,13 +38,24 @@ const LOOK_FIRST: ReadonlySet<string | undefined> = new Set([
   "unsure",
 ]);
 
-function refused(status: number, answer: Answer | null): Said {
+function unconfirmed(once: string | undefined): Said {
+  return once ? { text: SEND_AGAIN } : NO_ANSWER;
+}
+
+function refused(
+  status: number,
+  answer: Answer | null,
+  once: string | undefined
+): Said {
   if (status === 401) {
     return { text: "Your session ended. Copy your text, then sign in again." };
   }
-  const text = answer?.message ?? "That did not go through. Try again.";
-  if (answer?.kind === "partial") return { next: "reload", text };
-  return LOOK_FIRST.has(answer?.kind) ? { next: "look", text } : { text };
+  if (!answer?.kind || (once && answer.kind === "unsure")) {
+    return unconfirmed(once);
+  }
+  const text = answer.message ?? "That did not go through. Try again.";
+  if (answer.kind === "partial") return { next: "reload", text };
+  return LOOK_FIRST.has(answer.kind) ? { next: "look", text } : { text };
 }
 
 /** Holds one typed field over a reload: the API stores the rest, not this one. */
@@ -195,10 +206,9 @@ export function KeptForm({
       // Only a part went through, but the text did.
       if (answer?.kind === "partial" && same) unsaved.delete(form);
       if (answer?.kind === "ok") setSaid(TYPED_SINCE);
-      else if (once && answer?.kind === "unsure") setSaid({ text: SEND_AGAIN });
-      else setSaid(refused(response.status, answer));
+      else setSaid(refused(response.status, answer, request));
     } catch {
-      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
+      setSaid(unconfirmed(request));
     }
     sending.current = false;
     setBusy(false);

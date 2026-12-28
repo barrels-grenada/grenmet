@@ -7,11 +7,14 @@ vi.mock("@/lib/api", async () => {
   // The operation runs on a client that hands its call to `api`.
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: async ({ method, url, body }) =>
+    transport: async ({ method, url, body, headers }) =>
       Response.json(
         await api({
           method,
           path: new URL(url).pathname.replace("/api/v1/requests/org", ""),
+          ...(new Headers(headers).has("Idempotency-Key")
+            ? { key: new Headers(headers).get("Idempotency-Key") }
+            : {}),
           ...(body === undefined ? {} : { body: JSON.parse(String(body)) }),
         })
       ),
@@ -29,17 +32,13 @@ vi.mock("@/lib/actions", async () => {
 import { createFetch } from "@barrelsgd/api-client";
 import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
-import { detail, line, OFFICER } from "@/test/request-fixtures";
+import { detail, OFFICER } from "@/test/request-fixtures";
 import { changeRequest, REQUEST_CONFLICT } from "./change";
 import { changeRequestSchema } from "./inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const SEEN = { collected_item_ids: [], found_item_ids: [], history: 1 };
-const AFTER = {
-  collected_item_ids: [],
-  found_item_ids: ["fnd_a1"],
-  history: 2,
-};
+const NOTE_KEY = "a10bcffd-b978-4820-a80c-8ad4496565fa";
 const ID = "req_00000000000000a1";
 const BASE = `/requests/${ID}`;
 const calls = () => api.mock.calls.map(([call]) => call);
@@ -62,7 +61,7 @@ beforeEach(() => {
 
 describe("one step on a request", () => {
   it.each([
-    ["start", {}, "start"],
+    ["start", { assignee_user_id: "" }, "start"],
     ["wait", { answer: "Which flight?" }, "wait"],
     ["complete", { answer: "Found it." }, "complete"],
     ["approve", { answer: "Welcome." }, "approve"],
@@ -78,7 +77,10 @@ describe("one step on a request", () => {
       {
         method: "POST",
         path: `${BASE}/${path}`,
-        body: { ...body, seen: SEEN },
+        body:
+          step === "start"
+            ? { seen: { ...SEEN, assignee_user_id: null } }
+            : { ...body, seen: SEEN },
       },
     ]);
   });
@@ -105,44 +107,53 @@ describe("one step on a request", () => {
     ]);
   });
 
-  it("takes a request, keeps its team and starts the work in one press", async () => {
-    api
-      .mockResolvedValueOnce(detail({ team: "Terminal desk" }))
-      .mockResolvedValueOnce(
-        detail({
-          found_item_ids: ["fnd_a1"],
-          history: [line(), line({ action: "assigned" })],
-          steps: ["start", "wait"],
-        })
-      )
-      .mockResolvedValueOnce(detail({ state: "in_progress" }));
+  it("takes and starts a request with one API call using the original view", async () => {
+    api.mockResolvedValue(detail({ steps: ["start"], state: "new" }));
     expect(await change({ change: "take" })).toMatchObject({ kind: "ok" });
-    expect(calls().slice(1)).toEqual([
+    expect(calls()).toEqual([
       {
         method: "PUT",
         path: `${BASE}/assignment`,
-        body: {
-          assignee_user_id: OFFICER,
-          seen: SEEN,
-          team: "Terminal desk",
-        },
+        body: { take: true, seen: SEEN },
       },
-      { method: "POST", path: `${BASE}/start`, body: { seen: AFTER } },
     ]);
   });
 
-  it("does not start for somebody who may only be given it", async () => {
-    api.mockResolvedValue(detail({ steps: ["assign", "note"] }));
-    await change({ change: "take" });
-    expect(calls()).toHaveLength(2);
-  });
+  it.each(["start", "take"])(
+    "reports uncertainty when %s commits and the response is lost",
+    async (step) => {
+      let state = "new";
+      api.mockImplementation(({ method, body }) => {
+        if (method === "GET" || (method === "PUT" && !body.take)) {
+          return detail({ steps: ["start"], state: "new" });
+        }
+        state = "in_progress";
+        throw new OpsApiError(502);
+      });
+      expect(
+        await change({ change: step, assignee_user_id: OFFICER })
+      ).toMatchObject({
+        kind: "unsure",
+        message: expect.stringContaining("Look at the page"),
+      });
+      expect(state).toBe("in_progress");
+      expect(calls()).toHaveLength(1);
+    }
+  );
 
-  it("says so when it was taken but not started", async () => {
-    api
-      .mockResolvedValueOnce(detail())
-      .mockResolvedValueOnce(detail({ steps: ["start"] }))
-      .mockRejectedValueOnce(new OpsApiError(502));
-    expect(await change({ change: "take" })).toMatchObject({ kind: "partial" });
+  it("sends the note's form key to the API", async () => {
+    api.mockResolvedValue(detail());
+    expect(
+      await change({ change: "note", text: "They phoned.", request: NOTE_KEY })
+    ).toMatchObject({ kind: "ok" });
+    expect(calls()).toEqual([
+      {
+        method: "POST",
+        path: `${BASE}/notes`,
+        body: { text: "They phoned." },
+        key: NOTE_KEY,
+      },
+    ]);
   });
 
   it("keeps the API's sentence, but not one that names states in codes", async () => {

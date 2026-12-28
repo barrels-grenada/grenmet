@@ -1,6 +1,6 @@
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { STALE_FORM, writer } from "@/lib/once";
+import { requestId, STALE_FORM, writer } from "@/lib/once";
 
 /** The forms on one request (#1892). The lengths are those of FastAPI. */
 
@@ -53,7 +53,11 @@ export function itemsPrint({
 }
 
 export const changeRequestSchema = z.discriminatedUnion("change", [
-  z.object({ change: z.literal("start"), ...shown }),
+  z.object({
+    change: z.literal("start"),
+    ...shown,
+    assignee_user_id: orNobody(z.uuid(STALE_FORM)).optional(),
+  }),
   z.object({ change: z.literal("take"), ...shown }),
   z.object({
     change: z.literal("assign"),
@@ -64,6 +68,7 @@ export const changeRequestSchema = z.discriminatedUnion("change", [
   z.object({
     change: z.literal("note"),
     writer,
+    request: requestId,
     text: text(2, "Write the note"),
   }),
   z.object({

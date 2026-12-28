@@ -109,6 +109,14 @@ describe("requests API", () => {
     }
   );
 
+  it("asks the form to check its airports after a validation refusal", async () => {
+    client.requestsSendRequest.mockReturnValue(failing(422));
+    expect(await sendRequest(API, BODY)).toMatchObject({
+      ok: false,
+      checkAirports: true,
+    });
+  });
+
   it("says that the form is busy, which is no fault", async () => {
     const message = "The form is busy. Please try again in a minute.";
     client.requestsSendRequest.mockReturnValue(

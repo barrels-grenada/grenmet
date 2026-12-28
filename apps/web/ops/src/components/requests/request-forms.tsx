@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK } from "@/components/report-frame";
@@ -72,6 +73,11 @@ function TakeForm({ api, me, request }: FormProps & { me: string }) {
       {can.has("start") && (mine || !can.has("assign")) ? (
         <KeptForm action={api}>
           <Seen request={request} />
+          <input
+            name="assignee_user_id"
+            type="hidden"
+            value={request.assignee_user_id ?? ""}
+          />
           <button className={BUTTON} name="change" type="submit" value="start">
             {request.state === "waiting_for_sender"
               ? "The sender answered: go on"
@@ -237,7 +243,7 @@ function NoteForm({ api }: { api: string }) {
   return (
     <details>
       <summary className={PRESSED}>Write an internal note</summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
         <input name="change" type="hidden" value="note" />
         <TextBox
           hint="Only colleagues read it. It is removed together with the contact details."

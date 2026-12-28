@@ -203,7 +203,10 @@ async def read_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_200_OK,
     summary="Start work on a request",
-    description="Also used when the sender has answered a question.",
+    description=(
+        "Also used when the sender has answered a question. Send the assignee shown "
+        "as seen.assignee_user_id (null for nobody) to refuse a changed assignment."
+    ),
     responses=WRITE_ERRORS,
 )
 async def start_request(
@@ -263,7 +266,8 @@ async def list_request_assignees(
     summary="Assign a request",
     description=(
         "To a member who may open it, to a team in the settings, or to neither. The "
-        "member is notified."
+        "member is notified. With take, assigns to the caller, keeps the current team, "
+        "and starts a new request in the same transaction when the caller may start work."
     ),
     responses=WRITE_ERRORS,
 )
@@ -284,17 +288,39 @@ async def assign_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_201_CREATED,
     summary="Write an internal note",
-    description="Staff only; it is never mailed to the sender.",
+    description=(
+        "Staff only; it is never mailed to the sender. Reuse the Idempotency-Key "
+        "with the same request and text to retry without writing a second note."
+    ),
     responses=WRITE_ERRORS,
 )
 async def create_request_note(
     *,
     session: SessionDep,
+    response: Response,
     context: NoteWriter,
     request_id: RequestId,
     body: RequestNoteCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> SenderRequestDetail:
-    await service.write_note(session, context, request_id, body.text)
+    async def record() -> idempotency.HandlerResult:
+        await service.write_note(session, context, request_id, body.text)
+        # The reply is read afresh, so this record cannot keep an erased note.
+        return status.HTTP_201_CREATED, {}
+
+    if key is None:
+        await record()
+    else:
+        result = await idempotency.run_idempotent(
+            session,
+            scope=f"requests.note:{context.user.id}",
+            organisation_id=context.organisation_id,
+            key=key,
+            request_body={"request_id": request_id, "text": body.text},
+            handler=record,
+        )
+        if result.replayed:
+            response.headers["Idempotency-Replayed"] = "true"
     await session.commit()
     return await service.detail(session, context, request_id)
 
@@ -589,7 +615,8 @@ async def unmatch_found_item(
     summary="Hand a found item over",
     description=(
         "Records who collected it, after their identity was checked. Final. Send the "
-        "match that was shown as `matched_request_id`: another one now is a 409."
+        "match that was shown as `matched_request_id`: another one now is a 409. "
+        "When `origin_request_id` is sent, the item must be matched to that request."
     ),
     responses=WRITE_ERRORS,
 )

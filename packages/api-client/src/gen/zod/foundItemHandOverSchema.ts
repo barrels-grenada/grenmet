@@ -16,6 +16,12 @@ export const foundItemHandOverSchema = z.strictObject({
     .union([z.string().max(40), z.null().nullable()])
     .optional(),
   /**
+   * Origin Request Id
+   */
+  origin_request_id: z
+    .union([z.string().regex(/^req_[0-9a-f]{16}$/), z.null().nullable()])
+    .optional(),
+  /**
    * Handed Over To
    */
   handed_over_to: z.string().min(2).max(120),

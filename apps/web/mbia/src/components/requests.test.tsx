@@ -88,6 +88,9 @@ describe("RequestForm", () => {
     const html = renderToString(<RequestForm slug="feedback" />);
     expect(html).not.toContain("<form");
     expect(html).toContain("needs JavaScript");
+    expect(html).toContain(
+      "use the phone numbers or email address on our contact page"
+    );
   });
 
   it("says when a form is closed", async () => {
@@ -166,6 +169,62 @@ describe("RequestForm", () => {
     expect(screen.getByText(NO_HEALTH)).toBeVisible();
     expect(api.sendRequest).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["newly required", []],
+    ["replaced", ["North"]],
+  ])(
+    "refreshes %s airports and keeps the answers on the form",
+    async (_, previous) => {
+      open(["feedback"], previous);
+      api.sendRequest.mockResolvedValueOnce({
+        ok: false,
+        message: "Please check your answers and try again.",
+        checkAirports: true,
+      });
+      api.sendRequest.mockResolvedValueOnce({
+        ok: true,
+        data: { reference: REFERENCE },
+      });
+      const user = userEvent.setup();
+      render(<RequestForm slug="feedback" />);
+      const type = await screen.findByLabelText("What would you like to send?");
+      await user.selectOptions(type, "compliment");
+      await user.type(screen.getByLabelText("Your message"), "Thank you.");
+      await user.type(screen.getByLabelText("Your name"), "Jane Reader");
+      await user.type(screen.getByLabelText("Email"), "jane@example.test");
+      await user.type(
+        screen.getByLabelText("Phone (optional)"),
+        "473 555 0100"
+      );
+      if (previous.length > 0) {
+        await user.selectOptions(screen.getByLabelText("Airport"), "North");
+      } else {
+        expect(screen.queryByLabelText("Airport")).not.toBeInTheDocument();
+      }
+      open(["feedback"], ["MBIA", "Herbert A. Blaize Airport"]);
+      await user.click(screen.getByRole("button", { name: "Send request" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The airport choices changed"
+      );
+      const airport = screen.getByLabelText("Airport");
+      expect(airport).toHaveValue("");
+      expect(type).toHaveValue("compliment");
+      expect(screen.getByLabelText("Your message")).toHaveValue("Thank you.");
+      expect(screen.getByLabelText("Your name")).toHaveValue("Jane Reader");
+      expect(screen.getByLabelText("Email")).toHaveValue("jane@example.test");
+      expect(screen.getByLabelText("Phone (optional)")).toHaveValue(
+        "473 555 0100"
+      );
+      await user.selectOptions(airport, "MBIA");
+      await user.click(screen.getByRole("button", { name: "Send request" }));
+      expect(await screen.findByText(REFERENCE)).toBeInTheDocument();
+      expect(api.sendRequest).toHaveBeenLastCalledWith(
+        "https://api.example.test",
+        expect.objectContaining({ airport: "MBIA" })
+      );
+    }
+  );
 
   it("takes no changes while it sends", async () => {
     open(["feedback"]);

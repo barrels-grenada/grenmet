@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.notifications.models import Notification, OutboundEmail
-from src.requests.models import SenderRequest
+from src.requests import service
+from src.requests.models import RequestSettings, SenderRequest
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 from tests.requests.support import API, ITEM, PAST, Desk, open_desk
@@ -575,6 +576,51 @@ async def test_a_hand_over_sees_that_the_match_changed(
     assert after["collected_item_ids"] == before["found_item_ids"]
 
 
+async def test_hand_over_checks_the_originating_request(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    other, matched = await desk.request_id(), await desk.request_id()
+    path = f"/found-items/{await desk.item_id()}"
+    owner = desk.owner_headers
+    given = {"handed_over_to": "Pat Relative", "identity_checked": True}
+    assert (
+        await desk.post(
+            f"{path}/hand-over", owner, {**given, "origin_request_id": other}
+        )
+    ).status_code == 409
+    assert (
+        await desk.post(f"{path}/match", owner, {"request_id": matched})
+    ).status_code == 200
+    body = {**given, "matched_request_id": matched, "origin_request_id": other}
+    refused = await desk.post(f"{path}/hand-over", owner, body)
+    assert refused.status_code == 409, refused.text
+    done = await desk.post(
+        f"{path}/hand-over", owner, {**body, "origin_request_id": matched}
+    )
+    assert done.status_code == 200, done.text
+
+
+async def test_note_retry_records_one_note(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    base = f"/requests/{await desk.request_id()}"
+    headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
+    body = {"text": "They phoned."}
+    first = await desk.post(f"{base}/notes", headers, body)
+    assert first.status_code == 201, first.text
+    again = await desk.post(f"{base}/notes", headers, body)
+    assert again.status_code == 201, again.text
+    assert again.headers["Idempotency-Replayed"] == "true"
+    notes = [
+        line["text"] for line in again.json()["history"] if line["action"] == "note"
+    ]
+    assert notes == [body["text"]]
+    changed = await desk.post(f"{base}/notes", headers, {"text": "Try again later."})
+    assert changed.status_code == 409, changed.text
+
+
 async def test_a_found_item_sent_twice_is_one_item(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -643,6 +689,161 @@ async def test_two_people_at_once_cannot_both_go_through(
     assert sorted(answer.status_code for answer in answers) == [200, 409]
     after = (await async_client.get(url, headers=people[0])).json()
     assert [line["action"] for line in after["history"]] == ["received", "assigned"]
+
+
+async def test_taking_starts_before_a_colleague_can_take_over(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    request_id = await desk.request_id()
+    url = f"{API}/org/requests/{request_id}"
+    owner = desk.owner_headers
+    colleague = await make_user(db_async)
+    await desk.join(colleague, "requests-officer")
+    officer = headers_for(colleague, desk.org_id)
+    before = await async_client.put(
+        f"{url}/assignment", headers=owner, json={"team": "Terminal desk"}
+    )
+    assert before.status_code == 200, before.text
+    original_detail = service.detail
+    reading_reply, release_reply = asyncio.Event(), asyncio.Event()
+
+    async def detail(session, context, who):
+        if context.user.id == desk.owner.id and who == request_id:
+            reading_reply.set()
+            await release_reply.wait()
+        return await original_detail(session, context, who)
+
+    monkeypatch.setattr(service, "detail", detail)
+    taking = asyncio.create_task(
+        async_client.put(
+            f"{url}/assignment",
+            headers=owner,
+            json={"take": True, "seen": _seen(before.json())},
+        )
+    )
+    try:
+        await asyncio.wait_for(reading_reply.wait(), timeout=5)
+        current = (await async_client.get(url, headers=officer)).json()
+        takeover = await async_client.put(
+            f"{url}/assignment",
+            headers=officer,
+            json={"take": True, "seen": _seen(current)},
+        )
+    finally:
+        release_reply.set()
+        reply = await taking
+    assert reply.status_code == 200, reply.text
+    assert takeover.status_code == 200, takeover.text
+    assert current["assignee_user_id"] == str(desk.owner.id)
+    assert current["team"] == "Terminal desk"
+    assert current["state"] == "in_progress"
+    assert takeover.json()["assignee_user_id"] == str(colleague.id)
+    assert [line["action"] for line in takeover.json()["history"]] == [
+        "received",
+        "assigned",
+        "assigned",
+        "started",
+        "assigned",
+    ]
+
+
+async def test_taking_without_progress_permission_only_assigns(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    user = await make_user(db_async)
+    await desk.join(user, "requests-manager")
+    url = f"{API}/org/requests/{await desk.request_id()}"
+    owner = desk.owner_headers
+    seen = _seen((await async_client.get(url, headers=owner)).json())
+    taken = await async_client.put(
+        f"{url}/assignment",
+        headers=headers_for(user, desk.org_id),
+        json={"take": True, "seen": seen},
+    )
+    assert taken.status_code == 200, taken.text
+    assert taken.json()["assignee_user_id"] == str(user.id)
+    assert taken.json()["state"] == "new"
+
+
+async def test_start_checks_the_assignee_shown(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    base = f"/requests/{await desk.request_id()}"
+    url, owner = f"{API}/org{base}", desk.owner_headers
+    colleague = await make_user(db_async)
+    await desk.join(colleague, "requests-officer")
+    shown = (await async_client.get(url, headers=owner)).json()
+    saved = await async_client.put(
+        f"{url}/assignment", headers=owner, json={"assignee_user_id": str(colleague.id)}
+    )
+    assert saved.status_code == 200, saved.text
+    refused = await desk.post(
+        f"{base}/start", owner, {"seen": {**_seen(shown), "assignee_user_id": None}}
+    )
+    assert refused.status_code == 409, refused.text
+    started = await desk.post(f"{base}/start", owner, {"seen": _seen(shown)})
+    assert started.status_code == 200, started.text
+
+
+async def test_reassignment_during_read_cannot_bless_the_old_assignee(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    url = f"{API}/org/requests/{await desk.request_id()}"
+    owner = desk.owner_headers
+    colleague = await make_user(db_async)
+    await desk.join(colleague, "requests-officer")
+    officer = headers_for(colleague, desk.org_id)
+    armed = True
+
+    async def reassign_after_request_read(statement):
+        nonlocal armed
+        if not armed or not getattr(statement, "is_select", False):
+            return
+        columns = getattr(statement, "column_descriptions", ())
+        if not any(column.get("entity") is SenderRequest for column in columns):
+            return
+        armed = False
+        reassigned = await async_client.put(
+            f"{url}/assignment",
+            headers=officer,
+            json={"assignee_user_id": str(colleague.id)},
+        )
+        assert reassigned.status_code == 200, reassigned.text
+
+    # Pause the first session after the query returned, before it can read another snapshot.
+    scalar, execute = AsyncSession.scalar, AsyncSession.execute
+
+    async def scalar_then_reassign(session, statement, *args, **kwargs):
+        value = await scalar(session, statement, *args, **kwargs)
+        await reassign_after_request_read(statement)
+        return value
+
+    async def execute_then_reassign(session, statement, *args, **kwargs):
+        value = await execute(session, statement, *args, **kwargs)
+        await reassign_after_request_read(statement)
+        return value
+
+    with monkeypatch.context() as hook:
+        hook.setattr(AsyncSession, "scalar", scalar_then_reassign)
+        hook.setattr(AsyncSession, "execute", execute_then_reassign)
+        shown = (await async_client.get(url, headers=owner)).json()
+    assert not armed
+    assert shown["assignee_user_id"] is None
+    assert [line["action"] for line in shown["history"]] == ["received"]
+    refused = await async_client.put(
+        f"{url}/assignment",
+        headers=owner,
+        json={"assignee_user_id": None, "seen": _seen(shown)},
+    )
+    assert refused.status_code == 409, refused.text
 
 
 @pytest.mark.parametrize("path", ["start", "wait", "complete", "decline"])
@@ -742,15 +943,34 @@ async def test_of_two_saves_at_once_the_later_one_is_refused(
     # The one that was saved may come again: its answer can be lost on the way.
     again = await async_client.put(url, headers=owner, json={**now, "seen": seen})
     assert again.status_code == 200, again.text
-    # The first save of an organisation has nothing stored to compare with.
-    fresh = await open_desk(db_async, async_client, open_kinds=())
-    headers = fresh.owner_headers
+
+
+async def test_competing_first_settings_saves_create_one_row(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    fresh = await open_desk(db_async, async_client, open_kinds=None)
+    assert await db_async.get(RequestSettings, fresh.org_id) is None
+    url, headers = f"{API}/org/settings", fresh.owner_headers
     seen = (await async_client.get(url, headers=headers)).json()
     del seen["can_change"]
-    first = await async_client.put(
-        url, headers=headers, json={**seen, "open_kinds": ["feedback"], "seen": seen}
+    choices = [{"open_kinds": ["feedback"]}, {"teams": ["Ramp"]}]
+    answers = await asyncio.gather(
+        *(
+            async_client.put(
+                url, headers=headers, json={**seen, **choice, "seen": seen}
+            )
+            for choice in choices
+        )
     )
-    assert first.status_code == 200, first.text
+    assert sorted(answer.status_code for answer in answers) == [200, 409]
+    now = (await async_client.get(url, headers=headers)).json()
+    del now["can_change"]
+    winner = next(
+        choice
+        for choice, answer in zip(choices, answers, strict=True)
+        if answer.status_code == 200
+    )
+    assert now == {**seen, **winner}
 
 
 async def test_a_new_place_does_not_overwrite_one_that_was_not_seen(

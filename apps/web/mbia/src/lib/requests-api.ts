@@ -15,7 +15,7 @@ import { reportError } from "@/lib/report-error";
 
 export type RequestResult<Data> =
   | { data: Data; ok: true }
-  | { message: string; ok: false };
+  | { checkAirports?: true; message: string; ok: false };
 
 const path = { site_key: CONTACT_SITE_KEY };
 
@@ -29,6 +29,7 @@ export async function loadRequestForms(
   try {
     return await requestsGetRequestForms({
       baseURL: apiUrl,
+      options: { cache: "no-store" },
       path,
       signal: AbortSignal.timeout(TIME_LIMIT_MS),
     }).unwrap();
@@ -54,8 +55,9 @@ function isBusy(error: ResponseError): boolean {
  */
 function refusal(
   error: unknown,
-  notFound: string
-): { message: string; ok: false } {
+  notFound: string,
+  checkAirports: boolean
+): RequestResult<never> {
   if (!(error instanceof ResponseError)) {
     throw error;
   }
@@ -68,6 +70,9 @@ function refusal(
   };
   const message = isBusy(error) ? BUSY : messages[error.status];
   if (message) {
+    if (error.status === 422 && checkAirports) {
+      return { ok: false, message, checkAirports: true };
+    }
     return { ok: false, message };
   }
   reportError(error, "mbia-requests-api");
@@ -80,7 +85,7 @@ function refusal(
 /** Runs one call under the time limit; a refusal and a limit reached are answers. */
 async function ask<Data>(
   call: (signal: AbortSignal) => Promise<Data>,
-  messages: { notFound: string; slow: string }
+  messages: { checkAirports?: boolean; notFound: string; slow: string }
 ): Promise<RequestResult<Data>> {
   const signal = AbortSignal.timeout(TIME_LIMIT_MS);
   try {
@@ -89,7 +94,7 @@ async function ask<Data>(
     if (signal.aborted) {
       return { ok: false, message: messages.slow };
     }
-    return refusal(error, messages.notFound);
+    return refusal(error, messages.notFound, messages.checkAirports ?? false);
   }
 }
 
@@ -101,6 +106,7 @@ export function sendRequest(
     (signal) =>
       requestsSendRequest({ baseURL: apiUrl, path, body, signal }).unwrap(),
     {
+      checkAirports: true,
       notFound: "This form is not available right now.",
       slow: "This is taking too long. Send it again: if the first try arrived, you get the same reference.",
     }

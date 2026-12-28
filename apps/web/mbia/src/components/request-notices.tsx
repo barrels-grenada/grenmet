@@ -2,13 +2,17 @@ import type { RequestKind } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import Link from "next/link";
 
-export function ContactLink() {
+export function ContactLink({
+  children = "contact us",
+}: {
+  children?: string;
+}) {
   return (
     <Link
       className="text-gaa-navy font-medium underline underline-offset-4"
       href="/contact"
     >
-      contact us
+      {children}
     </Link>
   );
 }
@@ -39,7 +43,14 @@ export function RequestsLoading({ kind }: { kind?: RequestKind }) {
       <noscript>
         <p className="mt-2">
           This form needs JavaScript. Without it, please{" "}
-          <OtherWay kind={kind} />.
+          {kind === "assistance" ? (
+            <OtherWay kind={kind} />
+          ) : (
+            <ContactLink>
+              use the phone numbers or email address on our contact page
+            </ContactLink>
+          )}
+          .
         </p>
       </noscript>
     </>

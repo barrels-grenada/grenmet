@@ -27,7 +27,7 @@ type RequestsAssignRequestResponses = {
 
 /**
  * `PUT /api/v1/requests/org/requests/{request_id}/assignment`
- * @description To a member who may open it, to a team in the settings, or to neither. The member is notified.
+ * @description To a member who may open it, to a team in the settings, or to neither. The member is notified. With take, assigns to the caller, keeps the current team, and starts a new request in the same transaction when the caller may start work.
  * @summary Assign a request
  */
 export function requestsAssignRequest<ThrowOnError extends boolean = true>(

@@ -27358,6 +27358,7 @@ export {
 export {
   requestsCreateRequestNoteBodySchema,
   requestsCreateRequestNoteErrorSchema,
+  requestsCreateRequestNoteHeaderIdempotencyKeySchema,
   requestsCreateRequestNoteHeadersSchema,
   requestsCreateRequestNoteHeaderXBarrelsOrganisationSchema,
   requestsCreateRequestNotePathRequestIdSchema,

@@ -223,6 +223,10 @@ async def hand_over(
     item, removed_at = await _find_with_request(session, context, item_id)
     if "matched_request_id" in body.model_fields_set:
         _require_match(item, body.matched_request_id)
+    if body.origin_request_id is not None and body.origin_request_id != item.request_id:
+        raise RequestConflictError(
+            "This item is not matched to the request you opened it from"
+        )
     move_found_item(item, FoundItemState.HANDED_OVER)
     # The sender's details were removed: their name must not come back here.
     item.handed_over_to = body.handed_over_to if removed_at is None else None

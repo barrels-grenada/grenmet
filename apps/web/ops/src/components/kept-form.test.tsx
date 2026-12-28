@@ -15,6 +15,7 @@ vi.mock("@/lib/next-page", async () => ({
   goTo,
 }));
 
+import { SEND_AGAIN } from "@/lib/once";
 import { KeptForm } from "./kept-form";
 import { WriterProvider } from "./writer";
 
@@ -65,6 +66,39 @@ function answer(status: number, body: object) {
 }
 
 describe("KeptForm", () => {
+  it("retries a note with the same key when the reply after saving is truncated", async () => {
+    const notes = new Map<string, string>();
+    const saveNote = vi.fn((_url: string, init: RequestInit) => {
+      const { request, text } = JSON.parse(String(init.body));
+      const first = !notes.has(request);
+      notes.set(request, text);
+      return Promise.resolve(
+        first
+          ? new Response('{"kind":', { status: 201 })
+          : Response.json({ kind: "ok" }, { status: 201 })
+      );
+    });
+    vi.stubGlobal("fetch", saveNote);
+    goTo.mockClear();
+    render(
+      <KeptForm action="/api/org/gaa/requests/req_1/change" once="note-key">
+        <input name="change" type="hidden" value="note" />
+        <textarea aria-label="Note" name="text" />
+        <button type="submit">Save the note</button>
+      </KeptForm>
+    );
+    const text = screen.getByLabelText("Note");
+    fireEvent.input(text, { target: { value: "They phoned." } });
+    const button = screen.getByRole("button", { name: "Save the note" });
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent(SEND_AGAIN);
+    expect(text).toHaveValue("They phoned.");
+    fireEvent.click(button);
+    await waitFor(() => expect(goTo).toHaveBeenCalled());
+    expect(saveNote).toHaveBeenCalledTimes(2);
+    expect([...notes]).toEqual([["note-key", "They phoned."]]);
+  });
+
   it("sends the person to look first when it may be saved", async () => {
     const field = draw();
     answer(502, { kind: "unsure", message: UNSURE });

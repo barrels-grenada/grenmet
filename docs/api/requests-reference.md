@@ -51,7 +51,8 @@ One mailbox gets at most 5 confirmations a day from an organisation, counted acr
 and `+` tags. A suppressed address gets none, also when it is suppressed while the mail waits.
 
 `details` in the request body is typed by `details.kind`. `airport` is needed when the
-forms route lists airports and refused when it lists none.
+forms route lists airports and refused when it lists none. If the airport choice is
+refused with 422, read the latest forms again and keep the other answers in place.
 
 ## Staff routes
 
@@ -105,6 +106,15 @@ compared under the lock of the request, and a colleague's later step answers
 409 with nothing done; one's own does not count. A later match or hand-over always does,
 one's own too, because the history does not hold it.
 
+Assignment with `take: true` assigns the request to the caller and keeps the current
+team. If the request is new and the caller holds `requests.requests.progress`, the same
+transaction records the start. A separate `start` can also send `seen.assignee_user_id` as
+shown, including null for nobody. A different assignee answers 409.
+
+Notes take an optional `Idempotency-Key` scoped to the writer and organisation. Within
+24 hours, a repeat with the same request and text returns the current request with
+`Idempotency-Replayed: true`. A repeat with different text or a different request answers 409.
+
 `PUT /org/settings` and `PATCH /org/found-items/{id}` take `seen` too: the settings, or the
 fields that are changed, as they were shown. Other values there now answer 409 and nothing is
 saved, unless they are the ones being sent: the same save again after a lost answer succeeds.
@@ -113,9 +123,10 @@ assistance and approver roles read requests, not found items.
 
 `POST /org/found-items` takes an `Idempotency-Key`. `unmatch` and `hand-over` take the
 `matched_request_id` that was shown (null for none at a hand-over) and answer 409 when the
-item is matched to another request now. An item taken off a request is an ordinary item
-again, also when that request's contact details were removed: whoever collects it later is
-recorded, and that name goes with the retention period.
+item is matched to another request now. A hand-over with `origin_request_id` also
+answers 409 unless the item is matched to that request. An item taken off a request is
+an ordinary item again, also when that request's contact details were removed: whoever
+collects it later is recorded, and that name goes with the retention period.
 
 Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
 `requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without

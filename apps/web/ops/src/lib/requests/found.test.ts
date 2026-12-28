@@ -129,13 +129,15 @@ describe("a found item", () => {
         change: "hand_over",
         handed_over_to: "Jane",
         identity_checked: "1",
-        matched_request_id: "",
+        matched_request_id: REQUEST,
+        origin_request_id: REQUEST,
       },
       "hand-over",
       {
         handed_over_to: "Jane",
         identity_checked: true,
-        matched_request_id: null,
+        matched_request_id: REQUEST,
+        origin_request_id: REQUEST,
       },
     ],
   ])("%o", async (fields, path, body) => {

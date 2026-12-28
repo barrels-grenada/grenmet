@@ -194,7 +194,7 @@ async def open_desk(
     client: httpx.AsyncClient,
     *,
     apps: tuple[str, ...] = ("requests",),
-    open_kinds: tuple[str, ...] = EVERY_KIND,
+    open_kinds: tuple[str, ...] | None = EVERY_KIND,
     airports: tuple[str, ...] = (),
     retention_days: int = 180,
     accepts_contact: bool = True,
@@ -219,15 +219,16 @@ async def open_desk(
             turnstile_mode=TurnstileMode.INHERIT.value,
         )
     )
-    db.add(
-        RequestSettings(
-            organisation_id=org.id,
-            open_kinds=list(open_kinds),
-            airports=list(airports),
-            teams=["Terminal desk"],
-            retention_days=retention_days,
+    if open_kinds is not None:
+        db.add(
+            RequestSettings(
+                organisation_id=org.id,
+                open_kinds=list(open_kinds),
+                airports=list(airports),
+                teams=["Terminal desk"],
+                retention_days=retention_days,
+            )
         )
-    )
     await db.commit()
     return Desk(org.id, site_key, owner, client, db)
 

@@ -140781,7 +140781,7 @@
           "requests"
         ],
         "summary": "Start work on a request",
-        "description": "Also used when the sender has answered a question.",
+        "description": "Also used when the sender has answered a question. Send the assignee shown as seen.assignee_user_id (null for nobody) to refuse a changed assignment.",
         "operationId": "requestsStartRequest",
         "security": [
           {
@@ -141144,7 +141144,7 @@
           "requests"
         ],
         "summary": "Assign a request",
-        "description": "To a member who may open it, to a team in the settings, or to neither. The member is notified.",
+        "description": "To a member who may open it, to a team in the settings, or to neither. The member is notified. With take, assigns to the caller, keeps the current team, and starts a new request in the same transaction when the caller may start work.",
         "operationId": "requestsAssignRequest",
         "security": [
           {
@@ -141272,7 +141272,7 @@
           "requests"
         ],
         "summary": "Write an internal note",
-        "description": "Staff only; it is never mailed to the sender.",
+        "description": "Staff only; it is never mailed to the sender. Reuse the Idempotency-Key with the same request and text to retry without writing a second note.",
         "operationId": "requestsCreateRequestNote",
         "security": [
           {
@@ -141308,6 +141308,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -142827,7 +142846,7 @@
           "requests"
         ],
         "summary": "Hand a found item over",
-        "description": "Records who collected it, after their identity was checked. Final. Send the match that was shown as `matched_request_id`: another one now is a 409.",
+        "description": "Records who collected it, after their identity was checked. Final. Send the match that was shown as `matched_request_id`: another one now is a 409. When `origin_request_id` is sent, the item must be matched to that request.",
         "operationId": "requestsHandOverFoundItem",
         "security": [
           {
@@ -175983,6 +176002,18 @@
               }
             ],
             "title": "Matched Request Id"
+          },
+          "origin_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^req_[0-9a-f]{16}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Request Id"
           },
           "handed_over_to": {
             "type": "string",
@@ -212088,6 +212119,11 @@
               }
             ],
             "title": "Team"
+          },
+          "take": {
+            "type": "boolean",
+            "title": "Take",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -212498,6 +212534,18 @@
             "type": "array",
             "maxItems": 200,
             "title": "Collected Item Ids"
+          },
+          "assignee_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee User Id"
           }
         },
         "additionalProperties": false,

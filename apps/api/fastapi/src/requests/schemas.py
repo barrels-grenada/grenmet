@@ -198,6 +198,8 @@ class RequestSeen(FormModel):
     history: int = Field(ge=1)
     found_item_ids: list[str] = Field(max_length=200)
     collected_item_ids: list[str] = Field(max_length=200)
+    #: Checked when starting work. Null means nobody was shown as the assignee.
+    assignee_user_id: uuid.UUID | None = None
 
 
 class SeenForm(FormModel):
@@ -232,6 +234,8 @@ class RequestAssignment(SeenForm):
 
     assignee_user_id: uuid.UUID | None = None
     team: Line | None = Field(default=None, max_length=80)
+    #: Assign to the caller, keep the current team, and start if new and permitted.
+    take: bool = False
 
 
 class FoundItemCreate(FormModel):
@@ -279,6 +283,8 @@ class FoundItemHandOver(FormModel):
     #: The request the person saw on the item, null for none. When it is sent and the
     #: match is another one now, nothing is recorded.
     matched_request_id: str | None = Field(default=None, max_length=40)
+    #: When opened from a request, the item must be matched to that request.
+    origin_request_id: str | None = Field(default=None, pattern=r"^req_[0-9a-f]{16}$")
     handed_over_to: Line = Field(min_length=2, max_length=120)
     #: Staff looked at a photo ID. The ID's number is never recorded.
     identity_checked: bool

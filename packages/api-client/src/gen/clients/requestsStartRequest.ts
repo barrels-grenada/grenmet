@@ -27,7 +27,7 @@ type RequestsStartRequestResponses = {
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/start`
- * @description Also used when the sender has answered a question.
+ * @description Also used when the sender has answered a question. Send the assignee shown as seen.assignee_user_id (null for nobody) to refuse a changed assignment.
  * @summary Start work on a request
  */
 export function requestsStartRequest<ThrowOnError extends boolean = true>(

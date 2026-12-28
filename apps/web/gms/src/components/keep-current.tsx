@@ -9,6 +9,7 @@ import { WithReadAlerts } from "@/components/with-alerts";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { nextWarningChange, warningVersion } from "@/lib/cap-alerts";
 import { postedLabel } from "@/lib/clock";
+import { reportError } from "@/lib/report-error";
 import { setStoppedClock } from "@/lib/stopped-clock";
 
 /** How often an open page asks whether the warnings changed, at most. */
@@ -278,6 +279,7 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     let timer: number | undefined;
     let running = false;
     let stopped = false;
+    let reported = false;
     const next = (wait: number) => {
       window.clearTimeout(timer);
       if (!stopped) timer = window.setTimeout(run, wait);
@@ -288,6 +290,10 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
       let wait = spread(CHECK_EVERY_MS);
       try {
         if (document.visibilityState === "visible") wait = await check();
+      } catch (error) {
+        // Once: a fault that stays would come back at every check of every open page.
+        if (!reported) reportError(error, "gms-keep-current");
+        reported = true;
       } finally {
         // Whatever went wrong: a page that stops asking would keep its warnings for good.
         running = false;

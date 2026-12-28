@@ -13,9 +13,11 @@ import { LinkedAlert } from "@/components/linked-alert";
 import { fetchPublicAlert } from "@/lib/cap";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { warningVersion } from "@/lib/cap-alerts";
+import { reportError } from "@/lib/report-error";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/cap", () => ({ fetchPublicAlert: vi.fn() }));
 
 const CANT_TELL = "This page can't tell what is in effect now.";
@@ -109,16 +111,27 @@ describe("KeepCurrent", () => {
   it("asks again after a check that went wrong in itself", async () => {
     vi.stubGlobal("fetch", answers(shown("b")));
     render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
-    const wrong = vi.fn();
-    process.once("unhandledRejection", wrong);
-    refresh.mockImplementationOnce(() => {
-      throw new Error("router");
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const wrong = new Error("router");
+    refresh.mockImplementation(() => {
+      throw wrong;
     });
-    await pass(CHECK_EVERY_MS);
-    expect(refresh).toHaveBeenCalledTimes(1);
-    await pass(CHECK_EVERY_MS);
-    expect(refresh).toHaveBeenCalledTimes(2);
-    process.off("unhandledRejection", wrong);
+    try {
+      for (let times = 1; times <= 3; times += 1) {
+        await pass(CHECK_EVERY_MS);
+        expect(refresh).toHaveBeenCalledTimes(times);
+      }
+      vi.useRealTimers();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        wrong,
+        "gms-keep-current"
+      );
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
   });
 
   it("counts the time that the page was on its way before it says what is in effect", async () => {

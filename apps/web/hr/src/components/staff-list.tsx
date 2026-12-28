@@ -355,12 +355,17 @@ const StaffRows = memo(function StaffRows({
             <tr
               className={cn(
                 "hover:bg-muted/60 focus-within:bg-muted/60 border-border relative border-b",
-                selected &&
-                  "md:bg-secondary md:before:bg-primary md:before:pointer-events-none md:before:absolute md:before:start-0 md:before:top-0 md:before:bottom-px md:before:w-1"
+                selected && "md:bg-secondary"
               )}
               key={member.user_id}
             >
-              <td>
+              {/* The marker stays inside a cell: on the row it would count as a sixth column. */}
+              <td
+                className={cn(
+                  selected &&
+                    "md:before:bg-primary md:before:pointer-events-none md:before:absolute md:before:start-0 md:before:top-0 md:before:bottom-px md:before:w-1"
+                )}
+              >
                 <Link
                   aria-current={selected ? "true" : undefined}
                   className="focus-visible:outline-ring flex min-h-12 items-center gap-2 py-2.5 ps-4 pe-3 focus-visible:outline-2 focus-visible:-outline-offset-2 min-[68.75rem]:after:absolute min-[68.75rem]:after:inset-0"

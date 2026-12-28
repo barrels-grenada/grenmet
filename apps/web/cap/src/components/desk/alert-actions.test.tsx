@@ -1944,6 +1944,27 @@ describe("the desk was locked as a step was sent", () => {
     expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
   });
 
+  it("hears an unlock from the moment it says that the desk was locked", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    const seen = new MutationObserver(() => {
+      if (!screen.queryByText(LOCKED)) return;
+      seen.disconnect();
+      window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    await confirm("Confirm emergency publish");
+
+    expect(await screen.findByText(OPEN_AGAIN)).toBeVisible();
+    expect(screen.queryByText(LOCKED)).toBeNull();
+  });
+
   it("asks for the reason again when the warning has another text by then", async () => {
     api.capEmergencyPublishAlert.mockReturnValue(
       refused(401, "locked", "session_locked")

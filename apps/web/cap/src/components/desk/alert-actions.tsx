@@ -25,7 +25,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { AlertCheck } from "@/components/desk/alert-check";
 import { AlertCheckResult, useAlertCheck } from "@/components/desk/alert-check";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
@@ -792,7 +792,8 @@ export function AlertActions({
 
   const { again: checkAgain } = check;
   const signedOut = (error ?? failure?.error)?.kind === "session";
-  useEffect(() => {
+  // Before the page shows that it was locked: an unlock right after that must be heard.
+  useLayoutEffect(() => {
     if (!signedOut) return;
     // Unlocked: now the page can say how the warning stands, not that it is locked.
     const opened = () => {

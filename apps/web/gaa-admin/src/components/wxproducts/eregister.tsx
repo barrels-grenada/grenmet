@@ -21,7 +21,7 @@ import { isOffline } from "@barrelsgd/ui/lib/not-sent";
 import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
 import type { FormEvent, SetStateAction } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
 import { useAccountChange, useAccountClient } from "@/lib/page-account-client";
@@ -370,6 +370,12 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   const [liveObservations, setLiveObservations] = useState<
     RegisterObservationRead[]
   >([]);
+  const liveObservationsRef = useRef(liveObservations);
+  const [observationsMayBeStale, setObservationsMayBeStale] = useState(false);
+  // A QC decision can complete after the list has rendered again.
+  useLayoutEffect(() => {
+    liveObservationsRef.current = liveObservations;
+  }, [liveObservations]);
   // The clock when the day or the hour was typed, or the hour that an empty form starts
   // with: it gives them their month and year.
   const [typedAt, setTypedAt] = useState(() => new Date());
@@ -983,18 +989,26 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
     if (updated.state !== "rejected" || !updated.supersedes_id) return;
     // The reject reply contains only the correction. Read the restored row.
+    const superseded = liveObservationsRef.current.find(
+      (item) => item.id === updated.supersedes_id && item.state === "superseded"
+    );
     void hourHolder(updated.observed_at).then(
       (restored) => {
-        if (!restored || restored.id !== updated.supersedes_id) return;
+        // The API gives versions as fixed-width UTC strings with microseconds.
+        if (
+          !(restored && superseded) ||
+          restored.id !== superseded.id ||
+          restored.updated_at < superseded.updated_at
+        ) {
+          return;
+        }
         setLiveObservations((current) =>
-          current.map((item) =>
-            item.id === restored.id && item.state === "superseded"
-              ? restored
-              : item
-          )
+          current.includes(superseded)
+            ? current.map((item) => (item === superseded ? restored : item))
+            : current
         );
       },
-      () => undefined
+      () => setObservationsMayBeStale(true)
     );
   }
 
@@ -1802,6 +1816,14 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           </p>
         </SectionCard>
         <div className="min-w-0 shrink grow basis-80">
+          {observationsMayBeStale ? (
+            <p
+              className="mb-3 rounded-lg border px-4 py-3 text-sm"
+              role="alert"
+            >
+              The observation list may be out of date, so reload the page.
+            </p>
+          ) : null}
           <LatestReports reports={reports} />
         </div>
       </div>

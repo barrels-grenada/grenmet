@@ -658,26 +658,43 @@ it("keeps the archive empty when no observation counts", async () => {
   expect(screen.queryByText("1225")).toBeNull();
 });
 
-it("shows the restored entry after rejecting a correction from the archive", async () => {
-  const original = {
-    ...ACCEPTED,
-    body: { time_mark_anemograph: "1215" },
-    coded: "AAXX restored",
-  };
+const ORIGINAL = {
+  ...ACCEPTED,
+  body: { time_mark_anemograph: "1215" },
+  coded: "AAXX restored",
+  updated_at: "2026-11-08T12:09:00.000002Z",
+};
+const restoreResult = (original = ORIGINAL) => ({
+  data: { observations: [original] },
+});
+
+async function rejectArchiveCorrection(
+  readRestored: () => Promise<unknown> = () => Promise.resolve(restoreResult())
+) {
   const correction = {
     ...SAVED,
     id: "correction",
     created_at: "2026-11-08T12:09:00Z",
-    supersedes_id: original.id,
+    supersedes_id: ORIGINAL.id,
     body: { time_mark_anemograph: "1225" },
+  };
+  const earlier = {
+    ...ACCEPTED,
+    id: "earlier-hour",
+    observed_at: "2026-11-08T11:00:00Z",
+    body: { time_mark_anemograph: "1115" },
   };
   mocks.list.mockImplementation(({ query }) => {
     let observations: object[] = [];
     if (query.kind === "SYNOP") {
       if (query.limit === 24) {
-        observations = [correction, { ...original, state: "superseded" }];
-      } else if (query.observed_at === correction.observed_at) {
-        observations = [original];
+        observations = [
+          correction,
+          { ...ORIGINAL, state: "superseded" },
+          earlier,
+        ];
+      } else if (query.observed_at) {
+        return readRestored();
       } else if (
         query.state === "draft,qc_pending" &&
         !mocks.reject.mock.calls.length
@@ -697,9 +714,73 @@ it("shows the restored entry after rejecting a correction from the archive", asy
   fireEvent.change(screen.getByLabelText("Reason (required)"), {
     target: { value: "Wrong time mark" },
   });
-  clickButton("Reject observation");
+  await act(async () => clickButton("Reject observation"));
+}
+
+it("shows the restored entry after rejecting a correction from the archive", async () => {
+  await rejectArchiveCorrection();
   expect(await screen.findByText("1215")).toBeVisible();
-  expect(screen.getByText(codedReport(original.coded))).toBeVisible();
+  expect(screen.getByText(codedReport(ORIGINAL.coded))).toBeVisible();
+});
+
+it("asks for a reload when the restored observation could not be read", async () => {
+  await rejectArchiveCorrection(() =>
+    Promise.resolve({
+      error: { detail: "Unavailable" },
+      response: { status: 503 },
+    })
+  );
+
+  expect(await screen.findByText("1115")).toBeVisible();
+  expect(
+    screen.getByText(
+      "The observation list may be out of date, so reload the page."
+    )
+  ).toHaveAttribute("role", "alert");
+});
+
+it("ignores a restored observation older than the row already listed", async () => {
+  const stale = { ...ORIGINAL, updated_at: "2026-11-08T12:09:00.000001Z" };
+  await rejectArchiveCorrection(() => Promise.resolve(restoreResult(stale)));
+
+  expect(await screen.findByText("1115")).toBeVisible();
+  expect(screen.queryByText("1215")).toBeNull();
+});
+
+it("keeps a restored observation superseded if it was corrected again during the read", async () => {
+  const delayed = Promise.withResolvers<ReturnType<typeof restoreResult>>();
+  const read = vi
+    .fn(() => Promise.resolve(restoreResult()))
+    .mockReturnValueOnce(delayed.promise);
+  const newCorrection = {
+    ...SAVED,
+    id: "new-correction",
+    created_at: "2026-11-08T12:10:00Z",
+    supersedes_id: ORIGINAL.id,
+    coded: "AAXX new correction",
+  };
+  checked([]);
+  mocks.correct.mockResolvedValue({ data: newCorrection });
+
+  await rejectArchiveCorrection(read);
+  expect(await screen.findByText("1115")).toBeVisible();
+  expect(read).toHaveBeenCalledTimes(1);
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  fireEvent.click(await screen.findByRole("button", { name: REPLACE }));
+  await screen.findByText(DRAFT_SAVED);
+  clickButton("Observation archive");
+
+  await act(async () => delayed.resolve(restoreResult()));
+
+  expect(screen.getByText(codedReport(newCorrection.coded))).toBeVisible();
+  clickButton("View all (4)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  const originalRow = within(history)
+    .getByText(codedReport(ORIGINAL.coded))
+    .closest("tr");
+  expect(originalRow).toHaveTextContent("Superseded");
 });
 
 it("shows generated SYNOP text and only the raw text for aviation reports", async () => {

@@ -128,8 +128,7 @@ if (import.meta.main) {
     response.end(readFileSync(target));
   });
   server.listen(port, hostname);
-  // Node runs as process 1 in the container, where an unhandled stop signal is
-  // ignored: every deploy then waited 30 seconds and killed the server. close()
-  // finishes open requests, drops idle connections and lets the process exit.
+  // On a stop signal close() finishes open requests, drops idle connections and
+  // lets the process exit.
   process.once("SIGTERM", () => server.close());
 }

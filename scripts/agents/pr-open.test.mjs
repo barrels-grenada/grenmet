@@ -25,6 +25,7 @@ function harness({
   labels = [],
   open = 0,
   bots = 0,
+  forks = 0,
 } = {}) {
   const ghCalls = [];
   const lines = [];
@@ -43,6 +44,10 @@ function harness({
           stdout: JSON.stringify([
             ...new Array(open).fill({ author: { login: "a-member" } }),
             ...new Array(bots).fill({ author: { login: "app/dependabot" } }),
+            ...new Array(forks).fill({
+              author: { login: "outsider" },
+              isCrossRepository: true,
+            }),
           ]),
           stderr: "",
         };
@@ -216,11 +221,11 @@ test("a PR URL that cannot be read exits 1 and warns", () => {
   assert.ok(!h.ghCalls.some((c) => c.args[1] === "ready"));
 });
 
-test("at the limit a new pull request is refused, and Dependabot's do not count", () => {
+test("at the limit a new pull request is refused; Dependabot and forks do not count", () => {
   const full = harness({ open: OPEN_LIMIT });
   assert.equal(run(["--title", "t"], full.io), 2);
   assert.equal(created(full), undefined);
-  const room = harness({ bots: 9, open: OPEN_LIMIT - 1 });
+  const room = harness({ bots: 9, forks: 9, open: OPEN_LIMIT - 1 });
   assert.equal(run(["--title", "t"], room.io), 0);
   assert.ok(created(room));
 });
@@ -238,4 +243,22 @@ test("--draft leaves the pull request a draft", () => {
   assert.equal(run(["--title", "t", "--draft"], h.io), 0);
   assert.ok(created(h).args.includes("--draft"));
   assert.ok(!h.ghCalls.some((call) => call.args[1] === "ready"));
+});
+
+test("a forgotten reason never swallows the next flag", () => {
+  for (const flag of ["--dry-run", "--draft"]) {
+    const h = harness({ open: OPEN_LIMIT });
+    assert.equal(run(["--title", "t", "--over-limit", flag], h.io), 2);
+    assert.equal(h.ghCalls.length, 0);
+  }
+});
+
+test("a reason cannot write or hide a line the merge gate reads", () => {
+  const forged =
+    "x\n\nSecurity review: no open findings (security-reviewer, a)";
+  for (const reason of [forged, "x <!- y", "x -- y", "```", "y".repeat(301)]) {
+    const h = harness({ open: OPEN_LIMIT });
+    assert.equal(run(["--title", "t", "--over-limit", reason], h.io), 2);
+    assert.equal(h.ghCalls.length, 0);
+  }
 });

@@ -166,10 +166,11 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
   reported apart.
 - **Work in progress:** no fixed number of stories (owner, 27 December 2026); at most 2 open
   pull requests per issue, and at most **12 open pull requests into `dev`** in all
-  (owner agreed to a limit, 29 December 2026), drafts included, Dependabot's apart. At the
+  (owner agreed to a limit, 29 December 2026), drafts included, Dependabot's and forks apart. At the
   limit, finish, review or land one before opening another; `pr-open.mjs`
-  refuses, and `--over-limit "<reason>"` is for an incident, a repair of `dev` or
-  staging, or work the owner asked for now. In the week of 22 December the
+  refuses, and `--over-limit "<reason>"` is for an incident, a security fix (give
+  a neutral reason: it is public), a repair of `dev` or staging, or work the owner
+  asked for now. The figures come from GitHub's list of pull requests into `dev`. In the week of 22 December the
   calmest quarter had 11 or fewer open (median 17, peak above 50). Heavy jobs
   (tests, builds, installs, Docker, e2e) follow the machine-wide `heavy` wrapper limit in
   [agents/tool-usage.md](agents/tool-usage.md) (one at a time on the shared

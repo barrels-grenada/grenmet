@@ -13,8 +13,10 @@
 // --update <pr> recomputes the tier from the PR's current files and swaps the
 // risk:* label when it changed (a dev merge can change a PR's tier).
 // Limit on unfinished work (docs/scrum.md): with OPEN_LIMIT pull requests open
-// into the base, drafts included and Dependabot left out, a new one is refused.
-// --over-limit "<reason>" opens it anyway and writes the reason in the body.
+// into the base, drafts included, Dependabot and forks left out, a new one is
+// refused. --over-limit "<reason>" opens it anyway and writes the reason in the
+// public body: one plain line, no weakness described. The count is best effort:
+// two sessions at the same moment can both pass. --dry-run does not count.
 // --draft leaves it a draft, for work that is not finished yet.
 // Test plan: a heading or bold label "Test plan", "Tests", "Testing" or "Gates"
 // followed by at least one real line (not empty, TBD, TODO, N/A or none).
@@ -36,6 +38,10 @@ const FAMILIES = Object.keys(FOOTERS);
 /** Open pull requests at which a new one is refused (docs/scrum.md). */
 export const OPEN_LIMIT = 12;
 const LIST_MAX = "200";
+const REASON_MAX = 300;
+// A line break or comment mark could write or hide a line the merge gate reads.
+const REASON_UNSAFE = /[\r\n\u2028\u2029`~]|<!|--/u;
+const DEPENDABOT = new Set(["app/dependabot", "dependabot[bot]"]);
 const EXIT_FAIL = 1;
 const EXIT_USAGE = 2;
 const NEWLINES = /\r?\n/u;
@@ -81,7 +87,10 @@ function readFlags(argv) {
   };
   const takes = (index, flag) => {
     const value = argv[index + 1];
-    if (value === undefined) throw usageError(`${flag} needs a value`);
+    // A forgotten value must not swallow the next flag: "--over-limit --dry-run"
+    // would open a live pull request.
+    if (value === undefined || value.startsWith("--"))
+      throw usageError(`${flag} needs a value`);
     return value;
   };
   for (let i = 0; i < argv.length; i++) {
@@ -110,8 +119,17 @@ export function parseArgs(argv) {
   } else if (!opts.title?.trim()) {
     throw usageError("--title is required");
   }
-  if (opts.overLimit !== null && isEmptyLine(opts.overLimit))
-    throw usageError("--over-limit needs a reason");
+  if (opts.overLimit !== null) {
+    if (isEmptyLine(opts.overLimit))
+      throw usageError("--over-limit needs a reason");
+    if (
+      opts.overLimit.length > REASON_MAX ||
+      REASON_UNSAFE.test(opts.overLimit)
+    )
+      throw usageError(
+        `--over-limit takes one plain line of at most ${REASON_MAX} characters`
+      );
+  }
   if (opts.labels.some((label) => label.includes(",")))
     throw usageError("pass one label per --label flag");
   if (opts.labels.some((label) => RISK_NAME.test(label.trim())))
@@ -220,7 +238,7 @@ export function pullTier(number, io) {
   return prRiskTier(pages).tier;
 }
 
-/** How many pull requests are open into the base, Dependabot's left out. */
+/** How many pull requests are open into the base, Dependabot and forks apart. */
 export function openCount(base, io) {
   const rows = JSON.parse(
     must(
@@ -236,13 +254,14 @@ export function openCount(base, io) {
         "--limit",
         LIST_MAX,
         "--json",
-        "number,author",
+        "number,author,isCrossRepository",
       ]),
       "gh pr list"
     )
   );
-  return rows.filter((row) => !row.author?.login?.includes("dependabot"))
-    .length;
+  return rows.filter(
+    (row) => !(row.isCrossRepository || DEPENDABOT.has(row.author?.login))
+  ).length;
 }
 
 /** The body, with the reason added when the limit was passed on purpose. */
@@ -251,7 +270,7 @@ function withinLimit(raw, opts, io) {
   if (open < OPEN_LIMIT) return raw;
   if (opts.overLimit === null)
     throw usageError(
-      `${open} pull requests are open and the limit is ${OPEN_LIMIT}: finish, review or land one first (pnpm agents:queue). For an incident, a repair of dev or staging, or work the owner asked for now, add --over-limit "<reason>"`
+      `${open} pull requests are open and the limit is ${OPEN_LIMIT}: finish, review or land one first (pnpm agents:queue). For an incident, a security fix, a repair of dev or staging, or work the owner asked for now, add --over-limit "<reason>"`
     );
   return `${raw.replace(TRAILING_BLANKS, "")}\n\nOver the open pull request limit (${open} open, limit ${OPEN_LIMIT}): ${opts.overLimit.trim()}\n`;
 }

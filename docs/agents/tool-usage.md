@@ -66,6 +66,7 @@ in a file:
 
 | Job | Command |
 | --- | --- |
+| Count the open PRs before opening one: at 12 or more, follow [scrum.md](../scrum.md) → Work in progress and put the reason in the body | `gh api "repos/barrels-grenada/grenmet/pulls?state=open&base=dev&per_page=100" --jq '[.[] \| select(.user.login != "dependabot[bot]" and .head.repo.full_name == .base.repo.full_name)] \| length'` |
 | Open a PR into `dev` | `gh api repos/barrels-grenada/grenmet/pulls -f title="<title>" -f head=<branch> -f base=dev -F body=@<file>` |
 | Read a PR | `gh api repos/barrels-grenada/grenmet/pulls/<n>` |
 | List the checks on a head | `gh api repos/barrels-grenada/grenmet/commits/<sha>/check-runs --jq '.check_runs[] \| "\(.name) \(.status) \(.conclusion)"'` |

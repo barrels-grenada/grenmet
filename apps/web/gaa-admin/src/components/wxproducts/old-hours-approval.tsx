@@ -188,8 +188,7 @@ function HoursTable({
   const can = useEregisterCan();
   const columns = filledColumns(hours);
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table is scrolled with the keyboard
-    <div className="overflow-x-auto rounded-lg border" tabIndex={0}>
+    <div className="overflow-x-auto rounded-lg border">
       <table className="text-xs tabular-nums">
         <caption className="sr-only">Old hours that wait for approval</caption>
         <thead>

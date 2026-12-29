@@ -28,7 +28,7 @@ export default async function ReportsPage({ params }: Props) {
   const { organisation, organisations } = gate;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

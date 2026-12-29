@@ -8,6 +8,7 @@ import {
   inputClass,
   labelClass,
 } from "@/components/form-styles";
+import { PageAccountField } from "@/components/page-account";
 import { PendingButton } from "@/components/pending-button";
 import {
   SettingsRow,
@@ -231,6 +232,7 @@ export function CheckInSection({
         </p>
       ) : null}
       <form action={action} className="space-y-3">
+        <PageAccountField />
         <label className={labelClass} htmlFor="check-in-token">
           Venue code
         </label>

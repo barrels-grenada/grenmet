@@ -1,7 +1,6 @@
 import type { FlightBoardResponse } from "@barrelsgd/api-client";
 import { flightsGetFlightBoard } from "@barrelsgd/api-client";
 import type { Board, Flight, FlightData } from "@/lib/flights";
-import { SAMPLE_DATA } from "@/lib/flights";
 import { reportError } from "@/lib/report-error";
 
 const TIME_ZONE = "America/Grenada";
@@ -51,7 +50,7 @@ async function fetchBoard(
       query: { airport: "TGPY", board },
     }).unwrap();
   } catch (error) {
-    // API down or rate limited: the labelled sample board is the fallback.
+    // API down or rate limited: the page sends people to their airline.
     reportError(error, "mbia-flights");
     return null;
   }
@@ -60,10 +59,11 @@ async function fetchBoard(
 /**
  * Called from the browser (the site is a static export), against the API
  * origin chosen when the site was built. Live data only when the API says it
- * is available; otherwise the labelled sample board. Never mixes sample and
- * live rows.
+ * is available; otherwise null, and the page sends people to their airline.
  */
-export async function loadFlightData(apiUrl: string): Promise<FlightData> {
+export async function loadFlightData(
+  apiUrl: string
+): Promise<FlightData | null> {
   const [arrivals, departures] = await Promise.all([
     fetchBoard(apiUrl, "arrivals"),
     fetchBoard(apiUrl, "departures"),
@@ -73,7 +73,7 @@ export async function loadFlightData(apiUrl: string): Promise<FlightData> {
     departures?.available ? departures : null,
   ];
   if (!(live[0] || live[1])) {
-    return SAMPLE_DATA;
+    return null;
   }
   const fetchedAt = live
     .map((r) => r?.fetched_at)
@@ -86,6 +86,5 @@ export async function loadFlightData(apiUrl: string): Promise<FlightData> {
       ...(live[0] ? mapBoardResponse(live[0], "arrivals") : []),
       ...(live[1] ? mapBoardResponse(live[1], "departures") : []),
     ],
-    source: "opensky",
   };
 }

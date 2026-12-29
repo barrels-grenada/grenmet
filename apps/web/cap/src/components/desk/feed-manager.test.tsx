@@ -12,7 +12,11 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/desk/feeds/actions", () => actions);
 
 import type { CapFeedImportPublic } from "@barrelsgd/api-client";
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { FeedManager } from "./feed-manager";
+
+openDeskFor(STAFF_ID);
 
 const FEED: CapFeedImportPublic = {
   created_at: "2026-10-01T00:00:00Z",
@@ -114,7 +118,7 @@ describe("FeedManager", () => {
     fireEvent.click(screen.getByRole("button", { name: DELETE_BUTTON }));
     fireEvent.click(screen.getByRole("button", { name: CONFIRM_DELETE }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(actions.deleteFeed).toHaveBeenCalledWith(FEED.id);
+    expect(actions.deleteFeed).toHaveBeenCalledWith(FEED.id, STAFF_ID);
   });
 
   it("shows the error and keeps the feed when a save is refused", async () => {

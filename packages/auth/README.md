@@ -30,7 +30,6 @@ import {
   SessionUserProvider,
   useSessionUser,
   signOut,
-  signOutEverywhere,
 } from "@barrelsgd/auth";
 ```
 
@@ -83,10 +82,6 @@ import { signOut } from "@barrelsgd/auth";
 
 Calls `POST /auth/logout` on the current app's API proxy, then redirects. Safe to call even if the request fails — the redirect always happens.
 
-### `signOutEverywhere(signInPath?)`
-
-Same as `signOut` but revokes all sessions for the user, not just the current one. Calls `POST /auth/logout-all`.
-
 ---
 
 ## Server API
@@ -104,6 +99,7 @@ import {
   // Session helpers
   createSession,
   exchangeSessionForAccessToken,
+  sessionAccountId,
   refreshSession,
   logoutSession,
   logoutAllSessions,
@@ -117,6 +113,7 @@ import {
   // Account status routes for public sites
   accountStatusResponse,
   signOutResponse,
+  signOutOfAllAppsResponse,
   noticeCookieName,
   // Redirect helpers
   buildSharedSignInUrl,
@@ -252,6 +249,23 @@ Revoke all sessions for the user.
 
 ### Redirect helpers
 
+#### Lock and unlock (staff apps, ADR-0086)
+
+After an hour without activity the session of a staff app is locked: `isSessionLocked(error)`
+is true for the API's refusal. **Keep the cookie then**, the unlock needs it.
+
+- `sessionLockResponse(config, request)`: the app's `POST /auth/lock`. The page asks for the
+  state, reports typing and sends the password or passkey; the session secret comes from the
+  cookie. Same-origin requests only.
+- `signInOrUnlock(config, request, unlockPath)`: the app's `/auth/start`.
+- `loadUnlockPage(config, returnTo)`: what the unlock page needs, or where to go instead.
+- `refuseSignOutOfOther(config, request)`: first in the app's `POST /auth/logout`. The
+  answer when the form names another account than the one signed in now, else null.
+
+An app with organisation addresses at the top (`/<slug>`) puts the page at `/auth/unlock`.
+
+The screens are in `@barrelsgd/admin-kit` (`SignInWatch`, `UnlockPage`).
+
 #### `buildSharedSignInUrl(config, { origin, returnTo? })`
 
 Build a redirect URL to `web-auth` that includes the return destination. Use this to send unauthenticated users to sign-in.
@@ -283,6 +297,8 @@ For apps registered for single sign-on in `apps/api/fastapi/src/auth/apps.py`
 // src/app/auth/start/route.ts — link "Continue with your Barrels account" here
 export function GET(request: NextRequest) {
   return startAppSignIn(authConfig, request); // ?returnTo=/local/path
+  // A staff app: signInOrUnlock(authConfig, request, "/auth/unlock"), so that a locked
+  // session goes to the app's unlock page instead.
 }
 
 // src/app/auth/callback/route.ts — the app's registered callback
@@ -293,6 +309,10 @@ export function GET(request: NextRequest) {
   });
 }
 ```
+
+`keepAppSession` can come before it: a link that names its person (`?account=`) goes
+straight on when the app is already open for them, and gets null, so a sign-in, in
+every other case.
 
 `startAppSignIn` stores a random state and the local return path in a
 short-lived `<sessionCookieName>_sso` cookie and redirects to
@@ -344,6 +364,10 @@ const picture = await opspictureGetPicture({
 ```
 
 `request` also takes `idempotencyKey`, `background` and `timeoutMs`. Make a new client for every request and never keep it: it carries that person's token. Never put a token into `configureApiClient`.
+
+### `switchedOn(config, keys, report)`
+
+Which release switches are on, for a menu item or a panel of an unfinished feature in a staff app ([landing switched off](../../docs/agents/landing-switched-off.md)). Never rejects: an error goes to `report` and reads as off.
 
 ## Types
 

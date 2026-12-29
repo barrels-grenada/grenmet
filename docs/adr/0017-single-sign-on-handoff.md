@@ -39,6 +39,8 @@ Today staff apps (gaa-admin, cms) still share one legacy cookie on
 5. **Sign-out:** an app's logout ends only that app's session; signing out at
    `auth.barrels.gd` ends the account session and every app session.
    The sessions page lists sessions per app, each with its own end action.
+   Amended 27 Dec 2026 ([ADR-0086](0086-one-front-door-sign-in.md)): the logout of a
+   staff app ends the whole sign-in of that browser.
 6. **Eligibility is unchanged:** the handoff checks `app.<key>.access` exactly
    as a direct sign-in does, so a resident's account never reaches staff tools.
    Staff apps require an admin to grant access.

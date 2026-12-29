@@ -17,7 +17,8 @@ vi.mock("@/lib/return-to", () => ({
 vi.mock("@/lib/session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   readSessionCookie: () => Promise.resolve("sess"),
-  exchangeSessionForAccessToken: () => Promise.resolve({ access_token: "tok" }),
+  exchangeSessionForAccessToken: () =>
+    Promise.resolve({ access_token: "tok", user: { id: "ann" } }),
 }));
 
 const { stepUpOptionsAction, stepUpVerifyAction } = await import("./actions");

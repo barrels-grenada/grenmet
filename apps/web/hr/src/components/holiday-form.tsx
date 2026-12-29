@@ -5,6 +5,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { saveHolidayAction } from "@/app/[orgSlug]/setup/holidays/actions";
+import { AccountForm } from "@/components/account-form";
 import { CheckboxField, SetupMessage } from "@/components/setup-field";
 import { HOLIDAY_NAME_MAX } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
@@ -25,7 +26,7 @@ export function HolidayForm({
   );
   const submitLabel = holiday ? "Save holiday" : "Add holiday";
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       {holiday?.source ? (
         <input name="source" type="hidden" value={holiday.source} />
       ) : null}
@@ -70,6 +71,6 @@ export function HolidayForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

@@ -63,7 +63,8 @@ export async function office(browser: Browser, who: Who): Promise<Page> {
 
 /** The Bus app on a phone 390 px wide, signed in with the emailed code. */
 export async function phone(browser: Browser, who: Who): Promise<Page> {
-  // The auth page asks for the code itself, so the guard runs first.
+  // The auth page asks for the code itself, so the guard runs first, and again
+  // directly before each send.
   await requireJourneyStack(API_ORIGIN);
   const context = await browser.newContext({
     baseURL: PHONE,
@@ -78,6 +79,7 @@ export async function phone(browser: Browser, who: Who): Promise<Page> {
   await page.waitForURL(`${AUTH}/**`);
   const since = Date.now() - 1000;
   await page.getByLabel("Email address").fill(emailOf(who));
+  await requireJourneyStack(API_ORIGIN);
   await page.getByRole("button", { name: CONTINUE }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();
   const code = await mailbox.waitForCode({
@@ -85,6 +87,7 @@ export async function phone(browser: Browser, who: Who): Promise<Page> {
     subject: CODE_SUBJECT,
     to: emailOf(who),
   });
+  await requireJourneyStack(API_ORIGIN);
   await page.getByLabel("Email code").fill(code);
   // A seeded account has not agreed to the current Terms yet.
   await page.waitForURL(

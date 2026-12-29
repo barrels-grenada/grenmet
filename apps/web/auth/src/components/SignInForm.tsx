@@ -28,6 +28,8 @@ interface SignInFormProps {
    * step passes a link that keeps `reauth` (#3080).
    */
   codeHref: Route | null;
+  /** Filled in for a person who has just proven the address. */
+  email?: string;
   returnTo: string | null;
 }
 
@@ -36,6 +38,7 @@ export function SignInForm({
   appName,
   askWhenSignedIn = false,
   codeHref,
+  email = "",
   returnTo,
 }: SignInFormProps) {
   const [state, formAction, pending] = useActionState(
@@ -88,7 +91,7 @@ export function SignInForm({
               autoCapitalize="none"
               autoComplete="username"
               className={inputClass}
-              defaultValue={state.email}
+              defaultValue={state.email || email}
               id="email"
               inputMode="email"
               name="email"

@@ -1,6 +1,7 @@
 """Admin-zone roles, role grants and people (ADR-0070 step 1, issue #2274)."""
 
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -277,6 +278,59 @@ async def test_role_assignments_grant_list_revoke(
     assert (
         await async_client.delete(f"{BASE}/role-assignments/{aid}", headers=headers)
     ).status_code == 404
+
+
+@pytest.mark.parametrize("offset_hours", [0, -4])
+async def test_role_assignment_end_may_carry_an_offset(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    mfa_admin,
+    offset_hours: int,
+) -> None:
+    """Any zone names the same moment, which is stored and answered in UTC."""
+    from src.hr.models import Organisation
+
+    org = await db_async.scalar(select(Organisation))
+    assert org is not None
+    target = await make_user(db_async)
+    role = await db_async.scalar(select(Role).where(Role.name == "staff"))
+    _, headers = await mfa_admin()
+    zone = timezone(timedelta(hours=offset_hours))
+    first, later = (
+        (datetime.now(zone) + timedelta(days=days)).replace(microsecond=0)
+        for days in (1, 2)
+    )
+
+    created = await async_client.post(
+        f"{BASE}/role-assignments",
+        headers=headers,
+        json={
+            "user_id": str(target.id),
+            "role_id": str(role.id),
+            "organisation_id": org.id,
+            "effective_to": first.isoformat(),
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert datetime.fromisoformat(created.json()["effective_to"]) == first
+    url = f"/api/v1/auth/role-assignments/{created.json()['id']}"
+
+    moved = await async_client.patch(
+        url, headers=headers, json={"effective_to": later.isoformat()}
+    )
+    assert moved.status_code == 200, moved.text
+    assert datetime.fromisoformat(moved.json()["effective_to"]) == later
+
+    past = (datetime.now(zone) - timedelta(minutes=5)).isoformat()
+    refused = await async_client.patch(
+        url, headers=headers, json={"effective_to": past}
+    )
+    assert refused.status_code == 400
+    beyond = "9999-12-31T23:59:00-04:00"
+    refused = await async_client.patch(
+        url, headers=headers, json={"effective_to": beyond}
+    )
+    assert refused.status_code == 422
 
 
 # People ---------------------------------------------------------------------

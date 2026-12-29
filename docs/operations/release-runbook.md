@@ -435,7 +435,9 @@ job and nothing writes the new tag. To let that release through:
   `gh pr merge <n> --merge --match-head-commit <approved sha>`, which refuses if
   staging has moved. A newer sha gets its own summary and its own yes.
 - The owner merges it. Agents do not merge it or arm auto-merge (`AGENTS.md`,
-  Git). Merging to `main` does NOT deploy prod — prod is release-gated.
+  Git). Merging to `main` does NOT deploy the production servers: they are release-gated.
+  It does publish every Cloudflare Pages site at once, before the release is published
+  ([Pages guide](pages-cutover.md#what-each-site-lost)).
 
 ## 4. Publish the release (deploys prod)
 

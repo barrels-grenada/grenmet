@@ -43,7 +43,7 @@ COMING_SOON_APP_NAMES: dict[str, str] = {
     "wis2box": "Data exchange (wis2box)",
     "hr": "HR",
     "jobs": "Barrels Jobs",
-    "education": "Barrels Education",
+    "education": "Learn",
     "knowledge": "Barrels Knowledge",
     "daily-home": "Barrels daily home",
     "passport": "Barrels Passport",

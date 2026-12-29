@@ -13,10 +13,11 @@ import type { AppId, PublicAppId } from "./app-status";
 import { APP_STATUS, appStatus } from "./app-status";
 
 // Counted from the owner's choices of 3 Dec 2026 (#2475), plus Janitor, a
-// Barrels product since ADR-0079 (7 Dec 2026, #2891). Apps the owner chose not
+// Barrels product since ADR-0079 (7 Dec 2026, #2891), and Games and
+// the Airports Authority website (home page choice, 27 Dec 2026). Apps the owner chose not
 // to list are simply absent; `hidden` counts only the existing launcher keys the
 // status map names so they get no public tile.
-const PICKED = { hidden: 3, live: 13, soon: 23 } as const;
+const PICKED = { hidden: 2, live: 16, soon: 23 } as const;
 // Scan is live but a companion tool: it has a status and a record, not a listing.
 const COMPANIONS = 1;
 const TOTAL = PICKED.hidden + PICKED.live + PICKED.soon;
@@ -149,7 +150,10 @@ describe("app catalogue", () => {
     expect(new Set(byCategory.map((app) => app.id)).size).toBe(
       publicApps().length
     );
-    expect(appsInCategory("events").map((app) => app.id)).toEqual(["events"]);
+    expect(appsInCategory("events").map((app) => app.id)).toEqual([
+      "events",
+      "games",
+    ]);
   });
 
   it("gives an address only to live apps, over https", () => {

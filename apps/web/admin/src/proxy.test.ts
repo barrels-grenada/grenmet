@@ -63,11 +63,19 @@ describe("proxy", () => {
     ).toBeNull();
   });
 
-  it("sends signed-out /signin visitors to auth in one hop, the same hand-off /auth/start makes", () => {
+  it("lets the server decide between unlock and sign-in when there is a session", () => {
+    const location = call(
+      "/signin?returnTo=%2Forganisations",
+      "barrels_admin_session=abc"
+    ).headers.get("location");
+    expect(location).toContain("/auth/start?returnTo=%2Forganisations");
+  });
+
+  it("sends signed-out /signin visitors to auth in one hop, the same hand-off /auth/start makes", async () => {
     const path = "/signin?returnTo=%2Forganisations%3Fpage%3D2";
     const response = call(path);
     expect(response.status).toBe(307);
-    const viaStart = startRoute(
+    const viaStart = await startRoute(
       new NextRequest(
         "http://localhost:3012/auth/start?returnTo=%2Forganisations%3Fpage%3D2"
       )

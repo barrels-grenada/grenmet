@@ -8,11 +8,13 @@ import {
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { z } from "zod";
+import { refusedAccount } from "@/lib/desk/actions";
 import {
   approveHazardProfile,
   draftAlertFromHazardProfile,
   saveHazardProfileVersion,
 } from "@/lib/desk/api";
+import { clearNotDone } from "@/lib/desk/clear-not-done";
 import type { DeskError } from "@/lib/desk/errors";
 import { describeDeskError } from "@/lib/desk/errors";
 import { getDeskGate } from "@/lib/desk/gate";
@@ -56,12 +58,15 @@ const alertDraftInput = z.object({
  * rules again, including that the reviewer is not the author.
  */
 export async function approveHazardProfileAction(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<ProfileApprovalOutcome> {
   const gate = await getDeskGate();
   if (gate.status === "signed-out") {
     return { ok: false, error: describeDeskError({ status: 401 }) };
   }
+  const refused = refusedAccount(account, gate);
+  if (refused) return { ok: false, error: refused };
   if (gate.status === "refused" || !gate.permissions.libraryApprove) {
     return {
       ok: false,
@@ -88,6 +93,7 @@ export async function approveHazardProfileAction(
       gate.accessToken,
       parsed.data.profileId
     );
+    await clearNotDone();
     return { ok: true, profile };
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
@@ -109,12 +115,15 @@ export async function approveHazardProfileAction(
  * The request body is checked with the API's own schema before it is sent.
  */
 export async function saveHazardProfileVersionAction(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<ProfileVersionOutcome> {
   const gate = await getDeskGate();
   if (gate.status === "signed-out") {
     return { ok: false, error: describeDeskError({ status: 401 }) };
   }
+  const refused = refusedAccount(account, gate);
+  if (refused) return { ok: false, error: refused };
   if (gate.status === "refused") {
     return { ok: false, error: describeDeskError({ status: 403 }) };
   }
@@ -160,6 +169,7 @@ export async function saveHazardProfileVersionAction(
       key.data,
       body.data
     );
+    await clearNotDone();
     return { ok: true, profile };
   } catch (error) {
     if (!isAuthApiError(error)) throw error;
@@ -180,12 +190,15 @@ export async function saveHazardProfileVersionAction(
  * opens it on the warning page and continues from there.
  */
 export async function startAlertDraftFromProfileAction(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<ProfileAlertDraftOutcome> {
   const gate = await getDeskGate();
   if (gate.status === "signed-out") {
     return { ok: false, error: describeDeskError({ status: 401 }) };
   }
+  const refused = refusedAccount(account, gate);
+  if (refused) return { ok: false, error: refused };
   if (gate.status === "refused") {
     return { ok: false, error: describeDeskError({ status: 403 }) };
   }
@@ -227,6 +240,7 @@ export async function startAlertDraftFromProfileAction(
       parsed.data.profileId,
       body.data
     );
+    await clearNotDone();
     return { ok: true, alertId: alert.id };
   } catch (error) {
     if (!isAuthApiError(error)) throw error;

@@ -5,12 +5,15 @@ import type {
   GradeSetup,
   StaffRecord,
 } from "@barrelsgd/api-client";
-import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Button, buttonVariants } from "@barrelsgd/ui/components/ui/button";
+import { cn } from "@barrelsgd/ui/lib/utils";
+import { Pencil } from "lucide-react";
 import { useActionState, useId } from "react";
 import {
   changeStatusAction,
   moveStaffAction,
 } from "@/app/[orgSlug]/staff/[userId]/actions";
+import { AccountForm } from "@/components/account-form";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
@@ -65,70 +68,89 @@ export function StaffEdit({
   );
 
   return (
-    <section aria-labelledby="edit-heading" className="space-y-4">
-      <h2 className="text-lg font-semibold" id="edit-heading">
-        Change this record
-      </h2>
-      <form action={statusAction} className="grid max-w-md gap-3">
-        <label htmlFor={`${id}-status`}>
-          Employment status
-          <select
-            className={SELECT_CLASS}
-            defaultValue={member.employment_status ?? "ACTIVE"}
-            id={`${id}-status`}
-            name="status"
-          >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="text-muted-foreground text-sm">
-          Any change of status ends the person&apos;s roles here, and
-          reinstating does not bring them back. You cannot change your own
-          status.
-        </p>
-        <div>
-          <Button disabled={statusPending} type="submit">
-            {statusPending ? "Saving…" : "Save status"}
-          </Button>
-        </div>
-        <Result state={statusState} />
-      </form>
-      {active.length > 0 ? (
-        <form action={moveAction} className="grid max-w-md gap-3">
-          <label htmlFor={`${id}-grade`}>
-            Department and grade
+    <details open={Boolean(statusState.message || moveState.message)}>
+      <summary
+        className={cn(
+          buttonVariants({ variant: "outline" }),
+          "absolute end-0 top-0 min-h-11 cursor-pointer list-none px-3 [&::-webkit-details-marker]:hidden"
+        )}
+      >
+        <Pencil aria-hidden="true" />
+        Edit
+      </summary>
+      <section
+        aria-label="Change this record"
+        className="border-border mt-4 flex flex-col gap-4 rounded-lg border p-4 max-md:[&_button]:min-h-11"
+      >
+        <AccountForm
+          action={statusAction}
+          className="grid max-w-md min-w-0 gap-3"
+          state={statusState}
+        >
+          <label htmlFor={`${id}-status`}>
+            Employment status
             <select
               className={SELECT_CLASS}
-              defaultValue={member.grade_id}
-              id={`${id}-grade`}
-              name="grade"
+              defaultValue={member.employment_status ?? "ACTIVE"}
+              id={`${id}-status`}
+              name="status"
             >
-              {active.map((grade) => (
-                <option key={grade.id} value={grade.id}>
-                  {departmentNames.has(grade.department_id)
-                    ? `${departmentNames.get(grade.department_id)} — ${grade.label}`
-                    : grade.label}
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
           </label>
           <p className="text-muted-foreground text-sm">
-            Moving to another department ends the person&apos;s roles in this
-            organisation and clears their supervisor. Grant roles again at the
-            new department.
+            Any change of status ends the person&apos;s roles here, and
+            reinstating does not bring them back. You cannot change your own
+            status.
           </p>
           <div>
-            <Button disabled={movePending} type="submit">
-              {movePending ? "Saving…" : "Save department and grade"}
+            <Button disabled={statusPending} type="submit">
+              {statusPending ? "Saving…" : "Save status"}
             </Button>
           </div>
-          <Result state={moveState} />
-        </form>
-      ) : null}
-    </section>
+          <Result state={statusState} />
+        </AccountForm>
+        {active.length > 0 ? (
+          <AccountForm
+            action={moveAction}
+            className="grid max-w-md min-w-0 gap-3"
+            state={moveState}
+          >
+            <label htmlFor={`${id}-grade`}>
+              Department and grade
+              <select
+                className={SELECT_CLASS}
+                defaultValue={member.grade_id}
+                id={`${id}-grade`}
+                name="grade"
+              >
+                {active.map((grade) => (
+                  <option key={grade.id} value={grade.id}>
+                    {departmentNames.has(grade.department_id)
+                      ? `${departmentNames.get(grade.department_id)} — ${grade.label}`
+                      : grade.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-muted-foreground text-sm">
+              Moving to another department ends the person&apos;s roles in this
+              organisation and clears their supervisor. Grant roles again at the
+              new department.
+            </p>
+            <div>
+              <Button disabled={movePending} type="submit">
+                {movePending ? "Saving…" : "Save department and grade"}
+              </Button>
+            </div>
+            <Result state={moveState} />
+          </AccountForm>
+        ) : null}
+      </section>
+    </details>
   );
 }

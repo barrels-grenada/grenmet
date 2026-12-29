@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.baseline import service
-from src.baseline.schemas import StaffRecord, StaffSetup
+from src.baseline.schemas import OrganisationStaffRow, StaffRecord, StaffSetup
 from src.exceptions import NotFoundError
 from src.staff.models import Department, Grade
 from src.staff.service import employment_for
@@ -64,7 +64,7 @@ async def list_for_organisation(
     *,
     limit: int | None = None,
     offset: int = 0,
-) -> list[StaffSetup]:
+) -> list[OrganisationStaffRow]:
     await service.require_setup_organisation(
         session, actor, organisation_id, key=READ_KEY
     )
@@ -116,7 +116,6 @@ async def record_for_organisation(
         grade_label=grade.label if grade else None,
         supervisor_name=supervisor,
         end_date=employment.end_date if employment else None,
-        employment_status=employment.status if employment else None,
     )
     _audit_read(session, actor, organisation_id, entity_id=str(user_id), count=1)
     await session.commit()

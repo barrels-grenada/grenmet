@@ -3,11 +3,11 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ANN, render } from "@/test/signed-in";
 import { NhcWorkspace } from "./nhc-workspace";
 
 vi.mock("./eregister-access", () => ({
@@ -85,12 +85,15 @@ it("pulls all four families by default and retains the current filters", async (
   );
   await waitFor(() =>
     expect(mocks.request).toHaveBeenCalledWith("pulls", expect.anything(), {
-      families: [
-        "tropical_development",
-        "active_cyclones",
-        "marine",
-        "aviation_recon",
-      ],
+      payload: {
+        families: [
+          "tropical_development",
+          "active_cyclones",
+          "marine",
+          "aviation_recon",
+        ],
+      },
+      user: ANN,
     })
   );
   await waitFor(() =>
@@ -171,4 +174,26 @@ it("distinguishes an empty collected archive from a no-storm report", () => {
     />
   );
   expect(screen.getByText(EMPTY_ARCHIVE)).toBeInTheDocument();
+});
+
+it.each([
+  ["loads the result by itself while somebody is here", 1, true],
+  ["leaves the result to a press when nobody was here for a while", 6, false],
+])("%s", async (_what, minutes, byItself) => {
+  vi.useFakeTimers();
+  mocks.request.mockResolvedValue({ ...job, status: "running" });
+  render(<NhcWorkspace archive={archive} query={`request=${job.id}`} />);
+  await act(() => vi.advanceTimersByTimeAsync(minutes * 60_000));
+  expect(mocks.refresh).not.toHaveBeenCalled();
+  mocks.request.mockResolvedValue({ ...job, status: "succeeded" });
+  await act(() => vi.advanceTimersByTimeAsync(4000));
+  expect(mocks.refresh).toHaveBeenCalledTimes(byItself ? 1 : 0);
+  const show = screen.queryByRole("button", { name: "Show the result" });
+  if (byItself) {
+    expect(show).toBeNull();
+    return;
+  }
+  fireEvent.click(show as HTMLElement);
+  expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Show the result" })).toBeNull();
 });

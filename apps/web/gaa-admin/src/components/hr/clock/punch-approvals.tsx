@@ -39,6 +39,7 @@ import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { pageAccountReason } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";
 
@@ -56,6 +57,8 @@ type Decision = "approve" | "reject";
 
 /** Plain-language message for a failed review; 409 keeps the API's reason. */
 export function punchReviewError(error: unknown): string {
+  const reason = pageAccountReason(error);
+  if (reason) return reason;
   const status = errorStatus(error);
   if (status === 403)
     return "You cannot review this punch. You cannot review your own punch, and reviewers need the timesheet approval permission or must be the employee's named supervisor.";

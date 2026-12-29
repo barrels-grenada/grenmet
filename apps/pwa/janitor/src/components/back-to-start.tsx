@@ -1,5 +1,6 @@
 "use client";
 
+import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
 import { useEffect } from "react";
 import { PRIMARY_BUTTON } from "@/components/buttons";
 import { keepLabelFromPath } from "@/lib/pending-label";
@@ -8,7 +9,7 @@ import { keepLabelFromPath } from "@/lib/pending-label";
 function openStart() {
   // A label's `/a/<token>` is kept for Today to start the visit with.
   keepLabelFromPath(window.location.pathname);
-  window.location.replace("/");
+  leaveApp("/", (url) => window.location.replace(url));
 }
 
 /**

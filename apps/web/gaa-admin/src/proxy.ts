@@ -22,6 +22,8 @@ import {
 } from "@/lib/auth-config";
 import { capDeskDestination, isCapPortalPath } from "@/lib/cap-desk-paths";
 import { env, getCapDeskUrl } from "@/lib/env";
+import { PAGE_ACCOUNT_HEADER } from "@/lib/page-account";
+import { isWriteMethod, PAGE_OUT_OF_DATE } from "@/lib/request-guards";
 
 /** Request header the proxy sets so server layouts know where to return to. */
 export const RETURN_TO_HEADER = "x-return-to";
@@ -30,6 +32,7 @@ const PUBLIC_PATHS = [
   "/signin",
   "/api",
   "/auth/start",
+  "/auth/lock",
   "/auth/callback",
   "/auth/logout",
   "/auth/logout-all",
@@ -158,7 +161,9 @@ function route(request: NextRequest, requestHeaders: Headers): Response {
     });
   }
 
-  // Runtime routing only: FastAPI validates cookies and CSRF. This avoids
+  // Runtime routing only: FastAPI validates cookies and CSRF. The page compares its
+  // account with the session that gives the CSRF token (`namedWriteHeaders`) and names
+  // it here. 409, because the forms show the reason of a 409. This avoids
   // baking environment-specific API hosts into the standalone build.
   let upstreamPath: string | null = null;
   if (path === "/_backend/browser-session")
@@ -170,6 +175,11 @@ function route(request: NextRequest, requestHeaders: Headers): Response {
     upstreamPath = `/wxwatch/${path.slice("/_backend/wxwatch/".length)}`;
   }
   if (upstreamPath) {
+    if (
+      isWriteMethod(request.method) &&
+      !request.headers.get(PAGE_ACCOUNT_HEADER)
+    )
+      return NextResponse.json({ detail: PAGE_OUT_OF_DATE }, { status: 409 });
     const target = new URL(
       `${getAuthApiPrefix()}${upstreamPath}`,
       getAuthApiBaseUrl()
@@ -185,6 +195,12 @@ function route(request: NextRequest, requestHeaders: Headers): Response {
   if (path === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
       return NextResponse.next({ request: { headers: requestHeaders } });
+    }
+    // A session that is locked, not over, is unlocked there instead.
+    if (sessionToken) {
+      return NextResponse.redirect(
+        new URL(`/auth/start${request.nextUrl.search}`, request.url)
+      );
     }
     return startAppSignIn(getAuthConfig(), request);
   }

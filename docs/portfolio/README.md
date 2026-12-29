@@ -30,19 +30,20 @@ interpreting older assumptions about the corporate homepage and shared accounts.
 [ADR-0080](../adr/0080-barrels-access-model.md) (7 Dec 2026) records the
 architecture for organisation-owned work accounts.
 
-## Current focus (owner decision, 23 December 2026)
+## Current focus (owner decisions, 23 and 28 December 2026)
 
-- **Shared platform first.** Release 1 ("Shared platform", Sprints 3-6) ends on
-  Sunday 10 January 2027; the date is fixed and the scope flexes. Monitoring
-  and the Stripe adapter slip to Release 2 first.
-- **GAA and GMS work comes first.** Release 1 validates shared work through
-  the GAA and GMS slices that use it.
+- **GAA and GMS work comes first:** the Met Office, then the airport teams, then
+  aviation partners, then Barrels products.
+- **Product goal:** by the end of June 2027, the Met Office and three airport
+  teams do their daily work in the system. The
+  [release groups](../scrum.md#releases-ch-18-fixed-sprint-flexible-scope) follow
+  from it.
 - **Babydoll Beauty Bar relaunches on Barrels Bookings after the GAA and GMS
   work.** The relaunch date is open. Bookings opens to businesses with the relaunch.
 - The GAA airport supervisor pilots Janitor in one terminal zone first.
   Contractor office and multi-client work follow the pilot.
   [23 December Janitor decision](https://github.com/barrels-grenada/grenmet/issues/2926#issuecomment-7985867730).
-- The bus contractor follows in Release 2. Shop Keeper and Salesbus, as live
+- The bus contractor is in reserve, with no date. Shop Keeper and Salesbus, as live
   clients, come right after the sprint goal.
 - The [Scrum plan](../scrum.md#replaces-ch-16-17-one-vision-one-order)
   records the earlier focus decisions and the operating rules.

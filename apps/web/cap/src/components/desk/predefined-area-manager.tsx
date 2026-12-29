@@ -13,6 +13,7 @@ import { savePredefinedArea } from "@/app/desk/areas/actions";
 import { AreaPicker } from "@/components/desk/area-picker";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 /** Joins the picked shapes into the one predefined area the API stores. */
 export function buildPredefinedArea(
@@ -122,7 +123,7 @@ function CreateArea() {
         setError(null);
         setMessage("");
         startTransition(async () => {
-          const result = await savePredefinedArea(body);
+          const result = await savePredefinedArea(body, pageAccount());
           if (result.ok) {
             setMessage("Predefined area saved.");
             setName("");

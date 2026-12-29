@@ -894,6 +894,21 @@ async def _department_id(session: AsyncSession, user_id: uuid.UUID) -> str | Non
     return department_id
 
 
+async def _not_started(
+    session: AsyncSession, user_ids: set[uuid.UUID], organisation_id: str | None
+) -> set[uuid.UUID]:
+    """Those of ``user_ids`` whose first day in the organisation is still to come.
+    Somebody without a start date, or without an employment record here, is not."""
+    ahead = await session.scalars(
+        select(EmploymentRecord.user_id).where(
+            EmploymentRecord.user_id.in_(user_ids),
+            EmploymentRecord.organisation_id == organisation_id,
+            EmploymentRecord.start_date > today(),
+        )
+    )
+    return set(ahead.all())
+
+
 async def _notify_owner_and_officers(
     session: AsyncSession,
     *,
@@ -904,40 +919,53 @@ async def _notify_owner_and_officers(
     event_key: str,
     department_id: str | None = None,
     also: set[uuid.UUID] | None = None,
+    from_first_day: bool = False,
     **kwargs: Any,
 ) -> int:
     """Tell the record's owner and the event's role holders (HR officers) with the
     people in ``also`` (the owner's supervisor, who gets the officers' link), each
     with the link that suits them. The owner's own HR app page is wrong for an
     officer, and an officer's page may be refused to the owner, so the two get
-    separate notifications. Equal links need only one."""
+    separate notifications. Equal links need only one. With ``from_first_day``
+    nobody is told before their own first day, whichever way they are reached: the
+    people are listed first, then their start dates are read, and that list is the
+    upper limit. ``notify`` still reads the roles itself, so a role given later adds
+    nobody and a role taken away in between counts."""
+    owner = {owner_id}
+    supervisors = set(also or ())
+    among: set[uuid.UUID] | None = None
+    if from_first_day:
+        setting = await notification_service.effective_setting(
+            session, organisation_id, event_key
+        )
+        officers = await notification_service.users_with_roles(
+            session,
+            setting.roles,
+            organisation_id=organisation_id,
+            department_id=department_id,
+        )
+        listed = owner | supervisors | officers
+        among = listed - await _not_started(session, listed, organisation_id)
     if owner_link == officer_link:
         return await notification_service.notify(
             session,
             event_key=event_key,
             organisation_id=organisation_id,
             department_id=department_id,
-            recipients={owner_id, *(also or ())},
+            recipients=owner | supervisors,
             link_path=owner_link,
+            among=among,
             **kwargs,
         )
-    setting = await notification_service.effective_setting(
-        session, organisation_id, event_key
-    )
-    officers = await notification_service.users_with_roles(
-        session,
-        setting.roles,
-        organisation_id=organisation_id,
-        department_id=department_id,
-    )
     notified = await notification_service.notify(
         session,
         event_key=event_key,
         organisation_id=organisation_id,
         department_id=department_id,
-        recipients=(owner_id,),
+        recipients=owner,
         link_path=owner_link,
-        exclude=officers - {owner_id},
+        recipients_only=True,
+        among=among,
         **kwargs,
     )
     return notified + await notification_service.notify(
@@ -945,9 +973,10 @@ async def _notify_owner_and_officers(
         event_key=event_key,
         organisation_id=organisation_id,
         department_id=department_id,
-        recipients=also or (),
+        recipients=supervisors,
         link_path=officer_link,
-        exclude=(owner_id,),
+        exclude=owner,
+        among=among,
         **kwargs,
     )
 
@@ -1014,7 +1043,8 @@ async def training_reminder_days(
 async def sweep_training_expiry(session: AsyncSession) -> int:
     """Remind the person, their supervisor and HR before training ends (#1890).
 
-    Only people who work here today are reminded. The end is the one the training matrix
+    Only people who work here today are reminded, and nobody hears of it before their
+    own first day. The end is the one the training matrix
     shows: the certificate's own date or the organisation's period for that course,
     whichever comes first, on the record that counts longest. The dedupe key holds
     the record, its end and the lead, so each reminder goes out once however often
@@ -1073,6 +1103,7 @@ async def sweep_training_expiry(session: AsyncSession) -> int:
             organisation_id=organisation_id,
             owner_id=user_id,
             also=await _supervisors_of(session, {user_id}, organisation_id),
+            from_first_day=True,
             context={
                 "course_name": held.record.course_name,
                 "employee_name": await _name(session, user_id),

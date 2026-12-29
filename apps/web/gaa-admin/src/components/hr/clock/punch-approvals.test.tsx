@@ -13,7 +13,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { PunchApprovals } from "./punch-approvals";
+import { PunchApprovals, punchReviewError } from "./punch-approvals";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
@@ -182,6 +182,11 @@ describe("PunchApprovals", () => {
     ).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(listRequests).toBe(0);
+  });
+
+  it("passes on why a page of another account is refused", () => {
+    const detail = "Not done: Ben is signed in now.";
+    expect(punchReviewError({ data: { detail }, status: 412 })).toBe(detail);
   });
 
   it("lets a superuser load the list", async () => {

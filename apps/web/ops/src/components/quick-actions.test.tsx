@@ -1,3 +1,4 @@
+import { CHECK_SIGN_IN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import {
   cleanup,
   fireEvent,
@@ -7,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QuickActions } from "@/components/quick-actions";
+import { WriterProvider } from "@/components/writer";
 import { noticeFrom, noticeFromFlash } from "@/lib/notice";
 
 afterEach(() => {
@@ -31,6 +33,53 @@ describe("QuickActions", () => {
       "/api/org/gaa/incident",
     ]);
     for (const f of forms) expect(f.method).toBe("post");
+  });
+
+  it("keeps what was typed when the page turns out to be locked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json({}, { status: 401 })))
+    );
+    const looked = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener(CHECK_SIGN_IN_EVENT, looked);
+    render(<QuickActions {...props} />);
+    const field = screen.getByLabelText(WHAT_HAPPENED);
+    fireEvent.change(field, { target: { value: "Runway swept" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    expect(
+      await screen.findByText("Not saved yet. Send it again.")
+    ).toBeVisible();
+    window.removeEventListener(CHECK_SIGN_IN_EVENT, looked);
+    expect(looked).toHaveBeenCalledTimes(1);
+    expect(field).toHaveValue("Runway swept");
+  });
+
+  it("sends who opened the page with both forms", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({ kind: "ok" }, { status: 201 }))
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <WriterProvider id="user-a">
+        <QuickActions {...props} />
+      </WriterProvider>
+    );
+    fireEvent.change(screen.getByLabelText(WHAT_HAPPENED), {
+      target: { value: "Runway swept" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    await waitFor(() => expect(screen.getByText("Entry added.")).toBeVisible());
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Bird strike" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open incident" }));
+    await waitFor(() =>
+      expect(screen.getByText("Incident opened.")).toBeVisible()
+    );
+    const sent = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(sent).toMatchObject([{ writer: "user-a" }, { writer: "user-a" }]);
   });
 
   it("adds a log entry in place and tells the controller", async () => {

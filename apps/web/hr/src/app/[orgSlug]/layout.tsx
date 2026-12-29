@@ -7,6 +7,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { headers } from "next/headers";
+import { LayoutAccountProvider } from "@/components/account-form";
 import { HrShell } from "@/components/hr-shell";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { hrNavigation } from "@/lib/hr-navigation";
@@ -69,13 +70,27 @@ export default async function OrganisationLayout({
         })}
         organisationName={access.organisation.name}
         orgSlug={access.organisation.slug}
-        user={{ email: session.email, name: session.name ?? session.email }}
+        user={{
+          email: session.email,
+          id: session.userId,
+          name: session.name ?? session.email,
+        }}
       >
-        {children}
+        <LayoutAccountProvider account={session.userId}>
+          {children}
+        </LayoutAccountProvider>
       </HrShell>
     );
   } else {
-    frame = <PlainFrame>{children}</PlainFrame>;
+    // Next can keep this frame around a later page of the organisation, with forms.
+    const page = session ? (
+      <LayoutAccountProvider account={session.userId}>
+        {children}
+      </LayoutAccountProvider>
+    ) : (
+      children
+    );
+    frame = <PlainFrame>{page}</PlainFrame>;
   }
 
   return (

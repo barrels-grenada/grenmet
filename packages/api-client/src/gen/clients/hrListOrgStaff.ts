@@ -11,11 +11,11 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { StaffSetup } from "../models/StaffSetup.js";
+import type { OrganisationStaffRow } from "../models/OrganisationStaffRow.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type HrListOrgStaffResponses = {
-  "200": StaffSetup[];
+  "200": OrganisationStaffRow[];
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;

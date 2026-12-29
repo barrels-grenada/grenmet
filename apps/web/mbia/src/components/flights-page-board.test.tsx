@@ -5,6 +5,8 @@ import { FlightsPageBoard } from "@/components/flights-page-board";
 const CARRIACOU_DEPARTURES_RE = /herbert a\. blaize airport.*departures/iu;
 const GND_ARRIVALS_RE = /maurice bishop.*arrivals/iu;
 
+const DATA = { flights: [] };
+
 let search = "";
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search),
@@ -16,7 +18,7 @@ describe("FlightsPageBoard", () => {
   });
 
   it("defaults to GND arrivals without query params", () => {
-    render(<FlightsPageBoard />);
+    render(<FlightsPageBoard data={DATA} />);
     expect(
       screen.getByRole("region", { name: GND_ARRIVALS_RE })
     ).toBeInTheDocument();
@@ -24,7 +26,7 @@ describe("FlightsPageBoard", () => {
 
   it("honours the board and airport deep link", () => {
     search = "board=departures&airport=CRU";
-    render(<FlightsPageBoard />);
+    render(<FlightsPageBoard data={DATA} />);
     expect(
       screen.getByRole("region", { name: CARRIACOU_DEPARTURES_RE })
     ).toBeInTheDocument();
@@ -32,7 +34,7 @@ describe("FlightsPageBoard", () => {
 
   it("ignores invalid query values", () => {
     search = "board=nope&airport=XXX";
-    render(<FlightsPageBoard />);
+    render(<FlightsPageBoard data={DATA} />);
     expect(
       screen.getByRole("region", { name: GND_ARRIVALS_RE })
     ).toBeInTheDocument();

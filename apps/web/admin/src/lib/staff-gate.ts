@@ -27,7 +27,7 @@ import {
  */
 export type StaffGate =
   | { status: "signed-out" }
-  | { status: "refused"; email: string }
+  | { status: "refused"; email: string; userId: string }
   | {
       status: "staff";
       accessToken: string;
@@ -37,11 +37,13 @@ export type StaffGate =
       /** The console keys a non-superuser holds (`GET /auth/staff/me`). */
       keys: readonly string[];
       name: string;
+      userId: string;
     };
 
 interface ExchangedUser {
   email: string;
   full_name: string;
+  id: string;
   is_active: boolean;
   is_superuser: boolean;
 }
@@ -54,7 +56,9 @@ export function decideGate(
 ): Exclude<StaffGate, { status: "signed-out" }> {
   const admitted =
     user.is_active && (user.is_superuser || keys.includes(CONSOLE_ACCESS_KEY));
-  if (!admitted) return { status: "refused", email: user.email };
+  if (!admitted) {
+    return { status: "refused", email: user.email, userId: user.id };
+  }
   return {
     status: "staff",
     accessToken,
@@ -62,6 +66,7 @@ export function decideGate(
     isSuperuser: user.is_superuser,
     keys: user.is_superuser ? [] : keys,
     name: user.full_name || user.email,
+    userId: user.id,
   };
 }
 
@@ -109,7 +114,7 @@ export const getStaffGate = cache(async (): Promise<StaffGate> => {
 export async function getSectionGate(path: string): Promise<StaffGate> {
   const gate = await getStaffGate();
   if (gate.status === "staff" && !canOpen(gate, accessForPath(path))) {
-    return { status: "refused", email: gate.email };
+    return { status: "refused", email: gate.email, userId: gate.userId };
   }
   return gate;
 }

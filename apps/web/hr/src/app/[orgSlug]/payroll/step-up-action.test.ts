@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({
+  getSession: vi.fn(async () => ({
     accessToken: "tok-1",
     userId: "signed-in",
   })),

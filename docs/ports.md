@@ -136,10 +136,10 @@ entry there or its image build fails.
 | auth (Barrels ID) | `localhost:3000` | 3000 | `auth.staging.barrels.gd` | `auth.barrels.gd` | `/` |
 | admin (Barrels staff / superuser console) | `localhost:3012` | 3012 | `admin.staging.barrels.gd` | `admin.barrels.gd` | `/api/health` |
 | gaa-admin (GMS Admin, Met office) | `localhost:3001` | 3001 | `gms.staging.barrels.gd` | `gms.barrels.gd` | `/` (redirects to sign-in) |
-| docs | `localhost:3002` | 3002 | `docs.staging.barrels.gd` | `docs.barrels.gd` | `/` |
+| docs (on Pages; container is the way back only) | `localhost:3002` | 3002 | `docs.staging.barrels.gd` | `docs.barrels.gd` | `/` |
 | gms (public weather site) | `localhost:3003` | 3003 | `weather.staging.barrels.gd` | `weather.barrels.gd` | `/` |
-| signal | `localhost:3004` | 3004 | `signal.staging.barrels.gd` | `signal.barrels.gd` | `/` |
-| mbia | `localhost:3005` | 3005 | `mbia.staging.barrels.gd` | `mbia.barrels.gd` | `/` |
+| signal (on Pages; container is the way back only) | `localhost:3004` | 3004 | `signal.staging.barrels.gd` | `signal.barrels.gd` | `/` |
+| mbia (on Pages; container is the way back only) | `localhost:3005` | 3005 | `mbia.staging.barrels.gd` | `mbia.barrels.gd` | `/` |
 | cms (Payload) | `localhost:3006` | 3006 | `cms.staging.barrels.gd` | `cms.barrels.gd` | `/admin` |
 | events | `localhost:3009` | 3009 | `events.staging.barrels.gd` | `events.barrels.gd` | `/` |
 | cap (public CAP alert hub) | `localhost:3010` | 3010 | `cap.staging.barrels.gd` | `cap.barrels.gd` | `/api/health` |
@@ -195,10 +195,10 @@ Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging proj
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` | `commit.staging.barrels.gd` (`commit-site-staging`) |
 | games (`apps/web/games`, dev port 3045, Barrels Games, Barrels Bingo first, #4336) | `games.barrels.gd` (Pages project `barrels-games`, live 27 Dec 2026) | `games.staging.barrels.gd` (`barrels-games-staging`, behind Cloudflare Access) |
 | learn (`apps/web/learn`, dev port 3046, Barrels Learn: Math Lab, Civic Quest, IT Lab and MYROTE) | `learn.barrels.gd` (planned; no Pages project or DNS yet) | `learn.staging.barrels.gd` (`barrels-learn-staging`) |
-| docs (`apps/web/docs`, dev port 3002) | `docs.barrels.gd` (Pages project `barrels-docs`; not created yet, still served by the droplet container until cutover; `docs/operations/pages-cutover.md`) | `docs.staging.barrels.gd` (`barrels-docs-staging`) |
+| docs (`apps/web/docs`, dev port 3002) | `docs.barrels.gd` (Pages project `barrels-docs`, live 28 Dec 2026; `docs/operations/pages-cutover.md`) | `docs.staging.barrels.gd` (`barrels-docs-staging`) |
 | signal (`apps/web/signal`, dev port 3004) | `signal.barrels.gd` (`barrels-signal`, live 27 Dec 2026) | `signal.staging.barrels.gd` (`barrels-signal-staging`) |
 | mbia (`apps/web/mbia`, dev port 3005) | `mbia.barrels.gd` (`barrels-mbia`, live 27 Dec 2026) | `mbia.staging.barrels.gd` (`barrels-mbia-staging`) |
-| gaa (`apps/web/gaa`, dev port 3060; GAA corporate site) | `gaa.barrels.gd` (Pages project not created yet) | `gaa.staging.barrels.gd` (`barrels-gaa-staging`) |
+| gaa (`apps/web/gaa`, dev port 3060; GAA corporate site) | `gaa.barrels.gd` (`barrels-gaa`) | `gaa.staging.barrels.gd` (`barrels-gaa-staging`) |
 
 The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages: `scan.barrels.gd` is the `printix-scanner` project, uploaded by hand, and `scan.staging.barrels.gd` is `events-scanner-staging`, which builds the `staging` branch behind Cloudflare Access (`docs/products/events-scanner-app.md`). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 

@@ -36,7 +36,8 @@ export default async function BookingsListingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/bookings/listings");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const params = await searchParams;
   const queue = parseListingQueue(one(params.queue));

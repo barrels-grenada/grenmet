@@ -491,7 +491,7 @@ async def test_a_staff_tool_refuses_a_handoff_from_an_old_sign_in(
     """ADR-0086 decision f: staff tools check auth_time, not just a live session."""
     _ = seeded
     secret = await _account_session(db_async)
-    await _age_sign_in(db_async, secret, minutes=11)
+    await _age_sign_in(db_async, secret, minutes=61)
 
     started = await _start(async_client, secret, _state(), base=ADMIN)
 
@@ -503,7 +503,7 @@ async def test_a_staff_tool_refuses_a_handoff_from_an_old_sign_in(
 async def test_a_staff_tool_accepts_a_recent_sign_in(async_client, db_async, seeded):
     _ = seeded
     secret = await _account_session(db_async)
-    await _age_sign_in(db_async, secret, minutes=9)
+    await _age_sign_in(db_async, secret, minutes=59)
 
     started = await _start(async_client, secret, _state(), base=ADMIN)
 
@@ -518,10 +518,10 @@ async def test_a_staff_tool_rechecks_auth_time_when_the_code_is_redeemed(
     sign-in was already too old when it is redeemed (beyond the one-minute code)."""
     _ = seeded
     secret = await _account_session(db_async)
-    await _age_sign_in(db_async, secret, minutes=9)
+    await _age_sign_in(db_async, secret, minutes=59)
     state = _state()
     code = (await _start(async_client, secret, state, base=ADMIN)).json()["code"]
-    await _age_sign_in(db_async, secret, minutes=12)
+    await _age_sign_in(db_async, secret, minutes=62)
 
     redeemed = await _redeem(async_client, code, state, base=ADMIN)
 
@@ -542,11 +542,11 @@ async def test_everyday_apps_do_not_ask_for_a_fresh_sign_in(
     assert started.status_code == 200, started.text
 
 
-def test_the_scanner_and_every_staff_app_carry_the_step_up_window():
+def test_the_scanner_asks_for_ten_minutes_and_a_staff_app_for_a_work_session():
     assert apps.get_app("ticketing").fresh_login_seconds == apps.FRESH_LOGIN_SECONDS
     for app in apps.registered_apps():
         if app.scope == "staff":
-            assert app.fresh_login_seconds == apps.FRESH_LOGIN_SECONDS, app.key
+            assert app.fresh_login_seconds == 12 * 3600, app.key
     for key in ("events", "salesbus", "janitor", "shopkeeper"):
         assert apps.get_app(key).fresh_login_seconds is None, key
 

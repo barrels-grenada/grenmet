@@ -24,10 +24,10 @@ interface DesktopNavProps {
 }
 
 // On navy: white labels, a 3px lime rule for hover/open, white for the
-// current section. nowrap plus tighter padding below xl keeps all seven on
-// one line at 1024px.
+// current section. nowrap plus tight padding keeps all seven on one line at
+// 1024px, and clear of the logo and the search beside a long status from xl.
 const TRIGGER =
-  "flex h-16 items-center gap-1 whitespace-nowrap border-transparent border-y-3 px-2 font-semibold text-body-base text-gm-text-inverse leading-body-base outline-none hover:border-b-gm-accent focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset data-popup-open:border-b-gm-accent xl:px-3";
+  "flex h-16 items-center gap-1 whitespace-nowrap border-transparent border-y-3 px-2 font-semibold text-body-base text-gm-text-inverse leading-body-base outline-none hover:border-b-gm-accent focus-visible:ring-2 focus-visible:ring-gm-accent focus-visible:ring-inset data-popup-open:border-b-gm-accent";
 
 const MENU_LINK =
   "block py-1 text-body text-gm-heading leading-body outline-none hover:text-gm-blue-ink hover:underline focus-visible:underline";

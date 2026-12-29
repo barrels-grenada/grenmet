@@ -7,19 +7,21 @@ import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
 import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { ErrorMessage } from "../models/ErrorMessage.js";
-import type { Message } from "../models/Message.js";
 import type { NewPassword } from "../models/NewPassword.js";
+import type { PasswordResetResponse } from "../models/PasswordResetResponse.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AuthResetPasswordResponses = {
-  "200": Message;
+  "200": PasswordResetResponse;
   "422": ValidationErrorResponse;
   "429": ApiError | ErrorMessage;
 };
 
 /**
  * `POST /api/v1/auth/password/reset`
- * @description Reset password.
+ * @description Reset the password with the emailed link. Every session ends and none opens:
+ * the person signs in with the new password, and with a second step where one is set
+ * (OWASP, Forgot Password).
  * @summary Reset Password
  */
 export function authResetPassword<ThrowOnError extends boolean = true>(

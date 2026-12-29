@@ -49,7 +49,7 @@ export default async function NewsArticlePage({ params }: Props) {
           <NewsDate date={article.publishedAt} />
         </p>
       </PageHeader>
-      <div className="mx-auto max-w-7xl px-4 py-10 lg:px-8 lg:py-16">
+      <div className="mx-auto max-w-[85rem] px-5 py-10 lg:py-16">
         <MdxContent code={article.body} />
       </div>
     </article>

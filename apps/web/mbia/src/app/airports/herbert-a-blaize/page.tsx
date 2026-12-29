@@ -10,15 +10,14 @@ export const metadata: Metadata = {
 export default function HerbertABlaizePage() {
   return (
     <AirportPage
-      eyebrow="Our Airports"
       facts={[
         { label: "IATA / ICAO", value: "CRU / TGPZ" },
         { label: "Location", value: "Hillsborough, Carriacou" },
         { label: "Runway", value: "Single asphalt strip" },
         { label: "Role", value: "Regional hub" },
       ]}
-      image="/images/lauriston.jpg"
-      imageAlt="Herbert A. Blaize Airport runway beside the sea on Carriacou"
+      image="/images/herbert-a-blaize.webp"
+      imageAlt="A propeller aircraft at Herbert A. Blaize Airport on Carriacou at sunset"
       links={[
         {
           label: "Arrivals & departures",

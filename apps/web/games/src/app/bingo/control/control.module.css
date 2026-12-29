@@ -902,7 +902,12 @@
   }
 
   .operatorNumberColumns > div > div {
-    grid-template-columns: repeat(15, minmax(24px, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .operatorNumberColumns button {
+    min-height: 44px;
+    font-size: 0.875rem;
   }
 
   .operatorNumberHeading,

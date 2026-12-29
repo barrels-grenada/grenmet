@@ -29,6 +29,8 @@ const EDITED_ROW = /Nothing was removed[\s\S]*ports\.md \(port-row\)/u;
 const NOT_THERE = /which is not there or not its own/u;
 const COMMENTED = /Nothing was removed[\s\S]*apps\.py \(app-return-address\)/u;
 const OWN_ADDRESS = "def _trial_redirect_uris";
+const STOPS_FIRST =
+  /DO \$\$ BEGIN\s+UPDATE [^;]+;\s+IF NOT FOUND THEN RAISE EXCEPTION [^;]+; END IF;\s+DROP SCHEMA [^;]+;\s+END \$\$;$/u;
 const IN_DEV = /REMOVED_PRODUCTS/u;
 const RESERVED_PORT = /^\| (30\d\d) \|.*\| Reserved \(/mu;
 
@@ -258,4 +260,6 @@ test("a local database goes back to the migration before the product's", (t) => 
     steps
   );
   assert.ok(steps.includes(`version_num = '${next.revision}';`), steps);
+  // At another migration it stops before the drop, in one statement.
+  assert.match(steps, STOPS_FIRST);
 });

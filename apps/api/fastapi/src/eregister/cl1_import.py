@@ -30,11 +30,9 @@ What the sheet holds, and how it maps (verified against the October 2026 sheet):
 """
 
 import calendar
-import csv
-import io
 import math
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
@@ -46,6 +44,13 @@ from pydantic import ValidationError
 from . import derive, observation_date, rules
 from .code_tables import layer_height_metres
 from .schemas import SynopValidationIssue, SynopWorkbook
+from .sheet_rows import (
+    MIN_COLUMNS,
+    NO_RESULT,
+    Cl1FormatError,
+    column_letters,
+    shown,
+)
 
 STATION_ID = "78958"
 IMPORT_NOTE_PREFIX = "Imported from the hourly sheet"
@@ -63,7 +68,6 @@ REPORT_TYPE = "AAXX"
 PRECIP_NOT_REPORTED = (
     "4"  # iR 4: precipitation group omitted (the sheet has no rainfall)
 )
-MIN_COLUMNS = 37
 # Main-hour advice about groups the sheet has no column for, and what each is.
 SHEET_GAPS = {
     "missing_station_pressure": "station pressure",
@@ -73,9 +77,6 @@ SHEET_GAPS = {
     "rainfall_omitted_at_main_hour": "rainfall",
     "missing_24h_rainfall": "24-hour rainfall",
 }
-#: What stands for the cell of a formula whose result the file does not hold.
-NO_RESULT = "#NO RESULT"
-HEADER_START = ("YEAR", "MONTH", "DAY", "HOUR")
 # Largest gap between the sheet's calculated column and the register formula that is
 # still the same observation: the sheet rounds differently, so a few tenths is normal.
 DEW_POINT_TOLERANCE_C = 0.3
@@ -90,8 +91,6 @@ MAX_REMARK_LENGTH = 4000
 # How far a cell may be from a whole number and still hold one: a formula leaves
 # 140.0000000001. A cell with 10.4 holds no code.
 WHOLE_NUMBER_SLACK = Decimal("0.001")
-NAMED_ROWS = 5  # how many rows a refused file names
-SHOWN_CELL = 40  # how much of a cell a message repeats
 # Dates outside these years are typing errors. The end of the calendar is one of them:
 # its last hours have no time in UTC.
 FIRST_YEAR, LAST_YEAR = 1900, 2100
@@ -130,10 +129,6 @@ HourStatus = Literal["ready", "blocked", "not_observed", "unreadable"]
 not_observed: a row of zeros; unreadable: the row's date cannot be read."""
 
 
-class Cl1FormatError(ValueError):
-    """The file is not the hourly sheet (wrong header or too few columns)."""
-
-
 @dataclass
 class HourReport:
     """One sheet row: what it is, the coded workbook, and every issue found."""
@@ -157,97 +152,6 @@ class HourReport:
         if self.status != "ready" or self.workbook is None or self.observed_at is None:
             return None
         return self.observed_at, self.workbook, self.row
-
-
-def shown(cell: str) -> str:
-    """A cell for a message, cut short when it is far too long for one."""
-    return repr(cell if len(cell) <= SHOWN_CELL else f"{cell[:SHOWN_CELL]}…")
-
-
-def column_letters(column: int) -> str:
-    """The name of a column in Excel: A to Z, then AA, AB and so on."""
-    letters, left = "", column + 1
-    while left:
-        left, last = divmod(left - 1, 26)
-        letters = chr(ord("A") + last) + letters
-    return letters
-
-
-def _first_beyond(cells: Sequence[str]) -> int | None:
-    """The first column after the last one of the sheet that holds anything."""
-    beyond = (c for c in range(MIN_COLUMNS, len(cells)) if cells[c].strip())
-    return next(beyond, None)
-
-
-def _refuse_rows(problem: str, rows: Sequence[str]) -> None:
-    """Refuse the file and name the first of ``rows``, when there are any."""
-    if not rows:
-        return
-    more = len(rows) - NAMED_ROWS
-    raise Cl1FormatError(
-        f"{problem}: {', '.join(rows[:NAMED_ROWS])}"
-        f"{f' and {more} more rows' if more > 0 else ''}."
-    )
-
-
-def csv_lines(text: str) -> Iterator[tuple[int, list[str]]]:
-    """Every row of a CSV as (row number, cells). A file that was cut off is refused."""
-    # Strict: a file that ends inside a quoted cell is an error, not an empty value.
-    reader = csv.reader(io.StringIO(text.lstrip("\ufeff")), strict=True)
-    number = 0
-    try:
-        for number, cells in enumerate(reader, start=1):
-            yield number, cells
-    except csv.Error as exc:
-        raise Cl1FormatError(f"Sheet row {number + 1} cannot be read: {exc}.") from exc
-
-
-def read_sheet(text: str) -> list[tuple[int, list[str]]]:
-    """Data rows as (sheet row number, cells). Row 1 is the header and is checked."""
-    return data_rows(list(csv_lines(text)))
-
-
-def data_rows(rows: Sequence[tuple[int, list[str]]]) -> list[tuple[int, list[str]]]:
-    """The rows that hold anything, after the header, which is checked.
-
-    A short row and a value beyond the last column refuse the whole file: either can
-    put a value in the wrong place.
-    """
-    if not rows:
-        raise Cl1FormatError("The file is empty.")
-    top, first = rows[0]
-    header = tuple(
-        cell.strip().upper().split()[0] if cell.strip() else "" for cell in first[:4]
-    )
-    if header != HEADER_START or len(first) < MIN_COLUMNS:
-        raise Cl1FormatError(
-            "Not the hourly sheet: expected YEAR, MONTH, DAY, HOUR (LST) and "
-            f"{MIN_COLUMNS} columns in the first row."
-        )
-    held = [
-        (number, cells)
-        for number, cells in rows[1:]
-        if any(cell.strip() for cell in cells)
-    ]
-    _refuse_rows(
-        f"Too few columns, {MIN_COLUMNS} expected",
-        [
-            f"row {number} has {len(cells)}"
-            for number, cells in held
-            if len(cells) < MIN_COLUMNS
-        ],
-    )
-    # The column only: what stands there may be a name. The first row counts too: a
-    # column put into the sheet shows there when no row is wider for it.
-    _refuse_rows(
-        f"Values beyond the last column ({column_letters(MIN_COLUMNS - 1)})",
-        [
-            f"row {number} in column {column_letters(column)}"
-            for number, cells in [(top, first), *held]
-            if (column := _first_beyond(cells)) is not None
-        ],
-    )
-    return held
 
 
 def finite_number(cell: str) -> float | None:

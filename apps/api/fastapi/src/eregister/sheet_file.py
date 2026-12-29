@@ -4,8 +4,8 @@ Pure: bytes in, rows out. An Excel cell is read as it is stored, so a value is n
 rounded to what the cell shows, which a CSV saved by Excel does. Only what the hourly
 sheet needs is read: text, numbers and the stored results of formulas.
 
-A small file can unpack to far more than the memory of the server, so every limit is
-applied while the file is read, and nothing is kept that the hourly sheet does not have.
+The limits here give a person a clear answer. They don't bound what a crafted file costs:
+the API reads every upload through ``sheet_process``, never through ``read``.
 """
 
 import io
@@ -17,12 +17,20 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from typing import Final
+from xml.parsers.expat import errors
 
 from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeTree
 
-from . import cl1_import
-from .cl1_import import Cl1FormatError
+from .sheet_rows import (
+    MIN_COLUMNS,
+    NO_RESULT,
+    Cl1FormatError,
+    column_letters,
+    csv_lines,
+    data_rows,
+    shown,
+)
 
 MAX_FILE_BYTES: Final = 5 * 1024 * 1024
 #: All that is unpacked of one workbook. A month of the sheet takes one or two MB.
@@ -37,6 +45,8 @@ MAX_COLUMNS: Final = 64
 #: The most that Excel itself allows, in rows and in the characters of a cell.
 EXCEL_ROWS: Final = 1_048_576
 MAX_CELL_LENGTH: Final = 32_767
+#: All the text of the rows that are kept. A month has about 150 000 characters.
+MAX_TEXT_LENGTH: Final = 2_000_000
 
 #: The first row of the hourly sheet, in the order of the paper register.
 SHEET_HEADER: Final = (
@@ -53,7 +63,7 @@ _ZIP = b"PK\x03\x04"
 _CELL = re.compile(r"^([A-Z]{1,3})([1-9][0-9]{0,6})$")
 _CHUNK_BYTES = 64 * 1024
 _COMPRESSIONS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)  # all that Excel writes
-_TOO_LARGE = "The Excel file is too large for one month of hours."
+TOO_LARGE: Final = "The file is too large for one month of hours."
 _NOT_A_WORKBOOK = (
     "The Excel file cannot be read. Open it in Excel, save it again as "
     '"Excel Workbook (.xlsx)" and choose it again.'
@@ -81,8 +91,8 @@ def missing_columns(header: Sequence[str]) -> list[str]:
 def other_names(header: Sequence[str]) -> list[str]:
     """The columns that another name stands on than in the hourly sheet."""
     return [
-        f"Column {cl1_import.column_letters(index)} should be {expected!r}, but the "
-        f"file calls it {cl1_import.shown(' '.join(found.split()))}."
+        f"Column {column_letters(index)} should be {expected!r}, but the "
+        f"file calls it {shown(' '.join(found.split()))}."
         for index, (expected, found) in enumerate(
             zip(SHEET_HEADER, header, strict=False)
         )
@@ -118,29 +128,33 @@ class _Held:
     def __init__(self) -> None:
         self.rows: Rows = []
         self.hourly = False
+        self._length = 0
 
     def add(self, number: int, cells: Mapping[int, str], width: int) -> bool:
         """Keep a row of ``width`` cells. False when the rest need not be read."""
+        if any(len(text) > MAX_CELL_LENGTH for text in cells.values()):
+            raise Cl1FormatError(f"Sheet row {number} has a cell that is far too long.")
         held = {column: text for column, text in cells.items() if text.strip()}
         if not held:
             return True
-        if any(len(text) > MAX_CELL_LENGTH for text in held.values()):
-            raise Cl1FormatError(f"Sheet row {number} has a cell that is far too long.")
         row = [cells.get(column, "") for column in range(min(width, MAX_COLUMNS))]
         if not self.rows:
             self.hourly = not missing_columns(row)
         if self.hourly:
             if (beyond := max(held)) >= MAX_COLUMNS:
-                last = cl1_import.column_letters(cl1_import.MIN_COLUMNS - 1)
+                last = column_letters(MIN_COLUMNS - 1)
                 raise Cl1FormatError(
                     f"Values beyond the last column ({last}): row {number} in column "
-                    f"{cl1_import.column_letters(beyond)}."
+                    f"{column_letters(beyond)}."
                 )
             if len(self.rows) > MAX_ROWS:  # the first row holds the names
                 raise Cl1FormatError(
                     f"The file has more than {MAX_ROWS} rows with values. Save each "
                     "month as its own file."
                 )
+        self._length += sum(map(len, row))
+        if self._length > MAX_TEXT_LENGTH:
+            raise Cl1FormatError(TOO_LARGE)
         self.rows.append((number, row))
         return self.hourly
 
@@ -157,18 +171,17 @@ class _TextTarget:
     """Collects the text of the elements that a subclass asks for."""
 
     def __init__(self) -> None:
-        self._parts: list[str] | None = None
+        self._parts: list[str] = []
+        self._collecting = False
         self._phonetic = 0  # a reading guide that some texts carry is not the text
 
-    def _collect(self) -> None:
+    def _joined(self) -> str:
+        text = "".join(self._parts)
         self._parts = []
-
-    def _collected(self) -> str:
-        text, self._parts = "".join(self._parts or ()), None
         return text
 
     def data(self, text: str) -> None:
-        if self._parts is not None:
+        if self._collecting:
             self._parts.append(text)
 
 
@@ -178,27 +191,26 @@ class _Strings(_TextTarget):
     def __init__(self) -> None:
         super().__init__()
         self.found: list[str] = []
-        self._item = ""
 
     def start(self, tag: str, _attributes: Mapping[str, str]) -> None:
         match _local(tag):
             case "si":
-                self._item = ""
+                self._parts = []
             case "rPh":
                 self._phonetic += 1
             case "t" if not self._phonetic:
-                self._collect()
+                self._collecting = True
 
     def end(self, tag: str) -> None:
         match _local(tag):
             case "si":
                 if len(self.found) >= MAX_STRINGS:
-                    raise Cl1FormatError(_TOO_LARGE)
-                self.found.append(self._item)
+                    raise Cl1FormatError(TOO_LARGE)
+                self.found.append(self._joined())
             case "rPh":
                 self._phonetic -= 1
             case "t" if not self._phonetic:
-                self._item += self._collected()
+                self._collecting = False
 
 
 def _column(letters: str) -> int:
@@ -221,7 +233,7 @@ class _Cells(_TextTarget):
         self._at = -1
         self._kind = "n"
         self._formula = False
-        self._value: str | None = None
+        self._has_value = False
 
     def start(self, tag: str, attributes: Mapping[str, str]) -> None:
         name = _local(tag)
@@ -239,15 +251,16 @@ class _Cells(_TextTarget):
                 found = _CELL.match(attributes.get("r") or "")
                 self._at = _column(found.group(1)) if found else self._at + 1
                 self._kind = attributes.get("t", "n")
-                self._formula, self._value = False, None
+                self._formula, self._has_value = False, False
+                self._parts = []
             case "f":
                 self._formula = True
             case "rPh":
                 self._phonetic += 1
             case "v":
-                self._collect()
+                self._collecting = True
             case "t" if not self._phonetic:
-                self._collect()
+                self._collecting = True
 
     def end(self, tag: str) -> None:
         name = _local(tag)
@@ -259,21 +272,25 @@ class _Cells(_TextTarget):
             case "rPh":
                 self._phonetic -= 1
             case "v":
-                self._value = (self._value or "") + self._collected()
+                self._collecting, self._has_value = False, True
             case "t" if not self._phonetic:
-                self._value = (self._value or "") + self._collected()
+                self._collecting, self._has_value = False, True
             case "c":
                 if text := self._text():
                     self._cells[self._at] = text
             case "row":
-                width = max(max(self._cells, default=0) + 1, cl1_import.MIN_COLUMNS)
+                width = max(max(self._cells, default=0) + 1, MIN_COLUMNS)
                 if not self._held.add(self._row, self._cells, width):
                     raise _RestNotNeededError
 
     def _text(self) -> str:
-        value = self._value or ""
-        if self._formula and not value and (self._value is None or self._kind != "str"):
-            return cl1_import.NO_RESULT
+        value = self._joined()
+        if (
+            self._formula
+            and not value
+            and not (self._has_value and self._kind == "str")
+        ):
+            return NO_RESULT
         if self._kind == "s" and value:
             index = int(value)
             if index < 0:
@@ -307,7 +324,7 @@ class _Workbook:
     def _count(self) -> None:
         self._elements += 1
         if self._elements > MAX_XML_ELEMENTS:
-            raise Cl1FormatError(_TOO_LARGE)
+            raise Cl1FormatError(TOO_LARGE)
 
     def read(self, name: str, target: _Strings | _Cells) -> None:
         if self._book.getinfo(name).compress_type not in _COMPRESSIONS:
@@ -317,7 +334,7 @@ class _Workbook:
             while chunk := handle.read(_CHUNK_BYTES):
                 self._bytes += len(chunk)
                 if self._bytes > MAX_UNPACKED_BYTES:
-                    raise Cl1FormatError(_TOO_LARGE)
+                    raise Cl1FormatError(TOO_LARGE)
                 parser.feed(chunk)
         parser.close()
 
@@ -327,7 +344,7 @@ def _sheets(book: zipfile.ZipFile) -> list[_Held]:
     parts = set(book.namelist())
     names = sorted(n for n in parts if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n))
     if len(names) > MAX_SHEETS:
-        raise Cl1FormatError(_TOO_LARGE)
+        raise Cl1FormatError(TOO_LARGE)
     workbook, strings = _Workbook(book), _Strings()
     if "xl/sharedStrings.xml" in parts:
         workbook.read("xl/sharedStrings.xml", strings)
@@ -348,17 +365,19 @@ def _workbook_rows(content: bytes) -> Rows:
             sheets = _sheets(book)
     except Cl1FormatError:
         raise
+    except SafeTree.ParseError as exc:
+        out_of_memory = exc.code == errors.codes[errors.XML_ERROR_NO_MEMORY]
+        raise Cl1FormatError(TOO_LARGE if out_of_memory else _NOT_A_WORKBOOK) from exc
     except (
         zipfile.BadZipFile,
         zlib.error,  # a damaged part
         struct.error,
-        SafeTree.ParseError,
         DefusedXmlException,
         NotImplementedError,
         RuntimeError,  # a file with a password
         EOFError,
         OSError,
-        IndexError,
+        LookupError,  # a text that is not there, or an unknown encoding
         ValueError,
     ) as exc:
         raise Cl1FormatError(_NOT_A_WORKBOOK) from exc
@@ -382,7 +401,7 @@ def _csv_rows(content: bytes) -> Rows:
             'Excel as "CSV UTF-8 (Comma delimited)".'
         ) from exc
     held = _Held()
-    for number, cells in cl1_import.csv_lines(text):
+    for number, cells in csv_lines(text):
         if not held.add(number, dict(enumerate(cells)), len(cells)):
             break
     return held.rows
@@ -403,4 +422,4 @@ def read(content: bytes) -> Rows:
     if not rows:
         raise Cl1FormatError("The file is empty.")
     _refuse_layout(rows[0][1])
-    return cl1_import.data_rows(rows)
+    return data_rows(rows)

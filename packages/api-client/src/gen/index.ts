@@ -18224,6 +18224,7 @@ export {
   eregisterCheckOldSheetStatus401Schema,
   eregisterCheckOldSheetStatus403Schema,
   eregisterCheckOldSheetStatus422Schema,
+  eregisterCheckOldSheetStatus503Schema,
 } from "./zod/eregisterCheckOldSheetSchema.js";
 export {
   eregisterCorrectRegisterObservationBodySchema,
@@ -18467,6 +18468,7 @@ export {
   eregisterLoadOldSheetStatus401Schema,
   eregisterLoadOldSheetStatus403Schema,
   eregisterLoadOldSheetStatus422Schema,
+  eregisterLoadOldSheetStatus503Schema,
 } from "./zod/eregisterLoadOldSheetSchema.js";
 export {
   eregisterOverrideRegisterObservationBufrBodySchema,

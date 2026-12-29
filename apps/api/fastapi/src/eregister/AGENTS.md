@@ -35,7 +35,7 @@ the same PR.
 | `transitions.py`, `qc.py`, `corrections.py`, `historical.py` | Register states; QC |
 | `sends.py`, `publisher.py`, `deliveries.py`, `qms.py` | Send actions |
 | `gate.py`, `store.py`, `registry.py` | Observation store and publish gate; Station registry |
-| `old_hours.py`, `sheet_file.py` | Old hours |
+| `old_hours.py`, `sheet_*.py` | Old hours |
 | `cl1_import.py`, `daily_import.py`, `parallel_compare.py` | Hourly sheet import (CL1) |
 | `awc.py`, `crosscheck.py` | Aviation Weather Center cross-check |
 | `climate_indices.py`, `climate_public.py`, `climate_cache.py` | Climate indices |

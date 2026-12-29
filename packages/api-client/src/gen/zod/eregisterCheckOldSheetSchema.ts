@@ -34,6 +34,12 @@ export const eregisterCheckOldSheetStatus422Schema = z.union([
   validationErrorResponseSchema,
 ]);
 
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterCheckOldSheetStatus503Schema = apiErrorSchema;
+
 export const eregisterCheckOldSheetResponseSchema =
   eregisterCheckOldSheetStatus200Schema;
 
@@ -41,6 +47,7 @@ export const eregisterCheckOldSheetErrorSchema = z.union([
   eregisterCheckOldSheetStatus401Schema,
   eregisterCheckOldSheetStatus403Schema,
   eregisterCheckOldSheetStatus422Schema,
+  eregisterCheckOldSheetStatus503Schema,
 ]);
 
 /**

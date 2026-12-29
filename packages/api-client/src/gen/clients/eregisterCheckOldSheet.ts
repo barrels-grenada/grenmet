@@ -20,6 +20,7 @@ type EregisterCheckOldSheetResponses = {
   "401": ApiError;
   "403": ApiError;
   "422": ApiError | ValidationErrorResponse;
+  "503": ApiError;
 };
 
 /**

@@ -298,11 +298,12 @@ function Warnings({ hours }: { hours: OldHour[] }) {
       )
   );
   if (lines.length === 0) return null;
+  // One message can come from two fields of an hour.
   return (
     <section aria-label="Warnings" className="max-w-prose space-y-1 text-sm">
       <p className="font-medium">Check these before you approve</p>
       <ul className="list-disc pl-5">
-        {lines.map((line) => (
+        {[...new Set(lines)].map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>

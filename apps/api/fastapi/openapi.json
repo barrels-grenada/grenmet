@@ -65124,6 +65124,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Another file is being read; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -65195,6 +65205,16 @@
           },
           "403": {
             "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Another file is being read; try again",
             "content": {
               "application/json": {
                 "schema": {

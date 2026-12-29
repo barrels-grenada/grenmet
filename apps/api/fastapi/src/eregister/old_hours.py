@@ -36,6 +36,7 @@ from . import (
     observation_date,
     recover,
     sheet_file,
+    sheet_process,
 )
 from .encoders import encode
 from .public import GRENADA_OFFSET
@@ -53,6 +54,7 @@ from .schemas_old_hours import (
     SheetHourStatus,
     SheetReport,
 )
+from .sheet_rows import Cl1FormatError
 
 logger = logging.getLogger(__name__)
 
@@ -265,15 +267,28 @@ class CheckedSheet:
     month: tuple[int, int] | None
 
 
-def check_file(content: bytes, amounts: derive.PressureSettings | None) -> CheckedSheet:
-    """Read and check an uploaded sheet. No I/O, but slow enough for a thread."""
+async def read_file(content: bytes) -> sheet_file.Rows:
+    """The rows of an uploaded file, read in a process with limits of its own."""
     try:
-        rows = sheet_file.read(content)
+        return await sheet_process.read(content)
+    except Cl1FormatError as exc:
+        raise AppValidationError(str(exc)) from exc
+    except sheet_process.SheetReaderBusyError as exc:
+        raise AppException(
+            "Another file is being read. Nothing was saved; try again in a minute.", 503
+        ) from exc
+
+
+def check_rows(
+    rows: sheet_file.Rows, amounts: derive.PressureSettings | None
+) -> CheckedSheet:
+    """Check the rows of a sheet. No I/O, but slow enough for a thread."""
+    try:
         if not rows:
-            raise cl1_import.Cl1FormatError("The file has no rows with values.")
+            raise Cl1FormatError("The file has no rows with values.")
         reports = cl1_import.check_sheet(rows, amounts, archive=True)
         return CheckedSheet(reports, cl1_import.main_month(reports))
-    except cl1_import.Cl1FormatError as exc:
+    except Cl1FormatError as exc:
         raise AppValidationError(str(exc)) from exc
 
 
@@ -404,13 +419,10 @@ def _old_hour(row: dict[str, Any], names: dict[str, str | None], user: User) -> 
     # As ``entries.create`` stores a historical hour: the approver sees that, not less.
     body = derive.apply_to_body(entered, None)
     issues = [SynopValidationIssue.model_validate(kept) for kept in row["issues"]]
-    issues += [
-        issue
-        for issue in entries.validation_issues(
-            body, row["observed_at"], station_id=row["station_id"], stored=True
-        )
-        if issue not in issues
-    ]
+    issues += entries.validation_issues(
+        body, row["observed_at"], station_id=row["station_id"], stored=True
+    )
+    issues = [issue for n, issue in enumerate(issues) if issue not in issues[:n]]
     if row["origin"] == "sheet":
         issues = cl1_import.merge_sheet_gaps(issues)
     workbook = encode.workbook_from_body(body)

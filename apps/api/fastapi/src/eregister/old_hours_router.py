@@ -45,6 +45,7 @@ SHEET_RESPONSES: ResponseMap = {
         "model": SheetRefusedBody,
         "description": "The file cannot be used; `detail` says why and names missing columns",
     },
+    503: {"model": ApiError, "description": "Another file is being read; try again"},
 }
 SheetUpload = Annotated[
     UploadFile,
@@ -57,8 +58,9 @@ async def _checked(
     register: RegisterSession, file: UploadFile
 ) -> old_hours.CheckedSheet:
     content = await file.read(sheet_file.MAX_FILE_BYTES + 1)
+    rows = await old_hours.read_file(content)
     amounts = await stations.pressure_for(register, old_hours.STATION_ID)
-    return await run_in_threadpool(old_hours.check_file, content, amounts)
+    return await run_in_threadpool(old_hours.check_rows, rows, amounts)
 
 
 @router.get(

@@ -1,9 +1,15 @@
 """Old hours: typed or loaded from a sheet, approved by a second person, never sent."""
 
+import asyncio
+import fcntl
 import io
+import os
+import sys
+import time
 import tracemalloc
 import zipfile
-from collections.abc import Sequence
+from asyncio.subprocess import Process
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from xml.sax.saxutils import escape
@@ -17,9 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
-from src.eregister import cl1_import, old_hours, sheet_file
-from src.eregister.cl1_import import Cl1FormatError
+from src.eregister import cl1_import, old_hours, sheet_file, sheet_process, sheet_rows
 from src.eregister.models import ERegisterSend
+from src.eregister.sheet_rows import Cl1FormatError
 from src.main import app
 from tests import test_eregister_send as send_tests
 from tests.factories import assign_role, make_role_with_permission, make_user
@@ -51,7 +57,7 @@ def xlsx(*sheets: Sequence[Sequence[str]]) -> bytes:
             for r, row in enumerate(rows, start=1):
                 written = ""
                 for c, value in enumerate(row):
-                    ref = f"{sheet_file.cl1_import.column_letters(c)}{r}"
+                    ref = f"{sheet_rows.column_letters(c)}{r}"
                     if value == "":
                         continue
                     try:
@@ -209,9 +215,9 @@ def test_a_wide_sheet_beside_the_hours_is_passed_over() -> None:
 
 def test_the_limit_of_what_is_unpacked_covers_all_parts_together() -> None:
     padding = " " * (sheet_file.MAX_UNPACKED_BYTES // 3)
-    content = raw_book(f"<c><v>{padding}</v></c>", sheets=4)
+    content = raw_book(*cells_of(old_row()), padding, sheets=4)
     assert len(content) < 200_000
-    assert _peak(content, "too large") < 3 * sheet_file.MAX_UNPACKED_BYTES
+    assert _peak(content, "too large") < MEGABYTE
 
 
 @pytest.mark.parametrize(
@@ -278,12 +284,168 @@ def test_a_formula_without_a_result_is_a_problem_and_not_an_empty_cell(
 ) -> None:
     row = cells_of(old_row())
     row[cl1_import.WET_BULB] = cell
-    (report,) = old_hours.check_file(raw_book(*row), None).reports
+    (report,) = old_hours.check_rows(sheet_file.read(raw_book(*row)), None).reports
     assert report.status == status, report.issues
     codes = [issue.code for issue in report.issues]
     assert ("formula_without_result" in codes) == (status == "blocked")
     if status == "blocked":
         assert "column O has no result" in report.issues[0].message
+
+
+def test_an_unknown_encoding_is_refused() -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as book:
+        book.writestr(
+            "xl/worksheets/sheet1.xml", '<?xml version="1.0" encoding="x-none"?><a/>'
+        )
+    with pytest.raises(Cl1FormatError, match="cannot be read"):
+        sheet_file.read(buffer.getvalue())
+
+
+# --- the process that reads an uploaded file --------------------------------------
+
+
+def book_of(sheet: str) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as book:
+        book.writestr("xl/worksheets/sheet1.xml", sheet)
+    return buffer.getvalue()
+
+
+def _long_namespace() -> bytes:
+    tags = "".join(f"<n{n}/>" for n in range(3000))
+    return book_of(f'<worksheet xmlns="{"u" * MEGABYTE}">{tags}</worksheet>')
+
+
+def _many_texts_in_a_cell() -> bytes:
+    texts = "<t>aaaaaaaa</t>" * 900_000
+    return raw_book(f'<c t="inlineStr"><is>{texts}</is></c>')
+
+
+def _many_attributes() -> bytes:
+    attributes = " ".join(f'a{n}=""' for n in range(1_500_000))
+    return book_of(f"<worksheet {attributes}/>")
+
+
+def _deep_nesting() -> bytes:
+    return book_of("<a>" * 1_900_000)
+
+
+def _only_commas() -> bytes:
+    return b"," * (sheet_file.MAX_FILE_BYTES - 1)
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        _long_namespace,
+        _many_texts_in_a_cell,
+        _many_attributes,
+        _deep_nesting,
+        _only_commas,
+    ],
+)
+async def test_a_crafted_file_costs_the_api_nothing(
+    send_client: Client, make: Callable[[], bytes]
+) -> None:
+    client, _ = send_client
+    content = make()
+    await upload(client, "a,b")  # what the first request loads is not counted
+    tracemalloc.start()
+    started = time.monotonic()
+    response = await upload(client, content)
+    seconds = time.monotonic() - started
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert response.status_code == 422, response.text
+    assert seconds < sheet_process.TIMEOUT_SECONDS
+    # The upload itself is held a few times on its way through the test client.
+    assert peak < 5 * len(content) + 5 * MEGABYTE
+
+
+@pytest.fixture
+def started_processes(monkeypatch: pytest.MonkeyPatch) -> list[Process]:
+    """Every process that the reader starts, to look at it afterwards."""
+    started: list[Process] = []
+    start = asyncio.create_subprocess_exec
+
+    async def kept(*args: Any, **kwargs: Any) -> Process:
+        started.append(await start(*args, **kwargs))
+        return started[-1]
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", kept)
+    return started
+
+
+def _is_gone(process: Process) -> bool:
+    try:
+        os.kill(process.pid, 0)
+    except ProcessLookupError:
+        return process.returncode is not None
+    return False
+
+
+async def test_the_process_reads_a_month_as_the_reader_does(
+    started_processes: list[Process],
+) -> None:
+    month = [HEADER, *(old_row(c2=d, c3=h) for d in range(1, 32) for h in range(24))]
+    content = xlsx(month)
+    assert await sheet_process.read(content) == sheet_file.read(content)
+    (process,) = started_processes
+    assert process.returncode == 0
+    assert _is_gone(process)
+
+
+async def test_the_process_is_gone_after_the_time_is_up_or_the_request_is_cancelled(
+    monkeypatch: pytest.MonkeyPatch, started_processes: list[Process]
+) -> None:
+    slow = _many_attributes()
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.5):  # cancels the reading
+            await sheet_process.read(slow)
+    monkeypatch.setattr(sheet_process, "TIMEOUT_SECONDS", 0.05)
+    with pytest.raises(Cl1FormatError, match="too large"):
+        await sheet_process.read(slow)
+    assert [_is_gone(process) for process in started_processes] == [True, True]
+
+
+async def test_one_file_is_read_at_a_time(
+    send_client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    started_processes: list[Process],
+) -> None:
+    client, _ = send_client
+    sheet = as_csv(old_row())
+    both = await asyncio.gather(upload(client, sheet), upload(client, sheet))
+    assert [answer.status_code for answer in both] == [200, 200]
+    monkeypatch.setattr(sheet_process, "WAIT_SECONDS", 0)
+    held = os.open(sheet_process.__file__, os.O_RDONLY)
+    try:
+        # Another worker process of the API holds the lock.
+        fcntl.flock(held, fcntl.LOCK_EX)
+        busy = await upload(client, sheet)
+    finally:
+        os.close(held)
+    assert busy.status_code == 503
+    assert "Another file is being read" in busy.json()["detail"]
+    assert len(started_processes) == 2
+
+
+async def test_the_process_gets_nothing_of_the_settings_of_the_api() -> None:
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "import sys, src.eregister.sheet_process;"
+        "print(*[m for m in sys.modules if m.startswith('src')])",
+        stdout=asyncio.subprocess.PIPE,
+        env={},
+    )
+    loaded = (await process.communicate())[0].decode().split()
+    assert set(loaded) == {
+        "src",
+        "src.eregister",
+        *(f"src.eregister.sheet_{name}" for name in ("file", "process", "rows")),
+    }
 
 
 # --- typing one hour ------------------------------------------------------------

@@ -39,7 +39,9 @@ export function eregisterLoadOldSheetMutationOptions<TContext = unknown>(
   const mutationKey = eregisterLoadOldSheetMutationKey();
   return mutationOptions<
     SheetReport,
-    ResponseErrorConfig<ApiError | ApiError | EregisterLoadOldSheetStatus422>,
+    ResponseErrorConfig<
+      ApiError | ApiError | EregisterLoadOldSheetStatus422 | ApiError
+    >,
     EregisterLoadOldSheetOptions,
     TContext
   >({
@@ -63,7 +65,9 @@ export function useEregisterLoadOldSheet<TContext>(
   options: {
     mutation?: UseMutationOptions<
       SheetReport,
-      ResponseErrorConfig<ApiError | ApiError | EregisterLoadOldSheetStatus422>,
+      ResponseErrorConfig<
+        ApiError | ApiError | EregisterLoadOldSheetStatus422 | ApiError
+      >,
       EregisterLoadOldSheetOptions,
       TContext
     > & { client?: QueryClient };
@@ -90,14 +94,18 @@ export function useEregisterLoadOldSheet<TContext>(
     config
   ) as UseMutationOptions<
     SheetReport,
-    ResponseErrorConfig<ApiError | ApiError | EregisterLoadOldSheetStatus422>,
+    ResponseErrorConfig<
+      ApiError | ApiError | EregisterLoadOldSheetStatus422 | ApiError
+    >,
     EregisterLoadOldSheetOptions,
     TContext
   >;
 
   return useMutation<
     SheetReport,
-    ResponseErrorConfig<ApiError | ApiError | EregisterLoadOldSheetStatus422>,
+    ResponseErrorConfig<
+      ApiError | ApiError | EregisterLoadOldSheetStatus422 | ApiError
+    >,
     EregisterLoadOldSheetOptions,
     TContext
   >(
@@ -109,7 +117,9 @@ export function useEregisterLoadOldSheet<TContext>(
     queryClient
   ) as UseMutationResult<
     SheetReport,
-    ResponseErrorConfig<ApiError | ApiError | EregisterLoadOldSheetStatus422>,
+    ResponseErrorConfig<
+      ApiError | ApiError | EregisterLoadOldSheetStatus422 | ApiError
+    >,
     EregisterLoadOldSheetOptions,
     TContext
   >;

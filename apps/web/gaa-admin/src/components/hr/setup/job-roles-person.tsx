@@ -3,7 +3,7 @@
 import type { HeldRole, JobRole, JobRolesPlan } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import {
@@ -114,7 +114,8 @@ function PlanView({
   );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section, { offerPasskey: false });
   if (plan.blocked) return <p className="text-sm">{BLOCKED[plan.blocked]}</p>;
 
   const readAgain = () => invalidateKeys(queryClient, [[]]);
@@ -181,7 +182,7 @@ function PlanView({
     />
   );
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4" ref={section} tabIndex={-1}>
       {!plan.configured && (
         <p className="text-sm">
           Nobody has chosen roles for this job yet, so nothing is suggested.
@@ -189,8 +190,9 @@ function PlanView({
       )}
       {!saved && (
         <p className="text-sm">
-          This is a preview. Saving the job gives none of these roles: you
-          confirm them here afterwards.
+          This is a preview. Saving the job gives none of these roles and, in
+          the same department, takes none away: you confirm them here
+          afterwards.
         </p>
       )}
       <JobRoleGroup
@@ -209,7 +211,7 @@ function PlanView({
         {saved ? giveBox : undefined}
       </JobRoleGroup>
       <JobRoleGroup
-        hint="These came from an earlier job, and this job does not include them."
+        hint="These came with a job. This job does not include them, or gives them only in its department."
         roles={remove}
         title={saved ? "Take away" : "Would be suggested to take away"}
       >
@@ -217,7 +219,7 @@ function PlanView({
       </JobRoleGroup>
       <JobRoleGroup roles={plan.keep ?? []} title="Has already" />
       <JobRoleGroup
-        hint="This job does not include them. They stay until someone ends them under Users."
+        hint="Someone gave these by hand. This job does not include them, or gives them only in its department. They stay until someone ends them under Users."
         roles={plan.review ?? []}
         title="Given separately"
       />

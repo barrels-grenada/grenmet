@@ -97,74 +97,76 @@ function DepartmentJobs({ department }: { department: JobImportDepartment }) {
     (job) => job.maybe_same.length > 0
   ).length;
   return (
-    <details className="border-border rounded-lg border p-4">
-      <summary className="cursor-pointer">
-        <span className="font-medium">{department.name}</span>:{" "}
-        {count(department.missing.length)} missing
-        {questions > 0 && `, ${questions} to check`}
-      </summary>
-      <form
-        className="mt-4 grid gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void change.run(
-            () => importJobs(department.department_id, codes),
-            department.name
-          );
-        }}
-      >
-        <fieldset className="grid min-w-0 gap-2" disabled={change.locked}>
-          <legend className="mb-2 text-sm font-medium">Jobs to add</legend>
-          {department.missing.map((job) => (
-            <label className="flex items-start gap-2 text-sm" key={job.code}>
-              <input
-                checked={codes.includes(job.code)}
-                className="mt-1"
-                onChange={(event) =>
-                  setCodes((now) =>
-                    event.target.checked
-                      ? [...now, job.code]
-                      : now.filter((code) => code !== job.code)
-                  )
-                }
-                type="checkbox"
-              />
-              <span className="min-w-0">
-                {job.label}{" "}
-                <span className="text-muted-foreground break-all">
-                  ({job.code})
-                </span>
-                {job.maybe_same.length > 0 && (
-                  <span className="block">
-                    Is this the same job as {names(job.maybe_same)}? Tick it
-                    only if it is another one.
+    <div ref={change.section} tabIndex={-1}>
+      <details className="border-border rounded-lg border p-4">
+        <summary className="cursor-pointer">
+          <span className="font-medium">{department.name}</span>:{" "}
+          {count(department.missing.length)} missing
+          {questions > 0 && `, ${questions} to check`}
+        </summary>
+        <form
+          className="mt-4 grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void change.run(
+              () => importJobs(department.department_id, codes),
+              department.name
+            );
+          }}
+        >
+          <fieldset className="grid min-w-0 gap-2" disabled={change.locked}>
+            <legend className="mb-2 text-sm font-medium">Jobs to add</legend>
+            {department.missing.map((job) => (
+              <label className="flex items-start gap-2 text-sm" key={job.code}>
+                <input
+                  checked={codes.includes(job.code)}
+                  className="mt-1"
+                  onChange={(event) =>
+                    setCodes((now) =>
+                      event.target.checked
+                        ? [...now, job.code]
+                        : now.filter((code) => code !== job.code)
+                    )
+                  }
+                  type="checkbox"
+                />
+                <span className="min-w-0">
+                  {job.label}{" "}
+                  <span className="text-muted-foreground break-all">
+                    ({job.code})
                   </span>
-                )}
-              </span>
-            </label>
-          ))}
-          <div className="mt-2">
-            <Button disabled={codes.length === 0} type="submit">
-              {codes.length === 0
-                ? "Nothing chosen"
-                : `Add ${count(codes.length)}`}
-            </Button>
-          </div>
-        </fieldset>
-        {department.switched_off.length > 0 && (
-          <p className="text-sm">
-            Switched off here, and left so: {names(department.switched_off)}.
-          </p>
-        )}
-        {department.not_in_structure.length > 0 && (
-          <p className="text-sm">
-            Only here, not in the structure, and left as they are:{" "}
-            {names(department.not_in_structure)}.
-          </p>
-        )}
-        {change.message && <p role="alert">{change.message}</p>}
-      </form>
-      {change.prompt}
-    </details>
+                  {job.maybe_same.length > 0 && (
+                    <span className="block">
+                      Is this the same job as {names(job.maybe_same)}? Tick it
+                      only if it is another one.
+                    </span>
+                  )}
+                </span>
+              </label>
+            ))}
+            <div className="mt-2">
+              <Button disabled={codes.length === 0} type="submit">
+                {codes.length === 0
+                  ? "Nothing chosen"
+                  : `Add ${count(codes.length)}`}
+              </Button>
+            </div>
+          </fieldset>
+          {department.switched_off.length > 0 && (
+            <p className="text-sm">
+              Switched off here, and left so: {names(department.switched_off)}.
+            </p>
+          )}
+          {department.not_in_structure.length > 0 && (
+            <p className="text-sm">
+              Only here, not in the structure, and left as they are:{" "}
+              {names(department.not_in_structure)}.
+            </p>
+          )}
+          {change.message && <p role="alert">{change.message}</p>}
+        </form>
+        {change.prompt}
+      </details>
+    </div>
   );
 }

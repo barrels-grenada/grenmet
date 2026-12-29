@@ -875,6 +875,51 @@ async def test_only_the_marked_job_gives_a_department_role_everywhere(
     assert given.department_id == (None if wide else "fin")
 
 
+@pytest.mark.parametrize("by_hand", [False, True])
+async def test_a_narrower_job_offers_to_end_the_wider_role_it_came_with(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    keeper: Role,
+    by_hand: bool,
+) -> None:
+    await _save(async_client, admin, KEEPER, keeper)
+    await _save(async_client, admin, CLERK, keeper)
+    person = await _finance_person(db_async, KEEPER)
+    given = await _confirm(async_client, admin, person, KEEPER, add=(keeper.id,))
+    assert given.status_code == 200, given.text
+    [wide] = await _live(db_async, person)
+    if by_hand:
+        wide.grade_template_id = None
+    record = await db_async.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == person.id)
+    )
+    assert record is not None
+    record.grade_id = CLERK
+    await db_async.commit()
+
+    plan = await _plan(async_client, admin, CLERK, person)
+
+    assert plan["keep"] == []
+    if by_hand:  # named, never touched
+        assert [r["reach"] for r in plan["review"]] == ["organisation"]
+        assert plan["remove"] == plan["add"] == []
+        return
+    [old], [new] = plan["remove"], plan["add"]
+    assert (old["reach"], new["reach"]) == ("organisation", "department")
+    moved = await _confirm(
+        async_client,
+        admin,
+        person,
+        CLERK,
+        add=(keeper.id,),
+        remove=(old["assignment_id"],),
+    )
+    assert moved.status_code == 200, moved.text
+    [now] = await _live(db_async, person)
+    assert (now.scope, now.department_id) == (RoleAssignmentScope.DEPARTMENT, "fin")
+
+
 async def test_the_mark_belongs_to_the_department_and_the_role(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,

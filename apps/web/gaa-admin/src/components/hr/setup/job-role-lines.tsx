@@ -98,7 +98,10 @@ export function JobRoleGroup<T extends HeldRole | JobRole>({
       <legend className="text-sm font-medium">{title}</legend>
       {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
       {roles.map((role) => (
-        <div className="min-w-0 text-sm wrap-anywhere" key={role.role_id}>
+        <div
+          className="min-w-0 text-sm wrap-anywhere"
+          key={"assignment_id" in role ? role.assignment_id : role.role_id}
+        >
           {children ? (
             children(role)
           ) : (

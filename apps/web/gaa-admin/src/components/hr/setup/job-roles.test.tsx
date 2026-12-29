@@ -356,6 +356,34 @@ it("confirms exactly what is ticked and leaves hand-given roles alone", async ()
   });
 });
 
+it("offers the narrower role in place of the wider one of an earlier job", async () => {
+  plans.set("SENIOR", {
+    ...change,
+    add: [writer],
+    remove: [
+      {
+        ...held(1, "writer"),
+        reach: "organisation",
+        wider_than_department: true,
+      },
+    ],
+  });
+  show(person(true));
+  const old = await screen.findByRole("group", { name: "Take away" });
+  expect(old).toHaveTextContent("The whole organisation");
+  expect(
+    screen.getByRole("group", { name: "Suggested for this job" })
+  ).toHaveTextContent("This department only");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Give 1 role and take away 1 role" })
+  );
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]?.body).toMatchObject({
+    add_role_ids: [id(1)],
+    remove_assignment_ids: [id(51)],
+  });
+});
+
 it("reads the roles again when another job is saved", async () => {
   let stored = "JUNIOR";
   server.use(

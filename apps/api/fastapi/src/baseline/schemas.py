@@ -426,7 +426,7 @@ class JobRolesPlan(BaseModel):
     keep: list[HeldRole] = Field(default_factory=list)
     review: list[HeldRole] = Field(
         default_factory=list,
-        description="Roles that were given by hand and are not in this job's list. Never proposed for removal.",
+        description="Roles that were given by hand and are not in this job's list, or work more widely than it gives them. Never proposed for removal.",
     )
     ends_with_move: list[HeldRole] = Field(
         default_factory=list,

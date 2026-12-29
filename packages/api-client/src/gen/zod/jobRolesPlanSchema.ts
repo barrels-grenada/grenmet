@@ -51,7 +51,7 @@ export const jobRolesPlanSchema = z.object({
   keep: z.array(heldRoleSchema).optional(),
   /**
    * Review
-   * Roles that were given by hand and are not in this job's list. Never proposed for removal.
+   * Roles that were given by hand and are not in this job's list, or work more widely than it gives them. Never proposed for removal.
    */
   review: z.array(heldRoleSchema).optional(),
   /**

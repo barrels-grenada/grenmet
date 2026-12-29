@@ -85,7 +85,11 @@ export function JobRolesSetup({ organisationId }: { organisationId: string }) {
 function Starter({ department, name }: { department: string; name: string }) {
   const change = useListChange();
   return (
-    <div className="border-border bg-muted grid justify-items-start gap-2 rounded-lg border p-4 text-sm">
+    <div
+      className="border-border bg-muted grid justify-items-start gap-2 rounded-lg border p-4 text-sm"
+      ref={change.section}
+      tabIndex={-1}
+    >
       <p>
         There is a ready-made list for this department. It fills only the jobs
         that have no list yet.
@@ -184,128 +188,130 @@ function JobEditor({ job, list }: { job: ReviewedJob; list: ReviewedJobList }) {
     );
   };
   return (
-    <details
-      className="border-border rounded-lg border p-4"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer">
-        <span className="font-medium">{job.grade_label}</span>: {summary(job)}
-      </summary>
-      {open && (
-        <form
-          className="mt-4 grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void change.run(
-              () =>
-                saveJobRoles(job.grade_id, {
-                  revision: current.revision,
-                  includes_grade_ids: includes,
-                  membership_role_keys: members,
-                  roles: [...roles].map(([role_id, ask_first]) => ({
-                    role_id,
-                    ask_first,
-                  })),
-                }),
-              job.grade_label
-            );
-          }}
-        >
-          <fieldset className="grid min-w-0 gap-4" disabled={change.locked}>
-            {includeChoices.length > 0 && (
-              <fieldset className="grid gap-1">
-                <legend className="text-sm font-medium">
-                  Has everything that these jobs have
-                </legend>
-                {includeChoices.map((other) => (
-                  <label
-                    className="flex items-center gap-2 text-sm"
-                    key={other.grade_id}
-                  >
-                    <input
-                      checked={includes.includes(other.grade_id)}
-                      onChange={(event) =>
-                        edit({
-                          includes: event.target.checked
-                            ? [...includes, other.grade_id]
-                            : includes.filter((id) => id !== other.grade_id),
-                        })
-                      }
-                      type="checkbox"
-                    />
-                    {other.grade_label}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <JobRoleGroup
-              roles={job.included_roles ?? []}
-              title="Comes from those jobs now"
-            />
-            <MembershipRoleList roles={job.included_membership_roles ?? []} />
-            <JobRoleGroup
-              hint="High-risk roles are never ticked in advance for a person."
-              roles={list.choices.flatMap(
-                (role) => listed.get(role.role_id) ?? []
+    <div ref={change.section} tabIndex={-1}>
+      <details
+        className="border-border rounded-lg border p-4"
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <summary className="cursor-pointer">
+          <span className="font-medium">{job.grade_label}</span>: {summary(job)}
+        </summary>
+        {open && (
+          <form
+            className="mt-4 grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void change.run(
+                () =>
+                  saveJobRoles(job.grade_id, {
+                    revision: current.revision,
+                    includes_grade_ids: includes,
+                    membership_role_keys: members,
+                    roles: [...roles].map(([role_id, ask_first]) => ({
+                      role_id,
+                      ask_first,
+                    })),
+                  }),
+                job.grade_label
+              );
+            }}
+          >
+            <fieldset className="grid min-w-0 gap-4" disabled={change.locked}>
+              {includeChoices.length > 0 && (
+                <fieldset className="grid gap-1">
+                  <legend className="text-sm font-medium">
+                    Has everything that these jobs have
+                  </legend>
+                  {includeChoices.map((other) => (
+                    <label
+                      className="flex items-center gap-2 text-sm"
+                      key={other.grade_id}
+                    >
+                      <input
+                        checked={includes.includes(other.grade_id)}
+                        onChange={(event) =>
+                          edit({
+                            includes: event.target.checked
+                              ? [...includes, other.grade_id]
+                              : includes.filter((id) => id !== other.grade_id),
+                          })
+                        }
+                        type="checkbox"
+                      />
+                      {other.grade_label}
+                    </label>
+                  ))}
+                </fieldset>
               )}
-              title="Roles this job adds"
-            >
-              {roleBox}
-            </JobRoleGroup>
-            <details>
-              <summary className="cursor-pointer text-sm font-medium">
-                {listed.size > 0 ? "Other roles" : "Roles to choose from"} (
-                {unlisted.length}
-                {ticked > 0 && `, ${ticked} ticked`})
-              </summary>
-              <div className="mt-2">
-                <JobRoleGroup
-                  hint="High-risk roles are never ticked in advance for a person."
-                  roles={unlisted}
-                  title="Not in this list yet"
-                >
-                  {roleBox}
-                </JobRoleGroup>
-              </div>
-            </details>
-            <details>
-              <summary className="cursor-pointer text-sm font-medium">
-                Roles from the organisation’s member list ({members.length})
-              </summary>
-              <p className="text-muted-foreground my-2 text-sm">
-                A job can name these as a reminder. They are given in the member
-                list, not here.
-              </p>
-              <div className="grid gap-1">
-                {list.membership_choices.map((role) => (
-                  <label
-                    className="flex items-center gap-2 text-sm"
-                    key={role.role_key}
+              <JobRoleGroup
+                roles={job.included_roles ?? []}
+                title="Comes from those jobs now"
+              />
+              <MembershipRoleList roles={job.included_membership_roles ?? []} />
+              <JobRoleGroup
+                hint="High-risk roles are never ticked in advance for a person."
+                roles={list.choices.flatMap(
+                  (role) => listed.get(role.role_id) ?? []
+                )}
+                title="Roles this job adds"
+              >
+                {roleBox}
+              </JobRoleGroup>
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">
+                  {listed.size > 0 ? "Other roles" : "Roles to choose from"} (
+                  {unlisted.length}
+                  {ticked > 0 && `, ${ticked} ticked`})
+                </summary>
+                <div className="mt-2">
+                  <JobRoleGroup
+                    hint="High-risk roles are never ticked in advance for a person."
+                    roles={unlisted}
+                    title="Not in this list yet"
                   >
-                    <input
-                      checked={members.includes(role.role_key)}
-                      onChange={(event) =>
-                        edit({
-                          members: event.target.checked
-                            ? [...members, role.role_key]
-                            : members.filter((key) => key !== role.role_key),
-                        })
-                      }
-                      type="checkbox"
-                    />
-                    {role.label} ({role.role_key})
-                  </label>
-                ))}
+                    {roleBox}
+                  </JobRoleGroup>
+                </div>
+              </details>
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">
+                  Roles from the organisation’s member list ({members.length})
+                </summary>
+                <p className="text-muted-foreground my-2 text-sm">
+                  A job can name these as a reminder. They are given in the
+                  member list, not here.
+                </p>
+                <div className="grid gap-1">
+                  {list.membership_choices.map((role) => (
+                    <label
+                      className="flex items-center gap-2 text-sm"
+                      key={role.role_key}
+                    >
+                      <input
+                        checked={members.includes(role.role_key)}
+                        onChange={(event) =>
+                          edit({
+                            members: event.target.checked
+                              ? [...members, role.role_key]
+                              : members.filter((key) => key !== role.role_key),
+                          })
+                        }
+                        type="checkbox"
+                      />
+                      {role.label} ({role.role_key})
+                    </label>
+                  ))}
+                </div>
+              </details>
+              <div>
+                <Button type="submit">Save list</Button>
               </div>
-            </details>
-            <div>
-              <Button type="submit">Save list</Button>
-            </div>
-          </fieldset>
-          {change.message && <p role="alert">{change.message}</p>}
-        </form>
-      )}
-      {change.prompt}
-    </details>
+            </fieldset>
+            {change.message && <p role="alert">{change.message}</p>}
+          </form>
+        )}
+        {change.prompt}
+      </details>
+    </div>
   );
 }

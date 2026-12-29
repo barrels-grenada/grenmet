@@ -248,6 +248,11 @@ each level has what the level below has, plus its own.
 8. **The ladder does not replace a second person.** Rules that compare people (who wrote,
    who approves) stay with each product and are checked on the record.
 
+9. **A narrower job narrows.** When an assignment that came with a job works for the whole
+   organisation and the new job gives that role in its department only, the wide one is
+   proposed for removal and the narrow one is offered. One given by hand is only named.
+   Nothing ends before a person confirms it (owner answer 2 of 3 November).
+
 ### Where a ladder does not fit
 
 `gaa-job-roles.json` leaves these out. They keep a list by duty, or no list:

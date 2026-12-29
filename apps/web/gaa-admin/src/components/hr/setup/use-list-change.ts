@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
 import {
@@ -19,7 +19,8 @@ import { JOB_ROLES_KEY } from "./setup-api";
 /** One write of this screen: the step-up prompt, the words after it and the new read. */
 export function useListChange(onSaved?: () => void) {
   const queryClient = useQueryClient();
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section, { offerPasskey: false });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function run(
@@ -56,5 +57,7 @@ export function useListChange(onSaved?: () => void) {
     message,
     prompt: stepUp.prompt,
     run,
+    /** Goes on what stays on the screen: it takes the focus after the code. */
+    section,
   };
 }

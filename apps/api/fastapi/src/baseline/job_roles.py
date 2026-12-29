@@ -645,6 +645,13 @@ async def use_starter(session: AsyncSession, actor: User, department_id: str) ->
         )
 
 
+def _too_wide(assignment: UserRoleAssignment, scope: RoleAssignmentScope) -> bool:
+    """Does this live assignment work further than the job would give the role?"""
+    return (
+        assignment.scope == RoleAssignmentScope.ALL and scope != RoleAssignmentScope.ALL
+    )
+
+
 def _covers(
     assignment: UserRoleAssignment, scope: RoleAssignmentScope, department_id: str
 ) -> bool:
@@ -723,14 +730,19 @@ async def _plan(
             # Saving the move ends every role but the ordinary staff one.
             result.ends_with_move = [held(a) for a in live]
             live = []
-        in_list = {role.id for role, _, _ in suggested}
+        in_list = {role.id: scope for role, scope, _ in suggested}
+        ending: set[uuid.UUID] = set()
         for assignment in sorted(live, key=lambda a: a.id):
-            if assignment.role_id in in_list:
+            wanted = in_list.get(assignment.role_id)
+            if wanted is not None and not _too_wide(assignment, wanted):
                 result.keep.append(held(assignment))
             elif result.configured and assignment.grade_template_id is not None:
                 result.remove.append(held(assignment))
+                ending.add(assignment.id)
             else:
                 result.review.append(held(assignment))
+        # A role that ends no longer covers the narrower one this job gives instead.
+        live = [a for a in live if a.id not in ending]
         held_membership = await grants.held_role_keys(
             session, organisation_id=job.department.organisation_id, user_id=user_id
         )

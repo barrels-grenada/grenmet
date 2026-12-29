@@ -79,6 +79,19 @@ function onShow(event: PageTransitionEvent): void {
   }
 }
 
+/**
+ * Puts `url` in the address bar without a new entry, for a return from sign-in.
+ *
+ * Next.js marks each history entry it knows (`__NA`) and reloads the page when Back
+ * or `settle` arrives at one with a state but no mark. A new entry takes the mark
+ * from the one under it, so clearing it here would make every later step reload.
+ * Only the mark is kept: the rest of the state can hold the old address and its code.
+ */
+export function replaceAddress(url: string): void {
+  const known = window.history.state?.__NA === true;
+  window.history.replaceState(known ? { __NA: true } : null, "", url);
+}
+
 /** Pauses Back steps while the browser leaves this page. */
 export function leaveApp(
   url: string,

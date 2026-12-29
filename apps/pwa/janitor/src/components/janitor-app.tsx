@@ -6,7 +6,11 @@ import {
   StillSignedIn,
   WaitingWorkQuestion,
 } from "@barrelsgd/pwa-kit/components/shared-phone";
-import { leaveApp, useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import {
+  leaveApp,
+  replaceAddress,
+  useBackStep,
+} from "@barrelsgd/pwa-kit/lib/back-step";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   readSignIn,
@@ -191,7 +195,7 @@ export function JanitorApp({
       : readSignIn(
           window.location.href,
           attempt ?? NO_STORAGE,
-          (url) => window.history.replaceState(null, "", url),
+          replaceAddress,
           next.hasSession()
         );
     if (returned.kind !== "none") {

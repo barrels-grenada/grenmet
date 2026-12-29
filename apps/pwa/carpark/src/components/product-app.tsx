@@ -4,7 +4,11 @@ import { AccountBar } from "@barrelsgd/pwa-kit/components/account-bar";
 import { OfflineNotice } from "@barrelsgd/pwa-kit/components/no-connection";
 import type { CountedWork } from "@barrelsgd/pwa-kit/components/shared-phone";
 import { StillSignedIn } from "@barrelsgd/pwa-kit/components/shared-phone";
-import { leaveApp, useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import {
+  leaveApp,
+  replaceAddress,
+  useBackStep,
+} from "@barrelsgd/pwa-kit/lib/back-step";
 import {
   deleteDrafts,
   draftKeys,
@@ -160,7 +164,7 @@ export function ProductApp({
       : readSignIn(
           window.location.href,
           attempt ?? NO_STORAGE,
-          (url) => window.history.replaceState(null, "", url),
+          replaceAddress,
           next.hasSession()
         );
     if (returned.kind !== "none") {

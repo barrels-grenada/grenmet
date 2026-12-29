@@ -74,7 +74,7 @@ export default async function MyLeavePage({ params }: MyLeaveProps) {
   if (access.state === "no-access") {
     return (
       <OrganisationPage account={session.userId}>
-        <NoAccess />
+        <NoAccess account={session.userId} />
       </OrganisationPage>
     );
   }

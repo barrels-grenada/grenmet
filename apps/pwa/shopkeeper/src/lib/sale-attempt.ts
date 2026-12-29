@@ -64,7 +64,7 @@ function whole(value: unknown, max: number): value is number {
   );
 }
 
-function isLine(value: unknown): value is CartLine {
+export function isLine(value: unknown): value is CartLine {
   if (typeof value !== "object" || value === null) {
     return false;
   }

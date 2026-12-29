@@ -55,8 +55,8 @@ export function fixture(t) {
   for (const path of new Set(SHARED)) {
     cpSync(join(repo, path), join(root, path));
   }
-  for (const folder of ["src", "public/_headers"]) {
-    const path = join("apps/pwa/salesbus", folder);
+  for (const folder of ["src", "public/_headers", "public/sw.js"]) {
+    const path = join("apps/pwa/carpark", folder);
     cpSync(join(repo, path), join(root, path), { recursive: true });
   }
   git(root, "init", "-q");

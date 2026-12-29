@@ -22,18 +22,18 @@ import {
   TableHeader,
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { useMutation } from "@tanstack/react-query";
 import { Pencil, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
-import type { TwoStepProblem } from "@/components/users/superuser-action-error";
-import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import {
+  STEP_UP_AGAIN_MESSAGE,
   TWO_STEP_NEEDED,
-  TwoStepNotice,
-} from "@/components/users/two-step-notice";
+} from "@/components/users/superuser-action-error";
+import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import {
   grantBuildings,
@@ -283,7 +283,8 @@ function GrantsPanel({
 }) {
   const router = useRouter();
   const revoke = useMutation({ mutationFn: revokeGrant });
-  const stepUp = useStepUpRetry(undefined, { offerPasskey: false });
+  const people = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(people, { offerPasskey: false });
   const [removing, setRemoving] = useState("");
   const [twoStep, setTwoStep] = useState<TwoStepProblem | null>(null);
   const buildingName = (id: number) =>
@@ -346,45 +347,47 @@ function GrantsPanel({
       ) : null}
       {stepUp.prompt}
       {twoStep ? <TwoStepNotice problem={twoStep} /> : null}
-      {grants.length === 0 ? (
-        <PanelEmpty>No building grants yet.</PanelEmpty>
-      ) : (
-        <ul className="divide-border divide-y">
-          {groupGrants(grants).map((holder) => (
-            <li className="space-y-2 py-3" key={holder.userId}>
-              <p className="text-sm">
-                <span className="font-medium">
-                  {holder.name ?? "Unknown account"}
-                </span>{" "}
-                <span className="text-muted-foreground text-xs">
-                  {holder.email}
-                </span>
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                {holder.grants.map((grant) => {
-                  const what = `${buildingName(grant.buildingId)} from ${holder.name ?? holder.email}`;
-                  return (
-                    <li key={grant.id}>
-                      <Badge className="gap-1 pr-0.5" variant="light-light">
-                        {buildingName(grant.buildingId)}
-                        <button
-                          aria-label={`Remove ${what}`}
-                          className="hover:bg-background focus-visible:ring-ring rounded-full p-0.5 outline-none focus-visible:ring-2"
-                          disabled={revoke.isPending || stepUp.waiting}
-                          onClick={() => onRevoke(grant, what)}
-                          type="button"
-                        >
-                          <X aria-hidden="true" className="size-3" />
-                        </button>
-                      </Badge>
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      )}
+      <section aria-label="Building grants" ref={people} tabIndex={-1}>
+        {grants.length === 0 ? (
+          <PanelEmpty>No building grants yet.</PanelEmpty>
+        ) : (
+          <ul className="divide-border divide-y">
+            {groupGrants(grants).map((holder) => (
+              <li className="space-y-2 py-3" key={holder.userId}>
+                <p className="text-sm">
+                  <span className="font-medium">
+                    {holder.name ?? "Unknown account"}
+                  </span>{" "}
+                  <span className="text-muted-foreground text-xs">
+                    {holder.email}
+                  </span>
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {holder.grants.map((grant) => {
+                    const what = `${buildingName(grant.buildingId)} from ${holder.name ?? holder.email}`;
+                    return (
+                      <li key={grant.id}>
+                        <Badge className="gap-1 pr-0.5" variant="light-light">
+                          {buildingName(grant.buildingId)}
+                          <button
+                            aria-label={`Remove ${what}`}
+                            className="hover:bg-background focus-visible:ring-ring rounded-full p-0.5 outline-none focus-visible:ring-2"
+                            disabled={revoke.isPending || stepUp.waiting}
+                            onClick={() => onRevoke(grant, what)}
+                            type="button"
+                          >
+                            <X aria-hidden="true" className="size-3" />
+                          </button>
+                        </Badge>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Panel>
   );
 }

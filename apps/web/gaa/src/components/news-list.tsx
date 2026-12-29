@@ -27,7 +27,7 @@ export function NewsList({
           <div>
             <Heading className="font-display text-xl leading-snug font-bold">
               <Link
-                className="text-gaa-navy focus-visible:ring-ring rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+                className="text-gaa-navy rounded-sm underline-offset-4 hover:underline"
                 href={`/news/${article.slug}` as Route}
               >
                 {article.title}

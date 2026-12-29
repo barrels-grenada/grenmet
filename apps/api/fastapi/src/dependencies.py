@@ -172,12 +172,12 @@ async def require_live_token_session(
 def require_fresh_staff_session(login_session: LoginSession) -> None:
     """Staff routes check the account session's sign-in time themselves (#3842).
 
-    Staff tools open only through a handoff that needs a sign-in in the last
-    ``FRESH_LOGIN_SECONDS`` (ADR-0086 amendment, item 2). A copied account-session
+    Staff tools open only through a handoff, which checks the sign-in behind it
+    (``app_service._require_fresh_login``). A copied account-session
     cookie can still be refreshed into a token with no ``app`` claim, so a staff
     route accepts an account session (the hub's, a password sign-in's, any name that
     is not a registered staff app) only while its ``auth_time`` (``signed_in_at``,
-    carried through every refresh) is that recent. A staff app's own session was
+    carried through every refresh) is under ``FRESH_LOGIN_SECONDS`` old. A staff app's own session was
     fresh at its handoff and lives its normal length. Both bearer and browser
     cookie paths apply this rule to the validated session."""
     app = find_app(login_session.app_name)

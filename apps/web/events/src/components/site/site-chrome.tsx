@@ -10,11 +10,11 @@ import { BottomNav, HeaderNav, MobileNav } from "./nav-link";
 
 export function Wordmark() {
   return (
-    <Link className="flex items-center gap-2" href="/">
+    <Link className="flex shrink-0 items-center gap-2" href="/">
       <span className="bg-events-ink text-events-lime flex size-9 items-center justify-center rounded-xl">
         <Ticket className="size-5" />
       </span>
-      <span className="font-display text-body-base leading-none font-bold tracking-tight">
+      <span className="font-display text-body-base leading-none font-bold tracking-tight whitespace-nowrap">
         Barrels <span className="text-events-hibiscus">Events</span>
       </span>
     </Link>
@@ -36,7 +36,8 @@ export function SiteHeader({ viewer }: { viewer: Profile }) {
             href="/dash/events"
           >
             <LayoutDashboard data-icon="inline-start" />
-            For organisers
+            {/* Beside the full menu an upright tablet has room for the icon only. */}
+            <span className="md:max-lg:sr-only">For organisers</span>
           </Link>
           {isSignedIn(viewer) ? (
             <Link aria-label="My plans" className="rounded-full" href="/me">

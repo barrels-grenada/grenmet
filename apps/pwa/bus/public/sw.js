@@ -1,11 +1,15 @@
-// Keeps Bus openable without signal: the page and its own files, nothing else.
-// API calls go to another origin and never pass through here, so no run, time
-// or name is ever in this cache.
+// Keeps the app openable without internet: the page and its own files, nothing
+// else. API calls go to another origin and never pass through here, so nothing the
+// server said is ever in this cache: no name, price, stop or time.
+//
+// The same file in every app that uses it. Change packages/pwa-kit/scripts/shell-worker.js
+// and run sync-shell-worker.mjs; its shell-worker.test.ts compares them.
 //
 // The page is asked from the network first, so a new version shows at the next
 // opening; the phone's copy serves when there is no answer within a few seconds.
 
-const CACHE = "bus-shell";
+const CACHE = "pwa-shell-v3";
+const OLD_SHELLS = ["bus-shell", "pwa-shell", "pwa-shell-v2"];
 const PAGE = "/";
 const PAGE_WAIT_MS = 4000;
 const OWN_FILES = /(?:src|href)="(\/(?:_next\/static|icons|fonts)\/[^"]+)"/gu;
@@ -24,7 +28,6 @@ async function keepPage(response) {
   const cache = await caches.open(CACHE);
   const html = await response.clone().text();
   const files = [
-    FONT,
     ...new Set([...html.matchAll(OWN_FILES)].map((match) => match[1])),
   ];
   const missing = [];
@@ -34,15 +37,22 @@ async function keepPage(response) {
     }
   }
   await cache.addAll(missing);
-  await cache.put(PAGE, response);
-  // Files of older versions are dropped once the new page is complete.
-  const wanted = new Set([PAGE, ...files]);
-  for (const request of await cache.keys()) {
-    const { pathname } = new URL(request.url);
-    if (!wanted.has(pathname)) {
-      await cache.delete(request);
-    }
+  // Keep the shell without the navigation's query.
+  const shell = response.url.includes("?")
+    ? new Response(response.body, {
+        headers: response.headers,
+        status: response.status,
+        statusText: response.statusText,
+      })
+    : response;
+  await cache.put(PAGE, shell);
+  // Only the style sheet names the font, and an app may have none: the page is
+  // readable without it.
+  if (!(await cache.match(FONT))) {
+    await cache.add(FONT).catch(() => undefined);
   }
+  // Keep files from earlier pages here. Another tab may still be using them.
+  // Clean up retired caches when a new worker takes over.
 }
 
 /** A page that came from here, not a sign-in gate or an error. */
@@ -64,11 +74,16 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all(OLD_SHELLS.map((name) => caches.delete(name))).then(() =>
+      self.clients.claim()
+    )
+  );
 });
 
 async function openPage(event) {
-  const kept = await caches.match(PAGE);
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(PAGE);
   const network = fetch(event.request);
   event.waitUntil(
     network
@@ -100,7 +115,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (isOwnFile(url)) {
     event.respondWith(
-      caches.match(url.pathname).then((kept) => kept ?? fetch(request))
+      caches
+        .open(CACHE)
+        .then((cache) => cache.match(url.pathname))
+        .then((kept) => kept ?? fetch(request))
     );
   }
 });

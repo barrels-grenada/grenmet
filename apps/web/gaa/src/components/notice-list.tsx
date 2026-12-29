@@ -42,7 +42,7 @@ export function NoticeList({
 }) {
   if (notices.length === 0) {
     return (
-      <div className="bg-gaa-mist rounded-xl p-6 sm:p-8">
+      <div className="bg-gaa-sky rounded-xl p-6 sm:p-8">
         <h2 className="font-display text-gaa-navy text-xl font-bold">
           There are no tenders or notices on this website at the moment
         </h2>
@@ -82,7 +82,7 @@ export function NoticeList({
             ) : null}
             {notice.document ? (
               <a
-                className="text-gaa-sea mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                className="text-gaa-link mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
                 href={notice.document}
               >
                 Download the document

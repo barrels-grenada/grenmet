@@ -39,7 +39,7 @@ export default async function MyPlansPage() {
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link
             className={cn(buttonVariants({ variant: "outline" }))}
             href="/me/tickets"

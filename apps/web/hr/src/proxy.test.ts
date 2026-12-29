@@ -15,6 +15,7 @@ describe("proxy", () => {
       "/auth/start",
       "/auth/callback",
       "/auth/logout",
+      "/auth/unlock",
       "/api/health",
     ]) {
       expect(proxy(request(path)).status, path).toBe(200);
@@ -38,7 +39,8 @@ describe("proxy", () => {
         })
       ).status;
     expect(post()).toBe(303);
-    expect(post({ "next-action": "abc" })).toBe(307);
+    // Next's own actions reach the page, which keeps what was typed.
+    expect(post({ "next-action": "abc" })).toBe(200);
   });
 
   it("lets a request with the HR session cookie through", () => {

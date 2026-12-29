@@ -13,10 +13,18 @@ export default function NotFound() {
       title="Page not found"
     >
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button asChild size="touch">
+        <Button
+          asChild
+          className="bg-gaa-gold text-gaa-navy-ink rounded-full hover:bg-white"
+          size="touch"
+        >
           <Link href="/">Go to the home page</Link>
         </Button>
-        <Button asChild size="touch" variant="outline">
+        <Button
+          asChild
+          className="text-gaa-navy-ink hover:bg-gaa-gold rounded-full bg-white"
+          size="touch"
+        >
           <a href={AIRPORT_SITE_URL}>Go to the airport website</a>
         </Button>
       </div>

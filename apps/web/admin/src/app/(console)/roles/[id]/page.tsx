@@ -30,7 +30,8 @@ export default async function RolePage({
 }) {
   const { id } = await params;
   const gate = await requireGate(`/roles/${id}`);
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   if (!isUuid(id)) notFound();
 
   let role: Awaited<ReturnType<typeof readRole>>;

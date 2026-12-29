@@ -1,5 +1,5 @@
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { ZodError } from "zod";
-import type { TwoStepProblem } from "@/components/users/superuser-action-error";
 import {
   isRefusal,
   isStepUpRequired,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadPicture } from "@/lib/load-picture";
 import { redactForWall } from "@/lib/picture";
-import { getSession } from "@/lib/session";
+import { getSessionForPoll } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ org: string }> }
 ) {
-  const session = await getSession();
+  const session = await getSessionForPoll();
   if (!session) {
     return NextResponse.json(
       { error: "signed-out" },

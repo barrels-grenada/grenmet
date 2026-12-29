@@ -254,6 +254,8 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 
 **Merge queue on dev (#3268).** The command of step 3 queues the PR; never use `--auto` or `--admin`. `QUEUED` (exit 4) is not merged: run `land.mjs <num> --head <reviewed sha>` later until it prints `MERGED`. `NOT MERGED` (exit 5): read the queue run, fix, queue again. `NOT CONFIRMED`: the merged or queued head is not the reviewed one.
 
+**When you stop on work that waits for somebody:** say so once with `waiting.mjs set` ([waiting-work.md](waiting-work.md)).
+
 ### Staging and production
 
 `promote-staging.yml` cuts `dev → staging` on a schedule. This section is the

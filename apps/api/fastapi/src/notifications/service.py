@@ -601,6 +601,7 @@ async def notify(
             occurrences.append((keys[user_id], notification.id))
         if email:
             emailed.append(notification)
+    # The unique key decides: a duplicate at the same moment makes no notice and no email.
     if keyed_notices:
         inserted = set(
             await session.scalars(

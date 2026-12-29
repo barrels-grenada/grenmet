@@ -39,3 +39,12 @@
     border-color: #767676 !important;
   }
 }
+
+/* The staff record sticks to the viewport. Clipping the enclosing frame
+   keeps its horizontal guard without creating an intervening scrollport. */
+@media (width >= 48rem) {
+  [data-slot="sidebar-inset"]:has([data-hr-staff-directory]),
+  #main-content:has([data-hr-staff-directory]) {
+    overflow: clip;
+  }
+}

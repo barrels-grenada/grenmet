@@ -10,7 +10,6 @@ export const metadata: Metadata = {
 export default function PearlsPage() {
   return (
     <AirportPage
-      eyebrow="Our Airports"
       facts={[
         { label: "Status", value: "Closed 1984" },
         { label: "Location", value: "Near Grenville, St. Andrew's" },

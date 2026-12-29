@@ -2,7 +2,7 @@
 
 **Status:** Active checklist  
 **Owner:** Barrels Grenada engineering (DNS and Cloudflare changes: the owner)  
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 
 ADR-0073 phase 1 ([#2658](https://github.com/barrels-grenada/grenmet/issues/2658)): the docs,
 Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are static exports
@@ -11,18 +11,17 @@ below need the owner's approval.
 
 | Site | Staging | Production | Left to do |
 | --- | --- | --- | --- |
-| Signal | on Pages | on Pages since 27 Dec 2026 | one real newsletter sign-up (step 3), then steps 4 and 5 |
-| MBIA | on Pages | on Pages since 27 Dec 2026 | one real contact message (step 3), then steps 4 and 5 |
-| Docs | on Pages | droplet | the condition for Docs, then steps 1 to 5 |
+| Signal | on Pages | on Pages since 27 Dec 2026 | one real newsletter sign-up (step 3), then step 5 |
+| MBIA | on Pages | on Pages since 27 Dec 2026 | one real contact message (step 3), then step 5 |
+| Docs | on Pages | on Pages since 28 Dec 2026 | one real feedback answer (step 3), then steps 4 and 5 |
 
-**Next action:** cut over Docs after the release that carries its opener header.
+**Next action:** step 5, after one clean release with all three sites on Pages.
 
-**State, 27 Dec 2026:** the three staging projects exist, build `staging`, and serve
+**State, 28 Dec 2026:** the three staging projects exist, build `staging`, and serve
 `docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access.
-`signal.barrels.gd` and `mbia.barrels.gd` moved to `barrels-signal` and `barrels-mbia` that
-morning, on v1.30.0; before, the `*.barrels.gd` wildcard served them, so their way back is to
-delete the `CNAME`. `docs.barrels.gd` is still served by the droplet, and `barrels-docs` does
-not exist. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
+`signal.barrels.gd` and `mbia.barrels.gd` moved to `barrels-signal` and `barrels-mbia` on
+27 Dec 2026 (v1.30.0), and `docs.barrels.gd` to `barrels-docs` on 28 Dec 2026 (v1.31.0). Before,
+the `*.barrels.gd` wildcard served all three, so their way back is to delete the `CNAME`. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
 `SKIP_DEPENDENCY_INSTALL`: without `NEXT_PUBLIC_TURNSTILE_SITE_KEY` their forms send no bot
 check token, so the API refuses them wherever its check is on, and without the Sentry
 variables they report no errors.
@@ -33,10 +32,10 @@ or a redirect to it, the three forms post to `https://api.barrels.gd` from the s
 token, and the pages log no script or policy error. The API and the bot check were stand-ins,
 so step 3 below still sends one real message per form.
 
-Checked on the two live sites after the switch: every sitemap address, `/robots.txt`,
+Checked on the three live sites after the switch: every sitemap address, `/robots.txt`,
 `/sitemap.xml` and an unknown address give the same status and title as the container did, the
-headers come from Pages, and the bot check loads on both forms. Not done yet: one real newsletter
-sign-up and one real contact message.
+headers come from Pages, the bot check loads on each form, and `/hurricane-plan` on Docs leads to
+the GMS sign-in. Not done yet: one real newsletter sign-up, contact message and feedback answer.
 
 ## Staging projects
 
@@ -62,9 +61,8 @@ running (`rollback` profile) until the retirement change below.
 
 ## Pages projects
 
-`barrels-signal` and `barrels-mbia` exist with these settings; only `barrels-docs` is still to be
-created. The rows of the other two are their record. Create it from the
-Git integration on `barrels-grenada/grenmet` (the same way as `commit`,
+The three projects exist, and the rows below are their record. They were created from the Git
+integration on `barrels-grenada/grenmet` (the same way as `commit`,
 `babydoll`, `barrels` and `elections`): production branch `main`, branch previews off,
 root directory the repository root, `NODE_VERSION=24` (the build scripts use
 `import.meta.main`, Node 24.2 or later, and fail loudly on older Node).
@@ -114,13 +112,13 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
   from the browser); server Sentry.
 - **mbia:** sign-in and the account button; `/api/contact` proxy (the form posts to the API from
   the browser, the API sees the visitor's address); the server-fetched flight board (the
-  browser fetches it after load, the prerendered page shows the labelled sample board first);
+  browser fetches it after load, the prerendered page links to the airlines);
   `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` for this site; server Sentry.
 
 What the switch itself changes:
 
 - **Old Docs addresses start to work.** `/hurricane-plan` and the other moved GAA and GMS
-  documents answer 404 today, because the container does not read `_redirects`. On Pages they
+  documents answered 404, because the container does not read `_redirects`. On Pages they
   redirect to the GMS portal (sign-in needed).
 - **`/page/` and `/page.html` redirect to `/page`** (308). The container answers 200 for all three.
 - **`X-Frame-Options` becomes `DENY`** (Traefik sends `SAMEORIGIN`). No page of the three
@@ -130,17 +128,19 @@ What the switch itself changes:
   after it. The deploy's automatic rollback does not touch them: roll a site back in its Pages
   project (Deployments, "Rollback to this deployment"). The deploy's smoke test still reads the
   three home pages, so a broken Pages site fails a production deploy. With
-  `AUTO_ROLLBACK_ENABLED` on, that failure rolls the droplet back, which does not repair the
-  site: roll the Pages project back first, then run the deploy again.
+  `AUTO_ROLLBACK_ENABLED` on, that failure can roll the droplet back, which does not repair the
+  site: roll the Pages project back first, then run the deploy again. The droplet's rollback can
+  also stop and wait for a person, for example at a contract migration
+  ([release runbook](release-runbook.md#automatic-rollback)).
 
 ## Cutover, per site (one at a time)
 
-Steps 1 to 3 remain for Docs only. Signal and MBIA have done them, except the real form message.
+All three sites have done steps 1 to 3, except the real form message.
 
 **Condition for Docs:** `apps/web/docs/public/_headers` on `main` has
 `Cross-Origin-Opener-Policy`. The live projects build `main`, so before the release that carries
-that line, the switch would drop a header visitors get today. Signal and MBIA had it already and
-went first.
+that line, the switch would have dropped a header visitors got. Signal and MBIA had it already and
+went first; v1.31.0 carried it for Docs.
 
 1. Create the Pages project with the settings above and wait for its first build of `main`.
    Open the `<project>.pages.dev` build. Confirm: pages render, `/runtime-env.js` names
@@ -155,7 +155,8 @@ went first.
    dashboard does both in one step; the API adds only the domain. A `CNAME` made before the
    domain is on the project answers 522. Through the API, ask Pages to check the domain again right
    after the `CNAME` (one `PATCH` on the project's domain): it checks before the record exists and
-   then waits, and Signal answered 522 for about a minute. Send it once; a repeat can report
+   then waits. Signal and Docs both answered 522 for about a minute, Docs even with the `PATCH` three
+   seconds after the record, so choose a quiet hour. Send it once; a repeat can report
    `error` for a moment while the site is fine. The edge allowlist already admits the three hosts.
    Keep the Traefik host rule: the container is the way back.
 3. Wait until the domain reads "Active", then check the live host: the home page and one inner
@@ -191,6 +192,10 @@ went first.
    If it is stopped, run `docker start <container id>` and wait until `docker ps` reads `healthy`.
    If no container is listed, only a Deploy run with `rollback` in `COMPOSE_PROFILES` brings it
    back. Do not run `docker compose up` by hand: it needs the secrets file that each deploy deletes.
+   Before any DNS change, test the whole path on the host:
+   `curl -sSI --resolve <host>:443:127.0.0.1 https://<host>/` must answer 200 without a certificate
+   error. On a certificate error, expect a 526 until the DNS record is back and the proxy has a new
+   certificate (see below). This command has not been tried on the server yet.
 2. **Put the DNS record back** as step 2 of the cutover wrote it down. When the wildcard served the
    host before (Signal, MBIA and Docs), delete the `CNAME` and leave the wildcard alone. Otherwise
    restore the old record as **Proxied**: a DNS-only record shows the origin address, and the

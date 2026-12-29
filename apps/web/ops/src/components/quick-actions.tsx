@@ -1,5 +1,6 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { WriterField } from "@/components/writer";
@@ -64,7 +65,9 @@ export function QuickActions({
         method: "POST",
       });
       if (response.status === 401) {
-        window.location.assign("/signin");
+        // The page's own watch covers it, and what was typed stays.
+        if (!checkSignIn()) window.location.assign("/signin");
+        setStatus({ good: false, text: "Not saved yet. Send it again." });
         return;
       }
       const result = (await response.json()) as { message?: string };

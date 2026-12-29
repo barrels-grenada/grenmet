@@ -45,7 +45,7 @@ export default async function ProjectPage({ params }: Props) {
           <ProjectStatus status={project.status} year={project.year} />
         </div>
       </PageHeader>
-      <div className="mx-auto max-w-7xl px-4 py-10 lg:px-8 lg:py-16">
+      <div className="mx-auto max-w-[85rem] px-5 py-10 lg:py-16">
         <MdxContent code={project.body} />
       </div>
     </>

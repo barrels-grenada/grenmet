@@ -1,8 +1,8 @@
 import "server-only";
 import type {
   GradeSetup,
+  OrganisationStaffRow,
   StaffRecord,
-  StaffSetup,
 } from "@barrelsgd/api-client";
 import {
   hrGetOrgStaffRecordStatus200Schema,
@@ -17,7 +17,7 @@ import { reportError } from "@/lib/report-error";
 const STAFF_PAGE_SIZE = 2000;
 
 export type StaffLoad =
-  | { ok: true; staff: StaffSetup[] }
+  | { ok: true; staff: OrganisationStaffRow[] }
   /** FastAPI refused: the person is not an HR administrator for this organisation. Expected, not reported. */
   | { ok: false; reason: "not-admin" }
   /** The organisation is not one the API will show this person. Same wording as a foreign slug. */
@@ -37,7 +37,7 @@ export async function loadOrganisationStaff(
 ): Promise<StaffLoad> {
   try {
     // The API pages (max 2000 per call); read every page so callers keep the full list.
-    const staff: StaffSetup[] = [];
+    const staff: OrganisationStaffRow[] = [];
     for (let offset = 0; ; offset += STAFF_PAGE_SIZE) {
       const page = await authApiFetch(
         getAuthConfig(),

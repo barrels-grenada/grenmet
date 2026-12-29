@@ -53,7 +53,8 @@ export default async function ModerationCasePage({
   const id = parseOrganisationId(rawId);
   if (!id) notFound();
   const gate = await requireGate(`/moderation/${encodeURIComponent(id)}`);
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const { notice: rawNotice } = await searchParams;
   const noticeCode = Array.isArray(rawNotice) ? rawNotice[0] : rawNotice;

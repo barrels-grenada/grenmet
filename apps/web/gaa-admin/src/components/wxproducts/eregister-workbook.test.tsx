@@ -9,11 +9,13 @@ import {
 import type { ComponentProps } from "react";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
+import { codedReport } from "@/test/coded-report";
 import type { StationSettings } from "./eregister-derived";
 import type { ValidationIssue } from "./eregister-workbook";
 import { ERegisterWorkbook } from "./eregister-workbook";
 
 const EXPECTED_TEXT = /NSC 28\/21 Q1013=/u;
+const METAR_PREVIEW = /^METAR TGPY 301200Z/u;
 const PAST_WEATHER = /W1W2 over the past/u;
 const SIGN_BOX = /^Ind\. & Sign \([12]Sn\)/u;
 const TRACE_GUIDANCE = /990 means trace/u;
@@ -417,7 +419,7 @@ it("shows the checked METAR, keeps the typed one and lists its warnings", () => 
       values: { metar_text: "07015KT Q1014" },
     }
   );
-  expect(screen.getByText(EXPECTED_TEXT)).toBeTruthy();
+  expect(screen.getByText(codedReport(EXPECTED_TEXT))).toBeTruthy();
   expect(screen.getAllByText(WARNING_TEXT).length).toBeGreaterThan(0);
   const box = screen.getByLabelText(
     "METAR or SPECI as sent"
@@ -425,6 +427,22 @@ it("shows the checked METAR, keeps the typed one and lists its warnings", () => 
   expect(box.value).toBe("07015KT Q1014");
   fireEvent.change(box, { target: { value: "x" } });
   expect(onValueChange).toHaveBeenCalledWith("metar_text", "x");
+});
+
+it("wraps the METAR preview in a constrained column and preserves its text", () => {
+  const message =
+    "METAR TGPY 301200Z 07015KT  9999 -SHRA SCT018 BKN032 28/21 Q1013=";
+  renderWorkbook([], { expectedMetar: message });
+
+  const preview = screen.getByText(codedReport(METAR_PREVIEW));
+  expect(preview.textContent).toBe(message);
+  expect(within(preview).getByText("-SHRA")).toHaveClass("whitespace-nowrap");
+  expect(preview).toHaveClass("whitespace-pre-wrap");
+  expect(preview).not.toHaveClass("overflow-x-auto");
+  expect(preview).not.toHaveClass("whitespace-nowrap");
+  expect(preview.closest('[data-slot="card"]')?.parentElement).toHaveClass(
+    "grid-cols-1"
+  );
 });
 
 it("limits the typed METAR to 400 characters", () => {
@@ -1154,4 +1172,18 @@ it("keeps the printed sign of a new hour and of the dew point fixed", () => {
   for (const box of screen.getAllByLabelText(SIGN_BOX)) {
     expect(box).toHaveAttribute("readonly");
   }
+});
+
+it("counts the typed METAR as part of the form, and Enter in it saves nothing", () => {
+  const onSubmit = vi.fn();
+  renderWorkbook([], {
+    onSubmit,
+    values: { metar_text: "METAR TGPY", report_type: "AAXX" },
+  });
+  const box = screen.getByLabelText<HTMLInputElement>("METAR or SPECI as sent");
+  const form = document.querySelector("form");
+  expect(form?.contains(box)).toBe(false);
+  expect(box.form).toBe(form);
+  expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+  expect(onSubmit).not.toHaveBeenCalled();
 });

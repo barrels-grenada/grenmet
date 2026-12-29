@@ -55,7 +55,7 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
   if (access.state === "no-access") {
     return (
       <OrganisationPage account={session.userId}>
-        <NoAccess />
+        <NoAccess account={session.userId} />
       </OrganisationPage>
     );
   }

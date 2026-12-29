@@ -90,9 +90,8 @@ export default async function DeskLayout({
           account={{ id: userId, name }}
           notYou={
             <>
-              Not {name}? Tell {name} first. Then press the button, choose Sign
-              out in the menu, sign out of Barrels on the page that follows, and
-              sign in as yourself.
+              Not {name}? Tell {name} first. Then press the button, choose Not
+              you? at the top and sign in as yourself.
             </>
           }
         >
@@ -107,6 +106,10 @@ export default async function DeskLayout({
             navigation={
               gate.status === "staff" ? deskNavGroups(gate.permissions) : []
             }
+            staffSignIn={{
+              account: userId,
+              signOut: { action: "/auth/logout" },
+            }}
             themeSwitcher={false}
             user={{
               signOut: { action: "/auth/logout" },

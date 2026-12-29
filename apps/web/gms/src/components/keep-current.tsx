@@ -276,6 +276,12 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     );
   });
 
+  /** A check that broke confirms nothing either, so the page must say so in time. */
+  const checkBroke = useEffectEvent(() => {
+    times.current.failed = true;
+    sayIfSilent();
+  });
+
   useEffect(() => {
     let timer: number | undefined;
     let running = false;
@@ -292,6 +298,7 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
       try {
         if (document.visibilityState === "visible") wait = await check();
       } catch (error) {
+        checkBroke();
         const kind = readErrorKind(error);
         if (reported.size < MAX_REPORTED_KINDS && !reported.has(kind)) {
           reported.add(kind);

@@ -108,6 +108,20 @@ describe("KeepCurrent", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("says that it stopped updating when the checks themselves break", async () => {
+    vi.stubGlobal("fetch", answers(shown("a")));
+    render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => {
+      throw new Error("no answer from the browser");
+    });
+    await pass(SILENT_AFTER_MS - 1000);
+    expect(screen.queryByRole("status")).toBeNull();
+    await pass(CHECK_EVERY_MS + 1000);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This page has stopped updating."
+    );
+  });
+
   it("keeps checking and reports each kind of check failure once", async () => {
     vi.stubGlobal("fetch", answers(shown("b")));
     render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);

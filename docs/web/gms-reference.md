@@ -361,7 +361,8 @@ src/app/
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
   minute and calls `router.refresh()` when the warnings changed, when
   the reader comes back to the page, and every two minutes. A page
-  with `ReadOften` (the weather and alert layouts, `LinkedAlert`) refreshes within 30 seconds
+  with `ReadOften` (the weather and alert layouts, small craft, "Plan your week", `LinkedAlert`)
+  refreshes within 30 seconds
   in any case, because it shows more of a warning than the version tells.
   `warning-age.test.tsx` plays the promised times through. It never refreshes without an
   answer, because Next.js would then replace the page with the browser's error page; after 30

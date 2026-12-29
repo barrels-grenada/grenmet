@@ -48,7 +48,7 @@ export function GoodToKnow() {
               <li key={title}>
                 <NavLink
                   className={cn(
-                    "group flex h-full flex-col rounded-[10px] p-3 md:p-4.5",
+                    "group flex h-full flex-col rounded-3xl p-4 transition-[scale] active:scale-[0.97] motion-reduce:transition-none md:p-5.5",
                     FIELD[icon] ?? "bg-white"
                   )}
                   href={href}

@@ -98,9 +98,10 @@ Check 390, 820, 1180 and 1280 px.
   a link from any page and the Back button work.
 - **Taxi line** (`journey.tsx`, `JourneyLine`; `.taxi-line` in `globals.css`): five
   short steps, down the page on a phone, across it from a tablet up. Keep it short: a
-  phone shows a whole journey on one screen. The words are in `src/lib/journeys.ts`.
+  phone shows a whole journey on one screen. A small plane rolls along the line with
+  the reader's scrolling. The words are in `src/lib/journeys.ts`.
 - **What's at the airport** (`airport-directory.tsx`): one place at a time on a phone,
-  three with photos from a tablet up.
+  chosen with three round photos; all three side by side from a tablet up.
 - **Skip the queue** (`premium-services.tsx`), **Good to know** (`good-to-know.tsx`),
   **While you're in Grenada** (`visit-grenada.tsx`): short entries that each open a page.
   Their words are in `src/lib/first-page.ts`. A name on which two content pages
@@ -124,7 +125,7 @@ Check 390, 820, 1180 and 1280 px.
 - **Menu** (`site-menu-sheet.tsx`): the whole site on one green sign.
 - **Footer** (`site-footer.tsx`): the terminal roof, then a person to call.
 - **Buttons**: green on white, yellow on a dark field, ink on yellow. Corners 8 px;
-  signs 10 to 14 px.
+  signs 10 to 14 px, tiles 24 to 28 px, photos of places round.
 
 ## Do not
 
@@ -134,7 +135,7 @@ Check 390, 820, 1180 and 1280 px.
 - Add shadows, gradients as decoration, or boxes with a thin border around text.
 - Show example flights, or a flight time that is not live as live.
 - Show an airline's mark until the airline supplies its file.
-- Move anything by itself. Smooth scrolling stops with `prefers-reduced-motion`.
+- Move anything by itself: only a tap or the reader's own scrolling moves things. Smooth scrolling stops with `prefers-reduced-motion`.
 
 ## Accessibility
 

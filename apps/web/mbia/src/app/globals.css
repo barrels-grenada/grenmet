@@ -208,6 +208,62 @@ h3 {
   }
 }
 
+/* The plane on the taxi line. It rolls along as the reader scrolls, and stands at the
+   first step where the browser cannot do that or the reader wants less motion. */
+.taxi-way {
+  position: relative;
+  view-timeline: --taxi-way;
+}
+.taxi-plane {
+  position: absolute;
+  top: 0.25rem;
+  left: -8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--gaa-ink);
+  background: var(--gaa-yellow);
+  border-radius: 50%;
+}
+.taxi-plane svg {
+  rotate: 135deg;
+}
+@media (width >= 48rem) {
+  .taxi-plane {
+    top: -8px;
+    left: -6px;
+  }
+  .taxi-plane svg {
+    rotate: 45deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .taxi-plane {
+      animation: taxi-down linear both;
+      animation-timeline: --taxi-way;
+      animation-range: entry 90% exit 10%;
+    }
+    @media (width >= 48rem) {
+      .taxi-plane {
+        animation-name: taxi-across;
+      }
+    }
+  }
+}
+@keyframes taxi-down {
+  to {
+    top: calc(100% - 3.5rem);
+  }
+}
+@keyframes taxi-across {
+  to {
+    left: calc(100% - 24px);
+  }
+}
+
 /* The saw-tooth roof of the terminal, along the top of the footer. */
 .terminal-roof {
   height: clamp(30px, 5vw, 64px);

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { PlaneLanding, PlaneTakeoff } from "lucide-react";
+import { Plane, PlaneLanding, PlaneTakeoff } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { NavLink } from "@/components/nav-link";
 import type { Journey } from "@/lib/journeys";
@@ -91,34 +91,39 @@ export function JourneyLine() {
         >
           {title}
         </h2>
-        <ol className="taxi-line mt-3 md:mt-7" key={journey}>
-          {steps.map((step) => (
-            <li
-              className="relative grid grid-cols-[5.75rem_1fr] gap-2.5 py-2 pl-7 md:block md:pt-8 md:pl-0"
-              key={step.sign}
-            >
-              <p className="text-[1.3125rem] leading-tight font-black tracking-[-0.04em] md:text-[clamp(1.5625rem,3.3vw,2.875rem)] md:leading-none">
-                {step.sign}
-              </p>
-              <div>
-                <h3 className="text-lg leading-tight font-extrabold tracking-[-0.01em] md:mt-2 lg:text-xl">
-                  {step.title}
-                </h3>
-                <p className="mt-0.5 text-[15px] leading-snug text-white/85">
-                  {step.text}
+        <div className="taxi-way mt-3 md:mt-7">
+          <span aria-hidden="true" className="taxi-plane">
+            <Plane className="size-4.5 fill-current" strokeWidth={1} />
+          </span>
+          <ol className="taxi-line" key={journey}>
+            {steps.map((step) => (
+              <li
+                className="relative grid grid-cols-[5.75rem_1fr] gap-2.5 py-2 pl-7 md:block md:pt-8 md:pl-0"
+                key={step.sign}
+              >
+                <p className="text-[1.3125rem] leading-tight font-black tracking-[-0.04em] md:text-[clamp(1.5625rem,3.3vw,2.875rem)] md:leading-none">
+                  {step.sign}
                 </p>
-                {step.link ? (
-                  <NavLink
-                    className="text-gaa-yellow inline-flex min-h-11 items-center text-[15px] font-bold underline underline-offset-4"
-                    href={step.link.href}
-                  >
-                    {step.link.label}
-                  </NavLink>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ol>
+                <div>
+                  <h3 className="text-lg leading-tight font-extrabold tracking-[-0.01em] md:mt-2 lg:text-xl">
+                    {step.title}
+                  </h3>
+                  <p className="mt-0.5 text-[15px] leading-snug text-white/85">
+                    {step.text}
+                  </p>
+                  {step.link ? (
+                    <NavLink
+                      className="text-gaa-yellow inline-flex min-h-11 items-center text-[15px] font-bold underline underline-offset-4"
+                      href={step.link.href}
+                    >
+                      {step.link.label}
+                    </NavLink>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

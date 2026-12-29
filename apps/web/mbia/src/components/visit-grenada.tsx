@@ -39,7 +39,7 @@ export function VisitGrenada() {
         {PLACES_TO_SEE.map((place) => (
           <li
             className={cn(
-              "w-59 shrink-0 snap-start overflow-hidden rounded-xl text-white md:w-auto",
+              "w-59 shrink-0 snap-start overflow-hidden rounded-[1.75rem] text-white md:w-auto",
               place.field
             )}
             key={place.title}
@@ -55,10 +55,10 @@ export function VisitGrenada() {
                 src={place.image}
                 width={320}
               />
-              <span className="mx-3.5 mt-3 block text-[1.1875rem] leading-tight font-extrabold tracking-[-0.02em] underline-offset-4 group-hover:underline">
+              <span className="mx-4.5 mt-3 block text-[1.1875rem] leading-tight font-extrabold tracking-[-0.02em] underline-offset-4 group-hover:underline">
                 {place.title}
               </span>{" "}
-              <span className="mx-3.5 mt-0.5 block text-[15px] leading-snug">
+              <span className="mx-4.5 mt-0.5 block text-[15px] leading-snug">
                 {place.text}
               </span>
             </a>
@@ -92,7 +92,7 @@ export function VisitGrenada() {
           </>
         ) : null}
         <a
-          className="group mt-4 block rounded-[10px] bg-[#d9eefb] px-3.5 py-3 md:mt-6 md:px-5 md:py-4"
+          className="group mt-4 block rounded-3xl bg-[#d9eefb] px-5 py-3.5 md:mt-6 md:px-6 md:py-4"
           href={WEATHER_URL}
         >
           <span className="block text-lg leading-tight font-extrabold underline-offset-4 group-hover:underline">

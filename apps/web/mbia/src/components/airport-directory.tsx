@@ -44,21 +44,32 @@ export function AirportDirectory() {
       </h2>
       <fieldset
         aria-label="Where are you?"
-        className="border-gaa-ink mt-3.5 grid grid-cols-3 border-b-[3px] md:hidden"
+        className="mt-3.5 grid grid-cols-3 gap-2 md:hidden"
       >
-        {DIRECTORY.map(({ place, title }) => (
+        {DIRECTORY.map(({ image, place, title }) => (
           <button
             aria-controls={`place-${place}`}
             aria-pressed={place === shown}
             className={cn(
-              "min-h-12 cursor-pointer rounded-t-lg px-0.5 pt-0.5 text-[15px] leading-tight font-extrabold [--focus-offset:-4px]",
-              place === shown &&
-                "bg-gaa-ink text-white [--focus-ring:var(--gaa-yellow)]"
+              "group cursor-pointer rounded-2xl pb-1 text-[15px] leading-tight font-extrabold",
+              place === shown && "underline decoration-[3px] underline-offset-4"
             )}
             key={place}
             onClick={() => setShown(place)}
             type="button"
           >
+            <Image
+              alt=""
+              className={cn(
+                "mx-auto mb-2 size-22 rounded-full border-4 object-cover object-[50%_35%] transition-[scale,border-color] duration-300 motion-reduce:transition-none",
+                place === shown
+                  ? "border-gaa-yellow scale-105"
+                  : "border-gaa-rule scale-90"
+              )}
+              height={88}
+              src={image}
+              width={88}
+            />
             {title}
           </button>
         ))}
@@ -70,7 +81,7 @@ export function AirportDirectory() {
             id={`place-${place}`}
             key={place}
           >
-            <div className="relative hidden h-[clamp(8.75rem,17vw,14.5rem)] overflow-hidden rounded-[10px] md:block">
+            <div className="relative hidden h-[clamp(8.75rem,17vw,14.5rem)] overflow-hidden rounded-full md:block">
               <Image
                 alt={imageAlt}
                 className="object-cover object-[50%_40%]"
@@ -96,7 +107,7 @@ export function AirportDirectory() {
                     >
                       <Icon
                         aria-hidden="true"
-                        className="bg-gaa-green size-11 rounded-lg p-2.5 text-white"
+                        className="bg-gaa-green size-11 rounded-full p-2.5 text-white"
                       />
                       <span>
                         <span className="block text-lg leading-tight font-extrabold tracking-[-0.01em] underline-offset-4 group-hover:underline">

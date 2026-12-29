@@ -9,7 +9,7 @@ export function PremiumServices() {
       aria-labelledby="skip-the-queue"
       className="on-dark bg-gaa-deep text-white md:grid md:grid-cols-[1fr_1.3fr]"
     >
-      <div className="relative h-30 md:h-auto">
+      <div className="relative h-34 overflow-hidden rounded-b-[50%_2rem] md:h-auto md:rounded-none md:rounded-r-[8rem]">
         <Image
           alt="Rows of blue seats in the departure hall"
           className="object-cover object-[50%_60%]"

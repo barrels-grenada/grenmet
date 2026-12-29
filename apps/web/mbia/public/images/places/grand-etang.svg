@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice"><path d="M0 0h320v200H0Z" fill="#00583a"/><path d="M0 120 70 40l54 52 62-72 134 110v70H0Z" fill="#00402a"/><path d="M0 150q80-50 160-34t160-6v90H0Z" fill="#0f8a55"/><ellipse cx="164" cy="152" rx="96" ry="24" fill="#5fc3d8"/><path d="M96 148q30 8 60 0" stroke="#fff" stroke-width="4" fill="none" opacity=".7"/></svg>
+<svg
+  preserveAspectRatio="xMidYMax slice"
+  viewBox="0 0 320 200"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <title>Grand Etang</title>
+  <path d="M0 0h320v200H0Z" fill="#00583a" />
+  <path d="M0 120 70 40l54 52 62-72 134 110v70H0Z" fill="#00402a" />
+  <path d="M0 150q80-50 160-34t160-6v90H0Z" fill="#0f8a55" />
+  <ellipse cx="164" cy="152" fill="#5fc3d8" rx="96" ry="24" />
+  <path
+    d="M96 148q30 8 60 0"
+    fill="none"
+    opacity=".7"
+    stroke="#fff"
+    stroke-width="4"
+  />
+</svg>

@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  BARRELS_SUPPORT_EMAIL,
+  BARRELS_SUPPORT_HREF,
+} from "@barrelsgd/ui/lib/support";
+
 // Renders inside the root layout. Errors reach Sentry on the server through
 // `onRequestError`; this app ships no client Sentry SDK.
 export default function RouteError({
@@ -23,6 +28,13 @@ export default function RouteError({
           Reference: {error.digest}
         </p>
       ) : null}
+      <p className="text-body text-gm-text-secondary">
+        If the page keeps failing, email{" "}
+        <a className="text-gm-blue-ink underline" href={BARRELS_SUPPORT_HREF}>
+          {BARRELS_SUPPORT_EMAIL}
+        </a>
+        .
+      </p>
       <button
         className="bg-gm-blue-ink text-gm-text-inverse rounded-md px-4 py-2 font-medium"
         onClick={() => retry()}

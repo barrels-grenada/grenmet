@@ -89,31 +89,29 @@ export function CarParkStatus() {
   return (
     <section
       aria-labelledby="car-parks-now"
-      className="border-gaa-rule bg-gaa-mist mb-10 rounded-xl border p-6"
+      className="bg-gaa-parking on-dark mb-10 rounded-[14px] p-6 text-white"
     >
       <h2
-        className="font-display text-gaa-navy text-2xl font-semibold"
+        className="text-3xl font-extrabold tracking-[-0.02em]"
         id="car-parks-now"
       >
         Car parks now
       </h2>
-      <ul className="divide-gaa-rule mt-4 divide-y">
+      <ul className="mt-4 divide-y divide-white/30">
         {carParks.map((park) => (
           <li
             className="flex flex-col gap-1 py-4 sm:flex-row sm:justify-between sm:gap-6"
             key={park.name}
           >
             <div className="min-w-0">
-              <p className="text-gaa-ink font-semibold break-words">
-                {park.name}
-              </p>
-              <p className="text-gaa-muted text-sm break-words">{park.place}</p>
+              <p className="font-bold break-words">{park.name}</p>
+              <p className="text-sm break-words text-white/85">{park.place}</p>
             </div>
             <div className="shrink-0 sm:text-right">
-              <p className="text-gaa-navy text-lg font-semibold">
+              <p className="text-xl font-black">
                 {park.level === null ? "Not known" : WORDS[park.level]}
               </p>
-              <p className="text-gaa-muted text-sm">
+              <p className="text-sm text-white/85">
                 {park.recorded_at === null
                   ? "No recent check"
                   : `Checked at ${TIME.format(new Date(park.recorded_at))}`}
@@ -122,7 +120,7 @@ export function CarParkStatus() {
           </li>
         ))}
       </ul>
-      <p className="text-gaa-muted mt-2 text-sm">
+      <p className="mt-2 text-sm text-white/85">
         Airport staff record this by hand, so it can change before you arrive.
       </p>
     </section>

@@ -701,6 +701,21 @@ export {
   useAuthSendEmailChangeCode,
 } from "./useAuthSendEmailChangeCode.js";
 export {
+  authSessionStateMutationKey,
+  authSessionStateMutationOptions,
+  useAuthSessionState,
+} from "./useAuthSessionState.js";
+export {
+  authSessionUnlockMutationKey,
+  authSessionUnlockMutationOptions,
+  useAuthSessionUnlock,
+} from "./useAuthSessionUnlock.js";
+export {
+  authSessionUnlockOptionsMutationKey,
+  authSessionUnlockOptionsMutationOptions,
+  useAuthSessionUnlockOptions,
+} from "./useAuthSessionUnlockOptions.js";
+export {
   authSignInOptionsMutationKey,
   authSignInOptionsMutationOptions,
   useAuthSignInOptions,

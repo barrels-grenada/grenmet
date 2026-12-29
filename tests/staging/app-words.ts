@@ -129,7 +129,7 @@ export const CANCELLED_MESSAGE = "Cancelled. A CAP Cancel message";
 export const DOCS_HOME = /barrels documentation/iu;
 export const DOCS_SEARCH = /search the documentation/iu;
 export const CMS_SIGN_IN = /sign in with your barrels account/iu;
-export const MBIA_HOME = /gateway to the spice of the caribbean/iu;
+export const MBIA_HOME = /flying out or flying in/iu;
 export const MBIA_CONTACT = /contact us/iu;
 export const SIGNAL_HOME = /daily signal|the latest from signal/iu;
 export const SIGNAL_ABOUT = /from grenada\. for curious minds/iu;
@@ -564,10 +564,7 @@ export const APP_WORDS: AppWord[] = [
     name: "MBIA_HOME",
     pattern: MBIA_HOME,
     sources: [
-      at(
-        "apps/web/mbia/src/app/page.tsx",
-        "Gateway to the Spice of the Caribbean </h1>"
-      ),
+      at("apps/web/mbia/src/app/page.tsx", "Flying out or flying in?</h1>"),
     ],
   },
   {

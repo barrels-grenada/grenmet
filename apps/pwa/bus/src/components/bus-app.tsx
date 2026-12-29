@@ -2,12 +2,12 @@
 
 import type { RunView } from "@barrelsgd/api-client";
 import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { DriverToday } from "@/components/driver-today";
 import { MeTab } from "@/components/me-tab";
 import { NextBusTab } from "@/components/next-bus";
-import { OfflineShell } from "@/components/offline-shell";
 import { ReplacedScreen } from "@/components/replaced-screen";
 import { RunGone, RunScreen } from "@/components/run-screen";
 import {
@@ -114,7 +114,6 @@ export function BusApp({
     const { still } = gate;
     return (
       <Frame notSignedOut={notSignedOut} screen={gate.name}>
-        <OfflineShell />
         <SignInScreen
           notice={gate.notice}
           onStart={signIn}
@@ -132,7 +131,6 @@ export function BusApp({
   }
   return (
     <Frame screen={gate.name}>
-      <OfflineShell />
       <Body>
         <Middle>
           <GateMessage gate={gate} retry={retry} />
@@ -292,36 +290,21 @@ const riderTabOf = (tab: Tab) =>
 function useTabs(roles: Roles) {
   const [chosen, setTab] = useState<Tab | null>(null);
   const tabs = tabsOf(roles);
-  const tab = chosen && tabs.includes(chosen) ? chosen : (tabs[0] ?? "me");
+  const first = tabs[0] ?? "me";
+  const tab = chosen && tabs.includes(chosen) ? chosen : first;
+  useBackStep(tab !== first, () => setTab(first));
   return { setTab, tab, tabs };
 }
 
-const RUN_STEP = "bus-run";
-
 /**
- * An open run is one step in the phone's history, so Back closes it. It is known
- * by its run id: a new timetable gives the same run another trip.
+ * The open run. The phone's Back closes it. It is known by its run id: a new
+ * timetable gives the same run another trip.
  */
 function useOpenRun() {
   const [open, setOpen] = useState<number | null>(null);
-  useEffect(() => {
-    const onPop = () => setOpen(null);
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  return {
-    close() {
-      setOpen(null);
-      if (window.history.state?.step === RUN_STEP) {
-        window.history.back();
-      }
-    },
-    open,
-    show(run: RunView) {
-      window.history.pushState({ step: RUN_STEP }, "");
-      setOpen(run.runId);
-    },
-  };
+  const close = () => setOpen(null);
+  useBackStep(open !== null, close);
+  return { close, open, show: (run: RunView) => setOpen(run.runId) };
 }
 
 function SignedIn({
@@ -347,6 +330,7 @@ function SignedIn({
   const { roles } = access;
   const [chosenWay, setWay] = useState<Way | null>(null);
   const [changingStop, setChangingStop] = useState(false);
+  useBackStep(changingStop, () => setChangingStop(false));
   const openRun = useOpenRun();
 
   const { setTab, tab, tabs } = useTabs(roles);
@@ -433,7 +417,6 @@ function SignedIn({
       offline={offline}
       screen={picking ? "stop" : tab}
     >
-      <OfflineShell />
       {tab === "today" ? (
         <DriverToday
           driver={driver}
@@ -585,7 +568,6 @@ function WithoutPart({
       offline={online ? null : "No connection."}
       screen="no-role"
     >
-      <OfflineShell />
       <Body>
         <Middle>
           {known ? (

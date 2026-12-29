@@ -17,7 +17,8 @@ export default async function NewOrganisationPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const gate = await requireGate("/organisations/new");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   const { notice: rawNotice } = await searchParams;
   const notice = noticeFor(Array.isArray(rawNotice) ? rawNotice[0] : rawNotice);
 

@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NAVIGATION, USER } from "../test/fixtures";
@@ -64,6 +70,49 @@ beforeEach(() => {
   navigationState.pathname = "/agenda";
   push.mockClear();
   window.innerWidth = 1024;
+});
+
+describe("who is signed in", () => {
+  const staffSignIn = {
+    account: "a1",
+    signOut: { action: "/auth/logout" },
+  };
+
+  it("shows the name with Not you?, and asks before it signs the person out", async () => {
+    renderShell({ staffSignIn });
+    const button = within(screen.getByRole("banner")).getByRole("button", {
+      name: `Signed in as ${USER.name} Not you?`,
+    });
+    await userEvent.click(button);
+    const dialog = screen.getByRole("dialog", {
+      name: `Signed in as ${USER.name}`,
+    });
+    // An API from before one sign-in for all staff apps ends this app only.
+    expect(dialog).toHaveTextContent(
+      "That can end the other staff apps on this computer too"
+    );
+    const signOut = within(dialog).getByRole("button", {
+      name: "Sign out here",
+    });
+    expect(signOut.closest("form")).toHaveAttribute("action", "/auth/logout");
+    expect(signOut.closest("form")).toHaveAttribute("method", "post");
+    // Another account can be signed in by the time it is pressed.
+    expect(signOut.closest("form")).toHaveFormValues({ account: "a1" });
+  });
+
+  it("names the account in the sign-out of the sidebar too", async () => {
+    renderShell({ staffSignIn });
+    await userEvent.click(
+      screen.getByRole("button", { name: new RegExp(USER.email, "u") })
+    );
+    const item = await screen.findByRole("menuitem", { name: "Sign out" });
+    expect(item.closest("form")).toHaveFormValues({ account: "a1" });
+  });
+
+  it("is left out of an app that does not ask for it", () => {
+    renderShell();
+    expect(screen.queryByText("Not you?")).toBeNull();
+  });
 });
 
 describe("AdminShellFrame", () => {
@@ -171,6 +220,68 @@ describe("touch targets", () => {
     expect(
       screen.getByRole("button", { name: "Toggle Sidebar" }).className
     ).toContain("pointer-coarse:size-11");
+  });
+});
+
+describe("phone menu", () => {
+  const openers = ["Toggle Sidebar", "More"];
+
+  it.each(
+    openers.flatMap(
+      (name) =>
+        [
+          [name, true],
+          [name, false],
+        ] as const
+    )
+  )(
+    "%s restores focus after Escape (opener focused: %s)",
+    async (name, focusOpener) => {
+      window.innerWidth = 390;
+      renderShell();
+      const opener = screen.getByRole("button", { name });
+      const skipLink = screen.getByRole("link", { name: "Skip to content" });
+      const focused = focusOpener ? opener : skipLink;
+      focused.focus();
+      expect(focused).toHaveFocus();
+      fireEvent.click(opener);
+
+      const sheet = await screen.findByRole("dialog", { name: "Sidebar" });
+      const reports = within(sheet).getByRole("link", { name: "Reports" });
+      reports.focus();
+      expect(reports).toHaveFocus();
+      const account = within(sheet).getByRole("button", { name: RE_3 });
+      const user = userEvent.setup();
+      await user.click(account);
+      const menu = await screen.findByRole("menu");
+      await waitFor(() =>
+        expect(menu.contains(document.activeElement)).toBe(true)
+      );
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(sheet).toBeInTheDocument();
+      await waitFor(() => expect(account).toHaveFocus());
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull();
+      await waitFor(() => expect(opener).toHaveFocus());
+    }
+  );
+
+  it("has a named, touch-sized Close button that returns focus to the opener", async () => {
+    window.innerWidth = 390;
+    renderShell();
+    const opener = screen.getByRole("button", { name: "More" });
+    fireEvent.click(opener);
+
+    const sheet = await screen.findByRole("dialog", { name: "Sidebar" });
+    const close = within(sheet).getByRole("button", { name: "Close" });
+    expect(close).toHaveClass("size-11");
+    await userEvent.click(close);
+
+    expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull();
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });
 

@@ -8,7 +8,7 @@ import {
 import { compareContent } from "@/lib/desk/alert-content";
 import { can } from "@/lib/desk/allowed-actions";
 import type { DeskError } from "@/lib/desk/errors";
-import { CHANGED, describeDeskError } from "@/lib/desk/errors";
+import { CHANGED, describeDeskError, mustKeepPage } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 
 /**
@@ -280,8 +280,8 @@ async function whyStopped(
   known: CapLifecycleState
 ): Promise<Pick<StepFailure, "error" | "state">> {
   const error = describeDeskError(caught);
-  // Another account may not read it, and a step refused for that changed nothing.
-  if (error.kind === "account") return { error, state: known };
+  // The read would be refused too, and a step refused for that changed nothing.
+  if (mustKeepPage(error)) return { error, state: known };
   const state = await readState(alertId);
   // The state was just read back, so the notice does not call it unknown.
   return state && error.kind === "unavailable"

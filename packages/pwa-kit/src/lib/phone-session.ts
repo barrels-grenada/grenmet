@@ -8,7 +8,7 @@
 //   it at either limit, and every refresh replaces it.
 // - Each refresh returns a NEW session token that replaces the stored one.
 // - Refreshes are serialised: concurrent callers share one request.
-// - Nothing else goes in localStorage, and nothing in IndexedDB, a cache or a URL.
+// - This class puts nothing else in localStorage (typed work is lib/draft.ts), and nothing in IndexedDB, a cache or a URL.
 
 import { isHttpError, sessionEnded } from "./call-errors";
 import { reportError } from "./report-error";

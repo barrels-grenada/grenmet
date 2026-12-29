@@ -1,6 +1,7 @@
 "use client";
 
 import type { CleanerArea, CleanerVisit } from "@barrelsgd/api-client";
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import { markInstallValue } from "@barrelsgd/pwa-kit/lib/install-state";
 import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
 import { callerFor } from "@barrelsgd/pwa-kit/lib/owner-call";
@@ -837,6 +838,18 @@ export function CleanerWork(props: {
     }
     return null;
   }
+
+  /** From the camera, an area or a report, back to the tab it was opened on. */
+  function leaveWhole() {
+    setNotice(null);
+    setScanProblem(null);
+    setActionProblem(null);
+    show(NO_PANEL);
+  }
+  useBackStep(wholeScreen, leaveWhole);
+  useBackStep(panel.name === "problem" && panel.from === "area", () =>
+    leaveProblem("area")
+  );
 
   if (tab === "me") {
     return null;

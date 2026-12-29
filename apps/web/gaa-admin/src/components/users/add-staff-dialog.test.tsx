@@ -203,9 +203,13 @@ it("asks for the code when roles are given, then adds the person once", async ()
 
 it("keeps what was typed, and sends nothing more, when the code is cancelled", async () => {
   const sent = serveRoleNeedingCode(1);
-  await addPersonWithRole();
+  expect(await addPersonWithRole()).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
   expect(toast.info).toHaveBeenCalledWith(STEP_UP_CANCELLED_MESSAGE);
+  expect(document.activeElement).toContainElement(
+    screen.getByLabelText("Email address")
+  );
+  expect(document.body).not.toHaveFocus();
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();
   expect(screen.getByLabelText("Email address")).toHaveValue("new@example.com");
   expect(screen.getByLabelText("Department and grade")).toHaveValue(

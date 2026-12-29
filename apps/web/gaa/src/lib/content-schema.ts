@@ -61,6 +61,11 @@ export const airportFrontMatter = z.object({
   operational: z.boolean(),
   image: z.string().startsWith("/images/"),
   imageAlt: z.string().min(10),
+  /** The part of the photo that stays in view when it is cropped (CSS object-position). */
+  focus: z.string().default("50% 50%"),
+  /** The years of service, and one or two sentences, for the first page. */
+  years: z.string(),
+  short: z.string(),
   /** Page on the airport website, for passengers. */
   sitePath: z.string().startsWith("/"),
   order: z.number().int(),
@@ -76,6 +81,18 @@ export const projectFrontMatter = z
     status: z.enum(PROJECT_STATUSES),
     /** The year it was completed, or the year the plan is from. */
     year: z.number().int().min(2000).optional(),
+    /**
+     * The project on its colour panel: a very large word or number, a plain
+     * title, a sentence or two and, for finished work, what was delivered.
+     */
+    panel: z.object({
+      sign: z.string().max(5),
+      unit: z.string().optional(),
+      title: z.string(),
+      text: z.string(),
+      points: z.array(z.string()).default([]),
+      link: z.string(),
+    }),
     order: z.number().int(),
   })
   .refine((project) => project.status === "long-term" || project.year, {

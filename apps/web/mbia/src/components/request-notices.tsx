@@ -5,7 +5,7 @@ import Link from "next/link";
 export function ContactLink() {
   return (
     <Link
-      className="text-gaa-navy font-medium underline underline-offset-4"
+      className="text-gaa-ink font-medium underline underline-offset-4"
       href="/contact"
     >
       contact us

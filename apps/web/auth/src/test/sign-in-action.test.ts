@@ -279,7 +279,7 @@ describe("signOutAction", () => {
     expectCookieCleared();
   });
 
-  it("still clears the cookie of a session that has ended", async () => {
+  it("ends a session that is only past its hour, so no staff app is unlocked later", async () => {
     const ended = watchSignOut();
     server.use(sessionUnknown(401));
     await expect(
@@ -287,7 +287,7 @@ describe("signOutAction", () => {
         makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
       )
     ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
-    expect(ended).toEqual([]);
+    expect(ended).toEqual(["one"]);
     expectCookieCleared();
   });
 
@@ -349,11 +349,11 @@ describe("signOutThisDeviceAction", () => {
     expect(mockCookiesSet).not.toHaveBeenCalled();
   });
 
-  it("is not blocked when the auth service is down", async () => {
+  it("is not blocked when the auth service is down, and does not claim more than it did", async () => {
     server.use(sessionUnknown(503), signOutDown);
     await expect(
       signOutThisDeviceAction(makeFormData({ account: JANE }))
-    ).rejects.toThrow("redirect:/signed-out?done=phone");
+    ).rejects.toThrow("redirect:/signed-out?done=phone-unconfirmed");
     expectCookieCleared();
   });
 });

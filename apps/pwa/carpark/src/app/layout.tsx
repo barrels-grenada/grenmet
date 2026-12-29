@@ -1,3 +1,4 @@
+import { OfflineShell } from "@barrelsgd/pwa-kit/components/offline-shell";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { env } from "@/env";
@@ -24,13 +25,19 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e0e0f" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html className="h-full antialiased" lang="en">
-      <body className="font-sans">{children}</body>
+      <body className="font-sans">
+        <OfflineShell app="carpark" enabled={env.OFFLINE_SHELL} />
+        {children}
+      </body>
     </html>
   );
 }

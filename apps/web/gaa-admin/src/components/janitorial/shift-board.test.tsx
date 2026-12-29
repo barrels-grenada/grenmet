@@ -100,6 +100,33 @@ describe("ShiftBoard", () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
+  it("locks the areas of a zone while it is being saved", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(`${BASE}/api/v1/janitorial/zones`, async () => {
+        await held;
+        return HttpResponse.json(shiftBoard.zones[0], { status: 201 });
+      })
+    );
+    renderBoard();
+    fireEvent.click(screen.getByRole("button", { name: "Add zone" }));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Departures" },
+    });
+    const [area] = screen.getAllByRole("checkbox") as [HTMLElement];
+    fireEvent.click(area);
+    expect(area).toBeChecked();
+    fireEvent.submit(area.closest("form") as HTMLFormElement);
+    await waitFor(() => expect(area).toHaveAttribute("aria-disabled", "true"));
+    fireEvent.click(area);
+    expect(area).toBeChecked();
+    answer();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("cancels an assignment with its revision", async () => {
     server.use(
       http.patch(

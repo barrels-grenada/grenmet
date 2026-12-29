@@ -2,6 +2,7 @@
 // session and the answers to the shared-phone questions lead there (ADR-0086).
 
 import type { SessionLoginResponse } from "@barrelsgd/api-client";
+import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
 import { signInFinished } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import type { Dispatch, SetStateAction } from "react";
 import { env } from "@/env";
@@ -176,7 +177,7 @@ export async function stay(
     openApp(session, setGate);
   }
   if (navigator.onLine) {
-    navigate(signedOutAddress(env.AUTH_URL));
+    leaveApp(signedOutAddress(env.AUTH_URL), navigate);
   }
 }
 

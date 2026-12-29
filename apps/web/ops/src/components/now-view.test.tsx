@@ -1,13 +1,9 @@
+import { timeoutSignal } from "@barrelsgd/admin-kit/lib/timeout-signal";
 import type { OpsPicture } from "@barrelsgd/api-client";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  IncidentList,
-  NowView,
-  ShiftTimeline,
-  timeoutSignal,
-} from "@/components/now-view";
+import { IncidentList, NowView, ShiftTimeline } from "@/components/now-view";
 import { formatTime } from "@/lib/picture";
 
 function picture(overrides: Partial<OpsPicture> = {}): OpsPicture {
@@ -319,6 +315,9 @@ describe("NowView", () => {
       "href",
       "/gaa?wall=1"
     );
+    for (const name of ["Incidents", "Ops log", "Wall screen"]) {
+      expect(screen.getByRole("link", { name })).toHaveClass("max-lg:min-h-11");
+    }
     expect(
       screen.getByRole("region", { name: "Quick actions" })
     ).toBeInTheDocument();

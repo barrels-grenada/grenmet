@@ -1,6 +1,4 @@
-import { cn } from "@barrelsgd/ui/lib/utils";
 import Image from "next/image";
-import { AirportSign } from "@/components/airport-sign";
 import { FormerName } from "@/components/former-name";
 import { MdxContent } from "@/components/mdx-content";
 import { PageHeader } from "@/components/page-header";
@@ -22,32 +20,32 @@ export default function AirportsPage() {
   return (
     <>
       <PageHeader lead={lead} title={title} />
-      <ul className="divide-gaa-rule mx-auto max-w-7xl divide-y px-4 lg:px-8">
+      <ul className="mx-auto max-w-[85rem] space-y-16 px-5 py-14 md:space-y-28 md:py-24">
         {getAirports().map((airport) => (
           <li
-            className="grid gap-x-12 gap-y-6 py-10 md:grid-cols-2 lg:py-14"
+            className="grid items-start gap-x-8 gap-y-5 md:grid-cols-2 lg:gap-x-14"
             key={airport.slug}
           >
             <Image
               alt={airport.imageAlt}
-              className={cn(
-                "h-56 w-full rounded-xl object-cover sm:h-80",
-                !airport.operational && "grayscale"
-              )}
+              className="aspect-4/3 w-full rounded-br-[5.625rem] object-cover md:rounded-br-[10rem]"
               height={900}
               src={airport.image}
+              style={{ objectPosition: airport.focus }}
               width={1600}
             />
             <div className="flex flex-col items-start">
-              <AirportSign
-                code={airport.iata ?? airport.icao}
-                operational={airport.operational}
-              />
-              <h2 className="font-display text-gaa-navy mt-4 text-2xl leading-snug font-bold sm:text-3xl">
+              <p
+                aria-hidden="true"
+                className="font-display text-gaa-link text-[clamp(5.5rem,13vw,11.5rem)] leading-[0.84] font-extrabold tracking-[-0.075em]"
+              >
+                {airport.iata ?? airport.icao}
+              </p>
+              <h2 className="font-display text-head text-gaa-navy mt-5 font-extrabold">
                 {airport.name}
               </h2>
               <FormerName name={airport.formerName} />
-              <p className="text-gaa-muted mt-1">
+              <p className="text-gaa-muted mt-2">
                 {airport.place}
                 {airport.operational ? null : ". Currently non-operational."}
               </p>
@@ -67,7 +65,7 @@ export default function AirportsPage() {
                 </div>
               </dl>
               <a
-                className="text-gaa-navy focus-visible:ring-ring mt-4 inline-flex min-h-11 items-center rounded-sm font-semibold underline underline-offset-4 outline-none focus-visible:ring-2"
+                className="mt-4 inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-[5px]"
                 href={`${AIRPORT_SITE_URL}${airport.sitePath}`}
               >
                 {airport.name} on the airport website

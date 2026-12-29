@@ -85,16 +85,44 @@ PAGE_MAP: dict[str, tuple[str, str, str | None]] = {
     "multi-million-dollar-airport-upgrade": ("news", "multi-million-dollar-airport-upgrade", None),
 }
 
-# Edited by hand after the conversion (the new name of the airport on Carriacou):
-# not written again. They stay in PAGE_MAP, because links to them need their route.
+# Edited by hand after the conversion (the new name of the airport on Carriacou, whole
+# leads, lists instead of run-on lines, numbers that can be tapped): not written
+# again. They stay in PAGE_MAP, because links to them need their route.
 HAND_EDITED = {
     "about-gaa",
+    "accessibility",
+    "advertising-promotions",
+    "agriculture-control-quarantine",
+    "air-cargo-services",
+    "air-service-development",
+    "airport-lounges",
+    "aviation-support-services",
+    "baggage-polices",
     "careers-opportunities",
+    "check-in-procedures",
+    "community-engagement",
     "company-profile",
+    "customs-duty-free-regulations",
+    "dine",
+    "executive-lounge",
+    "fast-track-meet-greet",
+    "filming-photography",
+    "gaa-unveils-30-year-plan-to-transform-maurice-bishop-international-airport",
+    "ground-transportation",
+    "health-safety-protocols",
+    "iam-jet-centre-lounge",
     "lauriston-airport-development",
     "lauriston-airport-history",
     "leadership-governance",
+    "meeting-events-spaces",
+    "multi-million-dollar-airport-upgrade",
     "ongoing-upcoming-projects",
+    "our-partners",
+    "parking-at-mbia",
+    "shopping",
+    "sustainability-community",
+    "vip-diplomatic-lounge",
+    "visa-immigration-guidelines",
 }
 
 # old path segment -> new route, for rewriting internal links

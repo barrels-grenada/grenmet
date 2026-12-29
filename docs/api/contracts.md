@@ -23,7 +23,9 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the last move the page showed (`custody_id` of the key); handing it over at the desk and reporting it lost or found name the move alone (before 2027-01-15 `loan_id`). A vehicle check names the release it was made after (`release_id`, required and null when there is none; a check for an earlier release is kept and does not count), a release names the block it lifts (`block_id`); a stale key step or release is 409. An update of a vehicle or a key names in `seen` what the page showed of every field it changes (required since 2027-01-15); 409 when somebody changed one of them.
+
+[Airport tenancies](tenancies-reference.md): saving the conditions of a hand-over check names the `revision` that was read (required since 2027-01-15, 0 before the first save); a stale one is 409. Updates of units and companies name in `seen` how the record was shown, and `insured` says whether a tenancy is insured today. `GET /api/v1/tenancies/org/me` answers what the signed-in person may do.
 
 ## Scoped HR account administration
 
@@ -844,7 +846,7 @@ outliers moved, with no aliases (operation IDs unchanged unless noted):
 | `/auth/modern/security*`                                                    | `/auth/users/me/security*`                                                                     |
 | `GET /2fa/status`, `POST /2fa/{setup,activate,disable}`                     | `GET /auth/users/me/security/2fa`, `POST /auth/users/me/security/2fa/{setup,activate,disable}` |
 
-**Reset and sign in (#3085).** `POST /auth/password/reset/sign-in` (public: the single-use reset link is the proof, 5 a minute) takes `{ token, new_password, totp_code?, client_type?, app_name? }`, saves the password like `POST /auth/password/reset` (every session of the account ends) and answers `{ message, session }` with a new session in the shape of `POST /auth/sessions` (`session` is null for an account still waiting to set a password, which password sign-in refuses). An account with two-step verification must send `totp_code`: without a right one the answer is 400 "Two-factor authentication code required or invalid" and nothing changes, the link stays usable. Additive: `POST /auth/password/reset` is unchanged and returns no session.
+**Reset and sign in (#3085).** `POST /auth/password/reset/sign-in` (public: the single-use reset link is the proof, 5 a minute) takes `{ token, new_password, totp_code?, client_type?, app_name? }`, saves the password like `POST /auth/password/reset` (every session of the account ends) and answers `{ message, session }` with a new session in the shape of `POST /auth/sessions` (`session` is null for an account still waiting to set a password, which password sign-in refuses). An account with two-step verification must send `totp_code`: without a right one the answer is 400 "Two-factor authentication code required or invalid" and nothing changes, the link stays usable. **Deprecated 27 Dec 2026** (ADR-0086, amended the same day): the reset page uses `POST /auth/password/reset`, which ends every session, opens none and answers `{ message, email, password_ready }` (`password_ready` is false for an account still waiting to set a password, which signs in with an emailed code) and clears the sign-in lock of wrong passwords, not the authenticator's; the person then signs in with the new password and any second step, as OWASP advises. Remove the route in the release after the one that ships this.
 
 **Breached passwords (#2422).** These routes answer 400 "This password has appeared in a known data breach. Choose a different password." when the new password is listed in a breach: `POST /auth/users` (admin-created account), `PATCH /auth/users/{user_id}` when the body sends `password`, `PATCH /auth/users/me/password`, `POST /auth/password/reset`, `POST /auth/password/reset/sign-in`, `POST /auth/password/setup/confirm` (sign-in setup and activation links), and the email-verification link that sets a password. Each check runs after the token lookup or the current-password check and before the link is spent or any field changes. Not checked: public sign-up (it takes no password), sign-in (`POST /auth/token` and the other login routes), seeding, and random placeholder passwords. The check sends only the first five hex characters of the password's SHA-1 to the Pwned Passwords range API, fails open after 2 seconds, and is on in production only unless `BREACH_CHECK_ENABLED` says otherwise (`docs/env.md`).
 
@@ -903,14 +905,15 @@ A later release (#2919) adds a key id, issuer and per-app audience to access tok
 Clients must treat the token as opaque.
 Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
 permission, staff-scope apps, CMS) last 12 hours from sign-in
-with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
+with a 1-hour idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
 shorten the absolute limit, but no registered app sets one (#3757, ADR-0086): every app gets the
 everyday rule (30 days, 14 idle) unless the person is privileged, so clients must not assume
 30 days for every person. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
-`session_idle`, and the session is revoked. The code is on the first refusal only: a repeat
+`session_idle`, and the session is revoked. An idle session of a staff app answers `session_locked`
+instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. `POST /auth/sessions/state` allows 300 requests a minute for each session, `unlock` and `unlock/options` 30 (429 after that). `DELETE /auth/users/me/security/sessions/{session_id}` on a staff app ends the whole sign-in of that browser, on an account session also its staff apps, on any other app that app only. The code of a revoked session is on the first refusal only: a repeat
 exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
 validation (plain 401) before the session check, so clients must not rely on the code being
 present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is
@@ -1573,8 +1576,14 @@ record names what the sender saw: publishing names the draft's `version` and
 `revision`, a start names `template_version`, a finish names `answer_keys`, and
 a finding raised by hand or a correction carries a `client_key`. A 409 of a
 change may carry `code` and data beside `detail`.
+Plan changes can send the plan's `state_key`. Plan and checklist creations
+accept an optional `Idempotency-Key`. A finding that is read reports `can_solve`
+and `can_mark_not_solved` for the signed-in person; the answer to a change
+leaves both false.
 Publishing needs `severity` and `fault_label` on every point that can fail,
-and solving a finding publishes `inspections.finding_solved`.
+solving a finding publishes `inspections.finding_solved`, and a change of its severity,
+date or photos after an order was asked for publishes `inspections.finding_changed`,
+and accepting it then publishes `inspections.finding_accepted`.
 
 ## Pagination
 
@@ -1960,7 +1969,9 @@ authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
 **Notifications.** `notify()` writes in-app rows plus an email outbox inside the
 caller's transaction; the worker sends email every 30 s (React Email `notification`
 template via web-auth, Jinja fallback, delivered through Resend/SMTP) and runs the daily
-reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link.
+reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link. Concurrent
+ungrouped notices with the same recipient and dedupe key create one inbox record and
+at most one email delivery.
 
 **GMS staff notifications** (`src/notifications/gms.py`, no endpoints of their own; people
 choose the bell and email per event through `/notifications/preferences`). Eight events:
@@ -2484,7 +2495,7 @@ Leave balances come only from the append-only `hr.leave_balance_event` ledger, w
 
 ### Employee membership and account security
 
-Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
+Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. Each session carries `current_sign_in` (default false): true for every app of the sign-in that asks, so a page can end the other devices and keep this browser signed in. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
 
 Managed HR workflows must be created through their form submission endpoints. Public generic workflow creation cannot attach a new workflow to a managed HR record. Finalization validates the record's authoritative workflow and department before status or balance changes. The dashboard honours `roster.view` for department data and preserves personal roster access when that permission is absent.
 
@@ -3602,7 +3613,7 @@ record; a client never supplies an organisation or department.
 
 ### Stores budget requests
 
-A department asks to spend from its budget on one item (#1894, API only). Same
+A department asks to spend from its budget on one item (#1894; pages in Ops at `/<org>/budget`). Same
 tenancy as requisitions: organisation and department come from the asker's
 employment record, never from the client. A request is decided in three steps
 in a fixed order (department manager, director, general manager), then the
@@ -3617,7 +3628,13 @@ accounts office receives it. All under `/stores`.
 - `POST /stores/budget-requests`, `PATCH …/{id}` (`stores.budget_request.write`,
   asker only, draft only): amounts are minor units with a three-letter currency;
   balance and `over_budget` are worked out in the answer. A `substitute` needs
-  `replaces_item` and `substitute_reason` (422).
+  `replaces_item` and `substitute_reason` (422). A new request needs the header
+  `Idempotency-Key` (required since 2027-01-15, 400 without it): the same request sent
+  again with the same key answers the first one as it is now, for as long as it exists;
+  the same key with other content is 409.
+- Every request answers `nobody_can_sign`: it waits for a step, or for the accounts
+  office, that nobody who holds the role may take. The asker and whoever can repair it
+  are told, once each time it happens.
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
   only, until the first yes of the round). A change, a submit and a cancel name the
   `revision` and `round` the asker was looking at (required; every change of the draft moves
@@ -3650,10 +3667,21 @@ accounts office receives it. All under `/stores`.
   `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
   only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
   carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
-  above zero and the currency is XCD, USD, EUR or GBP.
+  above zero and the currency is XCD, USD, EUR or GBP. The deputy answer also says
+  `can_sign`, `waiting_count` (requests that wait for this deputy),
+  `waiting_for_other_count` (those that stay with an earlier deputy who can still sign) and
+  `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
+  the same people are told when the deputy can no longer sign, or can again.
+- `PUT /stores/budget-deputy` also names `replaces`, the deputy that was shown (null for
+  none); 409 when it is somebody else by then. An optional `state_key` from the deputy
+  answer also detects a new appointment of the same person. Send null for no appointment.
+  `GET /stores/budget-deputy/people` (same
+  key) lists who can be named: name and department of the active employees with the right
+  to read as deputy, without the caller. A second approval of the same step by the same
+  person is 409 with "This was saved already".
 - `GET /stores/access` also answers `can_read_budget_requests`,
   `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
-  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+  `can_receive_budget_requests`, `can_manage_budget_deputy` and `department_name` (additive).
 
 ## OpenAPI and generated-client rules
 
@@ -3982,6 +4010,10 @@ accept optional `organisation_id`; legacy omitted context remains superuser-only
 department if employment has not yet been recorded. `StaffInput.organisation_id`
 is optional for compatibility but, when supplied, must match the saved department.
 
+`GET /hr/org/staff` adds optional `employment_status` to each row. Its value is
+null when no employment is recorded. The read still requires organisation-wide
+`hr.staff.read`.
+
 `StaffSetup.version` (optional in the schema, so that a client newer than the API still reads the rows; the server always fills it) is an opaque short hash of the stored state the two HR Setup forms can
 change: of the employment its department, grade, employee number, type, start, continuous
 service, probation and source facts and supervisor, of the credential `mailbox_ready`; not
@@ -4296,6 +4328,8 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+The unit and company lists accept an optional exact `unit_id` and `tenant_id`,
+respectively, scoped to the header organisation.
 
 ## Barrels Parking
 
@@ -4311,6 +4345,11 @@ never the last level.
 manager requires an explicit role grant.
 `GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
 past their time.
+Application creation and visitor issue accept an optional `Idempotency-Key` header.
+Corrections accept the optional application `version` that was shown.
+Saving an access level names in `replaces` the level that was read (see the
+[reference](passes-reference.md); required since 2027-01-15, null for a new one, 409 when
+it is different now).
 
 ## Operations log (ADR-0067, issue #1874)
 
@@ -4582,7 +4621,15 @@ is no longer checked by any route, bundles still hold it).
   open it again first). `done_by` says who marked it done and `can_verify` whether the
   caller may verify it. An action done before that was recorded has no `done_by` and is
   opened and marked done again before anybody verifies it (409). The owner is notified
-  (`cases.action_assigned`). `overdue` is true for an open action past its due date (the date in Grenada).
+  (`cases.action_assigned`). `POST .../actions/{action_id}/owner-corrections` (`user_id`,
+  `reason`) records that an earlier owner had an open action by mistake, so that they may
+  verify it. It needs `safety.cases.write` and is refused to whoever ever owned the action
+  or marked it done (403; an organisation administrator without a part in it can always
+  say it), and is never said of the present owner or of whoever marked it done or owned it
+  when it was (409). The person counts as an earlier owner again once whoever said it owns
+  the action or marks it done. `correctable_owners` lists whom the caller may name and
+  `owner_corrections` what was said. `overdue` is true for an open action past its due
+  date (the date in Grenada).
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
   never writes: until the organisation first writes a factor or an investigation, the

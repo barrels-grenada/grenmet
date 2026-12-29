@@ -1,13 +1,19 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
+import { budgetFormPage } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
+import { fleetFormPage } from "@/lib/fleet/pages";
+import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { passFormPage } from "@/lib/passes/pages";
 import { reportFormPage } from "@/lib/report-pages";
 import {
   FOUND_ITEMS_PAGE,
   foundItemsReturnTo,
   requestFormPage,
 } from "@/lib/requests/pages";
+import { tenancyFormPage } from "@/lib/tenancies/pages";
+import { workFormPage } from "@/lib/work/pages";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
@@ -57,7 +63,17 @@ function formPage(pathname: string): string {
   if (issue) return `/${org}/safety/${issue[1]}`;
   if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
   if (LOG_AIRPORT_POST.test(route)) return `/${org}/log/airports`;
-  return reportFormPage(org, route) ?? requestFormPage(org, route) ?? "/";
+  return (
+    reportFormPage(org, route) ??
+    inspectionFormPage(org, route) ??
+    fleetFormPage(org, route) ??
+    passFormPage(org, route) ??
+    tenancyFormPage(org, route) ??
+    budgetFormPage(org, route) ??
+    workFormPage(org, route) ??
+    requestFormPage(org, route) ??
+    "/"
+  );
 }
 
 export function signInAfterPost(request: Request) {

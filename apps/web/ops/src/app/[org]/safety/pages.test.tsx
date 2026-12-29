@@ -32,13 +32,9 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
 }));
 vi.mock("@/components/shell", () => ({
-  Shell: ({
-    children,
-    menu,
-  }: {
-    children: ReactNode;
-    menu?: { safety: boolean };
-  }) => <main data-safety={String(Boolean(menu?.safety))}>{children}</main>,
+  Shell: ({ children, safety }: { children: ReactNode; safety?: boolean }) => (
+    <main data-safety={String(Boolean(safety))}>{children}</main>
+  ),
 }));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
@@ -50,7 +46,7 @@ vi.mock("@/lib/session", () => ({
     }),
 }));
 
-import { SafetyCard } from "@/components/safety/now-card";
+import { SafetyCard, SafetyCardWaiting } from "@/components/safety/now-card";
 import IssuePage, { metadata } from "./[programme]/[id]/page";
 import NewPage from "./new/page";
 import ListPage from "./page";
@@ -168,6 +164,28 @@ async function showIssue(issue: CaseDetail) {
 const button = (name: string) => screen.queryByRole("button", { name });
 
 describe("the list of issues", () => {
+  it("gives issue title links a touch target below lg", async () => {
+    issues = [anIssue()];
+    await showList();
+    const list = screen.getByRole("list", { name: "Issues" });
+    const title = within(list).getByRole("link", { name: "Faded stop line" });
+    expect(title).toHaveClass("inline-block", "max-lg:min-h-11");
+  });
+
+  it("sets the step and risk selects to base text below lg", async () => {
+    await showList();
+    const filters = screen.getByRole("form", { name: "Filter the issues" });
+    expect(filters).toHaveClass(
+      "max-lg:**:data-[slot=native-select]:text-base"
+    );
+    for (const name of ["Step", "Risk now"]) {
+      expect(within(filters).getByRole("combobox", { name })).toHaveAttribute(
+        "data-slot",
+        "native-select"
+      );
+    }
+  });
+
   it("starts with what waits for me and links to the place", async () => {
     const item = {
       action_id: null,
@@ -317,6 +335,16 @@ describe("two hundred issues", () => {
 describe("the Now card", () => {
   const show = async () =>
     render(await SafetyCard({ accessToken: "tok", org: "gaa" }));
+
+  it("gives the safety link a touch target while loading and once loaded", async () => {
+    const link = () =>
+      screen.getByRole("link", { name: "Open the safety issues" });
+    const pending = render(<SafetyCardWaiting org="gaa" />);
+    expect(link()).toHaveClass("inline-block", "max-lg:min-h-11");
+    pending.unmount();
+    await show();
+    expect(link()).toHaveClass("inline-block", "max-lg:min-h-11");
+  });
 
   it("counts what FastAPI counted", async () => {
     work = { ...NO_WORK, late_actions: 1, open_cases: 12 };
@@ -511,7 +539,8 @@ describe("one issue", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save what happened" }));
     const saving = await screen.findByText("Saving…");
     expect(field.closest("[inert]")).not.toBeNull();
-    expect(saving).toHaveFocus();
+    // The focus follows a moment later.
+    await waitFor(() => expect(saving).toHaveFocus());
     refuse(Response.json({ message: "Not now" }, { status: 409 }));
     const alert = await screen.findByRole("alert");
     await waitFor(() => expect(alert).toHaveFocus());

@@ -10,8 +10,8 @@ import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
 import { HANDOVER_CONFLICTS, loadHandoverList } from "@/lib/handover";
 import { toLocalInput } from "@/lib/log-day";
-import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Shift handover" };
 
 const FIELD =
-  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base sm:text-sm";
+  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base lg:text-sm";
 const LINK =
   "hover:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 text-sm";
 const BUTTON =
@@ -59,7 +59,7 @@ function Handovers({
       {handovers.map((h) => (
         <li className="bg-card rounded-md border p-3" key={h.id}>
           <a
-            className="inline-block py-1 font-medium underline underline-offset-2"
+            className="inline-block py-1 font-medium underline underline-offset-2 max-lg:min-h-11 max-lg:content-center"
             href={`${base}/log/handovers/${encodeURIComponent(h.id)}`}
           >
             {when(h.period_from)} to {when(h.period_to)}
@@ -160,7 +160,7 @@ function LogPicker({
       className="flex flex-wrap items-end gap-3"
       method="get"
     >
-      <label className="block text-sm">
+      <label className="block max-w-full min-w-0 text-sm">
         Log
         <select className={FIELD} defaultValue={list.logId ?? ""} name="log">
           {list.logs.map((l) => (
@@ -246,7 +246,7 @@ export default async function HandoverListPage({
   const jar = await cookies();
   const flash = flashOn(jar, here);
   const session = await requireSession(here);
-  const menuRead = menuFor(session.accessToken, org);
+  const safetyMenu = hasSafety(session.accessToken, org);
   const read = (name: string) => jar.get(name)?.value;
   const returningLog =
     flash === SIGNED_OUT_FLASH
@@ -258,7 +258,7 @@ export default async function HandoverListPage({
     log ?? returningLog,
     Number(page ?? "1")
   );
-  const menu = await menuRead;
+  const safety = await safetyMenu;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -287,16 +287,18 @@ export default async function HandoverListPage({
       : said;
   return (
     <Shell
+      account={session.userId}
       email={session.email}
-      menu={menu}
       name={session.name}
       org={org}
+      safety={safety}
       title={
         result.kind === "ok"
           ? `${result.organisationName}, shift handover`
           : "Shift handover"
       }
     >
+      <h1 className="text-2xl font-semibold">Shift handover</h1>
       <a className={LINK} href={`${base}/log`}>
         Back to the log
       </a>

@@ -3,18 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import { WriterProvider } from "@/components/writer";
-import { menuFor } from "@/lib/menu";
 import type { NoticeWords } from "@/lib/notice";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
-/** Controls a thumb can hit, the same on every report page. */
-export const LINK =
-  "hover:bg-muted inline-flex min-h-12 items-center gap-2 rounded-md border px-4";
-export const BUTTON =
-  "bg-primary text-primary-foreground inline-flex min-h-12 items-center justify-center gap-2 rounded-md px-5 font-medium";
-export const FIELD =
-  "bg-background mt-1 block min-h-12 w-full rounded-md border px-3 py-2 text-base";
+export { BUTTON, FIELD, LINK } from "@/components/controls";
 
 type Outcome<T> =
   | { kind: "ok"; organisationName: string; data: T }
@@ -27,8 +21,8 @@ type Outcome<T> =
 export async function ReportFrame<T>({
   children,
   load,
-  module = "the ops log",
   org,
+  part = "the ops log",
   path,
   returnTo = path,
   title,
@@ -37,9 +31,9 @@ export async function ReportFrame<T>({
 }: {
   children: (data: T, organisationName: string) => React.ReactNode;
   load: (accessToken: string) => Promise<Outcome<T>>;
-  /** What has to be switched on for this page, for example "the ops log". */
-  module?: string;
   org: string;
+  /** What the organisation needs for this page. */
+  part?: string;
   /** The page's own address, without the query. */
   path: string;
   /** The page to reopen after sign-in, including any validated query. */
@@ -51,19 +45,20 @@ export async function ReportFrame<T>({
 }) {
   const flash = flashOn(await cookies(), path);
   const session = await requireSession(returnTo);
-  const menuRead = menuFor(session.accessToken, org);
+  const safetyMenu = hasSafety(session.accessToken, org);
   const result = await load(session.accessToken);
-  const menu = await menuRead;
+  const safety = await safetyMenu;
   if (result.kind === "signed-out") {
     redirect(`/signin?returnTo=${encodeURIComponent(returnTo)}`);
   }
   if (result.kind === "not-found") notFound();
   return (
     <Shell
+      account={session.userId}
       email={session.email}
-      menu={menu}
       name={session.name}
       org={org}
+      safety={safety}
       title={
         result.kind === "ok" ? `${result.organisationName}, ${title}` : title
       }
@@ -76,7 +71,7 @@ export async function ReportFrame<T>({
       ) : (
         <p role="alert">
           {result.kind === "no-access"
-            ? `${what} are not part of your role, or ${module} is not switched on for this organisation. Ask an administrator.`
+            ? `Your role does not include ${what.charAt(0).toLowerCase()}${what.slice(1)}, or ${part} is not switched on for this organisation. Ask an administrator.`
             : `${what} could not be loaded. Try again in a moment.`}
         </p>
       )}

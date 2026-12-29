@@ -35,8 +35,8 @@ export default async function RequestPage({
   return (
     <ReportFrame
       load={(token) => loadRequest(token, org, id)}
-      module="public requests"
       org={org}
+      part="public requests"
       path={`/${org}/requests/${id}`}
       title="request"
       what="The requests"

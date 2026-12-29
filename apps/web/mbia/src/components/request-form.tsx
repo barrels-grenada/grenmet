@@ -34,20 +34,20 @@ function Received({ received }: { received: SenderRequestReceived }) {
   return (
     <div className="space-y-4">
       <h2
-        className="font-display text-gaa-navy text-2xl font-semibold outline-none"
+        className="text-sign font-extrabold outline-none"
         ref={heading}
         tabIndex={-1}
       >
         We received your request
       </h2>
       <p>Your reference is</p>
-      <p className="bg-gaa-mist text-gaa-navy-ink w-fit rounded-xl px-4 py-3 text-xl font-semibold tracking-wide tabular-nums">
+      <p className="bg-gaa-yellow text-gaa-ink w-fit rounded-[10px] px-4 py-3 text-xl font-semibold tracking-wide tabular-nums">
         {received.reference}
       </p>
       <p className="text-gaa-muted">
         Please keep it. With this reference and your email address you can{" "}
         <Link
-          className="text-gaa-navy font-medium underline underline-offset-4"
+          className="text-gaa-ink font-medium underline underline-offset-4"
           href="/requests#look-up"
         >
           look up the state of your request
@@ -204,7 +204,7 @@ function OpenForm({
       onSubmit={handleSubmit}
     >
       {definition.notice ? (
-        <p className="bg-gaa-mist text-gaa-ink rounded-xl p-4">
+        <p className="bg-gaa-mist text-gaa-ink rounded-[10px] p-4">
           {definition.notice}
         </p>
       ) : null}
@@ -241,7 +241,7 @@ function OpenForm({
         </p>
       ) : null}
       <Button
-        className="bg-gaa-navy hover:bg-gaa-navy-deep h-11 px-6 text-base text-white"
+        className="bg-gaa-green hover:bg-gaa-deep min-h-13 px-6 pt-0.5 text-[17px] font-extrabold text-white"
         disabled={sending}
         type="submit"
       >

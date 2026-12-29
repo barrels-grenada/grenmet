@@ -1452,7 +1452,10 @@ async def car_park(w: World) -> Params:
 PROPERTY = "/tenancies/org"
 LEASE = PROPERTY + "/leases/{tenancy_id}"
 CHECK = PROPERTY + "/handovers/{check_id}"
-READINGS = {"lines": [{"area": "Hall", "item": "Door", "condition": "Good"}]}
+READINGS = {
+    "revision": 1,
+    "lines": [{"area": "Hall", "item": "Door", "condition": "Good"}],
+}
 
 
 async def property_unit(w: World) -> Params:
@@ -1542,7 +1545,7 @@ async def property_check(w: World) -> Params:
     recorder = await _member_with(w, w.a, "tenancies-handovers")
     saved = await w.client.put(
         API + CHECK.format(check_id=check["id"]),
-        json=READINGS,
+        json={**READINGS, "revision": 0},
         headers=headers_for(recorder, w.a.org_id),
     )
     assert saved.status_code == 200, saved.text
@@ -1555,7 +1558,7 @@ PASS_FORM = {
     "phone": "5550000",
     "action": "new",
     "level_code": "landside",
-    "conditions_version": "v1",
+    "conditions_version": "1",
     "agreed": True,
 }
 PASS_BASE = "/passes/org/applications"
@@ -1565,6 +1568,7 @@ PASS_PATH = PASS_BASE + "/{pass_id}"
 async def pass_submitted(w: World) -> Params:
     for tenant in (w.a, w.b):
         tenant.owner = await _member_with(w, tenant, "passes-security-manager")
+    await _made(w, "/passes/org/conditions", {"text": "Conditions"})
     applicant = await _member_with(w, w.a, "passes-applicant")
     row = await _made(w, PASS_BASE, PASS_FORM, by=applicant)
     return {"pass_id": row["id"]}
@@ -1572,6 +1576,7 @@ async def pass_submitted(w: World) -> Params:
 
 async def pass_returned(w: World) -> Params:
     manager = await _member_with(w, w.a, "passes-security-manager")
+    await _made(w, "/passes/org/conditions", {"text": "Conditions"}, by=manager)
     for tenant in (w.a, w.b):
         tenant.owner = await _member_with(w, tenant, "passes-applicant")
     row = await _made(w, PASS_BASE, PASS_FORM)
@@ -1659,11 +1664,11 @@ async def fleet_offer(w: World, *, incoming: bool = True) -> Params:
 
 
 def fleet_loan(params: Params) -> dict[str, Any]:
-    return fleet_phone(loan_id=params["loan_id"])
+    return fleet_phone(custody_id=params["custody_id"])
 
 
 def fleet_answer(params: Params) -> dict[str, Any]:
-    return fleet_loan(params) | {"offer_id": params["offer_id"]}
+    return fleet_phone(loan_id=params["loan_id"], offer_id=params["offer_id"])
 
 
 async def fleet_outgoing(w: World) -> Params:
@@ -1672,12 +1677,12 @@ async def fleet_outgoing(w: World) -> Params:
 
 async def fleet_lost(w: World) -> Params:
     params = await fleet_key(w)
-    await _made(
+    entry = await _made(
         w,
         f"/fleet/org/keys/{params['key_id']}/lost",
-        fleet_phone(loan_id=None, reason="Missing."),
+        fleet_phone(custody_id=None, reason="Missing."),
     )
-    return params
+    return params | {"custody_id": entry["id"]}
 
 
 async def fleet_vehicle(w: World) -> Params:
@@ -1720,6 +1725,7 @@ def fleet_check(_params: Params) -> dict[str, Any]:
     current = LISTS["car"][-1]
     return fleet_phone(
         list_version=current.version,
+        release_id=None,
         answers=[{"key": point.key, "answer": "ok"} for point in current.points],
     )
 
@@ -1821,6 +1827,19 @@ async def cases_assessed(w: World) -> Params:
         "member_id": str(officer.id),
         "b_member_id": str(w.b.owner.id),
     }
+
+
+async def cases_handed_on(w: World) -> Params:
+    """The action of ``cases_assessed`` after its first owner passed it on."""
+    params = await cases_assessed(w)
+    next_owner = await _member_with(w, w.a, "safety-officer")
+    given = await w.client.patch(
+        f"{API}{SAFETY}/cases/{params['case_id']}/actions/{params['action_id']}",
+        headers=headers_for(w.a.owner, w.a.org_id),
+        json={"owner_user_id": str(next_owner.id)},
+    )
+    assert given.status_code == 200, given.text
+    return {**params, "earlier_owner_id": params["member_id"]}
 
 
 async def cases_investigating(w: World) -> Params:
@@ -2557,6 +2576,7 @@ CASES: list[Case] = [
         other_body=lambda p: {"file_id": p["b_file_id"]},
     ),
     Case("POST", f"{WO}/cancel", maintenance, {"version": 1, "reason": "Twice"}),
+    Case("POST", f"{WO}/take", maintenance, {"version": 1}),
     Case("POST", f"{WO}/start", work_at(), {"version": 2}),
     Case("POST", f"{WO}/pause", work_at("start"), {"version": 3, "reason": "Rain"}),
     Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),
@@ -2586,14 +2606,18 @@ CASES: list[Case] = [
         "PUT",
         PROPERTY + "/units/{unit_id}",
         property_unit,
-        {**property_support.UNIT, "code": "K2"},
+        {**property_support.UNIT, "code": "K2", "seen": property_support.UNIT},
     ),
     Case("DELETE", PROPERTY + "/units/{unit_id}", property_unit),
     Case(
         "PUT",
         PROPERTY + "/tenants/{tenant_id}",
         property_draft,
-        {**property_support.TENANT, "active": False},
+        {
+            **property_support.TENANT,
+            "active": False,
+            "seen": property_support.TENANT,
+        },
     ),
     Case("GET", PROPERTY + "/tenants/{tenant_id}/contacts", property_draft),
     Case(
@@ -2648,7 +2672,12 @@ CASES: list[Case] = [
     Case("POST", "/passes/org/cards/{pass_id}/return", pass_issued),
     Case("POST", "/passes/org/visitors/{visitor_id}/return", visitor_out),
     Case("GET", "/fleet/org/keys/{key_id}", fleet_key),
-    Case("PATCH", "/fleet/org/keys/{key_id}", fleet_key, {"note": "Update"}),
+    Case(
+        "PATCH",
+        "/fleet/org/keys/{key_id}",
+        fleet_key,
+        {"note": "Update", "seen": {"note": None}},
+    ),
     Case("GET", "/fleet/org/keys/{key_id}/history", fleet_key),
     Case(
         "POST",
@@ -2672,16 +2701,16 @@ CASES: list[Case] = [
         "POST",
         "/fleet/org/keys/{key_id}/lost",
         fleet_key,
-        fleet_phone(loan_id=None, reason="Stop"),
+        fleet_phone(custody_id=None, reason="Stop"),
     ),
-    Case("POST", "/fleet/org/keys/{key_id}/found", fleet_lost, fleet_phone()),
+    Case("POST", "/fleet/org/keys/{key_id}/found", fleet_lost, fleet_loan),
     Case("POST", "/fleet/org/keys/{key_id}/retire", fleet_key, {"reason": "End"}),
     Case("GET", "/fleet/org/vehicles/{vehicle_id}", fleet_vehicle),
     Case(
         "PATCH",
         "/fleet/org/vehicles/{vehicle_id}",
         fleet_vehicle,
-        {"licence_until": "2027-01-12"},
+        {"licence_until": "2027-01-12", "seen": {"licence_until": None}},
     ),
     Case("GET", "/fleet/org/vehicles/{vehicle_id}/history", fleet_vehicle),
     Case("GET", "/fleet/org/vehicles/{vehicle_id}/check-list", fleet_vehicle),
@@ -2875,6 +2904,12 @@ CASES: list[Case] = [
         f"{SC}/actions/{{action_id}}/status",
         cases_assessed,
         {"status": "done"},
+    ),
+    Case(
+        "POST",
+        f"{SC}/actions/{{action_id}}/owner-corrections",
+        cases_handed_on,
+        lambda p: {"user_id": p["earlier_owner_id"], **REASON},
     ),
     Case("GET", f"{SC}/investigation", cases_drafted),
     Case(

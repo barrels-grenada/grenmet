@@ -1,8 +1,8 @@
 # Airport tenancies
 
-**Status:** API only, issue #1898, [ADR-0067](../adr/0067-airport-operations-modules.md)  
+**Status:** API and Ops screens (`/<org>/tenancies`), issue #1898, [ADR-0067](../adr/0067-airport-operations-modules.md)  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 
 Use an account session and `X-Barrels-Organisation` under
 `/api/v1/tenancies/org`. The organisation must have the `tenancies` entitlement.
@@ -43,15 +43,22 @@ sign-in or API key scope.
 
 ## Records and lists
 
+`GET /me` answers what the signed-in person may do (`can`) and the name on their
+account. Any tenancy role opens it.
+
 Use `page` and `size` on lists. The response includes `data`, the filtered
 `count`, `page`, `size` and `total_pages`. Handovers return at most two checks
 as a list. Searches use literal, case-insensitive text in `q`.
+Use `unit_id` on `GET /units` or `tenant_id` on `GET /tenants` to fetch a selected
+record. The page is empty when that ID is absent from the organisation.
 
 - `POST /units` and `PUT /units/{unit_id}` take a code, name, kind, site, place,
   optional `size_m2` and `in_use` (default true). Kinds are office, shop, counter,
   storage, cargo, land and other. Codes are uppercase and unique per organisation.
   `GET /units` searches code, name, site, place and present tenant. The
   `present_tenant` field shows the occupying company today in Grenada.
+  A PUT of a unit or company may send the record shown in `seen`. With it, only edited
+  fields change, and an edit to a stale field returns 409. Leaving it out replaces the record.
   `DELETE /units/{unit_id}` refuses any tenancy history, even a draft.
 - `POST /tenants` and `PUT /tenants/{tenant_id}` take `company_name`, `activity` and
   `active`. `GET /tenants` searches company and activity. No answer here holds a
@@ -60,12 +67,14 @@ as a list. Searches use literal, case-insensitive text in `q`.
   (name, role, email, phone) with a `revision`. PUT sends the revision that was read;
   409 when the list changed since. An old form can therefore not bring back a person
   who deleted their account. Keep personal details out of free-text notes.
+- `POST /leases` and `POST /items` take an optional `Idempotency-Key`: the same request
+  sent again by the same person answers the first record.
 - `POST /leases` takes `tenant_id`, `unit_id`, `start_date`, `end_date` and
   `notice_days`. The period must be positive. The notice period is recorded
   for reference. `GET /leases/{tenancy_id}` reads the record.
   `GET /leases` searches company, unit code and unit name. `ending_in_days=60`
   selects end dates up to day 60, including tenancies past their end date that nobody
-  closed. `uninsured=true` finds tenancies without any insurance valid through today.
+  closed. Every tenancy answers `insured`. `uninsured=true` finds tenancies without any insurance valid through today.
   Both filters cover active and ending tenancies. `state` selects one status. The list
   and the single record carry `unit_code`, `unit_name` and `company_name`. There are
   no financial fields.
@@ -115,7 +124,8 @@ kind and the date.
    and `item`. Select it from `GET /templates`.
 2. `POST /handovers` takes `tenancy_id`, `kind` of `move-in` and `template_id`.
    `PUT /handovers/{check_id}` takes the full list of lines in order with a
-   condition and optional note for each. Every save raises `revision` and stores the
+   condition and optional note for each. If supplied, the `revision` (0 before the
+   first save) must match or the API returns 409. Every save raises `revision` and stores the
    account in `recorded_by`; history shows who saved and when, without the text.
 3. `POST /handovers/{check_id}/confirm` takes the `revision` that was read and two
    distinct names, `officer` and `representative`. These are the names recorded for

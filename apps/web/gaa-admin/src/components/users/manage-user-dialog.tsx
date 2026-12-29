@@ -59,13 +59,14 @@ import {
   notMadeMessage,
   REACTIVATE_STEP_UP_MESSAGE,
   STEP_UP_AGAIN_MESSAGE,
+  twoStepProblem,
 } from "./superuser-action-error";
 import type { Refusal } from "./use-all-pages";
 import {
-  ONLY_ON_SCREEN,
   onceMoreUnlessRefused,
   refusalOf,
   rememberUser,
+  STAFF_LIST_OPTIONS,
 } from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
@@ -463,7 +464,7 @@ function ManageUser({
     { query: { user_id: user.id } },
     {
       query: {
-        ...ONLY_ON_SCREEN,
+        ...STAFF_LIST_OPTIONS,
         enabled: open,
         retry: onceMoreUnlessRefused,
       },
@@ -560,6 +561,7 @@ function ManageUser({
       }).unwrap();
       return data;
     } catch (error) {
+      if (twoStepProblem(error)) throw error;
       const refusal = refusalOf(error);
       if (refusal) {
         // The page ends, and this session at once: no role after this one is looked at.
@@ -641,7 +643,7 @@ function ManageUser({
     }
   }
 
-  /** One call per role; stops at the first step-up refusal, which hits them all. */
+  /** Stops when the whole batch needs a fresh code or a two-step sign-in. */
   async function assignBatch(
     requests: RoleRequest[],
     session: typeof sessionRef.current
@@ -651,6 +653,17 @@ function ManageUser({
       try {
         outcomes.push(await assignOne(request, session));
       } catch (error) {
+        if (twoStepProblem(error)) {
+          for (const { role } of requests.slice(index)) {
+            outcomes.push({
+              roleId: role.id,
+              roleName: role.name,
+              assigned: false,
+              message: `${role.name} was not assigned: ${hrApiErrorMessage(error)}`,
+            });
+          }
+          break;
+        }
         if (!isStepUpRequired(error)) throw error;
         return { outcomes, waiting: requests.slice(index) };
       }

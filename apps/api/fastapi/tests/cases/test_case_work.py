@@ -1,6 +1,7 @@
 """Checks nobody can turn around, the urgent order over pages, and what waits for whom."""
 
 import asyncio
+import os
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -8,13 +9,19 @@ from types import MappingProxyType
 
 import httpx
 import pytest
-from sqlalchemy import event, select, text, update
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
+from sqlalchemy import Connection, event, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth.models import User
 from src.cases import service, work
 from src.cases.models import CaseAction
-from src.database import async_engine
+from src.config import settings
+from src.database import async_engine, engine
 from src.organisations import grants, role_bundles
 from src.organisations.models import (
     Membership,
@@ -36,7 +43,9 @@ from tests.cases.test_cases_safety import (
     _status,
     _world,
 )
+from tests.database_target import require_owned_database
 from tests.factories import make_user
+from tests.migration_rehearsal import run_with_deadlock_retry
 
 pytestmark = pytest.mark.asyncio
 
@@ -179,6 +188,203 @@ async def test_an_action_with_two_owners(
     assert refused.status_code == 403, refused.text
     checked = await _mark(async_client, world, world.owner, path, "verified")
     assert checked.status_code == 200, checked.text
+
+
+async def _correct(
+    client: httpx.AsyncClient,
+    world: World,
+    actor: User,
+    path: str,
+    person: User,
+    **more: str,
+) -> httpx.Response:
+    return await client.post(
+        f"{path}/owner-corrections",
+        headers=world.h(actor),
+        json={"user_id": str(person.id), "reason": "Picked the wrong name", **more},
+    )
+
+
+async def test_an_owner_by_mistake_may_verify_after_somebody_without_a_part_says_so(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await _grant(db_async, world.org_id, world.plain, "safety-officer")
+    case_id = (await _case(async_client, world))["id"]
+    path = await _action(async_client, world, case_id, world.manager)
+    present = await _correct(async_client, world, world.plain, path, world.manager)
+    assert present.status_code == 409
+    assert "give it to somebody else first" in present.json()["detail"]
+    given = await _give(async_client, world, path, world.officer)
+    manager = str(world.manager.id)
+
+    async def offered(reader: User) -> list[str]:
+        seen = await async_client.get(f"{API}/cases/{case_id}", headers=world.h(reader))
+        return [o["user_id"] for o in seen.json()["actions"][0]["correctable_owners"]]
+
+    assert await offered(world.plain) == [manager]
+    never = await _correct(async_client, world, world.plain, path, world.owner)
+    assert never.status_code == 409
+    blank = await _correct(
+        async_client, world, world.plain, path, world.manager, reason="  "
+    )
+    assert blank.status_code == 422
+    # Neither the person it frees nor the owner who does the work.
+    for part in (world.manager, world.officer):
+        assert await offered(part) == []
+        refused = await _correct(async_client, world, part, path, world.manager)
+        assert refused.status_code == 403, refused.text
+        assert "never owned this action" in refused.json()["detail"]
+
+    said = await _correct(async_client, world, world.plain, path, world.manager)
+    assert said.status_code == 200, said.text
+    body = said.json()
+    assert body["correctable_owners"] == []
+    assert [
+        (c["user_id"], c["corrected_by"], c["reason"], c["name"])
+        for c in body["owner_corrections"]
+    ] == [(manager, str(world.plain.id), "Picked the wrong name", "Test User")]
+    assert body["updated_at"] > given.json()["updated_at"]
+    again = await _correct(async_client, world, world.plain, path, world.manager)
+    assert again.status_code == 409
+
+    await _mark(async_client, world, world.officer, path, "done")
+    checked = await _mark(async_client, world, world.manager, path, "verified")
+    assert checked.status_code == 200, checked.text
+
+
+async def test_in_a_small_team_an_administrator_without_a_part_corrects_an_owner(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    # Officer and manager are the whole team, and both had the action.
+    path = await _action(async_client, world, case_id, world.manager)
+    await _give(async_client, world, path, world.officer)
+    no_key = await _correct(async_client, world, world.plain, path, world.manager)
+    assert no_key.status_code == 403
+    administrator = await make_user(db_async)
+    await add_member(
+        db_async,
+        organisation_id=world.org_id,
+        user_id=administrator.id,
+        role=MembershipRole.ADMIN,
+    )
+    await db_async.commit()
+    said = await _correct(async_client, world, administrator, path, world.manager)
+    assert said.status_code == 200, said.text
+    (kept,) = said.json()["owner_corrections"]
+    assert (kept["corrected_by"], kept["reason"]) == (
+        str(administrator.id),
+        "Picked the wrong name",
+    )
+
+    # An administrator who had the action is like anybody else who had it.
+    path = await _action(async_client, world, case_id, world.manager)
+    await _give(async_client, world, path, administrator)
+    await _give(async_client, world, path, world.officer)
+    had_it = await _correct(async_client, world, administrator, path, world.manager)
+    assert had_it.status_code == 403
+    # Being called a mistake oneself does not make one a stranger to the action.
+    freed = await _correct(async_client, world, world.owner, path, administrator)
+    assert freed.status_code == 200
+    still = await _correct(async_client, world, administrator, path, world.manager)
+    assert still.status_code == 403
+
+
+async def test_whoever_marked_it_done_cannot_correct_its_owner(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    # The officer never owns it, only marks it done for the present owner.
+    path = await _action(async_client, world, case_id, world.manager)
+    await _give(async_client, world, path, world.plain)
+    await _mark(async_client, world, world.officer, path, "done")
+    await _mark(async_client, world, world.officer, path, "open")
+    refused = await _correct(async_client, world, world.officer, path, world.manager)
+    assert refused.status_code == 403
+    allowed = await _correct(async_client, world, world.owner, path, world.manager)
+    assert allowed.status_code == 200, allowed.text
+
+
+@pytest.mark.parametrize("by", ["owning it", "marking it done"])
+async def test_a_correction_ends_when_who_said_it_takes_part(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, by: str
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    path = await _action(async_client, world, case_id, world.manager)
+    await _give(async_client, world, path, world.plain)
+    said = await _correct(async_client, world, world.officer, path, world.manager)
+    assert said.status_code == 200, said.text
+    if by == "owning it":
+        await _give(async_client, world, path, world.officer)
+    await _mark(async_client, world, world.officer, path, "done")
+    refused = await _mark(async_client, world, world.manager, path, "verified")
+    assert refused.status_code == 403, refused.text
+
+    # Somebody without a part says it again: that one holds.
+    await _mark(async_client, world, world.officer, path, "open")
+    again = await _correct(async_client, world, world.owner, path, world.manager)
+    assert again.status_code == 200, again.text
+    assert len(again.json()["owner_corrections"]) == 2
+    await _mark(async_client, world, world.officer, path, "done")
+    checked = await _mark(async_client, world, world.manager, path, "verified")
+    assert checked.status_code == 200, checked.text
+
+
+async def test_opening_again_records_who_worked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    path = await _action(async_client, world, case_id, world.manager)
+    await _mark(async_client, world, world.officer, path, "done")
+    await db_async.execute(
+        update(CaseAction)
+        .where(CaseAction.id == path.rsplit("/", 1)[1])
+        .values(worker_ids=[])
+    )
+    await db_async.commit()
+    await _mark(async_client, world, world.officer, path, "open")
+    await _give(async_client, world, path, world.plain)
+    for person in (world.manager, world.officer):
+        refused = await _correct(async_client, world, world.owner, path, person)
+        assert refused.status_code == 409, refused.text
+
+
+async def test_who_worked_on_an_action_is_never_called_a_mistake(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    case_id = (await _case(async_client, world))["id"]
+    # The manager owns it while the officer marks it done, then it is handed on.
+    path = await _action(async_client, world, case_id, world.manager)
+    await _mark(async_client, world, world.officer, path, "done")
+    done = await _correct(async_client, world, world.owner, path, world.manager)
+    assert done.status_code == 409
+    assert "open it again first" in done.json()["detail"]
+    await _mark(async_client, world, world.officer, path, "open")
+    await _give(async_client, world, path, world.officer)
+    seen = await async_client.get(
+        f"{API}/cases/{case_id}", headers=world.h(world.owner)
+    )
+    assert seen.json()["actions"][0]["correctable_owners"] == []
+    refused = await _correct(async_client, world, world.owner, path, world.manager)
+    assert refused.status_code == 409
+
+    # Given back after a correction, the person is an owner like any other.
+    path = await _action(async_client, world, case_id, world.manager)
+    await _give(async_client, world, path, world.officer)
+    said = await _correct(async_client, world, world.owner, path, world.manager)
+    assert said.status_code == 200, said.text
+    await _give(async_client, world, path, world.manager)
+    await _give(async_client, world, path, world.officer)
+    await _mark(async_client, world, world.officer, path, "done")
+    assert (
+        await _mark(async_client, world, world.manager, path, "verified")
+    ).status_code == 403
 
 
 async def test_done_without_a_recorded_person_is_opened_again_first(
@@ -714,3 +920,68 @@ async def test_text_the_database_cannot_keep_is_refused(
         f"{API}/cases", headers=world.h(world.officer), json={"title": "Bad\x00text"}
     )
     assert refused.status_code == 422
+
+
+async def test_the_reason_of_a_correction_is_for_readers_of_sensitive_changes(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    path = await _action(
+        async_client, world, (await _case(async_client, world))["id"], world.manager
+    )
+    await _give(async_client, world, path, world.officer)
+    said = await _correct(async_client, world, world.owner, path, world.manager)
+    assert said.status_code == 200, said.text
+    kept = await db_async.scalars(
+        select(AuditEntry.changes).where(
+            AuditEntry.record_id == path.rsplit("/", 1)[1],
+            AuditEntry.action == "update",
+        )
+    )
+    changes = [c for row in kept for c in row if c["field"] == "owner_corrections"]
+    assert [c["sensitive"] for c in changes] == [True]
+
+
+async def test_going_back_before_the_corrections_refuses_to_lose_the_statement(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    path = await _action(
+        async_client, world, (await _case(async_client, world))["id"], world.manager
+    )
+    await _give(async_client, world, path, world.officer)
+    said = await _correct(async_client, world, world.owner, path, world.manager)
+    assert said.status_code == 200, said.text
+    await db_async.rollback()
+    require_owned_database(settings.POSTGRES_DB, os.environ)
+    scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+    step = scripts.get_revision("casesownercorrect20270115").module
+    row = {"id": path.rsplit("/", 1)[1]}
+
+    def downgrade(connection: Connection) -> None:
+        with (
+            Operations.context(MigrationContext.configure(connection)),
+            pytest.raises(
+                RuntimeError,
+                match=r"^Downgrade refused\. Found owner correction statements 1\.$",
+            ),
+        ):
+            step.downgrade()
+
+    connection, transaction = run_with_deadlock_retry(engine, downgrade)
+    try:
+        doers, workers, said_of = connection.execute(
+            text(
+                "SELECT doer_ids, worker_ids, owner_corrections "
+                "FROM cases.action WHERE id = :id"
+            ),
+            row,
+        ).one()
+    finally:
+        transaction.rollback()
+        connection.close()
+    assert str(world.manager.id) not in doers
+    assert workers == []
+    assert len(said_of) == 1
+    assert said_of[0]["user_id"] == str(world.manager.id)
+    assert said_of[0]["reason"] == "Picked the wrong name"

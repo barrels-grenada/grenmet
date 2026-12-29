@@ -15,7 +15,7 @@ import {
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest, safeId } from "@/lib/api";
 import { onceHeaders } from "@/lib/once";
-import { write } from "@/lib/reports";
+import { write } from "@/lib/org-calls";
 import type { ChangeRequest } from "@/lib/requests/inputs";
 import { seenOf } from "@/lib/requests/inputs";
 

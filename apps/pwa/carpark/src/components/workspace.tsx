@@ -5,11 +5,16 @@ import type {
   CarparkStaffList,
   CarparkStaffView,
 } from "@barrelsgd/api-client";
+import {
+  NoConnection,
+  OfflineNotice,
+} from "@barrelsgd/pwa-kit/components/no-connection";
 import { Sheet } from "@barrelsgd/pwa-kit/components/sheet";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { draftKeys, draftSlot } from "@barrelsgd/pwa-kit/lib/draft";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CardState } from "@/components/car-park-card";
 import { CarParkCard } from "@/components/car-park-card";
-import { CarParkForm } from "@/components/car-park-form";
+import { CarParkForm, parseCarParkDraft } from "@/components/car-park-form";
 import {
   Empty,
   Loading,
@@ -18,8 +23,14 @@ import {
 } from "@/components/notice";
 import type { Problem } from "@/lib/problems";
 import type { BusinessChoice, CarParkDetails } from "@/lib/product-api";
-import { listCarParks, recordFullness, saveCarPark } from "@/lib/product-api";
+import {
+  APP_KEY,
+  listCarParks,
+  recordFullness,
+  saveCarPark,
+} from "@/lib/product-api";
 import type { AppSession } from "@/lib/session";
+import { browserLocalStorage } from "@/lib/session";
 import type { HeardCarPark } from "@/lib/words";
 
 /** Colleagues record too, and "10 minutes ago" moves on. */
@@ -115,7 +126,9 @@ export function Workspace({
     void load();
     const timer = window.setInterval(refresh, REFRESH_MS);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
     return () => {
+      window.removeEventListener("online", refresh);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -189,7 +202,51 @@ export function Workspace({
     return outcome.problem;
   }
 
+  const { existing } = editing;
+  const parkId = existing?.id;
+  const revision = existing?.revision;
+  const draft = useMemo(() => {
+    const options = {
+      app: APP_KEY,
+      parse: parseCarParkDraft,
+      scope: `${business.id}.${parkId ?? "new"}`,
+      storage: browserLocalStorage(),
+      userId: session.person()?.id ?? null,
+    };
+    const current = draftSlot(options);
+    if (revision === undefined) {
+      return current;
+    }
+    const legacy = draftSlot({
+      ...options,
+      scope: `${options.scope}.${revision}`,
+    });
+    return {
+      read: () => current.read() ?? legacy.read(),
+      write: (value: Parameters<typeof current.write>[0]) => {
+        current.write(value);
+        if (current.read()) {
+          legacy.clear();
+        }
+      },
+      clear: () => {
+        current.clear();
+        legacy.clear();
+      },
+    };
+  }, [business.id, parkId, revision, session]);
+
   if (list === null) {
+    if (problem?.kind === "no-signal") {
+      const person = session.person()?.id;
+      return (
+        <NoConnection
+          app="Parking"
+          kept={draftKeys(browserLocalStorage(), APP_KEY, person).length > 0}
+          onRetry={load}
+        />
+      );
+    }
     return problem ? (
       <ProblemNotice onRetry={() => void load()} problem={problem} />
     ) : (
@@ -201,6 +258,7 @@ export function Workspace({
       <h1 className="text-2xl font-semibold tracking-tight break-words">
         {business.name}
       </h1>
+      <OfflineNotice />
       {problem ? (
         <>
           <p>This list may be out of date.</p>
@@ -243,10 +301,11 @@ export function Workspace({
       <Sheet
         onClose={() => closeForm(editing)}
         open={editing.open}
-        title={editing.existing ? "Change car park" : "Add a car park"}
+        title={existing ? "Change car park" : "Add a car park"}
       >
         <CarParkForm
-          existing={editing.existing}
+          draft={draft}
+          existing={existing}
           onSave={(details) => save(details, editing)}
         />
       </Sheet>

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { COMPACT_FIELD, COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
 import { loadLogEntry } from "@/lib/actions";
 import { HANDOVER_CONFLICTS } from "@/lib/handover";
-import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +32,9 @@ export default async function LogEntryPage({
   const here = `/${org}/log/entries/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
-  const menuRead = menuFor(session.accessToken, org);
+  const safetyMenu = hasSafety(session.accessToken, org);
   const result = await loadLogEntry(session.accessToken, org, id);
-  const menu = await menuRead;
+  const safety = await safetyMenu;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -48,10 +49,11 @@ export default async function LogEntryPage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
-        menu={menu}
         name={session.name}
         org={org}
+        safety={safety}
         title="Ops log entry"
       >
         <FlashNotice notice={notice} />
@@ -68,16 +70,14 @@ export default async function LogEntryPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
-      menu={menu}
       name={session.name}
       org={org}
+      safety={safety}
       title={`${result.organisationName}, ops log`}
     >
-      <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
-        href={`${base}/log`}
-      >
+      <a className={`hover:bg-muted ${COMPACT_LINK}`} href={`${base}/log`}>
         Back to the log
       </a>
       <FlashNotice notice={notice} />
@@ -132,7 +132,7 @@ export default async function LogEntryPage({
                   <span className="text-muted-foreground tabular-nums">
                     {when(c.created_at)}
                   </span>
-                  <span className="whitespace-pre-wrap">
+                  <span className="min-w-0 whitespace-pre-wrap">
                     {c.text}
                     {c.author_name ? ` (${c.author_name})` : ""}
                   </span>
@@ -151,7 +151,7 @@ export default async function LogEntryPage({
           <label className="block text-sm">
             Update
             <textarea
-              className="bg-background w-full rounded-md border px-2 py-1.5 text-sm"
+              className={`${COMPACT_FIELD} w-full`}
               maxLength={5000}
               name="text"
               required

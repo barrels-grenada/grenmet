@@ -1,5 +1,7 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
+import { timeoutSignal } from "@barrelsgd/admin-kit/lib/timeout-signal";
 import type { PictureItemPublic } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickActions } from "@/components/quick-actions";
@@ -64,19 +66,6 @@ const SIZE = {
 
 type Size = (typeof SIZE)[keyof typeof SIZE];
 
-/** A signal that aborts after `ms` (older TV browsers lack `AbortSignal.timeout`), and a way to stop its timer. */
-export function timeoutSignal(ms: number): {
-  clear: () => void;
-  signal: AbortSignal;
-} {
-  if (typeof AbortSignal.timeout === "function") {
-    return { clear: () => undefined, signal: AbortSignal.timeout(ms) };
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
-  return { clear: () => clearTimeout(timer), signal: controller.signal };
-}
-
 /** Keeps a wall screen awake where the browser allows it; quietly nothing elsewhere. */
 function useWakeLock(active: boolean) {
   useEffect(() => {
@@ -118,7 +107,7 @@ export function IncidentList({
         <li className="rounded-lg border p-3" key={item.id}>
           <div className="flex items-start justify-between gap-2">
             <a
-              className="text-sm font-medium hover:underline"
+              className="min-w-0 text-sm font-medium hover:underline max-lg:inline-flex max-lg:min-h-11 max-lg:items-center"
               href={`/${encodeURIComponent(org)}/incidents/${encodeURIComponent(item.id)}`}
             >
               {item.title}
@@ -162,7 +151,7 @@ export function ShiftTimeline({
             {formatTime(item.occurred_at)}
           </p>
           <a
-            className="text-sm hover:underline"
+            className="text-sm hover:underline max-lg:inline-flex max-lg:min-h-11 max-lg:items-center"
             href={`/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(item.id)}`}
           >
             {item.title}
@@ -226,7 +215,10 @@ function Section({
 }) {
   const open = items.length;
   return (
-    <section aria-label={title} className="bg-card rounded-md border p-4">
+    <section
+      aria-label={title}
+      className="bg-card min-w-0 rounded-md border p-4"
+    >
       <h2
         className={`mb-2 flex items-baseline justify-between gap-2 ${size.title}`}
       >
@@ -361,7 +353,11 @@ export function NowView({
         { cache: "no-store", signal: timeout.signal }
       );
       if (response.status === 401) {
-        window.location.assign("/signin");
+        if (checkSignIn()) return;
+        const here = window.location.pathname + window.location.search;
+        window.location.assign(
+          `/signin?${new URLSearchParams({ returnTo: here })}`
+        );
         return;
       }
       if (!response.ok) throw new Error(`status ${response.status}`);
@@ -428,6 +424,8 @@ export function NowView({
   // On the wall the public warnings have the right half to themselves, and the other
   // sections stand below the aviation warnings: so everything fits without scrolling.
   const panels = `grid items-start gap-4 ${wall ? "lg:grid-cols-2 lg:grid-rows-[auto_1fr]" : "md:grid-cols-2"}`;
+  const viewLink = `hover:bg-muted rounded-md border px-2.5 py-1 ${size.body}`;
+  const touchLink = "max-lg:inline-flex max-lg:min-h-11 max-lg:items-center";
   const href = wall
     ? `/${encodeURIComponent(org)}`
     : `/${encodeURIComponent(org)}?wall=1`;
@@ -441,13 +439,13 @@ export function NowView({
         {wall ? null : (
           <>
             <a
-              className={`hover:bg-muted ml-auto rounded-md border px-2.5 py-1 ${size.body}`}
+              className={`ml-auto ${viewLink} ${touchLink}`}
               href={`/${encodeURIComponent(org)}/incidents`}
             >
               Incidents
             </a>
             <a
-              className={`hover:bg-muted rounded-md border px-2.5 py-1 ${size.body}`}
+              className={`${viewLink} ${touchLink}`}
               href={`/${encodeURIComponent(org)}/log`}
             >
               Ops log
@@ -455,7 +453,7 @@ export function NowView({
           </>
         )}
         <a
-          className={`hover:bg-muted ${wall ? "ml-auto" : ""} rounded-md border px-2.5 py-1 ${size.body}`}
+          className={`${viewLink} ${wall ? "ml-auto" : touchLink}`}
           href={href}
         >
           {wall ? "Exit wall screen (Esc)" : "Wall screen"}

@@ -1,3 +1,4 @@
+import { CHECK_SIGN_IN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import {
   cleanup,
   fireEvent,
@@ -24,6 +25,26 @@ const props = {
 };
 
 describe("QuickActions", () => {
+  it("gives both submit buttons a 44px minimum below lg", () => {
+    render(<QuickActions {...props} />);
+    for (const name of ["Add entry", "Open incident"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass(
+        "max-lg:min-h-11"
+      );
+    }
+  });
+
+  it("uses base text below lg on inputs, selects and text areas", () => {
+    render(<QuickActions {...props} />);
+    for (const field of [
+      screen.getByLabelText("Title"),
+      screen.getByRole("combobox"),
+      screen.getByLabelText(WHAT_HAPPENED),
+    ]) {
+      expect(field).toHaveClass("text-base", "lg:text-sm");
+    }
+  });
+
   it("renders real forms that post without scripts", () => {
     render(<QuickActions {...props} />);
     const forms = document.querySelectorAll("form");
@@ -32,6 +53,25 @@ describe("QuickActions", () => {
       "/api/org/gaa/incident",
     ]);
     for (const f of forms) expect(f.method).toBe("post");
+  });
+
+  it("keeps what was typed when the page turns out to be locked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(Response.json({}, { status: 401 })))
+    );
+    const looked = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener(CHECK_SIGN_IN_EVENT, looked);
+    render(<QuickActions {...props} />);
+    const field = screen.getByLabelText(WHAT_HAPPENED);
+    fireEvent.change(field, { target: { value: "Runway swept" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    expect(
+      await screen.findByText("Not saved yet. Send it again.")
+    ).toBeVisible();
+    window.removeEventListener(CHECK_SIGN_IN_EVENT, looked);
+    expect(looked).toHaveBeenCalledTimes(1);
+    expect(field).toHaveValue("Runway swept");
   });
 
   it("sends who opened the page with both forms", async () => {

@@ -46,7 +46,8 @@ export default async function OrganisationPage({
   const { id } = await params;
   const { notice: rawNotice } = await searchParams;
   const gate = await requireGate(`/organisations/${encodeURIComponent(id)}`);
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   let organisation: Awaited<ReturnType<typeof getOrganisation>>;
   try {

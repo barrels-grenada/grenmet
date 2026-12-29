@@ -3,6 +3,7 @@ import {
   messageSchema,
   sessionAccessTokenResponseSchema,
   sessionLoginResponseSchema,
+  sessionStatePublicSchema,
   tokenSchema,
 } from "@barrelsgd/api-client";
 import type {
@@ -11,10 +12,15 @@ import type {
   MessageResponse,
   SessionAccessTokenResponse,
   SessionLoginResponse,
+  SessionState,
   Token,
 } from "../types";
 import { isAuthApiError } from "../types";
-import { authApiFetch, authApiFormFetch } from "./auth-api-fetch";
+import {
+  authApiFetch,
+  authApiFormFetch,
+  readSessionCookie,
+} from "./auth-api-fetch";
 
 /**
  * `background`: a poll nobody is looking at (the notification bell). The session is
@@ -36,6 +42,28 @@ export function exchangeSessionForAccessToken(
       method: "POST",
     }
   );
+}
+
+/**
+ * Whose session this app's cookie holds and whether it is locked. Null when there
+ * is none or it has ended. Asking is no activity.
+ */
+export async function readSessionState(
+  config: AuthConfig
+): Promise<SessionState | null> {
+  const sessionToken = await readSessionCookie(config);
+  if (!sessionToken) return null;
+  try {
+    return await authApiFetch(
+      config,
+      "/auth/sessions/state",
+      sessionStatePublicSchema,
+      { body: { session_token: sessionToken }, method: "POST" }
+    );
+  } catch (error) {
+    if (isAuthApiError(error) && error.status < 500) return null;
+    throw error;
+  }
 }
 
 /** The session has ended (401), or the cookie does not hold one (422). */

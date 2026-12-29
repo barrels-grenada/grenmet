@@ -3,6 +3,8 @@
 Read the [reference](../../../../../docs/api/tenancies-reference.md) and ADR-0067.
 Main database, `tenancies` schema. Every route requires a grant-only organisation
 key; an owner with two-step sign-in gives the roles. Scope every lookup and count to the header organisation, including child IDs.
+The unit and company lists accept exact ID filters for reads before edits and for
+the company contacts page.
 
 - Lock the parent before writes. Only `transitions.move_tenancy` changes status.
   The database reserves half-open dates while active or ending.

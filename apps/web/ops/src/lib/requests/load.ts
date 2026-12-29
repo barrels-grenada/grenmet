@@ -18,7 +18,7 @@ import {
   senderRequestPageSchema,
 } from "@barrelsgd/api-client";
 import { orgRequest, safeId } from "@/lib/api";
-import { load } from "@/lib/reports";
+import { load } from "@/lib/org-calls";
 
 export const REQUESTS_ON_PAGE = 25;
 

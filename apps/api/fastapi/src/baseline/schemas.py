@@ -53,7 +53,11 @@ class StaffSetup(BaseModel):
     )
 
 
-class StaffRecord(StaffSetup):
+class OrganisationStaffRow(StaffSetup):
+    employment_status: EmploymentStatus | None = None
+
+
+class StaffRecord(OrganisationStaffRow):
     """One staff record for HR staff (#3790): the setup facts with names resolved.
 
     The names come from the person's own organisation, so the screen needs no
@@ -64,7 +68,6 @@ class StaffRecord(StaffSetup):
     grade_label: str | None = None
     supervisor_name: str | None = None
     end_date: date | None = None
-    employment_status: EmploymentStatus | None = None
 
 
 class GradeInput(BaseModel):

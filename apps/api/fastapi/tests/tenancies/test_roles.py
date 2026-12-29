@@ -102,7 +102,7 @@ def test_every_route_names_one_key() -> None:
         if path.startswith(API)
         for method in item
     }
-    assert known == set(OPENS)
+    assert known == {*OPENS, ("GET", "/me")}
 
 
 @pytest.mark.asyncio
@@ -130,6 +130,22 @@ async def test_a_role_opens_its_own_routes_only(
         else:
             assert answer.status_code == 403, (method, path, answer.text)
             assert "two-step" not in answer.text
+
+
+@pytest.mark.asyncio
+async def test_each_role_sees_its_own_keys_and_nobody_else_anything(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    h = await world(db_async)
+    for role in ROLES:
+        who = await colleague(db_async, h, role)
+        answer = await async_client.get(API + "/me", headers=who)
+        assert answer.status_code == 200, (role, answer.text)
+        assert answer.json()["can"] == sorted(
+            f"tenancies.{key}" for key in EXPECTED[role].split()
+        )
+    nobody = await colleague(db_async, h)
+    assert (await async_client.get(API + "/me", headers=nobody)).status_code == 403
 
 
 @pytest.mark.asyncio

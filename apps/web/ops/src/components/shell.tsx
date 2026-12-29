@@ -1,31 +1,37 @@
 import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import { SignInWatch } from "@barrelsgd/admin-kit/components/sign-in-watch";
 import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
 import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
-import { Logo } from "@barrelsgd/gms/components/logo";
+import { signOutOf } from "@barrelsgd/admin-kit/lib/sign-out";
 import {
   MAIN_CONTENT_ID,
   SkipLink,
 } from "@barrelsgd/ui/components/ui/skip-link";
 import {
   Building2,
+  CarFront,
+  ClipboardCheck,
   ClipboardList,
   Gauge,
+  HandCoins,
+  IdCard,
   Inbox,
+  KeyRound,
   ShieldCheck,
   Siren,
+  Wrench,
 } from "lucide-react";
 import { reportNavigation } from "@/components/report-navigation";
-import type { OpsMenu } from "@/lib/menu";
-
-const NO_MENU: OpsMenu = { requests: false, safety: false };
+import type { FieldMenu } from "@/lib/field-menu";
+import { fieldMenuSoon, NO_FIELD_WORK } from "@/lib/field-menu";
+import { hasRequests } from "@/lib/menu";
 
 /**
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
  * `filterNavigation` reads: "org" items need an organisation in the address,
  * "home" items are the organisation list. FastAPI still decides access on every
- * call, so no item is hidden for a permission the page itself checks. Safety and
- * Requests are the exception: most people have no access to them, so each shows
- * only when FastAPI let this person read it (`menuFor`).
+ * call. The Safety, Requests and field work links also follow FastAPI's
+ * access checks.
  */
 const NAVIGATION: AdminNavGroup[] = [
   {
@@ -44,7 +50,12 @@ const NAVIGATION: AdminNavGroup[] = [
   },
 ];
 
-function orgNavigation(org: string, menu: OpsMenu): AdminNavGroup[] {
+function orgNavigation(
+  org: string,
+  safety: boolean,
+  field: FieldMenu,
+  requests: boolean
+): AdminNavGroup[] {
   const base = `/${encodeURIComponent(org)}`;
   return [
     {
@@ -76,7 +87,91 @@ function orgNavigation(org: string, menu: OpsMenu): AdminNavGroup[] {
           tab: true,
         },
         ...reportNavigation(base),
-        ...(menu.requests
+        ...(field.inspections
+          ? [
+              {
+                id: "inspections",
+                title: "Inspections",
+                url: `${base}/inspections`,
+                icon: <ClipboardCheck />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.vehicles
+          ? [
+              {
+                id: "vehicles",
+                title: "Vehicles",
+                url: `${base}/vehicles`,
+                icon: <CarFront />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.keys
+          ? [
+              {
+                id: "keys",
+                title: "Keys",
+                url: `${base}/keys`,
+                icon: <KeyRound />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.passes
+          ? [
+              {
+                id: "passes",
+                title: "Passes",
+                url: `${base}/passes`,
+                icon: <IdCard />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.tenancies
+          ? [
+              {
+                id: "tenancies",
+                title: "Tenants",
+                url: `${base}/tenancies`,
+                icon: <Building2 />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.budget
+          ? [
+              {
+                id: "budget",
+                title: "Budget",
+                url: `${base}/budget`,
+                icon: <HandCoins />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.work
+          ? [
+              {
+                id: "work",
+                title: "Work orders",
+                url: `${base}/work`,
+                icon: <Wrench />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(requests
           ? [
               {
                 id: "requests",
@@ -87,7 +182,7 @@ function orgNavigation(org: string, menu: OpsMenu): AdminNavGroup[] {
               },
             ]
           : []),
-        ...(menu.safety
+        ...(safety
           ? [
               {
                 id: "safety",
@@ -107,11 +202,31 @@ function orgNavigation(org: string, menu: OpsMenu): AdminNavGroup[] {
 /** The sidebar for the page: the organisation's views, or the home list. */
 export function opsNavigation(
   org?: string,
-  menu: OpsMenu = NO_MENU
+  safety = false,
+  field: FieldMenu = NO_FIELD_WORK,
+  requests = false
 ): AdminNavGroup[] {
-  const groups = [...NAVIGATION, ...(org ? orgNavigation(org, menu) : [])];
+  const groups = [
+    ...NAVIGATION,
+    ...(org ? orgNavigation(org, safety, field, requests) : []),
+  ];
   const has = org ? "org" : "home";
   return filterNavigation(groups, (item) => item.requires === has);
+}
+
+/**
+ * Every organisation in Ops sees the same mark, because none can hold a logo of
+ * its own yet. Decorative: the name beside it says "Ops".
+ */
+function OpsMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg text-base font-bold"
+    >
+      O
+    </span>
+  );
 }
 
 /**
@@ -119,52 +234,72 @@ export function opsNavigation(
  * the GMS palette from `globals.css`. The wall screen (#3785, `?wall=1`) is the
  * one route without chrome: it is read at 3 m on an unattended screen.
  */
-export function Shell({
+export async function Shell({
+  account,
   children,
   email,
   name,
   org,
-  menu,
+  safety = false,
   title,
   wall = false,
 }: Readonly<{
+  /** The signed-in account's id. */
+  account: string;
   children: React.ReactNode;
   email: string;
   name?: string;
   org?: string;
-  /** What this person may open besides the plain views (`menuFor`). */
-  menu?: OpsMenu;
+  /** Show Safety in the menu (`hasSafety`). */
+  safety?: boolean;
   title: string;
   wall?: boolean;
 }>) {
   if (wall) {
     // Wall screen (#3785): no chrome, no pointer targets; the whole width is the picture.
+    // The watch covers it at its time also without a connection, so no old picture stays.
     return (
-      <div className="flex min-h-screen cursor-none flex-col px-8 py-6">
-        <SkipLink />
-        <p className="mb-4 text-4xl font-bold">{title}</p>
-        <main
-          className="w-full flex-1 outline-none"
-          id={MAIN_CONTENT_ID}
-          tabIndex={-1}
-        >
-          {children}
-        </main>
-      </div>
+      <>
+        <SignInWatch
+          account={account}
+          coverOthers
+          name={name ?? email}
+          signOut={signOutOf(account, { action: "/auth/logout" })}
+        />
+        <div className="flex min-h-screen cursor-none flex-col px-8 py-6">
+          <SkipLink />
+          <p className="mb-4 text-4xl font-bold">{title}</p>
+          <main
+            className="w-full flex-1 outline-none"
+            id={MAIN_CONTENT_ID}
+            tabIndex={-1}
+          >
+            {children}
+          </main>
+        </div>
+      </>
     );
   }
+  const [field, requests] = org
+    ? await Promise.all([fieldMenuSoon(org), hasRequests(org)])
+    : ([NO_FIELD_WORK, false] as const);
   return (
     <AdminShell
       brand={{
         href: "/",
-        logo: <Logo alt="" className="h-8 w-auto" variant="monogram" />,
+        logo: <OpsMark />,
         name: "Ops",
       }}
       breadcrumb={
         <span className="text-muted-foreground text-sm">{title}</span>
       }
       layoutControls={false}
-      navigation={opsNavigation(org, menu)}
+      navigation={opsNavigation(org, safety, field, requests)}
+      staffSignIn={{
+        account,
+        coverOthers: true,
+        signOut: { action: "/auth/logout" },
+      }}
       themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },

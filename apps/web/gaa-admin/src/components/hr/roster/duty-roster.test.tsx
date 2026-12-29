@@ -403,6 +403,21 @@ describe("DutyRoster (wired)", () => {
     expect(screen.getByText(WEEK_LABEL).textContent).not.toBe(weekLabel);
   });
 
+  it("keeps the week view on an upright tablet, where a month does not fit", async () => {
+    const { container } = renderRoster();
+    expect(await screen.findByText("G. Example07")).toBeInTheDocument();
+    const outsideWeek = container.querySelectorAll("table .hidden");
+    expect(outsideWeek.length).toBeGreaterThan(0);
+    for (const cell of outsideWeek) {
+      expect(cell).toHaveClass("lg:table-cell");
+      expect(cell).toHaveClass("print:table-cell");
+      expect(cell).not.toHaveClass("md:table-cell");
+    }
+    expect(
+      screen.getByRole("group", { name: "Choose a day" }).parentElement
+    ).toHaveClass("print:hidden");
+  });
+
   it("renders members, legend from the catalog, and saved assignments", async () => {
     renderRoster();
 

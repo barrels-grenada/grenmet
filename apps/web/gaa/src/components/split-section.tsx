@@ -13,11 +13,11 @@ export function SplitSection({
   return (
     <section
       aria-labelledby={id}
-      className="mx-auto grid max-w-7xl gap-x-12 gap-y-6 px-4 py-12 lg:grid-cols-[1fr_2fr] lg:px-8 lg:py-16"
+      className="mx-auto grid max-w-[85rem] gap-x-8 gap-y-6 px-5 py-12 md:grid-cols-[1fr_1.4fr] md:py-20"
     >
       <div>
         <h2
-          className="font-display text-gaa-navy text-2xl leading-snug font-bold sm:text-3xl"
+          className="font-display text-head text-gaa-navy font-extrabold"
           id={id}
         >
           {title}

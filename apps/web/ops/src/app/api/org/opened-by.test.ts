@@ -28,22 +28,44 @@ const sources = Object.entries(
 ).filter(([path]) => !path.includes(".test."));
 const SERVER_ACTION = /["']use server["']/u;
 
-/** These write nothing in a person's name. */
+/** These write nothing in a person's name. The lock names its account to the API. */
 const NO_FORM = [
+  "/src/app/auth/lock/route.ts",
   "/src/app/auth/logout/route.ts",
   "/src/app/csp-report/route.ts",
 ];
-const routes = all.filter(({ path }) => !NO_FORM.includes(path));
+/** A photo has no fields: a header names the writer (`photos.test.ts`). */
+const PHOTO = "/src/app/api/photos/[org]/route.ts";
+const routes = all.filter(
+  ({ path }) => path !== PHOTO && !NO_FORM.includes(path)
+);
 const TYPED = "Words of the first person";
 
 const ORIGIN = "https://ops.barrels.gd";
-const params = Promise.resolve({
+const shared = {
   change: "stage",
   id: "x_1",
   logId: "olg_1",
   org: "gaa",
   programme: "safety",
-});
+};
+/** A step has to exist, or the address answers "not found". */
+const STEPS = [
+  ["/checklists/", "move"],
+  ["/findings/", "solve"],
+  ["/vehicles/", "release"],
+  ["/keys/", "take-back"],
+  ["/passes/", "revoke"],
+  ["/tenancies/register/", "list"],
+  ["/tenancies/", "start"],
+  ["/budget/register/", "ask"],
+  ["/budget/", "send"],
+] as const;
+const paramsOf = (path: string) =>
+  Promise.resolve({
+    ...shared,
+    step: STEPS.find(([part]) => path.includes(part))?.[1] ?? "pause",
+  });
 const api = vi.fn();
 const refusals: {
   body: Record<string, string>;
@@ -86,7 +108,7 @@ beforeEach(() => {
 
 it("finds the write routes", () => {
   expect(routes.length).toBeGreaterThanOrEqual(21);
-  expect(all).toHaveLength(routes.length + NO_FORM.length);
+  expect(all).toHaveLength(routes.length + NO_FORM.length + 1);
 });
 
 it("knows no other way to write", () => {
@@ -101,16 +123,20 @@ it("knows no other way to write", () => {
   expect(actions.map(([path]) => path)).toEqual([]);
 });
 
-describe.each(routes)("$path", ({ POST }) => {
+describe.each(routes)("$path", ({ path, POST }) => {
   it.each(refusals)("answers $kind to a script", async (refusal) => {
-    const response = await POST(post(refusal.body, true), { params });
+    const response = await POST(post(refusal.body, true), {
+      params: paramsOf(path),
+    });
     expect(api).not.toHaveBeenCalled();
     expect(response.status).toBe(refusal.status);
     expect(await response.json()).toMatchObject({ kind: refusal.kind });
   });
 
   it.each(refusals)("answers $kind to a plain post", async (refusal) => {
-    const response = await POST(post(refusal.body, false), { params });
+    const response = await POST(post(refusal.body, false), {
+      params: paramsOf(path),
+    });
     expect(api).not.toHaveBeenCalled();
     const cookies = response.headers.get("set-cookie") ?? "";
     const page = await response.text();

@@ -24,7 +24,8 @@ services stay there, and this site links to it.
   `content/airports/herbert-a-blaize.mdx`.
 - Names in `pages/leadership.mdx` need `asOf`, the day GAA confirmed the list.
 - A project's `status` is `completed`, `planned` (both with a `year`) or
-  `long-term`.
+  `long-term`; its `panel` is what the coloured panel shows. An airport's `years`
+  and `short` show on the first page.
 - The first text was taken from `apps/web/mbia/content/`. Both copies exist until
   this site is live; then the mbia pages become redirects. What belongs on which site, and the redirects: `docs/design/gaa.md`.
 - A position in `pages/careers.mdx` needs `closes`; it goes away after that day.
@@ -65,7 +66,8 @@ settings in server components only: in the browser they are empty.
   checked. A change to the menu, colours or moving parts can make it untrue.
 - Images in `public/images/` are sized and carry no camera data; strip it from
   new photos.
-- Light by default, dark by the reader's choice; check both at 375 and 1280 px.
+- Light by default, dark by the reader's choice; check both at 390, 820,
+  1180 and 1280 px (phone, tablet both ways, desktop).
 - Tests: `pnpm --filter @barrelsgd/web-gaa test`. Dev: `pnpm dev:web:gaa` (host
   only). Pages build command `pnpm --filter @barrelsgd/web-gaa build`, output
   `apps/web/gaa/out`, Node 24.

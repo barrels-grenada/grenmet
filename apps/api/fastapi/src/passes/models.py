@@ -66,6 +66,24 @@ class PassLevel(Base):
     max_months: Mapped[int] = mapped_column(default=DEFAULT_MAX_MONTHS)
 
 
+class PassConditions(Base):
+    """What a pass holder agrees to. A new text is a new version; none is changed."""
+
+    __tablename__ = "conditions"
+    __table_args__ = (
+        sa.UniqueConstraint("organisation_id", "version"),
+        {"schema": "passes"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str] = mapped_column(
+        sa.String(100), sa.ForeignKey("org.organisation.id", ondelete="CASCADE")
+    )
+    version: Mapped[int]
+    text: Mapped[str] = mapped_column(sa.Text)
+    published_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class AccessPass(Base):
     __tablename__ = "access_pass"
     __table_args__ = (
@@ -109,16 +127,20 @@ class AccessPass(Base):
     status: Mapped[str] = mapped_column(
         sa.String(24), default=PassStatus.SUBMITTED.value
     )
-    #: Counts every move. A reviewer names the version they read.
+    #: Counts moves and revocations that invalidate a pending review.
     version: Mapped[int] = mapped_column(default=1)
     reason: Mapped[str | None] = mapped_column(sa.String(500))
     number: Mapped[str | None] = mapped_column(sa.String(40))
     valid_from: Mapped[date | None]
     #: The last day, set by the approver.
     valid_to: Mapped[date | None]
+    #: The previous card's last day before this handover.
+    previous_valid_to: Mapped[date | None]
     second_allowed: Mapped[bool] = mapped_column(default=False)
     issued_by: Mapped[uuid.UUID | None]
     issued_at: Mapped[datetime | None]
+    #: When a revoked card came back. The pass stays revoked, so that this stays known.
+    collected_at: Mapped[datetime | None]
     reminded_30: Mapped[bool] = mapped_column(default=False)
     reminded_7: Mapped[bool] = mapped_column(default=False)
 

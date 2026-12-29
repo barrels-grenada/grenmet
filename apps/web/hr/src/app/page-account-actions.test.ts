@@ -1,20 +1,20 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PAGE_ACCOUNT_FIELD } from "@/lib/page-account";
+import { NOT_SIGNED_IN, PAGE_ACCOUNT_FIELD } from "@/lib/page-account";
 
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Headers({ "next-action": "abc" })),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({
-    accessToken: "tok-1",
-    email: "ben@example.com",
-    name: "Ben Example",
-    userId: "ben",
-  })),
-}));
+const BEN = {
+  accessToken: "tok-1",
+  email: "ben@example.com",
+  name: "Ben Example",
+  userId: "ben",
+};
+const getSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session", () => ({ getSession }));
 
 // Answer with a redirect, not with a state: tested in their own files.
 const REDIRECTS = [
@@ -61,6 +61,7 @@ const request = vi.fn(() => Promise.reject(new Error("no request expected")));
 
 beforeEach(() => {
   request.mockClear();
+  getSession.mockResolvedValue(BEN);
   vi.stubGlobal("fetch", request);
 });
 
@@ -78,6 +79,18 @@ describe("server actions", () => {
       const state = await send(action, data);
       expect(state.status).toBe("error");
       expect(state.message).toContain("Ben Example is signed in now");
+      expect(request).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(actions)(
+    "%s keeps the page when it was locked as the form was sent",
+    async (_name, action) => {
+      getSession.mockResolvedValue(null);
+      const data = new FormData();
+      data.set(PAGE_ACCOUNT_FIELD, "ben");
+      const state = await send(action, data);
+      expect(state).toMatchObject({ message: NOT_SIGNED_IN, status: "error" });
       expect(request).not.toHaveBeenCalled();
     }
   );

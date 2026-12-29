@@ -4,6 +4,8 @@
  */
 
 import type { CaseActionStatus } from "./CaseActionStatus.js";
+import type { CaseEarlierOwner } from "./CaseEarlierOwner.js";
+import type { CaseOwnerCorrection } from "./CaseOwnerCorrection.js";
 
 export type CaseActionPublic = {
   id: string;
@@ -33,6 +35,11 @@ export type CaseActionPublic = {
    * @default false
    */
   can_verify?: boolean;
+  /**
+   * @description Earlier owners the caller may say of now that it was a mistake.
+   */
+  correctable_owners?: CaseEarlierOwner[];
+  owner_corrections?: CaseOwnerCorrection[];
   /**
    * Format: `date-time`
    */

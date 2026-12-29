@@ -58,6 +58,7 @@ async def test_the_seed_gives_nobody_a_budget_role(db_async: AsyncSession) -> No
     assert held.all() == []
 
 
-def test_the_role_picker_says_that_the_budget_roles_are_not_in_use() -> None:
+def test_the_role_picker_says_what_each_budget_role_does() -> None:
     for name in BUDGET_ROLES:
-        assert DEFAULT_ROLES[name][0].startswith("Not in use yet. "), name
+        assert DEFAULT_ROLES[name][0], name
+        assert "not in use" not in DEFAULT_ROLES[name][0].lower(), name

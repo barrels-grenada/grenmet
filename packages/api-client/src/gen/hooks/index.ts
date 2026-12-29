@@ -701,6 +701,21 @@ export {
   useAuthSendEmailChangeCode,
 } from "./useAuthSendEmailChangeCode.js";
 export {
+  authSessionStateMutationKey,
+  authSessionStateMutationOptions,
+  useAuthSessionState,
+} from "./useAuthSessionState.js";
+export {
+  authSessionUnlockMutationKey,
+  authSessionUnlockMutationOptions,
+  useAuthSessionUnlock,
+} from "./useAuthSessionUnlock.js";
+export {
+  authSessionUnlockOptionsMutationKey,
+  authSessionUnlockOptionsMutationOptions,
+  useAuthSessionUnlockOptions,
+} from "./useAuthSessionUnlockOptions.js";
+export {
   authSignInOptionsMutationKey,
   authSignInOptionsMutationOptions,
   useAuthSignInOptions,
@@ -1917,6 +1932,11 @@ export {
   casesCheckHazardControlMutationOptions,
   useCasesCheckHazardControl,
 } from "./useCasesCheckHazardControl.js";
+export {
+  casesCorrectActionOwnerMutationKey,
+  casesCorrectActionOwnerMutationOptions,
+  useCasesCorrectActionOwner,
+} from "./useCasesCorrectActionOwner.js";
 export {
   casesCreateActionMutationKey,
   casesCreateActionMutationOptions,
@@ -3180,6 +3200,12 @@ export {
   fleetGetKeyQueryOptions,
   useFleetGetKey,
 } from "./useFleetGetKey.js";
+export type { FleetGetMeQueryKey } from "./useFleetGetMe.js";
+export {
+  fleetGetMeQueryKey,
+  fleetGetMeQueryOptions,
+  useFleetGetMe,
+} from "./useFleetGetMe.js";
 export type { FleetGetVehicleQueryKey } from "./useFleetGetVehicle.js";
 export {
   fleetGetVehicleQueryKey,
@@ -3203,6 +3229,12 @@ export {
   fleetListChecksQueryOptions,
   useFleetListChecks,
 } from "./useFleetListChecks.js";
+export type { FleetListColleaguesQueryKey } from "./useFleetListColleagues.js";
+export {
+  fleetListColleaguesQueryKey,
+  fleetListColleaguesQueryOptions,
+  useFleetListColleagues,
+} from "./useFleetListColleagues.js";
 export type { FleetListDefectsQueryKey } from "./useFleetListDefects.js";
 export {
   fleetListDefectsQueryKey,
@@ -4708,6 +4740,12 @@ export {
   inspectionsGetInspectionQueryOptions,
   useInspectionsGetInspection,
 } from "./useInspectionsGetInspection.js";
+export type { InspectionsGetMeQueryKey } from "./useInspectionsGetMe.js";
+export {
+  inspectionsGetMeQueryKey,
+  inspectionsGetMeQueryOptions,
+  useInspectionsGetMe,
+} from "./useInspectionsGetMe.js";
 export type { InspectionsGetTemplateQueryKey } from "./useInspectionsGetTemplate.js";
 export {
   inspectionsGetTemplateQueryKey,
@@ -4738,6 +4776,18 @@ export {
   inspectionsListOccurrencesQueryOptions,
   useInspectionsListOccurrences,
 } from "./useInspectionsListOccurrences.js";
+export type { InspectionsListPlacesQueryKey } from "./useInspectionsListPlaces.js";
+export {
+  inspectionsListPlacesQueryKey,
+  inspectionsListPlacesQueryOptions,
+  useInspectionsListPlaces,
+} from "./useInspectionsListPlaces.js";
+export type { InspectionsListPlanAssigneesQueryKey } from "./useInspectionsListPlanAssignees.js";
+export {
+  inspectionsListPlanAssigneesQueryKey,
+  inspectionsListPlanAssigneesQueryOptions,
+  useInspectionsListPlanAssignees,
+} from "./useInspectionsListPlanAssignees.js";
 export type { InspectionsListPlansQueryKey } from "./useInspectionsListPlans.js";
 export {
   inspectionsListPlansQueryKey,
@@ -5679,6 +5729,12 @@ export {
   passesExportOwnQueryOptions,
   usePassesExportOwn,
 } from "./usePassesExportOwn.js";
+export type { PassesGetMeQueryKey } from "./usePassesGetMe.js";
+export {
+  passesGetMeQueryKey,
+  passesGetMeQueryOptions,
+  usePassesGetMe,
+} from "./usePassesGetMe.js";
 export {
   passesIssueMutationKey,
   passesIssueMutationOptions,
@@ -5689,6 +5745,12 @@ export {
   passesIssueVisitorMutationOptions,
   usePassesIssueVisitor,
 } from "./usePassesIssueVisitor.js";
+export type { PassesListColleaguesQueryKey } from "./usePassesListColleagues.js";
+export {
+  passesListColleaguesQueryKey,
+  passesListColleaguesQueryOptions,
+  usePassesListColleagues,
+} from "./usePassesListColleagues.js";
 export type { PassesListLevelsQueryKey } from "./usePassesListLevels.js";
 export {
   passesListLevelsQueryKey,
@@ -5701,12 +5763,23 @@ export {
   passesListVisitorsQueryOptions,
   usePassesListVisitors,
 } from "./usePassesListVisitors.js";
+export {
+  passesPublishConditionsMutationKey,
+  passesPublishConditionsMutationOptions,
+  usePassesPublishConditions,
+} from "./usePassesPublishConditions.js";
 export type { PassesReadApplicationQueryKey } from "./usePassesReadApplication.js";
 export {
   passesReadApplicationQueryKey,
   passesReadApplicationQueryOptions,
   usePassesReadApplication,
 } from "./usePassesReadApplication.js";
+export type { PassesReadConditionsQueryKey } from "./usePassesReadConditions.js";
+export {
+  passesReadConditionsQueryKey,
+  passesReadConditionsQueryOptions,
+  usePassesReadConditions,
+} from "./usePassesReadConditions.js";
 export {
   passesRefuseMutationKey,
   passesRefuseMutationOptions,
@@ -6432,6 +6505,12 @@ export {
   storesListLocationsQueryOptions,
   useStoresListLocations,
 } from "./useStoresListLocations.js";
+export type { StoresListPossibleBudgetDeputiesQueryKey } from "./useStoresListPossibleBudgetDeputies.js";
+export {
+  storesListPossibleBudgetDeputiesQueryKey,
+  storesListPossibleBudgetDeputiesQueryOptions,
+  useStoresListPossibleBudgetDeputies,
+} from "./useStoresListPossibleBudgetDeputies.js";
 export type { StoresListRequisitionsQueryKey } from "./useStoresListRequisitions.js";
 export {
   storesListRequisitionsQueryKey,
@@ -6644,6 +6723,12 @@ export {
   tenanciesGetLeaseQueryOptions,
   useTenanciesGetLease,
 } from "./useTenanciesGetLease.js";
+export type { TenanciesGetMeQueryKey } from "./useTenanciesGetMe.js";
+export {
+  tenanciesGetMeQueryKey,
+  tenanciesGetMeQueryOptions,
+  useTenanciesGetMe,
+} from "./useTenanciesGetMe.js";
 export {
   tenanciesGiveNoticeLeaseMutationKey,
   tenanciesGiveNoticeLeaseMutationOptions,
@@ -7327,6 +7412,11 @@ export {
   workordersStartOrderMutationKey,
   workordersStartOrderMutationOptions,
 } from "./useWorkordersStartOrder.js";
+export {
+  useWorkordersTakeOrder,
+  workordersTakeOrderMutationKey,
+  workordersTakeOrderMutationOptions,
+} from "./useWorkordersTakeOrder.js";
 export {
   useWorkordersUpdateAsset,
   workordersUpdateAssetMutationKey,

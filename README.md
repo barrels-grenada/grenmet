@@ -242,6 +242,7 @@ Tests: `pnpm test` runs every package; run one with `turbo run test --filter=<pa
 | [GMS Service Architecture](docs/architecture.md) | GMS service strategy, product catalogue, warning model, design system lanes |
 | [Service and Product Catalogue](docs/internal/service-catalogue.md) | Full definitions for all 13 GMS services — purpose, products, risk frameworks, implementation notes |
 | [Warning Operations](docs/internal/warning-operations.md) | Implemented CAP lifecycle, permissions, audit events, public feeds, and gaps |
+| [Operations app reference](docs/web/ops-reference.md) | Airport staff screens and the passenger request inbox |
 | [Architecture Decisions](docs/adr/) | ADRs for monorepo, auth, database ownership, generated client, deployment, design system, CAP lifecycle |
 | [Design System](docs/design-system.md) | Barrels design-system tokens, governance, compliance guide, audit commands |
 | [API Development](docs/api/development.md) | FastAPI local development guide |

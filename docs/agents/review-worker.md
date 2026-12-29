@@ -70,6 +70,11 @@ The worker now takes no lock when nothing could change the outcome:
   the advisory review.", counts no error, posts no comment and goes on to the
   next PR. The head is settled, so later runs take no claim until the head,
   base or labels change; `--pr <n> --advisory --retry` forces one attempt by hand.
+- **Too many folder guides.** The reviewer gets trusted copies of the
+  instruction files, at most 256 KB together. When a wide PR touches more
+  folders than fit, the guides the PR itself changes go in first, then those of
+  the folders with the most changed files. The prompt names the others, to be
+  read in the checkout as ordinary content. Only required files over the limit stop the review.
 - **Holds.** A PR is skipped, with no claim, while it carries the label
   `hold`, `on-hold`, `do-not-merge`, `needs-info` or `waiting-on-client`, or
   while its description says `do not merge before YYYY-MM-DD` (also

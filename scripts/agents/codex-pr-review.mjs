@@ -75,6 +75,7 @@ import {
   systemdClientEnv,
 } from "./codex-review.mjs";
 import {
+  changedPaths,
   countCommands,
   HOW_TO_OPEN,
   hasReadSource,
@@ -674,25 +675,17 @@ function collectDiff(exec, repoRoot, options, { base, sha }) {
     : exec("git", ["merge-base", `origin/${base}`, sha], {
         cwd: repoRoot,
       }).stdout.trim();
-  const diff = exec(
-    "git",
-    [
-      "diff",
-      "--no-color",
-      "--no-ext-diff",
-      "--no-textconv",
-      "--no-renames",
-      from,
-      sha,
-    ],
-    { cwd: repoRoot }
-  ).stdout;
+  const gitDiff = (...flags) =>
+    exec("git", ["diff", ...flags, "--no-renames", from, sha], {
+      cwd: repoRoot,
+    }).stdout;
+  const diff = gitDiff("--no-color", "--no-ext-diff", "--no-textconv");
   if (!diff.trim()) {
     throw new Error(
       `#${options.pr} has an empty diff at ${sha}; nothing to review`
     );
   }
-  return diff;
+  return { changed: changedPaths(gitDiff("--name-only", "-z")), diff };
 }
 
 // A fresh 0700 directory that is not inside any checkout.
@@ -832,7 +825,7 @@ function printResult(
   options,
   sha,
   { commands, files, message: rawMessage },
-  { diff, dir }
+  { changed, dir }
 ) {
   const verdict = extractVerdict(rawMessage, sha);
   const finalMessage = sanitizeForTerminal(rawMessage);
@@ -850,7 +843,7 @@ function printResult(
   stdout("");
   stdout(finalMessage || "(codex wrote no final message)");
   stdout("");
-  if (!hasReadSource(files, diff, dir)) {
+  if (!hasReadSource(files, changed, dir)) {
     stdout(
       "Verdict: none (codex opened no changed source file with a command of its own)"
     );
@@ -868,7 +861,7 @@ function printResult(
 
 function reviewIn(outDir, options, target, ctx) {
   const exec = makeRunner(ctx.spawn, ctx.env);
-  const diff = collectDiff(exec, ctx.repoRoot, options, target);
+  const { changed, diff } = collectDiff(exec, ctx.repoRoot, options, target);
   const work = join(outDir, "work");
   mkdirSync(work, { mode: 0o700 });
   const diffFile = join(work, `pr-${options.pr}.diff`);
@@ -892,7 +885,7 @@ function reviewIn(outDir, options, target, ctx) {
     sha: target.sha,
   });
   const result = runCodex(ctx, { dir, options, outDir, prompt, work });
-  return printResult(ctx.stdout, options, target.sha, result, { diff, dir });
+  return printResult(ctx.stdout, options, target.sha, result, { changed, dir });
 }
 
 function review(options, ctx) {

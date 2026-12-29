@@ -347,6 +347,11 @@ test("openedFiles counts only a command that opens one named file", (t) => {
     assert.deepEqual(opened(sh(script)), [], script);
   }
   assert.deepEqual(opened(sh(`cat ${dir}/a.py`), "x = 1", 1), [], "failed");
+  writeFileSync(join(dir, "empty.py"), "");
+  writeFileSync(join(dir, "blank.py"), "\n\n");
+  assert.deepEqual(opened(sh(`cat ${dir}/empty.py`), ""), ["empty.py"]);
+  assert.deepEqual(opened(sh(`cat ${dir}/blank.py`), "\n\n"), ["blank.py"]);
+  assert.deepEqual(opened(sh(`cat ${dir}/empty.py`), "", 1), []);
   assert.deepEqual(opened(sh(`sed -n '9p' ${dir}/a.py`), "\n"), [], "no text");
   assert.deepEqual(opened(`cat ${dir}/a.py`), [], "not a shell call");
   assert.deepEqual(openedFiles(`null\n${message("cat a.py")}\n{`, { dir }), []);
@@ -517,7 +522,8 @@ function fakeSpawn({
   commands = [0],
   state = "OPEN",
   verdictLine = clean(),
-  diff = "diff --git a/x b/x\n+change\n",
+  diff = "diff --git a/src/app.py b/src/app.py\n+change\n",
+  changed = "src/app.py\0",
   writeLastMessage = true,
   codexStatus = 0,
   loginStatus = { status: 0, stderr: "Logged in using ChatGPT\n", stdout: "" },
@@ -565,7 +571,11 @@ function fakeSpawn({
     }
     if (program === "git") {
       return args[0] === "diff"
-        ? { status: 0, stderr: "", stdout: diff }
+        ? {
+            status: 0,
+            stderr: "",
+            stdout: args.includes("--name-only") ? changed : diff,
+          }
         : fakeGit(args, options);
     }
     throw new Error(`unexpected command ${program}`);
@@ -867,30 +877,28 @@ test("a review has to open a changed source file that the copy holds", (t) => {
   mkdirSync(join(dir, "src"));
   for (const name of ["src/app.py", "policy.md", "AGENTS.md"])
     writeFileSync(join(dir, name), "x\n");
-  const header = (path) => `diff --git a/${path} b/${path}\n+x\n`;
-  const instructions = `${header("AGENTS.md")}${header("web/.agents/a.md")}`;
+  const instructions = ["AGENTS.md", "web/.agents/a.md"];
   const cases = [
-    [["src/app.py"], header("src/app.py"), true],
-    [["AGENTS.md"], header("src/app.py"), false],
-    [["policy.md"], header("src/app.py"), false],
-    [[], header("src/app.py"), false],
+    [["src/app.py"], ["src/app.py"], true],
+    [["AGENTS.md"], ["src/app.py"], false],
+    [["policy.md"], ["src/app.py"], false],
+    [[], ["src/app.py"], false],
     [["AGENTS.md"], instructions, true],
     [[], instructions, false],
-    [["AGENTS.md"], instructions + header("src/app.py"), false],
-    [["src/app.py"], instructions + header("src/app.py"), true],
+    [["AGENTS.md"], [...instructions, "src/app.py"], false],
+    [["src/app.py"], [...instructions, "src/app.py"], true],
     // Only deleted files: another source file has to be opened.
-    [["policy.md"], header("gone.py"), true],
-    [["AGENTS.md"], header("gone.py"), false],
-    [["AGENTS.md"], instructions + header("gone.py"), false],
-    // Names or a form that is not known never pass for instructions only.
-    [["AGENTS.md"], `${instructions}diff --git "a/\\303" "b/\\303"\n`, false],
-    [["AGENTS.md"], `\u001b[1m${header("src/app.py")}`, false],
-    [["AGENTS.md"], "", false],
-    // A header inside the text of a file is not a header of the diff.
-    [["AGENTS.md"], `${header("src/app.py")}+${header("AGENTS.md")}`, false],
+    [["policy.md"], ["gone.py"], true],
+    [["AGENTS.md"], ["gone.py"], false],
+    [["AGENTS.md"], [...instructions, "gone.py"], false],
+    [["AGENTS.md"], [], false],
   ];
-  for (const [files, diff, expected] of cases)
-    assert.equal(hasReadSource(files, diff, dir), expected, `${files} ${diff}`);
+  for (const [files, changed, expected] of cases)
+    assert.equal(
+      hasReadSource(files, changed, dir),
+      expected,
+      `${files} of ${changed}`
+    );
 });
 
 test("a clean verdict after reading only AGENTS.md does not count", (t) => {
@@ -900,6 +908,24 @@ test("a clean verdict after reading only AGENTS.md does not count", (t) => {
   assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
   assert.ok(out.some((line) => line.endsWith("(1): AGENTS.md")));
   assert.match(out.at(-1), READ_NOTHING);
+});
+
+test("the changed files come from git, not from text that looks like a diff", (t) => {
+  // A carriage return in an added line, and names that git puts in quotes.
+  const diff = "+x\r\ndiff --git a/other.md b/other.md\n";
+  for (const changed of ["src/app.py\0", "other.md\0src/\u00e9.py\0"]) {
+    const { deps, out } = harness(t, {
+      changed,
+      commands: [[0, "/bin/bash -lc 'cat COPY/AGENTS.md'", "trusted root"]],
+      diff,
+    });
+    assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
+    assert.match(out.at(-1), READ_NOTHING);
+  }
+  const { calls, deps } = harness(t, { diff });
+  assert.equal(run(["7"], deps), EXIT_CLEAN);
+  const names = calls.find((c) => c.args.includes("--name-only"));
+  assert.ok(names.args.includes("-z") && names.args.includes("--no-renames"));
 });
 
 test("a review that takes too long stops its unit", (t) => {

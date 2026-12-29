@@ -43,6 +43,7 @@ const PAIRS = [
   // Gold on the navy header and footer, navy on the gold field.
   ["gold", "navy-ink"],
   ["navy-ink", "gold"],
+  ["navy-ink", "coral"],
 ] as const;
 
 describe.each([

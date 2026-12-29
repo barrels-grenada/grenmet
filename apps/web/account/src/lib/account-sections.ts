@@ -18,6 +18,7 @@ import {
   UserRound,
   UsersRound,
 } from "@barrelsgd/ui/lib/icons";
+import { BARRELS_CONTACT_HREF } from "@barrelsgd/ui/lib/support";
 
 /** The account's top-level sections, in navigation order. */
 export const ACCOUNT_SECTIONS = [
@@ -113,7 +114,7 @@ export const LEGACY_HOME_ANCHORS: Readonly<Record<string, string>> = {
 export const FOOTER_LINKS = [
   { href: "https://barrels.gd/privacy", label: "Privacy" },
   { href: "https://barrels.gd/terms", label: "Terms" },
-  { href: "mailto:support@barrels.gd", label: "Help" },
+  { href: BARRELS_CONTACT_HREF, label: "Help" },
 ] as const;
 
 export const PRIVACY_NOTE =

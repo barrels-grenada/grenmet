@@ -1,8 +1,5 @@
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
-import {
-  BARRELS_SUPPORT_EMAIL,
-  BARRELS_SUPPORT_HREF,
-} from "@barrelsgd/ui/lib/support";
+import { BARRELS_CONTACT_HREF } from "@barrelsgd/ui/lib/support";
 import Link from "next/link";
 import { FlagStripe } from "@/components/flag-stripe";
 
@@ -43,22 +40,18 @@ export function SiteFooter() {
           >
             Sources and methods
           </Link>
+          <a
+            className="inline-flex min-h-11 items-center underline"
+            href={BARRELS_CONTACT_HREF}
+          >
+            Contact us
+          </a>
           <PrivacyChoicesButton className="inline-flex min-h-11 cursor-pointer items-center underline" />
         </nav>
         <p>
           Elections Grenada is an independent Barrels Grenada project. It is not
           the Parliamentary Elections Office. Use PEO guidance to confirm your
           registration and polling station.
-        </p>
-        <p>
-          Questions about this site? Email Barrels Grenada support at{" "}
-          <a
-            className="inline-flex min-h-11 items-center underline"
-            href={BARRELS_SUPPORT_HREF}
-          >
-            {BARRELS_SUPPORT_EMAIL}
-          </a>
-          .
         </p>
         <details>
           <summary className="inline-flex min-h-11 cursor-pointer items-center">

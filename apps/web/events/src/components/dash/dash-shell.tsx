@@ -1,12 +1,11 @@
 import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import { BARRELS_CONTACT_HREF } from "@barrelsgd/ui/lib/support";
 import { Compass, LifeBuoy, Ticket } from "lucide-react";
 import type { OrganiserOption } from "@/domain/types";
 import type { ShellEvent } from "@/lib/dash-navigation";
 import { dashNavigation } from "@/lib/dash-navigation";
 import { OrganiserSwitcher } from "./organiser-switcher";
 import { RememberEvent } from "./remember-event";
-
-export const SUPPORT_HREF = "mailto:support@barrels.gd";
 
 /**
  * Organiser console frame: the shared admin shell from `@barrelsgd/admin-kit`
@@ -70,7 +69,11 @@ export function DashShell({
           user: { email: eventName, name },
           links: [
             { href: "/", label: "View public site", icon: <Compass /> },
-            { href: SUPPORT_HREF, label: "Support", icon: <LifeBuoy /> },
+            {
+              href: BARRELS_CONTACT_HREF,
+              label: "Support",
+              icon: <LifeBuoy />,
+            },
           ],
           signOut: { action: "/auth/logout" },
         }}

@@ -85,20 +85,22 @@ Still to check against that page, with the owner and a lawyer:
 
 | App | Route found in the repository | Gap |
 | --- | --- | --- |
-| barrels (company site) | Contact form (`/contact/`) posting to the API | None found; confirm someone reads it and by when they answer |
+| barrels (company site) | Contact form (`/contact/`) posting to the API, with `support@barrels.gd` under it | None found; confirm someone reads it and by when they answer |
 | gms (public weather site) | `/about/contact` and `/help` pages | Confirm who answers and the stated hours |
 | mbia | Contact page and a client address, plus a contact form API | Client to confirm the address is monitored |
 | signal | Refers visitors to the Barrels contact page | Depends on the Barrels contact route being staffed |
 | events | Refers visitors to the Barrels contact page | Same |
 | babydoll | Contact page with studio address and hours; footer credit "Website support: support@barrels.gd" (Barrels-run website only; the salon's own contact is unchanged) | Salon email or form for appointments is the client's choice |
-| bookings | Business contact text on the not-found and error pages; `support@barrels.gd` linked from the layout footer, the error page and the home page for platform faults | Mailbox live (Cloudflare Email Routing) |
+| bookings | Business contact text on the not-found and error pages; footer link to the Barrels contact page; `support@barrels.gd` on the home page, the error page and the studio's set-up and plan pages, and behind "Report listing" | Mailbox live (Cloudflare Email Routing) |
 | auth | Account help line under every sign-in and account page, linking `support@barrels.gd` | Mailbox live (Cloudflare Email Routing) |
-| cap | Footer line linking `support@barrels.gd` for support, corrections and feedback | Mailbox live (Cloudflare Email Routing) |
-| elections | Footer line linking `support@barrels.gd` (independence line kept) | Mailbox live (Cloudflare Email Routing) |
-| docs | Feedback route and a help link; footer "Contact support" links `support@barrels.gd` | Confirm where feedback goes and who reads it |
+| cap | `support@barrels.gd` on the about page and the error page | Mailbox live (Cloudflare Email Routing) |
+| elections | Footer link "Contact us" to the Barrels contact page (independence line kept); `support@barrels.gd` on the error page | Mailbox live (Cloudflare Email Routing) |
+| docs | Feedback route and a help link; footer "Contact support" opens the Barrels contact page; `support@barrels.gd` on the error page | Confirm where feedback goes and who reads it |
 
 Decided 2026-10-30: `support@barrels.gd` is the one monitored address for the
 public Barrels apps. It is defined once in `packages/ui/src/lib/support.ts`.
+Since 29 Dec 2026 (owner decision) it stands only where a person needs help, not
+on every page: footers and menus link the contact page (`BARRELS_CONTACT_HREF`).
 The mailbox is live: the owner set up Cloudflare Email Routing forwarding and
 tested it end to end (2026-10-30). Still open for the owner: the person or role
 behind it and a response target. List them in the

@@ -1,9 +1,6 @@
 import "../page-transitions.css";
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
-import {
-  BARRELS_SUPPORT_EMAIL,
-  BARRELS_SUPPORT_HREF,
-} from "@barrelsgd/ui/lib/support";
+import { BARRELS_CONTACT_HREF } from "@barrelsgd/ui/lib/support";
 import { BookingsHeader } from "@/components/bookings-header";
 
 export default async function BusinessLayout({
@@ -27,19 +24,15 @@ export default async function BusinessLayout({
         <footer className="border-border text-muted-foreground flex flex-col gap-1 border-t py-6 text-sm">
           <span>Booking by Barrels</span>
           <span>
-            Problems with the booking service itself? Email Barrels Grenada
-            support at{" "}
-            {/* 44 px tall hit area; the negative margin keeps the line where it was. */}
+            {/* These pages live on the Barrels site, not on this app. Each link
+                is 44 px tall; the negative margin keeps the line where it was. */}
             <a
               className="text-foreground -my-3 inline-block py-3 underline underline-offset-4"
-              href={BARRELS_SUPPORT_HREF}
+              href={BARRELS_CONTACT_HREF}
             >
-              {BARRELS_SUPPORT_EMAIL}
+              Contact Barrels
             </a>
-            .
-          </span>
-          <span>
-            {/* Legal pages live on the Barrels site, not on this app. */}
+            {" · "}
             <a
               className="text-foreground -my-3 inline-block py-3 underline underline-offset-4"
               href="https://barrels.gd/terms"

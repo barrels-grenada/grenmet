@@ -11,15 +11,32 @@ const MAX_COMMAND_CHARACTERS = 64 * 1024;
 const MAX_LINES = 5000;
 const COMPARE_BUDGET_MS = 20_000;
 
-function* completedCommands(events) {
+function* parsedEvents(events) {
   for (const line of String(events ?? "").split("\n")) {
-    let event;
     try {
-      event = JSON.parse(line);
+      yield JSON.parse(line) ?? {};
     } catch {
-      continue;
+      // Not an event.
     }
-    const { item, type } = event ?? {};
+  }
+}
+
+/**
+ * The errors of a run, one per line as Codex prints them without `--json`. With
+ * it they are events, for example when the usage limit is reached.
+ */
+export function errorMessages(events) {
+  const messages = [];
+  for (const { error, message, type } of parsedEvents(events)) {
+    const text = type === "turn.failed" ? error?.message : message;
+    if ((type === "error" || type === "turn.failed") && text)
+      messages.push(`ERROR: ${String(text).replaceAll("\n", " ")}`);
+  }
+  return messages;
+}
+
+function* completedCommands(events) {
+  for (const { item, type } of parsedEvents(events)) {
     if (type === "item.completed" && item?.type === "command_execution") {
       yield item;
     }

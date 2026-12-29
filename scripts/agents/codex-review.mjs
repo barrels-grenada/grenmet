@@ -30,9 +30,11 @@ import {
   existsSync,
   constants as fsConstants,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -50,7 +52,11 @@ import { redactSecrets } from "../../.claude/hooks/audit-log.mjs";
 import { findPrivateContent } from "../guardrails/check-private-content.mjs";
 import { DEFAULT_BASE } from "../verification/receipt.mjs";
 import { scrubbedEnv } from "./benchmark.mjs";
-import { countCommands, openedFiles } from "./codex-review-events.mjs";
+import {
+  countCommands,
+  errorMessages,
+  openedFiles,
+} from "./codex-review-events.mjs";
 import { collect, render } from "./review-handoff.mjs";
 import {
   acquireReviewLock,
@@ -520,6 +526,24 @@ export function buildIsolatedCodexArgs({
   return args;
 }
 
+const HOME_PREFIX = ".codex-review-home-";
+// Longer than any review: the by-hand one may take 45 minutes.
+const STALE_HOME_MS = 2 * 60 * 60 * 1000;
+
+/** Remove login copies that a killed review left behind. */
+export function sweepStaleHomes(parentDir, now = Date.now()) {
+  for (const entry of readdirSync(parentDir, { withFileTypes: true })) {
+    if (!(entry.isDirectory() && entry.name.startsWith(HOME_PREFIX))) continue;
+    const path = join(parentDir, entry.name);
+    try {
+      if (now - statSync(path).mtimeMs > STALE_HOME_MS)
+        rmSync(path, { recursive: true, force: true });
+    } catch {
+      // Another review removed it.
+    }
+  }
+}
+
 /**
  * Isolated Codex settings: only a copied ChatGPT auth file and the read-only
  * review profile. The user config, MCP definitions and project config are not
@@ -536,7 +560,8 @@ export function createReviewCodexHome({
   if (!existsSync(sourceAuth)) {
     throw new Error("The Codex ChatGPT auth file is unavailable.");
   }
-  const isolatedHome = mkdtempSync(join(parentDir, ".codex-review-home-"));
+  sweepStaleHomes(parentDir);
+  const isolatedHome = mkdtempSync(join(parentDir, HOME_PREFIX));
   try {
     const authPath = join(isolatedHome, "auth.json");
     copyFileSync(sourceAuth, authPath, fsConstants.COPYFILE_EXCL);
@@ -690,6 +715,11 @@ export function buildArgs(root, outFile, schemaFile) {
     "--strict-config",
     "--ephemeral",
     "--skip-git-repo-check",
+    // Connected ChatGPT apps are on by default, and a PR can steer the model.
+    "--disable",
+    "apps",
+    "--disable",
+    "hooks",
     "--json",
     "--cd",
     root,
@@ -949,7 +979,9 @@ function reportCodexFailure(codex) {
     codex.status === CAPABILITY_UNSUPPORTED_STATUS && !codex.error
       ? "sandbox unit failed to start"
       : null,
-    codexDiagnosticStderr(codex.stderr),
+    codexDiagnosticStderr(
+      [codex.stderr, ...errorMessages(codex.stdout)].join("\n")
+    ),
   ]
     .filter(Boolean)
     .join(", ");
@@ -958,17 +990,24 @@ function reportCodexFailure(codex) {
       codex.error
         ? `could not run codex: ${codex.error.message}`
         : "codex exited with an error; no findings were produced.",
-      diagnostics ? `Codex stderr diagnostics:\n${diagnostics}` : null,
+      diagnostics ? `Codex diagnostics:\n${diagnostics}` : null,
     ]
       .filter(Boolean)
       .join("\n")
   );
 }
 
-/** What a finished review opened and ran; a failed process has read nothing. */
-function describeReading(codex, folders) {
-  const opened =
-    codex.status === 0 ? openedFiles(codex.stdout, folders).length : 0;
+/**
+ * What a finished review opened and ran; a failed process has read nothing. An
+ * error here must not escape: the model has run, so the attempt has to count.
+ */
+function describeReading(codex, dir) {
+  let opened = 0;
+  try {
+    if (codex.status === 0) opened = openedFiles(codex.stdout, { dir }).length;
+  } catch {
+    console.error("The files that Codex opened could not be determined.");
+  }
   const { failed, worked } = countCommands(codex.stdout);
   return {
     opened,
@@ -1062,7 +1101,7 @@ function runReview({
       stopReviewUnit(sandboxUnit, spawn, dir);
     }
     // Compared with the checkout, so before it is released.
-    const reading = describeReading(codex, { dir: pin.dir, work: dir });
+    const reading = describeReading(codex, pin.dir);
     pin.release();
     pin = undefined;
     if (codex.status !== 0) {

@@ -11,6 +11,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -35,6 +36,7 @@ import {
   reviewToolchainRoot,
   run,
   selectCapabilityProperties,
+  sweepStaleHomes,
 } from "./codex-review.mjs";
 import {
   createReviewReceipt,
@@ -82,6 +84,8 @@ function git(cwd, ...args) {
 }
 
 const HEADER = /^Read-only review\. Write nothing/u;
+const USAGE_LIMIT = /usage limit/u;
+const SECRET_TEXT = /secret-text/u;
 const TASK_LINE = /Task: Add the thing/u;
 const CRITERIA_LINE = /Acceptance criteria: It does the thing/u;
 const HEAD = "a".repeat(40);
@@ -899,7 +903,7 @@ test("Codex failures log safe diagnostic categories without stderr payloads", ()
   const { code, errors } = runQuiet([], { collect: gather(), spawn });
   const logged = errors.join("\n");
   assert.equal(code, 3);
-  assert.ok(logged.includes("Codex stderr diagnostics:"));
+  assert.ok(logged.includes("Codex diagnostics:"));
   assert.ok(logged.includes("workspace routing failure"));
   assert.ok(logged.includes("model refresh failure"));
   assert.ok(logged.includes("timeout"));
@@ -993,7 +997,7 @@ test("an answer without an opened source file is a tool failure: no comment, no 
   for (const [name, events] of Object.entries(runs)) {
     for (const reviewStatus of ["completed", "incomplete"]) {
       const { calls, spawn, state } = fakeSpawn({ events, reviewStatus });
-      const code = run(["--post", "7"], { collect: gather(), spawn });
+      const { code } = runQuiet(["--post", "7"], { collect: gather(), spawn });
       assert.equal(code, NOTHING_READ_STATUS, `${name}, ${reviewStatus}`);
       assert.equal(
         calls.some((c) => c.cmd === "gh" && c.args[1] === "comment"),
@@ -1007,14 +1011,44 @@ test("an answer without an opened source file is a tool failure: no comment, no 
 
 test("a process that exits with the nothing-read status is a plain failure", () => {
   const { spawn } = fakeSpawn({ codexStatus: NOTHING_READ_STATUS });
-  assert.equal(run([], { collect: gather(), spawn }), 1);
+  assert.equal(runQuiet([], { collect: gather(), spawn }).code, 1);
+});
+
+test("a usage limit that Codex reports as an event is named, its text is not", () => {
+  const events = [
+    { message: "You've hit your usage limit. secret-text", type: "error" },
+    { error: { message: "usage limit" }, type: "turn.failed" },
+  ];
+  const { spawn } = fakeSpawn({
+    codexStatus: 1,
+    events: () => events.map((event) => JSON.stringify(event)).join("\n"),
+  });
+  const { errors } = runQuiet([], { collect: gather(), spawn });
+  assert.match(errors.join("\n"), USAGE_LIMIT);
+  assert.doesNotMatch(errors.join("\n"), SECRET_TEXT);
+});
+
+test("login copies of killed reviews are removed, recent ones and others are kept", () => {
+  const parent = mkdtempSync(join(tmpdir(), "codex-stale-homes-"));
+  try {
+    for (const name of [".codex-review-home-a", ".codex-review-home-b", "x"])
+      mkdirSync(join(parent, name));
+    const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    utimesSync(join(parent, ".codex-review-home-a"), old, old);
+    utimesSync(join(parent, "x"), old, old);
+    sweepStaleHomes(parent);
+    assert.deepEqual(readdirSync(parent).sort(), [".codex-review-home-b", "x"]);
+  } finally {
+    rmSync(parent, { force: true, recursive: true });
+  }
 });
 
 test("the request says that an answer without an opened file is discarded", () => {
   const { calls, spawn } = fakeSpawn();
-  run([], { collect: gather(), spawn });
+  runQuiet([], { collect: gather(), spawn });
   const review = calls.find((c) => c.cmd === SYSTEMD_RUN);
   assert.ok(review.args.includes("--json"));
+  assert.ok(review.args.join(" ").includes("--disable apps --disable hooks"));
   assert.ok(
     review.options.input.includes("without opening a source file is discarded")
   );

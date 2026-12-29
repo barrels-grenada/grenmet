@@ -26,10 +26,21 @@ Before anyone asks the owner for a release, run the readiness check
 staging has something new, the blog post and release notes are there, CI and the
 `Staging Smoke` run (smoke and journeys) are green on that exact commit, no
 journey skipped outside the written list
-(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
-incident is open. The request quotes its report and the run link; a failing
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`), no
+incident is open and every public site on staging serves that commit. The request quotes its report and the run link; a failing
 check means no request. For a staging commit made before the skip check reached
 staging, the script on `main` decides, only until the check is released.
+
+**When a public site is behind.** Cloudflare can skip a build that was due, and the
+staging tests then pass against the old site (29 Dec 2026). The check names each
+site. `building` needs only time: the account builds one site at a time, so all of
+them take 60 to 90 minutes. For `stale` or `failed`, start a deployment of the
+staging branch in that Cloudflare Pages project, and test the site again after it.
+After the merge into `main`, follow the live sites with
+`node scripts/ops/public-sites.mjs --sha <main sha> --env production`: a site that
+is still waiting for its turn shows as `stale`. The sites and their build watch
+paths are listed in `scripts/ops/public-sites.mjs`; change them there too when they
+change in Cloudflare.
 
 ## Releases stop after 31 January 2027 unless the skip list is renewed
 

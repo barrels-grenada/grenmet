@@ -10,13 +10,14 @@ import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
 import eccodes
 import numpy as np
 import pandas as pd
+from netCDF4 import Dataset
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "models"))
 import model_downloads as md
@@ -58,14 +59,14 @@ def message(
 
 
 class Catalogue(unittest.TestCase):
-    def test_every_model_has_files_for_all_four_runs(self) -> None:
-        for model in md.CATALOGUE:
+    def test_every_main_model_has_files_for_all_four_runs(self) -> None:
+        for model in md.GROUPS["main"]:
             for hour in md.RUN_HOURS:
                 with self.subTest(model=model, hour=hour):
                     self.assertTrue(md.files_for(model, RUN.replace(hour=hour)))
 
     def test_file_names_are_unique_and_steps_match_the_short_ifs_runs(self) -> None:
-        for model in md.CATALOGUE:
+        for model in set(md.CATALOGUE) - set(md.BY_STORM):
             for hour in md.RUN_HOURS:
                 specs = md.files_for(model, RUN.replace(hour=hour), full=True)
                 names = [spec.name for spec in specs]
@@ -78,6 +79,85 @@ class Catalogue(unittest.TestCase):
         self.assertEqual(md.parse_run("2026-12-27 06"), RUN)
         with self.assertRaises(ValueError):
             md.parse_run("2026-12-27 05")
+
+    def test_groups_and_names_can_be_mixed(self) -> None:
+        self.assertEqual(
+            md.choose_models(["dust", "noaa_gfs", "cams_dust"]),
+            [*md.GROUPS["dust"], "noaa_gfs"],
+        )
+        with self.assertRaises(ValueError):
+            md.choose_models("nothing")
+
+    def test_every_source_is_named(self) -> None:
+        self.assertTrue(all(row["source"] for row in md.coverage()))
+
+    def test_paths_of_sources_with_one_file_per_field(self) -> None:
+        run = datetime(2026, 12, 28, 12)
+        for model, step, expected in (
+            (
+                "dwd_icon",
+                6,
+                "icon/p/T_2M/r/2026-12-28T12%3A00/s/PT006H00M.grib2",
+            ),
+            (
+                "ukmo_global",
+                24,
+                "global-deterministic-10km/20261228T1200Z/20261229T1200Z-PT0024H00M-"
+                "temperature_at_screen_level.nc",
+            ),
+            (
+                "canada_gdps",
+                6,
+                "20261228/WXO-DD/model_gdps/15km/12/006/"
+                "20261228T12Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT006H.grib2",
+            ),
+        ):
+            with self.subTest(model=model):
+                self.assertEqual(
+                    md.files_for(model, run)[0].urls(run, step)[0], expected
+                )
+
+    def test_a_maximum_is_not_asked_for_at_the_start(self) -> None:
+        spec = md.files_for("dwd_icon", RUN)[0]
+        self.assertFalse(any("VMAX_10M" in path for path in spec.urls(RUN, 0)))
+        self.assertTrue(any("VMAX_10M" in path for path in spec.urls(RUN, 6)))
+
+
+class Storms(unittest.TestCase):
+    def setUp(self) -> None:
+        md.storms.cache_clear()
+        self.addCleanup(md.storms.cache_clear)
+
+    def test_takes_atlantic_storms_from_both_lists(self) -> None:
+        folder = "hfsa/20261227/06/"
+        listing = "".join(
+            f"<Key>{folder}{storm}.2026122706.hfsa.x</Key>"
+            for storm in ("95l", "95l", "96p")
+        )
+        with mock.patch.object(md, "_get", return_value=listing.encode()):
+            self.assertEqual(md.storms("noaa_hafs", RUN), ("95l",))
+        page = (
+            '<a href="aal012026.dat.gz">aal012026.dat.gz</a> 2026-06-18 02:48 1K\n'
+            '<a href="aal952026.dat.gz">aal952026.dat.gz</a> 2026-12-27 18:30 9K\n'
+            '<a href="aep952026.dat.gz">aep952026.dat.gz</a> 2026-12-27 18:30 9K\n'
+        )
+        with mock.patch.object(md, "_get", return_value=page.encode()):
+            names = [spec.name for spec in md.files_for("nhc_tracks", RUN)]
+        self.assertEqual(names, ["aal952026.dat.gz", "bal952026.dat"])
+
+    def test_no_storm_is_not_an_error(self) -> None:
+        with mock.patch.object(md, "_get", return_value=b"<none/>"):
+            self.assertEqual(md.recent_runs("noaa_hafs", 1, RUN), [])
+
+    def test_reads_a_track(self) -> None:
+        line = "AL, 01, 2026070100, 03, OFCL, 012, 120N, 608W, 45, 1000, XX, 34\n"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "x.atcf"
+            path.write_text(line + line.replace(" 34", " 50"))
+            track = mr.read_track(path)
+        self.assertEqual(len(track), 1)
+        self.assertEqual(track[["lat", "lon"]].iloc[0].tolist(), [12.0, -60.8])
+        self.assertAlmostEqual(track["km from TGPY"].iloc[0], 107, delta=2)
 
 
 class Index(unittest.TestCase):
@@ -128,6 +208,116 @@ class Cut(unittest.TestCase):
             )
             eccodes.codes_release(handle)
 
+    def test_a_grid_that_runs_from_south_to_north(self) -> None:
+        """The Canadian files start at the South Pole."""
+        handle = eccodes.codes_new_from_message(message())
+        for key, value in (
+            ("latitudeOfFirstGridPointInDegrees", -90),
+            ("latitudeOfLastGridPointInDegrees", 90),
+            ("jScansPositively", 1),
+        ):
+            eccodes.codes_set(handle, key, value)
+        rows = np.repeat(np.arange(-90.0, 91.0), 360)  # each point holds its latitude
+        eccodes.codes_set_values(handle, rows)
+        part = eccodes.codes_new_from_message(
+            md.cut(eccodes.codes_get_message(handle), (0, -85, 30, -15))
+        )
+        values = eccodes.codes_get_values(part).reshape(31, 71)
+        np.testing.assert_allclose(values[:, 0], np.arange(30, -1, -1), atol=0.01)
+
+    def test_a_regional_grid_keeps_only_what_it_shares(self) -> None:
+        caribbean = md.cut(message(first_lon=180), (5, -70, 20, -50))
+        part = eccodes.codes_new_from_message(md.cut(caribbean, (0, -60, 12, -15)))
+        values = eccodes.codes_get_values(part).reshape(8, 11)
+        np.testing.assert_allclose(values[0], np.arange(300, 311), atol=0.01)
+        with self.assertRaises(ValueError):
+            md.cut(caribbean, (40, -60, 50, -15))
+
+
+class Convert(unittest.TestCase):
+    AREA = (11.0, -63.0, 13.0, -60.0)
+
+    def test_triangles_go_to_the_nearest_grid_point(self) -> None:
+        lats, lons = (
+            axis.ravel()
+            for axis in np.meshgrid(
+                np.arange(10, 14.01, 0.25), np.arange(-64, -58.99, 0.25), indexing="ij"
+            )
+        )
+
+        def triangles(values: np.ndarray) -> bytes:
+            handle = eccodes.codes_grib_new_from_samples("GRIB2")
+            eccodes.codes_set(handle, "gridType", "unstructured_grid")
+            eccodes.codes_set(handle, "shortName", "2t")
+            eccodes.codes_set_values(handle, values)
+            return eccodes.codes_get_message(handle)
+
+        centres = {"CLAT": triangles(lats), "CLON": triangles(lons)}
+        spec = md.CATALOGUE["dwd_aicon"][0]
+        path = spec.urls(RUN, 6)[0]
+        md._nearest_cells.cache_clear()
+        self.addCleanup(md._nearest_cells.cache_clear)
+        with mock.patch.object(
+            md, "_get", side_effect=lambda _hosts, p: centres[p.split("/")[2]]
+        ):
+            result = eccodes.codes_new_from_message(
+                md._from_triangles(triangles(lats * 10), spec, path, self.AREA)
+            )
+        values = eccodes.codes_get_values(result).reshape(9, 13)
+        np.testing.assert_allclose(values[:, 0], np.arange(130, 109, -2.5), atol=0.01)
+
+    def test_met_office_members_become_messages(self) -> None:
+        file = Dataset("x.nc", "w", memory=1024)
+        file.createDimension("realization", 2)
+        file.createDimension("latitude", 4)
+        file.createDimension("longitude", 6)
+        file.createDimension("bnds", 2)
+        file.createVariable("latitude", "f4", ("latitude",))[:] = [
+            10.5,
+            11.5,
+            12.5,
+            13.5,
+        ]
+        file.createVariable("longitude", "f4", ("longitude",))[:] = np.arange(-64, -58)
+        file.createVariable("forecast_period", "i4")[...] = 7200
+        file.createVariable("forecast_period_bnds", "i4", ("bnds",))[:] = [3600, 7200]
+        rain = file.createVariable(
+            "rain", "f4", ("realization", "latitude", "longitude")
+        )
+        rain.units = "m"
+        rain[:] = np.array([0.001, 0.002])[:, None, None]
+        rain[:, 2, :] *= 3  # the northern row inside the area
+        messages = md._from_netcdf(bytes(file.close()), "tp", RUN, self.AREA)
+        self.assertEqual(len(messages), 2)
+        handle = eccodes.codes_new_from_message(messages[1])
+        self.assertEqual(eccodes.codes_get(handle, "stepRange"), "1-2")
+        self.assertEqual(eccodes.codes_get(handle, "number"), 1)
+        values = eccodes.codes_get_values(handle).reshape(2, 4)
+        np.testing.assert_allclose(values[:, 0], [6, 2], atol=0.001)
+
+
+class Disk(unittest.TestCase):
+    def test_only_old_runs_with_a_manifest_are_deleted(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder) / "noaa_gfs" / "data"
+            for name in ("2026-12-25_00Z", "2026-12-26_00Z", "2026-12-27_00Z", "mine"):
+                (data / name).mkdir(parents=True)
+                if name != "2026-12-25_00Z":
+                    (data / name / "manifest.json").write_text("{}")
+            removed = md.remove_old_runs("noaa_gfs", 1, Path(folder))
+            self.assertEqual([path.name for path in removed], ["2026-12-26_00Z"])
+            self.assertEqual(
+                sorted(path.name for path in data.iterdir()),
+                ["2026-12-25_00Z", "2026-12-27_00Z", "mine"],
+            )
+
+    def test_stops_at_the_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            reports = md.download(
+                "dwd_aicon", RUN, base=Path(folder), max_gb=0, say=lambda _line: None
+            )
+        self.assertEqual([report.status for report in reports], ["disk limit"])
+
 
 class Download(unittest.TestCase):
     def setUp(self) -> None:
@@ -158,6 +348,57 @@ class Download(unittest.TestCase):
         report = self.fetch([(b"a", 1, 1, set()), md.NotPublishedError("f48")])
         self.assertEqual(report.status, "not published")
         self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_names_a_field_that_a_source_does_not_have(self) -> None:
+        spec = md._parts_spec(
+            "y.grib2", ("https://a",), (6, 12), {"T": "T{step}", "R": "R{step}"}
+        )
+
+        def get(_hosts: tuple, path: str) -> bytes:
+            if path in ("R6", "R12", "T12"):
+                raise md.NotPublishedError(path)
+            return message("2t", 6)
+
+        with mock.patch.object(md, "_get", side_effect=get), ThreadPoolExecutor(2) as p:
+            report = md._download_file("m", RUN, spec, self.folder, md.AREA, p)
+        self.assertEqual((report.status, report.fields), ("incomplete", 1))
+        self.assertEqual(report.missing, ["R", "T at 12 h"])
+
+    def test_an_incomplete_file_is_fetched_again_while_the_run_is_recent(self) -> None:
+        spec = md._parts_spec("y.grib2", ("https://a",), (6,), {"T": "T", "R": "R"})
+        published = {"T"}
+
+        def get(_hosts: tuple, path: str) -> bytes:
+            if path not in published:
+                raise md.NotPublishedError(path)
+            return message("2t", 6)
+
+        def status(run: datetime) -> tuple[str, list[str], int]:
+            source.reset_mock()
+            [report] = md.download(
+                "m", run, area=None, base=self.folder, say=lambda _line: None
+            )
+            return report.status, report.missing, source.call_count
+
+        now = datetime.now(md.UTC).replace(tzinfo=None)
+        recent, old = now - timedelta(hours=8), now - timedelta(hours=30)
+        with (
+            mock.patch.object(md, "files_for", return_value=[spec]),
+            mock.patch.object(md, "_get", side_effect=get) as source,
+        ):
+            for run in (recent, old):
+                self.assertEqual(status(run), ("incomplete", ["R"], 2))
+            self.assertEqual(status(recent), ("incomplete", ["R"], 2))
+            self.assertEqual(status(old), ("incomplete", ["R"], 0))
+            published.add("R")
+            self.assertEqual(status(recent), ("saved", [], 2))
+            self.assertEqual(status(recent), ("already here", [], 0))
+
+    def test_copernicus_is_left_out_without_a_key(self) -> None:
+        spec = md.CATALOGUE["cams_dust"][0]
+        with mock.patch.object(md, "_cams_key", return_value=None):
+            report = md._download_file("m", RUN, spec, self.folder, None, None)
+        self.assertEqual(report.status, "needs a key")
 
     def test_moves_to_the_next_source_and_checks_the_length(self) -> None:
         def reply(status: int, content: bytes = b""):
@@ -196,6 +437,19 @@ class Readers(unittest.TestCase):
         hours = pd.date_range("2026-12-27", periods=5, freq="3h")
         amounts = pd.Series([0.0, 1.0, 3.0, 2.0, 2.0], index=hours)
         self.assertEqual(mr.running_total(amounts).tolist(), [0, 1, 3, 5, 5])
+
+    def test_rain_total_from_any_way_of_counting(self) -> None:
+        def total(*amounts: tuple[int, int, float]) -> dict:
+            table = pd.DataFrame(amounts, columns=["start", "hour", "value"])
+            return mr.running(table).to_dict()
+
+        self.assertEqual(total((0, 6, 1.0), (0, 12, 3.0)), {0: 0, 6: 1, 12: 3})
+        self.assertEqual(total((0, 1, 1.0), (1, 2, 2.0)), {0: 0, 1: 1, 2: 3})
+        self.assertEqual(
+            total((0, 3, 1.0), (0, 6, 2.0), (6, 9, 4.0)), {0: 0, 3: 1, 6: 2, 9: 6}
+        )
+        # The hour from 1 to 2 is absent, so there is no total after it.
+        self.assertEqual(total((0, 1, 1.0), (2, 3, 2.0)), {0: 0, 1: 1})
 
     def test_daily_rain_chance_adds_the_six_hour_amounts(self) -> None:
         hours = range(6, 121, 6)

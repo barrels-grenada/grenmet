@@ -77,7 +77,10 @@ function Own({
   // A pass with a later application about it is dealt with there.
   const followed = new Set(
     own
-      .filter(({ status }) => status !== "refused")
+      .filter(
+        ({ cancelled_before_use_at, status }) =>
+          !cancelled_before_use_at && status !== "refused"
+      )
       .map(({ previous_id }) => previous_id)
   );
   return (

@@ -101,6 +101,8 @@ collection because the desk may have already acted on the expiry. Issue refuses 
 first day that would leave a gap after a currently valid card. The predecessor can
 still be reported lost and invalidated immediately. A predecessor already lost or
 handed in stays invalid.
+If a future renewal was replaced before it started and that replacement is also
+cancelled before use, another renewal can be issued for the original card.
 A renewal leaves the prior card on its own dates, so its first day comes after
 them. The ended card may be handed in first.
 One person has one valid pass on any day: an overlapping second one is refused at issue
@@ -117,6 +119,8 @@ Repeating the same request with that key within 24 hours returns the existing re
 Reusing the key with different details is 409. Keys are scoped to the caller,
 organisation and operation.
 
+The pass answer includes `cancelled_before_use_at`, a nullable timestamp for a
+successor card cancelled before its first day.
 The answer shows the name on the account that applied (`account_name`) beside the typed
 name, and `mine`. `note` and the reason of a refusal or return are for the manager and
 the applicant; the desk gets null. The applicant never sees who issued the card.

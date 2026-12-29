@@ -656,7 +656,8 @@ async def test_a_cancelled_replacement_leaves_room_for_another_card(
     w = await _world(async_client, db_async)
     old = (await w.issue("P1", last=27)).split("/")[-1]
     cancelled = await w.issue("P2", first=3, action="replacement", previous_id=old)
-    await w.post(w.desk, cancelled + "/lost", REASON)
+    ended = await w.post(w.desk, cancelled + "/lost", REASON)
+    assert ended["cancelled_before_use_at"] is not None
 
     await w.issue("P3", first=first, last=last, action=action, previous_id=old)
     assert await w.check("P2") == (False, "lost")
@@ -665,6 +666,18 @@ async def test_a_cancelled_replacement_leaves_room_for_another_card(
     )
     assert history.status_code == 200
     assert history.json()["previous_id"] == old
+    assert history.json()["cancelled_before_use_at"] == ended["cancelled_before_use_at"]
+
+    own = await async_client.get(
+        API + "/personal-data", headers=headers_for(w.applicant, w.org)
+    )
+    assert own.status_code == 200
+    cards = {row["id"]: row for row in own.json()["data"]}
+    assert cards[old]["cancelled_before_use_at"] is None
+    assert (
+        cards[cancelled.split("/")[-1]]["cancelled_before_use_at"]
+        == ended["cancelled_before_use_at"]
+    )
 
 
 @pytest.mark.parametrize("end_middle_first", [False, True])
@@ -705,6 +718,24 @@ async def test_cancelling_a_replacement_of_a_future_card_with_the_same_start(
     await w.post(w.desk, new + "/lost", REASON)
     assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(40)
     assert await w.check("P2") == (False, "replaced")
+
+
+async def test_cancelling_a_same_day_replacement_frees_the_original_pass(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    old = (await w.issue("P1", last=27)).split("/")[-1]
+    renewal = (
+        await w.issue("P2", first=28, last=60, action="renewal", previous_id=old)
+    ).split("/")[-1]
+    replacement = await w.issue(
+        "P3", first=28, last=60, action="replacement", previous_id=renewal
+    )
+
+    await w.post(w.desk, replacement + "/lost", REASON)
+    assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(27)
+    assert await w.check("P2") == (False, "replaced")
+    await w.issue("P4", first=28, last=60, action="renewal", previous_id=old)
 
 
 @pytest.mark.parametrize("blocker", ["revoked", "expired", "started"])

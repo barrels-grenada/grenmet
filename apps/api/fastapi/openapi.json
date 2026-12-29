@@ -146453,6 +146453,18 @@
             ],
             "title": "Issued At"
           },
+          "cancelled_before_use_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled Before Use At"
+          },
           "left": {
             "type": "boolean",
             "title": "Left"

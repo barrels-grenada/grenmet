@@ -380,6 +380,20 @@ pinned to the PR head.
     Codex login.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 
+**Two review rounds, then split** (owner, 24 Dec 2026). When a second full review still
+finds a blocking point, the lead asks: if the second part never arrives, is the first
+part still safe and useful alone? Yes: land it through every usual gate on its new head
+and give the other point its own small PR. No: keep it together, repair it and have it
+reviewed again in full. Sign-in, permissions, personal data, deleting or moving data,
+money, warnings and a migration the other part needs are always "no". Nothing merges
+with a blocking point open. A security fault is never split off or described in public:
+report it privately ([SECURITY.md](../../SECURITY.md)).
+
+**A repair goes to its builder as a message.** The session that built the PR does not
+see review comments unless it watches the PR, so whoever posts the record also sends
+it the blocking points. If that session has ended, tell the lead, who gives the repair
+to another. The comment on the PR stays the record.
+
 **A mistake becomes a check** (owner, 22 Dec 2026). When an agent makes an error
 or a reviewer finds a fault, the repair includes what would have stopped it: a
 test first, else a guardrail script or a refusal in the tool itself. A written

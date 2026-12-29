@@ -163,6 +163,10 @@ export function SentForm({
         return;
       }
       setSaved(true);
+      // An empty form again: a value left behind keeps the page from refreshing.
+      setChosen("");
+      setChannel("edis");
+      setSpeci("");
       setTime("");
     });
   }

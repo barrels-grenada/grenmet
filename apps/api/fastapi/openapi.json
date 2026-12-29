@@ -179290,15 +179290,8 @@
       "HandoverAccept": {
         "properties": {
           "seen_removals": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "integer",
+            "minimum": 0.0,
             "title": "Seen Removals"
           },
           "remark": {
@@ -179316,6 +179309,9 @@
           }
         },
         "type": "object",
+        "required": [
+          "seen_removals"
+        ],
         "title": "HandoverAccept"
       },
       "HandoverCreate": {

@@ -133,7 +133,8 @@ class HandoverCreate(TextInput):
 
 
 class HandoverAccept(TextInput):
-    seen_removals: int | None = Field(default=None, ge=0)
+    #: How many removals the text had when the person read it.
+    seen_removals: int = Field(ge=0)
     remark: Annotated[str, Text, Field(max_length=1000)] | None = None
 
 

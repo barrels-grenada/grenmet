@@ -74,11 +74,11 @@ it("sends nothing that the API would refuse to read", async () => {
 
 it("tells an account that could not be checked from one without the right", async () => {
   mocks.organisation.mockResolvedValue({ message: "no", ok: false });
-  expect(await acceptHandover(ANN, "avh_1", "")).toEqual({
+  expect(await acceptHandover(ANN, "avh_1", "", 0)).toEqual({
     error: expect.stringContaining("Nothing was sent"),
   });
   mocks.organisation.mockResolvedValue({ data: null, ok: true });
-  expect(await acceptHandover(ANN, "avh_1", "")).toEqual({
+  expect(await acceptHandover(ANN, "avh_1", "", 0)).toEqual({
     error: "Your account cannot write a shift handover.",
   });
   expect(mocks.accept).not.toHaveBeenCalled();
@@ -93,11 +93,11 @@ it("gives the API's reason, and says so when there was no answer", async () => {
     expect.objectContaining({ body: { remark: "ok", seen_removals: 0 } })
   );
   mocks.accept.mockResolvedValue(refused(422, [{ msg: "private text" }]));
-  expect(await acceptHandover(ANN, "avh_1", "")).toEqual({
+  expect(await acceptHandover(ANN, "avh_1", "", 0)).toEqual({
     error: "Check what you filled in and try again.",
   });
   mocks.accept.mockResolvedValue({ response: { status: 503 } });
-  expect(await acceptHandover(ANN, "avh_1", "")).toEqual(NO_ANSWER);
+  expect(await acceptHandover(ANN, "avh_1", "", 0)).toEqual(NO_ANSWER);
   expect(mocks.report).toHaveBeenCalledOnce();
 });
 
@@ -185,7 +185,7 @@ const BEN = {
 
 it.each([
   ["a handover", () => writeHandover(ANN, DRAFT), mocks.create],
-  ["a signature", () => acceptHandover(ANN, "avh_1", ""), mocks.accept],
+  ["a signature", () => acceptHandover(ANN, "avh_1", "", 0), mocks.accept],
   [
     "a removal",
     () => removeFromHandover(ANN, "avh_1", "555 1234", "requested"),
@@ -206,6 +206,6 @@ it("sends with the client that was checked", async () => {
   const client = { of: "ann" };
   mocks.signer.mockResolvedValue({ client });
   mocks.accept.mockResolvedValue({ data: { id: "avh_1" } });
-  await acceptHandover(ANN, "avh_1", "");
+  await acceptHandover(ANN, "avh_1", "", 0);
   expect(mocks.accept.mock.calls[0]?.[0].client).toBe(client);
 });

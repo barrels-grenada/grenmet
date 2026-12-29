@@ -81,6 +81,9 @@ export function AdminSearch({
     handleOpenChange(false);
     if (entry.newTab) {
       window.open(entry.url, "_blank", "noopener,noreferrer");
+    } else if (document.querySelector("[data-unsent]")) {
+      // A full page load: the browser then asks before it drops what was typed.
+      window.location.assign(entry.url);
     } else {
       router.push(entry.url as Route);
     }

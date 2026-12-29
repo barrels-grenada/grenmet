@@ -22,7 +22,8 @@ import {
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useLeaveQuestion } from "@/lib/leave-question";
 import { useNamedAction } from "@/lib/page-account-client";
 import { HEADINGS } from "@/lib/shift/handover";
 import { refill, writeHandover } from "./actions";
@@ -126,14 +127,7 @@ export function HandoverForm({
   const [pending, start] = useTransition();
   const named = useNamedAction();
 
-  useEffect(() => {
-    if (!dirty) return;
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useLeaveQuestion(dirty);
 
   function setDirty(typed: boolean) {
     setTyped(typed);
@@ -229,6 +223,7 @@ export function HandoverForm({
   return (
     <form
       className="space-y-6"
+      data-unsent={dirty ? "" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         submit();

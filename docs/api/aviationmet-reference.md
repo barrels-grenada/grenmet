@@ -110,7 +110,8 @@ Tests: `tests/aviationmet/test_taf_iwxxm.py`.
   it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no
   fault gets lost. One shift has one handover, also after the roster moved its start: the same code with
   more than an hour in common is a 409. A correction is a new row (`corrects_id`), by the same writer, and is accepted again. Someone
-  else than the writer accepts, once. `lines` are what the web app filled in, as the signer
+  else than the writer accepts, once, and says how many removals the text had when it was read
+  (`seen_removals`, required; another number is a 409). `lines` are what the web app filled in, as the signer
   saw them; the API does not check them against the records. The facts have no end date; the
   trigger refuses every UPDATE and DELETE with two exceptions: emptying who signed after
   `names_until` (731 days), which the daily job `remove_handover_names` does, and taking words

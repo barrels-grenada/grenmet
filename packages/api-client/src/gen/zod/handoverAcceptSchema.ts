@@ -12,7 +12,7 @@ export const handoverAcceptSchema = z.object({
   /**
    * Seen Removals
    */
-  seen_removals: z.union([z.int().min(0), z.null().nullable()]).optional(),
+  seen_removals: z.int().min(0),
   /**
    * Remark
    */

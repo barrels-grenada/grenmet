@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -318,6 +319,68 @@ it("keeps the shift and the text when the page would offer another shift", async
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: SIGN })).toBeNull()
   );
+});
+
+it("leaves every way off the page to the browser once something is typed", async () => {
+  const opened = vi.fn((event: { preventDefault: () => void }) =>
+    event.preventDefault()
+  );
+  // As a link of the menu: it changes the page itself, without a page load.
+  render(
+    <a href="/hr" onClick={opened}>
+      Menu link
+    </a>
+  );
+  await open();
+  const link = screen.getByText("Menu link");
+  const duties = screen.getByRole("link", { name: "What each shift owes" });
+  // Not a link of Next, which would take the click and never let the browser ask.
+  expect(fireEvent.click(duties)).toBe(true);
+  expect(fireEvent.click(link)).toBe(false);
+  expect(opened).toHaveBeenCalledTimes(1);
+  const asks = () =>
+    !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(asks()).toBe(false);
+
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: "Showers" },
+  });
+  expect(fireEvent.click(link)).toBe(true);
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(asks()).toBe(true);
+  // In another tab nothing is lost.
+  fireEvent.click(link, { ctrlKey: true });
+  expect(opened).toHaveBeenCalledTimes(2);
+});
+
+it("holds the back button once something is typed, and says so", async () => {
+  const navigation = new EventTarget();
+  vi.stubGlobal("navigation", navigation);
+  const said = vi.spyOn(toast, "warning");
+  const goesBack = (sameDocument = true) =>
+    navigation.dispatchEvent(
+      Object.assign(new Event("navigate", { cancelable: true }), {
+        destination: { sameDocument },
+        navigationType: "traverse",
+      })
+    );
+  await open();
+  expect(goesBack()).toBe(true);
+
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: "Showers" },
+  });
+  expect(goesBack()).toBe(false);
+  expect(said).toHaveBeenCalledTimes(1);
+  // The second press leaves; much later it is a first one again.
+  expect(goesBack()).toBe(true);
+  vi.setSystemTime(Date.now() + 60_000);
+  // The browser itself asks before another page load.
+  expect(goesBack(false)).toBe(true);
+  expect(said).toHaveBeenCalledTimes(1);
+  expect(goesBack()).toBe(false);
+  expect(said).toHaveBeenCalledTimes(2);
+  vi.unstubAllGlobals();
 });
 
 const OTHER = "Somebody else is signed in.";

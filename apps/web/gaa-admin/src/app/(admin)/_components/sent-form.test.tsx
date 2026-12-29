@@ -132,6 +132,24 @@ it("says that something is typed only while it is on screen", () => {
   expect(typed()).toBe(false);
 });
 
+it("is empty again after a SPECI is recorded, so the page refreshes", async () => {
+  render(<SentForm reports={[METAR]} sent={[]} />);
+  choose("SPECI");
+  fireEvent.change(screen.getByLabelText("Time of the SPECI"), {
+    target: { value: "14:12" },
+  });
+  expect(document.querySelector("[data-unsent]")).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Sent just now" }));
+  await waitFor(() => expect(screen.getByText("Recorded.")).toBeTruthy());
+  expect(document.querySelector("[data-unsent]")).toBeNull();
+  expect(screen.getByLabelText<HTMLSelectElement>("Report").value).toBe("");
+  // The time is not kept for the next SPECI either.
+  choose("SPECI");
+  expect(
+    screen.getByLabelText<HTMLInputElement>("Time of the SPECI").value
+  ).toBe("");
+});
+
 it("starts again with the usual way for another report", () => {
   render(<SentForm reports={[METAR]} sent={[]} />);
   choose("SPECI");

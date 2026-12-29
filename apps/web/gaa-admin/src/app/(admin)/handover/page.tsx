@@ -1,7 +1,6 @@
 import type { HandoverPage, HandoverPublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
@@ -328,7 +327,8 @@ export default async function ShiftHandoverPage({
           <Button
             className="min-h-11"
             nativeButton={false}
-            render={<Link href="/handover/duties" />}
+            // A plain link: the browser then asks before it drops what was typed.
+            render={<a href="/handover/duties" />}
             variant="outline"
           >
             What each shift owes

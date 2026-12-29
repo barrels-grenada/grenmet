@@ -25,6 +25,8 @@ pytestmark = pytest.mark.asyncio
 
 HANDOVERS = f"{API}/handovers"
 FAULT = {"kind": "fault", "text": "Anemometer reads zero", "told": "technician"}
+#: Somebody read a text without removals.
+READ = {"seen_removals": 0}
 
 
 def _body(previous: str | None = None, hours: int = 8, **changes: Any) -> Any:
@@ -87,10 +89,12 @@ async def test_two_people_sign_a_handover(
     assert (fault["state"], fault["told"]) == ("open", "technician")
 
     url = f"{HANDOVERS}/{made['id']}/accept"
-    own = await async_client.post(url, headers=world.h(observer), json={})
+    own = await async_client.post(url, headers=world.h(observer), json=READ)
     assert own.status_code == 409, own.text
     accepted = await async_client.post(
-        url, headers=world.h(forecaster), json={"remark": "Talked through the fault"}
+        url,
+        headers=world.h(forecaster),
+        json={**READ, "remark": "Talked through the fault"},
     )
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["accepted_at"] is not None
@@ -98,7 +102,7 @@ async def test_two_people_sign_a_handover(
     assert accepted.json()["created_by_name"] == "Test User"
     assert accepted.json()["accepted_by_name"] == "Test User"
     assert accepted.json()["remark"] == "Talked through the fault"
-    again = await async_client.post(url, headers=world.h(world.owner), json={})
+    again = await async_client.post(url, headers=world.h(world.owner), json=READ)
     assert again.status_code == 409, again.text
 
 
@@ -205,7 +209,7 @@ async def test_a_correction_is_a_new_entry_and_is_accepted_again(
     body = _body(new_items=[FAULT])
     first = await _write(async_client, world, observer, body)
     url = f"{HANDOVERS}/{first['id']}"
-    await async_client.post(f"{url}/accept", headers=world.h(forecaster), json={})
+    await async_client.post(f"{url}/accept", headers=world.h(forecaster), json=READ)
     key = first["items"][0]["key"]
     correction = {
         **body,
@@ -237,7 +241,7 @@ async def test_a_correction_is_a_new_entry_and_is_accepted_again(
     )
     assert third["items"][0]["state"] == "open"
     late = await async_client.post(
-        f"{HANDOVERS}/{second['id']}/accept", headers=world.h(forecaster), json={}
+        f"{HANDOVERS}/{second['id']}/accept", headers=world.h(forecaster), json=READ
     )
     assert late.status_code == 409, late.text
 
@@ -272,7 +276,9 @@ async def test_the_database_keeps_the_facts_and_removes_only_old_names(
     made = await _write(async_client, world, observer, _body())
     # Read before the rollbacks below expire the account.
     reader = world.h(forecaster)
-    await async_client.post(f"{HANDOVERS}/{made['id']}/accept", headers=reader, json={})
+    await async_client.post(
+        f"{HANDOVERS}/{made['id']}/accept", headers=reader, json=READ
+    )
     for statement, message in (
         ("UPDATE aviationmet.shift_handover SET notes = '[]'", "cannot be changed"),
         ("UPDATE aviationmet.shift_handover SET created_by = NULL", "names_until"),
@@ -324,7 +330,7 @@ async def test_an_administrator_takes_a_person_out_of_every_copy(
     await async_client.post(
         f"{HANDOVERS}/{wrong['id']}/accept",
         headers=world.h(forecaster),
-        json={"remark": "Jo Example agreed"},
+        json={**READ, "remark": "Jo Example agreed"},
     )
     carried = [{"key": key, "state": "open"}]
     first = await _write(
@@ -417,6 +423,10 @@ async def test_an_incoming_signature_must_match_the_removals_seen(
         json={"words": "thickening", "reason": "mistake"},
     )
     assert removed.status_code == 200, removed.text
+    unsaid = await async_client.post(
+        f"{url}/accept", headers=world.h(forecaster), json={}
+    )
+    assert unsaid.status_code == 422, unsaid.text
     for count, status in ((len(made["removals"]), 409), (1, 200)):
         answer = await async_client.post(
             f"{url}/accept", headers=world.h(forecaster), json={"seen_removals": count}
@@ -487,7 +497,7 @@ async def test_it_is_off_in_production_until_switched_on(
         ("GET", HANDOVERS, None),
         ("POST", HANDOVERS, _body(made["id"])),
         ("GET", one, None),
-        ("POST", f"{one}/accept", {}),
+        ("POST", f"{one}/accept", READ),
     ]
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     flags.clear_cache()

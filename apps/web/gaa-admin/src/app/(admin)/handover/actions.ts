@@ -155,19 +155,19 @@ export async function acceptHandover(
   account: string,
   handoverId: string,
   remark: string,
-  seenRemovals?: number
+  seenRemovals: number
 ): Promise<Outcome> {
   if (
     typeof handoverId !== "string" ||
     typeof remark !== "string" ||
-    (seenRemovals !== undefined &&
-      (!Number.isSafeInteger(seenRemovals) || seenRemovals < 0))
+    !Number.isSafeInteger(seenRemovals) ||
+    seenRemovals < 0
   ) {
     return { error: "Check what you filled in and try again." };
   }
   const body: HandoverAccept = {
     remark: remark.trim() || null,
-    ...(seenRemovals === undefined ? {} : { seen_removals: seenRemovals }),
+    seen_removals: seenRemovals,
   };
   return await send(account, async (request) =>
     aviationmetAcceptHandover({

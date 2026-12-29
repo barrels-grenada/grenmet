@@ -19,6 +19,8 @@ const INPUT_EVENTS = [
   "touchstart",
 ] as const;
 const TICK_MS = 1000;
+/** Set on a form while something typed in it is not sent. */
+const UNSENT = "[data-unsent]";
 
 function ago(elapsedMs: number): string {
   const seconds = Math.floor(elapsedMs / 1000);
@@ -88,6 +90,7 @@ export function LiveRefresh({
   // can agree with, and a mismatch would fail hydration.
   const [refreshedAt, setRefreshedAt] = useState<number | null>(null);
   const [now, setNow] = useState<number | null>(null);
+  const [held, setHeld] = useState(false);
 
   const lastInput = useRef(Date.now());
 
@@ -97,7 +100,7 @@ export function LiveRefresh({
       // does not count it as activity for the session's idle timeout.
       const store = cookieStoreOrNull();
       const run = () => {
-        if (fromTimer && document.querySelector("[data-unsent]")) {
+        if (fromTimer && document.querySelector(UNSENT)) {
           if (store) void markBackground(store, false);
           return;
         }
@@ -142,14 +145,17 @@ export function LiveRefresh({
       if (document.hidden || Date.now() - lastInput.current > IDLE_STOP_MS) {
         return;
       }
-      if (document.querySelector("[data-unsent]")) return;
+      if (document.querySelector(UNSENT)) return;
       refresh(true);
     }, intervalMs);
     return () => clearInterval(id);
   }, [intervalMs, paused, refresh]);
 
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), TICK_MS);
+    const id = setInterval(() => {
+      setNow(Date.now());
+      setHeld(document.querySelector(UNSENT) !== null);
+    }, TICK_MS);
     return () => clearInterval(id);
   }, []);
 
@@ -165,6 +171,7 @@ export function LiveRefresh({
         className="text-muted-foreground text-xs tabular-nums"
       >
         {label}
+        {held && !paused ? ". Waits while a form is half filled in" : ""}
       </span>
       <Button
         aria-label={paused ? "Resume auto-refresh" : "Pause auto-refresh"}

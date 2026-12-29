@@ -4,6 +4,9 @@
  */
 
 export type HandoverAccept = {
-  seen_removals?: number | null;
+  /**
+   * @minimum 0
+   */
+  seen_removals: number;
   remark?: string | null;
 };

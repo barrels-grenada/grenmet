@@ -594,10 +594,11 @@ async def _email_correction(
 async def _observation_state(
     register: AsyncSession, observation_id: UUID
 ) -> str | None:
-    return await register.scalar(
+    state: str | None = await register.scalar(
         text("SELECT state::text FROM register_observations WHERE id = :id"),
         {"id": str(observation_id)},
     )
+    return state
 
 
 async def _stop_rejected_emails(session: AsyncSession, observation_id: UUID) -> None:

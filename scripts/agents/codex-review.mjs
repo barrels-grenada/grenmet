@@ -51,6 +51,7 @@ import { findPrivateContent } from "../guardrails/check-private-content.mjs";
 import { DEFAULT_BASE } from "../verification/receipt.mjs";
 import { scrubbedEnv } from "./benchmark.mjs";
 import { collect, render } from "./review-handoff.mjs";
+import { AUTOMATIC_REVIEW_HEADING } from "./review-lines.mjs";
 import {
   acquireReviewLock,
   clearReviewReceipt,
@@ -64,7 +65,6 @@ import {
   writeReviewReceipt,
 } from "./review-receipt.mjs";
 
-const COMMENT_HEADER = "Codex read-only review (fresh context)";
 const CODEX_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_CODEX_DIAGNOSTIC_LINES = 8;
 const MAX_CODEX_DIAGNOSTIC_CHARS = 2000;
@@ -822,7 +822,7 @@ function postFindings({ findings, info, pr, root, spawn }) {
     );
     return 1;
   }
-  const body = `**${COMMENT_HEADER}** at \`${info.head}\` (base \`${info.mergeBase}\`)\n\n${findings}`;
+  const body = `${AUTOMATIC_REVIEW_HEADING} at \`${info.head}\` (base \`${info.mergeBase}\`)\n\n${findings}`;
   const post = spawn("gh", ["pr", "comment", pr, "--body-file", "-"], {
     cwd: root,
     encoding: "utf8",

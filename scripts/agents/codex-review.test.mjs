@@ -1023,6 +1023,10 @@ test("an answer without an opened source file is a tool failure: no comment, no 
     "a failed command": (dir) =>
       commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE, 1),
     "only a listing": (dir) => commandEvent(`ls ${dir}`, "answer.mjs"),
+    "only instructions": (dir) => {
+      writeFileSync(join(dir, "AGENTS.md"), "rules for the agents\n");
+      return commandEvent(`cat ${dir}/AGENTS.md`, "rules for the agents");
+    },
   };
   for (const [name, events] of Object.entries(runs)) {
     for (const reviewStatus of ["completed", "incomplete"]) {

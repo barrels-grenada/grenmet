@@ -2238,6 +2238,18 @@ test("failed attempts that posted no review back off at the cap and are never fi
   assert.equal(settled.get(588).failures, 0);
 });
 
+test("the back-off starts when the failed review ends", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: T0 });
+  const settled = new Map();
+  const reviewResult = (kind, info) => {
+    t.mock.timers.tick(15 * MIN);
+    return noReceipt(kind, info);
+  };
+  assert.ok(advisoryRun(settled, undefined, { reviewResult }).error);
+  assert.equal(settled.get(588).retryAt, Date.now() + 5 * MIN);
+  assert.ok(Date.now() >= T0 + 15 * MIN);
+});
+
 test("three failed attempts with a posted review are final and say so once", () => {
   const settled = new Map();
   let at = T0;

@@ -1234,7 +1234,9 @@ export function processPull(number, options, api, requiredCi) {
     failure ??= markReviewAttempted(error, state);
   }
   if (failure) {
-    recordFailedReview(settled, pr, options, now, failure);
+    // A review can take longer than the first waits: count them from its end.
+    const failedAt = options.now ?? Date.now();
+    recordFailedReview(settled, pr, options, failedAt, failure);
     throw failure;
   }
   if (settled) recordSettled(settled, pr, options, outcome, now);

@@ -34,6 +34,7 @@ import {
   run,
   selectCapabilityProperties,
 } from "./codex-review.mjs";
+import { AUTOMATIC_REVIEW_HEADING } from "./review-lines.mjs";
 import {
   createReviewReceipt,
   readReviewReceipt,
@@ -675,6 +676,8 @@ test("--post checks the PR head, then comments once", () => {
       ["pr", "comment", "7"],
     ]
   );
+  // The merge gate knows the comment by its first words.
+  assert.ok(gh[1].options.input.startsWith(AUTOMATIC_REVIEW_HEADING));
 });
 
 test("--post refuses an unpushed head and still cleans up", () => {

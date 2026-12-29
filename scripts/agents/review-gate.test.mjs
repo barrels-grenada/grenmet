@@ -40,6 +40,7 @@ import {
   toJson,
   verdictFor,
 } from "./review-gate.mjs";
+import { AUTOMATIC_REVIEW_HEADING } from "./review-lines.mjs";
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
@@ -312,6 +313,18 @@ test("records need a heading, a known reviewer, a Head line and a Verdict line",
   );
   assert.equal(noReviewer.reviewer, null);
   assert.equal(parseRecord(record("Review record", "someone")).reviewer, null);
+});
+
+test("the comment of the automatic review is never a review record", () => {
+  const text = record("Fresh-context review", "code-reviewer");
+  const automatic = `${AUTOMATIC_REVIEW_HEADING} at \`${HEAD}\`\n\n${text}`;
+  assert.equal(parseRecord(automatic), null);
+  assert.equal(parseRecord(`\n ${automatic}`), null);
+  const only = data({ issueComments: [comment(automatic)] });
+  assert.equal(checkFreshReview(only).status, "FAIL");
+  // A record beside it counts as before.
+  const both = data({ issueComments: [fresh(), comment(automatic)] });
+  assert.equal(checkFreshReview(both).status, "PASS");
 });
 
 test("the last line-anchored Verdict wins; a clean verdict is required", () => {

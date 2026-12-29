@@ -27,7 +27,7 @@ colors:
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-29
 
 Spec for `apps/web/mbia`, the website for passengers of Maurice Bishop
 International (GND) and Herbert A. Blaize Airport, Carriacou (CRU). Source:
@@ -37,12 +37,13 @@ site and spec: [gaa](./gaa.md). Other lanes: [gms](./gms.md) ·
 
 ## The idea
 
-A traveller is flying out or flying in. The first page asks which, on a green road
-sign, then leads them along the yellow line of a taxiway, step by step, to the
-plane or to the door. Everything is drawn from what they meet on the way: the road
-sign, the taxi line, asphalt, the blue parking sign, the saw-tooth roof of the
-terminal. Bright photos of people, large fields of colour, few words. Eugine
-chose this design on 27 December 2026.
+The first page is for somebody who is at the airport or on the way there. It says
+what is where, what it costs and how to get help, then leads them along the yellow
+line of a taxiway, step by step, to the plane or to the door. Everything is drawn from
+what they meet on the way: the road sign, the taxi line, asphalt, the blue parking
+sign, the saw-tooth roof of the terminal. Bright photos of people, large fields of
+colour, few words. Eugine chose this design on 27 December 2026 and its shorter first
+page, with more about the airport, on 29 December.
 
 ## Colours
 
@@ -72,7 +73,7 @@ there.
 
 One family, **Overpass**, drawn after the letters on road signs. 800 for headings
 and buttons, 900 for numbers and steps, 700 for links, 400 for text. Text is 17 px.
-Sizes are in `@theme`: `text-mega`, `text-hero`, `text-step`, `text-title`,
+Sizes are in `@theme`: `text-mega`, `text-hero`, `text-part`, `text-title`,
 `text-sign`. Overpass sits high in its line, so a button gets `pt-0.5`.
 
 - Sentence case. No capital-letter labels above headings and no "→" in text.
@@ -85,8 +86,8 @@ Sizes are in `@theme`: `text-mega`, `text-hero`, `text-step`, `text-title`,
 | Width | What changes |
 | --- | --- |
 | Phone, under 768 px | One column. Photo above the sign. Footer links in two columns. Flight status under the flight number. |
-| Tablet upright, from 768 px | Sign and photo side by side, step and text side by side, facts in a grid of four. Lists in two columns. Menu button. |
-| Tablet sideways and desktop, from 1024 px | The six main links stand next to the Menu button; related pages beside the text; buttons for the photo row. |
+| Tablet upright, from 768 px | Sign and photo side by side, steps in five columns, services in four. Lists in two columns. Menu button. |
+| Tablet sideways and desktop, from 1024 px | The six main links stand next to the Menu button; related pages beside the text. |
 
 Check 390, 820, 1180 and 1280 px.
 
@@ -95,8 +96,17 @@ Check 390, 820, 1180 and 1280 px.
 - **Road sign** (`journey.tsx`, `JourneySign`): two links, `#departures` and
   `#arrivals`; `aria-current` marks the chosen one. The address holds the choice, so
   a link from any page and the Back button work.
-- **Taxi line** (`journey.tsx`, `JourneyLine`; `.taxi-line` in `globals.css`): one
-  very large word or time for each step. The words are in `src/lib/journeys.ts`.
+- **Taxi line** (`journey.tsx`, `JourneyLine`; `.taxi-line` in `globals.css`): five
+  short steps, down the page on a phone, across it from a tablet up. Keep it short: a
+  phone shows a whole journey on one screen. The words are in `src/lib/journeys.ts`.
+- **What's at the airport** (`airport-directory.tsx`): one place at a time on a phone,
+  three with photos from a tablet up.
+- **Skip the queue** (`premium-services.tsx`), **Good to know** (`good-to-know.tsx`),
+  **While you're in Grenada** (`visit-grenada.tsx`): short entries that each open a page.
+  Their words are in `src/lib/first-page.ts`. A name on which two content pages
+  disagree stays out. A date in Grenada disappears with the first build after it.
+- **Drawn places** (`public/images/places/`): plain drawings, so that nobody takes them
+  for photos. A real photo with permission replaces them.
 - **Flight band** (`flight-band.tsx`): asks for the airline while the site has no live
   times. Movements from the API show under it. No example flights
   anywhere, because people would plan with them.

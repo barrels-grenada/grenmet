@@ -109,12 +109,12 @@
   --text-hero: clamp(2.875rem, 7.4vw, 6.75rem);
   --text-hero--line-height: 0.94;
   --text-hero--letter-spacing: -0.04em;
-  --text-step: clamp(3.125rem, 8.4vw, 7.75rem);
-  --text-step--line-height: 0.86;
-  --text-step--letter-spacing: -0.055em;
   --text-title: clamp(2.375rem, 6.4vw, 4.75rem);
   --text-title--line-height: 1.02;
   --text-title--letter-spacing: -0.03em;
+  --text-part: clamp(1.75rem, 4vw, 3.125rem);
+  --text-part--line-height: 1.05;
+  --text-part--letter-spacing: -0.03em;
   --text-sign: clamp(1.6875rem, 3.4vw, 3rem);
   --text-sign--line-height: 1.05;
   --text-sign--letter-spacing: -0.025em;
@@ -166,42 +166,45 @@ h3 {
   overflow-wrap: break-word;
 }
 
-/* The yellow taxiway line with a branch to every step. The plane is sticky, so
-   it moves down the line as the reader scrolls. */
+/* The yellow taxiway line with a mark at every step: down the page on a phone,
+   across it from a tablet up. */
 .taxi-line {
-  --line: 6px;
-  --x: 21px;
   position: relative;
 }
 .taxi-line::before {
   position: absolute;
-  inset-block: 0;
-  left: var(--x);
-  width: var(--line);
+  inset-block: 1rem 1.75rem;
+  left: 5px;
+  width: 4px;
   content: "";
   background: var(--gaa-yellow);
-  border-radius: 3px;
 }
 .taxi-line li::before {
   position: absolute;
-  top: 28px;
-  left: var(--x);
-  width: 38px;
-  height: 34px;
+  top: 0.75rem;
+  left: 0;
+  width: 14px;
+  height: 14px;
   content: "";
-  border: solid var(--gaa-yellow);
-  border-width: 0 0 var(--line) var(--line);
-  border-bottom-left-radius: 26px;
+  background: var(--gaa-yellow);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--gaa-tar);
 }
 @media (width >= 48rem) {
   .taxi-line {
-    --x: 29px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1.125rem;
+  }
+  .taxi-line::before {
+    inset: 5px 0 auto;
+    width: auto;
+    height: 5px;
   }
   .taxi-line li::before {
-    top: calc(50% - 37px);
-    width: 62px;
-    height: 40px;
-    border-bottom-left-radius: 34px;
+    top: -1px;
+    width: 17px;
+    height: 17px;
   }
 }
 

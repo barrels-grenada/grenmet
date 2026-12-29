@@ -395,6 +395,7 @@ export type { BuildingUpdate } from "./BuildingUpdate.js";
 export type { BuildingView } from "./BuildingView.js";
 export type { BundleItem } from "./BundleItem.js";
 export type { BundleView } from "./BundleView.js";
+export type { CalculatedValue } from "./CalculatedValue.js";
 export type { CalendarEventCreate } from "./CalendarEventCreate.js";
 export type { CalendarEventKind } from "./CalendarEventKind.js";
 export { calendarEventKind } from "./CalendarEventKind.js";

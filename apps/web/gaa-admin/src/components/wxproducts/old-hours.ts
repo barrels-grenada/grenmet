@@ -1,5 +1,6 @@
 // What the old observations page works out by itself. The screens are old-*.tsx.
 import type { OldHour, SheetReport } from "@barrelsgd/api-client";
+import { FIELD_LABELS } from "./eregister-layout";
 import type { WorkbookColumn } from "./eregister-month";
 import { WORKBOOK_COLUMNS } from "./eregister-month";
 import { isSynopRefusal } from "./eregister-refusal";
@@ -57,13 +58,42 @@ export function refusalText(
   return fallback;
 }
 
-/** The register's columns that at least one of these hours has a value in. */
+/** The register's own columns, then whatever else the hours hold: all is stored. */
 export function filledColumns(hours: readonly OldHour[]): WorkbookColumn[] {
-  return WORKBOOK_COLUMNS.filter(
+  const known = new Set([
+    ...TIME_KEYS,
+    ...WORKBOOK_COLUMNS.flatMap((column) => column.keys),
+  ]);
+  const others = new Set(
+    hours
+      .flatMap((hour) => Object.keys(hour.workbook))
+      .filter((key) => !known.has(key))
+  );
+  return [
+    ...WORKBOOK_COLUMNS,
+    ...[...others].map((key) => ({
+      code: "",
+      keys: [key],
+      label: FIELD_LABELS[key] ?? (key === "notes" ? "Notes" : key),
+    })),
+  ].filter(
     (column) =>
       !column.keys.some((key) => TIME_KEYS.has(key)) &&
       hours.some((hour) => cellOf(hour, column) !== "")
   );
+}
+
+/** What the register worked out itself in a cell, and what was entered there. */
+export function calculatedText(
+  hour: OldHour,
+  column: WorkbookColumn
+): string | null {
+  const found = hour.calculated.filter((value) =>
+    column.keys.includes(value.field)
+  );
+  if (found.length === 0) return null;
+  const entered = found.map((value) => value.entered ?? "").join("");
+  return entered ? `calculated, entered: ${entered}` : "calculated";
 }
 
 export function cellOf(hour: OldHour, column: WorkbookColumn): string {

@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useAccountClient } from "@/lib/page-account-client";
 import { useEregisterCan } from "./eregister-access";
 import {
+  calculatedText,
   cellOf,
   filledColumns,
   hoursText,
@@ -142,10 +143,13 @@ export function OldHoursApproval() {
       {hours.length > 0 ? (
         <>
           <p className="max-w-prose text-sm">
-            Compare each value with the paper register before you approve.
+            These are the values that will be kept. Compare each one with the
+            paper register before you approve. The register works out the ones
+            marked &ldquo;calculated&rdquo; itself, as it does for every entry.
             Refuse an hour that is wrong, so it can be entered again.
           </p>
           <HoursTable busy={busy} hours={hours} onRefuse={setRefusing} />
+          <Warnings hours={hours} />
           {can("eregister.observations.accept") ? (
             <div className="flex flex-wrap items-center gap-3">
               <Button disabled={busy || others.length === 0} onClick={approve}>
@@ -215,7 +219,7 @@ function HoursTable({
               </th>
             ))}
             <th className="min-w-64 px-2 py-2" scope="col">
-              Notes of the checks
+              Warnings
             </th>
             <th className="min-w-40 px-2 py-2" scope="col">
               Entered
@@ -246,11 +250,14 @@ function HoursTable({
                   key={column.keys.join("-")}
                 >
                   {cellOf(hour, column)}
+                  <Calculated text={calculatedText(hour, column)} />
                 </td>
               ))}
               <td className="px-2 py-2">
                 {hour.issues.map((issue) => (
-                  <p key={`${issue.field}-${issue.code}`}>{issue.message}</p>
+                  <p key={`${issue.field}-${issue.code}-${issue.message}`}>
+                    {issue.message}
+                  </p>
                 ))}
               </td>
               <td className="px-2 py-2">
@@ -278,6 +285,34 @@ function HoursTable({
       </table>
     </div>
   );
+}
+
+/** Beside the button too: the table's own column is far to the right. */
+function Warnings({ hours }: { hours: OldHour[] }) {
+  const lines = hours.flatMap((hour) =>
+    hour.issues
+      // What the sheet never has is the same on every hour.
+      .filter((issue) => issue.code !== "not_in_source")
+      .map(
+        (issue) => `${localText(hour.observed_at).slice(11)}: ${issue.message}`
+      )
+  );
+  if (lines.length === 0) return null;
+  return (
+    <section aria-label="Warnings" className="max-w-prose space-y-1 text-sm">
+      <p className="font-medium">Check these before you approve</p>
+      <ul className="list-disc pl-5">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Calculated({ text }: { text: string | null }) {
+  if (!text) return null;
+  return <span className="text-muted-foreground block font-sans">{text}</span>;
 }
 
 function RefuseDialog({

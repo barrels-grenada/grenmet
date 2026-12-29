@@ -3843,6 +3843,7 @@ export { buildingUpdateSchema } from "./buildingUpdateSchema.js";
 export { buildingViewSchema } from "./buildingViewSchema.js";
 export { bundleItemSchema } from "./bundleItemSchema.js";
 export { bundleViewSchema } from "./bundleViewSchema.js";
+export { calculatedValueSchema } from "./calculatedValueSchema.js";
 export { calendarEventCreateSchema } from "./calendarEventCreateSchema.js";
 export { calendarEventKindSchema } from "./calendarEventKindSchema.js";
 export { calendarEventPublicSchema } from "./calendarEventPublicSchema.js";

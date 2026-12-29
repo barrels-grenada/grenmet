@@ -42,6 +42,7 @@ from .public import GRENADA_OFFSET
 from .qc import AUDIT_ENTITY as OBSERVATION_AUDIT_ENTITY
 from .schemas import RegisterObservationCreate, SynopValidationIssue, SynopWorkbook
 from .schemas_old_hours import (
+    CalculatedValue,
     OldHour,
     OldHourNotApproved,
     OldHoursApproved,
@@ -81,6 +82,7 @@ class _Entry:
     observed_at: datetime
     body: dict[str, Any]
     sheet_row: int | None = None
+    issues: Sequence[SynopValidationIssue] = ()
 
 
 def _too_recent(observed_at: datetime, now: datetime) -> list[SynopValidationIssue]:
@@ -132,13 +134,13 @@ async def _taken(
 _ADD = text(
     """
     INSERT INTO old_hours
-      (id, station_id, observed_at, body, origin, batch_id, file_name, sheet_row,
-       entered_by)
-    VALUES (:id, :station, :at, :body, :origin, :batch, :file, :row, :by)
+      (id, station_id, observed_at, body, issues, origin, batch_id, file_name,
+       sheet_row, entered_by)
+    VALUES (:id, :station, :at, :body, :issues, :origin, :batch, :file, :row, :by)
     ON CONFLICT (station_id, observed_at) WHERE state = 'waiting' DO NOTHING
     RETURNING id
     """
-).bindparams(bindparam("body", type_=JSONB))
+).bindparams(bindparam("body", type_=JSONB), bindparam("issues", type_=JSONB))
 
 
 async def _add(
@@ -160,6 +162,7 @@ async def _add(
                 "station": STATION_ID,
                 "at": entry.observed_at,
                 "body": entry.body,
+                "issues": [issue.model_dump(mode="json") for issue in entry.issues],
                 "origin": origin,
                 "batch": batch,
                 "file": file_name,
@@ -342,7 +345,9 @@ async def add_sheet(
     added = await _add(
         register,
         [
-            _Entry(observed_at, workbook.model_dump(exclude_none=True), row)
+            _Entry(
+                observed_at, workbook.model_dump(exclude_none=True), row, hour.issues
+            )
             for hour in sheet.reports
             if hour.row in ready and (item := hour.saveable()) is not None
             for observed_at, workbook, row in [item]
@@ -395,10 +400,17 @@ _HOURS_OF_DAY = text(
 
 
 def _old_hour(row: dict[str, Any], names: dict[str, str | None], user: User) -> OldHour:
-    body = row["body"]
-    issues = entries.validation_issues(
-        body, row["observed_at"], station_id=row["station_id"], stored=True
-    )
+    entered = row["body"]
+    # As ``entries.create`` stores a historical hour: the approver sees that, not less.
+    body = derive.apply_to_body(entered, None)
+    issues = [SynopValidationIssue.model_validate(kept) for kept in row["issues"]]
+    issues += [
+        issue
+        for issue in entries.validation_issues(
+            body, row["observed_at"], station_id=row["station_id"], stored=True
+        )
+        if issue not in issues
+    ]
     if row["origin"] == "sheet":
         issues = cl1_import.merge_sheet_gaps(issues)
     workbook = encode.workbook_from_body(body)
@@ -410,6 +422,11 @@ def _old_hour(row: dict[str, Any], names: dict[str, str | None], user: User) -> 
         id=row["id"],
         observed_at=row["observed_at"],
         workbook=workbook,
+        calculated=[
+            CalculatedValue(field=field, entered=entered.get(field) or None)
+            for field, value in body.items()
+            if value != entered.get(field)
+        ],
         coded=coded,
         issues=issues,
         origin=row["origin"],

@@ -13,13 +13,14 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import type { FormEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useAccountClient } from "@/lib/page-account-client";
 import { emptyForm, holdsReadings, hourOf, STATION } from "./eregister";
 import { isSynopRefusal } from "./eregister-refusal";
 import type { SendController } from "./eregister-send";
 import type { ValidationIssue } from "./eregister-workbook";
 import { ERegisterWorkbook } from "./eregister-workbook";
+import { LeaveQuestion } from "./leave-question";
 import {
   FIRST_OLD_DAY,
   lastOldDay,
@@ -153,13 +154,6 @@ function OldHourEntry({
   const edits = useRef(0);
   const typed = holdsReadings(values);
 
-  useEffect(() => {
-    if (!typed) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [typed]);
-
   async function check() {
     const edit = edits.current;
     setChecked("checking");
@@ -220,6 +214,7 @@ function OldHourEntry({
 
   return (
     <div className="flex flex-col gap-4">
+      {typed ? <LeaveQuestion what={`the hour ${utcText(at)}`} /> : null}
       {message ? (
         <p className="rounded-lg border px-4 py-3 text-sm" role="status">
           {message}

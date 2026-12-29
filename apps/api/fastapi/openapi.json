@@ -159905,6 +159905,33 @@
         ],
         "title": "BundleView"
       },
+      "CalculatedValue": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "entered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered",
+            "description": "What was entered there, if anything."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "entered"
+        ],
+        "title": "CalculatedValue",
+        "description": "A value that the register works out itself, as it does for every entry."
+      },
       "CalendarEventCreate": {
         "properties": {
           "department_id": {
@@ -193659,7 +193686,16 @@
             "title": "Observed At"
           },
           "workbook": {
-            "$ref": "#/components/schemas/SynopWorkbook"
+            "$ref": "#/components/schemas/SynopWorkbook",
+            "description": "The values as approval stores them, the calculated ones included."
+          },
+          "calculated": {
+            "items": {
+              "$ref": "#/components/schemas/CalculatedValue"
+            },
+            "type": "array",
+            "title": "Calculated",
+            "description": "The values of `workbook` that differ from what was entered."
           },
           "coded": {
             "anyOf": [
@@ -193678,7 +193714,8 @@
               "$ref": "#/components/schemas/SynopValidationIssue"
             },
             "type": "array",
-            "title": "Issues"
+            "title": "Issues",
+            "description": "Warnings of the checks, with those of the uploaded sheet."
           },
           "origin": {
             "$ref": "#/components/schemas/OldHourPropertiesOriginEnum"
@@ -193732,6 +193769,7 @@
           "id",
           "observed_at",
           "workbook",
+          "calculated",
           "issues",
           "origin",
           "entered_at",

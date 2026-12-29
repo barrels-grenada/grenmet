@@ -210,7 +210,10 @@ function SheetIssues({
                 .filter((issue) => issue.code !== "not_in_source")
                 .map((issue) => (
                   <li key={`${issue.field}-${issue.code}-${issue.message}`}>
-                    {FIELD_LABELS[issue.field] ?? issue.field}: {issue.message}
+                    {FIELD_LABELS[issue.field]
+                      ? `${FIELD_LABELS[issue.field]}: `
+                      : ""}
+                    {issue.message}
                   </li>
                 ))}
             </ul>

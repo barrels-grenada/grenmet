@@ -1,6 +1,7 @@
 """Old hours: typed or loaded from a sheet, approved by a second person, never sent."""
 
 import io
+import tracemalloc
 import zipfile
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -10,12 +11,13 @@ from xml.sax.saxutils import escape
 import httpx
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
-from src.eregister import old_hours, sheet_file
+from src.eregister import cl1_import, old_hours, sheet_file
 from src.eregister.cl1_import import Cl1FormatError
 from src.eregister.models import ERegisterSend
 from src.main import app
@@ -154,12 +156,134 @@ def test_a_file_that_cannot_be_used_is_refused(content: bytes, message: str) -> 
         sheet_file.read(content)
 
 
-def test_a_part_that_unpacks_too_large_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
+def raw_book(*cells_: str, strings: str = "", sheets: int = 1) -> bytes:
+    """A workbook with the names of the hourly sheet and ``cells_`` as its row 2."""
+    names = "".join(
+        f'<c t="inlineStr"><is><t>{escape(name)}</t></is></c>' for name in HEADER
+    )
+    sheet = (
+        f"<worksheet><sheetData><row>{names}</row><row>{''.join(cells_)}</row>"
+        "</sheetData></worksheet>"
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as book:
+        if strings:
+            book.writestr("xl/sharedStrings.xml", f"<sst>{strings}</sst>")
+        for number in range(sheets):
+            book.writestr(f"xl/worksheets/sheet{number}.xml", sheet)
+    return buffer.getvalue()
+
+
+def cells_of(row: Sequence[str]) -> list[str]:
+    return [f'<c t="inlineStr"><is><t>{value}</t></is></c>' for value in row]
+
+
+def _peak(content: bytes, message: str) -> int:
+    """The most memory, in bytes, that refusing ``content`` takes."""
+    tracemalloc.start()
+    try:
+        with pytest.raises(Cl1FormatError, match=message):
+            sheet_file.read(content)
+        return tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+
+MEGABYTE = 1024 * 1024
+
+
+def test_a_cell_far_to_the_right_never_widens_the_rows() -> None:
+    far = "".join(
+        f'<row r="{n}"><c r="ZZZ{n}"><v>1</v></c></row>' for n in range(3, 900)
+    )
+    content = raw_book(*cells_of(old_row()), f"</row>{far}<row>")
+    assert len(content) < 20_000
+    assert _peak(content, r"last column \(AK\): row 3 in column ZZZ") < 5 * MEGABYTE
+
+
+def test_a_wide_sheet_beside_the_hours_is_passed_over() -> None:
+    wide = [[""] * 200 + ["1"]] * 3
+    held = sheet_file.read(xlsx(wide, [HEADER, old_row()]))
+    assert [number for number, _ in held] == [2]
+
+
+def test_the_limit_of_what_is_unpacked_covers_all_parts_together() -> None:
+    padding = " " * (sheet_file.MAX_UNPACKED_BYTES // 3)
+    content = raw_book(f"<c><v>{padding}</v></c>", sheets=4)
+    assert len(content) < 200_000
+    assert _peak(content, "too large") < 3 * sheet_file.MAX_UNPACKED_BYTES
+
+
+@pytest.mark.parametrize(
+    ("limit", "value"),
+    [("MAX_XML_ELEMENTS", 50), ("MAX_SHEETS", 1), ("MAX_STRINGS", 2)],
+)
+def test_every_part_of_a_workbook_has_a_limit(
+    monkeypatch: pytest.MonkeyPatch, limit: str, value: int
 ) -> None:
-    monkeypatch.setattr(sheet_file, "MAX_PART_BYTES", 100)
+    monkeypatch.setattr(sheet_file, limit, value)
+    content = raw_book(*cells_of(old_row()), strings="<si><t>a</t></si>" * 3, sheets=2)
     with pytest.raises(Cl1FormatError, match="too large"):
-        sheet_file.read(xlsx([HEADER, old_row()]))
+        sheet_file.read(content)
+
+
+def test_blank_lines_and_too_many_rows_of_a_csv_are_never_kept() -> None:
+    sheet = as_csv(old_row())
+    blank = (sheet + "\n" * 2_000_000).encode()
+    tracemalloc.start()
+    assert len(sheet_file.read(blank)) == 1
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 30 * MEGABYTE
+    many = (as_csv(old_row()) + "1\n" * 1_000_000).encode()
+    assert _peak(many, "more than 1000 rows") < 20 * MEGABYTE
+
+
+def test_a_month_of_the_most_rows_is_read() -> None:
+    rows = [old_row()] * sheet_file.MAX_ROWS
+    assert len(sheet_file.read(as_csv(*rows).encode())) == sheet_file.MAX_ROWS
+    with pytest.raises(Cl1FormatError, match="more than 1000 rows"):
+        sheet_file.read(as_csv(*rows, old_row()).encode())
+
+
+def test_a_damaged_part_is_refused() -> None:
+    content = bytearray(raw_book(*cells_of(old_row())))
+    start = content.index(b"sheet0.xml") + len(b"sheet0.xml")
+    content[start : start + 40] = b"\xff" * 40
+    with pytest.raises(Cl1FormatError, match="cannot be read"):
+        sheet_file.read(bytes(content))
+
+
+def test_a_text_that_the_workbook_does_not_hold_is_refused() -> None:
+    row = cells_of(old_row())
+    for index in ("-1", "7"):
+        content = raw_book(
+            *row[:-1], f'<c t="s"><v>{index}</v></c>', strings="<si><t>a</t></si>"
+        )
+        with pytest.raises(Cl1FormatError, match="cannot be read"):
+            sheet_file.read(content)
+
+
+@pytest.mark.parametrize(
+    ("cell", "status"),
+    [
+        ("<c><f>N2*10</f></c>", "blocked"),
+        ("<c><f>N2*10</f><v></v></c>", "blocked"),
+        ('<c t="str"><f>N2*10</f><v></v></c>', "ready"),  # its result is an empty text
+        ("<c><f>N2*10</f><v>268</v></c>", "ready"),
+    ],
+)
+def test_a_formula_without_a_result_is_a_problem_and_not_an_empty_cell(
+    cell: str, status: str
+) -> None:
+    row = cells_of(old_row())
+    row[cl1_import.WET_BULB] = cell
+    (report,) = old_hours.check_file(raw_book(*row), None).reports
+    assert report.status == status, report.issues
+    codes = [issue.code for issue in report.issues]
+    assert ("formula_without_result" in codes) == (status == "blocked")
+    if status == "blocked":
+        assert "column O has no result" in report.issues[0].message
 
 
 # --- typing one hour ------------------------------------------------------------
@@ -201,6 +325,53 @@ async def test_a_typed_hour_waits_then_a_second_person_approves_it(
     app.dependency_overrides[get_browser_or_token_user] = lambda: first
     for action in ("email", "publish"):
         assert (await client.post(f"{OBS_URL}/{row['id']}/{action}")).status_code == 409
+
+
+async def test_the_approver_sees_the_values_that_approval_stores(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    typed = {
+        "visibility_km": "20",
+        "visibility": "",
+        "wet_bulb": "250",
+        "dew_point": "0240",
+    }
+    assert (await enter(client, notes="Page is torn", **typed)).status_code == 204
+    (hour,) = await waiting(client)
+    calculated = {c["field"]: c["entered"] for c in hour["calculated"]}
+    assert calculated["visibility"] is None
+    assert calculated["dew_point"] == "0240"
+    assert hour["workbook"]["visibility"] == "70"
+    assert "Page is torn" in hour["workbook"]["notes"]
+
+    await as_staff(db_async)
+    await client.post(f"{URL}/approve", json={"ids": [hour["id"]]})
+    (row,) = await register_rows("SELECT body FROM register_observations")
+    shown = {name: value for name, value in hour["workbook"].items() if value}
+    stored = {name: row["body"].get(name) for name in shown}
+    assert shown == stored
+
+
+async def test_the_approver_sees_the_warnings_of_the_sheet(send_client: Client) -> None:
+    client, _ = send_client
+    row = old_row(c35="x" * (cl1_import.MAX_REMARK_LENGTH + 1))
+    await upload(client, as_csv(row), f"{URL}/sheet")
+    (hour,) = await waiting(client, "1998-10-01")
+    codes = [issue["code"] for issue in hour["issues"]]
+    assert "remark_cut" in codes
+    assert len(codes) == len(set(codes))
+
+
+async def test_the_database_refuses_an_approval_by_the_same_person(
+    send_client: Client,
+) -> None:
+    client, _ = send_client
+    await enter(client)
+    with pytest.raises(IntegrityError, match="old_hours_second_person"):
+        await send_tests.register_exec(
+            "UPDATE old_hours SET state = 'approved', decided_by = entered_by"
+        )
 
 
 async def test_a_typed_hour_never_gets_todays_pressure_amounts(

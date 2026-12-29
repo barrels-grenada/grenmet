@@ -17,16 +17,22 @@ const mocks = vi.hoisted(() => ({
   load: vi.fn(),
   refetch: vi.fn(),
   refuse: vi.fn(),
+  push: vi.fn(),
   takeBack: vi.fn(),
+  user: vi.fn(),
   validate: vi.fn(),
 }));
 
 vi.mock("@/lib/page-account-client", () => ({
   useAccountClient: () => "page-client",
 }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ push: mocks.push }),
+}));
 vi.mock("@barrelsgd/auth", async (original) => ({
   ...(await original<object>()),
-  useSessionUser: () => ({ email: "sam@example.test", full_name: "Sam" }),
+  useSessionUser: () => mocks.user(),
 }));
 vi.mock("@barrelsgd/api-client", async (original) => ({
   ...(await original<object>()),
@@ -65,6 +71,7 @@ const QC = [
   "eregister.observations.accept",
   "eregister.observations.reject",
 ];
+const SAM = { email: "sam@example.test", full_name: "Sam", id: "sam" };
 const OK = { response: { ok: true, status: 204 } };
 
 function signIn(permission_keys: string[]) {
@@ -75,6 +82,7 @@ function signIn(permission_keys: string[]) {
 
 function oldHour(over: Partial<OldHour> = {}): OldHour {
   return {
+    calculated: [],
     coded: null,
     entered_at: "2026-12-29T12:00:00Z",
     entered_by_name: "Pat Observer",
@@ -120,6 +128,7 @@ const press = (name: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.user.mockReturnValue(SAM);
   signIn(QC);
   serve([]);
 });
@@ -168,6 +177,43 @@ describe("approving", () => {
       })
     );
     expect(mocks.refetch).toHaveBeenCalled();
+  });
+
+  it("shows what will be stored, what was entered instead, the notes and the warnings", () => {
+    serve([
+      oldHour({
+        calculated: [
+          { entered: "0100", field: "dew_point" },
+          { entered: null, field: "visibility" },
+        ],
+        issues: [
+          {
+            code: "remark_cut",
+            field: "s3_remarks",
+            message: "The remark was cut.",
+            severity: "warning",
+          },
+        ],
+        workbook: {
+          dew_point: "0221",
+          metar_text: "METAR TGPY",
+          notes: "Page is torn",
+          visibility: "70",
+        } as OldHour["workbook"],
+      }),
+    ]);
+    render(<OldObservations />);
+    press("1999-06-01 (1)");
+    const row = screen.getByRole("row", { name: T_23_00 });
+    expect(row.textContent).toContain("0221calculated, entered: 0100");
+    expect(row.textContent).toContain("70calculated");
+    for (const text of ["METAR TGPY", "Page is torn", "The remark was cut."]) {
+      expect(within(row).getByText(text)).toBeTruthy();
+    }
+    expect(
+      screen.getByRole("region", { name: "Warnings" }).textContent
+    ).toContain("23:00: The remark was cut.");
+    expect(screen.getByRole("columnheader", { name: "Notes" })).toBeTruthy();
   });
 
   it("names the hours that were not approved", async () => {
@@ -249,7 +295,7 @@ describe("approving", () => {
 
 describe("typing one hour", () => {
   function open(day: string) {
-    render(<OldObservations />);
+    const view = render(<OldObservations />);
     press("Type one hour");
     fireEvent.change(screen.getByLabelText("Date (UTC)"), {
       target: { value: day },
@@ -257,6 +303,7 @@ describe("typing one hour", () => {
     fireEvent.change(screen.getByLabelText("Hour (UTC)"), {
       target: { value: "03" },
     });
+    return view;
   }
 
   it("takes no day before the archive or too young for it", () => {
@@ -294,6 +341,39 @@ describe("typing one hour", () => {
     expect((screen.getByLabelText(T_AIR_TEMP) as HTMLInputElement).value).toBe(
       ""
     );
+  });
+
+  it("asks before a link drops a typed hour", async () => {
+    open("1999-06-02");
+    press("Open this hour");
+    const link = screen.getByRole("link", { name: "Back to the register" });
+    fireEvent.change(screen.getByLabelText(T_AIR_TEMP), {
+      target: { value: "284" },
+    });
+    // False: the click was stopped before the link itself saw it.
+    expect(fireEvent.click(link)).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Stay here" }));
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect((screen.getByLabelText(T_AIR_TEMP) as HTMLInputElement).value).toBe(
+      "284"
+    );
+    fireEvent.click(link);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Leave and lose it" })
+    );
+    expect(mocks.push).toHaveBeenCalledWith("/wxproducts/hourly");
+  });
+
+  it("starts empty for another account", () => {
+    const view = open("1999-06-02");
+    press("Open this hour");
+    fireEvent.change(screen.getByLabelText(T_AIR_TEMP), {
+      target: { value: "284" },
+    });
+    mocks.user.mockReturnValue({ ...SAM, id: "pat" });
+    view.rerender(<OldObservations />);
+    press("Type one hour");
+    expect(screen.queryByLabelText(T_AIR_TEMP)).toBeNull();
   });
 
   it("keeps what was typed when the hour is refused, and while another part is open", async () => {

@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { CalculatedValue } from "./CalculatedValue.js";
 import type { OldHourPropertiesOriginEnum } from "./OldHourPropertiesOriginEnum.js";
 import type { SynopValidationIssue } from "./SynopValidationIssue.js";
 import type { SynopWorkbook } from "./SynopWorkbook.js";
@@ -20,13 +21,20 @@ export type OldHour = {
    */
   observed_at: string;
   /**
-   * @description Structured FM-12 workbook values before TAC/BUFR encoding.
+   * @description The values as approval stores them, the calculated ones included.
    */
   workbook: SynopWorkbook;
+  /**
+   * @description The values of `workbook` that differ from what was entered.
+   */
+  calculated: CalculatedValue[];
   /**
    * @description The coded FM 12 row.
    */
   coded?: string | null;
+  /**
+   * @description Warnings of the checks, with those of the uploaded sheet.
+   */
   issues: SynopValidationIssue[];
   origin: OldHourPropertiesOriginEnum;
   file_name?: string | null;

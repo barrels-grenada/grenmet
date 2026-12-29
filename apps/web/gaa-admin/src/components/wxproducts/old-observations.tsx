@@ -1,5 +1,6 @@
 "use client";
 
+import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import Link from "next/link";
 import { useState } from "react";
@@ -17,8 +18,16 @@ const PARTS = [
 
 type Part = (typeof PARTS)[number]["key"];
 
-/** Old hours of the paper register: entered by one person, approved by another. */
+/**
+ * Old hours of the paper register: entered by one person, approved by another. Another
+ * account starts empty: what one person typed or chose is never sent as the next one's.
+ */
 export function OldObservations() {
+  const { id } = useSessionUser();
+  return <OldObservationsOf key={id} />;
+}
+
+function OldObservationsOf() {
   const canUse = useRegisterAccess();
   const [part, setPart] = useState<Part>("approve");
   // A form that was opened stays, so what is typed survives a look at another part.

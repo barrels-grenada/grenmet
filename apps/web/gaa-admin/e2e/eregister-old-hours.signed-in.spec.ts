@@ -83,6 +83,10 @@ test("an observer enters old hours and a second person approves them", {
     for (const [label, value] of SYNOP_ENTRIES) {
       await observer.getByLabel(label, { exact: true }).fill(value);
     }
+    // A link does not drop the typed hour without asking.
+    await observer.getByRole("link", { name: "Back to the register" }).click();
+    await observer.getByRole("button", { name: "Stay here" }).click();
+    await expect(observer).toHaveURL(new RegExp(`${PAGE}$`, "u"));
     await observer.getByRole("button", { name: "Send for approval" }).click();
     await expect(observer.getByText(`${DAY} 14:00 UTC is saved`)).toBeVisible();
 

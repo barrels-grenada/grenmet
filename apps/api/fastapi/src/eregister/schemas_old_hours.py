@@ -26,14 +26,28 @@ class OldHourCreate(BaseModel):
     workbook: SynopWorkbook
 
 
+class CalculatedValue(BaseModel):
+    """A value that the register works out itself, as it does for every entry."""
+
+    field: str
+    entered: str | None = Field(description="What was entered there, if anything.")
+
+
 class OldHour(BaseModel):
     """An old hour that waits for a second person."""
 
     id: UUID
     observed_at: UtcDateTime
-    workbook: SynopWorkbook
+    workbook: SynopWorkbook = Field(
+        description="The values as approval stores them, the calculated ones included."
+    )
+    calculated: list[CalculatedValue] = Field(
+        description="The values of `workbook` that differ from what was entered."
+    )
     coded: str | None = Field(default=None, description="The coded FM 12 row.")
-    issues: list[SynopValidationIssue]
+    issues: list[SynopValidationIssue] = Field(
+        description="Warnings of the checks, with those of the uploaded sheet."
+    )
     origin: Origin
     file_name: str | None = None
     sheet_row: int | None = None

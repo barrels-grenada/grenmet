@@ -34,7 +34,7 @@ import csv
 import io
 import math
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
@@ -73,6 +73,8 @@ SHEET_GAPS = {
     "rainfall_omitted_at_main_hour": "rainfall",
     "missing_24h_rainfall": "24-hour rainfall",
 }
+#: What stands for the cell of a formula whose result the file does not hold.
+NO_RESULT = "#NO RESULT"
 HEADER_START = ("YEAR", "MONTH", "DAY", "HOUR")
 # Largest gap between the sheet's calculated column and the register formula that is
 # still the same observation: the sheet rounds differently, so a few tenths is normal.
@@ -188,24 +190,21 @@ def _refuse_rows(problem: str, rows: Sequence[str]) -> None:
     )
 
 
-def csv_rows(text: str) -> list[tuple[int, list[str]]]:
+def csv_lines(text: str) -> Iterator[tuple[int, list[str]]]:
     """Every row of a CSV as (row number, cells). A file that was cut off is refused."""
-    rows: list[list[str]] = []
     # Strict: a file that ends inside a quoted cell is an error, not an empty value.
     reader = csv.reader(io.StringIO(text.lstrip("\ufeff")), strict=True)
+    number = 0
     try:
-        while (cells := next(reader, None)) is not None:
-            rows.append(cells)
+        for number, cells in enumerate(reader, start=1):
+            yield number, cells
     except csv.Error as exc:
-        raise Cl1FormatError(
-            f"Sheet row {len(rows) + 1} cannot be read: {exc}."
-        ) from exc
-    return list(enumerate(rows, start=1))
+        raise Cl1FormatError(f"Sheet row {number + 1} cannot be read: {exc}.") from exc
 
 
 def read_sheet(text: str) -> list[tuple[int, list[str]]]:
     """Data rows as (sheet row number, cells). Row 1 is the header and is checked."""
-    return data_rows(csv_rows(text))
+    return data_rows(list(csv_lines(text)))
 
 
 def data_rows(rows: Sequence[tuple[int, list[str]]]) -> list[tuple[int, list[str]]]:
@@ -312,6 +311,28 @@ def _problem(issues: list[SynopValidationIssue], name: str, cell: str) -> None:
             severity="error",
         )
     )
+
+
+def _without_result(cells: Sequence[str]) -> list[SynopValidationIssue]:
+    """An error when formulas of a row have no stored result: they are not empty."""
+    columns = [
+        column_letters(column)
+        for column, cell in enumerate(cells)
+        if cell.strip() == NO_RESULT
+    ]
+    if not columns:
+        return []
+    return [
+        SynopValidationIssue(
+            field="workbook",
+            code="formula_without_result",
+            message=(
+                f"The formula in column {', '.join(columns)} has no result in the file. "
+                "Open the file in Excel, save it and choose it again."
+            ),
+            severity="error",
+        )
+    ]
 
 
 def _digits(
@@ -584,6 +605,7 @@ def _workbook(
 def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport:
     """One sheet row as a coded workbook (not yet validated by the register's rules)."""
     local = _local_time(cells, zone)
+    without_result = _without_result(cells)
     if local is None:
         earlier = _local_time(cells, zone, _read_by_older_versions)
         return HourReport(
@@ -599,10 +621,13 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
                         f"date from {FIRST_YEAR} to {LAST_YEAR}."
                     ),
                     severity="error",
-                )
+                ),
+                *without_result,
             ],
         )
     observed_at = local.astimezone(UTC)
+    if without_result:
+        return HourReport(number, "blocked", local, observed_at, issues=without_result)
     if _is_unobserved(cells):
         return HourReport(
             number,

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { calculatedValueSchema } from "./calculatedValueSchema.js";
 import { oldHourPropertiesOriginEnumSchema } from "./oldHourPropertiesOriginEnumSchema.js";
 import { synopValidationIssueSchema } from "./synopValidationIssueSchema.js";
 import { synopWorkbookSchema } from "./synopWorkbookSchema.js";
@@ -23,9 +24,14 @@ export const oldHourSchema = z.object({
   observed_at: z.iso.datetime(),
   /**
    * SynopWorkbook
-   * Structured FM-12 workbook values before TAC/BUFR encoding.
+   * The values as approval stores them, the calculated ones included.
    */
   workbook: synopWorkbookSchema,
+  /**
+   * Calculated
+   * The values of `workbook` that differ from what was entered.
+   */
+  calculated: z.array(calculatedValueSchema),
   /**
    * Coded
    * The coded FM 12 row.
@@ -33,6 +39,7 @@ export const oldHourSchema = z.object({
   coded: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Issues
+   * Warnings of the checks, with those of the uploaded sheet.
    */
   issues: z.array(synopValidationIssueSchema),
   origin: oldHourPropertiesOriginEnumSchema,

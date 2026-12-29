@@ -159,6 +159,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
+| `EREGISTER_OBS_EMAIL_USEFUL_MINUTES` | api: eregister | no | no | `60` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED` | api: eregister | no | no | `true` |
 | `EVENTS_APP_URL` | api: auth; web: account, auth | no | no | api auth: `"http://localhost:3009"`; web account, web auth: unset |
@@ -266,7 +267,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
-| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `5` |
+| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `11` |
 | `NOTIFICATIONS_WEB_BASE_URL` | api: notifications | no | no | `"http://localhost:3001"` |
 | `OPENSKY_API_URL` | api: flights | no | no | `"https://opensky-network.org/api"` |
 | `OPENSKY_CLIENT_ID` | api: flights | no | no | unset |

@@ -65,8 +65,9 @@ shows an empty state when live. Licence: OpenSky is research-only (see
 Spec: `docs/design/mbia.md`. Tokens and the taxi line are in `src/app/globals.css`;
 one family, Overpass, from `layout.tsx`. Light only.
 
-- First page: road sign and taxi line (`journey.tsx`, words in `src/lib/journeys.ts`),
-  flight band, facts, photo row, Carriacou. Its facts repeat content pages:
+- First page: airport, prices, services and Grenada (words in `src/lib/first-page.ts`),
+  road sign and taxi line (`journey.tsx`, words in `src/lib/journeys.ts`),
+  flight band, parking, Carriacou. Its facts repeat content pages:
   `src/lib/first-page-facts.test.ts` fails when they drift.
 - `/#departures` and `/#arrivals` choose the journey. Link to them, and
   to `/`, with `NavLink`: with a plain link the Back button from a later page fails.

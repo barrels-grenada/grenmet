@@ -1,6 +1,6 @@
 import { APP_AUTH_KEYS } from "@barrelsgd/ui/lib/app-status";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { galleryTile, storeHref } from "./app-gallery";
+import { galleryTile, helpHref, storeHref } from "./app-gallery";
 
 const settings = vi.hoisted(() => ({ env: { ACCOUNT_APP_URL: "" } }));
 vi.mock("@/env", () => settings);
@@ -34,12 +34,14 @@ describe("the address of an app this host has no setting for", () => {
   it("is the live one on the live site", () => {
     expect(galleryTile(app, {}).href).toBe("https://scan.barrels.gd");
     expect(storeHref()).toBe("https://barrels.gd");
+    expect(helpHref()).toBe("https://barrels.gd/contact/");
   });
 
   it("is never a live one on staging", () => {
     settings.env.ACCOUNT_APP_URL = "https://account.staging.barrels.gd";
     expect(galleryTile(app, {}).href).toBe("https://scan.staging.barrels.gd");
     expect(storeHref()).toBe("https://barrels.staging.barrels.gd");
+    expect(helpHref()).toBe("https://barrels.staging.barrels.gd/contact/");
     for (const key of Object.values(APP_AUTH_KEYS).flat())
       expect(galleryTile({ ...app, key }, {}).href ?? "").not.toMatch(
         LIVE_ADDRESS

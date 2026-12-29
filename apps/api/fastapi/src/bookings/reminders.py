@@ -12,25 +12,43 @@ lead time does not remind a booking again. Already queued bookings are left out 
 SQL, so each run only loads bookings still due. The reminder carries a signed
 manage link (``manage_link``, minted now) and, for a guest, the account invitation.
 
+Mail can wait for hours when the provider is down, so each reminder is checked right
+before it is sent (``send_check``). One for a booking that was cancelled or moved is
+dropped. The next run queues a moved booking for its new time, and does not wait for the
+old mail's next try (``_set_moved_aside``).
+
 The same job queues reminders to book again (``enqueue_due_rebook_reminders``):
 one email, once, for a customer who ticked the box when booking a service that
 offers it (``Service.rebook_after_days``).
 """
 
+import uuid
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import String, and_, cast, exists, func, literal, select
+from sqlalchemy import (
+    DateTime,
+    Exists,
+    String,
+    and_,
+    cast,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.orm.attributes import flag_modified
 
 from src import email_layout as layout
-from src import rls
+from src import outbox, rls
 from src.audit import rls_bypass
 from src.config import settings
 from src.contacts.models import Contact
 from src.notifications import outbox_handlers
 from src.notifications.sender_identity import business_identity
-from src.outbox import Outbox
+from src.outbox import Outbox, OutboxMessage, OutboxStatus
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_to_utc, utc_to_local, zone
 
@@ -105,6 +123,7 @@ async def _enqueue_due_reminders(
     Returns how many reminders were newly queued. ``organisation_id`` limits the run
     to one organisation (tests, backfills)."""
     moment = now or utc_now()
+    await _set_moved_aside(session, organisation_id, moment)
     lead = func.make_interval(0, 0, 0, 0, BookingProfile.reminder_lead_hours)
     # Already queued (once per booking, whatever the lead time was then): left out
     # in SQL, so a lead-time change never reminds a booking twice and sent
@@ -166,6 +185,8 @@ async def _enqueue_due_reminders(
             props=layout.to_props(message),
             transactional=True,
             dedupe_key=f"{REMINDER_DEDUPE_PREFIX}{booking.id}",
+            useless_after=booking.starts_at,
+            written_for=booking.starts_at.isoformat(),
             kind="broadcast",
             organisation_id=booking.organisation_id,
             from_name=sender.from_name,
@@ -173,6 +194,90 @@ async def _enqueue_due_reminders(
         ):
             queued += 1
     return queued
+
+
+async def _set_moved_aside(
+    session: AsyncSession, organisation_id: str | None, moment: datetime
+) -> None:
+    """Free the key of a changed reminder. A worker already sending it keeps its lock."""
+    booking_key = literal(REMINDER_DEDUPE_PREFIX) + cast(Booking.id, String)
+    moved = (
+        select(Outbox, Booking.starts_at, BookingProfile.timezone)
+        .join(Booking, Outbox.dedupe_key == booking_key)
+        .join(BookingProfile, BookingProfile.organisation_id == Booking.organisation_id)
+        .where(
+            Booking.starts_at > moment,
+            Outbox.topic == outbox_handlers.EMAIL_SEND,
+            Outbox.status.in_((OutboxStatus.PENDING.value, OutboxStatus.DEAD.value)),
+            or_(
+                Outbox.payload["written_for"].astext.is_(None),
+                cast(Outbox.payload["written_for"].astext, DateTime)
+                != Booking.starts_at,
+            ),
+        )
+        .with_for_update(of=Outbox, skip_locked=True)
+    )
+    if organisation_id is not None:
+        moved = moved.where(Booking.organisation_id == organisation_id)
+    found = await session.execute(moved.execution_options(populate_existing=True))
+    for row, starts_at, timezone in found.all():
+        if "written_for" not in row.payload and not _says_another_time(
+            row, starts_at, timezone
+        ):
+            continue  # it may have arrived already, so it keeps its key
+        retired_key = f"{row.dedupe_key}:{row.id}"
+        # Old workers also leave done rows alone.
+        if row.status == OutboxStatus.PENDING.value:
+            outbox.erase_payload(row, row.updated_at)
+        row.dedupe_key = retired_key
+        flag_modified(row, "updated_at")
+    await session.flush()
+
+
+@outbox_handlers.send_check(REMINDER_DEDUPE_PREFIX)
+async def _reminder_not_to_send(
+    session: AsyncSession, message: OutboxMessage
+) -> str | None:
+    """A reminder that waited: its booking is not on any more, or was moved."""
+    booking_id, _, set_aside = message.dedupe_key.removeprefix(
+        REMINDER_DEDUPE_PREFIX
+    ).partition(":")
+    if set_aside:
+        return "The booking was moved to another time"
+    booking = (
+        await session.execute(
+            select(Booking.status, Booking.starts_at, BookingProfile.timezone)
+            .join(
+                BookingProfile,
+                BookingProfile.organisation_id == Booking.organisation_id,
+            )
+            .where(Booking.id == uuid.UUID(booking_id))
+        )
+    ).one_or_none()
+    if booking is None or booking.status not in REMINDED_STATUSES:
+        return "The booking is not on any more"
+    if booking.starts_at <= utc_now():
+        return "The booking has already started"
+    written_for = message.payload.get("written_for")
+    if written_for is None:
+        return _says_another_time(message, booking.starts_at, booking.timezone)
+    if written_for != booking.starts_at.isoformat():
+        return "The booking was moved to another time"
+    return None
+
+
+def _says_another_time(
+    row: Outbox | OutboxMessage, starts_at: datetime, timezone: str
+) -> str | None:
+    """Why a reminder from a server before the mark must not go out: its own "When" row
+    does not name the booking's time."""
+    rows = (row.payload.get("props") or {}).get("rows") or []
+    said = [line["value"] for line in rows if line.get("label") == emails.WHEN_LABEL]
+    if not said:
+        return "The reminder needs to be rebuilt for the current time"
+    if not said[0].startswith(emails.when_text(starts_at, zone(timezone))):
+        return "The booking was moved to another time"
+    return None
 
 
 def rebook_stop_api_url(token: str) -> str | None:
@@ -190,6 +295,45 @@ def rebook_due_at(ends_at: datetime, days: int, timezone: str) -> datetime:
     tz = zone(timezone)
     day = utc_to_local(ends_at + timedelta(days=days), tz).date()
     return local_to_utc(day, REBOOK_LOCAL_TIME, tz)
+
+
+def _rebooked() -> Exists:
+    """Whether the customer of ``Booking`` has a later booking."""
+    later = aliased(Booking)
+    return exists().where(
+        later.customer_id == Booking.customer_id,
+        later.id != Booking.id,
+        later.starts_at > Booking.starts_at,
+        later.status.in_(REBOOKED_STATUSES),
+    )
+
+
+#: A booking whose customer gets a reminder to book again: asked for it, the visit went
+#: ahead, the business still offers it, and no later booking.
+_WANTS_REBOOK = (
+    Booking.rebook_reminder.is_(True),
+    Booking.status.in_(REBOOK_STATUSES),
+    Service.active.is_(True),
+    Service.rebook_after_days.is_not(None),
+    BookingProfile.enabled.is_(True),
+    BookingProfile.paused_at.is_(None),
+    ~_rebooked(),
+)
+
+
+@outbox_handlers.send_check(REBOOK_DEDUPE_PREFIX)
+async def _rebook_not_to_send(
+    session: AsyncSession, message: OutboxMessage
+) -> str | None:
+    """A reminder to book again that waited, asked by the rules it was queued by."""
+    booking_id = message.dedupe_key.removeprefix(REBOOK_DEDUPE_PREFIX)
+    wanted = await session.scalar(
+        select(Booking.id)
+        .join(Service, Service.id == Booking.service_id)
+        .join(BookingProfile, BookingProfile.organisation_id == Booking.organisation_id)
+        .where(Booking.id == uuid.UUID(booking_id), *_WANTS_REBOOK)
+    )
+    return None if wanted else "The reminder to book again is not wanted any more"
 
 
 async def enqueue_due_rebook_reminders(
@@ -227,13 +371,6 @@ async def _enqueue_due_rebook_reminders(
     bounces and spam complaints); there is no customer unsubscribe yet (#2054).
     Returns how many were newly queued."""
     moment = now or utc_now()
-    later = aliased(Booking)
-    rebooked = exists().where(
-        later.customer_id == Booking.customer_id,
-        later.id != Booking.id,
-        later.starts_at > Booking.starts_at,
-        later.status.in_(REBOOKED_STATUSES),
-    )
     # Already queued (finished outbox rows are kept 30 days, past the 7-day
     # window): left out in SQL, so sent reminders never fill the batch and
     # crowd out ones that are newly due.
@@ -250,12 +387,7 @@ async def _enqueue_due_rebook_reminders(
         .join(Customer, Customer.id == Booking.customer_id)
         .join(Contact, Contact.id == Customer.contact_id)
         .where(
-            Booking.rebook_reminder.is_(True),
-            Booking.status.in_(REBOOK_STATUSES),
-            Service.active.is_(True),
-            Service.rebook_after_days.is_not(None),
-            BookingProfile.enabled.is_(True),
-            BookingProfile.paused_at.is_(None),
+            *_WANTS_REBOOK,
             Contact.email_hash.is_not(None),
             Contact.email.is_not(None),
             # The local 10:00 is within a day of the nominal moment either way.
@@ -263,7 +395,6 @@ async def _enqueue_due_rebook_reminders(
                 nominal <= moment + timedelta(days=1),
                 nominal >= moment - REBOOK_LATEST - timedelta(days=1),
             ),
-            ~rebooked,
             ~queued_before,
         )
         .order_by(Booking.ends_at)

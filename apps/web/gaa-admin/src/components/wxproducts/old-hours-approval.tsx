@@ -4,6 +4,7 @@ import type { OldHour } from "@barrelsgd/api-client";
 import {
   eregisterApproveOldHours,
   eregisterRefuseOldHour,
+  eregisterTakeBackOldHour,
   useEregisterListOldHours,
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
@@ -297,8 +298,9 @@ function RefuseDialog({
   async function submit() {
     setBusy(true);
     setError(null);
+    const call = hour.own ? eregisterTakeBackOldHour : eregisterRefuseOldHour;
     try {
-      const answer = await eregisterRefuseOldHour({
+      const answer = await call({
         body: { reason },
         client,
         path: { old_hour_id: hour.id },

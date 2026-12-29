@@ -91,3 +91,6 @@ RegisterStaff = Annotated[User, Depends(_register_staff)]
 ObservationAccepter = Annotated[
     User, Depends(key_holder("eregister.observations.accept"))
 ]
+ObservationRejecter = Annotated[
+    User, Depends(key_holder("eregister.observations.reject"))
+]

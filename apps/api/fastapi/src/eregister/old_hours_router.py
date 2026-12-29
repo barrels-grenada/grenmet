@@ -12,7 +12,12 @@ from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, ResponseMap
 
 from . import old_hours, sheet_file, stations
-from .dependencies import ObservationAccepter, RegisterSession, RegisterStaff
+from .dependencies import (
+    ObservationAccepter,
+    ObservationRejecter,
+    RegisterSession,
+    RegisterStaff,
+)
 from .schemas import EregisterValidationError
 from .schemas_old_hours import (
     OldHourCreate,
@@ -198,25 +203,61 @@ async def approve_old_hours(
 @router.post(
     "/{old_hour_id}/refuse",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Refuse or take back an old hour",
+    summary="Refuse an old hour",
     description=(
-        "Turns down a waiting hour with a reason, so it can be entered again. Everyone "
-        "with register access may take back an hour of their own; another person's "
-        "needs `eregister.observations.reject`."
+        "Turns down a waiting hour with a reason, so it can be entered again. Requires "
+        "`eregister.observations.reject`."
     ),
     responses={
-        **RESPONSES,
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "Missing `eregister.observations.reject`",
+        },
         404: {"model": ApiError, "description": "The hour is not waiting any more"},
     },
 )
 async def refuse_old_hour(
     old_hour_id: UUID,
     body: OldHourRefusal,
-    user: RegisterStaff,
+    user: ObservationRejecter,
     session: SessionDep,
     register: RegisterSession,
 ) -> None:
     await old_hours.refuse(
+        register=register,
+        app_session=session,
+        user=user,
+        old_hour_id=old_hour_id,
+        reason=body.reason,
+    )
+
+
+@router.post(
+    "/{old_hour_id}/take-back",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Take back your own old hour",
+    description=(
+        "Takes a waiting hour that you entered off the list, with a reason, so it can "
+        f"be entered again. {ACCESS}"
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "No register access, or another person entered the hour",
+        },
+        404: {"model": ApiError, "description": "The hour is not waiting any more"},
+    },
+)
+async def take_back_old_hour(
+    old_hour_id: UUID,
+    body: OldHourRefusal,
+    user: RegisterStaff,
+    session: SessionDep,
+    register: RegisterSession,
+) -> None:
+    await old_hours.take_back(
         register=register,
         app_session=session,
         user=user,

@@ -156,10 +156,11 @@ def test_grenada_zone_comes_from_the_shared_helper() -> None:
 #: AppException subclass so the body and headers come from one handler. The one
 #: exception is a 422 whose ``detail`` is an object, which an AppException
 #: message (always a string) cannot carry: it keeps HTTPException on purpose.
-#: The two files that catch that refusal name HTTPException as well.
+#: The files that catch that refusal name HTTPException as well.
 RAW_HTTP_EXCEPTION_ALLOWED = {
     "src/eregister/entries.py": 1,  # the SYNOP refusal raise
     "src/eregister/historical.py": 1,  # catches it while importing hours
+    "src/eregister/old_hours.py": 1,  # catches it while approving old hours
     "src/eregister/qc.py": 1,  # catches that refusal in transition()
     "src/eregister/sends.py": 1,  # catches it on the send hand-off
 }

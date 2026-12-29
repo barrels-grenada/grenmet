@@ -58,8 +58,8 @@ export function eregisterRefuseOldHourMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/eregister/org/old-hours/{old_hour_id}/refuse`
- * @description Turns down a waiting hour with a reason, so it can be entered again. Everyone with register access may take back an hour of their own; another person's needs `eregister.observations.reject`.
- * @summary Refuse or take back an old hour
+ * @description Turns down a waiting hour with a reason, so it can be entered again. Requires `eregister.observations.reject`.
+ * @summary Refuse an old hour
  */
 export function useEregisterRefuseOldHour<TContext>(
   options: {

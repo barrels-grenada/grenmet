@@ -2664,6 +2664,11 @@ export {
   useEregisterReviewRegisterObservation,
 } from "./useEregisterReviewRegisterObservation.js";
 export {
+  eregisterTakeBackOldHourMutationKey,
+  eregisterTakeBackOldHourMutationOptions,
+  useEregisterTakeBackOldHour,
+} from "./useEregisterTakeBackOldHour.js";
+export {
   eregisterValidateSynopObservationMutationKey,
   eregisterValidateSynopObservationMutationOptions,
   useEregisterValidateSynopObservation,

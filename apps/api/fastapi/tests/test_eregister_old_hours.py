@@ -276,15 +276,23 @@ async def test_an_hour_is_taken_back_by_its_person_or_refused_with_the_key(
     client, first = send_client
     await enter(client)
     (hour,) = await waiting(client)
-    url = f"{URL}/{hour['id']}/refuse"
+    refuse, url = (f"{URL}/{hour['id']}/{verb}" for verb in ("refuse", "take-back"))
     person = await make_user(db_async)
     role, _ = await make_role_with_permission(db_async, "eregister.observe")
     await assign_role(db_async, user=person, role=role)
     app.dependency_overrides[get_browser_or_token_user] = lambda: person
-    assert (await client.post(url, json={"reason": "wrong"})).status_code == 403
+    for path in (refuse, url):
+        assert (await client.post(path, json={"reason": "wrong"})).status_code == 403
     app.dependency_overrides[get_browser_or_token_user] = lambda: first
     assert (await client.post(url, json={"reason": "wrong"})).status_code == 204
     assert (await client.post(url, json={"reason": "wrong"})).status_code == 404
+    assert (await enter(client)).status_code == 204
+    (hour,) = await waiting(client)
+    role, _ = await make_role_with_permission(db_async, "eregister.observations.reject")
+    await assign_role(db_async, user=person, role=role)
+    app.dependency_overrides[get_browser_or_token_user] = lambda: person
+    refuse = f"{URL}/{hour['id']}/refuse"
+    assert (await client.post(refuse, json={"reason": "wrong"})).status_code == 204
     assert (await enter(client)).status_code == 204
 
 
@@ -390,5 +398,6 @@ async def test_only_register_staff_may_use_old_hours(
         await upload(client, as_csv(old_row()), f"{URL}/sheet"),
         await client.post(f"{URL}/approve", json={"ids": [str(stranger.id)]}),
         await client.post(f"{URL}/{stranger.id}/refuse", json={"reason": "wrong"}),
+        await client.post(f"{URL}/{stranger.id}/take-back", json={"reason": "wrong"}),
     ]
-    assert [answer.status_code for answer in answers] == [403] * 6
+    assert [answer.status_code for answer in answers] == [403] * 7

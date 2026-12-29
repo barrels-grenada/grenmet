@@ -505,6 +505,7 @@ export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectReg
 export { eregisterReopenRegisterObservation } from "./clients/eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./clients/eregisterReviewRegisterDay.js";
 export { eregisterReviewRegisterObservation } from "./clients/eregisterReviewRegisterObservation.js";
+export { eregisterTakeBackOldHour } from "./clients/eregisterTakeBackOldHour.js";
 export { eregisterValidateSynopObservation } from "./clients/eregisterValidateSynopObservation.js";
 export { eventsAcceptConnection } from "./clients/eventsAcceptConnection.js";
 export { eventsAdminListEvents } from "./clients/eventsAdminListEvents.js";
@@ -4091,6 +4092,11 @@ export {
   eregisterReviewRegisterObservationMutationOptions,
   useEregisterReviewRegisterObservation,
 } from "./hooks/useEregisterReviewRegisterObservation.js";
+export {
+  eregisterTakeBackOldHourMutationKey,
+  eregisterTakeBackOldHourMutationOptions,
+  useEregisterTakeBackOldHour,
+} from "./hooks/useEregisterTakeBackOldHour.js";
 export {
   eregisterValidateSynopObservationMutationKey,
   eregisterValidateSynopObservationMutationOptions,
@@ -18620,6 +18626,18 @@ export {
   eregisterReviewRegisterObservationStatus409Schema,
   eregisterReviewRegisterObservationStatus422Schema,
 } from "./zod/eregisterReviewRegisterObservationSchema.js";
+export {
+  eregisterTakeBackOldHourBodySchema,
+  eregisterTakeBackOldHourErrorSchema,
+  eregisterTakeBackOldHourPathOldHourIdSchema,
+  eregisterTakeBackOldHourPathSchema,
+  eregisterTakeBackOldHourResponseSchema,
+  eregisterTakeBackOldHourStatus204Schema,
+  eregisterTakeBackOldHourStatus401Schema,
+  eregisterTakeBackOldHourStatus403Schema,
+  eregisterTakeBackOldHourStatus404Schema,
+  eregisterTakeBackOldHourStatus422Schema,
+} from "./zod/eregisterTakeBackOldHourSchema.js";
 export {
   eregisterValidateSynopObservationBodySchema,
   eregisterValidateSynopObservationErrorSchema,

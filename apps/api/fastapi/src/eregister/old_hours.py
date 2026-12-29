@@ -9,7 +9,7 @@ that one in the register.
 """
 
 import logging
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
-from src.auth.policy import has_permission
 from src.exceptions import (
     AppException,
     AppValidationError,
@@ -58,7 +57,6 @@ logger = logging.getLogger(__name__)
 
 AUDIT_ENTITY: Final = "eregister_old_hours"
 STATION_ID: Final = cl1_import.STATION_ID
-REJECT_KEY: Final = "eregister.observations.reject"
 #: A younger hour is a missed hour: it belongs in the daily register, from where it can
 #: still go out. The same limit as for the recovery of a missing hour.
 MIN_AGE: Final = recover.MAX_AGE
@@ -506,10 +504,7 @@ async def _approve_one(
     return data.id
 
 
-def _refusal(exc: AppException | HTTPException) -> str:
-    if isinstance(exc, AppException):
-        return exc.message
-    detail: object = exc.detail
+def _refusal(detail: object) -> str:
     return str(detail.get("message")) if isinstance(detail, dict) else str(detail)
 
 
@@ -525,15 +520,20 @@ async def approve(
     refused: list[OldHourNotApproved] = []
     for old_hour_id in dict.fromkeys(ids):
         observed_at: datetime | None = None
+        reason: str | None = None
         try:
             row = await _lock(register, old_hour_id)
             observed_at = row["observed_at"]
             observation_id = await _approve_one(register, app_session, row, user)
-        except (AppException, HTTPException) as exc:
+        except AppException as exc:
+            reason = exc.message
+        except HTTPException as exc:  # the 422 of the register's rules
+            reason = _refusal(exc.detail)
+        if reason is not None:
             await register.rollback()
             refused.append(
                 OldHourNotApproved(
-                    id=old_hour_id, observed_at=observed_at, reason=_refusal(exc)
+                    id=old_hour_id, observed_at=observed_at, reason=reason
                 )
             )
             continue
@@ -563,19 +563,43 @@ async def refuse(
     old_hour_id: UUID,
     reason: str,
 ) -> None:
-    """Turn an hour down, or take back one's own. The hour can then be entered again."""
-    if "\x00" in reason:
-        raise AppValidationError("The reason holds a character that cannot be stored")
+    """Turn a waiting hour down. It can then be entered again."""
     row = await _lock(register, old_hour_id)
-    if row["entered_by"] != str(user.id) and not has_permission(
-        current_user=user, permission_key=REJECT_KEY
-    ):
+    await _turn_down(register, app_session, user, row, reason, action="refuse")
+
+
+async def take_back(
+    *,
+    register: AsyncSession,
+    app_session: AsyncSession,
+    user: User,
+    old_hour_id: UUID,
+    reason: str,
+) -> None:
+    """Take back a waiting hour of one's own. It can then be entered again."""
+    row = await _lock(register, old_hour_id)
+    if row["entered_by"] != str(user.id):
         await register.rollback()
-        raise AuthorizationError("You can only remove the hours you entered yourself")
+        raise AuthorizationError("You can only take back the hours you entered")
+    await _turn_down(register, app_session, user, row, reason, action="take_back")
+
+
+async def _turn_down(
+    register: AsyncSession,
+    app_session: AsyncSession,
+    user: User,
+    row: Mapping[str, Any],
+    reason: str,
+    *,
+    action: str,
+) -> None:
+    if "\x00" in reason:
+        await register.rollback()
+        raise AppValidationError("The reason holds a character that cannot be stored")
     await register.execute(
         _DECIDE,
         {
-            "id": old_hour_id,
+            "id": row["id"],
             "state": "refused",
             "by": str(user.id),
             "reason": reason,
@@ -587,8 +611,8 @@ async def refuse(
         app_session,
         user=user,
         entity=AUDIT_ENTITY,
-        entity_id=old_hour_id,
-        action="refuse",
+        entity_id=row["id"],
+        action=action,
         changes={
             "hour": (None, row["observed_at"].isoformat()),
             "reason": (None, reason),

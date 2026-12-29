@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   load: vi.fn(),
   refetch: vi.fn(),
   refuse: vi.fn(),
+  takeBack: vi.fn(),
   validate: vi.fn(),
 }));
 
@@ -34,6 +35,7 @@ vi.mock("@barrelsgd/api-client", async (original) => ({
   eregisterEnterOldHour: mocks.enter,
   eregisterLoadOldSheet: mocks.load,
   eregisterRefuseOldHour: mocks.refuse,
+  eregisterTakeBackOldHour: mocks.takeBack,
   eregisterValidateSynopObservation: mocks.validate,
   useAuthGetEffectiveAccess: () => mocks.access(),
   useEregisterListOldHours: mocks.list,
@@ -198,6 +200,26 @@ describe("approving", () => {
     expect(screen.queryByRole("button", { name: T_APPROVE_N })).toBeNull();
     expect(screen.queryByRole("button", { name: T_REFUSE })).toBeNull();
     expect(screen.getByRole("button", { name: T_TAKE_BACK })).toBeTruthy();
+  });
+
+  it("takes one's own hour back instead of refusing it", async () => {
+    signIn(OBSERVER);
+    serve([own]);
+    mocks.takeBack.mockResolvedValue(OK);
+    render(<OldObservations />);
+    press("1999-06-01 (1)");
+    press("Take back 1999-06-02 02:00 UTC");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox"), {
+      target: { value: "Wrong day" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take back" }));
+    await waitFor(() =>
+      expect(mocks.takeBack).toHaveBeenCalledWith(
+        expect.objectContaining({ path: { old_hour_id: own.id } })
+      )
+    );
+    expect(mocks.refuse).not.toHaveBeenCalled();
   });
 
   it("refuses an hour only with a reason", async () => {

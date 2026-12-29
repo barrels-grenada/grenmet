@@ -65289,8 +65289,8 @@
         "tags": [
           "eregister"
         ],
-        "summary": "Refuse or take back an old hour",
-        "description": "Turns down a waiting hour with a reason, so it can be entered again. Everyone with register access may take back an hour of their own; another person's needs `eregister.observations.reject`.",
+        "summary": "Refuse an old hour",
+        "description": "Turns down a waiting hour with a reason, so it can be entered again. Requires `eregister.observations.reject`.",
         "operationId": "eregisterRefuseOldHour",
         "security": [
           {
@@ -65347,7 +65347,92 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "description": "Missing `eregister.observations.reject`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The hour is not waiting any more",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/old-hours/{old_hour_id}/take-back": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Take back your own old hour",
+        "description": "Takes a waiting hour that you entered off the list, with a reason, so it can be entered again. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterTakeBackOldHour",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "old_hour_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Old Hour Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldHourRefusal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No register access, or another person entered the hour",
             "content": {
               "application/json": {
                 "schema": {

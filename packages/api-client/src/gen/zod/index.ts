@@ -6868,6 +6868,18 @@ export {
   eregisterReviewRegisterObservationStatus422Schema,
 } from "./eregisterReviewRegisterObservationSchema.js";
 export {
+  eregisterTakeBackOldHourBodySchema,
+  eregisterTakeBackOldHourErrorSchema,
+  eregisterTakeBackOldHourPathOldHourIdSchema,
+  eregisterTakeBackOldHourPathSchema,
+  eregisterTakeBackOldHourResponseSchema,
+  eregisterTakeBackOldHourStatus204Schema,
+  eregisterTakeBackOldHourStatus401Schema,
+  eregisterTakeBackOldHourStatus403Schema,
+  eregisterTakeBackOldHourStatus404Schema,
+  eregisterTakeBackOldHourStatus422Schema,
+} from "./eregisterTakeBackOldHourSchema.js";
+export {
   eregisterValidateSynopObservationBodySchema,
   eregisterValidateSynopObservationErrorSchema,
   eregisterValidateSynopObservationResponseSchema,

@@ -200,24 +200,16 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
 `--disable-auto` only on a PR into dev.
 
 **Finished PRs that nobody reviews.** `node scripts/agents/review-needed.mjs`
-lists the open PRs into `dev`, drafts included, whose checks are green and whose
-head has no record of a reviewer yet, the longest waiting first, with the head to
-review. Run it before handing out work and in every scheduled check of open work,
-and start the reviewers it names. It only reads and works in a cloud session.
+lists the green open PRs into `dev`, drafts included, whose head has no review record,
+longest waiting first. Run it before handing out work and start the reviewers it names.
 
-**Finished PRs that nobody lands.** `node scripts/agents/land-ready.mjs` lists the
-open PRs into `dev` and says for each what it waits for; with `--apply` it queues
-the ready ones through `land.mjs`. It is narrower than a person: only low and
-standard risk, no agent-rules path, clean records of both reviewers for the head
-(from accounts with write access), every inline conversation resolved, no word
-of a person after those records, no change to the landing tools, and one PR with
-migrations or generated files at a time. It stops while Staging Smoke has been red
-for two hours, and when its checkout has other landing tools than `dev`: read what
-changed, then move the checkout by hand. It writes what merged, what the queue
-threw out and why it stopped to the `factory-landed` issue.
-The timer in `scripts/agents/systemd/grenmet-land-ready.*` runs it every five
-minutes on MARCUS100 once the owner agrees and the lead installs it (as in
-[review-worker.md](review-worker.md), Local scheduling); until then it runs by hand.
+**Finished PRs that nobody lands.** `node scripts/agents/land-ready.mjs` says what each
+open PR into `dev` waits for; with `--apply` it queues the ready ones through `land.mjs`:
+only low and standard risk, no agent-rules path, clean records of both reviewers, no open
+conversation or later word of a person. It stops while Staging Smoke has been red for two
+hours, and when its checkout has other landing tools than `dev`: read what changed, then
+move the checkout by hand. Once the owner agrees, `scripts/agents/systemd/grenmet-land-ready.*`
+runs it every five minutes on MARCUS100. It reports to the `factory-landed` issue.
 Pause it by writing the reason into `~/.config/grenmet-factory/land-hold`.
 
 **Landing checklist** (lessons from the Sprint 2 framework review):

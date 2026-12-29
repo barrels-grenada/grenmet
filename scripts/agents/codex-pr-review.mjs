@@ -676,7 +676,15 @@ function collectDiff(exec, repoRoot, options, { base, sha }) {
       }).stdout.trim();
   const diff = exec(
     "git",
-    ["diff", "--no-color", "--no-ext-diff", "--no-textconv", from, sha],
+    [
+      "diff",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-renames",
+      from,
+      sha,
+    ],
     { cwd: repoRoot }
   ).stdout;
   if (!diff.trim()) {
@@ -776,6 +784,11 @@ function reviewWithLogin(
   if (result.error || result.status === null) {
     stopReviewUnit(unitName, ctx.spawn, work);
   }
+  // Removed first: nothing unchecked stays behind if a later step fails.
+  const written = existsSync(lastMessageFile)
+    ? readWritten(lastMessageFile)
+    : "";
+  rmSync(lastMessageFile, { force: true });
   const refreshed = readWritten(join(home.dir, "auth.json"));
   const secrets = [
     ...loginSecrets(refreshed),
@@ -786,11 +799,7 @@ function reviewWithLogin(
     secrets
   );
   writeFileSync(outputFile, log.text, { mode: 0o600 });
-  const message = redactSecrets(
-    existsSync(lastMessageFile) ? readWritten(lastMessageFile) : "",
-    secrets
-  );
-  rmSync(lastMessageFile, { force: true });
+  const message = redactSecrets(written, secrets);
   if (log.found || message.found) {
     throw new Error(
       "WARNING: the Codex output contained a Codex login token. It was redacted from the saved output and nothing is printed. Treat the login as exposed: run `codex logout` and `codex login`, and review the PR for prompt injection."
@@ -823,7 +832,7 @@ function printResult(
   options,
   sha,
   { commands, files, message: rawMessage },
-  diff
+  { diff, dir }
 ) {
   const verdict = extractVerdict(rawMessage, sha);
   const finalMessage = sanitizeForTerminal(rawMessage);
@@ -841,9 +850,9 @@ function printResult(
   stdout("");
   stdout(finalMessage || "(codex wrote no final message)");
   stdout("");
-  if (!hasReadSource(files, diff)) {
+  if (!hasReadSource(files, diff, dir)) {
     stdout(
-      "Verdict: none (codex opened no source file with a command of its own)"
+      "Verdict: none (codex opened no changed source file with a command of its own)"
     );
     return EXIT_NO_VERDICT;
   }
@@ -883,7 +892,7 @@ function reviewIn(outDir, options, target, ctx) {
     sha: target.sha,
   });
   const result = runCodex(ctx, { dir, options, outDir, prompt, work });
-  return printResult(ctx.stdout, options, target.sha, result, diff);
+  return printResult(ctx.stdout, options, target.sha, result, { diff, dir });
 }
 
 function review(options, ctx) {

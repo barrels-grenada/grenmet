@@ -60,7 +60,7 @@ const SYSTEMD_RUN = "/usr/bin/systemd-run";
 const NOT_INSTALLED = /codex CLI is not installed beside node/u;
 const TOOLCHAIN = "/usr";
 const UNSEEN_NODE = /which the review could not see/u;
-const READ_NOTHING = /^Verdict: none \(codex opened no source file/u;
+const READ_NOTHING = /^Verdict: none \(codex opened no changed source file/u;
 const NOT_MERGED = /is not merged/u;
 const NO_CHATGPT_LOGIN = /not signed in with ChatGPT/u;
 const LOGIN_OUTPUT = /Logged in using an API key/u;
@@ -300,54 +300,55 @@ test("openedFiles counts only a command that opens one named file", (t) => {
   const sh = (script) => `/bin/bash -lc "${script}"`;
 
   const counted = [
-    ["/bin/bash -lc 'cat a.py'", "a.py"],
-    [sh("cat -n a.py"), "a.py"],
-    [sh("sed -n '1,9p' ./src/b.py"), "src/b.py"],
-    [sh("sed -n '1,9p;20,\\$p' src/b.py"), "src/b.py"],
-    [sh(`nl -ba ${dir}/a.py | sed -n '1,9p;20,30p'`), "a.py"],
-    [sh("head -n 20 a.py"), "a.py"],
-    [sh("cat a.py | head -200"), "a.py"],
-    [sh(`cat '${page}'`), page],
-    [sh(`cat \\"${page}\\"`), page],
-    [sh("cat AGENTS.md"), "AGENTS.md"],
+    [`/bin/bash -lc 'cat ${dir}/a.py'`, "a.py"],
+    [sh(`cat -n ${dir}/a.py`), "a.py"],
+    [sh(`nl -ba ${dir}/a.py`), "a.py"],
+    [sh(`sed -n '1,9p' ${dir}/src/b.py`), "src/b.py"],
+    [sh(`sed -n '1,9p;20,\\$p' ${dir}/src/b.py`), "src/b.py"],
+    [sh(`head -n 20 ${dir}/a.py`), "a.py"],
+    [sh(`cat '${dir}/${page}'`), page],
+    [sh(`cat \\"${dir}/${page}\\"`), page],
+    [sh(`cat ${dir}/AGENTS.md`), "AGENTS.md"],
   ];
   for (const [line, path] of counted) {
     assert.deepEqual(opened(line), [path], line);
   }
   const ignored = [
-    "rg -n x a.py",
-    "rg -n private src -g a.py",
-    "grep -rn x .",
-    "cat a.py src/b.py",
-    "cat a.py; cat src/b.py",
-    "cat a.py && sed -n '1,9p' src/b.py",
-    "cat a.py\ncat src/b.py",
-    "cat *.py",
-    "cat {a,b}.py",
-    "for f in a.py; do cat a.py; done",
+    // Where a relative path starts is not known.
+    "cat a.py",
+    `cd ${dir} && cat a.py`,
+    // The status of a pipe hides a failed read.
+    `cat ${dir}/a.py | head -200`,
+    `nl -ba ${dir}/a.py | sed -n '1,9p'`,
+    `rg -n x ${dir}/a.py`,
+    `rg -n private ${dir}/src -g a.py`,
+    `cat ${dir}/a.py ${dir}/src/b.py`,
+    `cat ${dir}/a.py; cat ${dir}/src/b.py`,
+    `cat ${dir}/a.py && sed -n '1,9p' ${dir}/src/b.py`,
+    `cat ${dir}/a.py\ncat ${dir}/src/b.py`,
+    `cat ${dir}/*.py`,
+    `cat ${dir}/{a,b}.py`,
+    `for f in a.py; do cat ${dir}/a.py; done`,
     "cat \\$f",
-    "cat a.py > b.py",
-    "cat a.py | rg x",
-    "cat a.py || true",
+    `cat ${dir}/a.py > b.py`,
+    `cat ${dir}/a.py || true`,
     "cat \\$(ls)",
-    "ls a.py",
-    "test -f a.py",
-    "cat ../pr-7.diff",
+    `ls ${dir}/a.py`,
+    `test -f ${dir}/a.py`,
     `cat ${parent}/pr-7.diff`,
-    "cat ../pr-7.diff a.py",
-    "cat missing.py",
-    "cat src",
-    "cat link/secret.py",
-    "cat link.py",
-    "cat inside.py",
-    "cd src && cat b.py",
+    `cat ${dir}/../pr-7.diff`,
+    `cat ${dir}/missing.py`,
+    `cat ${dir}/src`,
+    `cat ${dir}/link/secret.py`,
+    `cat ${dir}/link.py`,
+    `cat ${dir}/inside.py`,
   ];
   for (const script of ignored) {
     assert.deepEqual(opened(sh(script)), [], script);
   }
-  assert.deepEqual(opened(sh("cat a.py"), "x = 1", 1), [], "failed");
-  assert.deepEqual(opened(sh("sed -n '9p' a.py"), "\n"), [], "no text");
-  assert.deepEqual(opened("cat a.py"), [], "not a shell call");
+  assert.deepEqual(opened(sh(`cat ${dir}/a.py`), "x = 1", 1), [], "failed");
+  assert.deepEqual(opened(sh(`sed -n '9p' ${dir}/a.py`), "\n"), [], "no text");
+  assert.deepEqual(opened(`cat ${dir}/a.py`), [], "not a shell call");
   assert.deepEqual(openedFiles(`null\n${message("cat a.py")}\n{`, { dir }), []);
   assert.deepEqual(openedFiles(undefined, { dir }), []);
 });
@@ -446,7 +447,7 @@ test("visibleToolchain finds a known node folder and refuses an unknown one in t
 
 const command = (
   exitCode,
-  text = "/bin/bash -lc 'cat src/app.py'",
+  text = "/bin/bash -lc 'cat COPY/src/app.py'",
   output = "print('pr')"
 ) =>
   JSON.stringify({
@@ -536,7 +537,9 @@ function fakeSpawn({
       stdout: [
         ...commands.map((c) => (Array.isArray(c) ? command(...c) : command(c))),
         message(verdictLine),
-      ].join("\n"),
+      ]
+        .join("\n")
+        .replaceAll("COPY", args[args.indexOf("-C") + 1]),
     };
   };
   const spawn = (program, args, options) => {
@@ -858,26 +861,41 @@ test("a clean verdict of a review that read nothing does not count", (t) => {
   }
 });
 
-test("reading only instruction files counts only when nothing else changed", () => {
+test("a review has to open a changed source file that the copy holds", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-read-source-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  mkdirSync(join(dir, "src"));
+  for (const name of ["src/app.py", "policy.md", "AGENTS.md"])
+    writeFileSync(join(dir, name), "x\n");
   const header = (path) => `diff --git a/${path} b/${path}\n+x\n`;
   const instructions = `${header("AGENTS.md")}${header("web/.agents/a.md")}`;
-  const mixed = `${instructions}${header("src/app.py")}`;
-  const read = ["AGENTS.md", "web/AGENTS.md"];
-  assert.equal(hasReadSource(read, mixed), false);
-  assert.equal(hasReadSource([...read, "src/app.py"], mixed), true);
-  assert.equal(hasReadSource(read, instructions), true);
-  assert.equal(hasReadSource([], instructions), false);
-  // A diff in a form that is not known does not pass for instructions only.
-  assert.equal(hasReadSource(read, `\u001b[1m${header("src/app.py")}`), false);
-  assert.equal(hasReadSource(read, ""), false);
-  // A header inside the text of a file is not a header of the diff.
-  const quoted = `${header("src/app.py")}+${header("AGENTS.md")}`;
-  assert.equal(hasReadSource(read, quoted), false);
+  const cases = [
+    [["src/app.py"], header("src/app.py"), true],
+    [["AGENTS.md"], header("src/app.py"), false],
+    [["policy.md"], header("src/app.py"), false],
+    [[], header("src/app.py"), false],
+    [["AGENTS.md"], instructions, true],
+    [[], instructions, false],
+    [["AGENTS.md"], instructions + header("src/app.py"), false],
+    [["src/app.py"], instructions + header("src/app.py"), true],
+    // Only deleted files: another source file has to be opened.
+    [["policy.md"], header("gone.py"), true],
+    [["AGENTS.md"], header("gone.py"), false],
+    [["AGENTS.md"], instructions + header("gone.py"), false],
+    // Names or a form that is not known never pass for instructions only.
+    [["AGENTS.md"], `${instructions}diff --git "a/\\303" "b/\\303"\n`, false],
+    [["AGENTS.md"], `\u001b[1m${header("src/app.py")}`, false],
+    [["AGENTS.md"], "", false],
+    // A header inside the text of a file is not a header of the diff.
+    [["AGENTS.md"], `${header("src/app.py")}+${header("AGENTS.md")}`, false],
+  ];
+  for (const [files, diff, expected] of cases)
+    assert.equal(hasReadSource(files, diff, dir), expected, `${files} ${diff}`);
 });
 
 test("a clean verdict after reading only AGENTS.md does not count", (t) => {
   const { deps, out } = harness(t, {
-    commands: [[0, "/bin/bash -lc 'cat AGENTS.md'", "trusted root"]],
+    commands: [[0, "/bin/bash -lc 'cat COPY/AGENTS.md'", "trusted root"]],
   });
   assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
   assert.ok(out.some((line) => line.endsWith("(1): AGENTS.md")));

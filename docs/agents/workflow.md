@@ -378,7 +378,7 @@ pinned to the PR head.
     unchanged, without detail that helps an attacker until the repair is in.
   - Scan the output for secrets; never paste it raw. The third line
     lists the files that Codex opened with a command of their own (searches and
-    joined commands do not count); without a source file there is no verdict.
+    joined commands do not count); without a changed source file there is no verdict.
     Compare it with the changed files: it does not show that Codex read enough.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 

@@ -35,7 +35,6 @@ import {
   parseArgs,
   parseCatFileBatch,
   parseLsTree,
-  readWritten,
   redactSecrets,
   removeOnSignal,
   run,
@@ -46,6 +45,7 @@ import {
   unpackTree,
   visibleToolchain,
 } from "./codex-pr-review.mjs";
+import { readWritten } from "./codex-review.mjs";
 
 const HEAD_SHA = "a".repeat(40);
 const MERGE_SHA = "b".repeat(40);
@@ -53,6 +53,7 @@ const BASE_SHA = "c".repeat(40);
 const OTHER_SHA = "d".repeat(40);
 const MAIN = "/srv/grenmet";
 const NOT_REGULAR = /is not a regular file/u;
+const TOO_MANY_FILES = /over the limit of 60000 for the copy/u;
 const OVER_COPY_LIMIT = /over the limit of 400 MB/u;
 const SYSTEMD_RUN = "/usr/bin/systemd-run";
 const NOT_INSTALLED = /codex CLI is not installed beside node/u;
@@ -292,6 +293,8 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
   writeFileSync(join(dir, "short.py"), "x = 1\ny = 2\n");
   writeFileSync(join(dir, "rg"), "package.json\n");
   writeFileSync(join(dir, "names.txt"), "src/a.py\nother\n");
+  writeFileSync(join(dir, "f"), "./src/a.py\n");
+  writeFileSync(join(dir, "-1"), "app\n");
   writeFileSync(join(dir, "own-name.txt"), "own-name.txt\n");
   const work = join(parent, "work");
   const opened = (...events) => openedFiles(events.join("\n"), { dir, work });
@@ -314,6 +317,8 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     // A file that has the name of the program, or holds only its own name.
     ["bash -lc 'rg --files'", "package.json\n", []],
     ["ls own-name.txt", "own-name.txt\n", []],
+    ["find . -type f f", "./src/a.py\nf\n", []],
+    ["ls -1", "app\n", []],
     ["ls names.txt a.py", "names.txt\nsrc/a.py\n", []],
     ["cat -n b.py", `     2\t${text("b.py")}`, ["b.py"]],
     ["cat rg", "package.json\n", ["rg"]],
@@ -364,6 +369,38 @@ test("openedFiles follows no link, passes over what it cannot read, and ends in 
   const events = command(0, `cat ${names}`, text);
   assert.deepEqual(openedFiles(events, { dir }), ["a.py"]);
   assert.deepEqual(openedFiles(events, { budgetMs: 0, dir }), []);
+});
+
+test("openedFiles stays quick on output made to be slow", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-opened-slow-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const half = "a".repeat(400_000);
+  writeFileSync(join(dir, "slow.txt"), `${half}\nb${half}`);
+  const start = performance.now();
+  for (const output of ["\r", "\u2028", "a", " ", "1", "a:"]) {
+    const text = output.repeat(1_000_000);
+    openedFiles(command(0, "cat slow.txt", text), { dir });
+  }
+  assert.ok(performance.now() - start < 5000);
+});
+
+test("materialiseTree refuses a tree of too many files", (t) => {
+  const dest = mkdtempSync(join(tmpdir(), "codex-many-files-"));
+  t.after(() => rmSync(dest, { force: true, recursive: true }));
+  const entry = (n) => `100644 blob ${"1".repeat(40)} 1\tf${n}\0`;
+  const stdout = Array.from({ length: 60_001 }, (_, n) => entry(n)).join("");
+  assert.throws(
+    () =>
+      materialiseTree({
+        dest,
+        include: () => true,
+        ref: HEAD_SHA,
+        repoRoot: MAIN,
+        run: () => ({ stdout }),
+      }),
+    TOO_MANY_FILES
+  );
+  assert.deepEqual(readdirSync(dest), []);
 });
 
 test("a command that names a diff file counts when no diff folder is given", (t) => {

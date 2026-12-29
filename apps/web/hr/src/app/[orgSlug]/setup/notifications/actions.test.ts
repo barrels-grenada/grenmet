@@ -8,7 +8,7 @@ import { saveNotificationAction } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({
+  getSession: vi.fn(async () => ({
     accessToken: "tok-1",
     userId: "signed-in",
   })),

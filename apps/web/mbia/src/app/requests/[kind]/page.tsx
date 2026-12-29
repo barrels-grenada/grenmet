@@ -45,7 +45,7 @@ export default async function RequestKindPage({
         eyebrowHref="/requests"
         title={form.title}
       />
-      <div className="mx-auto max-w-2xl px-4 py-14 lg:px-8">
+      <div className="mx-auto max-w-[80rem] px-5 py-12 lg:py-20 [&>*]:max-w-2xl">
         <RequestForm slug={form.slug} />
       </div>
     </>

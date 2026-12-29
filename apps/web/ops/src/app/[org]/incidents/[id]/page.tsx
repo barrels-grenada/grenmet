@@ -232,6 +232,7 @@ export default async function IncidentPage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
         name={session.name}
         org={org}
@@ -255,6 +256,7 @@ export default async function IncidentPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}

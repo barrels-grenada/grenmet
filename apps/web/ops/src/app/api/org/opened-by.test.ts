@@ -28,8 +28,9 @@ const sources = Object.entries(
 ).filter(([path]) => !path.includes(".test."));
 const SERVER_ACTION = /["']use server["']/u;
 
-/** These write nothing in a person's name. */
+/** These write nothing in a person's name. The lock names its account to the API. */
 const NO_FORM = [
+  "/src/app/auth/lock/route.ts",
   "/src/app/auth/logout/route.ts",
   "/src/app/csp-report/route.ts",
 ];

@@ -1,5 +1,7 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
+import { timeoutSignal } from "@barrelsgd/admin-kit/lib/timeout-signal";
 import type { PictureItemPublic } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QuickActions } from "@/components/quick-actions";
@@ -63,19 +65,6 @@ const SIZE = {
 } as const;
 
 type Size = (typeof SIZE)[keyof typeof SIZE];
-
-/** A signal that aborts after `ms` (older TV browsers lack `AbortSignal.timeout`), and a way to stop its timer. */
-export function timeoutSignal(ms: number): {
-  clear: () => void;
-  signal: AbortSignal;
-} {
-  if (typeof AbortSignal.timeout === "function") {
-    return { clear: () => undefined, signal: AbortSignal.timeout(ms) };
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
-  return { clear: () => clearTimeout(timer), signal: controller.signal };
-}
 
 /** Keeps a wall screen awake where the browser allows it; quietly nothing elsewhere. */
 function useWakeLock(active: boolean) {
@@ -364,7 +353,11 @@ export function NowView({
         { cache: "no-store", signal: timeout.signal }
       );
       if (response.status === 401) {
-        window.location.assign("/signin");
+        if (checkSignIn()) return;
+        const here = window.location.pathname + window.location.search;
+        window.location.assign(
+          `/signin?${new URLSearchParams({ returnTo: here })}`
+        );
         return;
       }
       if (!response.ok) throw new Error(`status ${response.status}`);

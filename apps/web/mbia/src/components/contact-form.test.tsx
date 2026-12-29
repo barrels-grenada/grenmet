@@ -100,7 +100,7 @@ describe("ContactForm Turnstile", () => {
     );
     await user.click(screen.getByRole("button", { name: "Send message" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Thank you — your message has been received."
+      "Thank you. Your message has been received."
     );
     expect(screen.getByLabelText("Name")).toHaveValue("");
   });

@@ -347,6 +347,7 @@ export default async function SafetyPage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
         name={session.name}
         org={org}
@@ -361,6 +362,7 @@ export default async function SafetyPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}

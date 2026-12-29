@@ -73,7 +73,7 @@ export default async function AccessPage({ searchParams }: PageProps) {
             <li key={o.id}>
               <Link
                 aria-current={o.id === organisation.id ? "page" : undefined}
-                className={`hover:bg-muted rounded-md border px-2.5 py-1 ${
+                className={`hover:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 py-1 ${
                   o.id === organisation.id ? "bg-muted font-medium" : ""
                 }`}
                 href={`/access?org=${encodeURIComponent(o.id)}`}

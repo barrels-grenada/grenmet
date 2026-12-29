@@ -287,6 +287,7 @@ export default async function HandoverListPage({
       : said;
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}

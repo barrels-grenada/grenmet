@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -94,6 +95,7 @@ describe("ops shell", () => {
       const { unmount } = render(
         await Shell({
           children: null,
+          account: "a1",
           email: "a@b.test",
           org: "gaa",
           title: "Now",
@@ -110,6 +112,7 @@ describe("ops shell", () => {
     render(
       await Shell({
         children: <p>Page</p>,
+        account: "a1",
         email: "a@b.test",
         name: "Ada",
         org: "gaa",
@@ -127,7 +130,13 @@ describe("ops shell", () => {
 
   it("shows a mark that belongs to no organisation", async () => {
     render(
-      await Shell({ children: null, email: "a@b.c", org: "gaa", title: "T" })
+      await Shell({
+        children: null,
+        account: "a1",
+        email: "a@b.c",
+        org: "gaa",
+        title: "T",
+      })
     );
     const [home] = screen.getAllByRole("link", { name: "Ops home" });
     expect(home).toHaveTextContent("OOps");
@@ -140,7 +149,12 @@ describe("ops shell", () => {
       vi.stubGlobal("innerWidth", 390);
       try {
         const { unmount } = render(
-          await Shell({ children: null, email: "a@b.test", title: "Ops" })
+          await Shell({
+            children: null,
+            account: "a1",
+            email: "a@b.test",
+            title: "Ops",
+          })
         );
         try {
           const trigger = screen.getByRole("button", { name });
@@ -170,6 +184,7 @@ describe("ops shell", () => {
     render(
       await Shell({
         children: <p>Picture</p>,
+        account: "a1",
         email: "a@b.test",
         org: "gaa",
         title: "GAA, now",
@@ -179,5 +194,32 @@ describe("ops shell", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByText("a@b.test")).toBeNull();
     expect(within(screen.getByRole("main")).getByText("Picture")).toBeVisible();
+  });
+
+  it("covers the wall screen after an hour, also without a connection", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("no connection"))
+    );
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    render(
+      await Shell({
+        account: "a1",
+        children: <p>Picture</p>,
+        email: "a@b.test",
+        org: "gaa",
+        title: "GAA, now",
+        wall: true,
+      })
+    );
+    await act(() => vi.advanceTimersByTimeAsync(59 * 60_000));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 });

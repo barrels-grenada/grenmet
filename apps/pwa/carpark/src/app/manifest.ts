@@ -11,11 +11,13 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Barrels Parking",
     short_name: "Parking",
+    description:
+      "How full each car park is, recorded by the people who work there.",
+    lang: "en",
     id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
     background_color: "#ffffff",
     theme_color: "#ffffff",
     icons: [

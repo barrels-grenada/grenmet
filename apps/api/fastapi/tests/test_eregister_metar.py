@@ -343,6 +343,44 @@ def test_an_obscured_sky_is_vertical_visibility_also_with_high_cloud() -> None:
 
 
 @pytest.mark.parametrize(
+    ("height", "typed", "warns"),
+    [
+        ("02", "VV001", False),
+        ("02", "VV002", False),
+        ("02", "VV020", True),
+        ("02", "VV///", True),
+        ("/", "VV020", False),
+        ("/", "VV///", False),
+    ],
+)
+def test_vertical_visibility_is_compared_when_observed(
+    height: str, typed: str, warns: bool
+) -> None:
+    wb = workbook(
+        total_cloud="9",
+        s3_layer1_amount="9",
+        s3_layer1_form="/",
+        s3_layer1_height=height,
+        metar_text=f"07015KT 9999 {typed} 28/21 Q1013",
+    )
+    found = [
+        (issue.message, issue.severity)
+        for issue in metar.compare(wb, decoded(wb=wb))
+        if issue.code == "metar_vertical_visibility"
+    ]
+    assert found == (
+        [
+            (
+                f"METAR vertical visibility {typed} differs from the observation (VV002).",
+                "warning",
+            )
+        ]
+        if warns
+        else []
+    )
+
+
+@pytest.mark.parametrize(
     ("amount", "form", "height"),
     [
         ("1", "6", "10"),  # FEW

@@ -51,6 +51,7 @@ export async function ReportFrame<T>({
   if (result.kind === "not-found") notFound();
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}

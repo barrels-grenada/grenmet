@@ -23,7 +23,8 @@ export default async function RolesPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/roles");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   const noticeCode = one((await searchParams).notice);
   const notice = roleNoticeFor(noticeCode);
 

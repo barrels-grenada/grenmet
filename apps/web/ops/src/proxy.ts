@@ -22,10 +22,15 @@ import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { TENANCY_PAGE } from "@/lib/tenancies/pages";
 import { WORK_PAGE } from "@/lib/work/pages";
 
+/** A page: at the top it would take the address of an organisation with that name. */
+const UNLOCK_PAGE = "/auth/unlock";
+
 const PUBLIC_PATHS = [
   "/signin",
   "/api/health",
   "/auth/start",
+  "/auth/lock",
+  UNLOCK_PAGE,
   "/auth/callback",
   // Browsers post CSP violation reports here without a session (#3462).
   "/csp-report",
@@ -39,6 +44,7 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
 const HANDLER_PREFIXES = ["/auth/", "/api/"] as const;
 
 function isHandlerPath(pathname: string): boolean {
+  if (pathname === UNLOCK_PAGE) return false;
   return (
     HANDLER_PATHS.has(pathname) ||
     HANDLER_PREFIXES.some((prefix) => pathname.startsWith(prefix))
@@ -162,6 +168,14 @@ function route(
   if (pathname === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
       return next();
+    }
+    // A session that is locked, not over, is unlocked there instead.
+    if (request.cookies.has(env.OPS_SESSION_COOKIE_NAME)) {
+      return withCsp(
+        NextResponse.redirect(
+          new URL(`/auth/start${request.nextUrl.search}`, request.url)
+        )
+      );
     }
     return withCsp(startAppSignIn(getAuthConfig(), request));
   }

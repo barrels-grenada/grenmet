@@ -3,6 +3,7 @@ export type {
   SessionAccessTokenResponse,
   SessionLoginResponse,
   SessionPublic,
+  SessionStatePublic as SessionState,
   SessionUserPublic,
   Token,
   UserPublic,

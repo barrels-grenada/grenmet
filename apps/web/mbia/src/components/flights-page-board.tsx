@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { FlightBoard } from "@/components/flight-board";
 import type { FlightData } from "@/lib/flights";
-import { isAirportCode, isBoard, SAMPLE_DATA } from "@/lib/flights";
+import { isAirportCode, isBoard } from "@/lib/flights";
 
 function BoardFromUrl({ data }: { data: FlightData }) {
   const params = useSearchParams();
@@ -16,7 +16,6 @@ function BoardFromUrl({ data }: { data: FlightData }) {
       flights={data.flights}
       initialAirport={isAirportCode(airport) ? airport : "GND"}
       initialBoard={isBoard(board) ? board : "arrivals"}
-      source={data.source}
     />
   );
 }
@@ -26,19 +25,11 @@ function BoardFromUrl({ data }: { data: FlightData }) {
  * prerendered and cached at the CDN instead of rendered per request. The
  * fallback is the default (GND arrivals) board.
  */
-export function FlightsPageBoard({
-  data = SAMPLE_DATA,
-}: {
-  data?: FlightData;
-}) {
+export function FlightsPageBoard({ data }: { data: FlightData }) {
   return (
     <Suspense
       fallback={
-        <FlightBoard
-          fetchedAt={data.fetchedAt}
-          flights={data.flights}
-          source={data.source}
-        />
+        <FlightBoard fetchedAt={data.fetchedAt} flights={data.flights} />
       }
     >
       <BoardFromUrl data={data} />

@@ -126,12 +126,9 @@ describe("/agree", () => {
       await AgreePage({ searchParams: Promise.resolve({}) })
     );
     expect(container.querySelector('input[name="account"]')).toHaveValue("");
-    // Never the page itself: the account app can still be open for somebody else.
+    // No link to a deletion page whose account nobody could name.
     expect(
-      screen.getByRole("link", { name: "delete your account" })
-    ).toHaveAttribute(
-      "href",
-      "https://account.barrels.gd/delete-account?for=null"
-    );
+      screen.queryByRole("link", { name: "delete your account" })
+    ).not.toBeInTheDocument();
   });
 });

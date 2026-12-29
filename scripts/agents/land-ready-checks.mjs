@@ -135,13 +135,18 @@ export function openRemark(data) {
   // when the approvals of the others came after it.
   const latest = new Map(
     said
-      .flatMap((entry) => recordsIn(entry.body))
+      .flatMap((entry) =>
+        recordsIn(entry.body).map((record) => ({
+          ...record,
+          url: entry.html_url,
+        }))
+      )
       .filter((record) => record.reviewer && record.head === head)
       .map((record) => [`${record.kind} ${record.reviewer}`, record])
   );
   for (const record of latest.values())
     if (!isClean(record))
-      return `the review by ${record.reviewer} is not clean`;
+      return `the review by ${record.reviewer} is not clean: ${record.url}`;
 
   // From the older one of the two approvals on.
   const read = Math.min(

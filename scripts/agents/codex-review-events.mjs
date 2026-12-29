@@ -5,10 +5,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_OUTPUT_CHARACTERS = 1024 * 1024;
 const MAX_COMMAND_CHARACTERS = 64 * 1024;
-const MAX_LINES = 5000;
 const COMPARE_BUDGET_MS = 20_000;
 
 function* parsedEvents(events) {
@@ -60,7 +59,12 @@ const PROGRAM_NEXT = /(?:^|[|;&(\n]|\s-l?c)\s*$/u;
 // `rg -n` and `grep -n` begin a line with the path and the line number.
 const SEARCH_HIT = /^(?:\.\/)?([^:\n]+):\d+:/gmu;
 const READS_DIFF = /pr-\d+\.diff|\.\.\/work\b/u;
+// What rg, grep, cat -n and nl put before a line of the file.
+const LINE_PREFIX = /^(?:[^:\n]+:)?\s*\d+[:\t -]\s*/u;
 const MIN_LINE_LENGTH = 8;
+// Stands for bytes that are no text. Two such names can look the same, and one
+// of them can be a link, so neither is opened.
+const UNREADABLE_NAME = "\uFFFD";
 
 /** The regular files below `dir`, relative to it. Links are not followed. */
 function listFiles(dir, late) {
@@ -76,7 +80,7 @@ function listFiles(dir, late) {
     }
     for (const entry of entries) {
       const path = folder ? `${folder}/${entry.name}` : entry.name;
-      if (path === ".git") continue;
+      if (path === ".git" || path.includes(UNREADABLE_NAME)) continue;
       if (entry.isDirectory()) folders.push(path);
       else if (entry.isFile()) files.push(path);
     }
@@ -103,8 +107,21 @@ function namesPath(text, path) {
   return false;
 }
 
-/** Whether text of the file is in the output: a listing shows only its name. */
-function showsContent(output, dir, path, late) {
+/** The lines of an output, with and without what a search puts before them. */
+function outputLines(output) {
+  const lines = new Set();
+  for (const text of output.split("\n")) {
+    lines.add(text.trim());
+    lines.add(text.replace(LINE_PREFIX, "").trim());
+  }
+  return lines;
+}
+
+/**
+ * Whether a line of the file is in the output. A line that is the name of a file
+ * proves nothing, because a listing shows it too.
+ */
+function showsContent({ lines, output }, dir, path, names) {
   let content;
   try {
     const file = join(dir, path);
@@ -113,24 +130,22 @@ function showsContent(output, dir, path, late) {
   } catch {
     return false;
   }
-  // A line that is part of the file's own name proves nothing.
-  if (content === "" || path.includes(content)) return false;
-  if (content.length < MIN_LINE_LENGTH) {
-    return output.split("\n").includes(content);
+  if (content === "" || names.has(content) || path.includes(content)) {
+    return false;
   }
-  if (output.includes(content)) return true;
-  for (const text of content.split("\n", MAX_LINES)) {
-    if (late()) return false;
-    const line = text.trim();
-    if (
-      line.length >= MIN_LINE_LENGTH &&
-      !path.includes(line) &&
-      output.includes(line)
-    ) {
-      return true;
-    }
-  }
-  return false;
+  if (content.length < MIN_LINE_LENGTH) return lines.has(content);
+  return (
+    content.split("\n").some((text) => {
+      const line = text.trim();
+      return (
+        line.length >= MIN_LINE_LENGTH &&
+        lines.has(line) &&
+        !names.has(line) &&
+        !path.includes(line)
+      );
+    }) ||
+    (content.includes("\n") && output.includes(content))
+  );
 }
 
 /**
@@ -146,6 +161,7 @@ export function openedFiles(
   const end = performance.now() + budgetMs;
   const late = () => performance.now() >= end;
   const files = listFiles(dir, late);
+  const names = new Set(files);
   const opened = new Set();
   for (const item of completedCommands(events)) {
     const full = String(item.command).slice(0, MAX_COMMAND_CHARACTERS);
@@ -169,12 +185,13 @@ export function openedFiles(
         path.replace(`${dir}/`, "")
       )
     );
+    const shown = { lines: outputLines(output), output };
     for (const file of files) {
       if (late()) return [...opened].sort();
       if (
         !opened.has(file) &&
         (hits.has(file) || namesPath(command, file)) &&
-        showsContent(output, dir, file, late)
+        showsContent(shown, dir, file, names)
       ) {
         opened.add(file);
       }

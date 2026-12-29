@@ -6,6 +6,7 @@
 import type { JobRoleLine } from "./JobRoleLine.js";
 
 export type JobRolesInput = {
+  revision?: string | null;
   roles?: JobRoleLine[];
   membership_role_keys?: string[];
   includes_grade_ids?: string[];

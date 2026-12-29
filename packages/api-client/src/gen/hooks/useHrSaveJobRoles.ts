@@ -40,7 +40,12 @@ export function hrSaveJobRolesMutationOptions<TContext = unknown>(
   return mutationOptions<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveJobRolesOptions,
     TContext
@@ -67,7 +72,12 @@ export function useHrSaveJobRoles<TContext>(
     mutation?: UseMutationOptions<
       Message,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       HrSaveJobRolesOptions,
       TContext
@@ -96,7 +106,12 @@ export function useHrSaveJobRoles<TContext>(
   ) as UseMutationOptions<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveJobRolesOptions,
     TContext
@@ -105,7 +120,12 @@ export function useHrSaveJobRoles<TContext>(
   return useMutation<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveJobRolesOptions,
     TContext
@@ -119,7 +139,12 @@ export function useHrSaveJobRoles<TContext>(
   ) as UseMutationResult<
     Message,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     HrSaveJobRolesOptions,
     TContext

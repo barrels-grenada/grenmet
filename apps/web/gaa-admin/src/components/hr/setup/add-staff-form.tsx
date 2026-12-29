@@ -1,10 +1,6 @@
 "use client";
 
-import type {
-  GradeSetup,
-  StaffAddInput,
-  StaffAddResult,
-} from "@barrelsgd/api-client";
+import type { GradeSetup, StaffAddResult } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +23,7 @@ import {
   MembershipRoleList,
 } from "./job-role-lines";
 import { useJobRolesOn } from "./job-roles-switch";
+import type { ReviewedPlan, ReviewedStaffInput } from "./setup-api";
 import { addStaff } from "./setup-api";
 import { useJobRolesPlan } from "./use-job-roles-plan";
 
@@ -119,26 +116,30 @@ export function AddStaffForm({
   const [gradeId, setGradeId] = useState(defaultGradeId);
   const jobRoles = useJobRolesOn();
   const plan = useJobRolesPlan(gradeId, { enabled: jobRoles });
-  const suggested = jobRoles ? (plan.data?.add ?? []) : [];
+  const [reviewed, setReviewed] = useState<ReviewedPlan>();
+  // Keep the proposal on screen while background reads refresh the cache.
+  if (jobRoles && !reviewed && plan.data) setReviewed(plan.data);
+  const [manual, setManual] = useState<ReadonlyMap<string, boolean>>(
+    () => new Map()
+  );
+  const suggested = jobRoles
+    ? (reviewed?.add ?? []).filter((role) => !manual.has(role.role_id))
+    : [];
   // What the person at the screen decided; every other box follows the job.
   const [decided, setDecided] = useState<ReadonlyMap<string, boolean>>(
     () => new Map()
   );
   const usual = suggested.filter((role) => !role.ask_first);
   const separate = suggested.filter((role) => role.ask_first);
+  const selected = suggested.filter(
+    (role) => decided.get(role.role_id) ?? !role.ask_first
+  );
   const roleIds = [
-    ...usual
-      .map((role) => role.role_id)
-      .filter((id) => decided.get(id) ?? true),
-    ...[...decided]
-      .filter(([id, on]) => on && !usual.some((role) => role.role_id === id))
-      .map(([id]) => id),
+    ...selected.map((role) => role.role_id),
+    ...[...manual].filter(([, on]) => on).map(([id]) => id),
   ];
-  // Said back to the server: the reader saw that these are not limited to the department.
-  const wide = suggested
-    .filter(
-      (role) => role.wider_than_department && roleIds.includes(role.role_id)
-    )
+  const wide = selected
+    .filter((role) => role.wider_than_department)
     .map((role) => role.role_id);
   const decide = (id: string, on: boolean) =>
     setDecided((current) => {
@@ -171,12 +172,15 @@ export function AddStaffForm({
     visible.current = { incomplete: Boolean(rolesGap), roles };
   }, [roles, rolesGap]);
 
-  async function send(input: StaffAddInput, afterCode = false) {
+  async function send(input: ReviewedStaffInput, afterCode = false) {
     const known = new Set(visible.current.roles.map((role) => role.id));
     const wanted = input.role_ids ?? [];
     const body = {
       ...input,
       role_ids: wanted.filter((id) => known.has(id)),
+      suggested_role_ids: input.suggested_role_ids?.filter((id) =>
+        known.has(id)
+      ),
       organisation_wide_role_ids: input.organisation_wide_role_ids?.filter(
         (id) => known.has(id)
       ),
@@ -228,7 +232,14 @@ export function AddStaffForm({
     <label className="flex items-center gap-2 text-sm" key={role.id}>
       <input
         checked={roleIds.includes(role.id)}
-        onChange={(event) => decide(role.id, event.target.checked)}
+        onChange={(event) => {
+          const checked = event.target.checked;
+          setManual((current) => {
+            const next = new Map(current);
+            next.delete(role.id);
+            return next.set(role.id, checked);
+          });
+        }}
         type="checkbox"
       />
       {role.name}
@@ -255,6 +266,10 @@ export function AddStaffForm({
             grade_id: grade.id,
             role_ids: roleIds,
             organisation_wide_role_ids: wide.length > 0 ? wide : undefined,
+            suggested_role_ids: jobRoles
+              ? selected.map((role) => role.role_id)
+              : undefined,
+            suggestions_revision: jobRoles ? reviewed?.revision : undefined,
           });
         }}
       >
@@ -286,7 +301,11 @@ export function AddStaffForm({
               onChange={(event) => {
                 setGradeId(event.target.value);
                 // Another job is another proposal: nothing of the last one stays ticked.
-                if (jobRoles) setDecided(new Map());
+                if (jobRoles) {
+                  setReviewed(undefined);
+                  setDecided(new Map());
+                  setManual(new Map());
+                }
               }}
               required
               value={gradeId}
@@ -331,9 +350,9 @@ export function AddStaffForm({
             )}
           </JobRoleGroup>
           <MembershipRoleList
-            roles={jobRoles ? (plan.data?.membership_roles ?? []) : []}
+            roles={jobRoles ? (reviewed?.membership_roles ?? []) : []}
           />
-          {others.length > 0 && !plan.data?.configured && (
+          {others.length > 0 && !reviewed?.configured && (
             <fieldset className="grid gap-1">
               <legend className="text-sm font-medium">
                 {suggested.length > 0 ? "Other roles" : "Roles"} (the staff role
@@ -343,7 +362,7 @@ export function AddStaffForm({
               {otherBoxes}
             </fieldset>
           )}
-          {others.length > 0 && plan.data?.configured && (
+          {others.length > 0 && reviewed?.configured && (
             // The job has a list, so a role outside it is an exception to look for.
             <details>
               <summary className="cursor-pointer text-sm font-medium">

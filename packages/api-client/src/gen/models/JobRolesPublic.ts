@@ -7,6 +7,7 @@ import type { JobMembershipRole } from "./JobMembershipRole.js";
 import type { JobRole } from "./JobRole.js";
 
 export type JobRolesPublic = {
+  revision?: string | null;
   grade_id: string;
   grade_label: string;
   department_id: string;

@@ -19,6 +19,7 @@ export type JobRolesPlan = {
    * @description False when nobody has chosen roles for this job yet.
    */
   configured: boolean;
+  revision?: string | null;
   blocked?: JobRolesBlock | null;
   add?: JobRole[];
   /**

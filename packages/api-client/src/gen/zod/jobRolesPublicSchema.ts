@@ -12,6 +12,10 @@ import { jobRoleSchema } from "./jobRoleSchema.js";
  */
 export const jobRolesPublicSchema = z.object({
   /**
+   * Revision
+   */
+  revision: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Grade Id
    */
   grade_id: z.string(),

@@ -140,6 +140,8 @@ class StaffAddInput(BaseModel):
             "suggest them that way. Left out, such a role works in the department."
         ),
     )
+    suggestions_revision: str | None = Field(default=None, max_length=64)
+    suggested_role_ids: list[uuid.UUID] | None = Field(default=None, max_length=10)
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     expected_version: str | None = Field(
@@ -296,6 +298,7 @@ class JobMembershipRole(BaseModel):
 
 
 class JobRolesPublic(BaseModel):
+    revision: str | None = None
     grade_id: str
     grade_label: str
     department_id: str
@@ -316,6 +319,7 @@ class JobRoleLine(BaseModel):
 
 
 class JobRolesInput(BaseModel):
+    revision: str | None = Field(default=None, max_length=64)
     roles: list[JobRoleLine] = Field(default_factory=list, max_length=20)
     membership_role_keys: list[Annotated[str, Field(max_length=60)]] = Field(
         default_factory=list, max_length=20
@@ -409,6 +413,7 @@ class JobRolesPlan(BaseModel):
     configured: bool = Field(
         description="False when nobody has chosen roles for this job yet."
     )
+    revision: str | None = None
     blocked: JobRolesBlock | None = None
     add: list[JobRole] = Field(default_factory=list)
     remove: list[HeldRole] = Field(
@@ -432,6 +437,7 @@ class JobRolesConfirm(BaseModel):
         max_length=120,
         description="The job the screen showed. Refused with 409 when the person now has another one.",
     )
+    revision: str | None = Field(default=None, max_length=64)
     add_role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     remove_assignment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
 

@@ -193,8 +193,22 @@ it("ticks what the job suggests and never a high-risk role", async () => {
   expect(sent[0]?.body).toMatchObject({ role_ids: [id(1)] });
 });
 
+it("lets a maximum-length role name and its facts wrap", async () => {
+  const name = "W".repeat(100);
+  plans.set("SENIOR", plan("SENIOR", { add: [{ ...writer, name }] }));
+  show(addStaff());
+  choose("SENIOR");
+  await suggestions();
+  const label = screen.getByText(name);
+  expect(label.parentElement).toHaveClass("wrap-anywhere");
+  expect(screen.getByRole("checkbox", { name })).toBeChecked();
+});
+
 it("sends what the person decided instead of what the job suggests", async () => {
-  plans.set("SENIOR", plan("SENIOR", { add: [writer, approver] }));
+  plans.set(
+    "SENIOR",
+    plan("SENIOR", { add: [writer, approver], revision: "reviewed" })
+  );
   show(addStaff());
   choose("SENIOR");
   await suggestions();
@@ -209,7 +223,11 @@ it("sends what the person decided instead of what the job suggests", async () =>
   expect(screen.getByText("Other roles (2, 1 ticked)")).toBeInTheDocument();
   save();
   await waitFor(() => expect(sent).toHaveLength(1));
-  expect(sent[0]?.body).toMatchObject({ role_ids: [id(2), id(4)] });
+  expect(sent[0]?.body).toMatchObject({
+    role_ids: [id(2), id(4)],
+    suggested_role_ids: [id(2)],
+    suggestions_revision: "reviewed",
+  });
 });
 
 it("says when a role is for the whole organisation, and sends that it was shown", async () => {
@@ -294,6 +312,7 @@ const change = plan("SENIOR", {
   add: [writer, { ...approver, covered_by: ["approver"] }],
   remove: [held(3, "junior")],
   review: [held(4, "other")],
+  revision: "reviewed",
 });
 const person = (saved: boolean) => (
   <JobRolesPerson
@@ -332,6 +351,7 @@ it("confirms exactly what is ticked and leaves hand-given roles alone", async ()
       grade_id: "SENIOR",
       add_role_ids: [id(1)],
       remove_assignment_ids: [id(53)],
+      revision: "reviewed",
     },
   });
 });
@@ -395,56 +415,88 @@ it("reads the roles again when another job is saved", async () => {
   ).toBeInTheDocument();
 });
 
-it("changes the jobs a list includes and keeps the rest of it", async () => {
-  const job = (grade: string, extra: object = {}) => ({
-    grade_id: grade,
-    grade_label: grade,
-    department_id: "met",
-    includes_grade_ids: [],
-    roles: [],
-    membership_roles: [],
-    included_roles: [],
-    included_membership_roles: [],
-    ...extra,
-  });
-  server.use(
-    http.get(`${BASE}/api/v1/hr/setup/job-roles`, () =>
-      HttpResponse.json({
-        jobs: [job("SENIOR", { roles: [writer] }), job("JUNIOR")],
-        choices: [writer, approver],
-        membership_choices: [],
-        starter_department_ids: [],
-      })
-    ),
-    http.put(
-      `${BASE}/api/v1/hr/setup/job-roles/:grade`,
-      async ({ request }) => {
-        await keep(request);
-        return HttpResponse.json({ message: "Saved." });
-      }
-    )
-  );
-  show(<JobRolesSetup organisationId="gaa" />);
-  expect(
-    await screen.findByRole("heading", { name: "Met Office" })
-  ).toBeInTheDocument();
-  const senior = (await screen.findByText("SENIOR")).closest("details");
-  if (!senior) throw new Error("The job is not on the page");
-  senior.open = true;
-  fireEvent(senior, new Event("toggle"));
-  fireEvent.click(await screen.findByRole("checkbox", { name: "JUNIOR" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "approver" }));
-  fireEvent.click(screen.getByRole("button", { name: "Save list" }));
-  await waitFor(() => expect(sent).toHaveLength(1));
-  expect(sent[0]).toEqual({
-    path: "/api/v1/hr/setup/job-roles/SENIOR",
-    body: {
-      includes_grade_ids: ["JUNIOR"],
-      membership_role_keys: [],
-      roles: [
-        { role_id: id(1), ask_first: false },
-        { role_id: id(2), ask_first: true },
-      ],
-    },
-  });
-});
+it.each([200, 409])(
+  "sends the list revision and keeps the ticks on a conflict (%s)",
+  async (status) => {
+    const job = (grade: string, extra: object = {}) => ({
+      grade_id: grade,
+      grade_label: grade,
+      department_id: "met",
+      includes_grade_ids: [],
+      roles: [],
+      membership_roles: [],
+      included_roles: [],
+      included_membership_roles: [],
+      ...extra,
+    });
+    let storedRoles = [writer];
+    server.use(
+      http.get(`${BASE}/api/v1/hr/setup/job-roles`, () =>
+        HttpResponse.json({
+          jobs: [
+            job("SENIOR", {
+              roles: storedRoles,
+              revision: "before",
+              includes_grade_ids: ["ARCHIVED"],
+            }),
+            job("JUNIOR"),
+          ],
+          choices: [writer, approver],
+          membership_choices: [],
+          starter_department_ids: [],
+        })
+      ),
+      http.put(
+        `${BASE}/api/v1/hr/setup/job-roles/:grade`,
+        async ({ request }) => {
+          await keep(request);
+          if (status === 409) {
+            storedRoles = [junior];
+            return HttpResponse.json(
+              { detail: "This list changed. Reload and check your choices." },
+              { status }
+            );
+          }
+          return HttpResponse.json({ message: "Saved." });
+        }
+      )
+    );
+    show(<JobRolesSetup organisationId="gaa" />);
+    expect(
+      await screen.findByRole("heading", { name: "Met Office" })
+    ).toBeInTheDocument();
+    const senior = (await screen.findByText("SENIOR")).closest("details");
+    if (!senior) throw new Error("The job is not on the page");
+    senior.open = true;
+    fireEvent(senior, new Event("toggle"));
+    const archived = await screen.findByRole("checkbox", {
+      name: "ARCHIVED (inactive)",
+    });
+    expect(archived).toBeChecked();
+    fireEvent.click(archived);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "JUNIOR" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "approver" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save list" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({
+      path: "/api/v1/hr/setup/job-roles/SENIOR",
+      body: {
+        includes_grade_ids: ["JUNIOR"],
+        membership_role_keys: [],
+        revision: "before",
+        roles: [
+          { role_id: id(1), ask_first: false },
+          { role_id: id(2), ask_first: true },
+        ],
+      },
+    });
+    if (status === 409) {
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "This list changed"
+      );
+      expect(archived).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "JUNIOR" })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "approver" })).toBeChecked();
+    }
+  }
+);

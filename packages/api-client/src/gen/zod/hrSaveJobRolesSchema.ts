@@ -44,6 +44,12 @@ export const hrSaveJobRolesStatus403Schema = apiErrorSchema;
 export const hrSaveJobRolesStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const hrSaveJobRolesStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -56,6 +62,7 @@ export const hrSaveJobRolesErrorSchema = z.union([
   hrSaveJobRolesStatus401Schema,
   hrSaveJobRolesStatus403Schema,
   hrSaveJobRolesStatus404Schema,
+  hrSaveJobRolesStatus409Schema,
   hrSaveJobRolesStatus422Schema,
 ]);
 

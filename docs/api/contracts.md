@@ -3992,6 +3992,15 @@ page showed with `wider_than_department` for the chosen job. A superuser only, w
 `job-roles` switch on; a role that the ready-made list of that job does not mark is a 409 and
 nothing is written. Left out, each role works in the department, as before.
 
+The job roles plan returns a short `revision`. Confirmation accepts it as an
+optional `revision`, and Add Staff accepts it as `suggestions_revision`.
+Add Staff can also send `suggested_role_ids` from among the selected roles.
+When sent, only those IDs can record grant provenance. A changed review
+returns 409 before any grant or staff change. Without a revision, clients
+keep the previous save behavior. The job list also returns a `revision`
+per job. An optional `revision` on a list save returns 409 if that list
+changed before the save.
+
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning
 such an account requires an explicitly chosen department; email domains and

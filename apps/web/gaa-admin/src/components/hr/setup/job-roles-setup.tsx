@@ -2,7 +2,6 @@
 
 import type {
   JobRole,
-  JobRolesList,
   JobRolesPublic,
   ResponseError,
 } from "@barrelsgd/api-client";
@@ -17,6 +16,7 @@ import {
   JobRoleGroup,
   MembershipRoleList,
 } from "./job-role-lines";
+import type { ReviewedJob, ReviewedJobList } from "./setup-api";
 import {
   JOB_ROLES_KEY,
   readJobRoles,
@@ -27,7 +27,7 @@ import { useListChange } from "./use-list-change";
 
 /** Which roles each job suggests. Saving a list changes nobody's access. */
 export function JobRolesSetup({ organisationId }: { organisationId: string }) {
-  const query = useQuery<JobRolesList, ResponseError>({
+  const query = useQuery<ReviewedJobList, ResponseError>({
     queryKey: [...JOB_ROLES_KEY, "list", organisationId],
     queryFn: () => readJobRoles(organisationId),
   });
@@ -74,12 +74,7 @@ export function JobRolesSetup({ organisationId }: { organisationId: string }) {
           {list.jobs
             .filter((job) => job.department_id === department)
             .map((job) => (
-              <JobEditor
-                job={job}
-                // What is stored has changed, so the boxes start again.
-                key={`${job.grade_id}:${JSON.stringify(stored(job))}`}
-                list={list}
-              />
+              <JobEditor job={job} key={job.grade_id} list={list} />
             ))}
         </section>
       ))}
@@ -110,11 +105,12 @@ function Starter({ department, name }: { department: string; name: string }) {
 }
 
 /** The part of a job that this screen changes. */
-function stored(job: JobRolesPublic) {
+function stored(job: ReviewedJob) {
   return {
+    revision: job.revision,
     includes: job.includes_grade_ids,
     // A high-risk role is always asked first, whatever the list says.
-    roles: job.roles.map((role) => [role.role_id, role.ask_first] as const),
+    roles: new Map(job.roles.map((role) => [role.role_id, role.ask_first])),
     members: job.membership_roles.map((role) => role.role_key),
   };
 }
@@ -135,26 +131,29 @@ function alwaysAsked(role: JobRole): boolean {
   return role.high_risk || Boolean(role.wider_than_department);
 }
 
-function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
-  const change = useListChange();
-  const [includes, setIncludes] = useState(job.includes_grade_ids);
-  const [roles, setRoles] = useState<ReadonlyMap<string, boolean>>(
-    () => new Map(stored(job).roles)
-  );
-  const [members, setMembers] = useState(stored(job).members);
+function JobEditor({ job, list }: { job: ReviewedJob; list: ReviewedJobList }) {
+  const [draft, setDraft] = useState<ReturnType<typeof stored>>();
+  const change = useListChange(() => setDraft(undefined));
+  const current = draft ?? stored(job);
+  const { includes, members, roles } = current;
+  const edit = (fields: Partial<typeof current>) =>
+    setDraft({ ...current, ...fields });
   const [open, setOpen] = useState(false);
   const others = list.jobs.filter(
     (other) =>
       other.department_id === job.department_id &&
       other.grade_id !== job.grade_id
   );
-  const setRole = (id: string, askFirst: boolean | null) =>
-    setRoles((current) => {
-      const next = new Map(current);
-      if (askFirst === null) next.delete(id);
-      else next.set(id, askFirst);
-      return next;
-    });
+  const inactive = [...new Set([...job.includes_grade_ids, ...includes])]
+    .filter((id) => !others.some((other) => other.grade_id === id))
+    .map((id) => ({ grade_id: id, grade_label: `${id} (inactive)` }));
+  const includeChoices = [...others, ...inactive];
+  const setRole = (id: string, askFirst: boolean | null) => {
+    const next = new Map(roles);
+    if (askFirst === null) next.delete(id);
+    else next.set(id, askFirst);
+    edit({ roles: next });
+  };
   // What is stored stays in its place while the reader ticks; the many others are folded.
   // They are shown as this job gives them: a choice elsewhere can work less widely.
   const listed = new Map(job.roles.map((role) => [role.role_id, role]));
@@ -200,6 +199,7 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
             void change.run(
               () =>
                 saveJobRoles(job.grade_id, {
+                  revision: current.revision,
                   includes_grade_ids: includes,
                   membership_role_keys: members,
                   roles: [...roles].map(([role_id, ask_first]) => ({
@@ -212,12 +212,12 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
           }}
         >
           <fieldset className="grid min-w-0 gap-4" disabled={change.locked}>
-            {others.length > 0 && (
+            {includeChoices.length > 0 && (
               <fieldset className="grid gap-1">
                 <legend className="text-sm font-medium">
                   Has everything that these jobs have
                 </legend>
-                {others.map((other) => (
+                {includeChoices.map((other) => (
                   <label
                     className="flex items-center gap-2 text-sm"
                     key={other.grade_id}
@@ -225,11 +225,11 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
                     <input
                       checked={includes.includes(other.grade_id)}
                       onChange={(event) =>
-                        setIncludes((ids) =>
-                          event.target.checked
-                            ? [...ids, other.grade_id]
-                            : ids.filter((id) => id !== other.grade_id)
-                        )
+                        edit({
+                          includes: event.target.checked
+                            ? [...includes, other.grade_id]
+                            : includes.filter((id) => id !== other.grade_id),
+                        })
                       }
                       type="checkbox"
                     />
@@ -285,11 +285,11 @@ function JobEditor({ job, list }: { job: JobRolesPublic; list: JobRolesList }) {
                     <input
                       checked={members.includes(role.role_key)}
                       onChange={(event) =>
-                        setMembers((keys) =>
-                          event.target.checked
-                            ? [...keys, role.role_key]
-                            : keys.filter((key) => key !== role.role_key)
-                        )
+                        edit({
+                          members: event.target.checked
+                            ? [...members, role.role_key]
+                            : members.filter((key) => key !== role.role_key),
+                        })
                       }
                       type="checkbox"
                     />

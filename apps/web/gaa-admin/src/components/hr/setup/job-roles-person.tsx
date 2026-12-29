@@ -21,6 +21,7 @@ import {
   JobRoleGroup,
   MembershipRoleList,
 } from "./job-role-lines";
+import type { ReviewedPlan } from "./setup-api";
 import { confirmJobRoles } from "./setup-api";
 import { useJobRolesPlan } from "./use-job-roles-plan";
 
@@ -98,7 +99,7 @@ function PlanView({
   userId,
 }: {
   name: string;
-  plan: JobRolesPlan;
+  plan: ReviewedPlan;
   saved: boolean;
   userId: string;
 }) {
@@ -123,6 +124,7 @@ function PlanView({
     try {
       const done = await confirmJobRoles(userId, {
         grade_id: plan.grade_id,
+        revision: plan.revision,
         add_role_ids: giving,
         remove_assignment_ids: ending,
       });

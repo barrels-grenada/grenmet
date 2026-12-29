@@ -7,6 +7,7 @@ starts or ends only when a superuser confirms it, and each grant goes through
 the free-text job title and the organisation chart are never read.
 """
 
+import hashlib
 import json
 import logging
 import uuid
@@ -43,6 +44,7 @@ from src.baseline.schemas import (
     JobRolesPlan,
     JobRolesPublic,
     RoleReach,
+    StaffAddInput,
 )
 from src.exceptions import AppException, NotFoundError
 from src.organisations import grants, role_bundles
@@ -101,7 +103,7 @@ _REACH = {
     RoleAssignmentScope.DEPARTMENT: RoleReach.DEPARTMENT,
     RoleAssignmentScope.ALL: RoleReach.ORGANISATION,
 }
-STALE = "This person's job or roles have changed since the page loaded. Reload and check again."
+STALE = "The job or roles changed since you opened this page."
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,7 @@ class _Lists:
 
     own: dict[str, list[GradeRoleTemplate]]
     labels: dict[str, str]
+    active: set[str]
     #: Job and role name: what the ready-made list gives for the whole organisation.
     organisation_wide: frozenset[tuple[str, str]]
 
@@ -125,15 +128,20 @@ class _Lists:
         with no roles of its own: moving down to it takes roles away."""
         return bool(self.own.get(grade_id)) or any(
             line.includes_grade_id == grade_id
-            for lines in self.own.values()
+            for source, lines in self.own.items()
+            if source in self.active
             for line in lines
         )
 
-    def ladder(self, grade_id: str) -> list[str]:
+    def ladder(self, grade_id: str, *, active_only: bool = True) -> list[str]:
         """The job and every job it includes, nearest first. Never loops."""
         steps = [grade_id]
         for step in steps:  # grows while it is read
-            steps.extend(i for i in self.includes(step) if i not in steps)
+            steps.extend(
+                i
+                for i in self.includes(step)
+                if i not in steps and (i in self.active or not active_only)
+            )
         return steps
 
     def full(self, grade_id: str) -> list[GradeRoleTemplate]:
@@ -264,13 +272,20 @@ def _shown_membership(
 
 
 async def _roles(
-    session: AsyncSession, role_ids: Iterable[uuid.UUID]
+    session: AsyncSession, role_ids: Iterable[uuid.UUID], *, lock: bool = False
 ) -> dict[uuid.UUID, Role]:
-    rows = await session.scalars(
+    query = (
         select(Role)
         .where(Role.id.in_(set(role_ids)))
         .options(selectinload(Role.permissions))
     )
+    if lock:
+        query = (
+            query.order_by(Role.id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
+    rows = await session.scalars(query)
     return {role.id: role for role in rows}
 
 
@@ -288,14 +303,17 @@ async def _lines(
     return list(rows)
 
 
-async def _lists(session: AsyncSession, department_ids: Collection[str]) -> _Lists:
-    grades = list(
-        await session.execute(
-            select(Grade.id, Grade.label, Grade.code, Department)
-            .join(Department, Department.id == Grade.department_id)
-            .where(Department.id.in_(department_ids))
-        )
+async def _lists(
+    session: AsyncSession, department_ids: Collection[str], *, lock: bool = False
+) -> _Lists:
+    query = (
+        select(Grade.id, Grade.label, Grade.code, Grade.is_active, Department)
+        .join(Department, Department.id == Grade.department_id)
+        .where(Department.id.in_(department_ids))
     )
+    if lock:
+        query = query.order_by(Grade.id).with_for_update(read=True, of=Grade)
+    grades = list(await session.execute(query))
     labels = {row.id: row.label for row in grades}
     own: dict[str, list[GradeRoleTemplate]] = {}
     for line in await _lines(session, labels):
@@ -303,6 +321,7 @@ async def _lists(session: AsyncSession, department_ids: Collection[str]) -> _Lis
     return _Lists(
         own=own,
         labels=labels,
+        active={row.id for row in grades if row.is_active},
         organisation_wide=frozenset(
             (row.id, line["role"])
             for row in grades
@@ -343,20 +362,24 @@ async def organisation_wide_role_ids(
     }
 
 
-async def _job(session: AsyncSession, grade_id: str) -> _Job:
+async def _job(session: AsyncSession, grade_id: str, *, lock: bool = False) -> _Job:
     grade = await session.get(Grade, grade_id)
     if grade is None or not grade.is_active:
         raise NotFoundError("Job not found")
     department = await session.get(Department, grade.department_id)
     assert department is not None  # a foreign key of the grade
-    lists = await _lists(session, [department.id])
+    lists = await _lists(session, [department.id], lock=lock)
+    if grade_id not in lists.active:
+        raise NotFoundError("Job not found")
     lines = lists.full(grade_id)
-    roles = await _roles(session, [line.role_id for line in lines if line.role_id])
+    roles = await _roles(
+        session, [line.role_id for line in lines if line.role_id], lock=lock
+    )
     return _Job(
         grade=grade,
         department=department,
         lists=lists,
-        lines=lines,
+        lines=[line for line in lines if line.role_id is None or line.role_id in roles],
         roles=roles,
         workflow_role_ids=await setup_hooks.scope_bound_role_ids(
             session, list(roles.values())
@@ -397,6 +420,7 @@ async def read(session: AsyncSession, organisation_id: str) -> JobRolesList:
             grade_label=grade.label,
             department_id=grade.department_id,
             includes_grade_ids=lists.includes(grade.id),
+            revision=_list_revision(lists.own.get(grade.id, [])),
             roles=[],
             membership_roles=[],
         )
@@ -470,6 +494,10 @@ async def save(
         raise NotFoundError("Job not found")
     department = await session.get(Department, grade.department_id)
     assert department is not None  # a foreign key of the grade
+    lists = await _lists(session, [department.id])
+    before = lists.own.get(grade_id, [])
+    if body.revision is not None and body.revision != _list_revision(before):
+        raise AppException("This list changed. Reload and check your choices.", 409)
     wanted = {line.role_id: line.ask_first for line in body.roles}
     roles = await _roles(session, wanted)
     if len(roles) != len(wanted):
@@ -484,16 +512,17 @@ async def save(
             f"A job cannot suggest these roles; give them by name: {', '.join(refused)}",
             400,
         )
-    lists = await _lists(session, [department.id])
     below = set(body.includes_grade_ids)
-    if any(i not in lists.labels or grade_id in lists.ladder(i) for i in below):
+    existing = set(lists.includes(grade_id))
+    if below - lists.active - existing or any(
+        grade_id in lists.ladder(i, active_only=False) for i in below
+    ):
         raise AppException(
             "A job can include another job of its department that does not include it",
             400,
         )
     now = utc_now()
     keep_keys = set(body.membership_role_keys)
-    before = lists.own.get(grade_id, [])
     kept: list[GradeRoleTemplate] = []
     for line in before:
         if line.role_id is not None:
@@ -635,7 +664,13 @@ async def plan(
 
     ``grade_id`` may be a job the person does not have yet, so that a change can be
     seen before it is saved. Reads only."""
-    job = await _job(session, grade_id)
+    return await _plan(session, actor, await _job(session, grade_id), user_id)
+
+
+async def _plan(
+    session: AsyncSession, actor: User, job: _Job, user_id: uuid.UUID | None
+) -> JobRolesPlan:
+    grade_id = job.grade.id
     suggested = [
         (role, job.scope_of(line, role), line)
         for line in job.lines
@@ -644,7 +679,7 @@ async def plan(
     ]
     result = JobRolesPlan(
         grade_id=job.grade.id,
-        grade_label=job.grade.label,
+        grade_label=job.lists.labels[grade_id],
         department_id=job.department.id,
         configured=job.lists.configured(grade_id),
     )
@@ -689,7 +724,7 @@ async def plan(
             result.ends_with_move = [held(a) for a in live]
             live = []
         in_list = {role.id for role, _, _ in suggested}
-        for assignment in live:
+        for assignment in sorted(live, key=lambda a: a.id):
             if assignment.role_id in in_list:
                 result.keep.append(held(assignment))
             elif result.configured and assignment.grade_template_id is not None:
@@ -722,7 +757,50 @@ async def plan(
         for line in job.lines
         if (key := line.membership_role_key) is not None
     ]
+    result.revision = _revision(
+        [
+            result.model_dump(mode="json", exclude={"revision"}),
+            [
+                (str(line.id), sorted(permission_keys(role)))
+                for role, _, line in suggested
+            ],
+        ]
+    )
     return result
+
+
+def _revision(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:24]
+
+
+def _list_revision(lines: Sequence[GradeRoleTemplate]) -> str:
+    return _revision(sorted(str(line.id) for line in lines))
+
+
+async def reviewed_staff_lines(
+    session: AsyncSession, actor: User, body: StaffAddInput
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Check the plan and keep provenance only for reviewed suggestions."""
+    try:
+        job = await _job(session, body.grade_id, lock=True)
+    except NotFoundError as error:
+        raise AppException(STALE, 409) from error
+    proposal = await _plan(session, actor, job, None)
+    selected = set(body.suggested_role_ids or ())
+    available = {role.role_id for role in proposal.add}
+    if (
+        body.suggestions_revision is not None
+        and body.suggestions_revision != proposal.revision
+    ):
+        raise AppException(STALE, 409)
+    if not selected <= (available & set(body.role_ids)):
+        raise AppException(STALE, 409)
+    return {
+        line.role_id: line.id
+        for line in job.lines
+        if line.role_id is not None
+        and (body.suggested_role_ids is None or line.role_id in selected)
+    }
 
 
 def _blocked(
@@ -774,7 +852,15 @@ async def confirm(
     assert employment is not None  # _blocked answers for no employment
     if employment.grade_id != body.grade_id:
         raise AppException(STALE, 409)
-    now_plan = await plan(session, actor, body.grade_id, user_id)
+    try:
+        job = await _job(session, body.grade_id, lock=body.revision is not None)
+    except NotFoundError as error:
+        if body.revision is None:
+            raise
+        raise AppException(STALE, 409) from error
+    now_plan = await _plan(session, actor, job, user_id)
+    if body.revision is not None and body.revision != now_plan.revision:
+        raise AppException(STALE, 409)
     add = {role.role_id: role for role in now_plan.add}
     remove = {role.assignment_id: role for role in now_plan.remove}
     if not (
@@ -783,7 +869,7 @@ async def confirm(
     ):
         raise AppException(STALE, 409)
     set_actor(session, actor.id)
-    lines = await line_ids(session, body.grade_id)
+    lines = {line.role_id: line.id for line in job.lines}
     scopes = {reach: scope for scope, reach in _REACH.items()}
     now = utc_now()
     removed = [remove[i] for i in dict.fromkeys(body.remove_assignment_ids)]

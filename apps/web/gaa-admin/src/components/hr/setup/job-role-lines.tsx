@@ -67,7 +67,7 @@ export function JobRoleCheckbox({
         onChange={(event) => onChange(event.target.checked)}
         type="checkbox"
       />
-      <div className="min-w-0">
+      <div className="min-w-0 wrap-anywhere">
         <label className="font-medium" htmlFor={id}>
           {role.name}
         </label>
@@ -98,7 +98,7 @@ export function JobRoleGroup<T extends HeldRole | JobRole>({
       <legend className="text-sm font-medium">{title}</legend>
       {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
       {roles.map((role) => (
-        <div className="text-sm" key={role.role_id}>
+        <div className="min-w-0 text-sm wrap-anywhere" key={role.role_id}>
           {children ? (
             children(role)
           ) : (

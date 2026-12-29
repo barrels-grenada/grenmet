@@ -149,6 +149,27 @@ async def test_choosing_roles_and_reading_a_plan_change_nobodys_access(
     assert await _live(db_async, person) == []
 
 
+async def test_stale_editor_cannot_overwrite_a_saved_list(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, admin: dict[str, str]
+) -> None:
+    first, second = await _role(db_async), await _role(db_async)
+    listing = await async_client.get(
+        JOBS, headers=admin, params={"organisation_id": "gaa"}
+    )
+    assert listing.status_code == 200, listing.text
+    before = next(job for job in listing.json()["jobs"] if job["grade_id"] == SENIOR)
+    revision = before.get("revision", "old")
+    for role, status in ((first, 200), (second, 409)):
+        response = await async_client.put(
+            f"{JOBS}/{SENIOR}",
+            headers=admin,
+            json={"revision": revision, "roles": [{"role_id": str(role.id)}]},
+        )
+        assert response.status_code == status, response.text
+    plan = await _plan(async_client, admin, SENIOR)
+    assert [role["role_id"] for role in plan["add"]] == [str(first.id)]
+
+
 async def test_the_free_text_title_suggests_nothing(
     async_client: httpx.AsyncClient, db_async: AsyncSession, admin: dict[str, str]
 ) -> None:
@@ -298,6 +319,37 @@ async def test_one_role_that_is_not_suggested_refuses_all_of_them(
 
     assert response.status_code == 409
     assert await _live(db_async, person) == []
+
+
+@pytest.mark.parametrize("change", ["ask_first", "permissions"])
+async def test_confirm_refuses_changed_terms(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    change: str,
+) -> None:
+    role, other = await _role(db_async), await _role(db_async, "cap.alert.create")
+    person = await _person(db_async)
+    await _save(async_client, admin, SENIOR, role, other)
+    before = await _plan(async_client, admin, SENIOR, person)
+    if change == "ask_first":
+        await _save(async_client, admin, SENIOR, role, other, ask_first=True)
+    else:
+        await db_async.refresh(role, ["permissions"])
+        await db_async.refresh(other, ["permissions"])
+        role.permissions.extend(other.permissions)
+        await db_async.commit()
+    response = await async_client.post(
+        f"{BASE}/staff/{person.id}/job-roles",
+        headers=admin,
+        json={
+            "grade_id": SENIOR,
+            "add_role_ids": [str(role.id), str(other.id)],
+            "revision": before.get("revision", "old"),
+        },
+    )
+    assert response.status_code == 409, response.text
+    assert not await _live(db_async, person)
 
 
 async def test_a_failed_grant_leaves_nothing_behind(
@@ -508,6 +560,29 @@ async def test_a_job_includes_everything_of_the_job_below(
     assert [r["name"] for r in plan["add"]] == [later.name]
     assert [r["name"] for r in plan["remove"]] == [lower.name]
     assert [a.role_id for a in await _live(db_async, person)] == [lower.id]
+
+
+async def test_an_inactive_job_gives_nothing_and_can_be_unlinked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, admin: dict[str, str]
+) -> None:
+    role = await _role(db_async)
+    await _save(async_client, admin, JUNIOR, role)
+    linked = await _include(async_client, admin, SENIOR, JUNIOR)
+    assert linked.status_code == 200, linked.text
+    assert (await _plan(async_client, admin, SENIOR))["add"]
+
+    grade = await db_async.get(Grade, JUNIOR)
+    assert grade is not None
+    grade.is_active = False
+    await db_async.commit()
+
+    assert (await _plan(async_client, admin, SENIOR))["add"] == []
+    kept = await _include(async_client, admin, SENIOR, JUNIOR)
+    assert kept.status_code == 200, kept.text
+    removed = await _include(async_client, admin, SENIOR)
+    assert removed.status_code == 200, removed.text
+    refused = await _include(async_client, admin, SENIOR, JUNIOR)
+    assert refused.status_code == 400, refused.text
 
 
 async def test_the_nearest_job_decides_whether_a_shared_role_is_ticked(
@@ -906,26 +981,38 @@ async def test_the_whole_organisation_needs_the_switch_and_a_superuser(
         await add_staff._require_organisation_wide(db_async, superuser, body)
 
 
+@pytest.mark.parametrize("enabled", [True, False])
 async def test_add_staff_records_which_roles_came_with_the_job(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, admin: dict[str, str]
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    enabled: bool,
 ) -> None:
     if not await db_async.scalar(select(Role).where(Role.name == "staff")):
         await make_role_with_permission(db_async, "profile.read", role_name="staff")
     suggested, extra = await _role(db_async), await _role(db_async)
     await _save(async_client, admin, SENIOR, suggested)
+    await _save(async_client, admin, JUNIOR, extra)
     # A role other than the ordinary staff one needs a verified email address.
     account = await make_user(db_async)
 
-    response = await async_client.post(
-        "/api/v1/hr/org/staff",
-        headers=admin,
-        json={
-            "email": account.email,
-            "department_id": DEPT,
-            "grade_id": SENIOR,
-            "role_ids": [str(suggested.id), str(extra.id)],
-        },
-    )
+    async def off(*_args: object, **_kwargs: object) -> bool:
+        return False
+
+    with monkeypatch.context() as switch:
+        if not enabled:
+            switch.setattr(flags, "is_enabled", off)
+        response = await async_client.post(
+            "/api/v1/hr/org/staff",
+            headers=admin,
+            json={
+                "email": account.email,
+                "department_id": DEPT,
+                "grade_id": SENIOR,
+                "role_ids": [str(suggested.id), str(extra.id)],
+            },
+        )
 
     assert response.status_code == 200, response.text
     rows = await db_async.scalars(
@@ -934,5 +1021,53 @@ async def test_add_staff_records_which_roles_came_with_the_job(
         )
     )
     from_job = {a.role_id: a.grade_template_id is not None for a in rows}
-    assert from_job[suggested.id] is True
+    assert from_job[suggested.id] is enabled
     assert from_job[extra.id] is False
+    after_move = await _plan(async_client, admin, JUNIOR, account)
+    group = "remove" if enabled else "review"
+    assert [role["role_id"] for role in after_move[group]] == [str(suggested.id)]
+
+
+@pytest.mark.parametrize("change", ["removed", "ask_first", "manual"])
+async def test_add_staff_checks_reviewed_roles_and_preserves_manual_choice(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    change: str,
+) -> None:
+    if not await db_async.scalar(select(Role).where(Role.name == "staff")):
+        await make_role_with_permission(db_async, "profile.read", role_name="staff")
+    role = await _role(db_async)
+    account = await make_user(db_async)
+    await _save(async_client, admin, SENIOR, role)
+    before = await _plan(async_client, admin, SENIOR)
+    if change == "removed":
+        await _save(async_client, admin, SENIOR)
+    elif change == "ask_first":
+        await _save(async_client, admin, SENIOR, role, ask_first=True)
+    response = await async_client.post(
+        "/api/v1/hr/org/staff",
+        headers=admin,
+        json={
+            "email": account.email,
+            "department_id": DEPT,
+            "grade_id": SENIOR,
+            "role_ids": [str(role.id)],
+            "suggested_role_ids": [] if change == "manual" else [str(role.id)],
+            "suggestions_revision": before.get("revision", "old"),
+        },
+    )
+    live = await _live(db_async, account)
+    if change == "manual":
+        assert response.status_code == 200, response.text
+        [manual] = [a for a in live if a.role_id == role.id]
+        assert manual.grade_template_id is None
+    else:
+        assert response.status_code == 409, response.text
+        assert not live
+        assert (
+            await db_async.scalar(
+                select(EmploymentRecord).where(EmploymentRecord.user_id == account.id)
+            )
+            is None
+        )

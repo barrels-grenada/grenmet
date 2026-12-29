@@ -31,6 +31,10 @@ export const jobRolesPlanSchema = z.object({
    * False when nobody has chosen roles for this job yet.
    */
   configured: z.boolean(),
+  /**
+   * Revision
+   */
+  revision: z.union([z.string(), z.null().nullable()]).optional(),
   blocked: z.union([jobRolesBlockSchema, z.null().nullable()]).optional(),
   /**
    * Add

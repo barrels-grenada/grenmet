@@ -11,6 +11,10 @@ import { jobRoleLineSchema } from "./jobRoleLineSchema.js";
  */
 export const jobRolesInputSchema = z.object({
   /**
+   * Revision
+   */
+  revision: z.union([z.string().max(64), z.null().nullable()]).optional(),
+  /**
    * Roles
    */
   roles: z.array(jobRoleLineSchema).max(20).optional(),

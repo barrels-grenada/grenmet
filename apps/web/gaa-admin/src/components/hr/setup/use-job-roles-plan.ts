@@ -1,9 +1,10 @@
 "use client";
 
-import type { JobRolesPlan, ResponseError } from "@barrelsgd/api-client";
+import type { ResponseError } from "@barrelsgd/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { reportError } from "@/lib/report-error";
+import type { ReviewedPlan } from "./setup-api";
 import { JOB_ROLES_KEY, readJobRolesPlan } from "./setup-api";
 
 /** What a job suggests; for a person, compared with what they have now. */
@@ -11,7 +12,7 @@ export function useJobRolesPlan(
   gradeId: string,
   { enabled, userId }: { enabled: boolean; userId?: string }
 ) {
-  const query = useQuery<JobRolesPlan, ResponseError>({
+  const query = useQuery<ReviewedPlan, ResponseError>({
     queryKey: [...JOB_ROLES_KEY, "plan", gradeId, userId ?? null],
     queryFn: () => readJobRolesPlan(gradeId, userId),
     enabled: enabled && Boolean(gradeId),

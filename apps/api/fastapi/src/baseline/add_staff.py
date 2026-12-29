@@ -199,15 +199,29 @@ async def add_staff(
     if body.organisation_id is not None and body.organisation_id != organisation_id:
         raise AppException("Department is outside the selected organisation", 400)
     await require_add_staff_permissions(session, actor, organisation_id, department.id)
-    roles = [
-        role
-        for role in await _roles(session, body.role_ids)
-        if role.name != STAFF_ROLE  # approval grants the ordinary staff role
-    ]
-    if body.organisation_wide_role_ids:
-        await _require_organisation_wide(session, actor, body)
+    job_roles_on = await flags.is_enabled(session, JOB_ROLES.key)
     try:
-        result = await _add(session, actor, body, department.name, roles, console_guard)
+        job_lines: dict[uuid.UUID, uuid.UUID] = {}
+        if body.suggestions_revision is not None or body.suggested_role_ids:
+            if not job_roles_on:
+                raise AppException(job_roles.STALE, 409)
+            job_lines = await job_roles.reviewed_staff_lines(session, actor, body)
+        elif job_roles_on and body.suggested_role_ids is None:
+            job_lines = await job_roles.line_ids(session, body.grade_id)
+        roles = [
+            role
+            for role in await _roles(session, body.role_ids)
+            if role.name != STAFF_ROLE  # approval grants the ordinary staff role
+        ]
+        if body.organisation_wide_role_ids:
+            await _require_organisation_wide(session, actor, body)
+            if body.suggested_role_ids is not None and not set(
+                body.organisation_wide_role_ids
+            ) <= set(body.suggested_role_ids):
+                raise AppException(job_roles.STALE, 409)
+        result = await _add(
+            session, actor, body, department.name, roles, console_guard, job_lines
+        )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -246,6 +260,7 @@ async def _add(
     department_name: str,
     roles: list[Role],
     console_guard: ConsoleCheck,
+    job_lines: dict[uuid.UUID, uuid.UUID],
 ) -> StaffAddResult:
     user, created = await _find_or_create(session, actor, body)
     before = await employment_for(session, user.id)
@@ -289,7 +304,6 @@ async def _add(
     # Approval and audience roles keep their scope; HR and notifications name them
     # through setup_hooks, so baseline imports neither (#4255, ADR-0077).
     workflow_role_ids = await setup_hooks.scope_bound_role_ids(session, roles)
-    job_lines = await job_roles.line_ids(session, body.grade_id)
     for role in roles:
         scope = (
             RoleAssignmentScope.ALL  # checked by ``_require_organisation_wide``
@@ -347,11 +361,17 @@ async def _add(
             "staff_access_restored": access_restored,
             "roles_granted": granted,
             "roles_already_held": held,
-            "organisation_wide": [
-                role.name
-                for role in roles
-                if role.id in body.organisation_wide_role_ids
-            ],
+            **(
+                {
+                    "organisation_wide": [
+                        role.name
+                        for role in roles
+                        if role.id in body.organisation_wide_role_ids
+                    ]
+                }
+                if body.organisation_wide_role_ids
+                else {}
+            ),
         },
     )
     if changed:

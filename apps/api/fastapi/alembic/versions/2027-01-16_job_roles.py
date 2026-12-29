@@ -90,5 +90,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if op.get_bind().scalar(
+        sa.text(
+            "SELECT EXISTS (SELECT 1 FROM grade_role_template) OR EXISTS "
+            "(SELECT 1 FROM user_role_assignment WHERE grade_template_id IS NOT NULL)"
+        )
+    ):
+        raise RuntimeError(
+            "Job role data exists. Keep the schema and roll back the API."
+        )
     op.drop_column("user_role_assignment", "grade_template_id")
     op.drop_table("grade_role_template")

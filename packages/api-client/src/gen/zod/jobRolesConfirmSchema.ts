@@ -15,6 +15,10 @@ export const jobRolesConfirmSchema = z.object({
    */
   grade_id: z.string().max(120),
   /**
+   * Revision
+   */
+  revision: z.union([z.string().max(64), z.null().nullable()]).optional(),
+  /**
    * Add Role Ids
    */
   add_role_ids: z.array(z.uuid()).max(20).optional(),

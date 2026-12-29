@@ -95807,6 +95807,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -186718,6 +186728,18 @@
             "title": "Grade Id",
             "description": "The job the screen showed. Refused with 409 when the person now has another one."
           },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "add_role_ids": {
             "items": {
               "type": "string",
@@ -186769,6 +186791,18 @@
       },
       "JobRolesInput": {
         "properties": {
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "roles": {
             "items": {
               "$ref": "#/components/schemas/JobRoleLine"
@@ -186861,6 +186895,17 @@
             "title": "Configured",
             "description": "False when nobody has chosen roles for this job yet."
           },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "blocked": {
             "anyOf": [
               {
@@ -186929,6 +186974,17 @@
       },
       "JobRolesPublic": {
         "properties": {
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "grade_id": {
             "type": "string",
             "title": "Grade Id"
@@ -223584,6 +223640,34 @@
             "maxItems": 10,
             "title": "Organisation Wide Role Ids",
             "description": "Those of `role_ids` that the page showed with `wider_than_department` for this job. Superuser only, and refused with a 409 when the job does not suggest them that way. Left out, such a role works in the department."
+          },
+          "suggestions_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestions Revision"
+          },
+          "suggested_role_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Role Ids"
           },
           "first_name": {
             "anyOf": [

@@ -42,6 +42,18 @@ export const staffAddInputSchema = z.object({
    */
   organisation_wide_role_ids: z.array(z.uuid()).max(10).optional(),
   /**
+   * Suggestions Revision
+   */
+  suggestions_revision: z
+    .union([z.string().max(64), z.null().nullable()])
+    .optional(),
+  /**
+   * Suggested Role Ids
+   */
+  suggested_role_ids: z
+    .union([z.array(z.uuid()).max(10), z.null().nullable()])
+    .optional(),
+  /**
    * First Name
    */
   first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),

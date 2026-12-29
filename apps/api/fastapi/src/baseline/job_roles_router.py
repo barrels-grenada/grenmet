@@ -89,7 +89,7 @@ async def read_job_roles_plan(
     status_code=200,
     summary="Choose the roles a job suggests",
     description="Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up; audited.",
-    responses={**AUTHENTICATED, **BAD_REQUEST, **_STEP_UP, **_NOT_FOUND},
+    responses={**AUTHENTICATED, **BAD_REQUEST, **_STEP_UP, **_NOT_FOUND, **CONFLICT},
 )
 async def save_job_roles(
     *,

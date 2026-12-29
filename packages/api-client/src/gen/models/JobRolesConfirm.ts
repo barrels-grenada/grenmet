@@ -9,6 +9,7 @@ export type JobRolesConfirm = {
    * @maxLength 120
    */
   grade_id: string;
+  revision?: string | null;
   add_role_ids?: string[];
   remove_assignment_ids?: string[];
 };

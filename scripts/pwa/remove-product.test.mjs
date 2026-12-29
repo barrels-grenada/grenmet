@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import test from "node:test";
-import { createProduct, readOptions } from "../product/new-product.mjs";
+import { createProduct, head, readOptions } from "../product/new-product.mjs";
 import {
   databaseSteps,
   readOptions as readRemoval,
@@ -26,7 +26,9 @@ const NO_GIT = /git does not work/u;
 const EDITED = /Nothing was removed[\s\S]*config\.py \(app-setting\)/u;
 const EDITED_LINE = /Nothing was removed[\s\S]*package\.json \(app-line\)/u;
 const EDITED_ROW = /Nothing was removed[\s\S]*ports\.md \(port-row\)/u;
-const NOT_THERE = /which is not there/u;
+const NOT_THERE = /which is not there or not its own/u;
+const COMMENTED = /Nothing was removed[\s\S]*apps\.py \(app-return-address\)/u;
+const OWN_ADDRESS = "def _trial_redirect_uris";
 const IN_DEV = /REMOVED_PRODUCTS/u;
 const RESERVED_PORT = /^\| (30\d\d) \|.*\| Reserved \(/mu;
 
@@ -83,6 +85,17 @@ test("a shared line that was edited since stops the removal before it writes", (
   writeFileSync(path, edited);
   const before = contents(root);
   assert.throws(() => removeProduct(removal(root)), EDITED);
+  assert.deepEqual(contents(root), before);
+});
+
+test("a line that was commented out stops the removal before it writes", (t) => {
+  const root = fixture(t);
+  createProduct(plan(root));
+  const path = join(root, API, "src/auth/apps.py");
+  const source = readFileSync(path, "utf8");
+  writeFileSync(path, source.replace(OWN_ADDRESS, `# ${OWN_ADDRESS}`));
+  const before = contents(root);
+  assert.throws(() => removeProduct(removal(root)), COMMENTED);
   assert.deepEqual(contents(root), before);
 });
 
@@ -146,11 +159,18 @@ test("a name added after the product's in the same line does not matter", (t) =>
 
 test("the record cannot send the removal to another file", (t) => {
   const root = fixture(t);
+  // Another module's own migration, complete and correct.
+  const other = head(root);
   createProduct(plan(root));
   const path = join(root, API, "src/trial/product.json");
   const record = JSON.parse(readFileSync(path, "utf8"));
-  writeFileSync(path, JSON.stringify({ ...record, migration: "../elsewhere" }));
-  assert.throws(() => removal(root), NOT_THERE);
+  for (const { path: migration, revision } of [
+    { path: "../elsewhere", revision: record.revision },
+    other,
+  ]) {
+    writeFileSync(path, JSON.stringify({ ...record, migration, revision }));
+    assert.throws(() => removal(root), NOT_THERE);
+  }
 });
 
 test("removal keeps uncommitted work and anything that reached dev", (t) => {

@@ -200,7 +200,7 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
 `--disable-auto` only on a PR into dev.
 
 **Finished PRs that nobody reviews.** `node scripts/agents/review-needed.mjs`
-lists the green open PRs into `dev`, drafts included, whose head has no review record,
+lists the green open PRs into `dev`, drafts included, whose head lacks a review record,
 longest waiting first. Run it before handing out work and start the reviewers it names.
 
 **Finished PRs that nobody lands.** `node scripts/agents/land-ready.mjs` says what each
@@ -208,8 +208,8 @@ open PR into `dev` waits for; with `--apply` it queues the ready ones through `l
 only low and standard risk, no agent-rules path, clean records of both reviewers, no open
 conversation or later word of a person. It stops while Staging Smoke has been red for two
 hours, and when its checkout has other landing tools than `dev`: read what changed, then
-move the checkout by hand. Once the owner agrees, `scripts/agents/systemd/grenmet-land-ready.*`
-runs it every five minutes on MARCUS100. It reports to the `factory-landed` issue.
+move the checkout by hand. It runs by hand until the lead installs
+`scripts/agents/systemd/grenmet-land-ready.*` on MARCUS100 (every five minutes, with the owner's yes). It reports to the `factory-landed` issue.
 Pause it by writing the reason into `~/.config/grenmet-factory/land-hold`.
 
 **Landing checklist** (lessons from the Sprint 2 framework review):

@@ -120,12 +120,28 @@ export function openRemark(data) {
   if (data.openThreads !== 0)
     return `${data.openThreads} inline conversation(s) not resolved`;
 
-  const said = [...data.issueComments, ...data.reviews]
+  const said = [
+    ...data.issueComments,
+    ...data.reviews,
+    ...(data.reviewComments ?? []),
+  ]
     .filter((entry) => trusted(entry) || entry.user?.login === FACTORY_LOGIN)
     .map((entry) => ({ ...entry, at: saidAt(entry), body: entry.body ?? "" }))
     .sort((a, b) => a.at.localeCompare(b.at));
   const refused = said.find(({ body }) => codexRefused(body, head));
   if (refused) return `Codex asked for changes: ${refused.html_url}`;
+
+  // An objection to this head stands until the same reviewer clears it, also
+  // when the approvals of the others came after it.
+  const latest = new Map(
+    said
+      .flatMap((entry) => recordsIn(entry.body))
+      .filter((record) => record.reviewer && record.head === head)
+      .map((record) => [`${record.kind} ${record.reviewer}`, record])
+  );
+  for (const record of latest.values())
+    if (!isClean(record))
+      return `the review by ${record.reviewer} is not clean`;
 
   // From the older one of the two approvals on.
   const read = Math.min(

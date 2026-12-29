@@ -178,6 +178,23 @@ test("Codex or a cross-family review that is not clean waits", () => {
   assert.equal(remark([...BOTH, comment("03", repaired)]), "");
 });
 
+test("an objection before the approvals waits until its writer clears it", () => {
+  const cross = (verdict) => record("Cross-family review: codex", verdict);
+  const refused = comment("00", cross("blocking finding"));
+  assert.ok(remark([refused, ...BOTH]).includes("codex is not clean"));
+  assert.equal(remark([refused, ...BOTH, comment("02", cross("clean"))]), "");
+  // About an older head it no longer counts.
+  const old = record("Cross-family review: codex", "blocking finding", OLD);
+  assert.equal(remark([comment("00", old), ...BOTH]), "");
+});
+
+test("a reply in a resolved conversation after the reviews waits", () => {
+  const data = { head: HEAD, issueComments: BOTH, openThreads: 0, reviews: [] };
+  const reply = (minute) => [comment(minute, "still broken")];
+  assert.ok(openRemark({ ...data, reviewComments: reply("03") }));
+  assert.equal(openRemark({ ...data, reviewComments: reply("00") }), "");
+});
+
 test("an inline conversation waits until somebody resolves it", () => {
   assert.ok(remark(BOTH, 1).includes("1 inline"));
   assert.equal(remark(BOTH, 0), "");

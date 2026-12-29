@@ -21,11 +21,18 @@ from src.notifications.models import EmailSuppression
 from src.subscriptions import newsletter
 from src.subscriptions import service as subscription_service
 from src.subscriptions.config import subscriptions_settings
-from src.subscriptions.constants import NEWSLETTER_LIST_KEY, NEWSLETTER_TEMPLATE
+from src.subscriptions.constants import (
+    NEWSLETTER_KEY_PREFIX,
+    NEWSLETTER_LIST_KEY,
+    NEWSLETTER_TEMPLATE,
+)
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
+
+#: A digest is news: past this it is given up rather than sent.
+NEWSLETTER_USEFUL = timedelta(days=3)
 
 
 async def queue_daily(
@@ -68,7 +75,7 @@ async def queue_daily(
             session=session,
             to_email=subscription.email,
             subject=digest.subject,
-            dedupe_key=f"newsletter:{digest.day.isoformat()}:{subscription.id}",
+            dedupe_key=f"{NEWSLETTER_KEY_PREFIX}{digest.day.isoformat()}:{subscription.id}",
             template=NEWSLETTER_TEMPLATE,
             props=newsletter.props(
                 digest,
@@ -78,6 +85,7 @@ async def queue_daily(
                 ),
             ),
             run_at=base + timedelta(seconds=(index // batch) * interval),
+            useless_after=base + NEWSLETTER_USEFUL,
         )
         queued += int(created)
     logger.info(

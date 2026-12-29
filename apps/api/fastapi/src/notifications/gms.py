@@ -164,7 +164,7 @@ def register() -> None:
         EventDef(
             key=SEND_FAILED,
             label="Send failed",
-            description="A WIS2 publication, an email or a warning delivery used every attempt and failed.",
+            description="A WIS2 publication, an email or a warning delivery failed, or an email is still not sent after about 15 minutes.",
             audience=_AUDIENCE.format(
                 "The staff on duty who can send, and administrators"
             ),

@@ -1,5 +1,5 @@
 """Outbox topics owned by notifications (ADR-0026). The outbox is the only email
-retry engine: 1 minute backoff doubling to 1 hour, ``dead`` after 5 failures.
+retry engine: growing pauses for about twelve hours (``retry``), then ``dead``.
 
 ``email.send`` carries the whole message (keys ``to_email``, ``subject``,
 ``transactional`` (bool; non-transactional mail skips suppressed addresses), and
@@ -21,6 +21,7 @@ Import this module (the worker does at startup) to register the handler.
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
@@ -33,10 +34,41 @@ from src.auth import account_notices, email_cards, email_change
 from src.subscriptions.constants import CONFIRMATION_TEMPLATE
 from src.utils.datetime import utc_now
 
-from . import dispatch, service
+from . import dispatch, retry, service, transitions, usefulness
 from .models import OutboundEmail, OutboundEmailStatus
 
 EMAIL_SEND = "email.send"
+
+#: Asked right before each try of an ``email.send`` mail: why it must not go out any
+#: more, or None. An error is a failed try, so the mail waits and is asked about again.
+#: A mail that is dropped frees its key, so its sender can queue it again when it is
+#: wanted again, e.g. for a new time.
+SendCheck = Callable[[AsyncSession, outbox.OutboxMessage], Awaitable[str | None]]
+_send_checks: dict[str, SendCheck] = {}
+
+
+def send_check[CheckT: SendCheck](prefix: str) -> Callable[[CheckT], CheckT]:
+    """Register the check of the mails whose ``dedupe_key`` starts with ``prefix``, e.g.
+    reminders. A mail can wait for hours, and its booking can be cancelled meanwhile.
+    List the module in its manifest's ``worker_modules``, so the worker knows it."""
+
+    def add(check: CheckT) -> CheckT:
+        _send_checks[prefix] = check
+        return check
+
+    return add
+
+
+def _check_for(dedupe_key: str) -> SendCheck | None:
+    return next(
+        (
+            check
+            for prefix, check in _send_checks.items()
+            if dedupe_key.startswith(prefix)
+        ),
+        None,
+    )
+
 
 # Sign-in codes and password reset links go directly through run_send. The
 # queued security notices share the card template with unrelated mail.
@@ -93,13 +125,19 @@ async def enqueue_email(
     props: dict[str, Any] | None = None,
     organisation_id: str | None = None,
     run_at: datetime | None = None,
+    useless_after: datetime | None = None,
     from_name: str | None = None,
     reply_to: str | None = None,
     log_as: str | None = None,
+    written_for: str | None = None,
 ) -> bool:
     """Queue an email through the outbox; no commit. Returns False for a repeat.
 
     Structured mail passes ``template`` and ``props`` (rendered at delivery).
+    ``useless_after`` is when the mail is no longer worth sending (``usefulness``; a
+    day unless given).
+    ``written_for`` is kept for the mail's ``send_check``: the state its text describes,
+    such as the start of a booking.
     ``from_name`` and ``reply_to`` are the business sender identity (see
     ``notifications.sender_identity.business_identity``); the sender cleans and checks both at send time.
     Mail that a test environment holds is logged at once, without its content, and leaves
@@ -113,11 +151,14 @@ async def enqueue_email(
         "html": html,
         "template": template,
         "props": props or {},
+        **usefulness.in_payload(useless_after, template=template, run_at=run_at),
     }
     if kind is not None:
         payload["kind"] = kind
     if log_as:
         payload["log_as"] = log_as
+    if written_for:
+        payload["written_for"] = written_for
     if from_name:
         payload["from_name"] = from_name
     if reply_to:
@@ -134,8 +175,7 @@ async def enqueue_email(
     )
     if held and added:
         row = _log_row(payload, organisation_id)
-        row.status, row.last_error = OutboundEmailStatus.SKIPPED.value, recipients.HELD
-        row.props, row.html = {}, None
+        transitions.mark_skipped(row, recipients.HELD)
         _scrub_if_logged_as(row, payload)
         session.add(row)
     return added
@@ -167,18 +207,16 @@ def _scrub_if_logged_as(row: OutboundEmail, payload: dict[str, Any]) -> None:
     row.subject = DELETED_SUBJECT
     row.props = {}
     row.html = None
-    row.last_error = None
+    if row.last_error != dispatch.TOO_LATE_ERROR:  # ``lost_mail`` counts by it
+        row.last_error = None
 
 
 async def _email_send_dead(
     session: AsyncSession, message: outbox.OutboxMessage, error: Exception
 ) -> None:
     row = _log_row(message.payload, message.organisation_id)
-    row.status = OutboundEmailStatus.FAILED.value
     row.attempts = message.attempts + 1
-    row.last_error = f"Delivery failed: {type(error).__name__}"
-    row.props = {}
-    row.html = None
+    transitions.mark_failed(row, dispatch.failure_reason(error), retry_at=None)
     _scrub_if_logged_as(row, message.payload)
     session.add(row)
     if message.payload.get("log_as"):
@@ -192,6 +230,7 @@ async def _email_send_dead(
 @outbox.handler(
     EMAIL_SEND,
     on_dead=_email_send_dead,
+    retry=retry.rule,
     priority=sa.case(
         (outbox.Outbox.payload["template"].astext == "cap-alert", outbox.WARNING),
         (
@@ -205,17 +244,31 @@ async def _email_send_dead(
 )
 async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     row = _log_row(message.payload, message.organisation_id)
-    await dispatch.send_outbound_row(
-        session,
-        row,
-        attempts=message.attempts + 1,
-        source=EMAIL_SEND,
-        kind=message.payload.get("kind"),
-        from_name=message.payload.get("from_name"),
-        reply_to=message.payload.get("reply_to"),
-        # Each attempt logs a new row, so the outbox message is the stable id.
-        idempotency_key=f"outbox/{message.id}",
-    )
+    registered_check = _check_for(message.dedupe_key)
+
+    async def check() -> str | None:
+        reason = await registered_check(session, message) if registered_check else None
+        if reason is not None:
+            await outbox.free_key(session, message)
+        return reason
+
+    if reason := await check():
+        row.attempts = message.attempts + 1
+        transitions.mark_skipped(row, reason)
+    else:
+        await dispatch.send_outbound_row(
+            session,
+            row,
+            attempts=message.attempts + 1,
+            source=EMAIL_SEND,
+            kind=message.payload.get("kind"),
+            from_name=message.payload.get("from_name"),
+            reply_to=message.payload.get("reply_to"),
+            # Each attempt logs a new row, so the outbox message is the stable id.
+            idempotency_key=f"outbox/{message.id}",
+            useless_after=usefulness.from_payload(message.payload),
+            check=check if registered_check is not None else None,
+        )
     _scrub_if_logged_as(row, message.payload)
     session.add(row)
     await session.flush()
@@ -238,16 +291,15 @@ async def _email_deliver_dead(
     row = await _locked_row(session, message)
     if row is None or row.status != OutboundEmailStatus.PENDING.value:
         return
-    row.status = OutboundEmailStatus.FAILED.value
     row.attempts = message.attempts + 1
-    row.last_error = f"Delivery failed: {type(error).__name__}"
-    row.next_retry_at = None
-    row.props = {}
-    row.html = None
+    transitions.mark_failed(row, dispatch.failure_reason(error), retry_at=None)
 
 
 @outbox.handler(
-    service.EMAIL_DELIVER, on_dead=_email_deliver_dead, priority=_delivery_priority()
+    service.EMAIL_DELIVER,
+    on_dead=_email_deliver_dead,
+    priority=_delivery_priority(),
+    retry=retry.rule,
 )
 async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     row = await _locked_row(session, message)
@@ -255,11 +307,16 @@ async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) ->
     # older worker's drain during a deploy): nothing to send.
     if row is None or row.status != OutboundEmailStatus.PENDING.value:
         return
+    if reason := message.held_reason:
+        row.attempts = message.attempts + 1
+        transitions.mark_skipped(row, reason)
+        return
     await dispatch.send_outbound_row(
         session,
         row,
         attempts=message.attempts + 1,
         source=service.EMAIL_DELIVER,
         kind=message.payload.get("kind"),
+        useless_after=usefulness.from_payload(message.payload),
     )
     await session.flush()

@@ -7,18 +7,11 @@ import { expect, test } from "@playwright/test";
  * the app then opens on Sell. So every test here also counts the page loads.
  */
 
-const API = "http://localhost:3099";
-const AUTH = "http://localhost:3098";
+const AUTH_PAGES = /\/(?:continue|signed-out)\b/u;
 const APP = "http://localhost:3043";
 const ORG = "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d";
 const USER = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
 const CODE = "e2e-one-use-code-0123456789";
-const CORS = {
-  "access-control-allow-headers":
-    "Authorization, Content-Type, Idempotency-Key, X-Barrels-Organisation",
-  "access-control-allow-methods": "GET,POST,OPTIONS",
-  "access-control-allow-origin": APP,
-};
 const OTHER_AMOUNT = /^other amount\b/iu;
 const CHARGE = /^charge\b/iu;
 const EXACT = /^exact /iu;
@@ -73,19 +66,15 @@ const list = (data: unknown[]) => ({
 /** A shop with an empty catalogue that keeps its sales while the test runs. */
 async function mockShop(page: Page): Promise<void> {
   const sales: Record<string, unknown>[] = [];
-  await page.route(`${API}/**`, (route) => {
+  await page.route(`${APP}/api/**`, (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     const reply = (status: number, body: unknown) =>
       route.fulfill({
         body: JSON.stringify(body),
         contentType: "application/json",
-        headers: CORS,
         status,
       });
-    if (request.method() === "OPTIONS") {
-      return route.fulfill({ headers: CORS, status: 204 });
-    }
     const key = `${request.method()} ${pathname.replace("/api/v1/", "")}`;
     switch (key) {
       case "POST auth/apps/shopkeeper/handoff/redeem":
@@ -174,7 +163,7 @@ function saleBody(body: SaleRequest): Record<string, unknown> {
 /** Signs in as a person does: to the sign-in site and back with a code. */
 async function signIn(page: Page): Promise<() => number> {
   await mockShop(page);
-  await page.route(`${AUTH}/**`, (route) => {
+  await page.route(AUTH_PAGES, (route) => {
     const query = new URL(route.request().url()).searchParams;
     const target = query.get("redirect_uri");
     if (!target) {
@@ -183,9 +172,10 @@ async function signIn(page: Page): Promise<() => number> {
     const back = new URL(target);
     back.searchParams.set("code", CODE);
     back.searchParams.set("state", query.get("state") ?? "");
+    // A page of its own that goes on, as the sign-in site is.
     return route.fulfill({
-      headers: { Location: back.toString() },
-      status: 302,
+      body: `<script>location.replace(${JSON.stringify(back.toString())})</script>`,
+      contentType: "text/html",
     });
   });
   await page.goto("/");

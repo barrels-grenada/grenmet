@@ -3,19 +3,27 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { websiteJsonLd } from "@barrelsgd/ui/lib/seo";
 import Image from "next/image";
 import Link from "next/link";
+import { AirportDirectory } from "@/components/airport-directory";
 import { FlightBand } from "@/components/flight-band";
+import { GoodToKnow } from "@/components/good-to-know";
 import { JourneyLine, JourneySign } from "@/components/journey";
-import { PhotoReel } from "@/components/photo-reel";
+import { PremiumServices } from "@/components/premium-services";
+import { VisitGrenada } from "@/components/visit-grenada";
 import { env } from "@/lib/env";
+
+const PRICE =
+  "text-[1.625rem] leading-tight font-black tracking-[-0.04em] md:text-4xl";
 
 function Hero() {
   return (
-    <section className="on-dark bg-gaa-green flex flex-col text-white md:grid md:min-h-[min(34rem,calc(100vh-4.5rem))] md:grid-cols-[1.12fr_1fr] lg:min-h-[min(47.5rem,calc(100vh-4.5rem))]">
-      <div className="order-2 flex flex-col justify-center gap-6 px-5 pt-7 pb-8 md:order-1 md:gap-8 md:py-12 md:pr-8 md:pl-[max(1.25rem,calc((100vw-80rem)/2+1.25rem))] lg:gap-10 lg:py-14 lg:pr-14">
-        <h1 className="text-hero font-extrabold">Flying out or flying in?</h1>
+    <section className="on-dark bg-gaa-green flex flex-col text-white md:grid md:min-h-83 md:grid-cols-[1.15fr_1fr]">
+      <div className="order-2 flex flex-col justify-center gap-3.5 px-5 pt-4.5 pb-5 md:order-1 md:gap-6 md:py-11 md:pr-8 md:pl-[max(1.25rem,calc((100vw-80rem)/2+1.25rem))]">
+        <h1 className="text-[clamp(2.25rem,5.6vw,4.875rem)] leading-none font-extrabold tracking-[-0.035em]">
+          Flying out or flying in?
+        </h1>
         <JourneySign />
       </div>
-      <div className="relative order-1 h-[min(46vh,25rem)] md:order-2 md:h-auto">
+      <div className="relative order-1 h-42 md:order-2 md:h-auto">
         <Image
           alt="A traveller walks past the baggage belt with a suitcase at Maurice Bishop International Airport"
           className="object-cover object-[50%_27%] md:object-[46%_32%]"
@@ -29,60 +37,39 @@ function Hero() {
   );
 }
 
-const FACT =
-  "flex flex-col justify-between gap-7 px-5 py-9 md:min-h-80 lg:min-h-100 md:p-6 lg:p-9";
-const FACT_TITLE =
-  "text-[clamp(2rem,4vw,3.5rem)] leading-[1.02] font-extrabold tracking-[-0.03em]";
-
 /** The rates with their limit and the number of spaces are in content/travel/parking-at-mbia.mdx. */
 function Facts() {
   return (
-    <section aria-label="Good to know" className="grid md:grid-cols-12">
+    <section
+      aria-label="Parking and money"
+      className="grid md:grid-cols-[1.2fr_1fr]"
+    >
       <Link
-        className="bg-gaa-parking flex items-center gap-5 px-5 py-9 text-white [--focus-offset:-8px] [--focus-ring:white] md:col-span-7 md:min-h-80 md:gap-6 md:p-6 lg:min-h-100 lg:gap-11 lg:p-9"
+        className="bg-gaa-parking flex items-center gap-4 px-5 py-4.5 text-white [--focus-offset:-8px] [--focus-ring:white] md:gap-6 md:py-7 md:pr-8 md:pl-[max(1.25rem,calc((100vw-80rem)/2+1.25rem))]"
         href="/travel/parking-at-mbia"
       >
         <span
           aria-hidden="true"
-          className="grid aspect-square w-30 shrink-0 place-items-center rounded-[22px] border-[clamp(6px,0.7vw,10px)] border-white pt-[0.09em] text-[clamp(6.75rem,17vw,14.75rem)] leading-none font-black md:w-[clamp(7.5rem,19vw,16.25rem)]"
+          className="grid size-19 shrink-0 place-items-center rounded-[14px] border-[5px] border-white pt-1.5 text-[3.875rem] leading-none font-black md:size-30 md:rounded-[20px] md:border-[7px] md:pt-2.5 md:text-[6.25rem]"
         >
           P
         </span>
-        <span className="text-lg">
+        <span className="text-[15px] leading-snug md:text-[17px]">
           <span className="sr-only">Parking: </span>
-          <strong className="block text-[clamp(2.125rem,5vw,4.25rem)] leading-none font-black tracking-[-0.045em]">
-            EC$3.50
-          </strong>
-          an hour, or part of one
-          <strong className="mt-3 block text-[clamp(2.125rem,5vw,4.25rem)] leading-none font-black tracking-[-0.045em]">
-            EC$28
-          </strong>
-          per calendar day, up to a maximum of eight hours per day
-          <span className="mt-3 block">About 200 spaces</span>
+          <strong className={PRICE}>EC$3.50</strong> an hour, or part of one
+          <br />
+          <strong className={PRICE}>EC$28</strong> per calendar day, up to a
+          maximum of eight hours per day
+          <br />
+          About 200 spaces
         </span>
       </Link>
-      <div className={`${FACT} bg-gaa-yellow md:col-span-5`}>
-        <h2 className={FACT_TITLE}>No bank machine. No currency exchange.</h2>
-        <p className="max-w-[36ch] text-lg">
-          Neither is at the airport. Have the money you need before you come.
-        </p>
-      </div>
-      <div className="relative h-[74vw] md:col-span-5 md:h-auto">
-        <Image
-          alt="A traveller lifts a suitcase from the baggage belt"
-          className="object-cover"
-          fill
-          sizes="(min-width: 768px) 42vw, 100vw"
-          src="/images/baggage-claim.webp"
-        />
-      </div>
-      <div
-        className={`${FACT} bg-gaa-deep text-white md:col-span-7 md:justify-center`}
-      >
-        <h2 className={FACT_TITLE}>Red Caps carry your bags</h2>
-        <p className="max-w-[36ch] text-lg">
-          Find our porters in the Baggage Reclaim Hall. They take your luggage
-          to your car. For help on the way in, arrange it before you travel.
+      <div className="bg-gaa-ink content-center px-5 py-4.5 text-white md:p-8">
+        <h2 className="text-[clamp(1.4375rem,3vw,2.5rem)] leading-[1.04] font-extrabold tracking-[-0.03em]">
+          No bank machine. No currency exchange.
+        </h2>
+        <p className="mt-1 text-[15px] leading-snug md:text-[17px]">
+          Have the money you need before you come.
         </p>
       </div>
     </section>
@@ -93,7 +80,7 @@ function Carriacou() {
   return (
     <section
       aria-labelledby="carriacou"
-      className="on-dark bg-gaa-dusk relative isolate mt-16 min-h-[42.5rem] overflow-hidden text-white md:mt-24 md:min-h-[clamp(47.5rem,62vw,62.5rem)]"
+      className="on-dark bg-gaa-dusk relative isolate min-h-76 overflow-hidden text-white md:min-h-[27rem]"
     >
       <Image
         alt="A propeller aircraft at Herbert A. Blaize Airport on Carriacou at sunset"
@@ -102,18 +89,21 @@ function Carriacou() {
         sizes="100vw"
         src="/images/herbert-a-blaize.webp"
       />
-      <div className="from-gaa-dusk/85 via-gaa-dusk/60 absolute inset-0 -z-10 bg-linear-to-b via-45% to-transparent to-72%" />
-      <div className="mx-auto max-w-[80rem] px-5 py-14 md:py-20">
-        <h2 className="text-mega max-w-[9ch] font-black" id="carriacou">
+      <div className="from-gaa-dusk/85 via-gaa-dusk/60 absolute inset-0 -z-10 bg-linear-to-b via-55% to-transparent" />
+      <div className="mx-auto max-w-[80rem] px-5 py-6 md:py-11">
+        <h2
+          className="max-w-[10ch] text-[clamp(2.375rem,7vw,5.75rem)] leading-[0.98] font-black tracking-[-0.04em]"
+          id="carriacou"
+        >
           Carry on to Carriacou
         </h2>
-        <p className="my-7 max-w-[40ch] text-xl">
+        <p className="mt-2 mb-4 max-w-[36ch] text-base leading-snug md:text-xl">
           Herbert A. Blaize Airport links Carriacou and Petite Martinique with
           Grenada.
         </p>
         <Button
           asChild
-          className="bg-gaa-yellow text-gaa-ink hover:bg-gaa-yellow-soft min-h-13 rounded-lg px-6 pt-0.5 text-[17px] font-extrabold"
+          className="bg-gaa-yellow text-gaa-ink hover:bg-gaa-yellow-soft min-h-12 rounded-lg px-5 pt-0.5 text-[17px] font-extrabold"
         >
           <Link href="/airports/herbert-a-blaize">See the airport</Link>
         </Button>
@@ -135,9 +125,12 @@ export default function HomePage() {
       />
       <Hero />
       <FlightBand />
+      <AirportDirectory />
+      <PremiumServices />
+      <GoodToKnow />
       <JourneyLine />
       <Facts />
-      <PhotoReel />
+      <VisitGrenada />
       <Carriacou />
     </>
   );

@@ -1,0 +1,21 @@
+<svg
+  preserveAspectRatio="xMidYMax slice"
+  viewBox="0 0 320 200"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <title>Underwater Sculpture Park</title>
+  <path d="M0 0h320v200H0Z" fill="#063f5c" />
+  <path d="M0 0h320v40q-40 12-80 0t-80 0-80 0-80 0Z" fill="#0b8fb0" />
+  <g fill="#8fb7b5">
+    <circle cx="70" cy="98" r="13" />
+    <path d="M52 200v-66q0-20 18-20t18 20v66Z" />
+    <circle cx="130" cy="86" r="14" />
+    <path d="M110 200v-72q0-23 20-23t20 23v72Z" />
+    <circle cx="194" cy="86" r="14" />
+    <path d="M174 200v-72q0-23 20-23t20 23v72Z" />
+    <circle cx="254" cy="98" r="13" />
+    <path d="M236 200v-66q0-20 18-20t18 20v66Z" />
+  </g>
+  <path d="M282 62q-16-14-32 0 16 14 32 0l12-9v18Z" fill="#ffc91f" />
+  <path d="M44 60q-10-9-21 0 11 9 21 0l8-6v12Z" fill="#ff7a59" />
+</svg>

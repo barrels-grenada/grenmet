@@ -6,7 +6,6 @@ import { defineConfig, devices } from "@playwright/test";
 // It lives here so that it uses the root's Playwright dependency. Run from the
 // repository root:
 //   pnpm exec playwright test -c tests/journeys/phone-back/playwright.config.ts
-// PHONE_BACK_WEBKIT=1 also runs it in WebKit (Safari), where that is installed.
 const ORIGIN = "http://localhost:3043";
 
 export default defineConfig({
@@ -26,18 +25,13 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     env: {
-      NEXT_PUBLIC_API_URL: "http://localhost:3099",
-      NEXT_PUBLIC_AUTH_URL: "http://localhost:3098",
+      // Both are answered by the test, on the app's own address.
+      NEXT_PUBLIC_API_URL: ORIGIN,
+      NEXT_PUBLIC_AUTH_URL: ORIGIN,
     },
   },
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] } },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    ...(process.env.PHONE_BACK_WEBKIT
-      ? [
-          { name: "iphone", use: { ...devices["iPhone 15"] } },
-          { name: "safari", use: { ...devices["Desktop Safari"] } },
-        ]
-      : []),
   ],
 });

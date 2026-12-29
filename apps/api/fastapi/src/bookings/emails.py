@@ -92,8 +92,12 @@ def zone_label(tz: ZoneInfo) -> str:
     return f"{tz.key} time"
 
 
+#: The row of a card that holds the time (``reminders`` reads it in a queued mail).
+WHEN_LABEL = "When"
+
+
 def _when_line(mail: BookingEmail) -> str:
-    value = f"{mail.when} ({zone_label(mail.tz)})"
+    value = when_text(mail.starts_at, mail.tz)
     if mail.duration_min:
         value += f" · {layout.duration_label(mail.duration_min)}"
     return value
@@ -102,7 +106,7 @@ def _when_line(mail: BookingEmail) -> str:
 def _rows(mail: BookingEmail, *extra: layout.Row) -> tuple[layout.Row, ...]:
     rows = [
         layout.Row("What", f"{mail.service_name} with {mail.provider_name}"),
-        layout.Row("When", _when_line(mail)),
+        layout.Row(WHEN_LABEL, _when_line(mail)),
     ]
     if mail.add_ons:
         rows.append(layout.Row("Add-ons", ", ".join(mail.add_ons)))
@@ -388,7 +392,7 @@ def customer_confirmed(mail: BookingEmail, *, paid: bool = False) -> layout.Emai
     )
 
 
-def _local_time(moment: datetime, tz: ZoneInfo) -> str:
+def when_text(moment: datetime, tz: ZoneInfo) -> str:
     """ "Friday 27 November 2026, 3:30 PM (Grenada time)" for a naive UTC moment."""
     local = utc_to_local(moment, tz)
     text = local.strftime("%A %d %B %Y, %I:%M %p").replace(" 0", " ")
@@ -407,7 +411,7 @@ def customer_accepted(
     pay button; None when no online payment is available and the business takes
     the payment itself."""
     amount = money_text(amount_minor, mail.currency)
-    deadline = _local_time(pay_by, mail.tz)
+    deadline = when_text(pay_by, mail.tz)
     how = (
         f"Pay {amount} by {deadline} to confirm your booking."
         if pay_url

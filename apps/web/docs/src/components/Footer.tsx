@@ -1,6 +1,7 @@
 "use client";
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
-import { BARRELS_SUPPORT_HREF } from "@barrelsgd/ui/lib/support";
+import { barrelsContactHref } from "@barrelsgd/ui/lib/support";
+import { env } from "@/lib/env";
 
 function SmallPrint() {
   return (
@@ -11,7 +12,7 @@ function SmallPrint() {
       <div className="flex flex-wrap gap-4">
         <a
           className="inline-flex min-h-11 items-center text-sm underline"
-          href={BARRELS_SUPPORT_HREF}
+          href={barrelsContactHref(env.NEXT_PUBLIC_SITE_URL)}
         >
           Contact support
         </a>

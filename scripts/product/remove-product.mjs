@@ -56,11 +56,13 @@ export function readOptions(argv) {
   // The record decides what is deleted, so it is not taken on trust.
   const migration = migrations(root).find(
     ({ path, revision }) =>
-      path === record.migration && revision === record.revision
+      path === record.migration &&
+      path.endsWith(`_${name}_schema.py`) &&
+      revision === record.revision
   );
   if (!migration) {
     throw new UsageError(
-      `${RECORD(name)} names the migration ${record.migration} (${record.revision}), which is not there. Correct it first.`
+      `${RECORD(name)} names the migration ${record.migration} (${record.revision}), which is not there or not its own. Correct it first.`
     );
   }
   return {
@@ -209,9 +211,12 @@ export function removeProduct(plan) {
  * "alembic downgrade" needs is gone, and perhaps never was in a commit.
  */
 export function databaseSteps({ downRevision, name, revision }) {
-  return `A local database that ran with it still names its migration, and the API will not start on it. If yours did, run this in it. It deletes the product's records there:
-  DROP SCHEMA IF EXISTS ${name} CASCADE;
-  UPDATE alembic_version SET version_num = '${downRevision}' WHERE version_num = '${revision}';`;
+  return `A local database that ran with it still names its migration, and the API will not start on it. If yours did, run this in it. It deletes the product's records there, and stops without a change when the database is at another migration:
+  DO $$ BEGIN
+    UPDATE alembic_version SET version_num = '${downRevision}' WHERE version_num = '${revision}';
+    IF NOT FOUND THEN RAISE EXCEPTION 'Not at ${revision}: nothing was changed'; END IF;
+    DROP SCHEMA IF EXISTS ${name} CASCADE;
+  END $$;`;
 }
 
 /** Tracked files that still say the name, outside the generated ones. */

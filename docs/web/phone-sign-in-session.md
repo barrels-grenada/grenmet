@@ -64,7 +64,7 @@ turns.
 
 | App | State |
 | --- | --- |
-| New products (`scripts/product`) | on the shared class, through the Salesbus files they copy |
+| New products (`scripts/product`) | on the shared class, through the Parking files they copy |
 | Salesbus | on the shared class |
 | Parking | on the shared class |
 | Shop Keeper | next, once Salesbus has run on staging: needs `userId()` and the key listing |

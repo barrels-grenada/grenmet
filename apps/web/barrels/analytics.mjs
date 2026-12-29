@@ -106,12 +106,6 @@ accept.addEventListener("click", () =>
 document
   .getElementById("analytics-decline")
   .addEventListener("click", () => choose("declined"));
-document
-  .querySelector('a[href="https://eugine.me/"]')
-  ?.addEventListener("click", () => {
-    if (config && readConsent() === "accepted")
-      captureGoogleEvent(config, "personal_site_clicked", {});
-  });
 window.addEventListener("storage", sync);
 window.addEventListener("focus", sync);
 window.setInterval(sync, 60_000);

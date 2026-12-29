@@ -11,6 +11,11 @@
 // they cannot drift apart (#2792). The merge hook's own REVIEW_LINES check in
 // .claude/hooks/block-dangerous-git.mjs is a separate, stricter copy.
 
+// How the comment of the automatic review starts (codex-review.mjs). It is
+// advice, so the merge gate never reads such a comment as a review record.
+export const AUTOMATIC_REVIEW_HEADING =
+  "**Codex read-only review (fresh context)**";
+
 // Reviewer: no commas or parentheses. Sha: exactly 40 hex digits, ended by the
 // closing parenthesis or by ";". Free text may not hold parentheses or newlines.
 export const SECURITY_REVIEW_LINE =
@@ -30,7 +35,9 @@ export const CODE_REVIEW_LINE =
   /^Code review: no blocking findings \(([^(),\n]+),[ \t]*([0-9a-f]{40})(?:;[^()\n]*)?\)\.?[ \t]*\r?$/gimu;
 
 function visibleReviews(body, pattern) {
-  const visible = String(body ?? "").replace(HTML_COMMENT, "").replace(CODE_FENCE, "");
+  const visible = String(body ?? "")
+    .replace(HTML_COMMENT, "")
+    .replace(CODE_FENCE, "");
   return [...visible.matchAll(pattern)].map((match) => ({
     reviewer: match[1].trim(),
     sha: match[2].toLowerCase(),

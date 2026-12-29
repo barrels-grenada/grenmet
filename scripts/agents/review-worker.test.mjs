@@ -2295,6 +2295,43 @@ test("a finished code review does not reset the unusable security reviews of a h
   assert.equal(settled.get(588).unusable, 2);
 });
 
+test("unusable reviews are kept while a pull request is a draft", () => {
+  const root = mkdtempSync(join(tmpdir(), "review-draft-"));
+  const realLog = console.log;
+  try {
+    assert.equal(spawnSync("git", ["init", "-q"], { cwd: root }).status, 0);
+    const path = settledPath(root, true);
+    const entry = {
+      head: HEAD,
+      base: BASE,
+      labels: "",
+      merge: false,
+      attempts: 2,
+      failures: 2,
+      unusable: 2,
+      retryAt: T0,
+    };
+    // 588 and 589 are no candidates of this run.
+    writeSettled(
+      path,
+      new Map([
+        [588, entry],
+        [589, { ...entry, unusable: 0 }],
+      ])
+    );
+    const { api } = queueApi();
+    api.list = () => [1];
+    console.log = () => undefined;
+    assert.equal(run(["--once", "--advisory"], root, api), 0);
+    const after = readSettled(path);
+    assert.equal(after.get(588).unusable, 2);
+    assert.equal(after.has(589), false);
+  } finally {
+    console.log = realLog;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the back-off starts when the failed review ends", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: T0 });
   const settled = new Map();

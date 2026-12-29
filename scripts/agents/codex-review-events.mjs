@@ -44,6 +44,15 @@ export function fatalError(events) {
   return message;
 }
 
+/** Whether the model got far enough to start a command or to end its turn. */
+export function usedAllowance(events) {
+  for (const { item, type } of parsedEvents(events)) {
+    if (type === "turn.completed" || item?.type === "command_execution")
+      return true;
+  }
+  return false;
+}
+
 function* completedCommands(events) {
   for (const { item, type } of parsedEvents(events)) {
     if (type === "item.completed" && item?.type === "command_execution") {

@@ -650,7 +650,8 @@ function fakeSpawn({
   codexError,
   codexErrorOutput = "",
   diffStatus = 0,
-  diffOutput = "diff --git a/docs/a.md b/docs/a.md\n+reviewable change\n",
+  changed = "answer.mjs\0",
+  diffOutput = "diff --git a/answer.mjs b/answer.mjs\n+reviewable change\n",
   events = (dir) =>
     codexStatus === 0 && writesOutput
       ? commandEvent(shell(`cat ${dir}/answer.mjs`), SOURCE_LINE)
@@ -695,7 +696,10 @@ function fakeSpawn({
       writeFileSync(join(state.pinDir, "answer.mjs"), `${SOURCE_LINE}\n`);
     }
     if (cmd === "git" && args[0] === "diff") {
-      return { status: diffStatus, stdout: diffOutput };
+      return {
+        status: diffStatus,
+        stdout: args.includes("--name-only") ? changed : diffOutput,
+      };
     }
     if (cmd === "codex" || cmd === SYSTEMD_RUN) {
       const codexArgs =
@@ -918,6 +922,21 @@ test("a run without an answer counts when Codex had worked, unless an outage end
       NO_REVIEW_STATUS,
     ],
     [{ codexStatus: 1, events: () => "" }, 1],
+    // Stopped during its first command, and an answer that cannot be used.
+    [
+      {
+        codexStatus: 1,
+        events: () => work.replace("item.completed", "item.started"),
+      },
+      NO_REVIEW_STATUS,
+    ],
+    [
+      {
+        events: () => JSON.stringify({ type: "turn.completed" }),
+        findings: "",
+      },
+      NO_REVIEW_STATUS,
+    ],
     [{ codexError: new Error("ENOENT") }, 1],
     [{ events: () => "", writesOutput: false }, 1],
   ];
@@ -1040,6 +1059,10 @@ test("an answer without an opened source file is a tool failure: no comment, no 
     "a failed command": (dir) =>
       commandEvent(shell(`cat ${dir}/answer.mjs`), SOURCE_LINE, 1),
     "only a listing": (dir) => commandEvent(`ls ${dir}`, "answer.mjs"),
+    "only an unchanged file": (dir) => {
+      writeFileSync(join(dir, "other.mjs"), "other\n");
+      return commandEvent(shell(`cat ${dir}/other.mjs`), "other");
+    },
     "only instructions": (dir) => {
       writeFileSync(join(dir, "AGENTS.md"), "rules for the agents\n");
       return commandEvent(

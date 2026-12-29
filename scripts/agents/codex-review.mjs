@@ -55,12 +55,14 @@ import { findPrivateContent } from "../guardrails/check-private-content.mjs";
 import { DEFAULT_BASE } from "../verification/receipt.mjs";
 import { scrubbedEnv } from "./benchmark.mjs";
 import {
+  changedPaths,
   countCommands,
   errorMessages,
   fatalError,
   HOW_TO_OPEN,
   hasReadSource,
   openedFiles,
+  usedAllowance,
 } from "./codex-review-events.mjs";
 import { collect, render } from "./review-handoff.mjs";
 import {
@@ -1028,18 +1030,33 @@ function reportCodexFailure(codex) {
   );
 }
 
+/** The files that this review is about, by their names in Git. */
+function collectChangedPaths(root, info, spawn) {
+  const from = info.reviewBase ?? info.mergeBase;
+  const result = spawn(
+    "git",
+    ["diff", "--name-only", "-z", "--no-renames", from, info.head],
+    { cwd: root, encoding: "utf8", maxBuffer: REVIEW_DIFF_MAX_BYTES }
+  );
+  const changed = changedPaths(result.stdout);
+  if (result.status !== 0 || result.error || changed.length === 0) {
+    throw new Error("Could not collect the changed files for review.");
+  }
+  return changed;
+}
+
 /**
  * What a finished review opened and ran; a failed process has read nothing. An
  * error here must not escape: the model has run, so the attempt has to count.
  */
-function describeReading(codex, dir, diff) {
+function describeReading(codex, dir, changed) {
   let opened = 0;
   let isReview = false;
   try {
     if (codex.status === 0) {
       const files = openedFiles(codex.stdout, { dir });
       opened = files.length;
-      isReview = hasReadSource(files, diff, dir);
+      isReview = hasReadSource(files, changed, dir);
     }
   } catch {
     console.error("The files that Codex opened could not be determined.");
@@ -1052,16 +1069,15 @@ function describeReading(codex, dir, diff) {
 }
 
 /**
- * The status of a run without a usable answer. Once a command had completed it
- * used the allowance, so it counts as an attempt, unless Codex ended the run
+ * The status of a run without a usable answer. Once a command had started or the
+ * model had answered it used the allowance, so it counts, unless Codex ended it
  * itself because of an outage or usage limit. Only the event that ends the run
  * says so: a warning that it recovered from must not excuse a later time-out.
  */
 function failedRunStatus(codex) {
-  const { failed, worked } = countCommands(codex.stdout);
   const ending = codexDiagnosticStderr(fatalError(codex.stdout));
   if (
-    failed + worked > 0 &&
+    usedAllowance(codex.stdout) &&
     !OUTAGES.some((category) => ending.includes(category))
   ) {
     return NO_REVIEW_MARKER;
@@ -1094,9 +1110,11 @@ function runReview({
   try {
     writeFileSync(schemaFile, JSON.stringify(REVIEW_SCHEMA));
     pin = pinHead(root, info.head, spawn, runtimeRoot);
+    let changed;
     let diff;
     try {
       diff = collectReviewDiff(root, info, spawn);
+      changed = collectChangedPaths(root, info, spawn);
     } catch (error) {
       if (error?.diffTooLarge) {
         console.error(
@@ -1155,7 +1173,7 @@ function runReview({
       stopReviewUnit(sandboxUnit, spawn, dir);
     }
     // Compared with the checkout, so before it is released.
-    const reading = describeReading(codex, pin.dir, diff);
+    const reading = describeReading(codex, pin.dir, changed);
     pin.release();
     pin = undefined;
     if (codex.status !== 0) {

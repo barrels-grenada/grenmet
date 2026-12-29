@@ -1803,8 +1803,11 @@ export function run(argv, root = ROOT, api = services(root)) {
       ? readBranchSyncConflicts(conflictPath)
       : new Map();
     const settled = settledFile ? readSettled(settledFile) : undefined;
-    for (const key of settled?.keys() ?? [])
-      if (!candidates.includes(key)) settled.delete(key);
+    // A draft is no candidate, but its unusable reviews still count when it is
+    // ready again on the same head.
+    for (const [key, entry] of settled ?? [])
+      if (!(candidates.includes(key) || entry.unusable > 0))
+        settled.delete(key);
     const errors = processQueue(
       candidates,
       options,

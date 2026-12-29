@@ -69,7 +69,7 @@ The worker now takes no lock when nothing could change the outcome:
   posts nothing and writes no receipt when Codex opened no changed source file with
   a command of its own (searches, pipes, joined commands and instruction files such as
   `AGENTS.md` do not count, except in a change of instructions only), when the
-  time or output limit ended it after it had run a command, when its answer is
+  time or output limit ended it after it had started a command, when its answer is
   missing or malformed after that, or when posting is refused before GitHub is
   asked (the private-content or secret check, or a head that is not pushed). It
   counts toward the limit of three, because each attempt uses the reviewer's

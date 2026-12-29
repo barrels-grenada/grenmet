@@ -79,6 +79,8 @@ const REVIEW_HOST_PATHS = [
   // Every socket of a service on this host. The review's own directories and the
   // resolver file are bound back in.
   "/run",
+  // The system logs, which some accounts may read.
+  "/var/log",
 ];
 
 const PUSHED_LINE = /^Pushed: .*$/mu;

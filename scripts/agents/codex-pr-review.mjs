@@ -73,6 +73,9 @@ import {
   stopReviewUnit,
   systemdClientEnv,
 } from "./codex-review.mjs";
+import { countCommands, openedFiles } from "./codex-review-events.mjs";
+
+export { countCommands, openedFiles } from "./codex-review-events.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_CLEAN = 0;
@@ -262,111 +265,6 @@ export function buildCodexArgs({ dir, lastMessageFile, model }) {
   ];
 }
 
-/** How many commands of the review worked and failed, from `codex exec --json`. */
-export function countCommands(events) {
-  const count = { failed: 0, worked: 0 };
-  for (const line of String(events ?? "").split("\n")) {
-    try {
-      const { item, type } = JSON.parse(line);
-      if (type === "item.completed" && item?.type === "command_execution") {
-        count[item.exit_code === 0 ? "worked" : "failed"]++;
-      }
-    } catch {
-      // Not an event.
-    }
-  }
-  return count;
-}
-
-const QUOTING = /["'\\]/gu;
-const HERE = /(?<![\w.])\.\//gu;
-const PATH_CHARACTER = /[\w./-]/u;
-// `rg -n` and `grep -n` begin a line with the path and the line number.
-const SEARCH_HIT = /^(?:\.\/)?([^:\n]+):\d+:/gmu;
-const READS_DIFF = /pr-\d+\.diff|\.\.\/work\b/u;
-const MIN_LINE_LENGTH = 8;
-
-/** Whether the text holds this path itself, not a longer one around it. */
-function namesPath(text, path) {
-  for (
-    let at = text.indexOf(path);
-    at !== -1;
-    at = text.indexOf(path, at + 1)
-  ) {
-    const around = `${text[at - 1] ?? " "}${text[at + path.length] ?? " "}`;
-    if (!PATH_CHARACTER.test(around)) return true;
-  }
-  return false;
-}
-
-/** Whether text of the file is in the output: a listing shows only its name. */
-function showsContent(output, file) {
-  const content = readFileSync(file, "utf8").trim();
-  if (content === "") return false;
-  if (content.length < MIN_LINE_LENGTH) {
-    return output.split("\n").includes(content);
-  }
-  return (
-    output.includes(content) ||
-    content
-      .split("\n")
-      .map((line) => line.trim())
-      .some((line) => line.length >= MIN_LINE_LENGTH && output.includes(line))
-  );
-}
-
-/**
- * The files of the copy that a working command named and whose text is in its
- * output. It shows that codex read from them, not that it read them to the end.
- * A command that also names the folder of the diff does not count: the text of
- * a changed file is in the diff too.
- */
-export function openedFiles(events, { dir, work }) {
-  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
-  const opened = new Set();
-  for (const line of String(events ?? "").split("\n")) {
-    let event;
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    const { item, type } = event ?? {};
-    if (
-      type !== "item.completed" ||
-      item?.type !== "command_execution" ||
-      item.exit_code !== 0 ||
-      !item.aggregated_output ||
-      READS_DIFF.test(item.command) ||
-      String(item.command).includes(work)
-    ) {
-      continue;
-    }
-    const output = item.aggregated_output;
-    const command = String(item.command)
-      .replaceAll(QUOTING, "")
-      .replaceAll(`${dir}/`, "")
-      .replaceAll(HERE, "");
-    const hits = new Set(
-      [...output.matchAll(SEARCH_HIT)].map(([, path]) =>
-        path.replace(`${dir}/`, "")
-      )
-    );
-    for (const file of files) {
-      if (
-        !opened.has(file) &&
-        (hits.has(file) || namesPath(command, file)) &&
-        showsContent(output, join(dir, file))
-      ) {
-        opened.add(file);
-      }
-    }
-  }
-  return [...opened].sort();
-}
-
 // True when `child` is `parent` or inside it.
 export function isWithin(parent, child) {
   const rel = relative(parent, child);
@@ -479,6 +377,12 @@ export function parseCatFileBatch(buffer) {
   return objects;
 }
 
+const AMBIGUOUS_NAME = /[,"\p{Cc}]/u;
+const MEGABYTE = 1024 * 1024;
+// The copy is in the user's runtime folder, which is memory that other services
+// share. The whole repository held 158 MB on 29 Dec 2026.
+const MAX_COPY_BYTES = 400 * MEGABYTE;
+
 // Write the regular files of `ref` that `include` accepts into `dest`, from
 // git objects: no checkout, no attributes, no symlinks or submodules.
 export function materialiseTree({ run, repoRoot, ref, dest, include }) {
@@ -491,6 +395,12 @@ export function materialiseTree({ run, repoRoot, ref, dest, include }) {
       isSafePath(entry.path) &&
       include(entry.path)
   );
+  const bytes = entries.reduce((sum, entry) => sum + entry.size, 0);
+  if (bytes > MAX_COPY_BYTES) {
+    throw new Error(
+      `the files of ${ref} hold ${Math.ceil(bytes / MEGABYTE)} MB, over the limit of ${MAX_COPY_BYTES / MEGABYTE} MB for the copy; nothing was written`
+    );
+  }
   const written = [];
   for (const batch of batches(entries)) {
     const output = run("git", ["cat-file", "--batch"], {
@@ -541,6 +451,17 @@ export function unpackTree({ run, repoRoot, sha, trustedRef, dest }) {
 export function loginFile(env) {
   const source = env.CODEX_HOME || (env.HOME && join(env.HOME, ".codex"));
   return source ? join(source, "auth.json") : null;
+}
+
+/**
+ * A file from a folder that the unit could write, read after the unit has ended:
+ * a link there could name any file of the user.
+ */
+export function readWritten(path) {
+  if (!lstatSync(path).isFile()) {
+    throw new Error(`${basename(path)} is not a regular file`);
+  }
+  return readFileSync(path, "utf8");
 }
 
 function checkLogin(env) {
@@ -851,7 +772,7 @@ function reviewWithLogin(
   if (result.error || result.status === null) {
     stopReviewUnit(unitName, ctx.spawn, work);
   }
-  const refreshed = readFileSync(join(home.dir, "auth.json"), "utf8");
+  const refreshed = readWritten(join(home.dir, "auth.json"));
   const secrets = [
     ...loginSecrets(refreshed),
     ...loginSecrets(readFileSync(loginFile(ctx.env), "utf8")),
@@ -862,7 +783,7 @@ function reviewWithLogin(
   );
   writeFileSync(outputFile, log.text, { mode: 0o600 });
   const message = redactSecrets(
-    existsSync(lastMessageFile) ? readFileSync(lastMessageFile, "utf8") : "",
+    existsSync(lastMessageFile) ? readWritten(lastMessageFile) : "",
     secrets
   );
   rmSync(lastMessageFile, { force: true });
@@ -889,6 +810,10 @@ function reviewWithLogin(
   };
 }
 
+// A name with a comma, quote or line break could pass for several entries.
+const printedName = (name) =>
+  AMBIGUOUS_NAME.test(name) ? JSON.stringify(name) : name;
+
 function printResult(
   stdout,
   options,
@@ -905,7 +830,7 @@ function printResult(
   );
   stdout(
     sanitizeForTerminal(
-      `Source files it read from (${files.length}): ${files.join(", ") || "none"}`
+      `Source files it read from (${files.length}): ${files.map(printedName).join(", ") || "none"}`
     )
   );
   stdout("");
@@ -993,6 +918,8 @@ function review(options, ctx) {
 // defers handlers until codex returns; the unit's own time limit ends codex if
 // this process is killed outright.
 let activeOutDir = null;
+// SIGHUP: the terminal was closed.
+const SIGNAL_EXIT = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
 
 export function trackOutDir(dir) {
   activeOutDir = dir;
@@ -1003,7 +930,7 @@ export function removeOnSignal(signal) {
     rmSync(activeOutDir, { force: true, recursive: true });
     activeOutDir = null;
   }
-  return signal === "SIGINT" ? 130 : 143;
+  return SIGNAL_EXIT[signal];
 }
 
 export function run(argv, deps = {}) {
@@ -1047,7 +974,7 @@ export function run(argv, deps = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const signal of ["SIGINT", "SIGTERM"]) {
+  for (const signal of Object.keys(SIGNAL_EXIT)) {
     process.once(signal, () => process.exit(removeOnSignal(signal)));
   }
   process.exitCode = run(process.argv.slice(2));

@@ -6,8 +6,9 @@
 /**
  * @description Measures of a value over the days that have both sides; null when none has.
  * Errors are forecast minus observed. ``skill`` is 1 minus our mean absolute error
- * over that of persistence (the last value known when it was made), over the days both
- * have: 1 is perfect, 0 is no better than persistence.
+ * over that of persistence, over the days both have. Persistence is the maximum of the
+ * day the forecast was made, the night that ended on it, and for the other values the
+ * last whole period that ended on it: 1 is perfect, 0 is no better than persistence.
  */
 export type ValueScores = {
   days: number;

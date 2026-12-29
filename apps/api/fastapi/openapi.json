@@ -211322,7 +211322,7 @@
           "min_abs_error_c"
         ],
         "title": "ReferenceDay",
-        "description": "What a free global model said for the day, issued the day before.\n\nShown beside the published forecast, never in place of it. Errors are against\nthe same approved observation; null when either side is missing."
+        "description": "What a free global model said for the day, issued the day before.\n\nShown beside the published forecast, never in place of it. Errors are against\nthe same approved observation; null when either side is missing. The minimum has no\nerror yet: the model's is from midnight to midnight, ours of another period."
       },
       "ReferenceSummary": {
         "properties": {
@@ -211482,7 +211482,7 @@
           "reference_min_mae_c"
         ],
         "title": "ReferenceSummary",
-        "description": "Our forecast and the reference over the same days only.\n\nEach pair of mean errors covers the days where both forecasts have an error, so\nthe two are comparable. A mean is null when no such day exists."
+        "description": "Our forecast and the reference over the same days only.\n\nEach pair of mean errors covers the days where both forecasts have an error, so\nthe two are comparable. A mean is null when no such day exists. Only the maximum is\ncompared for now: a model's minimum covers another period than ours."
       },
       "RefundCreate": {
         "properties": {
@@ -239990,7 +239990,7 @@
           "skill"
         ],
         "title": "ValueScores",
-        "description": "Measures of a value over the days that have both sides; null when none has.\n\nErrors are forecast minus observed. ``skill`` is 1 minus our mean absolute error\nover that of persistence (the last value known when it was made), over the days both\nhave: 1 is perfect, 0 is no better than persistence."
+        "description": "Measures of a value over the days that have both sides; null when none has.\n\nErrors are forecast minus observed. ``skill`` is 1 minus our mean absolute error\nover that of persistence, over the days both have. Persistence is the maximum of the\nday the forecast was made, the night that ended on it, and for the other values the\nlast whole period that ended on it: 1 is perfect, 0 is no better than persistence."
       },
       "VapidPublicKey": {
         "properties": {

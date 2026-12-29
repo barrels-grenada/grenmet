@@ -9,8 +9,9 @@ Day 1 is the lowest in those 24 hours. The minimum of the block Tonight
 
 What is matched: the forecast for a Grenada day as the evening outlook of the
 day before gave it (``day1Max``, ``day1Min``, ``day1RainChance``, ``day1Wind...``).
-Day 1 uses the outlook in force before midnight. Tonight uses the outlook
-in force at 18:00. The public forecast is national; the station comparison says so
+Day 1 uses the last version saved before midnight. Tonight uses the last version saved
+before 20:00: a small correction after 18:00 still counts, a change after the event does
+not. The public forecast is national; the station comparison says so
 (``docs/operations/forecast-quality.md``).
 
 Rain: GMS has not defined the rain chance event, so the reading here is
@@ -43,6 +44,8 @@ _POINTS = (
     *("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE"),
     *("S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"),
 )
+#: Tonight counts what was saved up to this long before midnight (20:00).
+TONIGHT_CLOSES = timedelta(hours=4)
 #: Above any wind; an older issue with more is a typing error.
 MAX_KT = 250
 
@@ -171,13 +174,12 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
             if day is None or not first <= day <= last:
                 continue
             midnight = _day_start(day)
-            cutoffs = (
-                (chosen, midnight - timedelta(microseconds=1)),
-                (tonight, midnight - timedelta(hours=6)),
-            )
-            for picks, cutoff in cutoffs:
+            for picks, cutoff in (
+                (chosen, midnight),
+                (tonight, midnight - TONIGHT_CLOSES),
+            ):
                 active = next(
-                    (row for row in reversed(revisions) if row["created_at"] <= cutoff),
+                    (row for row in reversed(revisions) if row["created_at"] < cutoff),
                     None,
                 )
                 if (

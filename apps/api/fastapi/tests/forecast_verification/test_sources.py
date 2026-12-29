@@ -147,8 +147,15 @@ async def test_the_forecast_is_the_last_revision_before_the_day_began(
     assert day.rain_expected is False
 
 
-async def test_tonight_uses_the_revision_at_six_not_midnight(
-    weather: async_sessionmaker[AsyncSession],
+@pytest.mark.parametrize(
+    ("corrected", "tonight"),
+    [
+        (datetime(2026, 12, 9, 23, 59, 59, tzinfo=UTC), Decimal(23)),
+        (datetime(2026, 12, 10, 0, 0, tzinfo=UTC), Decimal(24)),
+    ],
+)
+async def test_tonight_uses_the_last_version_saved_before_eight(
+    weather: async_sessionmaker[AsyncSession], corrected: datetime, tonight: Decimal
 ) -> None:
     product = uuid4()
     await _revision(
@@ -162,11 +169,29 @@ async def test_tonight_uses_the_revision_at_six_not_midnight(
         weather,
         product=product,
         revision=2,
+        created=corrected,
+        day1={"minTemperature": "23", "day1Max": "31"},
+    )
+    await _revision(
+        weather,
+        product=product,
+        revision=3,
         created=at(10, 3),
         day1={"minTemperature": "20", "day1Max": "32"},
     )
     (day,) = await wx_source.forecast_days(DAY, DAY)
-    assert (day.revision, day.max_c, day.tonight_min_c) == (2, Decimal(32), Decimal(24))
+    assert (day.revision, day.max_c, day.tonight_min_c) == (3, Decimal(32), tonight)
+
+
+async def test_an_outlook_first_published_after_eight_gives_tonight_nothing(
+    weather: async_sessionmaker[AsyncSession],
+) -> None:
+    fields = {"minTemperature": "23", "day1Max": "31"}
+    await _revision(
+        weather, product=uuid4(), revision=1, created=at(10, 1), day1=fields
+    )
+    (day,) = await wx_source.forecast_days(DAY, DAY)
+    assert (day.max_c, day.tonight_min_c) == (Decimal(31), None)
 
 
 async def test_withdrawal_counts_even_if_the_draft_changed_issue_date(
@@ -426,28 +451,17 @@ async def test_a_low_after_seven_cannot_score_either_window(
     for hour in (9, 10, 11):
         await _reading(register, at(11, hour), air_temp="240")
     await _reading(register, at(11, 11, 30), air_temp="200")
-    await _reading(register, at(11, 12), air_temp="210", s3_min_temp="200")
+    await _reading(register, at(11, 12), air_temp="210", s3_min_temp="240")
     (_, day), (night, _) = await _lows(), await _lows(DAY + timedelta(days=1))
-    assert day is None
-    assert night is None
+    assert (night, day) == (Decimal("24.0"), Decimal("24.0"))
 
 
 @pytest.mark.parametrize(
-    ("at_seven", "at_eight", "expected"),
-    [
-        ("244", "248", Decimal("24.1")),
-        ("244", "245", Decimal("24.1")),
-        ("244", "244", Decimal("24.1")),
-        ("244", "242", None),
-        (None, "248", Decimal("24.1")),
-        (None, "245", None),
-    ],
+    ("at_seven", "at_eight"),
+    [("244", "248"), ("244", "242"), (None, "248"), (None, "245")],
 )
-async def test_the_dawn_low_counts_unless_air_is_still_falling(
-    register: AsyncSession,
-    at_seven: str | None,
-    at_eight: str,
-    expected: Decimal | None,
+async def test_the_low_of_the_eight_o_clock_report_always_counts(
+    register: AsyncSession, at_seven: str | None, at_eight: str
 ) -> None:
     await _hours(register, at(10, 12), 21)
     await _reading(register, at(11, 9), air_temp="251")
@@ -456,7 +470,7 @@ async def test_the_dawn_low_counts_unless_air_is_still_falling(
         await _reading(register, at(11, 11), air_temp=at_seven)
     await _reading(register, at(11, 12), air_temp=at_eight, s3_min_temp="241")
     (_, day), (night, _) = await _lows(), await _lows(DAY + timedelta(days=1))
-    assert (night, day) == (expected, expected)
+    assert (night, day) == (Decimal("24.1"), Decimal("24.1"))
 
 
 async def test_the_minima_of_a_night_and_of_a_day(register: AsyncSession) -> None:

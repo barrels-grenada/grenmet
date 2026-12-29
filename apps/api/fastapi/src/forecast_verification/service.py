@@ -59,7 +59,7 @@ BASIS = (
     "record at MBIA (78958). Scores show how the national forecast fared at the "
     "airport, not how accurate it is across Grenada. The forecast matched is the "
     "evening outlook of the day before, as last published before midnight in Grenada. "
-    "Tonight uses the outlook in force at 6 PM. "
+    "Tonight uses the last version saved before 8 PM. "
     "A forecast day runs from 7 AM to 7 AM: its minimum is the lowest in those 24 "
     "hours, and the minimum of Tonight the lowest from 6 PM to 7 AM before it. "
     "Rain is a 24 hour total of 0.2 mm or more, read at 8 AM the next day, so it "
@@ -91,11 +91,6 @@ def _row(
     scored = scoring.score_day(day, seen)
     # The night after yesterday is not over: its winds would be those of a part.
     wind_window_complete = day.day + one < today
-    maximum_report = max(
-        (reading for reading in before.max_readings if reading[0] <= day.published_at),
-        key=lambda reading: reading[0],
-        default=None,
-    )
     return {
         "station_id": MBIA_STATION,
         "day": day.day,
@@ -121,7 +116,9 @@ def _row(
         "observed_wind_hours": seen.wind_hours,
         "observed_gust_kt": seen.gust_kt,
         "wind_window_complete": wind_window_complete,
-        "persistence_max_c": maximum_report[1] if maximum_report else None,
+        # The whole maximum of the day the forecast was made, also when its last report
+        # came later: the heat of the day is over by then.
+        "persistence_max_c": before.max_c,
         "persistence_min_c": last_whole.day_min_c,
         "persistence_tonight_min_c": before.min_c,
         "persistence_rain": None
@@ -317,52 +314,37 @@ def _error(forecast: Decimal | None, observed: Decimal | None) -> float | None:
 def _reference_summary(
     rows: list[DailyScore], reference: dict[date, ReferenceForecast], source: str
 ) -> ReferenceSummary | None:
-    """Bias, MAE and RMSE of both forecasts over the days where both have one.
+    """Bias, MAE and RMSE of both maxima over the days where both have one.
 
-    The model's day is a calendar day, so its minimum is that of the night before the
-    forecast day: it is compared with the minimum of Tonight."""
+    The minimum is not compared: the model gives one from midnight to midnight, which can
+    be that of another night. That needs its hourly values, 18:00 to 07:00."""
     if not reference:
         return None
-    # Signed errors (forecast minus observed) per element: ours, then the reference.
-    errors: dict[str, tuple[list[float], list[float]]] = {
-        "max": ([], []),
-        "min": ([], []),
-    }
+    # Signed errors (forecast minus observed).
+    published: list[float] = []
+    modelled: list[float] = []
     for row in rows:
         ref = reference.get(row.day)
         if ref is None:
             continue
-        for name, ours, theirs, seen in (
-            ("max", row.forecast_max_c, ref.max_c, row.observed_max_c),
-            (
-                "min",
-                row.forecast_tonight_min_c,
-                ref.min_c,
-                row.observed_tonight_min_c,
-            ),
-        ):
-            ours_error = scoring.signed(ours, seen)
-            their_error = scoring.signed(theirs, seen)
-            if ours_error is not None and their_error is not None:
-                errors[name][0].append(ours_error)
-                errors[name][1].append(their_error)
+        ours = scoring.signed(row.forecast_max_c, row.observed_max_c)
+        theirs = scoring.signed(ref.max_c, row.observed_max_c)
+        if ours is not None and theirs is not None:
+            published.append(ours)
+            modelled.append(theirs)
 
     return ReferenceSummary(
         source=source,
-        max_compared_days=len(errors["max"][0]),
-        published_max_mae_c=_rounded(scoring.mean_absolute(errors["max"][0])),
-        reference_max_mae_c=_rounded(scoring.mean_absolute(errors["max"][1])),
-        published_max_bias_c=_rounded(scoring.mean(errors["max"][0])),
-        reference_max_bias_c=_rounded(scoring.mean(errors["max"][1])),
-        published_max_rmse_c=_rounded(scoring.rmse(errors["max"][0])),
-        reference_max_rmse_c=_rounded(scoring.rmse(errors["max"][1])),
-        min_compared_days=len(errors["min"][0]),
-        published_min_mae_c=_rounded(scoring.mean_absolute(errors["min"][0])),
-        reference_min_mae_c=_rounded(scoring.mean_absolute(errors["min"][1])),
-        published_min_bias_c=_rounded(scoring.mean(errors["min"][0])),
-        reference_min_bias_c=_rounded(scoring.mean(errors["min"][1])),
-        published_min_rmse_c=_rounded(scoring.rmse(errors["min"][0])),
-        reference_min_rmse_c=_rounded(scoring.rmse(errors["min"][1])),
+        max_compared_days=len(published),
+        published_max_mae_c=_rounded(scoring.mean_absolute(published)),
+        reference_max_mae_c=_rounded(scoring.mean_absolute(modelled)),
+        published_max_bias_c=_rounded(scoring.mean(published)),
+        reference_max_bias_c=_rounded(scoring.mean(modelled)),
+        published_max_rmse_c=_rounded(scoring.rmse(published)),
+        reference_max_rmse_c=_rounded(scoring.rmse(modelled)),
+        min_compared_days=0,
+        published_min_mae_c=None,
+        reference_min_mae_c=None,
     )
 
 
@@ -523,7 +505,7 @@ def _reference_day(
         min_c=_float(ref.min_c),
         precipitation_mm=_float(ref.precipitation_mm),
         max_abs_error_c=_error(ref.max_c, score.observed_max_c),
-        min_abs_error_c=_error(ref.min_c, score.observed_tonight_min_c),
+        min_abs_error_c=None,  # its day is another one: ``_reference_summary``
     )
 
 

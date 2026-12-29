@@ -35,6 +35,8 @@ of approved hours needed to score wind. `wind.observed_max_kt` can still show
 the highest available reading when `wind.observed_hours` is below that minimum.
 When `wind.window_complete` is false, the API returns the approved hour count so far.
 Wind speed error and direction result are null until the window closes.
+A weather model (`reference`, `ecmwf_reference`) is compared on the maximum only: its
+`min_abs_error_c` and the minimum fields of its summary are null and `min_compared_days` is 0.
 
 ## Scoped HR account administration
 

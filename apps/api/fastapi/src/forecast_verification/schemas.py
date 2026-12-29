@@ -12,7 +12,8 @@ class ReferenceDay(BaseModel):
     """What a free global model said for the day, issued the day before.
 
     Shown beside the published forecast, never in place of it. Errors are against
-    the same approved observation; null when either side is missing."""
+    the same approved observation; null when either side is missing. The minimum has no
+    error yet: the model's is from midnight to midnight, ours of another period."""
 
     source: str
     issued_on: date
@@ -65,7 +66,7 @@ class VerificationDay(BaseModel):
     max_abs_error_c: float | None
     min_abs_error_c: float | None
     rain_outcome: RainOutcome | None
-    #: The night before the day, from the outlook in force at 18:00. The other
+    #: The night before the day, from the last version saved before 20:00. The other
     #: minimum is the lowest of the day's own 24 hours.
     forecast_tonight_min_c: float | None = None
     observed_tonight_min_c: float | None = None
@@ -80,7 +81,8 @@ class ReferenceSummary(BaseModel):
     """Our forecast and the reference over the same days only.
 
     Each pair of mean errors covers the days where both forecasts have an error, so
-    the two are comparable. A mean is null when no such day exists."""
+    the two are comparable. A mean is null when no such day exists. Only the maximum is
+    compared for now: a model's minimum covers another period than ours."""
 
     source: str
     max_compared_days: int
@@ -104,8 +106,9 @@ class ValueScores(BaseModel):
     """Measures of a value over the days that have both sides; null when none has.
 
     Errors are forecast minus observed. ``skill`` is 1 minus our mean absolute error
-    over that of persistence (the last value known when it was made), over the days both
-    have: 1 is perfect, 0 is no better than persistence."""
+    over that of persistence, over the days both have. Persistence is the maximum of the
+    day the forecast was made, the night that ended on it, and for the other values the
+    last whole period that ended on it: 1 is perfect, 0 is no better than persistence."""
 
     days: int
     small_sample: bool

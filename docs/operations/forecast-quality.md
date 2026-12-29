@@ -4,7 +4,7 @@
 
 **Owner:** GMS (forecast practice); maintained by Barrels Grenada
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-29
 
 Scope: morning, midday and evening public forecasts in the weather-product desk.
 This audit distinguishes editing checks, publication review and verification
@@ -100,8 +100,9 @@ and stores both sides. The org route `GET /forecast-verification/org/mbia` retur
 GMS Admin shows them at `/forecast-verification`. Nothing is public, and no result
 names a forecaster. Provisional, pending GMS approval of the definitions above.
 
-Day 1 uses the evening outlook in force before midnight. Tonight uses the outlook
-in force at 18:00. A forecast day runs from 07:00 to 07:00. A forecast temperature outside
+Day 1 uses the last version of the evening outlook saved before midnight. Tonight uses
+the last version saved before 20:00: a small correction after 18:00 counts, a change after
+the event does not. An outlook first published after 20:00 gives Tonight no score. A forecast day runs from 07:00 to 07:00. A forecast temperature outside
 -10 to 50 degrees counts as not given; publishing asks for one within it. The accepted
 reading of an hour counts until a correction of it is accepted.
 
@@ -119,11 +120,8 @@ mean of 24 hours would make a good forecast look too strong. Wind counts on days
 with at least 18 approved hours, direction only above 5 knots. "Variable" and gusts
 are not scored: a gust that was not keyed is not a day without gusts.
 
-The 08:00 report covers 12 hours and can include a low after 07:00. If the air
-at 08:00 is cooler than at 07:00 (or than the last reading inside the window if
-07:00 is missing), the reported low counts only if a reading inside the window
-is at or below it. A short dip and recovery between 07:00 and 08:00 can go unseen
-in the hourly readings. The forecast day needs at least 18 hourly temperatures.
+The 08:00 report gives one minimum for 12 hours, so a low between 07:00 and 08:00 counts
+too. That is rare: the low normally comes before sunrise. The forecast day needs at least 18 hourly temperatures.
 It can also use a minimum from the 20:00 or 02:00 report if that minimum is below
 the starting morning's report, which puts it inside the forecast day. A missing
 or uncertain reading leaves the score blank. Wind scoring waits until the window
@@ -139,8 +137,8 @@ outside this scoring method.
 | False alarm rate, Peirce score (Hanssen and Kuipers) | False alarms of dry days; hit rate minus that | WMO joint working group |
 | Skill against persistence | 1 minus our mean absolute error over that of persistence | ECMWF, Nurmi 2003 |
 
-Maximum temperature persistence uses the latest maximum report on the issue date
-observed by publication time. The other baselines use the night that ended on
+Maximum temperature persistence is the maximum of the issue date, also when its last
+report came after the forecast: the heat of the day is over by then. The other baselines use the night that ended on
 the issue date and the 24 hours of minimum, rain and wind that ended that morning. Both are compared
 over the days that have both. Climatology needs the official normals. Each measure
 carries its number of days and is marked below 30.
@@ -160,6 +158,13 @@ day belongs to one issue: outside the staff page use whole months of at least 20
 Sources: [WMO/TD-No. 1023](https://old.wmo.int/extranet/pages/prog/amp/pwsp/pdf/TD-1023.pdf),
 [ECMWF, Nurmi 2003](https://www.ecmwf.int/sites/default/files/elibrary/2003/11401-recommendations-verification-local-weather-forecasts.pdf),
 [WMO joint working group](https://jwgfvr.github.io/forecastverification/).
+
+**Weather models (switched off).** Only the maximum is compared. A model gives one minimum
+from midnight to midnight, which can be that of another night. Comparing it needs the
+model's hourly values, and the lowest of 18:00 to 07:00 from them. That is not built yet.
+
+These four rules (the 08:00 report, 20:00 for Tonight, the maximum of persistence and the
+minimum of the models) were confirmed on 29 December 2026.
 
 TAFs are scored separately, against METAR and SPECI: [TAF verification](taf-verification.md).
 

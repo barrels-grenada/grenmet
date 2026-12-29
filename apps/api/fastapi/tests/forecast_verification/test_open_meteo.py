@@ -305,7 +305,8 @@ async def test_the_read_shows_the_reference_beside_ours_at_the_same_lead(
     assert ref["source"] == "open-meteo"
     assert ref["issued_on"] == (d1 - timedelta(days=1)).isoformat()
     assert ref["max_abs_error_c"] == pytest.approx(0.6)
-    assert ref["min_abs_error_c"] == pytest.approx(1.0)
+    # The model's minimum is of midnight to midnight: shown, not compared.
+    assert (ref["min_c"], ref["min_abs_error_c"]) == (23.0, None)
     assert ref["precipitation_mm"] == 1.5
     assert by_day[d2.isoformat()]["reference"] is None
     unobserved = by_day[d3.isoformat()]["reference"]
@@ -316,14 +317,12 @@ async def test_the_read_shows_the_reference_beside_ours_at_the_same_lead(
     assert summary["max_compared_days"] == 1
     assert summary["published_max_mae_c"] == 1.0
     assert summary["reference_max_mae_c"] == pytest.approx(0.6)
-    assert summary["published_min_mae_c"] == 0.0
-    assert summary["reference_min_mae_c"] == pytest.approx(1.0)
+    assert summary["min_compared_days"] == 0
+    assert summary["published_min_mae_c"] is summary["reference_min_mae_c"] is None
     # One day: bias is the signed error, RMSE its magnitude.
     assert summary["published_max_bias_c"] == pytest.approx(1.0)
     assert summary["reference_max_bias_c"] == pytest.approx(-0.6)
     assert summary["reference_max_rmse_c"] == pytest.approx(0.6)
-    assert summary["published_min_bias_c"] == 0.0
-    assert summary["reference_min_bias_c"] == pytest.approx(-1.0)
 
 
 @pytest.mark.usefixtures("today")
@@ -494,7 +493,7 @@ async def test_the_read_shows_ecmwf_beside_open_meteo_and_ours(
     assert day["reference"]["max_c"] == 29.0
     assert day["ecmwf_reference"]["source"] == "ecmwf-ifs025"
     assert day["ecmwf_reference"]["max_abs_error_c"] == pytest.approx(0.4)
-    assert day["ecmwf_reference"]["min_abs_error_c"] == pytest.approx(1.0)
+    assert day["ecmwf_reference"]["min_abs_error_c"] is None
     assert by_day[d2.isoformat()]["ecmwf_reference"] is None
     summary = body["summary"]
     assert summary["ecmwf_reference"]["source"] == "ecmwf-ifs025"

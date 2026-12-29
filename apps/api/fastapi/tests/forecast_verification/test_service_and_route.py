@@ -86,15 +86,9 @@ def sources(monkeypatch: pytest.MonkeyPatch) -> Sources:
 def _obs(
     day: date, max_c: str | None, min_c: str | None, rain: str | None, **more: Any
 ) -> ObservedDay:
-    maximum = None if max_c is None else Decimal(max_c)
-    if maximum is not None:
-        more.setdefault(
-            "max_readings",
-            ((datetime(day.year, day.month, day.day, 18, tzinfo=UTC), maximum),),
-        )
     return ObservedDay(
         day=day,
-        max_c=maximum,
+        max_c=None if max_c is None else Decimal(max_c),
         min_c=None if min_c is None else Decimal(min_c),
         rain_mm=None if rain is None else Decimal(rain),
         **more,
@@ -452,7 +446,7 @@ async def test_a_row_keeps_wind_both_nights_and_persistence(
     assert row.method == scoring.METHOD
 
 
-async def test_persistence_maximum_uses_readings_at_publication(
+async def test_persistence_is_the_whole_maximum_of_the_day_of_issue(
     db_async: AsyncSession, sources: Sources
 ) -> None:
     day = TODAY - timedelta(days=1)
@@ -463,27 +457,13 @@ async def test_persistence_maximum_uses_readings_at_publication(
             published_at=datetime(issue.year, issue.month, issue.day, 22, tzinfo=UTC),
         )
     ]
-    sources.observed = [
-        _obs(
-            issue,
-            "33",
-            None,
-            None,
-            max_readings=(
-                (
-                    datetime(issue.year, issue.month, issue.day, 18, tzinfo=UTC),
-                    Decimal(30),
-                ),
-                (datetime(day.year, day.month, day.day, tzinfo=UTC), Decimal(33)),
-            ),
-        ),
-        _obs(day, "33", None, None),
-    ]
+    # Published at 18:00; the report of 20:00 made 30.6 of the 30.1 known by then.
+    sources.observed = [_obs(issue, "30.6", None, None), _obs(day, "33", None, None)]
 
     await service.score_recent(db_async, today=TODAY)
     report = await service.verification(db_async, end=day, days=1)
-    assert report.summary.measures.maximum_c.persistence_mae == 3.0
-    assert report.summary.measures.maximum_c.skill == 0.667
+    assert report.summary.measures.maximum_c.persistence_mae == 2.4
+    assert report.summary.measures.maximum_c.skill == 0.583
 
 
 async def test_the_wind_of_yesterday_waits_for_the_end_of_its_night(

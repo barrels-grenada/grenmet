@@ -58,7 +58,8 @@ class ForecastDay:
     wind_min_kt: Decimal | None = None
     wind_max_kt: Decimal | None = None
     gust_kt: Decimal | None = None
-    #: The minimum of the night before the day, from the same issue ("Tonight").
+    #: The minimum of the night before the day, as the
+    #: issue stood at 20:00 ("Tonight").
     tonight_min_c: Decimal | None = None
 
 
@@ -83,8 +84,6 @@ class ObservedDay:
     gust_kt: Decimal | None = None
     #: The lowest from 07:00 of the day to 07:00 of the next.
     day_min_c: Decimal | None = None
-    #: Reported maxima with their observation times.
-    max_readings: tuple[tuple[datetime, Decimal], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -149,9 +149,11 @@ function Measures({ report }: { report: ForecastVerification }) {
       </h2>
       <p className="text-muted-foreground text-sm">
         Errors are forecast minus observed. Skill compares the mean absolute
-        error with persistence, the last value known when the forecast was made:
-        1 is perfect, 0 is no better, below 0 is worse. “Few” marks fewer than
-        30 days: the number can still change a lot.
+        error with persistence, “tomorrow is like today”: today’s maximum, last
+        night’s minimum, and for the other values the last full day. Today is
+        the day the forecast was made. A skill of 1 is perfect, 0 is no better,
+        below 0 is worse. “Few” marks fewer than 30 days: the number can still
+        change a lot.
       </p>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm">

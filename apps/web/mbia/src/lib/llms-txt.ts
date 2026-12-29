@@ -16,7 +16,7 @@ const FIXED_PAGES = [
     path: "/flights",
     title: "Flight Information",
     description:
-      "Arrivals and departures for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU).",
+      "Where to check arrivals and departures at Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU).",
   },
   {
     path: "/airports",

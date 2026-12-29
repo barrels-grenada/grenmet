@@ -21,7 +21,7 @@ export function ResetPasswordEmail({
       linkFallback={resetLink}
       paragraphs={[
         "We received a request to reset your password. Use the button below to choose a new one.",
-        `This link expires in ${validHours} hours.`,
+        `This link works once and expires in ${validHours === 1 ? "1 hour" : `${validHours} hours`}.`,
       ]}
       preview={`Reset your ${projectName} password`}
       primary={{ label: "Reset password", url: resetLink }}
@@ -34,7 +34,7 @@ ResetPasswordEmail.PreviewProps = {
   projectName: "Grenmet",
   username: "jane@barrels.gd",
   resetLink: "https://auth.barrels.gd/reset-password?token=preview-token",
-  validHours: 48,
+  validHours: 1,
 } satisfies ResetPasswordEmailProps;
 
 export default ResetPasswordEmail;

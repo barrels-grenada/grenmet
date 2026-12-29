@@ -5,6 +5,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Separator } from "@barrelsgd/ui/components/ui/separator";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -22,7 +23,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import { PanelLeftIcon } from "lucide-react";
+import { PanelLeftIcon, XIcon } from "lucide-react";
 import * as React from "react";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -34,12 +35,13 @@ const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 interface SidebarContextProps {
   isMobile: boolean;
+  mobileOpener: React.RefObject<HTMLElement | null>;
   open: boolean;
   openMobile: boolean;
   setOpen: (open: boolean) => void;
-  setOpenMobile: (open: boolean) => void;
+  setOpenMobile: (open: boolean, opener?: HTMLElement) => void;
   state: "expanded" | "collapsed";
-  toggleSidebar: () => void;
+  toggleSidebar: (opener?: HTMLElement) => void;
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -67,7 +69,17 @@ function SidebarProvider({
   onOpenChange?: (open: boolean) => void;
 }) {
   const isMobile = useIsMobile();
-  const [openMobile, setOpenMobile] = React.useState(false);
+  const [openMobile, setMobile] = React.useState(false);
+  const mobileOpener = React.useRef<HTMLElement>(null);
+  const setOpenMobile = React.useCallback(
+    (open: boolean, opener?: HTMLElement) => {
+      if (open) {
+        mobileOpener.current = opener ?? null;
+      }
+      setMobile(open);
+    },
+    []
+  );
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -90,9 +102,9 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(
-    () =>
-      isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open),
-    [isMobile, setOpen]
+    (opener?: HTMLElement) =>
+      isMobile ? setOpenMobile(!openMobile, opener) : setOpen((open) => !open),
+    [isMobile, openMobile, setOpen, setOpenMobile]
   );
 
   // Adds a keyboard shortcut to toggle the sidebar.
@@ -121,11 +133,12 @@ function SidebarProvider({
       open,
       setOpen,
       isMobile,
+      mobileOpener,
       openMobile,
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
   );
 
   return (
@@ -164,7 +177,8 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, mobileOpener, state, openMobile, setOpenMobile } =
+    useSidebar();
 
   if (collapsible === "none") {
     return (
@@ -183,13 +197,19 @@ function Sidebar({
 
   if (isMobile) {
     return (
-      <Sheet onOpenChange={setOpenMobile} open={openMobile} {...props}>
+      <Sheet
+        onOpenChange={(open) => setOpenMobile(open)}
+        open={openMobile}
+        {...props}
+      >
         <SheetContent
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) gap-0 p-0"
           data-mobile="true"
           data-sidebar="sidebar"
           data-slot="sidebar"
           dir={dir}
+          finalFocus={mobileOpener}
+          showCloseButton={false}
           side={side}
           style={
             {
@@ -197,11 +217,21 @@ function Sidebar({
             } as React.CSSProperties
           }
         >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Sidebar</SheetTitle>
-            <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+          <SheetHeader className="shrink-0 items-end p-2">
+            <SheetTitle className="sr-only">Sidebar</SheetTitle>
+            <SheetDescription className="sr-only">
+              Displays the mobile sidebar.
+            </SheetDescription>
+            <SheetClose
+              render={
+                <Button className="size-11" size="icon" variant="ghost" />
+              }
+            >
+              <XIcon />
+              <span className="sr-only">Close</span>
+            </SheetClose>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>
         </SheetContent>
       </Sheet>
     );
@@ -267,7 +297,7 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       onClick={(event) => {
         onClick?.(event);
-        toggleSidebar();
+        toggleSidebar(event.currentTarget);
       }}
       size="icon-sm"
       variant="ghost"
@@ -296,7 +326,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       )}
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      onClick={toggleSidebar}
+      onClick={(event) => toggleSidebar(event.currentTarget)}
       tabIndex={-1}
       title="Toggle Sidebar"
       {...props}
@@ -540,14 +570,9 @@ function SidebarMenuButton({
   }
 
   return (
-    <Tooltip>
+    <Tooltip disabled={isMobile || state !== "collapsed"}>
       {comp}
-      <TooltipContent
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        side="right"
-        {...tooltip}
-      />
+      <TooltipContent align="center" side="right" {...tooltip} />
     </Tooltip>
   );
 }

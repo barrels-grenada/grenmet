@@ -1,9 +1,12 @@
 "use client";
 
 import type { CarparkStaffView } from "@barrelsgd/api-client";
+import { DraftNotice } from "@barrelsgd/pwa-kit/components/draft-notice";
+import type { DraftSlot } from "@barrelsgd/pwa-kit/lib/draft";
+import { useKeepDraft } from "@barrelsgd/pwa-kit/lib/draft";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";
-import { FIELD, PRIMARY_BUTTON } from "@/components/notice";
+import { FIELD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/notice";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 import type { CarParkDetails } from "@/lib/product-api";
@@ -21,26 +24,137 @@ function spaces(text: string): number | null | undefined {
   return value >= 1 && value <= MAX_SPACES ? value : undefined;
 }
 
-/** Adds a car park or changes one. A new one starts off the public website. */
-export function CarParkForm({
-  existing,
-  onSave,
-}: {
+/** The form as typed. */
+interface CarParkFields {
+  readonly count: string;
+  readonly inUse: boolean;
+  readonly isPublic: boolean;
+  readonly name: string;
+  readonly place: string;
+}
+
+export interface CarParkDraft extends CarParkFields {
+  readonly base?: {
+    readonly fields: CarParkFields;
+    readonly revision: number;
+  };
+}
+
+function isFields(value: unknown): value is CarParkFields {
+  const row = value as Partial<CarParkFields> | null;
+  return (
+    typeof row?.count === "string" &&
+    typeof row.name === "string" &&
+    typeof row.place === "string" &&
+    typeof row.inUse === "boolean" &&
+    typeof row.isPublic === "boolean"
+  );
+}
+
+export function parseCarParkDraft(value: unknown): CarParkDraft | null {
+  if (!isFields(value)) {
+    return null;
+  }
+  const draft = value as CarParkDraft;
+  return draft.base === undefined ||
+    (typeof draft.base?.revision === "number" && isFields(draft.base.fields))
+    ? draft
+    : null;
+}
+
+function savedOf(existing: CarparkStaffView | null): CarParkFields {
+  return {
+    count: existing?.space_count?.toString() ?? "",
+    inUse: existing?.in_use ?? true,
+    isPublic: existing?.is_public ?? false,
+    name: existing?.name ?? "",
+    place: existing?.place ?? "",
+  };
+}
+
+function reapply(
+  saved: CarParkFields,
+  typed: CarParkFields,
+  before: CarParkFields
+): CarParkFields {
+  return {
+    count: typed.count === before.count ? saved.count : typed.count,
+    inUse: typed.inUse === before.inUse ? saved.inUse : typed.inUse,
+    isPublic:
+      typed.isPublic === before.isPublic ? saved.isPublic : typed.isPublic,
+    name: typed.name === before.name ? saved.name : typed.name,
+    place: typed.place === before.place ? saved.place : typed.place,
+  };
+}
+
+/** The form, opened with what was typed earlier. "Start again" opens it afresh. */
+export function CarParkForm(props: FormProps) {
+  const [round, setRound] = useState(0);
+  return (
+    <Fields
+      {...props}
+      key={round}
+      onRestart={() => {
+        props.draft.clear();
+        setRound(round + 1);
+      }}
+    />
+  );
+}
+
+interface FormProps {
+  readonly draft: DraftSlot<CarParkDraft>;
   readonly existing: CarparkStaffView | null;
   /** Answers the problem, or null when it was saved. */
   readonly onSave: (details: CarParkDetails) => Promise<Problem | null>;
-}) {
+}
+
+/** Adds a car park or changes one. A new one starts off the public website. */
+function Fields({
+  draft,
+  existing,
+  onRestart,
+  onSave,
+}: FormProps & { readonly onRestart: () => void }) {
   const id = useId();
-  const [name, setName] = useState(existing?.name ?? "");
-  const [place, setPlace] = useState(existing?.place ?? "");
-  const [count, setCount] = useState(existing?.space_count?.toString() ?? "");
-  const [inUse, setInUse] = useState(existing?.in_use ?? true);
-  const [isPublic, setIsPublic] = useState(existing?.is_public ?? false);
+  const [kept] = useState(() => draft.read());
+  const saved = savedOf(existing);
+  const [review, setReview] = useState(
+    kept?.base !== undefined && kept.base.revision !== existing?.revision
+  );
+  const [typed, setTyped] = useState<CarParkFields>(() => {
+    if (review || !kept) {
+      return saved;
+    }
+    return reapply(saved, kept, saved);
+  });
+  const { name, place, count, inUse, isPublic } = typed;
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const changed = JSON.stringify(typed) !== JSON.stringify(saved);
+  const edited = changed
+    ? {
+        ...typed,
+        base: existing
+          ? { fields: saved, revision: existing.revision }
+          : undefined,
+      }
+    : null;
+  useKeepDraft(draft, review ? kept : edited);
+
+  function reviewChanges() {
+    if (kept?.base) {
+      setTyped(reapply(saved, kept, kept.base.fields));
+      setReview(false);
+    }
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (saving || review) {
+      return;
+    }
     const spaceCount = spaces(count);
     if (!(name.trim() && place.trim())) {
       setMessage("Give the car park a name and say where it is.");
@@ -61,7 +175,9 @@ export function CarParkForm({
       place: place.trim(),
       space_count: spaceCount,
     });
-    if (problem) {
+    if (problem === null) {
+      draft.clear();
+    } else {
       setSaving(false);
       setMessage(problemMessage(problem));
     }
@@ -73,10 +189,28 @@ export function CarParkForm({
       noValidate
       onSubmit={(event) => void save(event)}
     >
+      {kept ? (
+        <fieldset disabled={saving}>
+          <DraftNotice onClear={onRestart}>
+            {review
+              ? "This car park changed. Review your edits before saving."
+              : undefined}
+          </DraftNotice>
+          {review ? (
+            <button
+              className={SECONDARY_BUTTON}
+              onClick={reviewChanges}
+              type="button"
+            >
+              Review my changes
+            </button>
+          ) : null}
+        </fieldset>
+      ) : null}
       {/* Only the fields scroll, so Save stays in sight above the keyboard. */}
       <fieldset
         className="-mx-1 flex max-h-[62dvh] min-w-0 flex-col gap-4 overflow-y-auto px-1"
-        disabled={saving}
+        disabled={saving || review}
       >
         <label className="flex flex-col gap-1" htmlFor={`${id}-name`}>
           Name
@@ -85,7 +219,9 @@ export function CarParkForm({
             className={FIELD}
             id={`${id}-name`}
             maxLength={80}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) =>
+              setTyped({ ...typed, name: event.target.value })
+            }
             value={name}
           />
         </label>
@@ -96,7 +232,9 @@ export function CarParkForm({
             className={FIELD}
             id={`${id}-place`}
             maxLength={200}
-            onChange={(event) => setPlace(event.target.value)}
+            onChange={(event) =>
+              setTyped({ ...typed, place: event.target.value })
+            }
             value={place}
           />
         </label>
@@ -107,7 +245,9 @@ export function CarParkForm({
             className={FIELD}
             id={`${id}-count`}
             inputMode="numeric"
-            onChange={(event) => setCount(event.target.value)}
+            onChange={(event) =>
+              setTyped({ ...typed, count: event.target.value })
+            }
             value={count}
           />
         </label>
@@ -115,7 +255,9 @@ export function CarParkForm({
           <input
             checked={inUse}
             className="size-6"
-            onChange={(event) => setInUse(event.target.checked)}
+            onChange={(event) =>
+              setTyped({ ...typed, inUse: event.target.checked })
+            }
             type="checkbox"
           />
           In use
@@ -124,7 +266,9 @@ export function CarParkForm({
           <input
             checked={isPublic}
             className="size-6"
-            onChange={(event) => setIsPublic(event.target.checked)}
+            onChange={(event) =>
+              setTyped({ ...typed, isPublic: event.target.checked })
+            }
             type="checkbox"
           />
           Show it on the public website
@@ -135,7 +279,11 @@ export function CarParkForm({
           {message}
         </p>
       ) : null}
-      <button className={PRIMARY_BUTTON} disabled={saving} type="submit">
+      <button
+        className={PRIMARY_BUTTON}
+        disabled={saving || review}
+        type="submit"
+      >
         {saving ? "Saving…" : "Save"}
       </button>
     </form>

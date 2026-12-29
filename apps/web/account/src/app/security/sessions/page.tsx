@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SessionsPage() {
   const session = await requireSessionDetails("/security/sessions");
-  const security = await loadSecurity().catch(() => null);
+  const security = await loadSecurity(session.user.id).catch(() => null);
 
   return (
     <AccountPage
@@ -21,6 +21,7 @@ export default async function SessionsPage() {
     >
       {security ? (
         <SessionsList
+          account={session.user.id}
           currentSessionId={session.session.id}
           sessions={security.sessions}
         />

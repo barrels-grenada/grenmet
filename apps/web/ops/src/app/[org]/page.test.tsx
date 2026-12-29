@@ -11,10 +11,12 @@ vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock("@/components/now-view", () => ({ NowView: () => <WriterField /> }));
-vi.mock("@/lib/session", () => ({
-  requireSession: () =>
-    Promise.resolve({ accessToken: "tok", userId: "user-a" }),
-}));
+const requireSession = vi.hoisted(() =>
+  vi.fn((_returnTo: string) =>
+    Promise.resolve({ accessToken: "tok", userId: "user-a" })
+  )
+);
+vi.mock("@/lib/session", () => ({ requireSession }));
 vi.mock("@/lib/safety/load", () => ({ hasSafety: () => false }));
 vi.mock("@/lib/actions", () => ({ loadFormChoices: vi.fn() }));
 vi.mock("@/lib/picture", () => ({ redactForWall: () => ({}) }));
@@ -33,6 +35,8 @@ it("names nobody on the wall screen", async () => {
     })
   );
   expect(document.querySelector('[name="writer"]')).toBeNull();
+  // After an unlock it is a wall screen again.
+  expect(requireSession).toHaveBeenLastCalledWith("/gaa?wall=1");
 });
 
 it("tells the forms of the Now view who opened the page", async () => {

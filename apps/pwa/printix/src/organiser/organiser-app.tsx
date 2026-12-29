@@ -2,6 +2,7 @@ import type {
   TicketingEventPublic,
   TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
+import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   cleanCallbackUrl,
@@ -226,7 +227,7 @@ function ConnectedOrganiser({
         (outcome) => {
           if (outcome.ok && heldGrant(browserSessionStorage()) !== null) {
             // The person came here from a Scan link: back to it, now signed in.
-            navigate(OPEN_PATH);
+            leaveApp(OPEN_PATH, navigate);
           } else if (outcome.ok) {
             void enterOrganisations();
           } else {
@@ -258,7 +259,7 @@ function ConnectedOrganiser({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -282,7 +283,7 @@ function ConnectedOrganiser({
     // account session too (ADR-0086). Offline, the fresh-credential flag set by
     // `signOut` makes the next sign-in ask for one.
     if (navigator.onLine) {
-      navigate(signedOutAddress(authOrigin));
+      leaveApp(signedOutAddress(authOrigin), navigate);
     }
   }, [session, authOrigin, navigate]);
 

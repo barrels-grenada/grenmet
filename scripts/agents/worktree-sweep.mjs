@@ -30,7 +30,8 @@ const SKIP = new Set(["claude-managed"]);
 // are walked (bounded) for a private or secret-like file before they count as clean.
 const SMALL_GENERATED = new Set(["dist", "coverage", "build"]);
 const GENERATED = new Set([...HEAVY, ...SMALL_GENERATED]);
-const WALK_CAP = 20_000;
+// packages/api-client/dist alone holds more than 21,000 files.
+const WALK_CAP = 60_000;
 const PROGRESS_EVERY = 25;
 const STATUS_PATH = 3;
 const SECRET_NAME =
@@ -44,6 +45,36 @@ const SECRET_NAME =
 const BUILD_OUTPUT =
   /\.(js|mjs|cjs|map|css|svg|png|jpe?g|woff2?|ico|tsbuildinfo|info)$|\.d\.ts$/iu;
 const STRUCTURED_OUTPUT = /\.(json|html)$/iu;
+// Tool caches: rebuilt by the tool on its next run, so they pass like HEAVY.
+const TOOL_CACHE = new Set([
+  ".mypy_cache",
+  ".pytest_cache",
+  ".ruff_cache",
+  ".hypothesis",
+  ".content-collections",
+]);
+// Single files a build or the code generator writes, ignored by git.
+const GENERATED_FILES = new Set([
+  "tsconfig.tsbuildinfo",
+  "next-env.d.ts",
+  "kubb-lock.json",
+]);
+const PYCACHE = "__pycache__";
+const COMPILED_PYTHON = /\.py[co]$/u;
+// `husky` writes this folder on every install.
+const HUSKY_GENERATED = ".husky/_/";
+// Names that are never cache content, not even in the type checker's cache.
+const PRIVATE_IN_CACHE =
+  /^(private|\.env.*|id_[a-z0-9_]+(\.pub)?|\.netrc|\.npmrc)$|\.(pem|key|p8|p12|pfx|jks|keystore)$/iu;
+// The type checker names its cache after Python modules such as `secrets` and
+// `google.auth.credentials`: folders, and files that end like this. Nothing else
+// with a secret-like name, or below such a folder, is a cache file.
+const MYPY_CACHE = ".mypy_cache";
+const MODULE = /^\w+$/u;
+const MYPY_FILE = /^\w+\.(meta|data)\.(json|ff)$/u;
+// What our builds write for one source file, and the extensions it may have.
+const COMPILED = /(\.d\.ts|\.js)(\.map)?$/u;
+const SOURCE_EXTENSIONS = [".ts", ".tsx"];
 const OUT_DIR = /"outDir"\s*:\s*"([^"]+)"/u;
 const PACKAGE_ENTRY_FIELDS = ["main", "module", "types", "typings"];
 const TRAILING_SLASH = /\/$/u;
@@ -107,7 +138,9 @@ export function knownOutput(
     return false; // not a workspace package: nothing declares this folder
   }
   try {
-    for (const name of list(pkgDir).filter((n) => n.startsWith("tsconfig"))) {
+    for (const name of list(pkgDir).filter(
+      (n) => n.startsWith("tsconfig") && n.endsWith(".json")
+    )) {
       const found = OUT_DIR.exec(read(join(pkgDir, name), "utf8"));
       if (found) declared.push(found[1]);
     }
@@ -122,6 +155,120 @@ function nameBlocks(name, structuredOk) {
   if (name === "private" || SECRET_NAME.test(name)) return true;
   if (BUILD_OUTPUT.test(name)) return false;
   return !(structuredOk && STRUCTURED_OUTPUT.test(name));
+}
+
+/**
+ * True for a compiled file in a declared dist folder whose source is still in
+ * the package's src folder. A generated name such as `tokenSchema.js` looks like
+ * a secret, but it is only the build of `src/.../tokenSchema.ts`.
+ */
+function compiledFromSource(root, path, exists = existsSync) {
+  const parts = path.split("/");
+  const at = parts.indexOf("dist");
+  if (at < 0 || !COMPILED.test(path)) return false;
+  const source = [...parts.slice(0, at), "src", ...parts.slice(at + 1)]
+    .join("/")
+    .replace(COMPILED, "");
+  return SOURCE_EXTENSIONS.some((ext) => exists(join(root, source + ext)));
+}
+
+/**
+ * The tool cache or hook folder a path is in: its name, the folders before it and
+ * what follows it. A plain file that only has the name of one is not a cache:
+ * then `name` is null and `before` holds all folders of the path.
+ */
+function cacheOf(parts, isFolder) {
+  const folders = isFolder ? parts : parts.slice(0, -1);
+  if (`${folders.join("/")}/`.startsWith(HUSKY_GENERATED))
+    return { name: HUSKY_GENERATED, before: [], rest: parts.slice(2) };
+  const at = folders.findIndex((part) => TOOL_CACHE.has(part));
+  return at < 0
+    ? { name: null, before: folders, rest: [] }
+    : {
+        name: parts[at],
+        before: parts.slice(0, at),
+        rest: parts.slice(at + 1),
+      };
+}
+
+/**
+ * True when a folder below dist, coverage or build has a secret-like name. The
+ * walk of a wholly ignored output folder blocks it too.
+ */
+function secretFolderInOutput(folders) {
+  if (folders.some((part) => HEAVY.has(part))) return false;
+  const at = folders.findIndex((part) => SMALL_GENERATED.has(part));
+  return (
+    at >= 0 && folders.slice(at + 1).some((part) => SECRET_NAME.test(part))
+  );
+}
+
+/**
+ * True when a path inside a tool cache or hook folder may hold a secret: any
+ * folder or file on it has a secret-like name. Only the type checker names
+ * things after modules, so in its cache such a path passes when its folders can
+ * be modules and its file is one the type checker writes.
+ */
+function blocksInCache(rest, isFolder, cache) {
+  if (rest.some((name) => PRIVATE_IN_CACHE.test(name))) return true;
+  if (!rest.some((name) => SECRET_NAME.test(name))) return false;
+  if (cache !== MYPY_CACHE) return true;
+  const folders = isFolder ? rest : rest.slice(0, -1);
+  if (folders.some((name) => SECRET_NAME.test(name) && !MODULE.test(name)))
+    return true;
+  return !(isFolder || MYPY_FILE.test(rest.at(-1)));
+}
+
+/**
+ * Private or secret-like names anywhere inside a tool cache or hook folder. One
+ * that is too large to inspect blocks, like a generated folder.
+ */
+export function scanCache(
+  root,
+  rel,
+  { list = readdirSync, cap = WALK_CAP } = {}
+) {
+  const found = [];
+  const stack = [rel];
+  let seen = 0;
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let entries;
+    try {
+      entries = list(join(root, current), { withFileTypes: true });
+    } catch {
+      found.push(`${current} (unreadable)`);
+      continue;
+    }
+    seen += entries.length;
+    if (seen > cap) return [...found, `${current} (too many files)`];
+    for (const entry of entries) {
+      const path = `${current}/${entry.name}`;
+      const isFolder = entry.isDirectory();
+      const { name: cache, rest } = cacheOf(path.split("/"), isFolder);
+      if (blocksInCache(rest, isFolder, cache)) found.push(path);
+      else if (isFolder) stack.push(path);
+    }
+  }
+  return found;
+}
+
+/**
+ * Files inside an ignored __pycache__ that are not compiled Python. One with a
+ * secret-like name passes only while its source is still beside the folder.
+ */
+function scanPycache(root, rel, list = readdirSync) {
+  const compiled = ({ name }) =>
+    COMPILED_PYTHON.test(name) &&
+    (!SECRET_NAME.test(name) ||
+      existsSync(join(root, rel, "..", `${name.split(".")[0]}.py`)));
+  try {
+    return list(join(root, rel), { withFileTypes: true })
+      .filter((e) => !(e.isFile() && compiled(e)))
+      .map((e) => `${rel}/${e.name}`);
+  } catch {
+    return [`${rel} (unreadable)`];
+  }
 }
 
 /**
@@ -152,8 +299,10 @@ export function scanGenerated(
     for (const entry of entries) {
       const path = `${current}/${entry.name}`;
       const verdict = entryVerdict(entry, structuredOk);
-      if (verdict === "block") found.push(path);
-      else if (verdict === "descend") stack.push(path);
+      if (verdict === "descend") stack.push(path);
+      if (verdict !== "block") continue;
+      if (!(structuredOk && entry.isFile() && compiledFromSource(root, path)))
+        found.push(path);
     }
   }
   return found;
@@ -166,6 +315,21 @@ function entryVerdict(entry, structuredOk) {
   return nameBlocks(entry.name, structuredOk) ? "block" : "pass";
 }
 
+/** The same for an ignored entry in a dist, coverage or build folder. */
+function outputBlocks(line, { path, parts, isFolder, dir, scan }) {
+  const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
+  const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));
+  if (!isFolder)
+    return nameBlocks(parts.at(-1) ?? "", structuredOk) &&
+      !(structuredOk && compiledFromSource(dir, path))
+      ? [line]
+      : [];
+  if (!dir) return [];
+  return scan(dir, parts.join("/"), { structuredOk }).map(
+    (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
+  );
+}
+
 /** The status lines of one `git status` entry that block removal (maybe none). */
 function lineBlocks(line, dir, scan) {
   const path = line.slice(STATUS_PATH).replace(QUOTES, "");
@@ -173,19 +337,30 @@ function lineBlocks(line, dir, scan) {
   // Anything under a `private` folder blocks removal, even inside dist or
   // coverage: the repo's private data lives in /private/ and is never discarded.
   if (parts.includes("private")) return [line];
-  if (!parts.some((part) => GENERATED.has(part))) return [line];
   // Only an ignored entry (`!!`) may be passed as generated. Untracked, modified,
   // staged, renamed or deleted entries are work, even under node_modules or dist.
   if (!line.startsWith("!!")) return [line];
+  const isFolder = TRAILING_SLASH.test(path);
+  const scanned = (scanFolder) =>
+    isFolder && dir
+      ? scanFolder(dir, parts.join("/")).map(
+          (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
+        )
+      : [];
+  const { name: cache, before, rest } = cacheOf(parts, isFolder);
+  // Before the rules that pass something: none of them may hide such a folder.
+  if (secretFolderInOutput(before)) return [line];
+  if (cache) {
+    const blocked =
+      parts.some((part) => PRIVATE_IN_CACHE.test(part)) ||
+      blocksInCache(rest, isFolder, cache);
+    return blocked ? [line] : scanned(scanCache);
+  }
+  if (!isFolder && GENERATED_FILES.has(parts.at(-1))) return [];
+  if (isFolder && parts.at(-1) === PYCACHE) return scanned(scanPycache);
+  if (!parts.some((part) => GENERATED.has(part))) return [line];
   if (parts.some((part) => HEAVY.has(part))) return [];
-  const at = parts.findIndex((part) => SMALL_GENERATED.has(part));
-  const structuredOk = knownOutput(dir, parts.slice(0, at + 1).join("/"));
-  if (!TRAILING_SLASH.test(path))
-    return nameBlocks(parts.at(-1) ?? "", structuredOk) ? [line] : [];
-  if (!dir) return [];
-  return scan(dir, parts.join("/"), { structuredOk }).map(
-    (hit) => `${line.slice(0, STATUS_PATH)}${hit}`
-  );
+  return outputBlocks(line, { path, parts, isFolder, dir, scan });
 }
 
 /**

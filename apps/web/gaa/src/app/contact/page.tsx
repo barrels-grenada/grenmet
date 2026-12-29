@@ -6,8 +6,8 @@ import { AIRPORT_SITE_URL, CONTACT, telHref } from "@/lib/site";
 const title = "Contact";
 const lead = "Reach the Authority’s head office by phone, email or post.";
 const LINK =
-  "text-gaa-navy focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm text-lg font-medium break-all underline underline-offset-4 outline-none focus-visible:ring-2";
-const LABEL = "text-gaa-muted text-sm";
+  "text-gaa-navy inline-flex min-h-11 items-center rounded-sm font-display text-2xl font-extrabold tracking-[-0.03em] break-words decoration-2 underline underline-offset-[5px]";
+const LABEL = "text-gaa-muted";
 
 export const metadata = pageMetadata({
   title,
@@ -21,7 +21,7 @@ export default function ContactPage() {
     <>
       <PageHeader lead={lead} title={title} />
       <SplitSection title="Head office">
-        <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+        <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
           <div>
             <dt className={LABEL}>Phone</dt>
             {CONTACT.phones.map((phone) => (

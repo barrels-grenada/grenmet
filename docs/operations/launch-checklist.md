@@ -100,7 +100,7 @@ Still to check against that page, with the owner and a lawyer:
 Decided 2026-10-30: `support@barrels.gd` is the one monitored address for the
 public Barrels apps. It is defined once in `packages/ui/src/lib/support.ts`.
 Since 29 Dec 2026 (owner decision) it stands only where a person needs help, not
-on every page: footers and menus link the contact page (`BARRELS_CONTACT_HREF`).
+on every page: footers and menus link the contact page (`barrelsContactHref`).
 The mailbox is live: the owner set up Cloudflare Email Routing forwarding and
 tested it end to end (2026-10-30). Still open for the owner: the person or role
 behind it and a response target. List them in the

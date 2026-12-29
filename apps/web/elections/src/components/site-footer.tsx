@@ -1,7 +1,8 @@
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
-import { BARRELS_CONTACT_HREF } from "@barrelsgd/ui/lib/support";
+import { barrelsContactHref } from "@barrelsgd/ui/lib/support";
 import Link from "next/link";
 import { FlagStripe } from "@/components/flag-stripe";
+import { env } from "@/lib/env";
 
 const MARKS = [
   [
@@ -42,7 +43,7 @@ export function SiteFooter() {
           </Link>
           <a
             className="inline-flex min-h-11 items-center underline"
-            href={BARRELS_CONTACT_HREF}
+            href={barrelsContactHref(env.NEXT_PUBLIC_SITE_URL)}
           >
             Contact us
           </a>

@@ -1,7 +1,8 @@
 import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
-import { BARRELS_CONTACT_HREF } from "@barrelsgd/ui/lib/support";
+import { barrelsContactHref } from "@barrelsgd/ui/lib/support";
 import { Compass, LifeBuoy, Ticket } from "lucide-react";
 import type { OrganiserOption } from "@/domain/types";
+import { env } from "@/env";
 import type { ShellEvent } from "@/lib/dash-navigation";
 import { dashNavigation } from "@/lib/dash-navigation";
 import { OrganiserSwitcher } from "./organiser-switcher";
@@ -70,7 +71,7 @@ export function DashShell({
           links: [
             { href: "/", label: "View public site", icon: <Compass /> },
             {
-              href: BARRELS_CONTACT_HREF,
+              href: barrelsContactHref(env.NEXT_PUBLIC_SITE_URL),
               label: "Support",
               icon: <LifeBuoy />,
             },

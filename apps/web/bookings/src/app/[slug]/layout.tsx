@@ -1,7 +1,8 @@
 import "../page-transitions.css";
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
-import { BARRELS_CONTACT_HREF } from "@barrelsgd/ui/lib/support";
+import { barrelsContactHref } from "@barrelsgd/ui/lib/support";
 import { BookingsHeader } from "@/components/bookings-header";
+import { env } from "@/env";
 
 export default async function BusinessLayout({
   children,
@@ -28,7 +29,7 @@ export default async function BusinessLayout({
                 is 44 px tall; the negative margin keeps the line where it was. */}
             <a
               className="text-foreground -my-3 inline-block py-3 underline underline-offset-4"
-              href={BARRELS_CONTACT_HREF}
+              href={barrelsContactHref(env.NEXT_PUBLIC_SITE_URL)}
             >
               Contact Barrels
             </a>

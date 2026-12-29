@@ -23,7 +23,7 @@ import { GRENMET_REPO } from "../lib/repo.mjs";
 import { claimLock, releaseLock } from "./claim-issue.mjs";
 import {
   DIFF_TOO_LARGE_STATUS,
-  NOTHING_READ_STATUS,
+  NO_REVIEW_STATUS,
   run as runReview,
 } from "./codex-review.mjs";
 import { classifyPath } from "./review-gate.mjs";
@@ -263,12 +263,12 @@ function recordFailedReview(settled, pr, options, now, failure) {
     previous?.labels === labels &&
     previous?.merge === Boolean(options.merge);
   // Every failed attempt drives the back-off. A posted review counts toward the
-  // limit, and so does an answer without an opened file: it used the allowance.
+  // limit, and so does a run without a usable review: it used the allowance.
   // An outage does not, so it never makes a PR final.
   const attempts = (sameRevision ? previous.attempts : 0) + 1;
   const failures =
     (sameRevision ? previous.failures : 0) +
-    (failure.reviewPosted || failure.nothingRead ? 1 : 0);
+    (failure.reviewPosted || failure.noReview ? 1 : 0);
   const final = failures >= MAX_FAILED_REVIEWS;
   settled.set(pr.number, {
     head: pr.head.sha,
@@ -1057,12 +1057,12 @@ function executeReview(api, pr, kind, info, advisory) {
     tooLarge.diffTooLarge = true;
     throw tooLarge;
   }
-  if (advisory && result.code === NOTHING_READ_STATUS) {
-    const nothingRead = new Error(
-      `${kind} review: Codex opened no source file, so there is no review and nothing was posted.`
+  if (advisory && result.code === NO_REVIEW_STATUS) {
+    const noReview = new Error(
+      `${kind} review: Codex ran but gave no usable review; nothing was posted.`
     );
-    nothingRead.nothingRead = true;
-    throw nothingRead;
+    noReview.noReview = true;
+    throw noReview;
   }
   if (failed) {
     const error = new Error(`${kind} review failed or requested changes.`);

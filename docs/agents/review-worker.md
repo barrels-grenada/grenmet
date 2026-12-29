@@ -64,11 +64,11 @@ The worker now takes no lock when nothing could change the outcome:
   resume by themselves. A new head starts again from zero. A review that
   completed is kept in the advisory cache as soon as it finishes, so a later
   failure in the same run (for example the security review) does not repeat it.
-- **No source file opened (advisory mode).** When Codex answers without opening
-  a source file, `codex-review.mjs` exits with status 5, posts nothing and
-  writes no receipt, because the answer rests on the diff alone. The worker
-  records a failed review with the same back-off. It counts toward the limit of
-  three, because each attempt uses the reviewer's allowance.
+- **No usable review (advisory mode).** `codex-review.mjs` exits with status 5,
+  posts nothing and writes no receipt when Codex opened no source file, was cut
+  off after it had started to read, or wrote something that may not be posted.
+  The worker records a failed review with the same back-off. It counts toward the
+  limit of three, because each attempt uses the reviewer's allowance.
 - **Diff too large (advisory mode).** When the diff is over the review size
   limit, `codex-review.mjs` exits with status 4, separate from other
   failures. The worker logs `skipped` with the reason "The diff is too large for

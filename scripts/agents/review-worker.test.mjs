@@ -15,7 +15,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
-import { DIFF_TOO_LARGE_STATUS, NOTHING_READ_STATUS } from "./codex-review.mjs";
+import { DIFF_TOO_LARGE_STATUS, NO_REVIEW_STATUS } from "./codex-review.mjs";
 import { publishReviewStatus } from "./github-app-status.mjs";
 import { createReviewReceipt } from "./review-receipt.mjs";
 import {
@@ -71,7 +71,7 @@ const PR = {
 const ADVISORY_SETTLED_FILE = /advisory\.json$/u;
 const CI = ["CI Success", "Build Web Apps"];
 const ADVISORY_MERGE_CONFLICT = /cannot be combined/u;
-const NOTHING_READ_REASON = /opened no source file/u;
+const NO_REVIEW_REASON = /gave no usable review/u;
 const BASE_QUERY = /base=([^&]+)/u;
 const PIN_REVIEW_CONTEXTS = /pin both review status contexts/u;
 const ONE_REVIEW_APP = /one GitHub App/u;
@@ -2090,7 +2090,7 @@ test("answers without an opened file are never reviews and stop after three trie
   const { api, reviewed } = queueApi();
   api.review = (number, kind) => {
     reviewed.push(`${number}:${kind}`);
-    return { code: NOTHING_READ_STATUS, receipt: null };
+    return { code: NO_REVIEW_STATUS, receipt: null };
   };
   const cache = new Map();
   const lines = [];
@@ -2110,7 +2110,7 @@ test("answers without an opened file are never reviews and stop after three trie
   assert.equal(reviewed.length, 3);
   assert.equal(cache.size, 0);
   assert.equal(settled.get(1).retryAt, null);
-  assert.match(JSON.parse(lines[0]).reason, NOTHING_READ_REASON);
+  assert.match(JSON.parse(lines[0]).reason, NO_REVIEW_REASON);
 });
 
 test("a too-large diff is a final skip: no error, the queue goes on, the next run takes no claim", () => {

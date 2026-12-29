@@ -27,7 +27,7 @@ import {
   createReviewCodexHome,
   DIFF_TOO_LARGE_STATUS,
   flag,
-  NOTHING_READ_STATUS,
+  NO_REVIEW_STATUS,
   pinHead,
   postBlockers,
   probeCapabilityProperties,
@@ -650,6 +650,7 @@ function fakeSpawn({
   commentStatus = 0,
   codexStderr = "",
   codexError,
+  codexErrorOutput = "",
   diffStatus = 0,
   diffOutput = "diff --git a/docs/a.md b/docs/a.md\n+reviewable change\n",
   events = (dir) => commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE),
@@ -704,7 +705,7 @@ function fakeSpawn({
       if (cmd === "codex") return { status: 0, stdout: "", stderr: "" };
       onReview?.();
       if (codexError) {
-        return { error: codexError, status: null };
+        return { error: codexError, status: null, stdout: codexErrorOutput };
       }
       if (codexStatus === 0 && writesOutput) {
         writeFileSync(
@@ -843,7 +844,7 @@ test("--post refuses an unpushed head and still cleans up", () => {
     collect: gather({ pushed: false }),
     spawn,
   });
-  assert.equal(code, 1);
+  assert.equal(code, NO_REVIEW_STATUS);
   assert.match(errors.join("\n"), NOT_POSTED);
   assert.equal(named(calls, "gh").length, 0);
   assert.equal(existsSync(state.pinDir), false);
@@ -869,7 +870,7 @@ test("--post refuses findings that quote a vault path", () => {
     findings: "Per /home/eugine/bishop/wiki/05-gaa-client/x.md the fee is X",
   });
   const { code } = runQuiet(["--post", "7"], { collect: gather(), spawn });
-  assert.equal(code, 1);
+  assert.equal(code, NO_REVIEW_STATUS);
   assert.equal(named(calls, "gh").length, 0);
 });
 
@@ -877,8 +878,23 @@ test("--post posts nothing when codex's findings carry a fine-grained token", ()
   const { calls, spawn } = fakeSpawn({
     findings: `Leaked ${FINE_GRAINED_PAT} in a log`,
   });
-  assert.equal(runQuiet(["--post", "7"], { collect: gather(), spawn }).code, 1);
+  assert.equal(
+    runQuiet(["--post", "7"], { collect: gather(), spawn }).code,
+    NO_REVIEW_STATUS
+  );
   assert.equal(named(calls, "gh").length, 0);
+});
+
+test("a run that was cut off counts only when Codex had started to read", () => {
+  const cutOff = (stdout) => {
+    const { spawn } = fakeSpawn({
+      codexError: new Error("spawnSync systemd-run ETIMEDOUT"),
+      codexErrorOutput: stdout,
+    });
+    return runQuiet([], { collect: gather(), spawn }).code;
+  };
+  assert.equal(cutOff(commandEvent("cat a.mjs", "text")), NO_REVIEW_STATUS);
+  assert.equal(cutOff(""), 1);
 });
 
 test("the worktree and temp dir are released when codex fails", () => {
@@ -998,7 +1014,7 @@ test("an answer without an opened source file is a tool failure: no comment, no 
     for (const reviewStatus of ["completed", "incomplete"]) {
       const { calls, spawn, state } = fakeSpawn({ events, reviewStatus });
       const { code } = runQuiet(["--post", "7"], { collect: gather(), spawn });
-      assert.equal(code, NOTHING_READ_STATUS, `${name}, ${reviewStatus}`);
+      assert.equal(code, NO_REVIEW_STATUS, `${name}, ${reviewStatus}`);
       assert.equal(
         calls.some((c) => c.cmd === "gh" && c.args[1] === "comment"),
         false
@@ -1010,7 +1026,7 @@ test("an answer without an opened source file is a tool failure: no comment, no 
 });
 
 test("a process that exits with the nothing-read status is a plain failure", () => {
-  const { spawn } = fakeSpawn({ codexStatus: NOTHING_READ_STATUS });
+  const { spawn } = fakeSpawn({ codexStatus: NO_REVIEW_STATUS });
   assert.equal(runQuiet([], { collect: gather(), spawn }).code, 1);
 });
 

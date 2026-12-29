@@ -144,11 +144,12 @@ const CAPABILITY_UNSUPPORTED_STATUS = 218;
 // no process status (the reviewer's, gh's) can be mistaken for it.
 export const DIFF_TOO_LARGE_STATUS = 4;
 const DIFF_TOO_LARGE_MARKER = Symbol("diff-too-large");
-// Exit status when Codex answered without opening a source file. That is a
-// failure of the tool, not a review: nothing is posted and no receipt written.
-export const NOTHING_READ_STATUS = 5;
-const NOTHING_READ_MARKER = Symbol("nothing-read");
-const OWN_STATUSES = new Set([DIFF_TOO_LARGE_STATUS, NOTHING_READ_STATUS]);
+// Exit status when Codex ran but gave no usable review: it opened no source file,
+// was cut off after it had started to read, or wrote something that may not be
+// posted. Nothing is posted and no receipt written, but the allowance is used.
+export const NO_REVIEW_STATUS = 5;
+const NO_REVIEW_MARKER = Symbol("no-review");
+const OWN_STATUSES = new Set([DIFF_TOO_LARGE_STATUS, NO_REVIEW_STATUS]);
 const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
@@ -861,7 +862,7 @@ function postFindings({ findings, info, pr, root, spawn }) {
     console.error(
       `Not posted to PR ${pr}:\n${blockers.map((b) => `  - ${b}`).join("\n")}`
     );
-    return 1;
+    return NO_REVIEW_MARKER;
   }
   // A pushed branch does not prove this PR is that branch: a mistyped number
   // would put the review on an unrelated public PR.
@@ -972,7 +973,7 @@ export function run(args, deps = {}) {
     // The one place these two statuses are produced: a plain number equal to
     // one of them (from a process) becomes 1.
     if (status === DIFF_TOO_LARGE_MARKER) return DIFF_TOO_LARGE_STATUS;
-    if (status === NOTHING_READ_MARKER) return NOTHING_READ_STATUS;
+    if (status === NO_REVIEW_MARKER) return NO_REVIEW_STATUS;
     return OWN_STATUSES.has(status) ? 1 : status;
   } finally {
     release();
@@ -1026,6 +1027,16 @@ function describeReading(codex, dir) {
     opened,
     summary: `${opened} source file(s) opened; ${worked} command(s) worked, ${failed} failed`,
   };
+}
+
+/**
+ * A run that the time or output limit cut off after it had started to work used
+ * the allowance. An outage runs no command, so it does not count as an attempt.
+ */
+function failedRunStatus(codex) {
+  if (typeof codex.status === "number") return codex.status;
+  const { failed, worked } = countCommands(codex.stdout);
+  return failed + worked > 0 ? NO_REVIEW_MARKER : 1;
 }
 
 function runReview({
@@ -1119,7 +1130,7 @@ function runReview({
     pin = undefined;
     if (codex.status !== 0) {
       reportCodexFailure(codex);
-      return codex.status ?? 1;
+      return failedRunStatus(codex);
     }
     if (!existsSync(outFile)) {
       console.error("codex exited 0 but wrote no findings.");
@@ -1138,7 +1149,7 @@ function runReview({
       console.error(
         `Codex answered (${review.status}) without opening a source file: ${reading.summary}. This is not a review; nothing was posted.`
       );
-      return NOTHING_READ_MARKER;
+      return NO_REVIEW_MARKER;
     }
     const findings = renderReview(review);
     const posted = options.pr

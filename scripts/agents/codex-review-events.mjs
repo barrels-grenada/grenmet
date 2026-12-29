@@ -31,6 +31,17 @@ export function errorMessages(events) {
   return messages;
 }
 
+/** The error that ended the run, as in `errorMessages`, else an empty text. */
+export function fatalError(events) {
+  let message = "";
+  for (const { error, type } of parsedEvents(events)) {
+    if (type === "turn.failed")
+      message = `ERROR: ${String(error?.message ?? "").replaceAll("\n", " ")}`;
+    else if (type === "turn.completed") message = "";
+  }
+  return message;
+}
+
 function* completedCommands(events) {
   for (const { item, type } of parsedEvents(events)) {
     if (type === "item.completed" && item?.type === "command_execution") {

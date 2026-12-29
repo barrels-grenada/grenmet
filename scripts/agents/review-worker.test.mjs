@@ -72,6 +72,7 @@ const ADVISORY_SETTLED_FILE = /advisory\.json$/u;
 const CI = ["CI Success", "Build Web Apps"];
 const ADVISORY_MERGE_CONFLICT = /cannot be combined/u;
 const NO_REVIEW_REASON = /gave no usable review/u;
+const UNTIL_NEW_HEAD = /until the head changes/u;
 const BASE_QUERY = /base=([^&]+)/u;
 const PIN_REVIEW_CONTEXTS = /pin both review status contexts/u;
 const ONE_REVIEW_APP = /one GitHub App/u;
@@ -1661,6 +1662,7 @@ test("settled records round-trip through a private file", () => {
           merge: true,
           attempts: 0,
           failures: 0,
+          unusable: 0,
           retryAt: null,
         },
       ],
@@ -2236,6 +2238,34 @@ test("failed attempts that posted no review back off at the cap and are never fi
     [5, 10, 20, 40, 60, 60].map((m) => m * MIN)
   );
   assert.equal(settled.get(588).failures, 0);
+});
+
+test("three unusable reviews are the limit for a head, also when base or labels move", () => {
+  const settled = new Map();
+  const reviewResult = () => ({ code: NO_REVIEW_STATUS, receipt: null });
+  const changes = [
+    {},
+    { pull: { base: { ...PR.base, sha: "e".repeat(40) } } },
+    { labels: [{ name: "risk:low" }] },
+  ];
+  const lines = captureStderr(() => {
+    for (const [n, change] of changes.entries()) {
+      const run = advisoryRun(settled, T0 + n * HOUR, { reviewResult }, change);
+      assert.ok(run.calls.includes("review:code"), String(n));
+    }
+  });
+  assert.equal(settled.get(588).unusable, 3);
+  assert.equal(settled.get(588).retryAt, null);
+  assert.match(lines.at(-1), UNTIL_NEW_HEAD);
+  for (const change of changes) {
+    const run = advisoryRun(settled, T0 + 9 * HOUR, { reviewResult }, change);
+    assert.equal(run.outcome.outcome, "skipped");
+    assert.deepEqual(run.calls, []);
+  }
+  const newHead = { pull: { head: { ...PR.head, sha: "e".repeat(40) } } };
+  assert.ok(
+    advisoryRun(settled, T0 + 9 * HOUR, {}, newHead).calls.includes("claim")
+  );
 });
 
 test("the back-off starts when the failed review ends", (t) => {

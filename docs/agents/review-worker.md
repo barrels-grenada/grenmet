@@ -66,13 +66,18 @@ The worker now takes no lock when nothing could change the outcome:
   cache as soon as it finishes, so a later failure in the same run (for example
   the security review) does not repeat it.
 - **No usable review (advisory mode).** `codex-review.mjs` exits with status 5,
-  posts nothing and writes no receipt when Codex opened no source file (or only
-  instruction files such as `AGENTS.md`, when others were changed), when the
+  posts nothing and writes no receipt when Codex opened no source file with a
+  command of its own (searches, joined commands and instruction files such as
+  `AGENTS.md` do not count, except in a change of instructions only), when the
   time or output limit ended it after it had run a command, when its answer is
   missing or malformed after that, or when posting is refused before GitHub is
   asked (the private-content or secret check, or a head that is not pushed). It
   counts toward the limit of three, because each attempt uses the reviewer's
-  allowance. After the third, the pull request has no new comment: treat it as
+  allowance. The three are per head: a new base or label gives no new ones. To see
+  how often an answer is thrown away, run
+  `journalctl --user -u grenmet-review.service --since -7d | grep -oE 'Codex review (completed|incomplete|rejected)' | sort | uniq -c`;
+  a rejected line that also reports many commands that worked was probably a
+  real review. After the third, the pull request has no new comment: treat it as
   not reviewed.
 - **Diff too large (advisory mode).** When the diff is over the review size
   limit, `codex-review.mjs` exits with status 4, separate from other

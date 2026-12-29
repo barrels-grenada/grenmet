@@ -204,6 +204,7 @@ export function readSettled(path) {
             merge: Boolean(entry.merge),
             attempts: Number(entry.attempts) || 0,
             failures: Number(entry.failures) || 0,
+            unusable: Number(entry.unusable) || 0,
             retryAt: entry.retryAt,
           },
         ],
@@ -234,9 +235,18 @@ const labelSignature = (pr) =>
     .sort()
     .join(",");
 
-/** True while the last run on this exact head, base and labels settled it. */
+/**
+ * True while the last run on this exact head, base and labels settled it, and
+ * for a head with too many unusable reviews also when base or labels move.
+ */
 export function isSettled(settled, pr, options, now = Date.now()) {
   const entry = settled?.get(pr.number);
+  if (
+    options.advisory &&
+    entry?.head === pr.head.sha &&
+    entry.unusable >= MAX_FAILED_REVIEWS
+  )
+    return true;
   return Boolean(
     entry &&
       entry.head === pr.head.sha &&
@@ -246,6 +256,10 @@ export function isSettled(settled, pr, options, now = Date.now()) {
       (entry.retryAt === null || now < entry.retryAt)
   );
 }
+
+// Each used the allowance for nothing, so a new base or label gives no new ones.
+const unusableReviews = (previous, pr) =>
+  previous?.head === pr.head.sha ? (previous.unusable ?? 0) : 0;
 
 /**
  * Remember a failed or incomplete advisory review so the next runs do not
@@ -269,7 +283,9 @@ function recordFailedReview(settled, pr, options, now, failure) {
   const failures =
     (sameRevision ? previous.failures : 0) +
     (failure.reviewPosted || failure.noReview ? 1 : 0);
-  const final = failures >= MAX_FAILED_REVIEWS;
+  const unusable = unusableReviews(previous, pr) + (failure.noReview ? 1 : 0);
+  const final =
+    failures >= MAX_FAILED_REVIEWS || unusable >= MAX_FAILED_REVIEWS;
   settled.set(pr.number, {
     head: pr.head.sha,
     base: pr.base.sha,
@@ -277,13 +293,14 @@ function recordFailedReview(settled, pr, options, now, failure) {
     merge: Boolean(options.merge),
     attempts,
     failures,
+    unusable,
     retryAt: final
       ? null
       : now + Math.min(BACKOFF_FIRST_MS * 2 ** (attempts - 1), BACKOFF_MAX_MS),
   });
   if (final)
     console.error(
-      `PR ${pr.number}: ${MAX_FAILED_REVIEWS} advisory reviews failed on this head; no more attempts by the queue until the head, base or labels change. A hand run with --pr ${pr.number} --advisory --retry is one forced attempt and leaves this count unchanged.`
+      `PR ${pr.number}: ${MAX_FAILED_REVIEWS} advisory reviews failed on this head; no more attempts by the queue until ${unusable >= MAX_FAILED_REVIEWS ? "the head changes" : "the head, base or labels change"}. A hand run with --pr ${pr.number} --advisory --retry is one forced attempt and leaves this count unchanged.`
     );
   persistSettledState(pr, options);
 }
@@ -331,6 +348,7 @@ function recordSettled(settled, pr, options, result, now) {
       merge: Boolean(options.merge),
       attempts,
       failures: sameRevision ? previous.failures : 0,
+      unusable: unusableReviews(previous, pr),
       retryAt:
         now + Math.min(BACKOFF_FIRST_MS * 2 ** (attempts - 1), BACKOFF_MAX_MS),
     });

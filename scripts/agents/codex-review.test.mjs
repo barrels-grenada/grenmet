@@ -38,6 +38,7 @@ import {
   selectCapabilityProperties,
   sweepStaleHomes,
 } from "./codex-review.mjs";
+import { HOW_TO_OPEN } from "./codex-review-events.mjs";
 import {
   createReviewReceipt,
   readReviewReceipt,
@@ -625,6 +626,7 @@ test("posting is blocked when the findings quote a vault path or a token", () =>
 });
 
 const SOURCE_LINE = "export const answer = 42;";
+const shell = (script) => `/bin/bash -lc "${script}"`;
 const commandEvent = (command, output, exitCode = 0) =>
   JSON.stringify({
     type: "item.completed",
@@ -651,7 +653,7 @@ function fakeSpawn({
   diffOutput = "diff --git a/docs/a.md b/docs/a.md\n+reviewable change\n",
   events = (dir) =>
     codexStatus === 0 && writesOutput
-      ? commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE)
+      ? commandEvent(shell(`cat ${dir}/answer.mjs`), SOURCE_LINE)
       : "",
   findings = "No findings.",
   rawOutput,
@@ -884,9 +886,11 @@ test("--post posts nothing when codex's findings carry a fine-grained token", ()
   assert.equal(named(calls, "gh").length, 0);
 });
 
-test("a run without an answer counts only when Codex had worked and named no error", () => {
+test("a run without an answer counts when Codex had worked, unless an outage ended it", () => {
   const work = commandEvent("cat a.mjs", "text");
-  const limit = JSON.stringify({ message: "usage limit", type: "error" });
+  const warning = JSON.stringify({ message: "usage limit", type: "error" });
+  const ends = (message) =>
+    JSON.stringify({ error: { message }, type: "turn.failed" });
   const cases = [
     // The unit's own time limit gives a status, the host's gives none.
     [{ codexStatus: 1, events: () => work }, NO_REVIEW_STATUS],
@@ -895,10 +899,16 @@ test("a run without an answer counts only when Codex had worked and named no err
       NO_REVIEW_STATUS,
     ],
     [{ events: () => work, writesOutput: false }, NO_REVIEW_STATUS],
-    [{ codexStatus: 1, events: () => `${work}\n${limit}` }, 1],
+    [{ codexStatus: 1, events: () => `${work}\n${ends("usage limit")}` }, 1],
+    // An error that did not end the run, and an end that is no outage.
+    [{ codexStatus: 1, events: () => `${warning}\n${work}` }, NO_REVIEW_STATUS],
+    [
+      { codexStatus: 1, events: () => `${work}\n${ends("context is full")}` },
+      NO_REVIEW_STATUS,
+    ],
     [
       { codexStatus: 1, codexStderr: "ERROR: usage limit", events: () => work },
-      1,
+      NO_REVIEW_STATUS,
     ],
     [{ codexStatus: 1, events: () => "" }, 1],
     [{ codexError: new Error("ENOENT") }, 1],
@@ -1021,11 +1031,14 @@ test("an answer without an opened source file is a tool failure: no comment, no 
   const runs = {
     "no command": () => "",
     "a failed command": (dir) =>
-      commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE, 1),
+      commandEvent(shell(`cat ${dir}/answer.mjs`), SOURCE_LINE, 1),
     "only a listing": (dir) => commandEvent(`ls ${dir}`, "answer.mjs"),
     "only instructions": (dir) => {
       writeFileSync(join(dir, "AGENTS.md"), "rules for the agents\n");
-      return commandEvent(`cat ${dir}/AGENTS.md`, "rules for the agents");
+      return commandEvent(
+        shell(`cat ${dir}/AGENTS.md`),
+        "rules for the agents"
+      );
     },
   };
   for (const [name, events] of Object.entries(runs)) {
@@ -1083,9 +1096,7 @@ test("the request says that an answer without an opened file is discarded", () =
   const review = calls.find((c) => c.cmd === SYSTEMD_RUN);
   assert.ok(review.args.includes("--json"));
   assert.ok(review.args.join(" ").includes("--disable apps --disable hooks"));
-  assert.ok(
-    review.options.input.includes("without opening a source file is discarded")
-  );
+  assert.ok(review.options.input.includes(HOW_TO_OPEN));
 });
 
 test("incomplete and changes-requested reviews fail despite a successful CLI exit", () => {

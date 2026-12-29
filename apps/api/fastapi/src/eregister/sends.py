@@ -460,25 +460,117 @@ async def replaced_reason(session: AsyncSession, key: str) -> str | None:
         return REJECTED_MAIL
     if mail_id in detail.get("replaced_email_ids", []):
         return REPLACED_MAIL
-    # The worker may reach this mail after the register committed the reject and
-    # before the stop marker was saved or the recovery sweep could save it.
+    # The queue ends the tries of a mail that carries its time; an older one does not.
+    late = _has_no_limit(row) and utc_now() >= useful_until(row)
+    try:
+        async with session.begin_nested():
+            reason = await _overtaken(session, row, mail_id)
+    except Exception:
+        # Too late whatever the register says, also while a correction waits.
+        if not late:
+            raise
+        reason = None
+    return reason or (OUT_OF_TIME if late else None)
+
+
+async def _overtaken(
+    session: AsyncSession, row: ERegisterSend, mail_id: str
+) -> str | None:
+    """Why the register says that this mail must not go out, or None.
+
+    The worker may reach the mail after the register committed a reject and before the
+    stop marker was saved or the recovery sweep could save it."""
     register = database.create_session()
-    if register is not None:
-        async with register:
-            if await _observation_state(register, row.observation_id) == "rejected":
-                return REJECTED_MAIL
-            corrected_id = await _unsent_correction(session, register, row)
-            if corrected_id is not None:
-                try:
-                    await _email_correction(session, register, row, corrected_id)
-                except Exception as exc:
-                    raise CorrectionWaitsError(type(exc).__name__) from exc
-                return REPLACED_MAIL
-            # Another worker may have queued it after ``detail`` was read.
-            await session.refresh(row)
-            if mail_id in (row.detail or {}).get("replaced_email_ids", []):
-                return REPLACED_MAIL
+    if register is None:
+        return None
+    async with register:
+        if await _observation_state(register, row.observation_id) == "rejected":
+            return REJECTED_MAIL
+        corrected_id = await _unsent_correction(session, register, row)
+        if corrected_id is not None:
+            try:
+                await _email_correction(session, register, row, corrected_id)
+            except Exception as exc:
+                raise CorrectionWaitsError(type(exc).__name__) from exc
+            return REPLACED_MAIL
+        if _has_no_limit(row) and await _corrected_without_note(
+            session, register, row, mail_id
+        ):
+            return REPLACED_MAIL
+        # Another worker may have queued it after ``detail`` was read.
+        await session.refresh(row)
+        if mail_id in (row.detail or {}).get("replaced_email_ids", []):
+            return REPLACED_MAIL
     return None
+
+
+async def _corrected_without_note(
+    session: AsyncSession, register: AsyncSession, log: ERegisterSend, mail_id: str
+) -> bool:
+    """Whether the correction of this report was emailed to the same address by a server
+    that left the waiting original alone. Writes the note that server did not write.
+
+    Like ``_email_correction`` it never waits for a lock.
+    """
+    if not await _correction_was_emailed(session, register, log, mail_id):
+        return False
+    observed_at = log.observed_at.replace(tzinfo=UTC)
+    if not await _try_lock_station_sends(
+        session, log.station_id
+    ) or not await try_lock_wis2_hour(session, log.station_id, observed_at):
+        raise CorrectionWaitsError("The hour is busy")
+    # Read again under the lock: the correction may have been rejected meanwhile.
+    if not await _correction_was_emailed(session, register, log, mail_id):
+        raise CorrectionWaitsError("The report changed while it was being checked")
+    await session.refresh(log)
+    detail = log.detail or {}
+    stopped = {*detail.get("replaced_email_ids", []), mail_id}
+    log.detail = {**detail, "replaced_email_ids": sorted(stopped)}
+    await session.flush()
+    return True
+
+
+async def _correction_was_emailed(
+    session: AsyncSession, register: AsyncSession, log: ERegisterSend, mail_id: str
+) -> bool:
+    current = (
+        await register.execute(_STANDING_REPORT, {"id": str(log.observation_id)})
+    ).first()
+    if current is None:
+        return False
+    emailed = [
+        detail
+        for detail in await session.scalars(
+            select(ERegisterSend.detail).where(
+                ERegisterSend.observation_id == current.id,
+                ERegisterSend.target == TARGET_EMAIL,
+                ERegisterSend.id != log.id,
+            )
+        )
+        if (detail or {}).get("email_ids") and not detail.get("rejected")
+    ]
+    if current.id == log.observation_id:
+        # Edited in place: only an email of the newer text takes this one's place.
+        report = encode.synop_tac(encode.workbook_from_body(current.body or {}))
+        if (log.detail or {}).get("report", report) == report:
+            return False
+        emailed = [detail for detail in emailed if detail.get("report") == report]
+    ids = [UUID(value) for detail in emailed for value in detail["email_ids"]]
+    address = (
+        select(OutboundEmail.to_email)
+        .where(OutboundEmail.id == UUID(mail_id))
+        .scalar_subquery()
+    )
+    corrected = await session.scalar(
+        select(OutboundEmail.id)
+        .where(
+            OutboundEmail.id.in_(ids),
+            OutboundEmail.to_email == address,
+            OutboundEmail.last_error.is_distinct_from(mail_recipients.HELD),
+        )
+        .limit(1)
+    )
+    return corrected is not None
 
 
 class CorrectionWaitsError(Exception):
@@ -576,15 +668,12 @@ async def _email_correction(
             mail_transitions.waiting(OutboundEmail),
         )
     )
-    until = useful_until(log) or log.created_at + timedelta(
-        minutes=eregister_settings.OBS_EMAIL_USEFUL_MINUTES
-    )
     await _stage_email(
         session,
         item,
         corrected_id,
         recipients=list(dict.fromkeys([*eregister_settings.recipients, *waiting])),
-        until=until,
+        until=useful_until(log),
         created_by=log.created_by,
     )
     # A refused write has to show here, where it makes the mail wait.
@@ -1505,10 +1594,20 @@ OUT_OF_TIME = "Not sent within the time it was useful"
 _LAST_TRY = timedelta(minutes=5)
 
 
-def useful_until(log: ERegisterSend) -> datetime | None:
-    """When the outbox stops trying this email; None on rows from before this time."""
+def _has_no_limit(log: ERegisterSend) -> bool:
+    """Whether a server from before the time limit queued this email."""
+    return not (log.detail or {}).get("useful_until")
+
+
+def useful_until(log: ERegisterSend) -> datetime:
+    """When the tries of this email stop. An email without a limit of its own counts
+    from the time of the observation."""
     value = (log.detail or {}).get("useful_until")
-    return datetime.fromisoformat(value) if value else None
+    if value:
+        return datetime.fromisoformat(value)
+    return log.observed_at + timedelta(
+        minutes=eregister_settings.OBS_EMAIL_USEFUL_MINUTES
+    )
 
 
 async def is_trying(session: AsyncSession, log: ERegisterSend) -> bool:
@@ -1553,7 +1652,7 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
         )
     ]
     until = useful_until(log)
-    out_of_time = until is not None and utc_now() > until + _LAST_TRY
+    out_of_time = utc_now() > until + _LAST_TRY
     rejected = log.detail.get("rejected", False)
     if waiting and not out_of_time:
         return False

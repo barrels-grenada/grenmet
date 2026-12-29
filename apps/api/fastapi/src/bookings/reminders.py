@@ -202,8 +202,9 @@ async def _set_moved_aside(
     """Free the key of a changed reminder. A worker already sending it keeps its lock."""
     booking_key = literal(REMINDER_DEDUPE_PREFIX) + cast(Booking.id, String)
     moved = (
-        select(Outbox)
+        select(Outbox, Booking.starts_at, BookingProfile.timezone)
         .join(Booking, Outbox.dedupe_key == booking_key)
+        .join(BookingProfile, BookingProfile.organisation_id == Booking.organisation_id)
         .where(
             Booking.starts_at > moment,
             Outbox.topic == outbox_handlers.EMAIL_SEND,
@@ -218,7 +219,12 @@ async def _set_moved_aside(
     )
     if organisation_id is not None:
         moved = moved.where(Booking.organisation_id == organisation_id)
-    for row in await session.scalars(moved.execution_options(populate_existing=True)):
+    found = await session.execute(moved.execution_options(populate_existing=True))
+    for row, starts_at, timezone in found.all():
+        if "written_for" not in row.payload and not _says_another_time(
+            row, starts_at, timezone
+        ):
+            continue  # it may have arrived already, so it keeps its key
         retired_key = f"{row.dedupe_key}:{row.id}"
         # Old workers also leave done rows alone.
         if row.status == OutboxStatus.PENDING.value:
@@ -240,9 +246,12 @@ async def _reminder_not_to_send(
         return "The booking was moved to another time"
     booking = (
         await session.execute(
-            select(Booking.status, Booking.starts_at).where(
-                Booking.id == uuid.UUID(booking_id)
+            select(Booking.status, Booking.starts_at, BookingProfile.timezone)
+            .join(
+                BookingProfile,
+                BookingProfile.organisation_id == Booking.organisation_id,
             )
+            .where(Booking.id == uuid.UUID(booking_id))
         )
     ).one_or_none()
     if booking is None or booking.status not in REMINDED_STATUSES:
@@ -251,8 +260,22 @@ async def _reminder_not_to_send(
         return "The booking has already started"
     written_for = message.payload.get("written_for")
     if written_for is None:
-        return "The reminder needs to be rebuilt for the current time"
+        return _says_another_time(message, booking.starts_at, booking.timezone)
     if written_for != booking.starts_at.isoformat():
+        return "The booking was moved to another time"
+    return None
+
+
+def _says_another_time(
+    row: Outbox | OutboxMessage, starts_at: datetime, timezone: str
+) -> str | None:
+    """Why a reminder from a server before the mark must not go out: its own "When" row
+    does not name the booking's time."""
+    rows = (row.payload.get("props") or {}).get("rows") or []
+    said = [line["value"] for line in rows if line.get("label") == emails.WHEN_LABEL]
+    if not said:
+        return "The reminder needs to be rebuilt for the current time"
+    if not said[0].startswith(emails.when_text(starts_at, zone(timezone))):
         return "The booking was moved to another time"
     return None
 

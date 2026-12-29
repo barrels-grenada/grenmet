@@ -219,7 +219,6 @@ async def observation_email_waiting(session: AsyncSession) -> int:
     told = 0
     for send in late:
         until = sends.useful_until(send)
-        ends = f" until {until:%H:%M} UTC" if until else ""
         key = f"{gms.SEND_FAILED}:eregister_send:{send.id}:waiting"
         told += await gms.tell(
             session,
@@ -229,7 +228,7 @@ async def observation_email_waiting(session: AsyncSession) -> int:
                 "what": "observation email, still trying",
                 "detail": (
                     f"The observation email for station {send.station_id} ({_hour(send)}) "
-                    f"has not reached every address yet. The system keeps trying{ends}, "
+                    f"has not reached every address yet. The system keeps trying until {until:%H:%M} UTC, "
                     "and you will hear again if it is not sent by then."
                 ),
                 "can_retry": False,

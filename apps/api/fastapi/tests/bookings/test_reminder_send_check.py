@@ -286,12 +286,7 @@ async def test_a_base_reminder_is_rebuilt_after_a_move_across_midnight(
         )
         == 1
     )
-    [row] = await _reminders(db_async, studio)
-    row.payload = {
-        k: v
-        for k, v in row.payload.items()
-        if k not in {"written_for", "useless_after"}
-    }
+    await _strip_marks(db_async, studio)
     booking.starts_at = booking.blocked_from = new_start
     booking.ends_at = booking.blocked_until = new_start + timedelta(minutes=30)
     await db_async.commit()
@@ -311,6 +306,64 @@ async def test_a_base_reminder_is_rebuilt_after_a_move_across_midnight(
 
     [mail] = [mail for mail in sent if mail["subject"].startswith("Reminder")]
     assert "12:30 AM (Grenada time)" in mail["html_content"]
+
+
+async def test_the_hourly_job_leaves_an_unmarked_reminder_that_is_right(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """It may have arrived in a try that timed out: a new one would be a second copy."""
+    studio, receipt, _ = await _waiting_reminder(db_async, async_client)
+    before = (await _strip_marks(db_async, studio)).id
+    booking = await _booking_for(db_async, receipt["booking"]["id"])
+    queued = await reminders.enqueue_due_reminders(
+        db_async,
+        now=booking.starts_at - timedelta(minutes=30),
+        organisation_id=studio.org_id,
+    )
+    assert queued == 0
+    assert [row.id for row in await _reminders(db_async, studio)] == [before]
+
+
+async def _strip_marks(db: AsyncSession, studio: Studio) -> outbox.Outbox:
+    """The waiting reminder as a server from before the marks queued it."""
+    [row] = await _reminders(db, studio)
+    row.payload = {
+        k: v
+        for k, v in row.payload.items()
+        if k not in {"written_for", "useless_after"}
+    }
+    await db.commit()
+    await db.refresh(row)
+    return row
+
+
+@pytest.mark.parametrize("case", ["stands", "cancelled", "started", "no time"])
+async def test_an_unmarked_reminder_is_checked_again(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    subjects: Callable[[], list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    case: str,
+) -> None:
+    studio, receipt, _ = await _waiting_reminder(db_async, async_client)
+    row = await _strip_marks(db_async, studio)
+    booking = await _booking_for(db_async, receipt["booking"]["id"])
+    if case == "cancelled":
+        booking.status = BookingStatus.CANCELLED.value
+    elif case == "started":
+        starts_at = booking.starts_at
+        monkeypatch.setattr(reminders, "utc_now", lambda: starts_at)
+    elif case == "no time":
+        await db_async.refresh(row)
+        row.payload = {**row.payload, "props": {**row.payload["props"], "rows": []}}
+    await db_async.commit()
+
+    await _send(db_async)
+
+    # The hourly job does not have to run first.
+    assert len(subjects()) == (1 if case == "stands" else 0)
+    if case != "stands":
+        assert await _reminders(db_async, studio) == []  # its key is free again
 
 
 def _message(key: str) -> OutboxMessage:

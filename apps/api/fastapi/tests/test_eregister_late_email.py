@@ -361,6 +361,183 @@ async def test_a_correction_stops_a_base_format_original(
     assert {mail.status for mail in await _mails(db_async, current)} == {"sent"}
 
 
+# ── Emails that a server from before the time limit left in the queue ─────────
+
+
+WARMER = {**send_tests.FULL_ROW, "air_temp": "0290"}
+
+
+async def _queued_before(
+    db: AsyncSession,
+    observation: str,
+    *,
+    minutes: int,
+    label: str = "first",
+    row: dict[str, str] | None = None,
+    to: tuple[str, ...] = ("a@gms.test", "b@gms.test"),
+) -> ERegisterSend:
+    """An email as that server queued it, for an observation of so many minutes ago:
+    no limit, no key of its own, and no note on other emails of the hour."""
+    report = sends.encode.synop_tac(
+        sends.encode.workbook_from_body(row or send_tests.FULL_ROW)
+    )
+    mails = [
+        notification_service.enqueue_email(
+            session=db,
+            to_email=address,
+            kind="broadcast",
+            subject=f"{label} 78958",
+            transactional=True,
+            html=report,
+        )
+        for address in to
+    ]
+    await db.flush()
+    ids = [str(mail.id) for mail in mails]
+    for message in await db.scalars(select(Outbox).where(Outbox.dedupe_key.in_(ids))):
+        message.payload = {
+            k: v for k, v in message.payload.items() if k != "useless_after"
+        }
+    log = ERegisterSend(
+        observation_id=UUID(observation),
+        station_id="78958",
+        observed_at=utc_now() - timedelta(minutes=minutes),
+        target=TARGET_EMAIL,
+        status="queued",
+        recipients=len(mails),
+        detail={
+            "email_ids": ids,
+            "correction": False,
+            "correction_indicator": None,
+            "report": report,
+        },
+    )
+    db.add(log)
+    await db.commit()
+    return log
+
+
+@pytest.mark.parametrize("minutes", [55, 61])
+async def test_an_email_without_a_limit_counts_from_the_observation(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    duty: User,
+    minutes: int,
+) -> None:
+    observation = await send_tests.save(send_client[0], accepted=True)
+    log = await _queued_before(db_async, observation, minutes=minutes)
+    provider.down = False
+    await _drain()
+    await _sweep()
+
+    await db_async.refresh(log)
+    told = await _told(db_async, duty)
+    if minutes < 60:
+        assert sorted(provider.got) == [
+            ("a@gms.test", "first"),
+            ("b@gms.test", "first"),
+        ]
+        assert (log.status, told) == ("sent", [])
+    else:
+        assert provider.got == []
+        assert (log.status, log.last_error) == ("failed", sends.OUT_OF_TIME)
+        [(_, body)] = told
+        assert "was NOT sent" in body
+
+
+async def test_an_email_without_a_limit_ends_when_the_register_cannot_be_read(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observation = await send_tests.save(send_client[0], accepted=True)
+    await _queued_before(db_async, observation, minutes=61)
+
+    async def fails(*_: Any) -> None:
+        raise RuntimeError("no register")
+
+    monkeypatch.setattr(sends, "_observation_state", fails)
+    provider.down = False
+    await _drain()
+    assert provider.got == []
+
+
+@pytest.mark.parametrize("to", [("a@gms.test", "b@gms.test"), ("a@gms.test",)])
+async def test_an_original_stops_when_its_correction_was_queued_without_a_note(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+    to: tuple[str, ...],
+) -> None:
+    client, _ = send_client
+    original = await send_tests.save(client, accepted=True)
+    old = await _queued_before(db_async, original, minutes=30)
+    correction = await _replace(client, original, "0290")
+    await _accept_without_email(client, correction, monkeypatch)
+    await _queued_before(
+        db_async, correction, minutes=30, label="second", row=WARMER, to=to
+    )
+    provider.down = False
+    async with async_session_factory() as other:
+        await sends.lock_wis2_hour(other, "78958", old.observed_at.replace(tzinfo=UTC))
+        await _drain()
+        # Somebody has the hour: the old values wait.
+        assert ("a@gms.test", "first") not in provider.got
+    await _drain(utc_now() + timedelta(minutes=30))
+    await _sweep()
+
+    left = {"b@gms.test"} - set(to)
+    assert sorted(provider.got) == sorted(
+        [(address, "second") for address in to] + [(a, "first") for a in left]
+    )
+    await db_async.refresh(old)
+    assert old.last_error == sends.REPLACED_MAIL
+    assert old.refused_by_policy
+    # Only the approval that found no recipients is told.
+    told = [body for title, body in await _told(db_async, duty) if "email" in title]
+    assert all(sends.NO_RECIPIENTS_MESSAGE in body for body in told)
+
+
+async def test_an_edited_entry_stops_its_own_email_queued_without_a_note(
+    send_client: Client, db_async: AsyncSession, provider: Provider
+) -> None:
+    entry = await send_tests.save(send_client[0], accepted=True)
+    await _queued_before(db_async, entry, minutes=30)
+    await send_tests.set_body(entry, WARMER)
+    await _queued_before(db_async, entry, minutes=30, label="second", row=WARMER)
+    provider.down = False
+    await _drain()
+    assert sorted(provider.got) == [("a@gms.test", "second"), ("b@gms.test", "second")]
+
+
+async def test_a_correction_nobody_emailed_takes_the_place_of_an_email_without_a_limit(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    original = await send_tests.save(client, accepted=True)
+    old = await _queued_before(db_async, original, minutes=30)
+    correction = await _replace(client, original, "0290")
+    await _accept_without_email(client, correction, monkeypatch)
+    provider.down = False
+    await _drain()
+    await _drain()
+
+    assert len(provider.got) == 2
+    assert all("29.0 °C" in text for text in provider.texts)
+    rows = await db_async.scalars(
+        select(ERegisterSend).where(ERegisterSend.observation_id == UUID(correction))
+    )
+    [new] = [row for row in rows if row.detail.get("email_ids")]
+    assert sends.useful_until(new) == old.observed_at + timedelta(minutes=60)
+
+
 async def test_a_hand_off_that_stopped_halfway_is_done_by_the_next_try(
     send_client: Client,
     provider: Provider,

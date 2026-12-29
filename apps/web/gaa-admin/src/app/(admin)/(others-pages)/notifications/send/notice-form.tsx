@@ -138,7 +138,8 @@ export function NoticeForm({
   const [reached, setReached] = useState<number | null>(null);
   const resultLine = useRef<HTMLParagraphElement>(null);
   const inFlight = useRef(false);
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section);
   const locked = sending || stepUp.waiting;
   const dirty = reached === null && Boolean(title || message);
 
@@ -228,7 +229,11 @@ export function NoticeForm({
     </>
   );
   const editor = (
-    <div className="bg-card space-y-4 rounded-xl border p-4 text-sm">
+    <div
+      className="bg-card space-y-4 rounded-xl border p-4 text-sm"
+      ref={section}
+      tabIndex={-1}
+    >
       <h2 className="text-lg font-semibold wrap-anywhere">
         {organisation.name}
       </h2>

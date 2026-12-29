@@ -24,7 +24,8 @@ const TAKEN_ADDRESS = /barrels\.gd is taken/u;
 const IGNORED = /Git ignores folders/u;
 const NAMED = /trial/iu;
 const NO_PLACE = /found no place for/u;
-const LEFT_WORD = /still says "van"/u;
+const OFFLINE = /<OfflineShell app="trial" enabled/u;
+const LEFT_WORD = /still says "car park"/u;
 const GENERATED_CHOICE =
   /^export type BusinessChoice = TrialMyOrganisation;$/mu;
 const IMPORT = /(?:\bfrom|\bimport|\bimport\(|\bmock\()\s*"([^"]+)"/gu;
@@ -189,14 +190,27 @@ test("every block goes into the file it names", (t) => {
   }
 });
 
+test("the new app opens without internet", (t) => {
+  const root = fixture(t);
+  createProduct(plan(root));
+  const app = join(root, "apps/pwa/trial");
+  assert.equal(
+    readFileSync(join(app, "public/sw.js"), "utf8"),
+    readFileSync(join(repo, "packages/pwa-kit/scripts/shell-worker.js"), "utf8")
+  );
+  assert.match(readFileSync(join(app, "src/app/layout.tsx"), "utf8"), OFFLINE);
+});
+
 test("a word of the reference app that was not renamed stops the command", () => {
   const trial = {
     name: "trial",
-    title: "Van Hire",
+    title: "Park Hire",
+    short: "Park",
     site: "https://trial.barrels.gd",
   };
-  assert.equal(renamed("Salesbus", trial), "Van Hire");
-  assert.throws(() => renamed("open the van door", trial), LEFT_WORD);
+  assert.equal(renamed("Barrels Parking", trial), "Park Hire");
+  assert.equal(renamed('app="Parking"', trial), 'app="Park"');
+  assert.throws(() => renamed("open the car park", trial), LEFT_WORD);
 });
 
 test("the new app is locked to the same packages as the app it copies", () => {
@@ -217,7 +231,7 @@ test("the API client is built after it is generated", async (t) => {
   writeFileSync(stale, "");
   writeFileSync(
     join(root, "pnpm-lock.yaml"),
-    "importers:\n\n  apps/pwa/salesbus:\n    next: 1\n\npackages:\n"
+    "importers:\n\n  apps/pwa/carpark:\n    next: 1\n\npackages:\n"
   );
   const commands = async () => {
     const seen = [];

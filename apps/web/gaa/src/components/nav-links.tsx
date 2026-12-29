@@ -18,23 +18,22 @@ export function NavLinks({
 }) {
   const pathname = usePathname();
   return (
-    <ul
-      className={cn(
-        layout === "row" ? "flex items-center" : "divide-gaa-rule divide-y"
-      )}
-    >
+    <ul className={cn(layout === "row" && "flex items-center")}>
       {items.map((item) => {
         const current = currentMark(pathname, item.href);
         return (
-          <li key={item.href}>
+          <li
+            className={cn(layout === "stack" && "border-b border-white/35")}
+            key={item.href}
+          >
             <Link
               aria-current={current}
               className={cn(
-                "text-gaa-navy focus-visible:ring-ring flex min-h-11 items-center rounded-md outline-none focus-visible:ring-2",
+                "decoration-gaa-gold flex items-center hover:underline",
                 layout === "row"
-                  ? "decoration-gaa-gold px-2.5 text-sm font-medium whitespace-nowrap decoration-2 underline-offset-8 hover:underline"
-                  : "px-2 py-3 text-base font-medium",
-                current && (layout === "row" ? "underline" : "font-bold")
+                  ? "min-h-12 px-3.5 font-semibold whitespace-nowrap decoration-2 underline-offset-8"
+                  : "font-display min-h-16 text-[2rem] leading-tight font-extrabold tracking-[-0.035em] decoration-4 underline-offset-[6px]",
+                current && "underline"
               )}
               href={item.href}
               onClick={onNavigate}

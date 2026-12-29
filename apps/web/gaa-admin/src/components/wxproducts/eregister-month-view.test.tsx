@@ -112,6 +112,24 @@ describe("MonthWorkbook", () => {
     );
   });
 
+  it("makes the month table reachable by keyboard through its scroll area", async () => {
+    mocks.list.mockResolvedValue(listing([]));
+    render(
+      <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
+    );
+
+    const area = await screen.findByRole("region", {
+      name: "Hourly register scroll area",
+    });
+    const table = screen.getByRole("table");
+    expect(area).toContainElement(table);
+    expect(area).toHaveAttribute("tabindex", "0");
+    expect(area).toHaveClass("focus-visible:ring-3");
+    expect(table).not.toHaveAttribute("tabindex");
+    area.focus();
+    expect(area).toHaveFocus();
+  });
+
   it("says when the account has no register access", async () => {
     mocks.list.mockResolvedValue({
       error: { detail: "Forbidden" },

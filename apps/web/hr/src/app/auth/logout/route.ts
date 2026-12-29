@@ -3,11 +3,12 @@ import {
   isSameOrigin,
   logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
 
-/** Ends this app's session only; the Barrels account and other apps stay signed in. */
+/** Ends the sign-in of this browser, every staff app included; other devices stay signed in. */
 export async function POST(request: Request): Promise<NextResponse> {
   // A page on another *.barrels.gd host must not be able to sign a user out.
   if (!isSameOrigin(request.headers)) {
@@ -17,6 +18,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
   }
   const config = getAuthConfig();
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
 
   if (sessionToken) {

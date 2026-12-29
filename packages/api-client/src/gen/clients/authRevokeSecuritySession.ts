@@ -24,7 +24,7 @@ type AuthRevokeSecuritySessionResponses = {
 
 /**
  * `DELETE /api/v1/auth/users/me/security/sessions/{session_id}`
- * @description Revokes only a session owned by the authenticated user.
+ * @description Revokes only a session owned by the authenticated user. A staff app ends with the whole sign-in of its browser (its account session and its other staff apps), an account session with its staff apps; any other app ends alone.
  * @summary Revoke one of your sessions
  */
 export function authRevokeSecuritySession<ThrowOnError extends boolean = true>(

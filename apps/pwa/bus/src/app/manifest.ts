@@ -11,11 +11,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Bus",
     short_name: "Bus",
+    description: "Times and places on the staff bus.",
+    lang: "en",
     id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
     background_color: "#ffffff",
     theme_color: "#ffffff",
     icons: [

@@ -1,10 +1,7 @@
 # @barrelsgd/pwa-kit — agent context
 
-The shared base for every phone app in `apps/pwa/*` (owner decision, November
-2026: all mobile apps are installable React web apps, not native or React
-Native apps, and no app-store listing for now). Built on it today: the events
-scanner (`apps/pwa/printix`), Shop Keeper, Salesbus, Janitor, Bus and Parking;
-planned: GMS Weather, Taxi, Traveler.
+Shared base for `apps/pwa/*`. Phone apps are installable React web apps
+(owner decision, November 2026). App-store listings are out of scope.
 
 ## What is here
 
@@ -69,9 +66,11 @@ planned: GMS Weather, Taxi, Traveler.
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
   (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
   `src/headers/csp-headers.ts`.
-- `scripts/build-service-worker.mjs` (bin `pwa-kit-service-worker`, Janitor only,
-  #2584): writes `out/sw.js`, which keeps the listed public shell files only,
-  never API answers, sign-in returns or queued work. No app registers it yet.
+- For the shared workers, app bars and offline drafts, see
+  [Phone app kit](../../docs/web/phone-app-kit.md).
+- `lib/back-step.ts` (`useBackStep(open, onBack)`): one call for each screen, sheet or
+  tab that Back should close. Nothing else in an app touches the history, except the
+  sign-in return, which only replaces its own entry. The kit's `Sheet` has its step.
 
 ## Install hint
 

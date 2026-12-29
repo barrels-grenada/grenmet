@@ -6,31 +6,31 @@ import { fill } from "./backend.mjs";
 // `scripts/pwa/new-app.mjs` writes.
 //
 // The session rules are in the shared kit (docs/web/phone-sign-in-session.md). What an
-// app adds to them, and its sign-in screens, are copied from Salesbus when the command
+// app adds to them, and its sign-in screens, are copied from Parking when the command
 // runs, so a new app starts with today's repairs.
-export const REFERENCE = "apps/pwa/salesbus";
+export const REFERENCE = "apps/pwa/carpark";
 
-/** [file in the reference app, file in the new app] */
 const COPIED = [
-  ["src/env.ts"],
-  ["src/env.test.ts"],
-  ["src/pages-files.test.ts"],
-  ["public/_headers"],
-  ["src/app/not-found.tsx"],
-  ["src/app/page.tsx"],
-  ["src/components/back-to-start.tsx"],
-  ["src/components/back-to-start.test.tsx"],
-  ["src/components/business-picker.tsx"],
-  ["src/components/notice.tsx"],
-  ["src/components/second-sign-in.test.tsx"],
-  ["src/components/sign-in-screen.tsx"],
-  ["src/components/van-app.tsx", "src/components/product-app.tsx"],
-  ["src/lib/problems.ts"],
-  ["src/lib/problems.test.ts"],
-  ["src/lib/report-error.ts"],
-  ["src/lib/session.ts"],
-  ["src/lib/session.test.ts"],
-  ["src/test/van-fetch.ts", "src/test/product-fetch.ts"],
+  "src/env.ts",
+  "src/env.test.ts",
+  "src/pages-files.test.ts",
+  "public/_headers",
+  "public/sw.js",
+  "src/app/not-found.tsx",
+  "src/app/page.tsx",
+  "src/components/back-to-start.tsx",
+  "src/components/back-to-start.test.tsx",
+  "src/components/business-picker.tsx",
+  "src/components/notice.tsx",
+  "src/components/second-sign-in.test.tsx",
+  "src/components/sign-in-screen.tsx",
+  "src/components/product-app.tsx",
+  "src/lib/problems.ts",
+  "src/lib/problems.test.ts",
+  "src/lib/report-error.ts",
+  "src/lib/session.ts",
+  "src/lib/session.test.ts",
+  "src/test/product-fetch.ts",
 ];
 
 /** Files of the plain shell that the signed-in app does not use. */
@@ -39,34 +39,22 @@ export const DROPPED = [
   "src/components/home.test.tsx",
 ];
 
-const LEFTOVER = /salesbus|\bvan\b|\bVan[A-Z]/iu;
+const LEFTOVER = /car ?park|\bpark(?:ing)?\b/iu;
 
 /** One reference file in the new product's names. Throws if one was missed. */
 export function renamed(source, plan, path = "file") {
   const text = [
-    ["https://salesbus.barrels.gd", plan.site],
-    ["/commerce/me/organisations", `/${plan.name}/me/organisations`],
-    ["VanSession", "AppSession"],
-    ["VanApp", "ProductApp"],
-    ["VAN_APP", "APP_KEY"],
-    ["van-app", "product-app"],
-    ["van-api", "product-api"],
-    ["van-fetch", "product-fetch"],
-    ["The van app uses", "The app uses"],
-    [
-      "pick a business, then work\n * the day's route.",
-      "pick a business, then work.",
-    ],
-    [
-      "Each business has its own products.",
-      "Each business has its own records.",
-    ],
-    ["Salesbus", plan.title],
-    ["salesbus", plan.name],
+    ["https://park.barrels.gd", plan.site],
+    ["Ask the person who manages parking.", "Ask the business owner."],
+    ["That car park or business", "That business"],
+    ["Barrels Parking", plan.title],
+    ['app="Parking"', `app="${plan.short}"`],
+    ["carpark", plan.name],
   ].reduce((now, [from, to]) => now.replaceAll(from, () => to), source);
-  // The product's own name may hold such a word ("Van Hire").
+  // The product's own name may hold such a word ("Park Hire").
   const rest = text
     .replaceAll(plan.title, "")
+    .replaceAll(`app="${plan.short}"`, "")
     .replaceAll(plan.site, "")
     .replaceAll(plan.name, "");
   const missed = LEFTOVER.exec(rest);
@@ -386,7 +374,9 @@ public address: \`__SITE__\`. API: \`apps/api/fastapi/src/__NAME__/AGENTS.md\`.
 - The session rules, a second sign-in on a shared phone included, are in the kit
   (\`docs/web/phone-sign-in-session.md\`); \`src/lib/session.ts\` adds the app's name and
   API calls. \`src/lib/problems.ts\` and \`src/components/product-app.tsx\` are copies of
-  the Salesbus files: a repair there is needed here too.
+  the Parking files: a repair there is needed here too.
+- \`public/sw.js\`, the kit's shared worker, opens the app without internet. Change it
+  there (\`packages/pwa-kit/scripts/shell-worker.js\`).
 - Placeholder icons in \`public/icons/\` (plain colour squares).
 
 ## Rules
@@ -414,6 +404,28 @@ public address: \`__SITE__\`. API: \`apps/api/fastapi/src/__NAME__/AGENTS.md\`.
 
 const NEXT_DOCS = /\*\*Next\.js docs:\*\*[\s\S]*$/u;
 
+/** The plain shell's layout, with the worker that opens the app without internet. */
+function offlineLayout(source, plan) {
+  return [
+    [
+      "import type { Metadata",
+      'import { OfflineShell } from "@barrelsgd/pwa-kit/components/offline-shell";\nimport type { Metadata',
+    ],
+    [
+      '<body className="font-sans">{children}</body>',
+      `<body className="font-sans">
+        <OfflineShell app="${plan.name}" enabled={env.OFFLINE_SHELL} />
+        {children}
+      </body>`,
+    ],
+  ].reduce((now, [from, to]) => {
+    if (!now.includes(from)) {
+      throw new Error(`The phone app shell's layout lost "${from}"`);
+    }
+    return now.replace(from, () => to);
+  }, source);
+}
+
 /** The files to write over the plain shell, as [path in the app, contents]. */
 export function signedInFiles(plan, shell) {
   const read = (path) => readFileSync(join(plan.root, REFERENCE, path), "utf8");
@@ -425,9 +437,13 @@ export function signedInFiles(plan, shell) {
   const nextDocs = NEXT_DOCS.exec(shell.get("AGENTS.md"))?.[0];
   if (!nextDocs) throw new Error("The phone app shell lost its Next.js note");
   return [
-    ...COPIED.map(([from, to = from]) => [to, renamed(read(from), plan, from)]),
+    ...COPIED.map((path) => [path, renamed(read(path), plan, path)]),
     ["package.json", `${JSON.stringify(packageJson, null, 2)}\n`],
     ["AGENTS.md", fill(AGENTS, plan) + nextDocs],
+    [
+      "src/app/layout.tsx",
+      offlineLayout(shell.get("src/app/layout.tsx"), plan),
+    ],
     ["src/lib/product-api.ts", fill(PRODUCT_API, plan)],
     ["src/components/workspace.tsx", fill(WORKSPACE, plan)],
     ["src/components/product-app.test.tsx", fill(APP_TEST, plan)],

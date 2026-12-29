@@ -14,7 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { hrListOrgStaff } from "../clients/hrListOrgStaff.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { StaffSetup } from "../models/StaffSetup.js";
+import type { OrganisationStaffRow } from "../models/OrganisationStaffRow.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type HrListOrgStaffOptions = {
@@ -28,7 +28,7 @@ type HrListOrgStaffOptions = {
   headers?: never;
 };
 
-type HrListOrgStaffStatus200 = StaffSetup[];
+type HrListOrgStaffStatus200 = OrganisationStaffRow[];
 
 export const hrListOrgStaffQueryKey = ({
   query,

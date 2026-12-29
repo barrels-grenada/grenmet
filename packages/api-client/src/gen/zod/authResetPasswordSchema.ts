@@ -6,14 +6,14 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
-import { messageSchema } from "./messageSchema.js";
 import { newPasswordSchema } from "./newPasswordSchema.js";
+import { passwordResetResponseSchema } from "./passwordResetResponseSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
- * Message
+ * PasswordResetResponse
  */
-export const authResetPasswordStatus200Schema = messageSchema;
+export const authResetPasswordStatus200Schema = passwordResetResponseSchema;
 
 /**
  * ValidationErrorResponse

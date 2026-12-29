@@ -1,23 +1,25 @@
 ---
 version: alpha
 name: GAA corporate
-description: The Grenada Airports Authority as an institution. Same brand as the airport website, quieter.
+description: The Grenada Airports Authority as an institution. Giant airport codes filled with photos, flat fields of navy, blue, sky and gold.
 colors:
-  navy: "#0a1e5e"
   navy-ink: "#071240"
-  sea: "#0e7fa8"
-  gold: "#f0b429"
-  ink: "#101828"
-  muted: "#52627d"
-  mist: "#f4f7fb"
-  rule: "#e2e9f3"
+  blue: "#1450b8"
+  gold: "#f7bd36"
+  green: "#007a47"
+  navy: "#0b1534"
+  link: "#1450b8"
+  ink: "#0b1534"
+  muted: "#4c5a78"
+  sky: "#d5e6f8"
+  rule: "#c3d3e6"
   paper: "#ffffff"
-  dark-navy: "#dbe4ff"
-  dark-sea: "#6bb8e4"
+  dark-navy: "#eef3ff"
+  dark-link: "#93bdf7"
   dark-ink: "#e6ebf7"
-  dark-muted: "#a7b3cb"
-  dark-mist: "#121c38"
-  dark-rule: "#2a3758"
+  dark-muted: "#b4c0da"
+  dark-sky: "#1b2c55"
+  dark-rule: "#34456f"
   dark-paper: "#0b1228"
 ---
 
@@ -25,7 +27,7 @@ colors:
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-27
 
 Spec for `apps/web/gaa`. The public airport website is a separate site with its
 own spec: [mbia](./mbia.md). Source: `apps/web/gaa/src/app/globals.css`.
@@ -35,7 +37,7 @@ own spec: [mbia](./mbia.md). Source: `apps/web/gaa/src/app/globals.css`.
 Journalists, bidders, job seekers, partners and government readers, often on a
 phone. They want a fact, a date, a document or a phone number. Passengers land
 here by mistake, so every page offers the airport website: in the header, the
-phone menu, the footer and a band on the home page.
+phone menu, the footer and a green door on the home page.
 
 ## What belongs on which site
 
@@ -76,44 +78,66 @@ copies exist, and only the mbia copy is public.
 The two articles on mbia have no copy here: one is older than its date says and
 the other makes undated claims.
 
+## The idea
+
+Three airport codes, as large as the screen allows. The chosen one is filled with
+a photo of its airport. Around them: large flat fields of navy, blue, sky and
+gold, very large lettering and few words. Eugine chose this design on
+27 December 2026.
+
 ## Colours
 
-The `--gaa-*` names and light values are those of mbia. Light is the default;
-dark is the reader's own choice (button in the header) and is kept on the device.
+Light is the default; dark is the reader's own choice (button in the header) and
+is kept on the device. The first four are fields that stay the same in both.
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
-| `--gaa-navy` | `#0a1e5e` | `#dbe4ff` | Headings, primary button, links on mist |
-| `--gaa-navy-ink` | `#071240` | same | Footer, passenger band, airport signs |
-| `--gaa-sea` | `#0e7fa8` | `#6bb8e4` | Links in running text on paper, focus ring |
-| `--gaa-gold` | `#f0b429` | same | On navy ink only: signs, the passenger button, the footer edge |
-| `--gaa-ink` | `#101828` | `#e6ebf7` | Body text |
-| `--gaa-muted` | `#52627d` | `#a7b3cb` | Secondary text |
-| `--gaa-mist` | `#f4f7fb` | `#121c38` | Title band, empty states |
-| `--gaa-rule` | `#e2e9f3` | `#2a3758` | Lines between list rows |
+| `--gaa-navy-ink` | `#071240` | same | Header, first screen, footer, text on gold |
+| `--gaa-blue` | `#1450b8` | same | Page opening, finished projects, the menu |
+| `--gaa-gold` | `#f7bd36` | same | Long-term plans; hover and focus on navy and blue |
+| `--gaa-green` | `#007a47` | same | The one door to the airport website, in that site's own green |
+| `--gaa-navy` | `#0b1534` | `#eef3ff` | Headings, primary button |
+| `--gaa-link` | `#1450b8` | `#93bdf7` | Links in text, airport codes on paper, focus ring |
+| `--gaa-ink` | `#0b1534` | `#e6ebf7` | Body text |
+| `--gaa-muted` | `#4c5a78` | `#b4c0da` | Secondary text |
+| `--gaa-sky` | `#d5e6f8` | `#1b2c55` | Dated plans, the Authority, empty states |
+| `--gaa-rule` | `#c3d3e6` | `#34456f` | Lines between list rows |
 | `--gaa-paper` | `#ffffff` | `#0b1228` | Page |
 
 `src/app/theme-contrast.test.ts` checks every text pair at 4.5:1 in both themes.
-Sea on mist fails in light: use navy there.
+Put `on-dark` on a navy, blue or green field: the focus ring turns gold there.
 
 ## Type
 
-Manrope (`font-display`) for headings, Inter for text. Page title `text-3xl` to
-`text-5xl`, section title `text-2xl` to `text-3xl`, list title `text-xl`, text
-`text-base` with `leading-relaxed`, at most 70 characters a line. Sentence case;
-no capital-letter labels above headings.
+Manrope at 800 (`font-display font-extrabold`) for headings, set tight; Inter for
+text. Sizes are in `@theme`: `text-code` (airport codes), `text-giant` (the sign
+of a project), `text-title` (page title), `text-head` (section title). Text at
+most 70 characters a line. Sentence case; no capital-letter labels above
+headings.
+
+## Phone, tablet and desktop
+
+| Width | What changes |
+| --- | --- |
+| Phone, under 768 px | One column. The open code shows its photo and facts right under it. |
+| Tablet upright, from 768 px | Two columns: codes left and photo right, sign left and project right, three doors in a row. Menu button. |
+| Tablet sideways and desktop, from 1024 px | The row of links replaces the Menu button (from 1280 px when more than six sections are on); more room around everything. |
+
+Check 390, 820, 1180 and 1280 px, light and dark.
 
 ## Parts
 
-- **Airport sign** (`airport-sign.tsx`): the airport's code as an airfield
-  location sign, gold letters and border on navy ink. The one decorative idea;
-  use it for airport codes only. A closed airport gets a plain outline.
-- **Title band** (`page-header.tsx`): title and lead on mist. No photo, so it
-  does not read as the airport website.
+- **Airport codes** (`airport-codes.tsx`): one button for each airport; the photo
+  comes from `content/airports/`, with `focus` for the part that stays in view.
+  In forced colours the letters show without the photo.
+- **Project panels** (`project-panels.tsx`): the `panel` in a project's front
+  matter. The field says what the words say: blue is finished, sky is a dated
+  plan, gold is long-term.
+- **Page opening** (`page-header.tsx`): title and lead on blue with one large round
+  corner, the same corner as the photos.
 - **Split section** (`split-section.tsx`): heading left, content right.
-- **Lists** (projects, news, notices, positions): rows with a line between them,
-  not cards. The status or date stands left of the title.
-- **Project status** (`project-status.tsx`): "Completed in 2025", "Plan from 2025"
+- **Lists** (news, notices, positions): rows with a line between them, not cards.
+- **Project status** (`project-status.tsx`): "Completed in 2025", "Planned in 2025"
   or "Long-term plan". Never "under way": the site cannot know what happened since.
 - **People** (leadership): only a list the Authority confirmed, with its "As of"
   date. Without one the page shows the tasks of each body and no gap.
@@ -122,6 +146,8 @@ no capital-letter labels above headings.
 
 ## Do not
 
-- Copy the photo heroes or the flight board of mbia.
+- Use the road sign, the taxi line or the lettering of mbia: the two sites are
+  related, not the same.
+- Put text on a photo without a field behind it.
 - Show a figure, name, tender or position that GAA has not given.
 - Use `gm-*` tokens or the GMS mark.

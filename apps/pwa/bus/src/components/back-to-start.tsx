@@ -1,10 +1,11 @@
 "use client";
 
+import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
 import { useEffect } from "react";
 
 /** Sends this tab to the app's one address, leaving no history entry behind. */
 function openStart() {
-  window.location.replace("/");
+  leaveApp("/", (url) => window.location.replace(url));
 }
 
 /**

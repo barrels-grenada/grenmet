@@ -643,6 +643,30 @@ async def test_ending_a_future_replacement_restores_the_previous_last_day(
     assert (await w.post(w.desk, "/check", {"number": "P1"}))["valid_to"] == _day(27)
 
 
+@pytest.mark.parametrize(
+    ("action", "first", "last"), [("replacement", 3, 27), ("renewal", 28, 60)]
+)
+async def test_a_cancelled_replacement_leaves_room_for_another_card(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    action: str,
+    first: int,
+    last: int,
+) -> None:
+    w = await _world(async_client, db_async)
+    old = (await w.issue("P1", last=27)).split("/")[-1]
+    cancelled = await w.issue("P2", first=3, action="replacement", previous_id=old)
+    await w.post(w.desk, cancelled + "/lost", REASON)
+
+    await w.issue("P3", first=first, last=last, action=action, previous_id=old)
+    assert await w.check("P2") == (False, "lost")
+    history = await async_client.get(
+        API + cancelled, headers=headers_for(w.desk, w.org)
+    )
+    assert history.status_code == 200
+    assert history.json()["previous_id"] == old
+
+
 @pytest.mark.parametrize("end_middle_first", [False, True])
 async def test_future_replacements_can_be_ended_in_either_order(
     async_client: httpx.AsyncClient, db_async: AsyncSession, end_middle_first: bool
@@ -1060,6 +1084,22 @@ async def test_no_reminder_for_a_pass_that_was_renewed(
     assert notices.all() == []
     await expiry.process(db_async, now=midnight)
     assert (await db_async.get_one(AccessPass, uuid.UUID(old))).status == "expired"
+
+
+async def test_expiry_reminds_for_a_card_restored_after_cancellation(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    old = (await w.issue("P1", last=27)).split("/")[-1]
+    replacement = await w.issue("P2", first=3, action="replacement", previous_id=old)
+    await w.post(w.desk, replacement + "/lost", REASON)
+
+    await expiry.process(db_async, now=utc_now())
+    notice = await db_async.scalar(
+        select(Notification).where(Notification.recipient_user_id == w.applicant.id)
+    )
+    assert notice is not None
+    assert notice.entity_id == old
 
 
 async def test_a_renewal_waits_until_it_can_outlast_the_present_pass(

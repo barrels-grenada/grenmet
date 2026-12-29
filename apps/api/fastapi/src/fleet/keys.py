@@ -178,6 +178,7 @@ async def _lock_key(
         "handed_over",
         "taken_back",
         "reported_lost",
+        "found",
         "accepted",
         "declined",
         "withdrawn",
@@ -186,6 +187,7 @@ async def _lock_key(
             await session.execute(
                 select(
                     Key.loan_id,
+                    Key.custody_id,
                     Key.holder_user_id,
                     Key.holder_name,
                     Key.holder_company,
@@ -198,6 +200,7 @@ async def _lock_key(
     key = await service.get(session, Key, org.organisation_id, key_id, lock=True)
     if before is not None and tuple(before) != (
         key.loan_id,
+        key.custody_id,
         key.holder_user_id,
         key.holder_name,
         key.holder_company,
@@ -209,6 +212,27 @@ async def _lock_key(
             "This key changed hands a moment ago. Open it again before you go on."
         )
     return key
+
+
+async def _check_custody(
+    session: AsyncSession, key: Key, body: s.Loss | s.Custody | s.HandOver
+) -> None:
+    if "custody_id" in body.model_fields_set:
+        if body.custody_id != key.custody_id:
+            raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
+    elif key.loan_id is not None and await session.scalar(
+        select(
+            select(KeyEvent.id)
+            .where(
+                KeyEvent.organisation_id == key.organisation_id,
+                KeyEvent.key_id == key.id,
+                KeyEvent.loan_id == key.loan_id,
+                KeyEvent.action == "handed_over",
+            )
+            .exists()
+        )
+    ):
+        raise Conflict(MOVED_ON)
 
 
 async def _member(session: AsyncSession, key: Key, user_id: UUID) -> Membership | None:
@@ -252,8 +276,7 @@ async def _issue(
             )
         if body.loan_id is not None and body.loan_id != key.loan_id:
             raise Conflict("This loan has ended meanwhile. Open the key again.")
-        if body.custody_id is not None and body.custody_id != key.custody_id:
-            raise Conflict(MOVED_ON)
+        await _check_custody(session, key, body)
         if (body.holder_user_id, body.holder_name, body.holder_company) == (
             key.holder_user_id,
             key.holder_name,
@@ -334,12 +357,8 @@ async def move(
         and body.loan_id != key.loan_id
     ):
         raise Conflict("This loan has ended meanwhile. Open the key again.")
-    if (
-        isinstance(body, (s.Loss, s.Custody))
-        and "custody_id" in body.model_fields_set
-        and body.custody_id != key.custody_id
-    ):
-        raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
+    if isinstance(body, (s.Loss, s.Custody)):
+        await _check_custody(session, key, body)
     if (
         isinstance(body, s.OfferReply)
         and key.offer_id is not None

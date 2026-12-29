@@ -159,7 +159,7 @@ export function removePoint(
 ): Changed {
   const found = findPoint(sections, key);
   if (!found) return sections;
-  if (print(found.point) !== seen) return "changed";
+  if (pointPrint(found.point, found.section.key) !== seen) return "changed";
   const left = withoutEmpty(without(sections, key));
   return left.length > 0 ? left : "last";
 }

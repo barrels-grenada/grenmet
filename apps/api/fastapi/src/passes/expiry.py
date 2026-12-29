@@ -44,7 +44,12 @@ async def process(session: AsyncSession, *, now: datetime) -> int:
     successor = aliased(AccessPass)
     renewed = (
         select(successor.id)
-        .where(successor.previous_id == AccessPass.id, successor.issued_at.is_not(None))
+        .where(
+            successor.organisation_id == AccessPass.organisation_id,
+            successor.previous_id == AccessPass.id,
+            successor.issued_at.is_not(None),
+            successor.cancelled_before_use_at.is_(None),
+        )
         .exists()
     )
     due = (

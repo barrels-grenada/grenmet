@@ -1,3 +1,4 @@
+import { sectionSchema } from "@barrelsgd/api-client";
 import {
   cleanup,
   fireEvent,
@@ -41,6 +42,8 @@ vi.mock("@/lib/inspections/setup", async () => {
 
 import { PointPage } from "@/components/inspections/point-page";
 import { ReportFrame } from "@/components/report-frame";
+import { removePoint } from "@/lib/inspections/drafts";
+import { CHECKLIST_STEPS } from "@/lib/inspections/setup-inputs";
 import { DRAFT_NOTE } from "@/lib/inspections/starters";
 import ChecklistPage from "./checklists/[id]/page";
 import ChecklistsPage from "./checklists/page";
@@ -173,6 +176,30 @@ describe("a point", () => {
     await show(PointPage({ id: ID, org: "gaa", point: "a" }));
     expect(screen.getByLabelText(HOW_SERIOUS)).toHaveValue("high");
     expect(screen.getByLabelText("Part of the checklist")).toHaveValue("one");
+  });
+
+  it("refuses removal from a page opened before the point moved", async () => {
+    const original = draft(point("a"), point("b"));
+    const sections = sectionSchema.array().parse(original.draft.sections);
+    loads.loadChecklist.mockResolvedValue(
+      ok({
+        checklist: { ...original, draft: { ...original.draft, sections } },
+        may: ALL,
+      })
+    );
+    await show(PointPage({ id: ID, org: "gaa", point: "a" }));
+    const form = screen.getByText("Remove it").closest("form");
+    if (!form) throw new Error("Missing removal form");
+    const removal = CHECKLIST_STEPS.remove.parse(
+      Object.fromEntries(new FormData(form))
+    );
+    const moved = [
+      { criteria: [point("b")], key: "one", title: "One" },
+      { criteria: [point("a")], key: "two", title: "Two" },
+    ];
+    expect(removePoint(sectionSchema.array().parse(moved), removal)).toBe(
+      "changed"
+    );
   });
 });
 

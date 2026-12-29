@@ -526,11 +526,20 @@ async def end(
 
 
 async def _restore_previous(session: AsyncSession, row: AccessPass) -> None:
-    if row.valid_from is None or row.valid_from <= local_today():
+    today = local_today()
+    if row.valid_from is None or row.valid_from <= today:
         row.previous_valid_to = None
         return
-    while row.previous_id is not None and row.previous_valid_to is not None:
+    while row.previous_id is not None:
+        if (
+            row.cancelled_before_use_at is None
+            and row.valid_from is not None
+            and row.valid_from > today
+        ):
+            row.cancelled_before_use_at = utc_now()
         last_day = row.previous_valid_to
+        if last_day is None:
+            return
         previous = await session.scalar(
             _active(row.organisation_id)
             .where(

@@ -538,8 +538,6 @@ async def _restore_previous(session: AsyncSession, row: AccessPass) -> None:
         ):
             row.cancelled_before_use_at = utc_now()
         last_day = row.previous_valid_to
-        if last_day is None:
-            return
         previous = await session.scalar(
             _active(row.organisation_id)
             .where(
@@ -553,9 +551,15 @@ async def _restore_previous(session: AsyncSession, row: AccessPass) -> None:
         if previous is None or previous.status == PassStatus.EXPIRED:
             return
         if previous.status == PassStatus.ISSUED:
-            await _extend_previous(session, previous, last_day)
+            if last_day is not None:
+                await _extend_previous(session, previous, last_day)
             return
-        # Follow a handover through a card that ended before it began.
+        if last_day is None and not (
+            previous.status == PassStatus.REPLACED
+            and previous.valid_from is not None
+            and previous.valid_from > today
+        ):
+            return
         row = previous
 
 

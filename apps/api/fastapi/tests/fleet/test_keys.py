@@ -348,6 +348,24 @@ async def test_a_late_found_does_not_end_a_newer_loss(w: World) -> None:
     assert (await w.call(path))["status"] == "in"
 
 
+@pytest.mark.parametrize("sign_out_again", [False, True])
+async def test_a_found_without_custody_cannot_clear_a_second_loss(
+    w: World, sign_out_again: bool
+) -> None:
+    path = await w.key()
+    await w.call(path + "/lost", await w.loan(path, reason="First."))
+    late = phone()
+    await w.call(path + "/found", phone())
+    if sign_out_again:
+        await w.call(path + "/sign-out", phone(**GUEST))
+    await w.call(path + "/lost", await w.loan(path, reason="Second."))
+
+    await w.call(path + "/found", late, code=409)
+    assert (await w.call(path))["status"] == "lost"
+    await w.call(path + "/found", await w.loan(path))
+    assert (await w.call(path))["status"] == "in"
+
+
 async def test_a_key_changed_by_somebody_else_meanwhile(w: World) -> None:
     path = await w.key()
     opened = {"note": None, "opens": KEY["opens"]}

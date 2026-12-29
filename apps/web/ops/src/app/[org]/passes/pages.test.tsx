@@ -169,6 +169,40 @@ describe("applying", () => {
   });
 });
 
+it("offers renewal and replacement again after a future replacement is cancelled", async () => {
+  loads.loadPasses.mockResolvedValue(
+    ok({
+      can: new Set(["passes.applications.submit"]),
+      own: [
+        pass({
+          action: "replacement",
+          cancelled_before_use_at: "2026-12-24T15:00:00Z",
+          id: "p-2",
+          previous_id: "p-1",
+          status: "lost",
+          valid_from: "2026-12-25",
+        }),
+        pass({
+          status: "issued",
+          valid_from: "2026-11-24",
+          valid_to: "2027-01-24",
+        }),
+      ],
+      team: null,
+    })
+  );
+  await show(PassesPage({ params, searchParams: none }));
+  expect(screen.getByRole("link", { name: "Renew it" })).toHaveAttribute(
+    "href",
+    "/gaa/passes/apply?about=p-1&for=renewal"
+  );
+  expect(
+    screen
+      .getAllByRole("link", { name: "Ask for a new card" })
+      .map((link) => link.getAttribute("href"))
+  ).toContain("/gaa/passes/apply?about=p-1&for=replacement");
+});
+
 describe("the security team", () => {
   const all = new Set([
     "passes.applications.approve",

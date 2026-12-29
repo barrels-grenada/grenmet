@@ -105,6 +105,12 @@ export const accessPassPublicSchema = z.object({
    */
   issued_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Cancelled Before Use At
+   */
+  cancelled_before_use_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
    * Left
    */
   left: z.boolean(),

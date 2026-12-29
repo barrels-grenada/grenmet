@@ -64,9 +64,11 @@ A key shows a `custody_id`, which changes each time the key moves: sign-out,
 handover, return, loss and recovery. Send it back when returning the key (with the `loan_id`), handing
 it over at the desk, or reporting it lost or found. In storage it still shows the
 last move. Send null only if the key shows no custody ID. When the key moved meanwhile
-the answer is 409. Older clients can still send the `loan_id` for loss or handover,
-or omit `custody_id` for recovery. A loan can span multiple custody changes. A holder can also
-include `custody_id` when making an offer. Answering or withdrawing an offer takes the
+the answer is 409. Older clients can still send the `loan_id` for loss or handover.
+A recovery without `custody_id` is refused if the key has more than one loss on record
+or the loan differs from the one recorded at the loss. A loan can span multiple
+custody changes. A holder can also include `custody_id` when making an offer.
+Answering or withdrawing an offer takes the
 `loan_id` and the `offer_id`.
 
 - `GET /keys` filters by `status`, `vehicle_id`, `overdue`, `left` and a literal

@@ -360,6 +360,25 @@ async def move(
     if isinstance(body, (s.Loss, s.Custody)):
         await _check_custody(session, key, body)
     if (
+        action == "found"
+        and key.status == "lost"
+        and "custody_id" not in body.model_fields_set
+    ):
+        losses, other_loan = (
+            await session.execute(
+                select(
+                    func.count(),
+                    func.count().filter(KeyEvent.loan_id.is_distinct_from(key.loan_id)),
+                ).where(
+                    KeyEvent.organisation_id == key.organisation_id,
+                    KeyEvent.key_id == key.id,
+                    KeyEvent.action == "reported_lost",
+                )
+            )
+        ).one()
+        if losses > 1 or other_loan:
+            raise Conflict(MOVED_ON)
+    if (
         isinstance(body, s.OfferReply)
         and key.offer_id is not None
         and body.offer_id != key.offer_id

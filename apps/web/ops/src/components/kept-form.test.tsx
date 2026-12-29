@@ -267,39 +267,49 @@ describe("KeptForm", () => {
       target: { value: "Not saved" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "This went through."
-    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
     expect(
       screen.getByRole("button", { name: "Read the page again" })
     ).toBeVisible();
     expect(goTo).not.toHaveBeenCalled();
   });
 
-  it("goes on when saving it ends the other forms", async () => {
+  it("keeps text typed in another form while a decision is being saved", async () => {
+    goTo.mockClear();
+    let finish: (response: Response) => void = () => undefined;
     vi.stubGlobal(
       "fetch",
-      vi.fn(() =>
-        Promise.resolve(Response.json({ kind: "ok", to: "/gaa/budget" }))
+      vi.fn().mockReturnValue(
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        })
       )
     );
     render(
-      <>
-        <KeptForm action="/approve" ends>
-          <button type="submit">Approve</button>
-        </KeptForm>
-        <KeptForm action="/refuse" ends>
-          <input aria-label="Reason" name="note" />
-        </KeptForm>
-      </>
+      <KeptForm action="/approve" ends>
+        <input aria-label="Approval note" name="note" />
+        <button type="submit">Approve</button>
+      </KeptForm>
     );
-    fireEvent.input(screen.getByLabelText("Reason"), {
-      target: { value: "Too dear" },
+    const other = render(
+      <KeptForm action="/refuse" ends>
+        <input aria-label="Reason" name="note" />
+      </KeptForm>
+    );
+    fireEvent.input(screen.getByLabelText("Approval note"), {
+      target: { value: "Agreed" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
-    await waitFor(() =>
-      expect(goTo).toHaveBeenCalledWith("http://localhost:3000/gaa/budget")
-    );
+    const reason = screen.getByLabelText("Reason");
+    fireEvent.input(reason, {
+      target: { value: "Too dear" },
+    });
+    finish(Response.json({ kind: "ok", to: "/gaa/budget" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(goTo).not.toHaveBeenCalled();
+    expect(reason).toHaveValue("Too dear");
+    expect(leaving()).toBe(true);
+    other.unmount();
     expect(leaving()).toBe(false);
   });
 

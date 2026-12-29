@@ -448,11 +448,11 @@ async def replaced_reason(session: AsyncSession, key: str) -> str | None:
         return None
     row = (
         await session.execute(
-            select(ERegisterSend.observation_id, ERegisterSend.detail).where(
-                ERegisterSend.target == TARGET_EMAIL, owner
-            )
+            select(ERegisterSend)
+            .where(ERegisterSend.target == TARGET_EMAIL, owner)
+            .execution_options(populate_existing=True)
         )
-    ).one_or_none()
+    ).scalar_one_or_none()
     if row is None:
         return None
     detail = row.detail or {}
@@ -467,7 +467,128 @@ async def replaced_reason(session: AsyncSession, key: str) -> str | None:
         async with register:
             if await _observation_state(register, row.observation_id) == "rejected":
                 return REJECTED_MAIL
+            corrected_id = await _unsent_correction(session, register, row)
+            if corrected_id is not None:
+                try:
+                    await _email_correction(session, register, row, corrected_id)
+                except Exception as exc:
+                    raise CorrectionWaitsError(type(exc).__name__) from exc
+                return REPLACED_MAIL
+            # Another worker may have queued it after ``detail`` was read.
+            await session.refresh(row)
+            if mail_id in (row.detail or {}).get("replaced_email_ids", []):
+                return REPLACED_MAIL
     return None
+
+
+class CorrectionWaitsError(Exception):
+    """The report of this mail was corrected, and the corrected one cannot be queued now.
+    The mail is tried again later, and never goes out with the old values."""
+
+
+#: The newest approved report for an observation: itself, or the correction that
+#: replaced it, however many lie between. A correction that is itself being corrected
+#: counts, because the values before it are known to be wrong.
+_STANDING_REPORT = text(
+    """
+    WITH RECURSIVE chain(id, depth) AS (
+      SELECT CAST(:id AS uuid), 0
+      UNION ALL
+      SELECT o.id, chain.depth + 1
+      FROM register_observations o JOIN chain ON o.supersedes_id = chain.id
+      WHERE chain.depth < 50
+    )
+    SELECT o.id, o.body, o.state::text AS state
+    FROM register_observations o JOIN chain ON o.id = chain.id
+    WHERE o.state::text = 'accepted'
+      OR (chain.depth > 0 AND o.state::text = 'superseded'
+          AND o.superseded_from::text = 'accepted')
+    ORDER BY chain.depth DESC LIMIT 1
+    """
+)
+
+
+async def _unsent_correction(
+    session: AsyncSession, register: AsyncSession, log: ERegisterSend
+) -> UUID | None:
+    """The accepted report that corrects the one in ``log`` and was never emailed.
+
+    Also ``log``'s own observation, when it was edited in place and accepted again.
+    """
+    current = (
+        await register.execute(_STANDING_REPORT, {"id": str(log.observation_id)})
+    ).first()
+    if current is None:
+        return None
+    details = await session.scalars(
+        select(ERegisterSend.detail).where(
+            ERegisterSend.observation_id == current.id,
+            ERegisterSend.target == TARGET_EMAIL,
+        )
+    )
+    # A refused hand-off has no emails, and those of a rejected report were stopped.
+    emailed = [
+        detail
+        for detail in details
+        if (detail or {}).get("email_ids") and not detail.get("rejected")
+    ]
+    if current.id == log.observation_id:
+        report = encode.synop_tac(encode.workbook_from_body(current.body or {}))
+        # Rows from before #3041 hold no text: they count as the same report.
+        emailed = [d for d in emailed if d.get("report", report) == report]
+    if emailed:
+        return None
+    if current.state != "accepted":
+        raise CorrectionWaitsError("The correction is being corrected")
+    return cast(UUID, current.id)
+
+
+async def _email_correction(
+    session: AsyncSession,
+    register: AsyncSession,
+    log: ERegisterSend,
+    corrected_id: UUID,
+) -> None:
+    """Queue the corrected report in place of the waiting email in ``log``.
+
+    It goes to everybody on the list and to each address that still waits, and keeps the
+    time limit of the first email. The caller holds the mail being sent, so this never
+    waits for a lock: somebody who has the hour may want that mail.
+    """
+    observed_at = log.observed_at.replace(tzinfo=UTC)
+    if not await _try_lock_station_sends(
+        session, log.station_id
+    ) or not await try_lock_wis2_hour(session, log.station_id, observed_at):
+        raise SendRefusedByPolicyError("The hour is busy")
+    if not await stations.sends_enabled(register, log.station_id, lock=True):
+        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
+    # Read again under the lock: the approval may have queued it meanwhile.
+    if await _unsent_correction(session, register, log) != corrected_id:
+        raise SendRefusedByPolicyError("The report changed while it was being queued")
+    item = await load_sendable(register, corrected_id, require_accepted=True)
+    detail = log.detail or {}
+    open_ids = set(detail.get("email_ids", [])) - set(
+        detail.get("replaced_email_ids", [])
+    )
+    waiting = await session.scalars(
+        select(OutboundEmail.to_email).where(
+            OutboundEmail.id.in_([UUID(value) for value in open_ids]),
+            mail_transitions.waiting(OutboundEmail),
+        )
+    )
+    until = useful_until(log) or log.created_at + timedelta(
+        minutes=eregister_settings.OBS_EMAIL_USEFUL_MINUTES
+    )
+    await _stage_email(
+        session,
+        item,
+        corrected_id,
+        recipients=list(dict.fromkeys([*eregister_settings.recipients, *waiting])),
+        until=until,
+        created_by=log.created_by,
+    )
+    # A refused write has to show here, where it makes the mail wait.
+    await session.flush()
 
 
 async def _observation_state(
@@ -667,13 +788,35 @@ async def queue_email(
         {*SENDABLE_ACCEPTED_STATES, item.row["state"]},
     )
     await _claim(session, observation_id, TARGET_EMAIL, resend=resend)
+    log = await _stage_email(
+        session,
+        item,
+        observation_id,
+        recipients=recipients,
+        until=utc_now()
+        + timedelta(minutes=eregister_settings.OBS_EMAIL_USEFUL_MINUTES),
+        created_by=user.id,
+    )
+    await session.commit()
+    await session.refresh(log)
+    return _to_read(log)
+
+
+async def _stage_email(
+    session: AsyncSession,
+    item: SendableObservation,
+    observation_id: UUID,
+    *,
+    recipients: Sequence[str],
+    until: datetime,
+    created_by: UUID | None,
+) -> ERegisterSend:
+    """Add the emails of a report and their send row. The caller holds the station's
+    send lock and the hour, and commits."""
     report = encode.synop_tac(item.workbook)
     indicator = await email_indicator(session, item, observation_id, report)
     subject, body = email_content(item, report, indicator)
     log_id = uuid4()
-    useful_until = utc_now() + timedelta(
-        minutes=eregister_settings.OBS_EMAIL_USEFUL_MINUTES
-    )
     outbox: list[OutboundEmail] = [
         notification_service.enqueue_email(
             session=session,
@@ -682,7 +825,7 @@ async def queue_email(
             subject=subject,
             transactional=True,
             html=body,
-            useless_after=useful_until,
+            useless_after=until,
         )
         for address in recipients
     ]
@@ -702,16 +845,14 @@ async def queue_email(
             "correction": indicator is not None,
             "correction_indicator": indicator,
             "report": report,
-            "useful_until": useful_until.isoformat(),
+            "useful_until": until.isoformat(),
         },
-        created_by=user.id,
+        created_by=created_by,
     )
     session.add(log)
     if item.row["state"] in SENDABLE_ACCEPTED_STATES:
         await _replace_waiting_emails(session, log, outbox)
-    await session.commit()
-    await session.refresh(log)
-    return _to_read(log)
+    return log
 
 
 def _unconfigured_by_design(detail: str) -> bool:
@@ -1101,6 +1242,10 @@ async def _audit_switched_off(
     await session.commit()
 
 
+def _sends_key(station_id: str) -> Any:
+    return func.hashtextextended(f"eregister-sends:{station_id}", 0)
+
+
 async def lock_station_sends(session: AsyncSession, station_id: str) -> None:
     """Serialise queueing with the switch-off sweep for one station.
 
@@ -1108,13 +1253,15 @@ async def lock_station_sends(session: AsyncSession, station_id: str) -> None:
     switch is committed, so a send that saw the switch on has its row committed
     before the sweep looks, and a later one sees the switch off.
     """
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                func.hashtextextended(f"eregister-sends:{station_id}", 0)
-            )
-        )
+    await session.execute(select(func.pg_advisory_xact_lock(_sends_key(station_id))))
+
+
+async def _try_lock_station_sends(session: AsyncSession, station_id: str) -> bool:
+    """``lock_station_sends`` without waiting; False when someone else holds it."""
+    got = await session.scalar(
+        select(func.pg_try_advisory_xact_lock(_sends_key(station_id)))
     )
+    return bool(got)
 
 
 SWITCHED_OFF_ERROR = (

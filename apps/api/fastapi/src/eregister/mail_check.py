@@ -1,9 +1,10 @@
 """Looks at a queued observation email right before each try. Drops it if the
-observation was rejected or another report of the same hour took its place.
+observation was rejected or another report of the same hour took its place. When a
+correction was accepted but never emailed, it is queued here in place of the old one.
 
 Installed by the manifest's ``registrations``, so the platform mail code imports no
 eRegister code. A check that fails sends the mail as queued: a report is never dropped
-on a guess.
+on a guess. Only a mail with values known to be corrected waits for its next try.
 """
 
 import logging
@@ -25,6 +26,8 @@ async def _withdrawn(session: AsyncSession, dedupe_key: str) -> str | None:
         # A savepoint, so a failed query leaves the send's transaction usable.
         async with session.begin_nested():
             return await sends.replaced_reason(session, dedupe_key)
+    except sends.CorrectionWaitsError:
+        raise
     except Exception as exc:
         logger.error(
             "Observation email check failed; sending",

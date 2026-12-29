@@ -5,7 +5,7 @@ and again when it was not sent. A correction stops the waiting email of the repo
 replaces, and never so that an address gets neither.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -46,11 +46,13 @@ class Provider:
     def __init__(self) -> None:
         self.down = True
         self.got: list[tuple[str, str]] = []
+        self.texts: list[str] = []
 
     def __call__(self, **mail: Any) -> None:
         if self.down:
             raise ResendError(500, "HttpClientError", "timed out", "")
         self.got.append((mail["email_to"], mail["subject"].split()[0]))
+        self.texts.append(mail["html_content"])
 
 
 @pytest.fixture
@@ -359,7 +361,7 @@ async def test_a_correction_stops_a_base_format_original(
     assert {mail.status for mail in await _mails(db_async, current)} == {"sent"}
 
 
-async def test_a_correction_that_is_not_queued_leaves_the_original_waiting(
+async def test_a_hand_off_that_stopped_halfway_is_done_by_the_next_try(
     send_client: Client,
     provider: Provider,
     monkeypatch: pytest.MonkeyPatch,
@@ -372,12 +374,138 @@ async def test_a_correction_that_is_not_queued_leaves_the_original_waiting(
         await replace_waiting(*args)
         raise sends.AppException("stopped before the commit", 409)
 
-    monkeypatch.setattr(sends, "_replace_waiting_emails", breaks)
-    await _accept(client, correction)
+    with monkeypatch.context() as patch:
+        patch.setattr(sends, "_replace_waiting_emails", breaks)
+        await _accept(client, correction)
+        provider.down = False
+        await _drain(utc_now() + timedelta(minutes=30))
+        assert provider.got == []  # still broken: the old values wait
+    await _drain(utc_now() + timedelta(minutes=50))
+    await _drain()
+
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "COR")]
+
+
+async def _accept_without_email(
+    client: httpx.AsyncClient, observation: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The approval stands, but its email could not be queued."""
+    with monkeypatch.context() as patch:
+        patch.setattr(sends.eregister_settings, "OBS_RECIPIENTS", "")
+        await _accept(client, observation)
+
+
+@pytest.mark.parametrize("on_the_list", ["a@gms.test,b@gms.test", "a@gms.test"])
+async def test_a_retry_sends_the_correction_that_was_never_emailed(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+    on_the_list: str,
+) -> None:
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    await _accept_without_email(client, correction, monkeypatch)
+    monkeypatch.setattr(sends.eregister_settings, "OBS_RECIPIENTS", on_the_list)
     provider.down = False
     await _drain(utc_now() + timedelta(minutes=30))
+    await _drain()
 
-    assert sorted(provider.got) == [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]
+    # Each address once, also one that left the list while its email waited.
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "COR")]
+    assert all("29.0 °C" in text for text in provider.texts)
+    old = await _log(db_async, original)
+    assert {mail.status for mail in await _mails(db_async, old)} == {"skipped"}
+    rows = await db_async.scalars(
+        select(ERegisterSend).where(
+            ERegisterSend.observation_id == UUID(correction),
+            ERegisterSend.target == TARGET_EMAIL,
+        )
+    )
+    [new] = [row for row in rows if row.detail.get("email_ids")]
+    # The hour counts from the first email.
+    assert new.detail["useful_until"] == old.detail["useful_until"]
+    assert new.created_by == old.created_by
+
+
+async def test_a_retry_sends_an_entry_that_was_edited_and_not_emailed_again(
+    send_client: Client, provider: Provider
+) -> None:
+    client, _ = send_client
+    entry = await send_tests.save(client)
+    await _accept(client, entry)
+    await _drain()
+    await send_tests.set_body(entry, {**send_tests.FULL_ROW, "air_temp": "0290"})
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+    await _drain()
+
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "COR")]
+    assert all("29.0 °C" in text for text in provider.texts)
+
+
+async def test_a_correction_nobody_approved_leaves_the_original_as_it_is(
+    send_client: Client, provider: Provider
+) -> None:
+    await _original_and_correction(send_client[0])
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+    assert {label for _, label in provider.got} == {"SYNOP"}
+
+
+async def test_the_old_values_wait_while_the_correction_is_being_corrected(
+    send_client: Client, provider: Provider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    _, correction = await _original_and_correction(client)
+    await _accept_without_email(client, correction, monkeypatch)
+    second = await _replace(client, correction, "0280")
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+    assert provider.got == []
+
+    await _accept_without_email(client, second, monkeypatch)
+    await _drain(utc_now() + timedelta(minutes=50))
+    await _drain()
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "COR")]
+    assert all("28.0 °C" in text for text in provider.texts)
+
+
+async def test_the_old_values_wait_while_the_correction_cannot_be_queued(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    await _accept_without_email(client, correction, monkeypatch)
+    provider.down = False
+    async with async_session_factory() as other:
+        log = await _log(db_async, original)
+        moment = log.observed_at.replace(tzinfo=UTC)
+        await sends.lock_wis2_hour(other, log.station_id, moment)
+        await _drain(utc_now() + timedelta(minutes=30))
+        assert provider.got == []
+    await _drain(utc_now() + timedelta(minutes=50))
+    await _drain()
+    assert sorted(provider.got) == [("a@gms.test", "COR"), ("b@gms.test", "COR")]
+
+
+async def test_a_correction_found_after_the_hour_is_not_sent(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    original, correction = await _original_and_correction(client)
+    await _accept_without_email(client, correction, monkeypatch)
+    await _age(db_async, await _log(db_async, original), 61)
+    provider.down = False
+    await _drain(utc_now() + timedelta(minutes=30))
+    await _drain()
+    assert provider.got == []
 
 
 async def test_an_address_the_correction_does_not_go_to_keeps_the_original(

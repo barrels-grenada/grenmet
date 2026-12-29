@@ -19,6 +19,8 @@ export interface CountedWork {
   readonly name: string | null;
   /** The server did not accept it, and its owner has not dismissed the notice. */
   readonly refused?: boolean;
+  /** What it is, when the screen's `waitingWords` do not fit, such as "not finished". */
+  readonly words?: string;
 }
 
 /** What a press would delete now. */
@@ -73,8 +75,8 @@ export function workWords(
   waitingWords = "waiting to send"
 ): string {
   const counts = new Map<string, number>();
-  for (const { name, refused } of work) {
-    const what = refused ? "not accepted" : waitingWords;
+  for (const { name, refused, words: own } of work) {
+    const what = refused ? "not accepted" : (own ?? waitingWords);
     const whose =
       name === null ? ", this phone cannot say for whom" : ` for ${name}`;
     const words = `${what}${whose}.`;

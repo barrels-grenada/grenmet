@@ -7,6 +7,7 @@ import {
   isSessionLocked,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
@@ -125,8 +126,11 @@ function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
   return headers;
 }
 
-/** A locked session keeps its cookie, for the unlock on the page. */
-function refuseSession(error: unknown, config: AuthConfig): NextResponse {
+/**
+ * The session gave no token, or the API no longer takes it, so the change was not made.
+ * A locked session keeps its cookie, for the unlock on the page.
+ */
+function refuseSession(config: AuthConfig, error: unknown): NextResponse {
   if (isSessionLocked(error)) {
     return NextResponse.json(
       {
@@ -136,9 +140,22 @@ function refuseSession(error: unknown, config: AuthConfig): NextResponse {
       { headers: { "Cache-Control": NO_STORE }, status: 401 }
     );
   }
-  const response = refuse(401, "Your desk session has ended.");
-  clearSessionCookieOnResponse(config, response);
-  return response;
+  if (isAuthApiError(error) && error.status === 401) {
+    const response = refuse(401, "Your desk session has ended.");
+    clearSessionCookieOnResponse(config, response);
+    return response;
+  }
+  // A clear refusal, before anything was sent on: the page must be able to say that
+  // nothing was done and which sign-in is missing. The session itself stays.
+  if (
+    isAuthApiError(error) &&
+    error.status === 403 &&
+    twoStepProblemIn(error.detail)
+  ) {
+    return refuse(403, error.detail);
+  }
+  reportError(error, "cap-desk-proxy");
+  return refuse(503, "The sign-in service did not answer.");
 }
 
 /** A 401 that no unlock can answer: the cookie is of no more use. */
@@ -168,11 +185,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   try {
     exchange = await exchangeSessionForAccessToken(config, sessionToken);
   } catch (error) {
-    if (isAuthApiError(error) && error.status === 401) {
-      return refuseSession(error, config);
-    }
-    reportError(error, "cap-desk-proxy");
-    return refuse(503, "The sign-in service did not answer.");
+    return refuseSession(config, error);
   }
 
   const otherPage = refuseOtherPage(request, exchange.user, call);

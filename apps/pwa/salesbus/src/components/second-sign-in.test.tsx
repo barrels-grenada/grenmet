@@ -197,6 +197,7 @@ describe("a second sign-in on a shared phone", () => {
     await screen.findByRole("button", { name: RE_BUSINESS });
     signedIn = SECOND;
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(
@@ -264,6 +265,7 @@ describe("a second sign-in on a shared phone", () => {
     await waitFor(() => expect(countCalls(spy, ORGS)).toBe(1));
     signedIn = SECOND;
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await screen.findByText(RE_REPLACED);
     answer(json(200, [BUSINESS]));

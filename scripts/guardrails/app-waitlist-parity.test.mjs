@@ -189,7 +189,6 @@ export const UNLISTED_SELF_SERVICE = new Set([
   "carpark",
   "cms",
   "gmsdash",
-  "mbia",
 ]);
 
 // A listed app's registry key equals its catalogue id, except for these
@@ -560,9 +559,9 @@ const FIXTURES = [
     name: "an unlisted app given catalogue details without an authKey",
     edit: (s) => ({
       ...s,
-      catalogueTs: editText(s.catalogueTs, CATALOGUE_DOCS, "  mbia: {"),
+      catalogueTs: editText(s.catalogueTs, CATALOGUE_DOCS, "  cms: {"),
     }),
-    expect: /unlisted mbia has catalogue details/u,
+    expect: /unlisted cms has catalogue details/u,
   },
   {
     name: "a registration the parser cannot read",

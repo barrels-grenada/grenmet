@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AirportSign } from "@/components/airport-sign";
+import { AirportCodes } from "@/components/airport-codes";
 import { NewsDate } from "@/components/news-list";
 import { NoticeList } from "@/components/notice-list";
 import { PositionList } from "@/components/position-list";
@@ -97,12 +97,34 @@ describe("labels", () => {
       renderToStaticMarkup(
         createElement(ProjectStatus, { status: "planned", year: 2025 })
       )
-    ).toContain("Plan from 2025");
+    ).toContain("Planned in 2025");
   });
+});
 
-  it("draws the code of an airport", () => {
-    expect(
-      renderToStaticMarkup(createElement(AirportSign, { code: "GND" }))
-    ).toContain("GND");
+describe("AirportCodes", () => {
+  const airport = {
+    slug: "one",
+    name: "First Airport",
+    iata: "ONE",
+    icao: "TONE",
+    focus: "50% 50%",
+    image: "/images/one.webp",
+    imageAlt: "The first airport",
+    years: "Since 1984",
+    short: "The first one.",
+  };
+
+  it("opens the first airport and keeps the others closed", () => {
+    const html = renderToStaticMarkup(
+      createElement(AirportCodes, {
+        airports: [
+          airport,
+          { ...airport, slug: "two", name: "Second Airport", iata: undefined },
+        ],
+      })
+    );
+    expect(html).toContain('aria-expanded="true" aria-label="ONE, First');
+    expect(html).toContain('aria-expanded="false" aria-label="TONE, Second');
+    expect(html.match(/hidden=""/gu)).toHaveLength(1);
   });
 });

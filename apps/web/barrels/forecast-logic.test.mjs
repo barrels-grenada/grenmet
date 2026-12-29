@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ATTRIBUTION,
+  alertsLine,
   alertsRoute,
   forecastRoute,
   GMS_SITE_URL,
   parseAlerts,
   parseForecast,
   UNAVAILABLE_TEXT,
+  UNNAMED_ALERT_TEXT,
 } from "./forecast-logic.mjs";
 
 const SITE_URL_PATTERN = /^https:\/\/weather\.barrels\.gd\/?$/u;
@@ -135,6 +137,25 @@ test("parseAlerts returns an empty list for a quiet day and null for a bad body"
 test("parseAlerts falls back to the event when there is no headline", () => {
   const [result] = parseAlerts({ data: [alert({}, { headline: "" })] });
   assert.equal(result.headline, "High surf");
+});
+
+test("a warning in force without a title is still a warning", () => {
+  for (const nameless of [
+    alert({}, { headline: "", event: "" }),
+    alert({ info: [] }),
+    alert({ info: undefined }),
+  ]) {
+    const alerts = parseAlerts({ data: [nameless] });
+    assert.deepEqual(
+      alerts.map(({ headline }) => headline),
+      [UNNAMED_ALERT_TEXT]
+    );
+    assert.equal(alertsLine(alerts), "", "never the line for a quiet day");
+  }
+  assert.deepEqual(
+    parseAlerts({ data: [alert({ info: [], msg_type: "Cancel" })] }),
+    []
+  );
 });
 
 test("the unavailable text points to GMS and never invents a forecast", () => {

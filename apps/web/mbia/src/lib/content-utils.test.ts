@@ -3,6 +3,7 @@ import type { PageDoc } from "@/lib/content-utils";
 import {
   findPage,
   formatDate,
+  inMenuOrder,
   newsByDate,
   pagesInSection,
 } from "@/lib/content-utils";
@@ -27,6 +28,22 @@ describe("pagesInSection", () => {
     expect(pagesInSection(pages, "travel").map((p) => p.title)).toEqual([
       "Apple",
       "Zebra",
+    ]);
+  });
+});
+
+describe("inMenuOrder", () => {
+  it("follows the menu and puts the other pages after it", () => {
+    const pages = [
+      make({ slug: "agriculture" }),
+      make({ slug: "baggage" }),
+      make({ slug: "check-in" }),
+    ];
+    const menu = [{ href: "/travel/check-in" }, { href: "/travel/baggage" }];
+    expect(inMenuOrder(pages, menu).map((p) => p.slug)).toEqual([
+      "check-in",
+      "baggage",
+      "agriculture",
     ]);
   });
 });

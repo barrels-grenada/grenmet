@@ -3,10 +3,11 @@
 // it. Searches, lists of files, loops, globs, pipes and joined commands never
 // count: their output or status does not say that this file was read. Neither
 // does a relative path, because the events do not say where a command ran.
-import { lstatSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 
 const MAX_COMMAND_CHARACTERS = 4096;
+const MAX_BLANK_FILE_BYTES = 4096;
 
 function* parsedEvents(events) {
   for (const line of String(events ?? "").split("\n")) {
@@ -95,6 +96,11 @@ function fileBelow(dir, name) {
   }
 }
 
+/** A file without text, such as an empty `__init__.py`: opening it prints none. */
+const isBlank = (file) =>
+  lstatSync(file).size <= MAX_BLANK_FILE_BYTES &&
+  readFileSync(file, "utf8").trim() === "";
+
 /**
  * The files of the copy that codex opened, each with a command of its own. It
  * does not show that codex read them to the end.
@@ -103,18 +109,15 @@ export function openedFiles(events, { dir }) {
   const opened = new Set();
   for (const item of completedCommands(events)) {
     const command = String(item.command);
-    if (
-      item.exit_code !== 0 ||
-      !String(item.aggregated_output ?? "").trim() ||
-      command.length > MAX_COMMAND_CHARACTERS
-    ) {
+    if (item.exit_code !== 0 || command.length > MAX_COMMAND_CHARACTERS) {
       continue;
     }
     const [, single, double, plain] =
       ONE_FILE.exec(shellText(command) ?? "") ?? [];
     const name = single ?? double ?? plain;
     const path = name && fileBelow(dir, name);
-    if (path) opened.add(path);
+    const printed = String(item.aggregated_output ?? "").trim() !== "";
+    if (path && (printed || isBlank(join(dir, path)))) opened.add(path);
   }
   return [...opened].sort();
 }
@@ -127,26 +130,22 @@ export const HOW_TO_OPEN =
 // directory, at any depth.
 export const INSTRUCTION_PATH =
   /(?:^|\/)(?:(?:AGENTS(?:\.override)?|CLAUDE)\.md$|\.codex\/|\.agents\/)/u;
-// Collected with --no-renames, so both names are the same. A name that Git puts
-// in quotes is not decoded: such a file does not count as a changed one.
-const DIFF_HEADER = /^diff --git a\/(.+) b\/\1$/gmu;
+/** The paths from `git diff --name-only -z --no-renames`. */
+export const changedPaths = (output) =>
+  String(output ?? "")
+    .split("\0")
+    .filter(Boolean);
 
 /**
- * Whether these opened files can carry a review of this diff: one of them has to
- * be a changed source file. A diff that leaves none in the copy, such as one of
- * deletions, needs another source file. Instruction files, which every review
- * reads, count only when nothing else was changed.
+ * Whether these opened files can carry a review of this change: one of them has
+ * to be a changed source file. A change that leaves none in the copy, such as one
+ * of deletions, needs another source file. Instruction files, which every review
+ * reads, count only when nothing else was changed. `changed` comes from Git, not
+ * from the text of the diff: a changed file can hold text that looks like one.
  */
-export function hasReadSource(files, diff, dir) {
+export function hasReadSource(files, changed, dir) {
   const isSource = (path) => !INSTRUCTION_PATH.test(path);
-  const changed = [...diff.matchAll(DIFF_HEADER)].map(([, path]) => path);
-  const headers = diff.match(/^diff --git /gmu) ?? [];
-  if (
-    changed.length === headers.length &&
-    changed.length > 0 &&
-    !changed.some(isSource)
-  )
-    return files.length > 0;
+  if (changed.length > 0 && !changed.some(isSource)) return files.length > 0;
   const present = new Set(
     changed.filter((path) => isSource(path) && fileBelow(dir, join(dir, path)))
   );

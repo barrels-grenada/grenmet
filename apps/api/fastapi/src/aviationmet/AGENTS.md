@@ -70,9 +70,9 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   only, kept two years (`retain_until`, 731 days after the event); triggers refuse
   UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
   `recipient_name` is personal data GMS owns (ADR-0033).
-- **Met Office shift** (handover, what left the office, what a shift owes; behind the release switch
-  `MET_SHIFT_PAGE`): nothing here sends a report, and the facts are never updated or deleted except to
-  remove names (731 days) or words about a person. Null is "could not be read", never "nothing".
+- **Met Office shift** (handover, sent reports, duties; release switch `MET_SHIFT_PAGE`): nothing here
+  sends a report, and facts change only to remove names (731 days) or words about a person.
+  Null is "could not be read", never "nothing".
   Read `docs/api/aviationmet-reference.md`, "Met Office shift", before you change it.
 
 ## TAF lifecycle (#4101)

@@ -11,11 +11,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Janitor",
     short_name: "Janitor",
+    description: "Your cleaning round, your reports and your hours.",
+    lang: "en",
     id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
     background_color: "#ffffff",
     theme_color: "#ffffff",
     icons: [

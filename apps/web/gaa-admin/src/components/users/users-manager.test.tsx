@@ -28,6 +28,7 @@ import {
   it,
   vi,
 } from "vitest";
+import UsersPage from "@/app/(admin)/users/page";
 import { rememberUser, useAllRoles } from "./use-all-pages";
 import { UsersManager } from "./users-manager";
 import {
@@ -38,12 +39,15 @@ import {
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/lib/auth-config", () => ({
+  getAuthAppUrl: () => "https://auth.example",
 }));
 
 const BASE = "http://localhost";
 const ASSIGNMENTS = `${BASE}/api/v1/auth/role-assignments`;
+const UNREADABLE = "Unable to load this account. Open it again from Users.";
 const NEW_ACCOUNT = "New account without email";
 const OPEN_ACTIONS = /^Open actions for /u;
 const ALL_101 = /^101 people/u;
@@ -190,6 +194,132 @@ function renderUsers() {
 }
 
 describe("UsersManager", () => {
+  describe("opened to approve one person", () => {
+    const person = {
+      ...USERS.data[0],
+      id: "00000000-0000-4000-8000-000000000042",
+      email: "pending@example.com",
+      registration_pending: true,
+    };
+    const refused = "This person's details have changed since the page loaded.";
+    const saved = "Staff access approved.";
+
+    async function open(read: () => Response) {
+      const sent = vi.fn();
+      router.replace.mockClear();
+      server.use(
+        http.get(`${BASE}/api/v1/auth/users/${person.id}`, read),
+        http.get(`${BASE}/api/v1/hr/organisations`, () =>
+          HttpResponse.json([{ id: "gaa", name: "GAA" }])
+        ),
+        http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+          HttpResponse.json([
+            {
+              id: "GRADE_ONE",
+              department_id: "dept_met",
+              label: "Officer",
+              is_active: true,
+            },
+          ])
+        )
+      );
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const page = async (approve?: string) => (
+        <QueryClientProvider client={queryClient}>
+          {await UsersPage({ searchParams: Promise.resolve({ approve }) })}
+        </QueryClientProvider>
+      );
+      const view = render(await page(person.id));
+      const dialog = within(await screen.findByRole("dialog"));
+      const answer = (reply: () => Response) =>
+        server.use(
+          http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+            sent(await request.json());
+            return reply();
+          })
+        );
+      const approve = async () => {
+        fireEvent.change(await dialog.findByLabelText("Department and grade"), {
+          target: { value: "GRADE_ONE" },
+        });
+        fireEvent.click(dialog.getByRole("button", { name: "Approve staff" }));
+      };
+      return { answer, approve, dialog, page, sent, view };
+    }
+
+    it("refuses when the address changes after the form opens", async () => {
+      const { answer, approve, dialog, sent } = await open(() =>
+        HttpResponse.json(person)
+      );
+      answer(() => HttpResponse.json({ detail: refused }, { status: 409 }));
+      expect(await dialog.findByText(person.email)).toBeVisible();
+      expect(dialog.queryByLabelText("Email address")).toBeNull();
+      await approve();
+
+      expect(await dialog.findByRole("alert")).toHaveTextContent(refused);
+      expect(sent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          email: person.email,
+          expected_user_id: person.id,
+        })
+      );
+    });
+
+    it("offers nothing to save for somebody who no longer waits", async () => {
+      const { dialog } = await open(() =>
+        HttpResponse.json({ ...person, registration_pending: false })
+      );
+
+      expect(await dialog.findByRole("status")).toHaveTextContent(
+        `${person.email} is not waiting for approval.`
+      );
+      expect(
+        dialog.queryByRole("button", { name: "Approve staff" })
+      ).toBeNull();
+      expect(dialog.queryByLabelText("Department and grade")).toBeNull();
+    });
+
+    it("keeps the answer when the person can't be read again after saving", async () => {
+      let reads = 0;
+      const { answer, approve, dialog } = await open(() => {
+        reads += 1;
+        return reads === 1
+          ? HttpResponse.json(person)
+          : HttpResponse.json({ detail: "Down" }, { status: 503 });
+      });
+      answer(() => HttpResponse.json({ message: saved }));
+      await approve();
+
+      expect(await dialog.findByText(`Done. ${saved}`)).toBeVisible();
+      await waitFor(() => expect(reads).toBeGreaterThan(1));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(dialog.getByText(`Done. ${saved}`)).toBeVisible();
+      expect(dialog.queryByText(UNREADABLE)).toBeNull();
+    });
+
+    it("takes the person out of the address when it closes, and opens again by the same link", async () => {
+      const { dialog, page, view } = await open(() =>
+        HttpResponse.json(person)
+      );
+      await dialog.findByText(person.email);
+      fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith("/users", {
+        scroll: false,
+      });
+
+      view.rerender(await page());
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("button", { name: "Add staff" })).toBeEnabled();
+      view.rerender(await page(person.id));
+      const again = within(await screen.findByRole("dialog"));
+      expect(await again.findByText(person.email)).toBeVisible();
+    });
+  });
+
   it("shows a desktop table and a phone card list, without bulk checkboxes in the cards", async () => {
     renderUsers();
     await screen.findAllByText("Grove Example07");

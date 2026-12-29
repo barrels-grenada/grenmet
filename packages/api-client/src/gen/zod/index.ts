@@ -14009,6 +14009,7 @@ export { organisationKindSchema } from "./organisationKindSchema.js";
 export { organisationPeoplePublicSchema } from "./organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./organisationPublicSchema.js";
+export { organisationStaffRowSchema } from "./organisationStaffRowSchema.js";
 export { organisationStatusSchema } from "./organisationStatusSchema.js";
 export { organisationSummarySchema } from "./organisationSummarySchema.js";
 export {

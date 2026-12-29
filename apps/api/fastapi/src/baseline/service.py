@@ -17,10 +17,10 @@ from src.baseline.console_guard import TRUSTED, ConsoleCheck, check_console_role
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
     GradeInput,
+    OrganisationStaffRow,
     PolicyInput,
     StaffCard,
     StaffInput,
-    StaffSetup,
 )
 from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.baseline.staff_version import STALE_MESSAGE, staff_version
@@ -187,7 +187,7 @@ async def list_staff(
     user_id: uuid.UUID | None = None,
     limit: int | None = None,
     offset: int = 0,
-) -> list[StaffSetup]:
+) -> list[OrganisationStaffRow]:
     if unassigned and organisation_id is not None:
         raise AppException(
             "Unassigned accounts do not have an organisation context", 400
@@ -314,7 +314,7 @@ async def list_staff(
             else None
         )
         result.append(
-            StaffSetup(
+            OrganisationStaffRow(
                 organisation_id=employment.organisation_id
                 if employment
                 else department.organisation_id
@@ -336,6 +336,7 @@ async def list_staff(
                 staff_approval_ready=identity_ready_for_approval(user),
                 email_verified=user.email_verified_at is not None,
                 employment_ready=employment_complete(employment),
+                employment_status=employment.status if employment else None,
                 employee_number=employment.employee_number if employment else None,
                 employment_type=employment.employment_type if employment else None,
                 start_date=employment.start_date if employment else None,

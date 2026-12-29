@@ -11,6 +11,7 @@ direct them need beyond the root `AGENTS.md`.
 | --- | --- |
 | [factory.md](factory.md) | See every layer of the agent factory, how it is measured and scored, and the weekly improvement loop. |
 | [workflow.md](workflow.md) | Work in parallel worktrees, integrate and push, check blast radius, hand off, extend hooks. |
+| [merge-queue.md](merge-queue.md) | Read what the merge tool and the queue answer, and what to do next. |
 | [roles.md](roles.md) | Split work across the planner, architect, engineer, QA and reviewer roles in Claude Code or Codex, and see the automated review and API-break gates. |
 | [tool-usage.md](tool-usage.md) | Hand work between tools and keep the session log short. |
 | [extended-rules.md](extended-rules.md) | Follow design, branding, telemetry and monitoring rules. |

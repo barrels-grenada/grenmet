@@ -291,6 +291,7 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
   writeFileSync(join(dir, "tiny.txt"), "24\n");
   writeFileSync(join(dir, "short.py"), "x = 1\ny = 2\n");
   writeFileSync(join(dir, "rg"), "package.json\n");
+  writeFileSync(join(dir, "names.txt"), "src/a.py\nother\n");
   writeFileSync(join(dir, "own-name.txt"), "own-name.txt\n");
   const work = join(parent, "work");
   const opened = (...events) => openedFiles(events.join("\n"), { dir, work });
@@ -313,6 +314,8 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     // A file that has the name of the program, or holds only its own name.
     ["bash -lc 'rg --files'", "package.json\n", []],
     ["ls own-name.txt", "own-name.txt\n", []],
+    ["ls names.txt a.py", "names.txt\nsrc/a.py\n", []],
+    ["cat -n b.py", `     2\t${text("b.py")}`, ["b.py"]],
     ["cat rg", "package.json\n", ["rg"]],
   ];
   for (const [line, output, files] of cases) {
@@ -340,7 +343,7 @@ test("openedFiles follows no link, passes over what it cannot read, and ends in 
   const text = "text of a source file";
   writeFileSync(join(outside, "secret.txt"), text);
   writeFileSync(join(dir, "a.py"), text);
-  writeFileSync(join(dir, "large.py"), `${text}\n`.repeat(60_000));
+  writeFileSync(join(dir, "large.py"), `${text}\n`.repeat(800_000));
   // A name that is not UTF-8 cannot be opened by the name that is listed.
   writeFileSync(
     Buffer.concat([Buffer.from(`${dir}/bad`), Buffer.from([0xff])]),
@@ -355,6 +358,8 @@ test("openedFiles follows no link, passes over what it cannot read, and ends in 
   ]) {
     symlinkSync(target, join(dir, name));
   }
+  // The same name once decoded, but a link: it must not stand in for the file.
+  symlinkSync(join(outside, "secret.txt"), join(dir, "bad\uFFFD"));
   const names = "a.py large.py bad\uFFFD link/secret.txt link.txt one/a.py";
   const events = command(0, `cat ${names}`, text);
   assert.deepEqual(openedFiles(events, { dir }), ["a.py"]);

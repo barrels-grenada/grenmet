@@ -187030,16 +187030,10 @@
             "description": "The job the screen showed. Refused with 409 when the person now has another one."
           },
           "revision": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 64
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revision"
+            "type": "string",
+            "maxLength": 64,
+            "title": "Revision",
+            "description": "The `revision` of the plan the screen showed. Refused with 409 when the plan is another one now."
           },
           "add_role_ids": {
             "items": {
@@ -187062,7 +187056,8 @@
         },
         "type": "object",
         "required": [
-          "grade_id"
+          "grade_id",
+          "revision"
         ],
         "title": "JobRolesConfirm"
       },

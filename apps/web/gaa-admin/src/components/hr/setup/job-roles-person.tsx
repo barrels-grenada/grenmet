@@ -80,8 +80,8 @@ export function JobRolesPerson({
       )}
       {query.data && (
         <PlanView
-          // A new read is a new proposal, so the ticks start again.
-          key={`${gradeId}:${query.dataUpdatedAt}`}
+          // Another proposal starts the ticks again; the same one keeps them.
+          key={`${gradeId}:${query.data.revision}`}
           name={name}
           plan={query.data}
           saved={saved}
@@ -106,8 +106,13 @@ function PlanView({
   const queryClient = useQueryClient();
   const add = plan.add ?? [];
   const remove = plan.remove ?? [];
-  const usual = add.filter((role) => !role.ask_first);
-  const separate = add.filter((role) => role.ask_first);
+  // In place of a wider one that is proposed to end: ticked like that end, or the
+  // person would lose the role altogether.
+  const narrower = new Set(remove.map((role) => role.role_id));
+  const usual = add.filter(
+    (role) => !role.ask_first || narrower.has(role.role_id)
+  );
+  const separate = add.filter((role) => !usual.includes(role));
   const [giving, setGiving] = useState(() => usual.map((r) => r.role_id));
   const [ending, setEnding] = useState(() =>
     remove.map((r) => r.assignment_id)
@@ -125,7 +130,7 @@ function PlanView({
     try {
       const done = await confirmJobRoles(userId, {
         grade_id: plan.grade_id,
-        revision: plan.revision,
+        revision: plan.revision ?? "",
         add_role_ids: giving,
         remove_assignment_ids: ending,
       });

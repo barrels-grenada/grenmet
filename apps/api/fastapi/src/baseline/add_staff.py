@@ -206,8 +206,6 @@ async def add_staff(
             if not job_roles_on:
                 raise AppException(job_roles.STALE, 409)
             job_lines = await job_roles.reviewed_staff_lines(session, actor, body)
-        elif job_roles_on and body.suggested_role_ids is None:
-            job_lines = await job_roles.line_ids(session, body.grade_id)
         roles = [
             role
             for role in await _roles(session, body.role_ids)

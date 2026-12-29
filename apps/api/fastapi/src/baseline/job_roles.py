@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.audit.service import set_actor, stage_setup_entry
-from src.auth import assignments
+from src.auth import app_connections, assignments
 from src.auth.delegation import permission_keys
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.organisation_scope import active_assignments
@@ -330,20 +330,6 @@ async def _lists(
             if "role" in line and line.get("organisation_wide")
         ),
     )
-
-
-async def line_ids(session: AsyncSession, grade_id: str) -> dict[uuid.UUID, uuid.UUID]:
-    """The live line of each staff role in a job's list, so that a grant made with the
-    job (Add staff) says where it came from."""
-    grade = await session.get(Grade, grade_id)
-    if grade is None:
-        return {}
-    lists = await _lists(session, [grade.department_id])
-    return {
-        line.role_id: line.id
-        for line in lists.full(grade_id)
-        if line.role_id is not None
-    }
 
 
 async def organisation_wide_role_ids(
@@ -800,18 +786,14 @@ async def reviewed_staff_lines(
     proposal = await _plan(session, actor, job, None)
     selected = set(body.suggested_role_ids or ())
     available = {role.role_id for role in proposal.add}
-    if (
-        body.suggestions_revision is not None
-        and body.suggestions_revision != proposal.revision
-    ):
+    if body.suggestions_revision != proposal.revision:
         raise AppException(STALE, 409)
     if not selected <= (available & set(body.role_ids)):
         raise AppException(STALE, 409)
     return {
         line.role_id: line.id
         for line in job.lines
-        if line.role_id is not None
-        and (body.suggested_role_ids is None or line.role_id in selected)
+        if line.role_id is not None and line.role_id in selected
     }
 
 
@@ -865,13 +847,11 @@ async def confirm(
     if employment.grade_id != body.grade_id:
         raise AppException(STALE, 409)
     try:
-        job = await _job(session, body.grade_id, lock=body.revision is not None)
+        job = await _job(session, body.grade_id, lock=True)
     except NotFoundError as error:
-        if body.revision is None:
-            raise
         raise AppException(STALE, 409) from error
     now_plan = await _plan(session, actor, job, user_id)
-    if body.revision is not None and body.revision != now_plan.revision:
+    if body.revision != now_plan.revision:
         raise AppException(STALE, 409)
     add = {role.role_id: role for role in now_plan.add}
     remove = {role.assignment_id: role for role in now_plan.remove}
@@ -907,6 +887,9 @@ async def confirm(
             commit=False,
             grade_template_id=lines[role.role_id],
         )
+    still_held = {a.role_id for a in await active_assignments(session, user_id)}
+    for role_id in {role.role_id for role in removed} - still_held:
+        await app_connections.close_for_role(session, user_id=user_id, role_id=role_id)
     given = await _roles(session, [role.role_id for role in added])
     stage_setup_entry(
         session,

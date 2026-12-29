@@ -16,8 +16,9 @@ export const jobRolesConfirmSchema = z.object({
   grade_id: z.string().max(120),
   /**
    * Revision
+   * The `revision` of the plan the screen showed. Refused with 409 when the plan is another one now.
    */
-  revision: z.union([z.string().max(64), z.null().nullable()]).optional(),
+  revision: z.string().max(64),
   /**
    * Add Role Ids
    */

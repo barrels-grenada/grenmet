@@ -133,14 +133,8 @@ export const readJobImport = (organisationId: string) =>
   hrPreviewJobImport({ query: { organisation_id: organisationId } }).unwrap();
 export const importJobs = (departmentId: string, codes: string[]) =>
   hrImportJobs({ body: { department_id: departmentId, codes } }).unwrap();
-export const confirmJobRoles = (
-  userId: string,
-  body: { revision?: string | null } & JobRolesConfirm
-) =>
+export const confirmJobRoles = (userId: string, body: JobRolesConfirm) =>
   hrConfirmJobRoles({
     path: { user_id: userId },
-    body: {
-      ...jobRolesConfirmSchema.parse(body),
-      ...(body.revision !== undefined && { revision: body.revision }),
-    },
+    body: jobRolesConfirmSchema.parse(body),
   }).unwrap();

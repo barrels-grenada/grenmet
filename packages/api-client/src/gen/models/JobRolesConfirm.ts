@@ -9,7 +9,11 @@ export type JobRolesConfirm = {
    * @maxLength 120
    */
   grade_id: string;
-  revision?: string | null;
+  /**
+   * @description The `revision` of the plan the screen showed. Refused with 409 when the plan is another one now.
+   * @maxLength 64
+   */
+  revision: string;
   add_role_ids?: string[];
   remove_assignment_ids?: string[];
 };

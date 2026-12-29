@@ -393,7 +393,11 @@ ROUTES = [
     ("PUT", f"/api/v1/hr/setup/roles/{ID}", {"permission_keys": []}),
     ("PUT", "/api/v1/hr/setup/job-roles/missing", {}),
     ("POST", "/api/v1/hr/setup/job-roles/starter", {"department_id": "missing"}),
-    ("POST", f"/api/v1/hr/setup/staff/{ID}/job-roles", {"grade_id": "missing"}),
+    (
+        "POST",
+        f"/api/v1/hr/setup/staff/{ID}/job-roles",
+        {"grade_id": "missing", "revision": "none"},
+    ),
     (
         "PATCH",
         f"/api/v1/auth/admin/people/{ID}/username",

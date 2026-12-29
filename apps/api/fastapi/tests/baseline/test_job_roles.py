@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import assignments
+from src.auth import app_connections, assignments
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.permissions import DEFAULT_ROLES
 from src.auth.utils import create_access_token
@@ -114,6 +114,9 @@ async def _confirm(
     add: tuple[uuid.UUID | str, ...] = (),
     remove: tuple[str, ...] = (),
 ) -> httpx.Response:
+    params = {"grade_id": grade_id, "user_id": str(user.id)}
+    shown = await client.get(PLAN, headers=headers, params=params)
+    revision = shown.json().get("revision") if shown.is_success else None
     return await client.post(
         f"{BASE}/staff/{user.id}/job-roles",
         headers=headers,
@@ -121,6 +124,7 @@ async def _confirm(
             "grade_id": grade_id,
             "add_role_ids": [str(i) for i in add],
             "remove_assignment_ids": list(remove),
+            "revision": revision or "none",
         },
     )
 
@@ -1045,6 +1049,11 @@ async def test_add_staff_records_which_roles_came_with_the_job(
     async def off(*_args: object, **_kwargs: object) -> bool:
         return False
 
+    shown = await _plan(async_client, admin, SENIOR)
+    reviewed = {
+        "suggested_role_ids": [str(suggested.id)],
+        "suggestions_revision": shown["revision"],
+    }
     with monkeypatch.context() as switch:
         if not enabled:
             switch.setattr(flags, "is_enabled", off)
@@ -1056,6 +1065,7 @@ async def test_add_staff_records_which_roles_came_with_the_job(
                 "department_id": DEPT,
                 "grade_id": SENIOR,
                 "role_ids": [str(suggested.id), str(extra.id)],
+                **(reviewed if enabled else {}),
             },
         )
 
@@ -1071,6 +1081,93 @@ async def test_add_staff_records_which_roles_came_with_the_job(
     after_move = await _plan(async_client, admin, JUNIOR, account)
     group = "remove" if enabled else "review"
     assert [role["role_id"] for role in after_move[group]] == [str(suggested.id)]
+
+
+@pytest.mark.parametrize("revision", [None, ""])
+async def test_confirm_needs_the_revision_of_the_plan(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    revision: str | None,
+) -> None:
+    role = await _role(db_async)
+    person = await _person(db_async)
+    await _save(async_client, admin, SENIOR, role)
+    response = await async_client.post(
+        f"{BASE}/staff/{person.id}/job-roles",
+        headers=admin,
+        json={"grade_id": SENIOR, "add_role_ids": [str(role.id)]}
+        | ({} if revision is None else {"revision": revision}),
+    )
+    assert response.status_code == (422 if revision is None else 409), response.text
+    assert await _live(db_async, person) == []
+
+
+async def test_add_staff_without_the_reviewed_ids_marks_no_role_as_given_by_the_job(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, admin: dict[str, str]
+) -> None:
+    if not await db_async.scalar(select(Role).where(Role.name == "staff")):
+        await make_role_with_permission(db_async, "profile.read", role_name="staff")
+    role = await _role(db_async)
+    await _save(async_client, admin, SENIOR, role)
+    account = await make_user(db_async)
+    body = {
+        "email": account.email,
+        "department_id": DEPT,
+        "grade_id": SENIOR,
+        "role_ids": [str(role.id)],
+    }
+    unread = await async_client.post(
+        "/api/v1/hr/org/staff",
+        headers=admin,
+        json=body | {"suggested_role_ids": [str(role.id)]},
+    )
+    assert unread.status_code == 409, unread.text
+    response = await async_client.post("/api/v1/hr/org/staff", headers=admin, json=body)
+    assert response.status_code == 200, response.text
+    [given] = [a for a in await _live(db_async, account) if a.role_id == role.id]
+    assert given.grade_template_id is None
+
+
+@pytest.mark.parametrize("other_grant", [False, True])
+async def test_ending_the_last_grant_closes_the_connection_to_the_app(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    other_grant: bool,
+) -> None:
+    role = await _role(db_async)
+    person = await _person(db_async)
+    await _save(async_client, admin, SENIOR, role)
+    given = await _confirm(async_client, admin, person, SENIOR, add=(role.id,))
+    assert given.status_code == 200, given.text
+    if other_grant:
+        db_async.add(
+            UserRoleAssignment(
+                user_id=person.id,
+                role_id=role.id,
+                scope=RoleAssignmentScope.SELF,
+                organisation_id="gaa",
+            )
+        )
+        await db_async.commit()
+    await _save(async_client, admin, SENIOR, await _role(db_async))
+    closed: list[uuid.UUID] = []
+
+    async def close(
+        _session: AsyncSession, *, user_id: uuid.UUID, role_id: uuid.UUID
+    ) -> None:
+        assert user_id == person.id
+        closed.append(role_id)
+
+    monkeypatch.setattr(app_connections, "close_for_role", close)
+    [old] = (await _plan(async_client, admin, SENIOR, person))["remove"]
+    ended = await _confirm(
+        async_client, admin, person, SENIOR, remove=(old["assignment_id"],)
+    )
+    assert ended.status_code == 200, ended.text
+    assert closed == ([] if other_grant else [role.id])
 
 
 @pytest.mark.parametrize("change", ["removed", "ask_first", "manual"])

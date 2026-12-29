@@ -250,7 +250,8 @@ each level has what the level below has, plus its own.
 
 9. **A narrower job narrows.** When an assignment that came with a job works for the whole
    organisation and the new job gives that role in its department only, the wide one is
-   proposed for removal and the narrow one is offered. One given by hand is only named.
+   proposed for removal and the narrow one is offered in its place, both ticked, also when
+   the role is high risk: the change only takes access away. One given by hand is only named.
    Nothing ends before a person confirms it (owner answer 2 of 3 November).
 
 ### Where a ladder does not fit
@@ -264,8 +265,8 @@ each level has what the level below has, plus its own.
 | Car park attendants | The department is not settled | Own list; it moves with the grade |
 | Lauriston (Carriacou) | Many trades at one place, few levels | By duty; the officer in charge gets overview roles. Needs the place limit first |
 | Stores and accounts | Who orders, approves, keeps stock and pays must stay apart | Two ladders that do not meet in the manager |
-| Tenancies | Who drafts one and who starts it are two people, and the product does not compare them | Two lists beside each other; the department manager only reads |
-| Pass cards | Who approves an application and who issues the card are two people; the product refuses only your own pass | The Security managers do not include the pass control officer |
+| Tenancies | Who drafts one and who starts it are two people | Two lists beside each other; the department manager only reads |
+| Pass cards | Who approves an application and who issues the card are two people | The Security managers do not include the pass control officer |
 | Human resources | Private records | By name; no ladder |
 | Information systems | Access to systems is a duty, not a level | By name |
 | Administrative assistants, drivers, attendants | They support every level | Own list, included by nobody |
@@ -277,7 +278,8 @@ each level has what the level below has, plus its own.
 A role that can be limited to a department is suggested for that department. The
 storekeeper is the exception: stock serves every department, and the stock routes need an
 organisation-wide grant. A line of `gaa-job-roles.json` can therefore say
-`organisation_wide`. It counts only for that job of that department and that role; no
+`organisation_wide`. It counts only for that role of that job, also
+when a job above it in the ladder includes that job (the stores supervisors); no
 screen and no request can set it, and a list typed by hand never has it. Such a role is
 never ticked in advance and says "The whole organisation, not only this department".
 **Add staff** gives it that way only to a superuser who sends back that it was shown;
@@ -297,8 +299,7 @@ because its ids are fixed.
 ### Not built: supervised recording for cadets
 
 The owner wants cadets to record observations while supervised, once a senior approves
-each entry. The register cannot mark an entry as supervised, and everyone who can record
-can also accept. A cadet's list therefore stays empty. Needed first: a key to record only
+each entry. The register cannot mark an entry as supervised yet. A cadet's list therefore stays empty. Needed first: a key to record only
 as a draft, the cadet and the supervisor stored on the entry, acceptance refused for the
 one who recorded it, and no sending before that. It is a separate change to the register.
 

@@ -440,7 +440,10 @@ class JobRolesConfirm(BaseModel):
         max_length=120,
         description="The job the screen showed. Refused with 409 when the person now has another one.",
     )
-    revision: str | None = Field(default=None, max_length=64)
+    revision: str = Field(
+        max_length=64,
+        description="The `revision` of the plan the screen showed. Refused with 409 when the plan is another one now.",
+    )
     add_role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     remove_assignment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
 

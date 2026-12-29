@@ -117,8 +117,10 @@ export function AddStaffForm({
   const jobRoles = useJobRolesOn();
   const plan = useJobRolesPlan(gradeId, { enabled: jobRoles });
   const [reviewed, setReviewed] = useState<ReviewedPlan>();
-  // Keep the proposal on screen while background reads refresh the cache.
-  if (jobRoles && !reviewed && plan.data) setReviewed(plan.data);
+  // An old proposal from the cache is never the one that is reviewed. Once a read has
+  // ended, it stays on the screen while later reads refresh the cache.
+  if (jobRoles && !reviewed && plan.isSuccess && plan.fetchStatus === "idle")
+    setReviewed(plan.data);
   const [manual, setManual] = useState<ReadonlyMap<string, boolean>>(
     () => new Map()
   );
@@ -150,7 +152,19 @@ export function AddStaffForm({
   const others = roles.filter(
     (role) => !suggested.some((line) => line.role_id === role.id)
   );
-  const suggestionsWait = jobRoles && Boolean(gradeId) && plan.isPending;
+  const suggestionsWait =
+    jobRoles &&
+    Boolean(gradeId) &&
+    !reviewed &&
+    (plan.isPending || plan.fetchStatus !== "idle");
+  /** A new proposal and no ticks; what was typed stays. */
+  function reviewAgain() {
+    if (!jobRoles) return;
+    void plan.refetch();
+    setReviewed(undefined);
+    setDecided(new Map());
+    setManual(new Map());
+  }
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -198,6 +212,8 @@ export function AddStaffForm({
       const result = await addStaff(body);
       if (stepUp.isGone()) toast.success(`${body.email}: ${result.message}`);
       else setMessage(result.message);
+      // The ticks were for this person, not for the next one.
+      reviewAgain();
       onDone?.(result);
     } catch (error) {
       if (!isStepUpRequired(error)) {
@@ -210,7 +226,10 @@ export function AddStaffForm({
             : text,
           body.email
         );
-        if (isConflict(error)) onStale?.(`${body.email}: ${text}`);
+        if (isConflict(error)) {
+          onStale?.(`${body.email}: ${text}`);
+          reviewAgain();
+        }
         if (why === null) {
           reportError(error, "add-staff");
           onNotKnown?.(`${body.email}: ${text}`);

@@ -1,6 +1,12 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import type { ReactNode } from "react";
@@ -17,6 +23,7 @@ import { AddStaffForm } from "./add-staff-form";
 import { JobRolesPerson } from "./job-roles-person";
 import { JobRolesSetup } from "./job-roles-setup";
 import { JobRolesSwitch } from "./job-roles-switch";
+import { JOB_ROLES_KEY } from "./setup-api";
 import { StaffSetupManager } from "./staff-setup";
 
 vi.mock("sonner", () => ({
@@ -57,6 +64,7 @@ const approver = role(2, "approver", {
   high_risk_permissions: ["Approve an alert"],
 });
 const junior = role(3, "junior");
+let proposals = 0;
 const plan = (grade: string, extra: object = {}) => ({
   grade_id: grade,
   grade_label: grade,
@@ -69,6 +77,8 @@ const plan = (grade: string, extra: object = {}) => ({
   review: [],
   ends_with_move: [],
   membership_roles: [],
+  // As the server does: another proposal, another revision.
+  revision: `proposal-${++proposals}`,
   ...extra,
 });
 const grades = ["SENIOR", "JUNIOR"].map((code, index) => ({
@@ -151,13 +161,11 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-function show(children: ReactNode, on = true) {
+const newClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function show(children: ReactNode, on = true, client = newClient()) {
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <JobRolesSwitch on={on}>{children}</JobRolesSwitch>
     </QueryClientProvider>
   );
@@ -250,6 +258,79 @@ it("says when a role is for the whole organisation, and sends that it was shown"
     role_ids: [id(1), id(4)],
     organisation_wide_role_ids: [id(4)],
   });
+});
+
+it("waits for the new read instead of taking an old proposal from the cache", async () => {
+  const client = newClient();
+  client.setQueryData(
+    [...JOB_ROLES_KEY, "plan", "SENIOR", null],
+    plan("SENIOR", { add: [junior], revision: "old" })
+  );
+  plans.set("SENIOR", plan("SENIOR", { add: [writer], revision: "new" }));
+  show(addStaff(), true, client);
+  choose("SENIOR");
+  expect(screen.getByRole("button", { name: "Add staff" })).toBeDisabled();
+  await suggestions();
+  expect(screen.getByRole("checkbox", { name: "writer" })).toBeChecked();
+  save();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]?.body).toMatchObject({
+    role_ids: [id(1)],
+    suggestions_revision: "new",
+  });
+});
+
+it("shows the new proposal after a conflict and keeps the typed email", async () => {
+  plans.set("SENIOR", plan("SENIOR", { add: [writer], revision: "old" }));
+  server.use(
+    http.post(
+      `${BASE}/api/v1/hr/org/staff`,
+      () => {
+        plans.set("SENIOR", plan("SENIOR", { add: [junior], revision: "new" }));
+        return HttpResponse.json({ detail: "Changed." }, { status: 409 });
+      },
+      { once: true }
+    )
+  );
+  show(<AddStaffForm checkIn="Users" grades={grades} organisationId="gaa" />);
+  const email = screen.getByLabelText("Email address");
+  fireEvent.change(email, { target: { value: "typed@example.com" } });
+  choose("SENIOR");
+  await suggestions();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "other" }));
+  save();
+  expect(await screen.findByText("Changed.")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      within(
+        screen.getByRole("group", { name: "Suggested for this job" })
+      ).getByRole("checkbox", { name: "junior" })
+    ).toBeChecked()
+  );
+  expect(screen.getByRole("checkbox", { name: "other" })).not.toBeChecked();
+  expect(email).toHaveValue("typed@example.com");
+  save();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]?.body).toMatchObject({
+    email: "typed@example.com",
+    role_ids: [id(3)],
+    suggestions_revision: "new",
+  });
+});
+
+it("clears the ticks for the next person after a save", async () => {
+  plans.set("SENIOR", plan("SENIOR", { add: [writer, approver] }));
+  show(addStaff());
+  choose("SENIOR");
+  await suggestions();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "other" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "approver" }));
+  save();
+  expect(await screen.findByText("Done. Added.")).toBeInTheDocument();
+  await suggestions();
+  expect(screen.getByRole("checkbox", { name: "writer" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "approver" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "other" })).not.toBeChecked();
 });
 
 it("drops the ticks of the last job when another one is chosen", async () => {
@@ -359,7 +440,8 @@ it("confirms exactly what is ticked and leaves hand-given roles alone", async ()
 it("offers the narrower role in place of the wider one of an earlier job", async () => {
   plans.set("SENIOR", {
     ...change,
-    add: [writer],
+    // Even a role that is otherwise never ticked: the change only takes access away.
+    add: [{ ...writer, ask_first: true, high_risk: true }],
     remove: [
       {
         ...held(1, "writer"),
@@ -382,6 +464,23 @@ it("offers the narrower role in place of the wider one of an earlier job", async
     add_role_ids: [id(1)],
     remove_assignment_ids: [id(51)],
   });
+});
+
+it("keeps an unticked removal when the same proposal is read again", async () => {
+  plans.set("SENIOR", change);
+  const client = newClient();
+  show(person(true), true, client);
+  fireEvent.click(await screen.findByRole("checkbox", { name: "junior" }));
+  await client.refetchQueries({ queryKey: JOB_ROLES_KEY });
+  expect(planReads).toHaveLength(2);
+  expect(screen.getByRole("checkbox", { name: "junior" })).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Give 1 role" })).toBeEnabled();
+  // Another proposal is looked at anew.
+  plans.set("SENIOR", { ...change, revision: "another" });
+  await client.refetchQueries({ queryKey: JOB_ROLES_KEY });
+  await waitFor(() =>
+    expect(screen.getByRole("checkbox", { name: "junior" })).toBeChecked()
+  );
 });
 
 it("reads the roles again when another job is saved", async () => {

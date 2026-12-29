@@ -377,7 +377,8 @@ pinned to the PR head.
   - **On the PR:** the lead posts both views and the result, the verdict quoted
     unchanged, without detail that helps an attacker until the repair is in.
   - Scan the output for secrets; never paste it raw. The third line
-    lists the source files that Codex read from; without one there is no verdict.
+    lists the files that Codex opened with a command of their own (searches and
+    joined commands do not count); without a source file there is no verdict.
     Compare it with the changed files: it does not show that Codex read enough.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 

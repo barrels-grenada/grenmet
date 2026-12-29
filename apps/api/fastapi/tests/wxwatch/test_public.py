@@ -1,6 +1,7 @@
 """Public pictures: unauthenticated, two named sources only, cache-friendly."""
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -165,6 +166,56 @@ async def test_latest_filters_by_product_and_returns_empty_honestly(
     assert none.json() == {"images": []}
     bad = await async_client.get("/api/v1/wxwatch/public/latest?product=a;b")
     assert bad.status_code == 422
+
+
+@pytest.mark.no_db_reset
+@pytest.mark.usefixtures("public_database")
+@pytest.mark.parametrize("newer_first", [True, False])
+@pytest.mark.parametrize("same_bytes", [False, True])
+async def test_latest_prefers_newest_ecmwf_run_for_the_same_valid_time(
+    async_client, monkeypatch, newer_first, same_bytes
+):
+    token = "x" * 40
+    monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", SecretStr(token))
+    monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", None)
+    headers = {"Authorization": f"Bearer {token}"}
+    archive = "/api/v1/wxwatch"
+    run = await async_client.post(
+        f"{archive}/runs", json={"source": "ecmwf_charts"}, headers=headers
+    )
+    assert run.status_code == 200, run.text
+
+    newer = "2026-09-18T00:00:00Z"
+    older = "2026-09-17T18:00:00Z"
+    order = (newer, older) if newer_first else (older, newer)
+    ids = {}
+    for index, base_time in enumerate((*order, None, newer)):
+        image_number = 0 if same_bytes and index < 2 else index
+        response = await async_client.post(
+            f"{archive}/ingest",
+            json={
+                "run_id": run.json()["id"],
+                "name": "2026091803_medium-wind-10m.png",
+                "storage_path": f"ecmwf_charts/wind-{image_number}.png",
+                "image_url": "https://example.test/wind.png",
+                "checksum": f"test-checksum-{image_number}",
+                "observation_time": "2026-09-18T03:00:00Z",
+                "fetched_at": "2026-09-18T04:00:00Z",
+                "raw_metadata": {"base_time": base_time} if base_time else {},
+                "time_basis": "filename",
+            },
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["created"] is True
+        ids[base_time] = response.json()["id"]
+        latest = await async_client.get(
+            f"{archive}/public/latest?product=medium-wind-10m.png"
+        )
+        assert latest.status_code == 200, latest.text
+        assert [image["id"] for image in latest.json()["images"]] == [
+            ids.get(newer, ids.get(older))
+        ]
 
 
 @pytest.mark.no_db_reset

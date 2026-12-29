@@ -50,6 +50,8 @@ Keep `STORAGE_OBJECT_ACL=private` and `STORAGE_PREFIX=wxwatch`. gaa-admin routes
 
 `run_crawlers.py` intentionally runs once and returns a non-zero status when a spider, item pipeline, database operation, freshness check, required-product check, timeout, or overlap check fails. Unchanged images still count as healthy when they are present and current. That makes the command suitable for an external scheduler with retries and alerting.
 
+For a new `ecmwf_charts` installation, set `WXWATCH_VERIFY_FIRST_RUN=1` for the first run. It succeeds only after adding two new maps and downloading both through the public API. See the [weather picture runbook](../../docs/operations/weather-pictures.md#4-the-first-run-by-hand).
+
 The wind and wave maps of the public weather site (`ecmwf_charts`) have a unit and a timer of their own in [deploy/](deploy/), without a container. The steps, the sizes and the way back are in [docs/operations/weather-pictures.md](../../docs/operations/weather-pictures.md).
 
 Without a valid `WXWATCH_INGEST_TOKEN`, or with less than 1 GB free for a local store, the command asks for nothing, says why in one line and ends with status 78. A map of `ecmwf_charts` may have 10 MB and a picture of `goes19` 40 MB. A run stores 250 MB at most; what comes after that is not stored, and the run counts as failed.

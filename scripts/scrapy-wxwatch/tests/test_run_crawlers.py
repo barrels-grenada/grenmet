@@ -4,16 +4,16 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
+import run_crawlers
+from app.api import ArchiveApiError
+from app.items import ImageItem
 from scrapy import signals
 from scrapy.settings import Settings
 from twisted.internet.defer import succeed
 from twisted.python.failure import Failure
-
-import run_crawlers
-from app.api import ArchiveApiError
-from app.items import ImageItem
 
 
 class FakeSignals:
@@ -39,9 +39,9 @@ def configured_machine(monkeypatch):
 
 
 class FakeCrawlerProcess:
-    created_spiders: list[str] = []
-    configured_timeouts: list[int] = []
-    stats: dict[str, object] = {}
+    created_spiders: ClassVar[list[str]] = []
+    configured_timeouts: ClassVar[list[int]] = []
+    stats: ClassVar[dict[str, object]] = {}
 
     def __init__(self, settings):
         self.settings = settings
@@ -153,6 +153,18 @@ def test_pictures_that_stay_here_are_not_announced_to_another_computer(
     assert run_crawlers.main(["goes19"]) == 0
 
 
+@pytest.mark.parametrize("prefix", ["elsewhere/", "", "wxwatch/nested/", "wxwatch/?x"])
+def test_wrong_storage_prefix_stops_the_command(
+    fake_process, monkeypatch, capsys, prefix
+):
+    settings = Settings({"IMAGES_STORE": f"s3://bucket/{prefix}"})
+    monkeypatch.setattr(run_crawlers, "get_project_settings", lambda: settings)
+
+    assert run_crawlers.main(["ecmwf_charts"]) == run_crawlers.CONFIGURATION_ERROR
+    assert fake_process.created_spiders == []
+    assert "STORAGE_PREFIX must be wxwatch" in capsys.readouterr().err
+
+
 def test_a_run_that_stays_open_in_the_archive_is_a_failed_run(
     fake_process, monkeypatch
 ):
@@ -197,6 +209,7 @@ def test_the_real_program_says_why_it_failed_and_opens_no_console(tmp_path):
         capture_output=True,
         text=True,
         timeout=60,
+        check=False,
     )
 
     said = result.stdout + result.stderr

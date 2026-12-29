@@ -4,12 +4,11 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from scrapy.http import HtmlResponse, Request, TextResponse
-
 from app import settings
 from app.spiders.ecmwf_charts import EcmwfChartsSpider
 from app.spiders.goes19 import Goes19Spider
 from app.spiders.trackthetropics import TrackTheTropicsSpider
+from scrapy.http import HtmlResponse, Request, TextResponse
 
 
 class InMemoryStats:
@@ -158,7 +157,7 @@ def _chart(href=CHART_URL, *, name="medium-wind-10m", description=CHART_DESCRIPT
     }
 
 
-def test_ecmwf_chart_carries_its_valid_time_and_licence():
+def test_ecmwf_chart_carries_its_base_time_valid_time_and_licence():
     spider = EcmwfChartsSpider()
     answer = _chart_answer(_chart())
 
@@ -171,7 +170,17 @@ def test_ecmwf_chart_carries_its_valid_time_and_licence():
     item = request.meta["item"]
     assert item["name"] == "2026122803_medium-wind-10m.png"
     assert item["observation_time"] == "2026-12-28T03:00:00+00:00"
+    assert item["raw_metadata"]["base_time"] == "2026-12-27T18:00:00Z"
     assert item["raw_metadata"]["licence"] == "CC-BY-4.0"
+
+
+def test_ecmwf_skips_a_chart_for_the_wrong_area():
+    spider = EcmwfChartsSpider()
+    answer = _chart_answer(
+        _chart(description=CHART_DESCRIPTION.replace("Central America", "Europe"))
+    )
+
+    assert list(spider.parse(answer, "medium-wind-10m", VALID)) == []
 
 
 @pytest.mark.parametrize(

@@ -1,8 +1,12 @@
 import asyncio
+import hashlib
+import logging
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from threading import Thread
 from types import SimpleNamespace
+from urllib.error import HTTPError
 
 import pytest
 from app import pipelines
@@ -208,3 +212,81 @@ def test_api_failure_propagates_and_interrupted_run_is_failed():
         asyncio.run(pipeline.process_item(item))
     asyncio.run(pipeline.spider_closed(spider, "shutdown"))
     assert pipeline.client.finished == {"status": "failed"}
+
+
+@pytest.mark.parametrize("second_image", ["new", "missing", "already ingested"])
+def test_ecmwf_run_requires_both_ingested_images_to_be_public(
+    monkeypatch, second_image
+):
+    monkeypatch.setenv("WXWATCH_API_URL", "https://api.example.test/api/v1/wxwatch")
+    monkeypatch.setenv("WXWATCH_INGEST_TOKEN", "t" * 32)
+    monkeypatch.setenv("WXWATCH_VERIFY_FIRST_RUN", "1")
+    spider = SimpleNamespace(name="ecmwf_charts", logger=logging.getLogger(__name__))
+    settings = Settings({"IMAGES_STORE": "s3://bucket/wxwatch/"})
+    pipeline = FastApiPipeline(SimpleNamespace(spider=spider, settings=settings))
+    pipeline.run_id = "test-run"
+    client = pipeline.client
+    body = b"picture bytes"
+    ingested = []
+    downloaded = []
+    finished = []
+
+    def post(path, payload):
+        if path == "/ingest":
+            ingested.append(payload["storage_path"])
+            return {
+                "id": len(ingested),
+                "created": len(ingested) == 1 or second_image != "already ingested",
+            }
+        assert path == "/runs/test-run/finish"
+        finished.append(payload["status"])
+
+    def open_public(request, *, timeout):
+        assert request.get_method() == "GET"
+        assert not request.header_items()
+        url = request.full_url
+        if url.startswith(client.base_url + "/public/images/"):
+            image_id = url.rsplit("/", 1)[-1]
+            downloaded.append(image_id)
+            raise HTTPError(
+                url,
+                307,
+                "redirect",
+                {"Location": f"https://store.example.test/{image_id}"},
+                None,
+            )
+        if second_image == "missing" and url == "https://store.example.test/2":
+            raise HTTPError(url, 404, "missing", {}, None)
+        return BytesIO(body)
+
+    monkeypatch.setattr(client, "post", post)
+    monkeypatch.setattr(client.opener, "open", open_public)
+
+    async def collect():
+        for index in (1, 2):
+            item = {
+                "observation_time": datetime.now(UTC).isoformat(),
+                "file_size_bytes": len(body),
+                "images": [
+                    {
+                        "path": f"ecmwf_charts/{index}.png",
+                        "checksum": hashlib.md5(
+                            body, usedforsecurity=False
+                        ).hexdigest(),
+                    }
+                ],
+                "image_urls": [f"https://example.test/{index}.png"],
+            }
+            if index == 2 and second_image != "new":
+                with pytest.raises(
+                    RuntimeError, match="public image 2|already in the archive"
+                ):
+                    await pipeline.process_item(item)
+            else:
+                await pipeline.process_item(item)
+        await pipeline.spider_closed(spider, "finished")
+
+    asyncio.run(collect())
+    assert len(ingested) == 2
+    assert downloaded == (["1"] if second_image == "already ingested" else ["1", "2"])
+    assert finished == ["finished" if second_image == "new" else "failed"]

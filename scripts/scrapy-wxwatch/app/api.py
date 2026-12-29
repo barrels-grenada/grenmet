@@ -1,8 +1,10 @@
 """Small collector client; never follows redirects carrying its worker credential."""
 
+import hashlib
 import json
 import os
 import re
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -58,6 +60,30 @@ class ArchiveClient:
         except HTTPError as exc:
             # Do not print request headers or arbitrary upstream bodies.
             raise ArchiveApiError(exc.code, path) from None
+
+    def verify_public_image(self, image_id: int, size: int, checksum: str) -> None:
+        """Download a public image without sending the collector key."""
+        path = f"/public/images/{image_id}"
+        try:
+            try:
+                response = self.opener.open(Request(self.base_url + path), timeout=20)
+            except HTTPError as redirect:
+                with redirect:
+                    location = redirect.headers.get("Location")
+                    if redirect.code != 307 or not location:
+                        raise
+                require_https("Public image redirect", location)
+                response = self.opener.open(Request(location), timeout=20)
+            with response:
+                body = response.read(size + 1)
+        except OSError, ValueError, HTTPException:
+            # The signed download URL can contain a key.
+            raise RuntimeError(f"Could not download public image {image_id}") from None
+        if (
+            len(body) != size
+            or hashlib.md5(body, usedforsecurity=False).hexdigest() != checksum
+        ):
+            raise RuntimeError(f"Bytes do not match for public image {image_id}")
 
 
 def image_payload(item, run_id):

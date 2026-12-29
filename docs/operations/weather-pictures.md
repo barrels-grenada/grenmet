@@ -52,9 +52,21 @@ password manager in step 3 and leave the environment as it is. If there is no se
 generate a key with `openssl rand -hex 32`, save it in the password manager, add it as
 `WXWATCH_INGEST_TOKEN` and deploy the environment so the API picks it up.
 
-All collectors in an environment share this key, so replace it at every collector at
-the same time as the API and update the receiver check too if it still uses the ingest
-key because `WXWATCH_RECEIVER_TOKEN` is unset.
+All collectors in an environment share this key. To replace it, follow the steps below.
+
+### Rotate the shared key
+
+1. Pause every collector in the environment. For the map collector, run
+   `sudo systemctl disable --now wxwatch-collector@ecmwf_charts.timer`.
+   Pause the receiver check too if `WXWATCH_RECEIVER_TOKEN` is unset.
+2. Let active runs finish with the old key. Check their logs for a successful close.
+   Leave the API key in place until they close. If a run crashed, wait for its lease
+   to expire before resuming that source.
+3. Update `WXWATCH_INGEST_TOKEN` and deploy the API. Set the same key on every paused
+   collector and on the receiver check if it uses that key.
+4. Run each collector once by hand with the new key. For the maps, run
+   `sudo systemctl start wxwatch-collector@ecmwf_charts.service`.
+   When the runs succeed, resume the schedules that were paused.
 
 ## 2. The storage
 
@@ -92,11 +104,15 @@ sudoedit /etc/wxwatch-collector/env
 
 A key goes over HTTPS only. Without the `STORAGE_*` values the program refuses to send to
 an API on another computer, because the site would list pictures that it cannot reach.
+The collector refuses any storage prefix other than `wxwatch`.
 
 The program hands the keys to the storage directly. They are not among Scrapy's settings
 and never belong in the journal.
 
 ## 4. The first run, by hand
+
+Set `WXWATCH_VERIFY_FIRST_RUN=1` in the settings file from step 3. This run must add two
+new maps, then download both by ID through the public API and match the bytes it stored.
 
 ```bash
 sudo cp /opt/wxwatch-collector/scripts/scrapy-wxwatch/deploy/wxwatch-collector@* /etc/systemd/system/
@@ -105,9 +121,14 @@ sudo systemctl start wxwatch-collector@ecmwf_charts.service
 journalctl -u 'wxwatch-collector@*' -n 60 --no-pager
 ```
 
-The start command returns when the run is over. Go on only when it ended without an error.
+The start command returns when the run is over. If the download check fails, check that
+the collector and API use the same bucket. If either map is already in the archive, wait
+for the next pair before trying again.
 
 ## 5. The timer
+
+Once the first run passes, remove `WXWATCH_VERIFY_FIRST_RUN` from the settings file.
+Then enable the timer.
 
 ```bash
 sudo systemctl enable --now wxwatch-collector@ecmwf_charts.timer
@@ -166,9 +187,10 @@ A failed run says why in the line `Collection failed: ...`. No key is ever in it
 | --- | --- | --- |
 | `Nothing was fetched: WXWATCH_INGEST_TOKEN ...` | The settings file has no valid key | Set the environment's existing key from step 1 in the settings file in step 3 |
 | `Nothing was fetched: the pictures would stay on this computer ...` | The `STORAGE_*` values are missing | Step 3 |
+| `Nothing was fetched: STORAGE_PREFIX must be wxwatch` | The API reads only that prefix | Set `STORAGE_PREFIX=wxwatch` |
 | `Archive API returned HTTP 503 for /runs` | The API has no active ingest key | Check the environment secret in step 1 and confirm it has been deployed |
 | `Archive API returned HTTP 401 for /runs` | The collector's key differs from the API's key | Check that the settings file uses the shared key for the target environment |
 | `Archive API returned HTTP 409 for /runs` | Another run of the same source is open. After a crash it stays open for 45 minutes | Wait. It ends by itself |
 | `Archive API returned HTTP ... for /runs/.../finish` | The run could not be closed, after four tries. It stays open for 45 minutes | Wait. It ends by itself |
-| `Skipping ECMWF chart ...` | The response did not contain the requested product and valid time | Check the product and valid time on the source's own page. The next run tries again |
+| `Skipping ECMWF chart ...` | The response did not match the product, valid time or area | Check the chart on the source's page. The next run tries again |
 | `Crawl produced ... usable images; expected at least ...` | The source sent fewer pictures, or old ones | Look at the source's own page. The next run tries again |

@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import UTC, datetime
+from typing import ClassVar
 from urllib.parse import urlencode, urlsplit
 
 from scrapy import Request
@@ -29,31 +30,40 @@ MONTHS = (
     "Dec",
 )
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-VALID_TIME = re.compile(
-    r"\bValid time: ([A-Z][a-z]{2}) ([0-9]{1,2}) ([A-Z][a-z]{2}) ([0-9]{4}) "
+CHART_TIME = (
+    r" ([A-Z][a-z]{2}) ([0-9]{1,2}) ([A-Z][a-z]{2}) ([0-9]{4}) "
     r"([0-9]{2}) UTC(?=\s|$)"
 )
+VALID_TIME = re.compile(r"\bValid time:" + CHART_TIME)
+BASE_TIME = re.compile(r"\bBase time:" + CHART_TIME)
+AREA = re.compile(r"\bArea\s*:\s*([^\r\n]+)")
 
 
-def _valid_time(description: str) -> datetime | None:
+def _chart_time(pattern: re.Pattern[str], description: str) -> datetime | None:
     # OpenCharts uses English names, independent of the collector's locale.
-    match = VALID_TIME.search(description)
+    match = pattern.search(description)
     if match is None:
         return None
     weekday, day, month, year, hour = match.groups()
-    valid = datetime(
-        int(year), MONTHS.index(month) + 1, int(day), int(hour), tzinfo=UTC
-    )
-    return valid if WEEKDAYS[valid.weekday()] == weekday else None
+    try:
+        parsed = datetime(
+            int(year), MONTHS.index(month) + 1, int(day), int(hour), tzinfo=UTC
+        )
+    except ValueError:
+        return None
+    return parsed if WEEKDAYS[parsed.weekday()] == weekday else None
 
 
 class EcmwfChartsSpider(WeatherSpider):
     """ECMWF open charts (CC-BY-4.0): wind and waves for the current three hours."""
 
     name = "ecmwf_charts"
-    allowed_domains = [HOST]
+    allowed_domains: ClassVar[list[str]] = [HOST]
     # A chart is about 1.5 MB.
-    custom_settings = {"DOWNLOAD_MAXSIZE": 10 * 1024 * 1024, **OWN_PLACE_ONLY}
+    custom_settings: ClassVar[dict[str, object]] = {
+        "DOWNLOAD_MAXSIZE": 10 * 1024 * 1024,
+        **OWN_PLACE_ONLY,
+    }
 
     async def start(self):
         now = datetime.now(UTC)
@@ -77,7 +87,7 @@ class EcmwfChartsSpider(WeatherSpider):
             attributes = data["attributes"]
             given_product = attributes.get("name")
             description = attributes["description"]
-            given_valid = _valid_time(description)
+            given_valid = _chart_time(VALID_TIME, description)
         except AttributeError, KeyError, TypeError, ValueError:
             given_valid = None
 
@@ -89,6 +99,11 @@ class EcmwfChartsSpider(WeatherSpider):
                 given_valid or "unavailable",
                 given_product if isinstance(given_product, str) else None,
             )
+            return
+
+        area = AREA.search(description)
+        if area is None or area[1].strip() != "Central America":
+            self.logger.warning("Skipping ECMWF chart for %s: wrong area", product)
             return
 
         try:
@@ -116,6 +131,9 @@ class EcmwfChartsSpider(WeatherSpider):
             "description": description,
             "licence": "CC-BY-4.0",
         }
+        base = _chart_time(BASE_TIME, description)
+        if base is not None:
+            item["raw_metadata"]["base_time"] = base.isoformat().replace("+00:00", "Z")
         yield response.follow(
             image_url,
             method="HEAD",

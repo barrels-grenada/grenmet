@@ -135,7 +135,11 @@ async def latest(
                   AND storage_path IS NOT NULL
                   AND (CAST(:product AS text) IS NULL
                        OR product_key = :product OR product_key = ANY(:qualified))
-                ORDER BY coalesce(product_key, name), observation_time DESC, id DESC"""),
+                ORDER BY coalesce(product_key, name), observation_time DESC,
+                    CASE WHEN spider_name = 'ecmwf_charts'
+                        AND raw_metadata->>'base_time' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+                    THEN raw_metadata->>'base_time' END COLLATE "C" DESC NULLS LAST,
+                    id DESC"""),
                 {
                     "sources": list(SOURCES),
                     "product": product,

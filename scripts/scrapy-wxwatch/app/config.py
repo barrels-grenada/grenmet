@@ -29,7 +29,10 @@ def require_https(name: str, url: str) -> None:
 
 def require_reachable_store(images_store: str, api_url: str) -> None:
     """The API lists what it is told, so it must be able to reach the pictures."""
-    if not images_store.startswith("s3://") and not is_this_computer(api_url):
+    if images_store.startswith("s3://"):
+        if images_store.removeprefix("s3://").partition("/")[2] != "wxwatch/":
+            raise StorageConfigurationError("STORAGE_PREFIX must be wxwatch")
+    elif not is_this_computer(api_url):
         raise ValueError(
             "the pictures would stay on this computer while WXWATCH_API_URL is"
             " another one. Set the STORAGE_* values"

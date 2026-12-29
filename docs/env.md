@@ -1126,7 +1126,7 @@ never a value).
 | `PAYSLIP_HMAC_KEYS` | 12 months | not recorded | Owner | [Payslip signing keys](#payslip-signing-keys-payroll-slice-4): add the new key id first, keep old ones while their payslips are checked |
 | `CLOUDFLARE_ORIGIN_SECRET` | 12 months | not recorded | Owner | [Cloudflare proxy, known limits](operations/cloudflare-proxy.md#known-limits-and-follow-ups): `_PREVIOUS` overlap |
 | `CMS_DISTRIBUTION_SECRET`, `EMAIL_RENDER_SECRET` | 12 months | not recorded | Owner | Generate, update the environment secret, redeploy (both sides read the same value) |
-| `WXWATCH_INGEST_TOKEN` | 12 months | not recorded | Owner | Update the environment secret, deploy the API and update every collector in the same window, including the receiver check if it still uses the ingest secret |
+| `WXWATCH_INGEST_TOKEN` | 12 months | not recorded | Owner | Pause collectors and let active runs finish. Update the API and every collector, then resume. Include the receiver check if it uses the ingest key. Follow the [weather picture runbook](operations/weather-pictures.md#rotate-the-shared-key). |
 | `MONITORING_PROBE_TOKEN` | 12 months | not recorded | Owner | Update the environment secret and the probe that sends it in the same window |
 | `POSTGRES_PASSWORD`, `FASTAPI_DB_PASSWORD`, `<DOMAIN>_DB_PASSWORD` | 12 months | not recorded | Owner | No runbook yet: the deploy never rotates an existing role password ([storage delivery](operations/storage-delivery.md)); change the role password in the database and the secret together |
 | `FIRST_SUPERUSER_PASSWORD`, `HASHED_PASSWORD` | 12 months | not recorded | Owner | Change the account password; regenerate the Traefik line with the stdin form in `docs/deployment.md` ("Generating `HASHED_PASSWORD`") |

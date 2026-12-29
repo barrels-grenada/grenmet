@@ -5,6 +5,7 @@
 
 
 import hashlib
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
@@ -45,7 +46,7 @@ def parse_iso_datetime(value):
     if not value:
         return None
     try:
-        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(value)
         if dt.tzinfo is None:
             return dt.replace(tzinfo=UTC)
         return dt.astimezone(UTC)
@@ -200,6 +201,7 @@ class FastApiPipeline:
         )
         self.outcome = CrawlOutcome()
         self.run_id: str | None = None
+        self.verify_first_run = os.environ.get("WXWATCH_VERIFY_FIRST_RUN") == "1"
 
     @classmethod
     def from_crawler(cls, crawler):
@@ -232,9 +234,19 @@ class FastApiPipeline:
         images = adapter.get("images", [])
         if not images or not images[0].get("path"):
             return item
-        await asyncio.to_thread(
-            self.client.post, "/ingest", image_payload(adapter, self.run_id)
-        )
+        payload = image_payload(adapter, self.run_id)
+        result = await asyncio.to_thread(self.client.post, "/ingest", payload)
+        if self.crawler.spider.name == "ecmwf_charts" and self.verify_first_run:
+            if not result["created"]:
+                raise RuntimeError(
+                    "Chart is already in the archive. Wait for the next pair."
+                )
+            await asyncio.to_thread(
+                self.client.verify_public_image,
+                result["id"],
+                payload["file_size_bytes"],
+                payload["checksum"],
+            )
         self.outcome.record_item(adapter, None, self.crawler.spider)
         return item
 

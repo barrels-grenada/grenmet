@@ -60,7 +60,7 @@ const SYSTEMD_RUN = "/usr/bin/systemd-run";
 const NOT_INSTALLED = /codex CLI is not installed beside node/u;
 const TOOLCHAIN = "/usr";
 const UNSEEN_NODE = /which the review could not see/u;
-const READ_NOTHING = /^Verdict: none \(codex read no source file/u;
+const READ_NOTHING = /^Verdict: none \(codex opened no source file/u;
 const NOT_MERGED = /is not merged/u;
 const NO_CHATGPT_LOGIN = /not signed in with ChatGPT/u;
 const LOGIN_OUTPUT = /Logged in using an API key/u;
@@ -280,163 +280,90 @@ test("countCommands counts the commands that worked, never a message about them"
   assert.deepEqual(countCommands(undefined), { failed: 0, worked: 0 });
 });
 
-test("openedFiles lists only files whose text a working command shows", (t) => {
+test("openedFiles counts only a command that opens one named file", (t) => {
   const parent = mkdtempSync(join(tmpdir(), "codex-opened-files-"));
   t.after(() => rmSync(parent, { force: true, recursive: true }));
   const dir = join(parent, "tree");
-  const text = (name) => `text of ${name}`;
   const page = "app/(admin)/my page.tsx";
-  for (const name of ["a.py", "b.py", "c.py", "src/a.py", "tiny.txt", page]) {
+  for (const name of ["a.py", "src/b.py", "AGENTS.md", page]) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
-    writeFileSync(join(dir, name), `\n${text(name)}\n`);
+    writeFileSync(join(dir, name), "x = 1\n");
   }
-  writeFileSync(join(dir, "tiny.txt"), "24\n");
-  writeFileSync(join(dir, "short.py"), "x = 1\ny = 2\n");
-  writeFileSync(join(dir, "rg"), "package.json\n");
-  writeFileSync(join(dir, "names.txt"), "src/a.py\nother\n");
-  writeFileSync(join(dir, "one.mjs"), "import x from 'y';\nconst one = 1;\n");
-  writeFileSync(join(dir, "two.mjs"), "import x from 'y';\nconst two = 2;\n");
-  writeFileSync(join(dir, "f"), "./src/a.py\n");
-  writeFileSync(join(dir, "-1"), "app\n");
-  writeFileSync(join(dir, "own-name.txt"), "own-name.txt\n");
-  writeFileSync(join(dir, "log.txt"), `b.py:2:${text("b.py")}\n`);
-  const work = join(parent, "work");
-  const opened = (...events) => openedFiles(events.join("\n"), { dir, work });
+  writeFileSync(join(parent, "pr-7.diff"), "+x = 1\n");
+  mkdirSync(join(parent, "outside"));
+  writeFileSync(join(parent, "outside", "secret.py"), "x = 1\n");
+  symlinkSync(join(parent, "outside"), join(dir, "link"));
+  symlinkSync(join(parent, "outside", "secret.py"), join(dir, "link.py"));
+  symlinkSync("a.py", join(dir, "inside.py"));
+  const opened = (line, output = "x = 1\n", exit = 0) =>
+    openedFiles(command(exit, line, output), { dir });
+  const sh = (script) => `/bin/bash -lc "${script}"`;
 
-  const cases = [
-    ["bash -lc \"sed -n '1,9p' ./src/a.py\"", text("src/a.py"), ["src/a.py"]],
-    [`cat ${join(dir, "b.py")}`, text("b.py"), ["b.py"]],
-    [`cat '${page}'`, text(page), [page]],
-    ["cat app/\\(admin\\)/my\\ page.tsx", text(page), [page]],
-    ["rg -n text", `b.py:2:${text("b.py")}`, ["b.py"]],
-    ["cat tiny.txt", "24\n", ["tiny.txt"]],
-    ["cat short.py", "x = 1\ny = 2\n", ["short.py"]],
-    // The diff, the name alone, another file, or no output.
-    [`rg -n -A 8 'b.py' ${work}/pr-7.diff`, `+${text("b.py")}`, []],
-    ["rg -n -A 8 b.py ../work", `+${text("b.py")}`, []],
-    ["ls -l b.py", "-rw-r--r-- 1 u u 24 b.py", []],
-    ["wc -l tiny.txt", "1 tiny.txt", []],
-    ["cat ../a.py", text("a.py"), []],
-    ["cat b.py | head -0", "", []],
-    // Not a command that prints the file, whatever else is in the output.
-    ["test -f tiny.txt && node -p 24", "24\n", []],
-    [
-      "ls b.py && cat one.mjs",
-      "import x from 'y';\nconst one = 1;\n",
-      ["one.mjs"],
-    ],
-    [
-      "ls two.mjs && cat one.mjs",
-      "import x from 'y';\nconst one = 1;\n",
-      ["one.mjs"],
-    ],
-    [
-      "cat one.mjs; head -1 two.mjs",
-      "import x from 'y';\nconst one = 1;\n",
-      ["one.mjs"],
-    ],
-    ["rg -l text b.py", text("b.py"), []],
-    ["rg 'b.py' c.py", text("b.py"), []],
-    // Forms that Codex uses.
-    ["cd src && cat a.py", text("src/a.py"), ["src/a.py"]],
-    ["cd src; rg -n text", `a.py:2:${text("src/a.py")}`, ["src/a.py"]],
-    ['/bin/bash -lc "rg -n \\"x|text\\" b.py"', `2:${text("b.py")}`, ["b.py"]],
-    [
-      "bash -lc \"nl -ba b.py | sed -n '1,9p;20,30p'\"",
-      `     2\t${text("b.py")}`,
-      ["b.py"],
-    ],
-    ["wc -l ../work/pr-7.diff && cat b.py", `9\n${text("b.py")}`, ["b.py"]],
-    ["cat ../work/pr-7.diff b.py", text("b.py"), []],
-    // A file that has the name of the program, or holds only its own name.
-    ["bash -lc 'rg --files'", "package.json\n", []],
-    ["ls own-name.txt", "own-name.txt\n", []],
-    ["find . -type f f", "./src/a.py\nf\n", []],
-    ["ls -1", "app\n", []],
-    ["ls names.txt a.py", "names.txt\nsrc/a.py\n", []],
-    ["cat -n b.py", `     2\t${text("b.py")}`, ["b.py"]],
-    ["cat rg", "package.json\n", ["rg"]],
-    // Text that looks like a search hit, printed by something else.
-    ["cat log.txt", `b.py:2:${text("b.py")}\n`, ["log.txt"]],
-    [
-      "cat log.txt; rg -n text b.py",
-      `b.py:2:${text("b.py")}\n`,
-      ["b.py", "log.txt"],
-    ],
+  const counted = [
+    ["/bin/bash -lc 'cat a.py'", "a.py"],
+    [sh("cat -n a.py"), "a.py"],
+    [sh("sed -n '1,9p' ./src/b.py"), "src/b.py"],
+    [sh("sed -n '1,9p;20,\\$p' src/b.py"), "src/b.py"],
+    [sh(`nl -ba ${dir}/a.py | sed -n '1,9p;20,30p'`), "a.py"],
+    [sh("head -n 20 a.py"), "a.py"],
+    [sh("cat a.py | head -200"), "a.py"],
+    [sh(`cat '${page}'`), page],
+    [sh(`cat \\"${page}\\"`), page],
+    [sh("cat AGENTS.md"), "AGENTS.md"],
   ];
-  for (const [line, output, files] of cases) {
-    assert.deepEqual(opened(command(0, line, output)), files, line);
+  for (const [line, path] of counted) {
+    assert.deepEqual(opened(line), [path], line);
   }
-  assert.deepEqual(
-    opened(
-      command(1, "cat c.py", text("c.py")),
-      message(`cat c.py ${text("c.py")}`),
-      "null",
-      "not json"
-    ),
-    []
-  );
-  assert.deepEqual(openedFiles(undefined, { dir, work }), []);
+  const ignored = [
+    "rg -n x a.py",
+    "rg -n private src -g a.py",
+    "grep -rn x .",
+    "cat a.py src/b.py",
+    "cat a.py; cat src/b.py",
+    "cat a.py && sed -n '1,9p' src/b.py",
+    "cat a.py\ncat src/b.py",
+    "cat *.py",
+    "cat {a,b}.py",
+    "for f in a.py; do cat a.py; done",
+    "cat \\$f",
+    "cat a.py > b.py",
+    "cat a.py | rg x",
+    "cat a.py || true",
+    "cat \\$(ls)",
+    "ls a.py",
+    "test -f a.py",
+    "cat ../pr-7.diff",
+    `cat ${parent}/pr-7.diff`,
+    "cat ../pr-7.diff a.py",
+    "cat missing.py",
+    "cat src",
+    "cat link/secret.py",
+    "cat link.py",
+    "cat inside.py",
+    "cd src && cat b.py",
+  ];
+  for (const script of ignored) {
+    assert.deepEqual(opened(sh(script)), [], script);
+  }
+  assert.deepEqual(opened(sh("cat a.py"), "x = 1", 1), [], "failed");
+  assert.deepEqual(opened(sh("sed -n '9p' a.py"), "\n"), [], "no text");
+  assert.deepEqual(opened("cat a.py"), [], "not a shell call");
+  assert.deepEqual(openedFiles(`null\n${message("cat a.py")}\n{`, { dir }), []);
+  assert.deepEqual(openedFiles(undefined, { dir }), []);
 });
 
-test("openedFiles follows no link, passes over what it cannot read, and ends in time", (t) => {
-  const parent = mkdtempSync(join(tmpdir(), "codex-opened-links-"));
-  t.after(() => rmSync(parent, { force: true, recursive: true }));
-  const dir = join(parent, "tree");
-  const outside = join(parent, "outside");
-  mkdirSync(dir);
-  mkdirSync(outside);
-  const text = "text of a source file";
-  writeFileSync(join(outside, "secret.txt"), text);
-  writeFileSync(join(dir, "a.py"), text);
-  writeFileSync(join(dir, "large.py"), `${text}\n`.repeat(800_000));
-  // A name that is not UTF-8 cannot be opened by the name that is listed.
-  writeFileSync(
-    Buffer.concat([Buffer.from(`${dir}/bad`), Buffer.from([0xff])]),
-    text
-  );
-  for (const [name, target] of [
-    ["one", "."],
-    ["two", "."],
-    ["root", "/root"],
-    ["link", outside],
-    ["link.txt", join(outside, "secret.txt")],
-  ]) {
-    symlinkSync(target, join(dir, name));
-  }
-  // The same name once decoded, but a link: it must not stand in for the file.
-  symlinkSync(join(outside, "secret.txt"), join(dir, "bad\uFFFD"));
-  const names = "a.py large.py bad\uFFFD link/secret.txt link.txt one/a.py";
-  const events = command(0, `cat ${names}`, text);
-  assert.deepEqual(openedFiles(events, { dir }), ["a.py"]);
-  assert.deepEqual(openedFiles(events, { budgetMs: 0, dir }), []);
-});
-
-test("openedFiles stays quick on output made to be slow", (t) => {
+test("openedFiles stays quick on commands made to be slow", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "codex-opened-slow-"));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
-  const half = "a".repeat(400_000);
-  writeFileSync(join(dir, "slow.txt"), `${half}\nb${half}`);
   const start = performance.now();
-  for (const text of [
-    "\r",
-    "\u2028",
-    "a",
-    " ",
-    "1",
-    "a:",
-    "'",
-    '"',
-    "\\",
-    '"\\',
-  ]) {
-    const events = [
-      command(0, "cat slow.txt", text.repeat(1_000_000)),
-      command(0, `cat slow.txt ${text.repeat(30_000)}`, half),
-    ];
-    openedFiles(events.join("\n"), { dir });
+  for (const text of [" ", "1", "a", "'", '"', "\\", '\\"', ";", " |", "p,"]) {
+    for (const before of ["cat ", "sed -n ", "sed -n '", "cat a "]) {
+      const script = `${before}${text.repeat(2000)}`.slice(0, 4000);
+      openedFiles(command(0, `bash -lc "${script}"`, "x"), { dir });
+      openedFiles(command(0, `bash -lc '${script}'`, "x"), { dir });
+    }
   }
-  assert.ok(performance.now() - start < 5000);
+  assert.ok(performance.now() - start < 2000);
 });
 
 test("materialiseTree refuses a tree of too many files", (t) => {
@@ -456,18 +383,6 @@ test("materialiseTree refuses a tree of too many files", (t) => {
     TOO_MANY_FILES
   );
   assert.deepEqual(readdirSync(dest), []);
-});
-
-test("a source file in a folder named like the diff counts", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "codex-opened-diff-"));
-  t.after(() => rmSync(dir, { force: true, recursive: true }));
-  mkdirSync(join(dir, "pr-1.diff"));
-  writeFileSync(join(dir, "pr-1.diff", "x.mjs"), "const answer = 42;\n");
-  const events = command(0, "cat pr-1.diff/x.mjs", "const answer = 42;\n");
-  assert.deepEqual(openedFiles(events, { dir }), ["pr-1.diff/x.mjs"]);
-  assert.deepEqual(openedFiles(events, { dir, work: "/w" }), [
-    "pr-1.diff/x.mjs",
-  ]);
 });
 
 test("readWritten reads a regular file and refuses a link", (t) => {
@@ -529,7 +444,11 @@ test("visibleToolchain finds a known node folder and refuses an unknown one in t
 
 // ------------------------------------------------------------ fake spawn
 
-const command = (exitCode, text = "cat src/app.py", output = "print('pr')") =>
+const command = (
+  exitCode,
+  text = "/bin/bash -lc 'cat src/app.py'",
+  output = "print('pr')"
+) =>
   JSON.stringify({
     item: {
       aggregated_output: output,
@@ -843,7 +762,10 @@ test("reviews the PR head in the systemd unit from a copy written from git objec
     `Codex review of #7 at ${HEAD_SHA}: model gpt-6.3-astra, reasoning effort high`
   );
   assert.equal(out[1], "Commands it ran to read the copy: 1 worked, 0 failed");
-  assert.equal(out[2], "Source files it read from (1): src/app.py");
+  assert.equal(
+    out[2],
+    "Files it opened, each with a command of its own (1): src/app.py"
+  );
   assert.ok(out[4].startsWith("Findings"));
   assert.equal(out.at(-1), clean());
   assert.ok(
@@ -945,6 +867,9 @@ test("reading only instruction files counts only when nothing else changed", () 
   assert.equal(hasReadSource([...read, "src/app.py"], mixed), true);
   assert.equal(hasReadSource(read, instructions), true);
   assert.equal(hasReadSource([], instructions), false);
+  // A diff in a form that is not known does not pass for instructions only.
+  assert.equal(hasReadSource(read, `\u001b[1m${header("src/app.py")}`), false);
+  assert.equal(hasReadSource(read, ""), false);
   // A header inside the text of a file is not a header of the diff.
   const quoted = `${header("src/app.py")}+${header("AGENTS.md")}`;
   assert.equal(hasReadSource(read, quoted), false);
@@ -952,7 +877,7 @@ test("reading only instruction files counts only when nothing else changed", () 
 
 test("a clean verdict after reading only AGENTS.md does not count", (t) => {
   const { deps, out } = harness(t, {
-    commands: [[0, "cat AGENTS.md", "trusted root"]],
+    commands: [[0, "/bin/bash -lc 'cat AGENTS.md'", "trusted root"]],
   });
   assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
   assert.ok(out.some((line) => line.endsWith("(1): AGENTS.md")));

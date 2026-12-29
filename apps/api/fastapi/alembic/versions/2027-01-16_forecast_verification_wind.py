@@ -3,7 +3,7 @@
 A separate table keeps the old worker and API on their own scores.
 
 Revision ID: verifwind20270116
-Revises: carparkschema20270115
+Revises: aviationmetduties20270118
 """
 
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "verifwind20270116"
-down_revision = "carparkschema20270115"
+down_revision = "aviationmetduties20270118"
 branch_labels = None
 depends_on = None
 

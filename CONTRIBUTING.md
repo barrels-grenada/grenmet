@@ -256,6 +256,26 @@ If you're ever scaffolding a new app:
 7. Create an `AGENTS.md` for the app's rules and, if useful, a short `README.md`
    following the [app README template](#app-readme-template)
 
+### A whole product: API module and phone app
+
+`node scripts/product/new-product.mjs <name> --port <port> --title "<Name>"` makes
+both halves of a small product that organisations use:
+
+- `apps/api/fastapi/src/<name>`: manifest, entitlement, permission keys, two routes,
+  tests, and a migration that adds an empty schema;
+- `apps/pwa/<name>`: sign-in at auth.barrels.gd, business picker, first screen, tests;
+- their lines in every shared file, and the regenerated API contract, client and docs.
+
+It needs uv, PostgreSQL and Redis as the API tests do, takes about a minute, and ends
+with the list of what a person still has to do. Name it with one word that no module or
+permission key uses: the command refuses the others.
+
+Start on a branch with nothing uncommitted, or it stops. The command ends with the git
+lines that undo it before the first commit.
+
+A new list that has to name every product belongs in
+`scripts/product/registrations.mjs`, in the same pull request.
+
 ### App README template
 
 ```markdown

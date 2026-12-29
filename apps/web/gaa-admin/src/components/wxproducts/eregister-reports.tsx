@@ -118,7 +118,7 @@ function ReportPanel({ kind, rows, state }: ReportList & { kind: ReportKind }) {
       )}
       {showAll && (
         <div className="overflow-hidden rounded-lg border">
-          <Table>
+          <Table aria-label={`${kind} history`}>
             <TableHeader>
               <TableRow className={HEAD_ROW}>
                 <TableHead className={cn(GRID_CELL, "px-3.5")}>
@@ -131,18 +131,21 @@ function ReportPanel({ kind, rows, state }: ReportList & { kind: ReportKind }) {
               {rows.map((row) => (
                 <TableRow key={row.id}>
                   <TableCell
-                    className={cn(GRID_CELL, "px-3.5 font-medium tabular-nums")}
+                    className={cn(
+                      GRID_CELL,
+                      "min-w-24 px-3.5 font-medium whitespace-normal tabular-nums"
+                    )}
                   >
                     {row.observed}{" "}
                     {row.state ? <QcBadge state={row.state} /> : null}
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "text-muted-foreground px-3.5 font-mono text-xs tabular-nums",
+                      "text-muted-foreground min-w-44 px-3.5 font-mono text-xs wrap-break-word whitespace-pre-wrap tabular-nums",
                       row.state === "superseded" && "line-through"
                     )}
                   >
-                    {row.message}
+                    <CodedReport text={row.message} />
                   </TableCell>
                 </TableRow>
               ))}

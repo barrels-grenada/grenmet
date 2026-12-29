@@ -68,7 +68,15 @@ it("adds a gust only when it exceeds the mean by 10 kt", () => {
   expect(wind("09", "12", "4", "18")).toBe("09012KT");
   expect(wind("99", "15", "4", "26")).toBe("VRB15G26KT");
   expect(wind("99", "15", "4", "24")).toBe("VRB15KT");
+  expect(wind("99", "05", " 1 ", "10")).toBe("VRB10KT");
   expect(wind("99", "05", "1", "11")).toBe("VRB10G21KT");
+});
+
+it("uses the server's wind groups for calm and three-digit speeds", () => {
+  expect(wind("00", "00", "4", "26")).toBe("00000KT");
+  expect(wind("99", "00")).toBe("00000KT");
+  expect(wind("09", "100", "4", "110")).toBe("090100G110KT");
+  expect(wind("99", "100", "4", "110")).toBe("VRB100G110KT");
 });
 
 it("maps visibility code table 4377 to METAR metres", () => {

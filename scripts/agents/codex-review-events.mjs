@@ -1,9 +1,10 @@
 // What a Codex review did, read from the events of `codex exec --json`.
 // A file counts as opened only when a command that does nothing else printed
-// it. Searches, lists of files, loops, globs and joined commands never count:
-// their output does not say which file a line came from.
+// it. Searches, lists of files, loops, globs, pipes and joined commands never
+// count: their output or status does not say that this file was read. Neither
+// does a relative path, because the events do not say where a command ran.
 import { lstatSync, realpathSync } from "node:fs";
-import { isAbsolute, join, normalize, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 const MAX_COMMAND_CHARACTERS = 4096;
 
@@ -47,14 +48,14 @@ const PART = String.raw`(?:sed -n ${RANGES}|(?:head|tail)(?: -n ?\d+| -\d+)?)`;
 const PATH = String.raw`(?:'([^'\n]+)'|"([^"$\x60\\\n]+)"|([\w./@][\w./@+:,=-]*))`;
 // One file, whole or in part, and nothing else in the command.
 const ONE_FILE = new RegExp(
-  String.raw`^\s*(?:cat(?: -n)?|nl(?: -ba)?|${PART}) ${PATH}(?: *\| *${PART})?\s*$`,
+  String.raw`^\s*(?:cat(?: -n)?|nl(?: -ba)?|${PART}) ${PATH}\s*$`,
   "u"
 );
 
 /** The path below `dir` of a regular file reached without a link, else nothing. */
 function fileBelow(dir, name) {
-  const path = isAbsolute(name) ? relative(dir, name) : normalize(name);
-  if (path.startsWith("..")) return null;
+  const path = relative(dir, name);
+  if (!isAbsolute(name) || path.startsWith("..")) return null;
   try {
     const file = join(dir, path);
     const regular = lstatSync(file).isFile();
@@ -92,25 +93,34 @@ export function openedFiles(events, { dir }) {
 
 /** What a request must say, because of the rule above. */
 export const HOW_TO_OPEN =
-  "Open each changed source file with a command of its own that names that one file and does nothing else, such as `cat 'path/to/file'` or `sed -n '1,200p' 'path/to/file'`. Only such a command counts as opening a file: a search, a loop, a glob, a list of files or several commands joined in one do not, though you may use them as well. An answer is discarded when no source file was opened this way, and instruction files such as AGENTS.md do not count.";
+  "Open each changed source file with a command of its own that names that one file by its absolute path and does nothing else, such as `cat '/absolute/path/to/file'` or `sed -n '1,200p' '/absolute/path/to/file'`. Only such a command counts as opening a file: a relative path, a search, a pipe, a loop, a glob, a list of files or several commands joined in one do not, though you may use them as well. An answer is discarded when no changed source file was opened this way, and instruction files such as AGENTS.md do not count.";
 
 // Agent instructions and config an agent CLI may load from its working
 // directory, at any depth.
 export const INSTRUCTION_PATH =
   /(?:^|\/)(?:(?:AGENTS(?:\.override)?|CLAUDE)\.md$|\.codex\/|\.agents\/)/u;
-const DIFF_HEADER = /^diff --git .*$/gmu;
-const NEW_NAME = / b\/(.*)$/u;
+// Collected with --no-renames, so both names are the same. A name that Git puts
+// in quotes is not decoded: such a file does not count as a changed one.
+const DIFF_HEADER = /^diff --git a\/(.+) b\/\1$/gmu;
 
 /**
- * Whether these opened files can carry a review of this diff. Every review reads
- * the instruction files, so they count only when nothing else was changed.
+ * Whether these opened files can carry a review of this diff: one of them has to
+ * be a changed source file. A diff that leaves none in the copy, such as one of
+ * deletions, needs another source file. Instruction files, which every review
+ * reads, count only when nothing else was changed.
  */
-export function hasReadSource(files, diff) {
-  const headers = diff.match(DIFF_HEADER) ?? [];
-  const onlyInstructions =
-    headers.length > 0 &&
-    headers.every((header) =>
-      INSTRUCTION_PATH.test(NEW_NAME.exec(header)?.[1] ?? "")
-    );
-  return files.some((path) => onlyInstructions || !INSTRUCTION_PATH.test(path));
+export function hasReadSource(files, diff, dir) {
+  const isSource = (path) => !INSTRUCTION_PATH.test(path);
+  const changed = [...diff.matchAll(DIFF_HEADER)].map(([, path]) => path);
+  const headers = diff.match(/^diff --git /gmu) ?? [];
+  if (
+    changed.length === headers.length &&
+    changed.length > 0 &&
+    !changed.some(isSource)
+  )
+    return files.length > 0;
+  const present = new Set(
+    changed.filter((path) => isSource(path) && fileBelow(dir, join(dir, path)))
+  );
+  return files.some(present.size > 0 ? (path) => present.has(path) : isSource);
 }

@@ -234,6 +234,11 @@ test("a driver completes three stops and sees the day's totals", {
   await page.getByRole("button", { name: "Sign in with Barrels" }).click();
   await expect(page).toHaveURL("http://localhost:3030/");
   await page.getByRole("button", { name: HARBOUR }).click();
+  // Closing a screen must never reload the app (packages/pwa-kit back-step.ts).
+  let loads = 0;
+  page.on("domcontentloaded", () => {
+    loads += 1;
+  });
 
   await page.getByRole("button", { name: "Start today's run" }).click();
 
@@ -285,6 +290,14 @@ test("a driver completes three stops and sees the day's totals", {
   ).toBeVisible();
   await expect(page.getByText("XCD 30.00")).toBeVisible();
   await expect(page.getByText("Milk 1L × 3")).toBeVisible();
+  // Two steps deep, then Back: it lands on an entry the app made itself.
+  await page.getByRole("button", { exact: true, name: "Account" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("XCD 30.00")).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(loads).toBe(0);
   expect(visits).toHaveLength(3);
   expect(visits[0]).toMatchObject({
     outcome: "visited",

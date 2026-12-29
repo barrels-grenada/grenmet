@@ -30,10 +30,12 @@ import {
   isSafePath,
   loginSecrets,
   makeRunner,
+  materialiseTree,
   openedFiles,
   parseArgs,
   parseCatFileBatch,
   parseLsTree,
+  readWritten,
   redactSecrets,
   removeOnSignal,
   run,
@@ -50,6 +52,8 @@ const MERGE_SHA = "b".repeat(40);
 const BASE_SHA = "c".repeat(40);
 const OTHER_SHA = "d".repeat(40);
 const MAIN = "/srv/grenmet";
+const NOT_REGULAR = /is not a regular file/u;
+const OVER_COPY_LIMIT = /over the limit of 400 MB/u;
 const SYSTEMD_RUN = "/usr/bin/systemd-run";
 const NOT_INSTALLED = /codex CLI is not installed beside node/u;
 const TOOLCHAIN = "/usr";
@@ -286,6 +290,8 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
   }
   writeFileSync(join(dir, "tiny.txt"), "24\n");
   writeFileSync(join(dir, "short.py"), "x = 1\ny = 2\n");
+  writeFileSync(join(dir, "rg"), "package.json\n");
+  writeFileSync(join(dir, "own-name.txt"), "own-name.txt\n");
   const work = join(parent, "work");
   const opened = (...events) => openedFiles(events.join("\n"), { dir, work });
 
@@ -304,6 +310,10 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     ["wc -l tiny.txt", "1 tiny.txt", []],
     ["cat ../a.py", text("a.py"), []],
     ["cat b.py | head -0", "", []],
+    // A file that has the name of the program, or holds only its own name.
+    ["bash -lc 'rg --files'", "package.json\n", []],
+    ["ls own-name.txt", "own-name.txt\n", []],
+    ["cat rg", "package.json\n", ["rg"]],
   ];
   for (const [line, output, files] of cases) {
     assert.deepEqual(opened(command(0, line, output)), files, line);
@@ -318,6 +328,81 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     []
   );
   assert.deepEqual(openedFiles(undefined, { dir, work }), []);
+});
+
+test("openedFiles follows no link, passes over what it cannot read, and ends in time", (t) => {
+  const parent = mkdtempSync(join(tmpdir(), "codex-opened-links-"));
+  t.after(() => rmSync(parent, { force: true, recursive: true }));
+  const dir = join(parent, "tree");
+  const outside = join(parent, "outside");
+  mkdirSync(dir);
+  mkdirSync(outside);
+  const text = "text of a source file";
+  writeFileSync(join(outside, "secret.txt"), text);
+  writeFileSync(join(dir, "a.py"), text);
+  writeFileSync(join(dir, "large.py"), `${text}\n`.repeat(60_000));
+  // A name that is not UTF-8 cannot be opened by the name that is listed.
+  writeFileSync(
+    Buffer.concat([Buffer.from(`${dir}/bad`), Buffer.from([0xff])]),
+    text
+  );
+  for (const [name, target] of [
+    ["one", "."],
+    ["two", "."],
+    ["root", "/root"],
+    ["link", outside],
+    ["link.txt", join(outside, "secret.txt")],
+  ]) {
+    symlinkSync(target, join(dir, name));
+  }
+  const names = "a.py large.py bad\uFFFD link/secret.txt link.txt one/a.py";
+  const events = command(0, `cat ${names}`, text);
+  assert.deepEqual(openedFiles(events, { dir }), ["a.py"]);
+  assert.deepEqual(openedFiles(events, { budgetMs: 0, dir }), []);
+});
+
+test("a command that names a diff file counts when no diff folder is given", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-opened-diff-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  mkdirSync(join(dir, "pr-1.diff"));
+  writeFileSync(join(dir, "pr-1.diff", "x.mjs"), "const answer = 42;\n");
+  const events = command(0, "cat pr-1.diff/x.mjs", "const answer = 42;\n");
+  assert.deepEqual(openedFiles(events, { dir }), ["pr-1.diff/x.mjs"]);
+  assert.deepEqual(openedFiles(events, { dir, work: "/w" }), []);
+});
+
+test("readWritten reads a regular file and refuses a link", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-read-written-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  writeFileSync(join(dir, "real.md"), "text");
+  symlinkSync(join(dir, "real.md"), join(dir, "link.md"));
+  assert.equal(readWritten(join(dir, "real.md")), "text");
+  assert.throws(() => readWritten(join(dir, "link.md")), NOT_REGULAR);
+});
+
+test("materialiseTree refuses a tree over the size limit before it writes", (t) => {
+  const dest = mkdtempSync(join(tmpdir(), "codex-large-tree-"));
+  t.after(() => rmSync(dest, { force: true, recursive: true }));
+  const calls = [];
+  const run = (_command, args) => {
+    calls.push(args[0]);
+    return {
+      stdout: `100644 blob ${"1".repeat(40)} ${500 * 1024 * 1024}\tbig.txt\0`,
+    };
+  };
+  assert.throws(
+    () =>
+      materialiseTree({
+        dest,
+        include: () => true,
+        ref: HEAD_SHA,
+        repoRoot: MAIN,
+        run,
+      }),
+    OVER_COPY_LIMIT
+  );
+  assert.deepEqual(calls, ["ls-tree"]);
+  assert.deepEqual(readdirSync(dest), []);
 });
 
 test("visibleToolchain finds a known node folder and refuses an unknown one in the home folder", (t) => {
@@ -1127,6 +1212,7 @@ test("removeOnSignal removes the review directory in use", (t) => {
   assert.equal(removeOnSignal("SIGINT"), 130);
   assert.ok(!existsSync(dir));
   assert.equal(removeOnSignal("SIGTERM"), 143, "nothing left to remove");
+  assert.equal(removeOnSignal("SIGHUP"), 129);
 });
 
 test("the merged prompt says the instructions come from the first parent", () => {

@@ -119,7 +119,17 @@ function unitRuntime() {
   try {
     const ready = spawnSync(
       "/usr/bin/systemd-run",
-      ["--user", "--wait", "--quiet", "--collect", "/usr/bin/true"],
+      [
+        "--user",
+        "--wait",
+        "--quiet",
+        "--collect",
+        // GitHub's runners have a user manager that cannot make a namespace.
+        "--property=PrivateUsers=yes",
+        "--property=ProtectSystem=strict",
+        "--property=PrivateTmp=yes",
+        "/usr/bin/true",
+      ],
       { timeout: 15_000 }
     );
     return ready.status === 0 ? reviewRuntimeRoot() : undefined;
@@ -163,6 +173,7 @@ test("inside the real unit the copy is readable, not writable, and the host is h
     `test -e ${runtime}/host.log || echo saved output is hidden`,
     `test -e ${shared} || echo shared memory is hidden`,
     `test -e ${homedir()}/.codex || echo home is hidden`,
+    "ls /var/log >/dev/null 2>&1 || echo logs are hidden",
   ].join("\n");
   const command = [
     ...args.slice(0, args.lastIndexOf("codex")),
@@ -182,6 +193,7 @@ test("inside the real unit the copy is readable, not writable, and the host is h
     "saved output is hidden",
     "shared memory is hidden",
     "home is hidden",
+    "logs are hidden",
   ]);
 });
 

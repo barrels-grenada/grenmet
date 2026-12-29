@@ -377,6 +377,12 @@ export function parseCatFileBatch(buffer) {
   return objects;
 }
 
+const AMBIGUOUS_NAME = /[,"\p{Cc}]/u;
+const MEGABYTE = 1024 * 1024;
+// The copy is in the user's runtime folder, which is memory that other services
+// share. The whole repository held 158 MB on 29 Dec 2026.
+const MAX_COPY_BYTES = 400 * MEGABYTE;
+
 // Write the regular files of `ref` that `include` accepts into `dest`, from
 // git objects: no checkout, no attributes, no symlinks or submodules.
 export function materialiseTree({ run, repoRoot, ref, dest, include }) {
@@ -389,6 +395,12 @@ export function materialiseTree({ run, repoRoot, ref, dest, include }) {
       isSafePath(entry.path) &&
       include(entry.path)
   );
+  const bytes = entries.reduce((sum, entry) => sum + entry.size, 0);
+  if (bytes > MAX_COPY_BYTES) {
+    throw new Error(
+      `the files of ${ref} hold ${Math.ceil(bytes / MEGABYTE)} MB, over the limit of ${MAX_COPY_BYTES / MEGABYTE} MB for the copy; nothing was written`
+    );
+  }
   const written = [];
   for (const batch of batches(entries)) {
     const output = run("git", ["cat-file", "--batch"], {
@@ -439,6 +451,17 @@ export function unpackTree({ run, repoRoot, sha, trustedRef, dest }) {
 export function loginFile(env) {
   const source = env.CODEX_HOME || (env.HOME && join(env.HOME, ".codex"));
   return source ? join(source, "auth.json") : null;
+}
+
+/**
+ * A file from a folder that the unit could write, read after the unit has ended:
+ * a link there could name any file of the user.
+ */
+export function readWritten(path) {
+  if (!lstatSync(path).isFile()) {
+    throw new Error(`${basename(path)} is not a regular file`);
+  }
+  return readFileSync(path, "utf8");
 }
 
 function checkLogin(env) {
@@ -749,7 +772,7 @@ function reviewWithLogin(
   if (result.error || result.status === null) {
     stopReviewUnit(unitName, ctx.spawn, work);
   }
-  const refreshed = readFileSync(join(home.dir, "auth.json"), "utf8");
+  const refreshed = readWritten(join(home.dir, "auth.json"));
   const secrets = [
     ...loginSecrets(refreshed),
     ...loginSecrets(readFileSync(loginFile(ctx.env), "utf8")),
@@ -760,7 +783,7 @@ function reviewWithLogin(
   );
   writeFileSync(outputFile, log.text, { mode: 0o600 });
   const message = redactSecrets(
-    existsSync(lastMessageFile) ? readFileSync(lastMessageFile, "utf8") : "",
+    existsSync(lastMessageFile) ? readWritten(lastMessageFile) : "",
     secrets
   );
   rmSync(lastMessageFile, { force: true });
@@ -787,6 +810,10 @@ function reviewWithLogin(
   };
 }
 
+// A name with a comma, quote or line break could pass for several entries.
+const printedName = (name) =>
+  AMBIGUOUS_NAME.test(name) ? JSON.stringify(name) : name;
+
 function printResult(
   stdout,
   options,
@@ -803,7 +830,7 @@ function printResult(
   );
   stdout(
     sanitizeForTerminal(
-      `Source files it read from (${files.length}): ${files.join(", ") || "none"}`
+      `Source files it read from (${files.length}): ${files.map(printedName).join(", ") || "none"}`
     )
   );
   stdout("");
@@ -891,6 +918,8 @@ function review(options, ctx) {
 // defers handlers until codex returns; the unit's own time limit ends codex if
 // this process is killed outright.
 let activeOutDir = null;
+// SIGHUP: the terminal was closed.
+const SIGNAL_EXIT = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
 
 export function trackOutDir(dir) {
   activeOutDir = dir;
@@ -901,7 +930,7 @@ export function removeOnSignal(signal) {
     rmSync(activeOutDir, { force: true, recursive: true });
     activeOutDir = null;
   }
-  return signal === "SIGINT" ? 130 : 143;
+  return SIGNAL_EXIT[signal];
 }
 
 export function run(argv, deps = {}) {
@@ -945,7 +974,7 @@ export function run(argv, deps = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const signal of ["SIGINT", "SIGTERM"]) {
+  for (const signal of Object.keys(SIGNAL_EXIT)) {
     process.once(signal, () => process.exit(removeOnSignal(signal)));
   }
   process.exitCode = run(process.argv.slice(2));

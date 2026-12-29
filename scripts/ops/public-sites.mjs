@@ -10,7 +10,7 @@
 // earlier one and nothing in the site's build watch paths changed since then.
 // Cloudflare reports each build to GitHub as a check run and a skipped build as
 // nothing, so no Cloudflare key is needed. It cannot see a site that was put back
-// to an older build in the Cloudflare dashboard.
+// to an older build in the Cloudflare dashboard, or an older build repeated there.
 // Read-only. Exit 0 only when every site is current.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -19,6 +19,8 @@ import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const SHA = /^[0-9a-f]{40}$/u;
 const CHECK_PREFIX = "Cloudflare Pages: ";
+const CHECK_APP = "cloudflare-workers-and-pages";
+const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
 /** How many merges back to look for a site's last build. */
 const DEPTH = 25;
 /** GitHub's compare answer stops at this many files. */
@@ -31,8 +33,9 @@ const UI = ["packages/ui/", "packages/tsconfig/", ...ROOT];
 const PHONE = [...UI, "packages/pwa-kit/", "packages/api-client/"];
 const PACKAGES = ["packages/", HEADERS, ...ROOT];
 
-// The projects and their build watch paths, copied from Cloudflare. A path that
-// ends in "/" covers the folder. Change this list with the project's settings.
+// The projects and what their builds read: the build watch paths of Cloudflare, plus
+// the headers file for Games, which its settings leave out. A path that ends in "/"
+// covers the folder. Change this list with the project's settings.
 export const SITES = [
   site("barrels-site", "apps/web/barrels/", ["packages/ui/", HEADERS]),
   site("commit-site", "apps/web/commit/", [...UI, HEADERS]),
@@ -42,7 +45,7 @@ export const SITES = [
   site("barrels-mbia", "apps/web/mbia/", PACKAGES),
   site("barrels-docs", "apps/web/docs/", PACKAGES),
   site("barrels-signal", "apps/web/signal/", PACKAGES),
-  site("barrels-games", "apps/web/games/", UI),
+  site("barrels-games", "apps/web/games/", [...UI, HEADERS]),
   site("barrels-learn", "apps/web/learn/", [...UI, HEADERS], false),
   site("barrels-salesbus", "apps/pwa/salesbus/", PHONE),
   site("barrels-shopkeeper", "apps/pwa/shopkeeper/", PHONE),
@@ -80,7 +83,9 @@ function buildsOn(api, repo, sha) {
       `repos/${repo}/commits/${sha}/check-runs?per_page=${PAGE}&page=${page}`
     ).check_runs;
     for (const run of batch) {
-      if (!run.name.startsWith(CHECK_PREFIX)) continue;
+      // Only Cloudflare's own app: any workflow can add a check with this name.
+      if (run.app?.slug !== CHECK_APP || !run.name.startsWith(CHECK_PREFIX))
+        continue;
       const project = run.name.slice(CHECK_PREFIX.length);
       if ((builds.get(project)?.id ?? -1) < run.id) builds.set(project, run);
     }
@@ -115,7 +120,10 @@ function judgeOld(item, base, files) {
     return { state: "stale", detail: `${at}, and too much changed to compare` };
   const changed = files.find((file) => watched(item.paths, file));
   return changed
-    ? { state: "stale", detail: `${at}, before a change to ${changed}` }
+    ? {
+        state: "stale",
+        detail: `${at}, before a change to ${changed.replace(CONTROL, "?")}`,
+      }
     : { state: "current", detail: `${at}, nothing of it changed since` };
 }
 

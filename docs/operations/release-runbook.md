@@ -33,14 +33,14 @@ staging, the script on `main` decides, only until the check is released.
 
 **When a public site is behind.** Cloudflare can skip a build that was due, and the
 staging tests then pass against the old site (29 Dec 2026). The check names each
-site. `building` needs only time: the account builds one site at a time, so all of
-them take 60 to 90 minutes. For `stale` or `failed`, start a deployment of the
-staging branch in that Cloudflare Pages project, and test the site again after it.
+site. The account builds one site at a time, 60 to 90 minutes for all of them, and a
+site that is still waiting its turn also shows as `stale`. So look in the project in
+Cloudflare first: if the newest deployment of the branch says skipped or failed, start
+one for that branch; if it is queued or building, wait. Test the site again after it.
 After the merge into `main`, follow the live sites with
-`node scripts/ops/public-sites.mjs --sha <main sha> --env production`: a site that
-is still waiting for its turn shows as `stale`. The sites and their build watch
-paths are listed in `scripts/ops/public-sites.mjs`; change them there too when they
-change in Cloudflare.
+`node scripts/ops/public-sites.mjs --sha <main sha> --env production`. The sites and
+what their builds read are listed in `scripts/ops/public-sites.mjs`; change them there
+too when the build watch paths change in Cloudflare.
 
 ## Releases stop after 31 January 2027 unless the skip list is renewed
 

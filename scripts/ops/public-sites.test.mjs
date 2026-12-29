@@ -12,6 +12,7 @@ const ALL = projectsFor("staging").map((item) => item.project);
 
 const build = (project, over = {}) => ({
   id: 1,
+  app: { slug: "cloudflare-workers-and-pages" },
   name: `Cloudflare Pages: ${project}`,
   status: "completed",
   conclusion: "success",
@@ -70,6 +71,25 @@ test("a file moved out of a site makes it stale", () => {
   });
   assert.equal(stateOf(list, "barrels-gaa-staging"), "stale");
   assert.equal(stateOf(list, "barrels-games-staging"), "current");
+});
+
+test("a check of the same name from another app does not count", () => {
+  const list = states({
+    builds: {
+      [NEW]: ALL.map((name) =>
+        build(name, { app: { slug: "github-actions" } })
+      ),
+    },
+  });
+  assert.ok(list.every((item) => item.state === "stale"));
+});
+
+test("a file name cannot add a line to the report", () => {
+  const list = states({
+    builds: { [OLD]: ALL.map((name) => build(name)) },
+    files: [{ filename: "packages/ui/a\nPASS  all good" }],
+  });
+  assert.ok(list.every((item) => !item.detail.includes("\n")));
 });
 
 test("a running, a failed and a repeated build are told apart", () => {

@@ -175,7 +175,6 @@ export function pageSection(path: string): (typeof SECTIONS)[number] {
 }
 const EVENTS = {
   page_viewed: { section: SECTIONS },
-  personal_site_clicked: {},
   year_selected: {
     year: [
       "1951",
@@ -237,7 +236,7 @@ export type EventProperties<E extends AnalyticsEvent> = {
 };
 const APP_EVENTS: Record<PublicApp, readonly AnalyticsEvent[]> = {
   events: ["page_viewed"],
-  barrels: ["page_viewed", "personal_site_clicked"],
+  barrels: ["page_viewed"],
   elections: [
     "page_viewed",
     "year_selected",

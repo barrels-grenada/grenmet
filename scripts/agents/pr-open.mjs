@@ -6,11 +6,18 @@
 // the risk-tier rules (riskTier, prRiskTier); every GitHub call goes through gh.
 //
 // Usage: node scripts/agents/pr-open.mjs --title <t> [--body-file <file>|-]
-//          [--label <name>]... [--base dev] [--author claude|codex] [--dry-run]
+//          [--label <name>]... [--base dev] [--author claude|codex] [--draft]
+//          [--over-limit <reason>] [--dry-run]
 //        node scripts/agents/pr-open.mjs --update <pr> [--dry-run]
 // The body comes from --body-file, or from stdin when the file is `-` or absent.
 // --update <pr> recomputes the tier from the PR's current files and swaps the
 // risk:* label when it changed (a dev merge can change a PR's tier).
+// Limit on unfinished work (docs/scrum.md): with OPEN_LIMIT pull requests open
+// into the base, drafts included, Dependabot and forks left out, a new one is
+// refused. --over-limit "<reason>" opens it anyway and writes the reason in the
+// public body: one plain line, no weakness described. The count is best effort:
+// two sessions at the same moment can both pass. --dry-run does not count.
+// --draft leaves it a draft, for work that is not finished yet.
 // Test plan: a heading or bold label "Test plan", "Tests", "Testing" or "Gates"
 // followed by at least one real line (not empty, TBD, TODO, N/A or none).
 // Decisions: a "Decisions not in the ask" section lists the choices of taste or
@@ -30,6 +37,15 @@ export const FOOTERS = {
   codex: "Generated with Codex",
 };
 const FAMILIES = Object.keys(FOOTERS);
+/** Open pull requests at which a new one is refused (docs/scrum.md). */
+export const OPEN_LIMIT = 12;
+// gh pages up to this many. Bots and forks are left out after listing, so a
+// small number could hide pull requests that count.
+const LIST_MAX = "1000";
+const REASON_MAX = 300;
+// A line break or comment mark could write or hide a line the merge gate reads.
+const REASON_UNSAFE = /[\r\n\u2028\u2029`~]|<!|--/u;
+const DEPENDABOT = new Set(["app/dependabot", "dependabot[bot]"]);
 const EXIT_FAIL = 1;
 const EXIT_USAGE = 2;
 const NEWLINES = /\r?\n/u;
@@ -69,19 +85,26 @@ function readFlags(argv) {
     author: "claude",
     base: "dev",
     bodyFile: "-",
+    draft: false,
     dryRun: false,
     labels: [],
+    overLimit: null,
     title: null,
     update: null,
   };
   const takes = (index, flag) => {
     const value = argv[index + 1];
-    if (value === undefined) throw usageError(`${flag} needs a value`);
+    // A forgotten value must not swallow the next flag: "--over-limit --dry-run"
+    // would open a live pull request.
+    if (value === undefined || value.startsWith("--"))
+      throw usageError(`${flag} needs a value`);
     return value;
   };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     if (flag === "--dry-run") opts.dryRun = true;
+    else if (flag === "--draft") opts.draft = true;
+    else if (flag === "--over-limit") opts.overLimit = takes(i++, flag);
     else if (flag === "--title") opts.title = takes(i++, flag);
     else if (flag === "--body-file") opts.bodyFile = takes(i++, flag);
     else if (flag === "--base") opts.base = takes(i++, flag);
@@ -102,6 +125,17 @@ export function parseArgs(argv) {
       throw usageError("--update needs a PR number");
   } else if (!opts.title?.trim()) {
     throw usageError("--title is required");
+  }
+  if (opts.overLimit !== null) {
+    if (isEmptyLine(opts.overLimit))
+      throw usageError("--over-limit needs a reason");
+    if (
+      opts.overLimit.length > REASON_MAX ||
+      REASON_UNSAFE.test(opts.overLimit)
+    )
+      throw usageError(
+        `--over-limit takes one plain line of at most ${REASON_MAX} characters`
+      );
   }
   if (opts.labels.some((label) => label.includes(",")))
     throw usageError("pass one label per --label flag");
@@ -241,10 +275,49 @@ export function pullTier(number, io) {
   return prRiskTier(pages).tier;
 }
 
+/** How many pull requests are open into the base, Dependabot and forks apart. */
+export function openCount(base, io) {
+  const rows = JSON.parse(
+    must(
+      io.gh([
+        "pr",
+        "list",
+        "--repo",
+        REPO,
+        "--state",
+        "open",
+        "--base",
+        base,
+        "--limit",
+        LIST_MAX,
+        "--json",
+        "number,author,isCrossRepository",
+      ]),
+      "gh pr list"
+    )
+  );
+  return rows.filter(
+    (row) => !(row.isCrossRepository || DEPENDABOT.has(row.author?.login))
+  ).length;
+}
+
+/** The body, with the reason added when the limit was passed on purpose. */
+function withinLimit(raw, opts, io) {
+  const open = openCount(opts.base, io);
+  if (open < OPEN_LIMIT) return raw;
+  if (opts.overLimit === null)
+    throw usageError(
+      `${open} pull requests are open and the limit is ${OPEN_LIMIT}: finish, review or land one first (pnpm agents:queue). For an incident, a security fix, a repair of dev or staging, or work the owner asked for now, add --over-limit "<reason>"`
+    );
+  return `${raw.replace(TRAILING_BLANKS, "")}\n\nOver the open pull request limit (${open} open, limit ${OPEN_LIMIT}): ${opts.overLimit.trim()}\n`;
+}
+
 export function create(opts, io) {
-  const raw = io.readBody(opts.bodyFile);
-  const problem = testPlanProblem(raw) || decisionsProblem(raw);
+  const text = io.readBody(opts.bodyFile);
+  const problem = testPlanProblem(text) || decisionsProblem(text);
   if (problem) throw usageError(problem);
+  // A dry run makes no GitHub call, so it does not check the limit.
+  const raw = opts.dryRun ? text : withinLimit(text, opts, io);
   const branch = must(
     io.git(["rev-parse", "--abbrev-ref", "HEAD"]),
     "git rev-parse"
@@ -263,6 +336,7 @@ export function create(opts, io) {
     opts.title,
   ];
   for (const label of labels) args.push("--label", label);
+  if (opts.draft) args.push("--draft");
   args.push("--body-file", "-");
   if (opts.dryRun) {
     io.out(`pr-open: dry run, risk:${tier}`);
@@ -272,6 +346,7 @@ export function create(opts, io) {
   }
   const url = must(io.gh(args, { input: body }), "gh pr create");
   io.out(url.trim());
+  if (opts.draft) return 0;
   const number = PR_URL.exec(url)?.[1];
   if (!number) {
     console.error(

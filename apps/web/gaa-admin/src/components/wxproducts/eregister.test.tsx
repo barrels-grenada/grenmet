@@ -28,12 +28,14 @@ const mocks = vi.hoisted(() => ({
   putSettings: vi.fn(),
   user: { email: "obs@test", full_name: "Test Observer", id: "user-me" },
   validate: vi.fn(),
+  refused: vi.fn(),
   waits: vi.fn(),
   whoIsSignedIn: vi.fn(),
 }));
 
 // Stands for the client that names the account of the page (tested in account-changed.test.tsx).
 vi.mock("@/lib/page-account-client", () => ({
+  checkIfRefused: mocks.refused,
   useAccountChange: () => mocks.change,
   useAccountClient: () => "page-client",
   waitForAccount: mocks.waits,
@@ -2427,6 +2429,17 @@ describe("a new observation", () => {
         expect(screen.queryByText(NOT_CHECKED)).toBeNull();
       }
     );
+
+    it("hands on a refusal when it asks who holds the hour", async () => {
+      await keyAir();
+      const response = { status: 401 };
+      mocks.list.mockResolvedValue({ error: { detail: "x" }, response });
+      press("Save draft");
+      expect(await screen.findByText(NOT_STORED)).toBeTruthy();
+      expect(mocks.refused).toHaveBeenCalledWith(response);
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(boxValue(AIR)).toBe("284");
+    });
 
     it("lists what a page from before an update has to do", async () => {
       await keyAir();

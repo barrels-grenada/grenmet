@@ -36,7 +36,10 @@ import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "../lib/required-contexts.mjs";
 import { parseCodeowners } from "./codeowners.mjs";
-import { securityReviewsFor } from "./review-lines.mjs";
+import {
+  AUTOMATIC_REVIEW_HEADING,
+  securityReviewsFor,
+} from "./review-lines.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
@@ -374,8 +377,15 @@ export function cleanVerdict(verdict, head) {
 /**
  * A review record: { kind: "fresh" | "cross", reviewer, head, verdict }, or
  * null when the body is not one. Formats: docs/agents/workflow.md → Review layers.
+ * The comment of the automatic review is advice and never a record.
  */
 export function parseRecord(body) {
+  if (
+    String(body ?? "")
+      .trimStart()
+      .startsWith(AUTOMATIC_REVIEW_HEADING)
+  )
+    return null;
   const text = stripComments(body);
   const cross = CROSS_HEADING.exec(text);
   if (!(cross || FRESH_HEADING.test(text))) return null;

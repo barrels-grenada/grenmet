@@ -293,6 +293,8 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
   writeFileSync(join(dir, "short.py"), "x = 1\ny = 2\n");
   writeFileSync(join(dir, "rg"), "package.json\n");
   writeFileSync(join(dir, "names.txt"), "src/a.py\nother\n");
+  writeFileSync(join(dir, "one.mjs"), "import x from 'y';\nconst one = 1;\n");
+  writeFileSync(join(dir, "two.mjs"), "import x from 'y';\nconst two = 2;\n");
   writeFileSync(join(dir, "f"), "./src/a.py\n");
   writeFileSync(join(dir, "-1"), "app\n");
   writeFileSync(join(dir, "own-name.txt"), "own-name.txt\n");
@@ -314,6 +316,36 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     ["wc -l tiny.txt", "1 tiny.txt", []],
     ["cat ../a.py", text("a.py"), []],
     ["cat b.py | head -0", "", []],
+    // Not a command that prints the file, whatever else is in the output.
+    ["test -f tiny.txt && node -p 24", "24\n", []],
+    [
+      "ls b.py && cat one.mjs",
+      "import x from 'y';\nconst one = 1;\n",
+      ["one.mjs"],
+    ],
+    [
+      "ls two.mjs && cat one.mjs",
+      "import x from 'y';\nconst one = 1;\n",
+      ["one.mjs"],
+    ],
+    [
+      "cat one.mjs; head -1 two.mjs",
+      "import x from 'y';\nconst one = 1;\n",
+      ["one.mjs"],
+    ],
+    ["rg -l text b.py", text("b.py"), []],
+    ["rg 'b.py' c.py", text("b.py"), []],
+    // Forms that Codex uses.
+    ["cd src && cat a.py", text("src/a.py"), ["src/a.py"]],
+    ["cd src; rg -n text", `a.py:2:${text("src/a.py")}`, ["src/a.py"]],
+    ['/bin/bash -lc "rg -n \\"x|text\\" b.py"', `2:${text("b.py")}`, ["b.py"]],
+    [
+      "bash -lc \"nl -ba b.py | sed -n '1,9p;20,30p'\"",
+      `     2\t${text("b.py")}`,
+      ["b.py"],
+    ],
+    ["wc -l ../work/pr-7.diff && cat b.py", `9\n${text("b.py")}`, ["b.py"]],
+    ["cat ../work/pr-7.diff b.py", text("b.py"), []],
     // A file that has the name of the program, or holds only its own name.
     ["bash -lc 'rg --files'", "package.json\n", []],
     ["ls own-name.txt", "own-name.txt\n", []],
@@ -377,9 +409,23 @@ test("openedFiles stays quick on output made to be slow", (t) => {
   const half = "a".repeat(400_000);
   writeFileSync(join(dir, "slow.txt"), `${half}\nb${half}`);
   const start = performance.now();
-  for (const output of ["\r", "\u2028", "a", " ", "1", "a:"]) {
-    const text = output.repeat(1_000_000);
-    openedFiles(command(0, "cat slow.txt", text), { dir });
+  for (const text of [
+    "\r",
+    "\u2028",
+    "a",
+    " ",
+    "1",
+    "a:",
+    "'",
+    '"',
+    "\\",
+    '"\\',
+  ]) {
+    const events = [
+      command(0, "cat slow.txt", text.repeat(1_000_000)),
+      command(0, `cat slow.txt ${text.repeat(30_000)}`, half),
+    ];
+    openedFiles(events.join("\n"), { dir });
   }
   assert.ok(performance.now() - start < 5000);
 });
@@ -403,14 +449,16 @@ test("materialiseTree refuses a tree of too many files", (t) => {
   assert.deepEqual(readdirSync(dest), []);
 });
 
-test("a command that names a diff file counts when no diff folder is given", (t) => {
+test("a source file in a folder named like the diff counts", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "codex-opened-diff-"));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   mkdirSync(join(dir, "pr-1.diff"));
   writeFileSync(join(dir, "pr-1.diff", "x.mjs"), "const answer = 42;\n");
   const events = command(0, "cat pr-1.diff/x.mjs", "const answer = 42;\n");
   assert.deepEqual(openedFiles(events, { dir }), ["pr-1.diff/x.mjs"]);
-  assert.deepEqual(openedFiles(events, { dir, work: "/w" }), []);
+  assert.deepEqual(openedFiles(events, { dir, work: "/w" }), [
+    "pr-1.diff/x.mjs",
+  ]);
 });
 
 test("readWritten reads a regular file and refuses a link", (t) => {

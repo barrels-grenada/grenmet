@@ -23,7 +23,7 @@ from src.database import async_session_factory
 from src.email_config import email_settings
 from src.eregister import gms_sweeps, sends
 from src.eregister.models import TARGET_EMAIL, ERegisterSend
-from src.notifications import gms, usefulness
+from src.notifications import dispatch, gms, usefulness
 from src.notifications import service as notification_service
 from src.notifications.models import Notification, OutboundEmail
 from src.outbox import Outbox
@@ -770,6 +770,8 @@ async def test_an_original_being_sent_goes_out_and_a_failed_try_is_its_last(
 
     async def during_the_send(sender: Any, **mail: Any) -> None:
         tries.append(mail["subject"].split()[0])
+        if not await mail.pop("before_send")():  # the last check is behind us
+            return
         if len(tries) == 1:
             await _accept(client, correction)
         provider.down = not arrives
@@ -892,6 +894,29 @@ async def test_a_rejected_correction_is_not_emailed_after_the_original_went_out(
     assert sorted(provider.got) == [("a@gms.test", "SYNOP"), ("b@gms.test", "SYNOP")]
     rejected = await _log(db_async, correction)
     assert {mail.status for mail in await _mails(db_async, rejected)} == {"skipped"}
+
+
+async def test_an_observation_rejected_while_its_email_is_prepared_is_not_sent(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    log = await _emailed(send_client[0], db_async)
+    render = dispatch._render_outbound
+
+    async def rejected_meanwhile(row: OutboundEmail) -> tuple[str, str, str | None]:
+        await send_tests.set_state(str(log.observation_id), "rejected")
+        return await render(row)
+
+    monkeypatch.setattr(dispatch, "_render_outbound", rejected_meanwhile)
+    provider.down = False
+    await _drain()
+
+    assert provider.got == []
+    assert {(mail.status, mail.last_error) for mail in await _mails(db_async, log)} == {
+        ("skipped", sends.REJECTED_MAIL)
+    }
 
 
 async def test_a_correction_rejected_during_a_send_is_not_retried(

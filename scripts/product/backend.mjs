@@ -32,7 +32,7 @@ const AGENTS = `# __NAME__ module — agent context
 - Routes \`/api/v1/__NAME__/...\`: \`me/organisations\` (the app's business picker) and \`org/overview\` (the first screen).
 - The database schema \`__NAME__\` in the main database. It has no table yet: the first one comes with \`models.py\`, named in \`register.py\`. Every row carries \`organisation_id\`, and services filter on it in SQL.
 - The entitlement \`__NAME__\` (the organisation has the product), the key \`__NAME__.records.read\` and the sign-in key \`app.__NAME__.access\`, held through the role \`__NAME__-member\`.
-- \`product.json\`: what the command was given. Delete it once the product is real.
+- \`product.json\`: what the command was given, so \`scripts/product/remove-product.mjs\` can undo it. Delete it once the product is real.
 
 ## Invariants
 - Imports the kernel and the platform, never another product (\`tests/test_module_boundaries.py\`).

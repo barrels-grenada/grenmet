@@ -11,7 +11,8 @@
 // --no-generate  write the files only; skip the install and the generators
 //
 // It needs what the API tests need: uv, pnpm, PostgreSQL and Redis. Start on a branch
-// with nothing uncommitted, or it stops: then git can put all of it away again (see `undoSteps`).
+// with nothing uncommitted, or it stops. Undo it with
+// `node scripts/product/remove-product.mjs <name>`.
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -189,7 +190,7 @@ export function readOptions(argv, today = new Date()) {
   };
 }
 
-/** Undoing puts everything uncommitted away, so earlier work must not be among it. */
+/** Earlier work must not be mixed with the product, or it is hard to tell apart later. */
 function assertNothingUncommitted(root) {
   const { status, stdout } = spawnSync(
     "git",
@@ -255,18 +256,6 @@ export function createProduct(plan) {
   return { created: files.map(([path]) => path), changed: [...edits.keys()] };
 }
 
-/**
- * How to undo it with git. What git ignores in the new folders goes first, while the
- * app's own .gitignore still says what that is. The stash holds only the product and
- * what was changed since, because the command starts with nothing uncommitted.
- */
-export function undoSteps(plan) {
-  const folders = [...backendFolders(plan), `apps/pwa/${plan.name}`].join(" ");
-  return `  git clean -fdX ${folders}
-  git stash push --include-untracked
-  node scripts/product/generate.mjs`;
-}
-
 /** What a person still has to do, in the order it is needed. */
 export function handSteps(plan) {
   const { name, site } = plan;
@@ -308,14 +297,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       } catch (error) {
         console.error(error.message);
         console.error(
-          `\nThe files are written, but not all generated ones. Repair the cause, put them away and start again:\n${undoSteps(plan)}`
+          `\nThe files are written, but not all generated ones. Take it out with "node scripts/product/remove-product.mjs ${plan.name} --discard", repair the cause and start again.`
         );
         process.exit(1);
       }
     }
     console.log(`\n${handSteps(plan)}`);
     console.log(
-      `\nTry it: pnpm dev:pwa:${plan.name}.\n\nTo undo it before the first commit (settings files such as .env.local in the new folders are deleted, the rest is kept in the stash):\n${undoSteps(plan)}`
+      `\nTry it: pnpm dev:pwa:${plan.name}. Undo it: node scripts/product/remove-product.mjs ${plan.name} (with --discard while its files are not committed; that deletes them for good).`
     );
   } catch (error) {
     if (error instanceof UsageError) {

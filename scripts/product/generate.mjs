@@ -5,9 +5,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { REFERENCE } from "./phone-app.mjs";
 
-// Rebuilds the files that are generated from the code, after a product was added.
-// Generated files are never edited by hand (root AGENTS.md). Run by itself, it rebuilds
-// them for the code as it is, such as after a product was put away again.
+// Rebuilds the files that are generated from the code, after a product was added or
+// taken out. Generated files are never edited by hand (root AGENTS.md). Run by itself,
+// it finishes what a removal could not.
 
 const execute = promisify(execFile);
 const OPENAPI =

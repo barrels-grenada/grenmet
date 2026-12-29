@@ -172,9 +172,9 @@ function readOutput(output) {
   return { hits, lines };
 }
 
-/** What the commands of one line print: the paths they name, and from where. */
+/** What the commands of one line print: the paths named, and where it searched. */
 function readingOf(commands, dir) {
-  const folders = new Set();
+  const searched = new Set();
   const paths = new Set();
   const words = [];
   let folder = "";
@@ -185,14 +185,14 @@ function readingOf(commands, dir) {
     }
     const printed = printedFiles(command);
     if (printed.length === 0) continue;
-    folders.add(folder);
+    if (SEARCHES.has(basename(command[0]))) searched.add(folder);
     for (const word of printed) {
       words.push(word);
       const path = pathBelow(dir, folder, word);
       if (path) paths.add(path);
     }
   }
-  return { folders, paths, words };
+  return { paths, searched, words };
 }
 
 /**
@@ -210,9 +210,9 @@ function isShown(own, others, lines) {
 }
 
 /** The files whose path and line a search printed, searched from a folder. */
-function filesHit({ folders, hits }, dir, late) {
+function filesHit({ hits, searched }, dir, late) {
   const read = [];
-  for (const folder of folders) {
+  for (const folder of searched) {
     for (const [name, found] of hits) {
       if (late()) return read;
       const path = pathBelow(dir, folder, name);
@@ -224,7 +224,7 @@ function filesHit({ folders, hits }, dir, late) {
 }
 
 /** The files that one command line read, by the text in its output. */
-function filesRead({ folders, paths }, output, dir, late) {
+function filesRead({ paths, searched }, output, dir, late) {
   const { hits, lines } = readOutput(output);
   const read = [];
   const named = new Map();
@@ -246,7 +246,7 @@ function filesRead({ folders, paths }, output, dir, late) {
       read.push(path);
     }
   }
-  return [...read, ...filesHit({ folders, hits }, dir, late)];
+  return [...read, ...filesHit({ hits, searched }, dir, late)];
 }
 
 const DIFF_FILE = /(?:^|\/)pr-\d+\.diff$/u;
@@ -280,4 +280,22 @@ export function openedFiles(
     for (const path of filesRead(reading, shown, dir, late)) opened.add(path);
   }
   return [...opened].sort();
+}
+
+// Agent instructions and config an agent CLI may load from its working
+// directory, at any depth.
+export const INSTRUCTION_PATH =
+  /(?:^|\/)(?:(?:AGENTS(?:\.override)?|CLAUDE)\.md$|\.codex\/|\.agents\/)/u;
+const DIFF_HEADER = /^diff --git .*$/gmu;
+const NEW_NAME = / b\/(.*)$/u;
+
+/**
+ * Whether these opened files can carry a review of this diff. Every review reads
+ * the instruction files, so they count only when nothing else was changed.
+ */
+export function hasReadSource(files, diff) {
+  const onlyInstructions = (diff.match(DIFF_HEADER) ?? []).every((header) =>
+    INSTRUCTION_PATH.test(NEW_NAME.exec(header)?.[1] ?? "")
+  );
+  return files.some((path) => onlyInstructions || !INSTRUCTION_PATH.test(path));
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const writes = vi.hoisted(() => ({ duplicateCapAlert: vi.fn() }));
@@ -22,14 +22,14 @@ beforeEach(() => {
 
 describe("duplicateAlertAsDraft", () => {
   it("copies a validated alert and returns the new draft", async () => {
-    const result = await duplicateAlertAsDraft(ALERT);
+    const result = await duplicateAlertAsDraft(ALERT, STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.duplicateCapAlert).toHaveBeenCalledWith("token-test", ALERT);
   });
 
   it("refuses an alert id that is not a full UUID, without calling the API", async () => {
     for (const bad of [`${ALERT}/..`, "..%2f", "short"]) {
-      const result = await duplicateAlertAsDraft(bad);
+      const result = await duplicateAlertAsDraft(bad, STAFF_ID);
       expect(result.ok).toBe(false);
     }
     expect(writes.duplicateCapAlert).not.toHaveBeenCalled();
@@ -37,7 +37,7 @@ describe("duplicateAlertAsDraft", () => {
 
   it("refuses a user without cap.alert.create before FastAPI", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ create: false }));
-    const result = await duplicateAlertAsDraft(ALERT);
+    const result = await duplicateAlertAsDraft(ALERT, STAFF_ID);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.kind).toBe("not-allowed");
     expect(writes.duplicateCapAlert).not.toHaveBeenCalled();

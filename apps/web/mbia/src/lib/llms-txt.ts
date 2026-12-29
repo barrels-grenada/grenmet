@@ -16,13 +16,13 @@ const FIXED_PAGES = [
     path: "/flights",
     title: "Flight Information",
     description:
-      "Arrivals and departures for Maurice Bishop International Airport (GND) and Lauriston Airport, Carriacou (CRU).",
+      "Where to check arrivals and departures at Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU).",
   },
   {
     path: "/airports",
     title: "Our Airports",
     description:
-      "The Grenada Airports Authority manages Maurice Bishop International Airport and Lauriston Airport, and preserves the story of historic Pearls Airport.",
+      "The Grenada Airports Authority manages Maurice Bishop International Airport and Herbert A. Blaize Airport, and preserves the story of historic Pearls Airport.",
   },
   {
     path: "/airports/mbia",
@@ -31,10 +31,10 @@ const FIXED_PAGES = [
       "Grenada's international gateway at Point Salines: flight information, services and everything you need at MBIA.",
   },
   {
-    path: "/airports/lauriston",
-    title: "Lauriston Airport, Carriacou (CRU)",
+    path: "/airports/herbert-a-blaize",
+    title: "Herbert A. Blaize Airport, Carriacou (CRU)",
     description:
-      "Lauriston Airport near Hillsborough is Carriacou's aviation hub, linking the island with Grenada and neighbouring destinations.",
+      "Herbert A. Blaize Airport near Hillsborough is Carriacou's aviation hub, linking the island with Grenada and neighbouring destinations.",
   },
   {
     path: "/airports/pearls",
@@ -46,7 +46,7 @@ const FIXED_PAGES = [
     path: "/contact",
     title: "Contact Us",
     description:
-      "Phone, email and office locations at MBIA and Lauriston Airport.",
+      "Phone, email and office locations at MBIA and Herbert A. Blaize Airport.",
   },
   {
     path: "/requests",
@@ -65,7 +65,7 @@ export function buildLlmsText(
   return llmsText({
     name: "Grenada Airports Authority",
     summary:
-      "Flight information, travel guidance and services for Maurice Bishop International Airport (GND) and Lauriston Airport, Carriacou (CRU), connecting you to Grenada and beyond.",
+      "Flight information, travel guidance and services for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport, Carriacou (CRU), connecting you to Grenada and beyond.",
     sections: [
       {
         heading: "Pages",

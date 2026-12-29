@@ -20,6 +20,14 @@ def in_hours(hours: float) -> datetime:
     return utc_now() + timedelta(hours=hours)
 
 
+#: The dates of an event still to come, for a create call. Worked out from today: a
+#: written date passes one day, and the organiser's route refuses one over a year ahead.
+UPCOMING = {
+    "event_date": (utc_now() + timedelta(days=30)).date().isoformat(),
+    "closes_at": (utc_now() + timedelta(days=31)).isoformat() + "Z",
+}
+
+
 async def make_event(
     db: AsyncSession,
     *,

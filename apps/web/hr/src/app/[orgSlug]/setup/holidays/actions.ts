@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createHoliday, updateHoliday } from "@/lib/hr-setup-holidays";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import { parseHolidayForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -22,7 +22,13 @@ export async function saveHolidayAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const session = await requireSession(`/${orgSlug}/setup/holidays`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/holidays`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };

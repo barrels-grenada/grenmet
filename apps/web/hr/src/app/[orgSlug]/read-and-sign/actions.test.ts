@@ -23,7 +23,10 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  getSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -48,6 +51,7 @@ function form(
   departments: string[] = ["ops"]
 ) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   for (const [key, value] of Object.entries({
     change_note: "",
     due_on: "2027-02-01",
@@ -71,6 +75,7 @@ const sendPublishReadSign = (
   previous: Parameters<typeof publishReadSignAction>[0],
   data = new FormData()
 ) => {
+  data.set("page_account", "signed-in");
   data.set("org_slug", org);
   data.set("document_id", id ?? "");
   return publishReadSignAction(previous, data);
@@ -82,6 +87,7 @@ const sendRemindReadSign = (
   previous: Parameters<typeof remindReadSignAction>[0],
   data = new FormData()
 ) => {
+  data.set("page_account", "signed-in");
   data.set("org_slug", org);
   data.set("document_id", id ?? "");
   return remindReadSignAction(previous, data);
@@ -93,6 +99,7 @@ const sendWithdrawReadSign = (
   previous: Parameters<typeof withdrawReadSignAction>[0],
   data = new FormData()
 ) => {
+  data.set("page_account", "signed-in");
   data.set("org_slug", org);
   data.set("document_id", id ?? "");
   return withdrawReadSignAction(previous, data);
@@ -208,7 +215,7 @@ describe("reminders and withdrawal", () => {
       { reminded: 0, waiting: 2 },
       "No reminder was sent. A person gets one at most every 20 hours, and none when HR has switched this message off.",
     ],
-    [{ reminded: 0, waiting: 0 }, "Everybody has confirmed it."],
+    [{ reminded: 0, waiting: 0 }, "Everybody you can remind has confirmed it."],
   ])("says what %o means", async (value, message) => {
     vi.mocked(remindReadSign).mockResolvedValue({ ok: true, value });
     expect(await sendRemindReadSign("gaa", ID, IDLE)).toEqual({
@@ -226,6 +233,7 @@ describe("reminders and withdrawal", () => {
       value: { id: ID } as never,
     });
     const data = new FormData();
+    data.set("page_account", "signed-in");
     data.set("sure", "on");
     expect((await sendWithdrawReadSign("gaa", ID, IDLE, data)).status).toBe(
       "done"

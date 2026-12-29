@@ -1,0 +1,45 @@
+---
+title: The observation register on a phone
+summary: Version 1.31.0 gives the observation register a form that works on a phone. Pages in the register, forecasts, the warning desk, Operations and Account stay with the person who opened them, also on a shared computer.
+date: 2026-12-28
+release: 1.31.0
+apps: [account, api, gms]
+breaking: true
+highlights:
+  - "The observation form is laid out for a phone, with a guide to each group."
+  - "A page saves only for the person who opened it."
+  - "Roles with an end date and snoozed notifications work again."
+---
+
+<New>
+<Entry app="gms">Laid the observation form out for a phone, with compass points, cloud directions in words and references to the WMO manuals. #5086</Entry>
+<Entry app="gms">Showed the hours and dates on the tabs of the evening forecast, and asked once for a missing chance of rain before publishing. #5096</Entry>
+<Entry app="gms">Added three notes that ask to check rain groups that do not agree. #5086</Entry>
+</New>
+
+<Improved>
+<Entry app="gms">Kept each page of the register, Account and the sign-in site with the account it was opened for. #5064</Entry>
+<Entry app="gms">Kept every Operations form with the account that opened its page. #5074</Entry>
+<Entry>Kept every HR form and change with the account that opened its page. #5073</Entry>
+<Entry app="account">Opened the account home for the person who has just signed in. #5104</Entry>
+<Entry app="gms">Kept forecasts, bulletins, aviation drafts and each step on a warning with the account that opened the page. #5102 #5103</Entry>
+<Entry app="api">Counted the outcome of 38 worker jobs. #5014</Entry>
+<Entry app="api">Limited the practice site to practice warnings. #5121</Entry>
+<Entry>Kept links on staging sites on staging. #5119</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="gms">Kept a paste or digit that does not fit out of the observation form, said so, and asked about it before approval. #5086</Entry>
+<Entry app="gms">Refused a paste with a space or a line break inside a group of digits, and stopped a late check from opening a question on a form that was left. #5106</Entry>
+<Entry app="gms">Checked text from a phone keyboard like a paste, and stopped saying "Not approved" while an approval is not confirmed. #5116</Entry>
+<Entry app="gms">Loaded the Stores pages of GMS Admin again. #5078</Entry>
+<Entry app="api">Held back training reminders about colleagues until the reader's first day at work. #5097</Entry>
+<Entry app="api">Kept the times of an approval in UTC, whatever clock the server has. #5076</Entry>
+<Entry app="api">Refused an observation that carries another station's number, and kept a correction a correction when it is sent again. #5100</Entry>
+<Entry app="gms">Accepted an end date for a role from GMS Admin. #5075</Entry>
+<Entry app="api">Accepted the time that a browser sends when a notification is snoozed. #5072</Entry>
+</Fixed>
+
+<Breaking>
+<Notice app="api" action="Send ten co-approvers or fewer, each once, without the person who asks.">A leave request with more co-approvers was accepted before. It is now refused with 422. #5080</Notice>
+</Breaking>

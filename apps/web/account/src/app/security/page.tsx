@@ -30,7 +30,13 @@ const outlineLink =
 
 type Security = Awaited<ReturnType<typeof loadSecurity>>;
 
-function MfaGuidance({ security }: { readonly security: Security }) {
+function MfaGuidance({
+  account,
+  security,
+}: {
+  readonly account: string;
+  readonly security: Security;
+}) {
   return (
     <>
       {security.privileged_mfa_required && (
@@ -54,6 +60,7 @@ function MfaGuidance({ security }: { readonly security: Security }) {
             you back here.
           </p>
           <SignInAgainForm
+            account={account}
             label="Sign in again with your code"
             returnTo="/security"
           />
@@ -69,7 +76,13 @@ function MfaGuidance({ security }: { readonly security: Security }) {
   );
 }
 
-async function PasskeysArea({ accessToken }: { readonly accessToken: string }) {
+async function PasskeysArea({
+  accessToken,
+  account,
+}: {
+  readonly accessToken: string;
+  readonly account: string;
+}) {
   const passkeys = await getMyPasskeys(accessToken);
   // The `passkeys` flag is off (404): the section does not exist.
   if (passkeys.status === "off") return null;
@@ -89,7 +102,11 @@ async function PasskeysArea({ accessToken }: { readonly accessToken: string }) {
   })}`;
   return (
     <SettingsSection title="Passkeys">
-      <PasskeysSection addUrl={addUrl} initial={passkeys.passkeys} />
+      <PasskeysSection
+        account={account}
+        addUrl={addUrl}
+        initial={passkeys.passkeys}
+      />
     </SettingsSection>
   );
 }
@@ -124,6 +141,7 @@ export default async function SecurityPage({
   // Called, not rendered as <PasskeysArea />: it is async, and pages are tested by rendering their output.
   const passkeysArea = await PasskeysArea({
     accessToken: session.access_token,
+    account: session.user.id,
   });
 
   return (
@@ -138,7 +156,7 @@ export default async function SecurityPage({
       {security ? (
         <div className="space-y-10">
           <SettingsSection title="Two-step verification">
-            <MfaGuidance security={security} />
+            <MfaGuidance account={session.user.id} security={security} />
             <TwoStepSettings
               enabled={security.totp_enabled}
               hasPassword={security.has_password}

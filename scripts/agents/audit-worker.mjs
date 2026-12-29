@@ -27,7 +27,7 @@ import {
   privateDirectory,
   testEnvironment,
 } from "./audit-process.mjs";
-import { pruneEvidence } from "./audit-retention.mjs";
+import { pruneEvidence, removeInstalled } from "./audit-retention.mjs";
 import { buildAuditSandboxArgs } from "./audit-sandbox.mjs";
 
 const COMMIT = /^[0-9a-f]{40}$/u;
@@ -235,13 +235,18 @@ async function collectOperationsSource({ source, config, logs, execute }) {
 async function dailyObservations({ config, logs, execute }) {
   const dailyConfig = { ...config, receipts: { ...config.receipts } };
   if (config.operationsConfig && !runnerOwnsDailySources(config)) {
-    for (const source of OPERATIONS_SOURCES) {
-      dailyConfig.receipts[source] = await collectOperationsSource({
-        source,
-        config,
-        logs,
-        execute,
-      });
+    try {
+      for (const source of OPERATIONS_SOURCES) {
+        dailyConfig.receipts[source] = await collectOperationsSource({
+          source,
+          config,
+          logs,
+          execute,
+        });
+      }
+    } finally {
+      // Every source shares one environment, so it goes after the last one.
+      removeInstalled(logs);
     }
   }
   return daily({ config: dailyConfig });
@@ -442,7 +447,8 @@ export async function audit({
   writeFileSync(
     join(logs, "observations.json"),
     JSON.stringify({ mode, commit, observations, nowISO }),
-    { mode: 0o600 }
+    // Exclusive: never write through a link that sandboxed code left here.
+    { mode: 0o600, flag: "wx" }
   );
   const publication = await execute(
     [

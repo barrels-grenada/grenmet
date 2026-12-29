@@ -8,6 +8,7 @@ import {
 } from "@/app/delete-account/actions";
 import { CodeField } from "@/components/code-field";
 import { errorBoxClass, noticeBoxClass } from "@/components/form-styles";
+import { PageAccountField, usePageAccount } from "@/components/page-account";
 import { PasswordField } from "@/components/password-field";
 import type { ConfirmResult } from "@/lib/delete-account";
 
@@ -41,6 +42,7 @@ export function ConfirmItsYou({
   readonly onConfirmed: () => void | Promise<void>;
   readonly twoStep: boolean;
 }) {
+  const account = usePageAccount();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
@@ -89,9 +91,12 @@ export function ConfirmItsYou({
             className="min-h-11 px-5"
             disabled={busy}
             onClick={() =>
-              run(sendConfirmCodeAction, () => {
-                setSent(true);
-              })
+              run(
+                () => sendConfirmCodeAction(account),
+                () => {
+                  setSent(true);
+                }
+              )
             }
             type="button"
             variant="outline"
@@ -119,6 +124,7 @@ export function ConfirmItsYou({
           );
         }}
       >
+        <PageAccountField />
         {hasPassword ? (
           <PasswordField
             autoComplete="current-password"

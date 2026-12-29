@@ -53,7 +53,7 @@ export function authLogoutSessionMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/sessions/logout`
- * @description Revoke the current persisted session. This endpoint is idempotent.
+ * @description Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. Other browsers and devices stay signed in.
  * @summary Revoke a persisted session
  */
 export function useAuthLogoutSession<TContext>(

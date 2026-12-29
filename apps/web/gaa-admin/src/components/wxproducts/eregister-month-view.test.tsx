@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
 }));
 
+// Stands for the client that names the account of the page (tested in account-changed.test.tsx).
+vi.mock("@/lib/page-account-client", () => ({
+  useAccountClient: () => "page-client",
+}));
 vi.mock("@barrelsgd/api-client", () => ({
   eregisterListRegisterObservations: mocks.list,
   eregisterReviewRegisterDay: mocks.reviewDay,
@@ -106,6 +110,24 @@ describe("MonthWorkbook", () => {
     expect(screen.getByRole("status", { name: "" }).textContent).toContain(
       "1 of 744 hours recorded"
     );
+  });
+
+  it("makes the month table reachable by keyboard through its scroll area", async () => {
+    mocks.list.mockResolvedValue(listing([]));
+    render(
+      <MonthWorkbook day="2026-10-14" filters={NO_FILTERS} month="2026-10" />
+    );
+
+    const area = await screen.findByRole("region", {
+      name: "Hourly register scroll area",
+    });
+    const table = screen.getByRole("table");
+    expect(area).toContainElement(table);
+    expect(area).toHaveAttribute("tabindex", "0");
+    expect(area).toHaveClass("focus-visible:ring-3");
+    expect(table).not.toHaveAttribute("tabindex");
+    area.focus();
+    expect(area).toHaveFocus();
   });
 
   it("says when the account has no register access", async () => {

@@ -235,6 +235,7 @@ async def test_a_session_ended_by_sign_out_keeps_the_plain_401(
 ):
     user = await make_user(db_async)
     signed_out = await start_session(db_async, user)
+    advance(clock, seconds=1)
     other_device = await start_session(db_async, user)
     assert (
         await async_client.post(LOGOUT, json={"session_token": signed_out})

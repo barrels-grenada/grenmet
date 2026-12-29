@@ -24,6 +24,7 @@ import { EllipsisVertical, LogOut } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { toList } from "../lib/sign-out";
 
 /** The signed-in person, as the app read it from its own session. */
 export interface NavUserData {
@@ -46,6 +47,8 @@ export interface NavUserLink {
  */
 export interface NavUserSignOut {
   readonly action: string | ((formData: FormData) => void | Promise<void>);
+  /** Hidden fields sent along, such as the account the page was drawn for. */
+  readonly fields?: Readonly<Record<string, string>>;
   readonly label?: string;
 }
 
@@ -56,17 +59,12 @@ export interface NavUserProps {
   readonly user: NavUserData;
 }
 
-function toList(
-  signOut: NavUserSignOut | readonly NavUserSignOut[]
-): readonly NavUserSignOut[] {
-  return Array.isArray(signOut)
-    ? (signOut as readonly NavUserSignOut[])
-    : [signOut as NavUserSignOut];
-}
-
 function SignOutItem({ option }: { readonly option: NavUserSignOut }) {
   return (
     <form action={option.action} method="post">
+      {Object.entries(option.fields ?? {}).map(([name, value]) => (
+        <input key={name} name={name} type="hidden" value={value} />
+      ))}
       <DropdownMenuItem
         nativeButton
         onClick={(event) =>

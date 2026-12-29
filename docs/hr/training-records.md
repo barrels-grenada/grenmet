@@ -38,7 +38,9 @@ A daily notification sweep (`sweep_training_expiry` in `hr/notifications.py`) re
 the employee, their working supervisor and the HR roles before training ends, at the
 lead times set for the `training.expiring` event (60, 30 and 7 days by default). Each
 reminder goes out once per record, end date and lead time, also when the job runs twice
-or missed a day. People who left, and people whose first day is still to come, get none.
+or missed a day. People who left, and people whose first day is still to come, get none,
+also as a supervisor or with an HR role. A holder of an HR role without an employment
+record still gets them.
 
 ## Required training and the matrix (#1890)
 

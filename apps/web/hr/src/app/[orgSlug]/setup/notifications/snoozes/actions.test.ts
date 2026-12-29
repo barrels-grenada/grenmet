@@ -10,7 +10,10 @@ import { createSnoozeAction, endSnoozeAction } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  getSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
@@ -30,6 +33,7 @@ const SNOOZE_ID = "44444444-4444-4444-8444-444444444444";
 
 function form(values: Record<string, string>) {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   for (const [key, value] of Object.entries(values)) {
     data.set(key, value);
   }

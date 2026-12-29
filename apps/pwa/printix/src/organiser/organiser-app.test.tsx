@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import {
   cleanup,
   fireEvent,
@@ -142,6 +143,9 @@ async function signIn() {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   navigate.mockClear();
   window.sessionStorage.clear();
   window.localStorage.clear();
@@ -638,6 +642,20 @@ describe("a reload and the session", () => {
     );
     await signIn();
     await screen.findByText(EVENTS_SHOWN);
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true })
+    );
+    const back = vi.fn();
+    function OpenStep() {
+      useBackStep(true, back);
+      return null;
+    }
+    render(<OpenStep />);
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
+    navigate.mockImplementationOnce(() => {
+      window.history.replaceState(null, "");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(
@@ -647,6 +665,7 @@ describe("a reload and the session", () => {
     // Online, Sign out goes on to auth.barrels.gd, which can end the Barrels
     // account session in this browser too.
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2));
+    expect(back).not.toHaveBeenCalled();
     const url = new URL(navigate.mock.calls.at(-1)?.[0] as string);
     expect(url.origin).toBe(AUTH);
     expect(url.pathname).toBe("/signed-out");

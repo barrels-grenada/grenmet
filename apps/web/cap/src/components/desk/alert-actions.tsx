@@ -1,5 +1,6 @@
 "use client";
 
+import { SIGN_IN_OPEN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { CapAlertPublic } from "@barrelsgd/api-client";
 import {
   capCancelAlert,
@@ -24,7 +25,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { useId, useRef, useState, useTransition } from "react";
+import { useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { AlertCheck } from "@/components/desk/alert-check";
 import { AlertCheckResult, useAlertCheck } from "@/components/desk/alert-check";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
@@ -40,7 +41,7 @@ import {
 import { can, canAny, isEditable } from "@/lib/desk/allowed-actions";
 import { checkWords, gapNotice } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
-import { CHANGED, describeDeskError } from "@/lib/desk/errors";
+import { CHANGED, describeDeskError, mustKeepPage } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 import type { StepChoice, StepFailure } from "@/lib/desk/publish-steps";
 import {
@@ -65,6 +66,16 @@ type Dialog = "cancel" | "emergency" | "expire" | null;
 
 /** Opens a dialog from the button pressed, so the focus can return to it. */
 type OpenDialog = (dialog: Dialog, event: MouseEvent<HTMLElement>) => void;
+
+/**
+ * After these the page is not read again: it would be replaced by the other person's,
+ * or by the sign-in page, and what was typed here would be gone.
+ */
+const KEEPS_PAGE: ReadonlySet<DeskError["kind"]> = new Set([
+  "account",
+  "session",
+  "two-step",
+]);
 
 const STATE_TEXT: Record<string, string> = {
   DRAFT: "Draft. Nothing has gone out yet.",
@@ -501,16 +512,62 @@ function EmergencySection({
   );
 }
 
+const OPEN_AGAIN =
+  "The desk is open again. The last step was not done: check how the warning stands, then try again.";
+
+/**
+ * A step was done before the sign-in was refused: the page still offers that step, and
+ * it is not read again by itself (`mustKeepPage`).
+ */
+function isBehind(failure: StepFailure | null): boolean {
+  return (
+    failure !== null && mustKeepPage(failure.error) && failure.failedAt > 0
+  );
+}
+
+/** Why no step can be taken now: the page is behind, or one is still running. */
+function waitReason(failure: StepFailure | null, running: boolean) {
+  if (isBehind(failure)) return "Load this page again first";
+  return running ? "Wait for the current step to finish" : null;
+}
+
+/** What to do then, in place of "try again here". */
+function behindItems({ items, kind }: DeskError): string[] {
+  const how =
+    kind === "two-step"
+      ? items[0]
+      : "Is somebody else signed in? Sign in as yourself in a new tab first.";
+  return [
+    "The steps before this one were done, so this page is behind.",
+    `${how} Then load this page again: it shows where the warning stands and what is left to do.`,
+  ];
+}
+
 /** Which step failed, where the warning stands now, and why. */
 function StepFailureNotice({ failure }: { readonly failure: StepFailure }) {
+  const { error, state } = failure;
   return (
-    <DeskErrorNotice error={failure.error}>
+    <DeskErrorNotice
+      action={
+        isBehind(failure) ? (
+          <Button onClick={() => window.location.reload()} type="button">
+            Load this page again
+          </Button>
+        ) : null
+      }
+      error={
+        isBehind(failure) ? { ...error, items: behindItems(error) } : error
+      }
+    >
       {failure.steps.length > 1 ? (
         <p className="font-semibold">
           Stopped at {stepLine(failure.steps, failure.failedAt)}.
         </p>
       ) : null}
-      <p>{stateSentence(failure.state)}</p>
+      {/* Without a state it says to load the page again: not when it must be kept. */}
+      {state === null && mustKeepPage(error) ? null : (
+        <p>{stateSentence(state)}</p>
+      )}
     </DeskErrorNotice>
   );
 }
@@ -626,8 +683,8 @@ function ReviewSection({
   onNote,
   onRun,
   permissions,
-  refreshing,
   userId,
+  waitsFor,
 }: {
   readonly alert: CapAlertPublic;
   readonly awaitingReview: boolean;
@@ -641,8 +698,9 @@ function ReviewSection({
   readonly onNote: (value: string) => void;
   readonly onRun: (action: Action) => void;
   readonly permissions: DeskPermissions;
-  readonly refreshing: boolean;
   readonly userId: string;
+  /** What comes before the next step; null when nothing does. */
+  readonly waitsFor: string | null;
 }) {
   return (
     <fieldset className="space-y-4 rounded-lg border p-4" disabled={busy}>
@@ -660,11 +718,7 @@ function ReviewSection({
       </div>
       <AlertCheckResult check={check} />
       <StepButtons
-        blocked={
-          busy || refreshing
-            ? "Wait for the current step to finish"
-            : check.blocked
-        }
+        blocked={waitsFor ?? check.blocked}
         choices={stepChoices(alert, permissions, userId)}
         onChoose={onChoose}
       />
@@ -723,16 +777,23 @@ export function AlertActions({
   const router = useRouter();
   const id = useId();
   const [refreshing, startRefresh] = useTransition();
-  const [busy, setBusy] = useState(false);
+  const [working, setBusy] = useState(false);
   // Three texts that never fill each other: the note stays in the audit history,
   // the reason for a cancellation goes out with the Cancel message.
   const [note, setNote] = useState("");
   const [withdrawReason, setWithdrawReason] = useState("");
-  const [emergencyReason, setEmergencyReason] = useState("");
+  // Written for one text of the warning: asked for again once that is another one.
+  const version = alert.content_version ?? alert.updated_at;
+  const [emergency, setEmergency] = useState({ reason: "", version });
+  const emergencyReason = emergency.version === version ? emergency.reason : "";
+  const setEmergencyReason = (reason: string) =>
+    setEmergency({ reason, version });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [chosen, setChosen] = useState<StepChoice | null>(null);
   const [error, setError] = useState<DeskError | null>(null);
   const [failure, setFailure] = useState<StepFailure | null>(null);
+  // A page that is behind takes no more steps: it is loaded again first.
+  const busy = working || isBehind(failure);
   const [message, setMessage] = useState("");
   const [formatProblem, setFormatProblem] = useState<string | null>(null);
   const statusRef = useRef<HTMLDivElement>(null);
@@ -746,6 +807,23 @@ export function AlertActions({
   );
   const isAuthor = isAuthorOf(alert, userId);
   const updatable = canIssueUpdate(alert, permissions);
+
+  const { again: checkAgain } = check;
+  const signedOut = (error ?? failure?.error)?.kind === "session";
+  // Before the page shows that it was locked: an unlock right after that must be heard.
+  useLayoutEffect(() => {
+    if (!signedOut) return;
+    // Unlocked: now the page can say how the warning stands, not that it is locked.
+    const opened = () => {
+      setError(null);
+      setFailure(null);
+      setMessage(OPEN_AGAIN);
+      checkAgain();
+      startRefresh(() => router.refresh());
+    };
+    window.addEventListener(SIGN_IN_OPEN_EVENT, opened);
+    return () => window.removeEventListener(SIGN_IN_OPEN_EVENT, opened);
+  }, [checkAgain, router, signedOut]);
 
   // Back to the button after "Go back"; to the result once a step was started.
   const finalFocus: FinalFocus = () =>
@@ -803,6 +881,7 @@ export function AlertActions({
       setError(problem);
       // The reason was written for the older text.
       if (problem.kind === "changed") setEmergencyReason("");
+      if (KEEPS_PAGE.has(problem.kind)) return;
       check.again();
     } finally {
       setBusy(false);
@@ -830,6 +909,10 @@ export function AlertActions({
       setFailure(outcome);
       // The first step took the note with it.
       if (outcome.failedAt > 0) setNote("");
+      if (KEEPS_PAGE.has(outcome.error.kind)) {
+        setBusy(false);
+        return;
+      }
       check.again();
     }
     setBusy(false);
@@ -877,8 +960,8 @@ export function AlertActions({
           onNote={setNote}
           onRun={run}
           permissions={permissions}
-          refreshing={refreshing}
           userId={userId}
+          waitsFor={waitReason(failure, working || refreshing)}
         />
       ) : null}
 

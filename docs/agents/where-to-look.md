@@ -24,6 +24,7 @@ the few rows every task needs. Paths are drift-tested by `pnpm test:docs`.
 | API contracts and public endpoints | `docs/api/contracts.md` |
 | Airport access passes and visitor returns | `docs/api/passes-reference.md` |
 | Airport tenancies, insurance and handovers | `docs/api/tenancies-reference.md` |
+| Car parks and how full they are (Barrels Parking) | `docs/api/carpark-reference.md` |
 | Key custody, vehicle checks and repairs | `docs/api/fleet-reference.md` |
 | Auth package API | `packages/auth/README.md` |
 | Environment variables | `docs/env.md` |

@@ -33,6 +33,7 @@ import { Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { invalidateAfterRosterImport } from "@/lib/hr-invalidation";
+import { failureText } from "@/lib/page-account";
 import { rosterLabel } from "@/lib/people";
 import { ruleWarningsFrom, warningCountText } from "./rule-codes";
 import { RuleOverrideDialog } from "./rule-override-dialog";
@@ -123,8 +124,7 @@ export function ImportRosterDialog() {
       });
       setPreview(result);
     } catch (error) {
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Could not read the roster: ${detail}`);
     }
   }
@@ -171,8 +171,7 @@ export function ImportRosterDialog() {
       }
       // Any other failure closes the dialog; the typed reason is kept.
       setWarnings(null);
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Import failed: ${detail}`);
       return false;
     }

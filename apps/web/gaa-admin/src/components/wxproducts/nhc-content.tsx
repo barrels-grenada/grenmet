@@ -2,6 +2,7 @@
 
 import type { NhcContent, NhcJob } from "@barrelsgd/api-client";
 import { nhcJobSchema } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import Image from "next/image";
@@ -9,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Layer, Source } from "react-map-gl/maplibre";
 import { CapMap } from "@/components/cap/cap-map";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import { reportError } from "@/lib/report-error";
 import { nhcAssetUrl, nhcRequest } from "@/lib/wxproducts/nhc-api";
 import { useEregisterCan } from "./eregister-access";
@@ -132,6 +134,7 @@ export function NhcContentView({
   onPointReady?: (job: NhcJob) => void;
 }) {
   const can = useEregisterCan();
+  const user = useSessionUser();
   const [latitude, setLatitude] = useState("12.05");
   const [longitude, setLongitude] = useState("-61.75");
   const [job, setJob] = useState<NhcJob | null>(null);
@@ -142,7 +145,9 @@ export function NhcContentView({
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        const result = await nhcRequest(`jobs/${job.id}`, nhcJobSchema);
+        const result = await nhcRequest(`jobs/${job.id}`, nhcJobSchema, {
+          headers: BACKGROUND_READ,
+        });
         if (!cancelled) {
           setJob(result);
           if (result.status === "success") onPointReady?.(result);
@@ -164,9 +169,12 @@ export function NhcContentView({
     try {
       setJob(
         await nhcRequest("points", nhcJobSchema, {
-          edition_id: content.edition.id,
-          latitude: Number(latitude),
-          longitude: Number(longitude),
+          payload: {
+            edition_id: content.edition.id,
+            latitude: Number(latitude),
+            longitude: Number(longitude),
+          },
+          user,
         })
       );
     } catch (caught) {

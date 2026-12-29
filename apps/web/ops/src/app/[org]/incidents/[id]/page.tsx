@@ -9,6 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
 import { IncidentSafety } from "@/components/safety/incident-issues";
 import { Shell } from "@/components/shell";
+import { WriterField, WriterProvider } from "@/components/writer";
 import { loadIncident } from "@/lib/actions";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { hasSafety, loadIssuesOfIncident } from "@/lib/safety/load";
@@ -67,6 +68,7 @@ function Checklist({
               </span>
               {action ? (
                 <form action={action} method="post">
+                  <WriterField />
                   <input name="check_id" type="hidden" value={check.id} />
                   <input
                     name="done"
@@ -115,6 +117,7 @@ function OpenForms({ api }: { api: string }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <form action={`${api}/action`} className={CARD} method="post">
+        <WriterField />
         <h2 className="font-semibold">Record an action</h2>
         <label className="block text-sm">
           What was done
@@ -129,6 +132,7 @@ function OpenForms({ api }: { api: string }) {
         <IncidentSubmit>Record action</IncidentSubmit>
       </form>
       <form action={`${api}/note`} className={CARD} method="post">
+        <WriterField />
         <h2 className="font-semibold">Add a note</h2>
         {/* Post privacy first so a truncated body cannot lose it after the text. */}
         <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -162,6 +166,7 @@ function OpenForms({ api }: { api: string }) {
         className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 md:col-span-2"
         method="post"
       >
+        <WriterField />
         <div>
           <h2 className="font-semibold">Close the incident</h2>
           <p className="text-muted-foreground text-sm">
@@ -226,6 +231,7 @@ export default async function IncidentPage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
         name={session.name}
         org={org}
@@ -249,6 +255,7 @@ export default async function IncidentPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}
@@ -281,33 +288,36 @@ export default async function IncidentPage({
         </p>
         {incident.summary ? <p>{incident.summary}</p> : null}
       </section>
-      <IncidentForms>
-        <Checklist
-          action={writable ? `${api}/check` : undefined}
-          checks={incident.checks}
-        />
-        {writable ? <OpenForms api={api} /> : null}
-        {incident.status === "closed" ? (
-          <form action={`${api}/reopen`} className={CARD} method="post">
-            <h2 className="font-semibold">Reopen the incident</h2>
-            <p className="text-muted-foreground text-sm">
-              This incident is locked. Reopening records your reason on the
-              timeline and in the ops log.
-            </p>
-            <label className="block text-sm">
-              Reason for reopening
-              <Textarea
-                className={FIELD}
-                maxLength={1000}
-                name="reason"
-                required
-                rows={3}
-              />
-            </label>
-            <IncidentSubmit>Reopen incident</IncidentSubmit>
-          </form>
-        ) : null}
-      </IncidentForms>
+      <WriterProvider id={session.userId}>
+        <IncidentForms>
+          <Checklist
+            action={writable ? `${api}/check` : undefined}
+            checks={incident.checks}
+          />
+          {writable ? <OpenForms api={api} /> : null}
+          {incident.status === "closed" ? (
+            <form action={`${api}/reopen`} className={CARD} method="post">
+              <WriterField />
+              <h2 className="font-semibold">Reopen the incident</h2>
+              <p className="text-muted-foreground text-sm">
+                This incident is locked. Reopening records your reason on the
+                timeline and in the ops log.
+              </p>
+              <label className="block text-sm">
+                Reason for reopening
+                <Textarea
+                  className={FIELD}
+                  maxLength={1000}
+                  name="reason"
+                  required
+                  rows={3}
+                />
+              </label>
+              <IncidentSubmit>Reopen incident</IncidentSubmit>
+            </form>
+          ) : null}
+        </IncidentForms>
+      </WriterProvider>
       {incident.status === "draft" ? (
         <p className="text-muted-foreground text-sm">
           This incident is a draft and is read only here.

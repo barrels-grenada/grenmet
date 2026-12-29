@@ -12,6 +12,7 @@ import { offNavSearchEntries, sidebarFor } from "@/navigation/sidebar-items";
 export interface GmsAdminShellUser {
   readonly avatar?: string;
   readonly email: string;
+  readonly id: string;
   readonly name: string;
 }
 
@@ -19,16 +20,19 @@ export interface GmsAdminShellUser {
  * The GMS Admin frame: the shared admin shell (`@barrelsgd/admin-kit`,
  * ADR-0068) with the GMS wordmark as the brand, the portal navigation (items
  * hidden while the focus is GMS-only appear only for who has rights in them), the
- * notification bell in the top bar and the two sign-out choices. The kit draws
+ * notification bell in the top bar, who is signed in and the two sign-out choices. The kit draws
  * the sidebar, search, layout controls and theme switch.
  */
 export function GmsAdminShell({
   children,
   menuRights,
+  switchedOn,
   user,
 }: Readonly<{
   children: ReactNode;
   menuRights: MenuRights;
+  /** The release switches of the menu that are on. */
+  switchedOn: ReadonlySet<string>;
   user: GmsAdminShellUser;
 }>) {
   return (
@@ -42,12 +46,16 @@ export function GmsAdminShell({
           name: "GMS Admin",
         }}
         layoutControls={{ fontOptions }}
-        navigation={sidebarFor(menuRights)}
+        navigation={sidebarFor(menuRights, switchedOn)}
         notifications={<NotificationBell />}
         search={{
           extraEntries: offNavSearchEntries,
           fallbackGroup: "Other",
           placeholder: "Search admin…",
+        }}
+        staffSignIn={{
+          account: user.id,
+          signOut: { action: "/auth/logout" },
         }}
         user={{
           links: [
@@ -55,7 +63,11 @@ export function GmsAdminShell({
           ],
           signOut: [
             { action: "/auth/logout", label: "Log out" },
-            { action: "/auth/logout-all", label: "Log out of all apps" },
+            {
+              action: "/auth/logout-all",
+              fields: { account: user.id },
+              label: "Log out on every device",
+            },
           ],
           user,
         }}

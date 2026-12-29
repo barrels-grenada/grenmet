@@ -2,7 +2,7 @@ import logging
 import uuid
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import String, any_, exists, func, literal, or_, select, update
@@ -245,8 +245,10 @@ async def _active_targets(
     recipients: Iterable[uuid.UUID],
     department_id: str | None,
     exclude: Iterable[uuid.UUID],
+    among: Collection[uuid.UUID] | None = None,
 ) -> set[uuid.UUID]:
-    """``recipients`` plus the configured roles, less ``exclude`` and inactive accounts."""
+    """``recipients`` plus the configured roles, less ``exclude``, inactive accounts and
+    everybody outside ``among`` when that is given."""
     targets = set(recipients) | await users_with_roles(
         session,
         roles,
@@ -254,6 +256,8 @@ async def _active_targets(
         department_id=department_id,
     )
     targets -= set(exclude)
+    if among is not None:
+        targets &= set(among)
     if not targets:
         return set()
     return set(
@@ -435,10 +439,13 @@ async def notify(
     group_key: str | None = None,
     batch: NotificationBatch | None = None,
     recipients_only: bool = False,
+    among: Collection[uuid.UUID] | None = None,
 ) -> int:
     """Queue ``event_key`` for ``recipients`` plus the event's configured roles.
 
     For a reply to specific recipients, ``recipients_only`` skips the extra roles.
+    ``among`` is an upper limit: nobody outside it is told, role or not, and an empty
+    one tells nobody. The roles are still read here, so being in it grants nothing.
     Adds rows to the caller's transaction and never sends anything itself. The
     person who caused the event is normally in ``exclude``. With ``dedupe_key``
     each recipient is told at most once for that key. With ``suppress_within``
@@ -464,6 +471,7 @@ async def notify(
     active = await _active_targets(
         session,
         roles=() if recipients_only else setting.roles,
+        among=among,
         organisation_id=organisation_id,
         recipients=recipients,
         department_id=department_id,
@@ -1071,9 +1079,15 @@ async def create_snooze(
             f"'{event.label}' is urgent and cannot be snoozed", SNOOZE_URGENT
         )
     now = utc_now()
-    if payload.until <= now:
+    # Browsers send the zone; an end without one is UTC. Cap the end before
+    # converting it, so a far-off year cannot overflow.
+    end = payload.until
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=UTC)
+    if end <= now.replace(tzinfo=UTC):
         raise AppException("A snooze must end in the future", 400)
-    until = min(payload.until, now + MAX_SNOOZE)
+    end = min(end, (now + MAX_SNOOZE).replace(tzinfo=UTC))
+    until = end.astimezone(UTC).replace(tzinfo=None)
     row = NotificationSnooze(
         organisation_id=organisation_id,
         event_key=payload.event_key,

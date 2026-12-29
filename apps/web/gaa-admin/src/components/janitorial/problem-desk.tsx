@@ -389,6 +389,8 @@ function OpenActions({
   const take = useMutation({ mutationFn: () => takeProblem(problem.id) });
   const saving = sort.isPending || take.isPending || refreshing;
   const handled = isHandled(problem);
+  const handledByMe =
+    problem.handledByMe ?? (Boolean(me) && problem.handledBy === me);
 
   async function save(work: () => Promise<SupervisorProblem>, failed: string) {
     setError("");
@@ -440,7 +442,7 @@ function OpenActions({
       </Field>
       <FieldError>{error}</FieldError>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        {handled && me && problem.handledBy === me ? null : (
+        {handled && handledByMe ? null : (
           <Button
             disabled={saving}
             onClick={() =>

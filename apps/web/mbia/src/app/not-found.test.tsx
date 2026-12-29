@@ -2,16 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import NotFound from "./not-found";
 
-// Button asChild around a Link: both actions must be links, styled as buttons.
-it("offers real links home and to flights", () => {
+// Button asChild around a Link: the action must be a link, styled as a button.
+it("offers a real link to the first page", () => {
   render(<NotFound />);
   expect(
-    screen.getByRole("link", { name: "Back to home" }).getAttribute("href")
-  ).toBe("/");
-  expect(
     screen
-      .getByRole("link", { name: "Flight information" })
+      .getByRole("link", { name: "Go to the first page" })
       .getAttribute("href")
-  ).toBe("/flights");
+  ).toBe("/");
   expect(screen.queryAllByRole("button")).toHaveLength(0);
 });

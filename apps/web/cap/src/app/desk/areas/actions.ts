@@ -9,7 +9,8 @@ import { describeDeskError } from "@/lib/desk/errors";
 
 /** Saves a reusable area. Needs cap.areas.manage, checked here and by FastAPI. */
 export async function savePredefinedArea(
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapPredefinedAreaPublic>> {
   const parsed = capPredefinedAreaCreateSchema.safeParse(input);
   if (!parsed.success) {
@@ -25,7 +26,7 @@ export async function savePredefinedArea(
       })
     );
   }
-  const result = await runDeskAction("areasManage", (token) =>
+  const result = await runDeskAction("areasManage", account, (token) =>
     createPredefinedArea(token, parsed.data)
   );
   return result;

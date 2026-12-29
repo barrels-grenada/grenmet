@@ -33,7 +33,8 @@ export default async function ModerationPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/moderation");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const params = await searchParams;
   const status = parseModerationStatus(one(params.status));

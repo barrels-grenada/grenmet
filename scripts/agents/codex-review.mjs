@@ -1030,13 +1030,16 @@ function describeReading(codex, dir) {
 }
 
 /**
- * A run that the time or output limit cut off after it had started to work used
- * the allowance. An outage runs no command, so it does not count as an attempt.
+ * The status of a run without a usable answer. It used the allowance, and so
+ * counts as an attempt, when a command had completed and Codex named no error:
+ * the time or output limit ended it. An outage or usage limit is named.
  */
 function failedRunStatus(codex) {
-  if (typeof codex.status === "number") return codex.status;
   const { failed, worked } = countCommands(codex.stdout);
-  return failed + worked > 0 ? NO_REVIEW_MARKER : 1;
+  if (failed + worked > 0 && errorMessages(codex.stdout).length === 0) {
+    return NO_REVIEW_MARKER;
+  }
+  return codex.status || 1;
 }
 
 function runReview({
@@ -1134,7 +1137,7 @@ function runReview({
     }
     if (!existsSync(outFile)) {
       console.error("codex exited 0 but wrote no findings.");
-      return 1;
+      return failedRunStatus(codex);
     }
     let review;
     try {
@@ -1143,7 +1146,7 @@ function runReview({
       console.error(
         "Review failed: output is empty or malformed; no review receipt was written."
       );
-      return 1;
+      return failedRunStatus(codex);
     }
     if (reading.opened === 0) {
       console.error(

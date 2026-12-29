@@ -653,7 +653,10 @@ function fakeSpawn({
   codexErrorOutput = "",
   diffStatus = 0,
   diffOutput = "diff --git a/docs/a.md b/docs/a.md\n+reviewable change\n",
-  events = (dir) => commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE),
+  events = (dir) =>
+    codexStatus === 0 && writesOutput
+      ? commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE)
+      : "",
   findings = "No findings.",
   rawOutput,
   authStatus = 0,
@@ -885,16 +888,27 @@ test("--post posts nothing when codex's findings carry a fine-grained token", ()
   assert.equal(named(calls, "gh").length, 0);
 });
 
-test("a run that was cut off counts only when Codex had started to read", () => {
-  const cutOff = (stdout) => {
-    const { spawn } = fakeSpawn({
-      codexError: new Error("spawnSync systemd-run ETIMEDOUT"),
-      codexErrorOutput: stdout,
-    });
-    return runQuiet([], { collect: gather(), spawn }).code;
-  };
-  assert.equal(cutOff(commandEvent("cat a.mjs", "text")), NO_REVIEW_STATUS);
-  assert.equal(cutOff(""), 1);
+test("a run without an answer counts only when Codex had worked and named no error", () => {
+  const work = commandEvent("cat a.mjs", "text");
+  const limit = JSON.stringify({ message: "usage limit", type: "error" });
+  const cases = [
+    // The unit's own time limit gives a status, the host's gives none.
+    [{ codexStatus: 1, events: () => work }, NO_REVIEW_STATUS],
+    [
+      { codexError: new Error("ETIMEDOUT"), codexErrorOutput: work },
+      NO_REVIEW_STATUS,
+    ],
+    [{ events: () => work, writesOutput: false }, NO_REVIEW_STATUS],
+    [{ codexStatus: 1, events: () => `${work}\n${limit}` }, 1],
+    [{ codexStatus: 1, events: () => "" }, 1],
+    [{ codexError: new Error("ENOENT") }, 1],
+    [{ events: () => "", writesOutput: false }, 1],
+  ];
+  for (const [options, expected] of cases) {
+    const { spawn } = fakeSpawn(options);
+    const { code } = runQuiet([], { collect: gather(), spawn });
+    assert.equal(code, expected, JSON.stringify(options));
+  }
 });
 
 test("the worktree and temp dir are released when codex fails", () => {

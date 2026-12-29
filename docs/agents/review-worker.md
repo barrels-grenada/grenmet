@@ -53,22 +53,25 @@ The worker now takes no lock when nothing could change the outcome:
 - **Failed review (advisory mode).** When an advisory review fails or comes
   back incomplete, the worker records it for that PR, head, base and label set
   and takes no claim while the back-off runs: 5 minutes, then 10, 20, 40 and at
-  most 60. Only an attempt whose review was posted (the wrapper writes its
-  receipt only after the comment is posted) counts toward the limit: the third
-  such failure on the same head, base and labels is final, with no more
+  most 60. An attempt whose review was posted (the wrapper writes its receipt
+  only after the comment is posted) and one that gave no usable review (next
+  point) count toward the limit: the third such failure on the same head, base and labels is final, with no more
   attempts by the queue until the head, base or labels change, and the worker
   prints one line saying it has stopped trying. `--pr <n> --advisory --retry` is one
   forced attempt by hand: the stored count for the queue is unchanged. An attempt
-  that produced no review (the reviewer could not run, for example during an
-  outage) is retried with the same back-off and never becomes final, so reviews
+  in which the reviewer could not run or named an error (for example an outage or
+  the usage limit) is retried with the same back-off and never becomes final, so reviews
   resume by themselves. A new head starts again from zero. A review that
   completed is kept in the advisory cache as soon as it finishes, so a later
   failure in the same run (for example the security review) does not repeat it.
 - **No usable review (advisory mode).** `codex-review.mjs` exits with status 5,
-  posts nothing and writes no receipt when Codex opened no source file, was cut
-  off after it had started to read, or wrote something that may not be posted.
-  The worker records a failed review with the same back-off. It counts toward the
-  limit of three, because each attempt uses the reviewer's allowance.
+  posts nothing and writes no receipt when Codex opened no source file, when the
+  time or output limit ended it after it had run a command, when its answer is
+  missing or malformed after that, or when posting is refused before GitHub is
+  asked (the private-content or secret check, or a head that is not pushed). It
+  counts toward the limit of three, because each attempt uses the reviewer's
+  allowance. After the third, the pull request has no new comment: treat it as
+  not reviewed.
 - **Diff too large (advisory mode).** When the diff is over the review size
   limit, `codex-review.mjs` exits with status 4, separate from other
   failures. The worker logs `skipped` with the reason "The diff is too large for

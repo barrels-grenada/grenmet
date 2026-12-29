@@ -28,14 +28,18 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "next-action": "lesson" }),
 }));
-vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({
+vi.mock("@/lib/session", () => {
+  const session = {
     accessToken: "tok-1",
     email: "ada@example.com",
     name: "Ada",
     userId: "ada",
-  })),
-}));
+  };
+  return {
+    getSession: vi.fn(async () => session),
+    requireSession: vi.fn(async () => session),
+  };
+});
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(async () => ({
     organisation: { id: "gaa", slug: "gaa" },

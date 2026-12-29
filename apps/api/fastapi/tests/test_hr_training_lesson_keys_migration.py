@@ -1,11 +1,8 @@
 """Rehearse the lesson key migration (hrtraininglessonkeys20270115, #1890).
 
 Each new key goes to the roles that hold the key beside it and to no other role.
-Every test runs its roles, the upgrade, the downgrade and its assertions inside one
-transaction that is rolled back, so the shared test database is left as it was (the
-downgrade deletes the new key's grants from every role, the upgrade adds them to every
-holder of the old key, and audit rows cannot be deleted). The fixture proves it: the
-set of grants of the new key is compared before and after.
+Each test rehearses the upgrade or downgrade in a transaction that rolls back.
+The fixture checks that seeded grants are restored.
 """
 
 import os
@@ -136,13 +133,13 @@ async def holders(
             ),
             {"role_id": bystander, "key": BYSTANDER_KEY},
         )
-        # Put the database back to its state before the migration for these roles.
+        # Remove seeded lesson grants to rehearse the upgrade from before the split.
         connection.execute(
             text(
-                "DELETE FROM role_permission WHERE role_id = ANY(:ids) AND "
-                "permission_id IN (SELECT id FROM permission WHERE key = ANY(:keys))"
+                "DELETE FROM role_permission "
+                "WHERE permission_id IN (SELECT id FROM permission WHERE key = ANY(:keys))"
             ),
-            {"ids": list(by_old.values()), "keys": NEW_KEYS},
+            {"keys": NEW_KEYS},
         )
         try:
             yield connection, target.module, by_old, bystander
@@ -187,6 +184,37 @@ def test_the_downgrade_takes_the_new_key_back_and_leaves_the_old_one(
     for old, role_id in by_old.items():
         assert _held(connection, role_id) == {old}, old
     assert _held(connection, bystander) == {BYSTANDER_KEY}
+
+
+@pytest.mark.parametrize("change", ["grant", "revoke"])
+def test_downgrade_refuses_lesson_grants_changed_after_upgrade(
+    holders: tuple[Connection, ModuleType, dict[str, uuid.UUID], uuid.UUID],
+    change: str,
+) -> None:
+    connection, migration, by_old, bystander = holders
+    _run(connection, migration.upgrade)
+    if change == "grant":
+        connection.execute(
+            text(
+                "INSERT INTO role_permission (role_id, permission_id) "
+                "SELECT :role_id, id FROM permission WHERE key = :key"
+            ),
+            {"role_id": bystander, "key": NEW_KEYS[0]},
+        )
+    else:
+        connection.execute(
+            text(
+                "DELETE FROM role_permission WHERE role_id = :role_id "
+                "AND permission_id = (SELECT id FROM permission WHERE key = :key)"
+            ),
+            {"role_id": by_old["hr.training.manage"], "key": NEW_KEYS[0]},
+        )
+    before = _new_key_grants(connection)
+    with pytest.raises(
+        RuntimeError, match=r"Downgrade refused\. Lesson permission grants"
+    ):
+        _run(connection, migration.downgrade)
+    assert _new_key_grants(connection) == before
 
 
 def test_one_audit_row_per_role_and_key_and_none_for_a_bystander(

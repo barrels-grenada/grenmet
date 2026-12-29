@@ -11,32 +11,33 @@
 /* A page that marks a part with data-print-only prints that part and nothing
    around it: no menu, no buttons. Black on white, also in the dark theme. */
 @media print {
-  body:has([data-print-only])
-    :not(:has([data-print-only]), [data-print-only], [data-print-only] *) {
-    display: none !important;
-  }
+  body:has([data-print-only]):not(:has([data-sign-in-cover])) {
+    & :not(:has([data-print-only]), [data-print-only], [data-print-only] *) {
+      display: none !important;
+    }
 
-  body:has([data-print-only]),
-  body :has([data-print-only]) {
-    position: static !important;
-    display: block !important;
-    width: auto !important;
-    max-width: none !important;
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: visible !important;
-    border: 0 !important;
-    box-shadow: none !important;
-  }
+    &,
+    & :has([data-print-only]) {
+      position: static !important;
+      display: block !important;
+      width: auto !important;
+      max-width: none !important;
+      height: auto !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: visible !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
 
-  [data-print-only],
-  [data-print-only] * {
-    overflow: visible !important;
-    color: #000 !important;
-    background: transparent !important;
-    border-color: #767676 !important;
+    & [data-print-only],
+    & [data-print-only] * {
+      overflow: visible !important;
+      color: #000 !important;
+      background: transparent !important;
+      border-color: #767676 !important;
+    }
   }
 }
 

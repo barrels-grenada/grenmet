@@ -105,13 +105,45 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Remove every grant of the new keys, including grants made by hand after the
-    upgrade, and write no audit row for the removal."""
+    """Remove the lesson grants only if they match the upgrade's audit rows."""
+    bind = op.get_bind()
+    # Keep grant edits from slipping in between the check and the delete.
+    bind.execute(sa.text("LOCK TABLE role_permission IN SHARE ROW EXCLUSIVE MODE"))
+    keys = sa.bindparam("keys", value=list(KEYS), expanding=True)
+    current = set(
+        bind.execute(
+            sa.text(
+                """
+                SELECT CAST(role_permission.role_id AS text), permission.key
+                FROM role_permission
+                JOIN permission ON permission.id = role_permission.permission_id
+                WHERE permission.key IN :keys
+                """
+            ).bindparams(keys)
+        ).tuples()
+    )
+    granted = set(
+        bind.execute(
+            sa.text(
+                """
+                SELECT entity_id, record_id
+                FROM audit_entry
+                WHERE entity_type = 'role' AND record_type = 'role_permission'
+                    AND action = 'MIGRATION_GRANT' AND record_id IN :keys
+                """
+            ).bindparams(keys)
+        ).tuples()
+    )
+    if current != granted:
+        changed = len(current ^ granted)
+        raise RuntimeError(
+            f"Downgrade refused. Lesson permission grants differ from the upgrade ({changed})."
+        )
     op.execute(
         sa.text(
             """
             DELETE FROM role_permission
             WHERE permission_id IN (SELECT id FROM permission WHERE key IN :keys)
             """
-        ).bindparams(sa.bindparam("keys", value=list(KEYS), expanding=True))
+        ).bindparams(keys)
     )

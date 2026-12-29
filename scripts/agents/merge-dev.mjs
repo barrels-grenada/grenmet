@@ -4,7 +4,9 @@
 // with the repo's own commands and finish the merge. Any hand-written conflict
 // leaves the merge in progress and exits 1. Two Alembic heads where exactly one
 // head file was added on this branch are fixed by re-pointing that file onto
-// dev's head (any other two-head shape is reported, never edited). Usage: node scripts/agents/merge-dev.mjs [--base origin/dev]
+// dev's head (any other two-head shape is reported, never edited). When the
+// merge changed the API client, its built files are made again. Usage:
+// node scripts/agents/merge-dev.mjs [--base origin/dev]
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -13,7 +15,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const API_DIR = "apps/api/fastapi";
 const OPENAPI = `${API_DIR}/openapi.json`;
-const GEN_PREFIX = "packages/api-client/src/gen/";
+const CLIENT_DIR = "packages/api-client";
+const GEN_PREFIX = `${CLIENT_DIR}/src/gen/`;
 // Generated, documented "do not edit by hand" outputs. docs/api/contracts.md is
 // hand-written policy, so it is not in this list and a conflict there stops.
 const GENERATED_FILES = new Set([
@@ -69,18 +72,25 @@ export function defaultRunner(cmd, args, { cwd }) {
   return r.status ?? 1;
 }
 
+// The step id and the parents of one migration file, or null for another file.
+export function readStep(text) {
+  const rev = REVISION.exec(text)?.[1];
+  if (!rev) return null;
+  const down = [...(DOWN.exec(text)?.[1] ?? "None").matchAll(QUOTED)].map(
+    (m) => m[1]
+  );
+  return { down, rev };
+}
+
 // Alembic heads per versions directory from [{file, text}] (no database).
 export function headsFromFiles(files) {
   const dirs = new Map();
   for (const { file, text } of files) {
     const dir = file.slice(0, file.lastIndexOf("/"));
-    const rev = REVISION.exec(text)?.[1];
-    if (!rev) continue;
-    const down = [...(DOWN.exec(text)?.[1] ?? "None").matchAll(QUOTED)].map(
-      (m) => m[1]
-    );
+    const step = readStep(text);
+    if (!step) continue;
     if (!dirs.has(dir)) dirs.set(dir, []);
-    dirs.get(dir).push({ down, file, rev });
+    dirs.get(dir).push({ ...step, file });
   }
   const result = [];
   for (const [dir, entries] of dirs) {
@@ -293,6 +303,30 @@ function finishCleanMerge(root, base, branchAdded, now) {
   return { code: 0, message: `merge-dev: merged ${base}, ${fix.note}` };
 }
 
+// The web apps read the client's git-ignored dist/, which a merge leaves as it
+// was: tests and type checks then fail for reasons that are not in the branch.
+// A checkout without the client's packages has nothing to build.
+function rebuildClient(root, preHead, done, runner) {
+  const same = git(root, [
+    "diff",
+    "--quiet",
+    preHead,
+    "HEAD",
+    "--",
+    CLIENT_DIR,
+  ]);
+  if (same.status === 0 || !existsSync(join(root, CLIENT_DIR, "node_modules")))
+    return done;
+  const args = ["--filter", "@barrelsgd/api-client", "run", "build"];
+  if (runner("pnpm", args, { cwd: root }) !== 0) {
+    return {
+      code: 1,
+      message: `${done.message}, but the API client build failed: run pnpm install, then pnpm ${args.join(" ")}`,
+    };
+  }
+  return { ...done, message: `${done.message}, rebuilt the API client` };
+}
+
 export function mergeDev({
   base = "origin/dev",
   cwd = ROOT,
@@ -329,7 +363,11 @@ export function mergeDev({
   );
   const multi = () => findHeads(root);
 
-  if (merge.status === 0) return finishCleanMerge(root, base, branchAdded, now);
+  if (merge.status === 0) {
+    const done = finishCleanMerge(root, base, branchAdded, now);
+    // Two Alembic heads do not undo the merge, so the client is still behind.
+    return rebuildClient(root, preHead, done, runner);
+  }
   if (unmerged.length === 0 && !resuming) {
     return {
       code: 1,
@@ -340,7 +378,7 @@ export function mergeDev({
   if (hand.length > 0) {
     return {
       code: 1,
-      message: `merge-dev: merge left in progress, hand-written conflicts in: ${hand.join(", ")}`,
+      message: `merge-dev: merge left in progress, hand-written conflicts in: ${hand.join(", ")}. Resolve and \`git add\` them, then run merge-dev again instead of committing`,
     };
   }
   const heads = multi();
@@ -358,10 +396,11 @@ export function mergeDev({
   }
   const failure = resolveGenerated(root, ref, unmerged, runner);
   if (failure) return { code: 1, message: failure };
-  return {
+  const done = {
     code: 0,
     message: `merge-dev: merged ${base}, regenerated ${unmerged.length} generated file(s)${note}`,
   };
+  return rebuildClient(root, preHead, done, runner);
 }
 
 if (

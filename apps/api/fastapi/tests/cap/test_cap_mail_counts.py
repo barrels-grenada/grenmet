@@ -343,6 +343,88 @@ async def test_a_first_small_number_is_not_the_last_word(
         ]
 
 
+async def test_duty_hears_early_that_warning_mail_keeps_failing(
+    db_async: AsyncSession,
+) -> None:
+    """The tries of a warning mail go on for hours. Duty hears after about 15 minutes."""
+    sender = await _sender(db_async)
+    alert = await _add_published_alert(db_async)
+    now = utc_now()
+    mails = [_mail(_named(alert), "pending", now) for _ in range(3)]
+    db_async.add_all([_job(alert, 3, now), *mails])
+    await db_async.flush()
+    messages = [
+        Outbox(topic="email.deliver", payload={}, dedupe_key=str(mail.id))
+        for mail in mails
+    ]
+    db_async.add_all(messages)
+    await db_async.commit()
+    moment = now.replace(tzinfo=UTC)
+    await gms_sweeps.email_failed(db_async, moment)
+    assert await _told(db_async, sender) == []
+
+    # Many mails and one short run each time: none was tried often.
+    messages[0].last_error, messages[0].attempts = "ResendError", 1
+    await db_async.commit()
+    await gms_sweeps.email_failed(db_async, moment + timedelta(minutes=14))
+    assert await _told(db_async, sender) == []
+    early = (
+        "Emails of a warning keep failing. After more than 15 minutes 3 of 3 are still "
+        "waiting. The system keeps trying for up to about 12 hours, as long as the "
+        "warning is in force."
+    )
+    for _ in range(2):
+        await gms_sweeps.email_failed(db_async, moment + timedelta(minutes=16))
+        await db_async.commit()
+        assert await _told(db_async, sender) == [early]
+
+    for mail in mails:
+        mail.status = "failed"
+    await db_async.commit()
+    await gms_sweeps.email_failed(db_async, moment + timedelta(hours=12))
+    await db_async.commit()
+    assert await _told(db_async, sender) == [
+        early,
+        "None of the 3 emails of a warning could be delivered.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("error", "tries", "told"),
+    [
+        (None, 0, 0),
+        ("RateLimitError", 0, 0),
+        ("ResendError", 4, 0),
+        ("ResendError", 5, 1),
+    ],
+)
+async def test_a_long_list_that_is_getting_through_is_no_fault(
+    db_async: AsyncSession, error: str | None, tries: int, told: int
+) -> None:
+    """Mails are still leaving. Only an address that keeps failing is worth a notice."""
+    sender = await _sender(db_async)
+    alert = await _add_published_alert(db_async)
+    now = utc_now()
+    queued = now - timedelta(minutes=20)
+    left, waits = (_mail(_named(alert), s, queued) for s in ("sent", "pending"))
+    left.sent_at = now - timedelta(minutes=1)
+    db_async.add_all([_job(alert, 2, queued), left, waits])
+    await db_async.flush()
+    db_async.add(
+        Outbox(
+            topic="email.deliver",
+            payload={},
+            dedupe_key=str(waits.id),
+            last_error=error,
+            attempts=tries,
+        )
+    )
+    await db_async.commit()
+    await gms_sweeps.email_failed(db_async, now.replace(tzinfo=UTC))
+    await db_async.commit()
+    assert len(await _told(db_async, sender)) == told
+
+
 @pytest.mark.parametrize(
     ("status", "scope"),
     [

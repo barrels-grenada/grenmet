@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AirportCodes } from "@/components/airport-codes";
+import { AirportWindows } from "@/components/airport-windows";
 import { NewsDate } from "@/components/news-list";
 import { NoticeList } from "@/components/notice-list";
 import { PositionList } from "@/components/position-list";
@@ -101,7 +101,7 @@ describe("labels", () => {
   });
 });
 
-describe("AirportCodes", () => {
+describe("AirportWindows", () => {
   const airport = {
     slug: "one",
     name: "First Airport",
@@ -116,7 +116,7 @@ describe("AirportCodes", () => {
 
   it("opens the first airport and keeps the others closed", () => {
     const html = renderToStaticMarkup(
-      createElement(AirportCodes, {
+      createElement(AirportWindows, {
         airports: [
           airport,
           { ...airport, slug: "two", name: "Second Airport", iata: undefined },

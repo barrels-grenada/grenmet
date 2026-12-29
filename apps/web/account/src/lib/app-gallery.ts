@@ -6,12 +6,16 @@ import type {
 import { launcherAppMeta } from "@barrelsgd/ui/lib/app-launcher";
 import { appIdForAuthKey } from "@barrelsgd/ui/lib/app-status";
 import { sameEnvironment } from "@barrelsgd/ui/lib/staging-address";
+import { barrelsContactHref } from "@barrelsgd/ui/lib/support";
 import { env } from "@/env";
 import { formatDate } from "@/lib/format-date";
 
 /** The barrels.gd store, or its test copy when this app is on staging. */
 export const storeHref = () =>
   sameEnvironment("https://barrels.gd", env.ACCOUNT_APP_URL);
+
+/** The Barrels contact page, or its test copy when this app is on staging. */
+export const helpHref = () => barrelsContactHref(env.ACCOUNT_APP_URL);
 
 /** An entry of the account apps API, the fields the Apps page reads. */
 export interface GalleryAccountApp {

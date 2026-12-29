@@ -42,6 +42,7 @@ import {
   toJson,
   verdictFor,
 } from "./review-gate.mjs";
+import { AUTOMATIC_REVIEW_HEADING } from "./review-lines.mjs";
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
@@ -434,6 +435,18 @@ test("a comment edited into an objection counts from the edit, an edited approva
   assert.equal(checkFreshReview(edited).status, "FAIL");
   const typo = data({ issueComments: [at(clean, 1, 3), at(blocked, 2)] });
   assert.equal(checkFreshReview(typo).status, "FAIL");
+});
+
+test("the comment of the automatic review is never a review record", () => {
+  const text = record("Fresh-context review", "code-reviewer");
+  const automatic = `${AUTOMATIC_REVIEW_HEADING} at \`${HEAD}\`\n\n${text}`;
+  assert.equal(parseRecord(automatic), null);
+  assert.equal(parseRecord(`\n ${automatic}`), null);
+  const only = data({ issueComments: [comment(automatic)] });
+  assert.equal(checkFreshReview(only).status, "FAIL");
+  // A record beside it counts as before.
+  const both = data({ issueComments: [fresh(), comment(automatic)] });
+  assert.equal(checkFreshReview(both).status, "PASS");
 });
 
 test("a body whose own verdicts disagree approves nothing; a clean verdict is required", () => {

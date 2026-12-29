@@ -36,7 +36,10 @@ import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "../lib/required-contexts.mjs";
 import { parseCodeowners } from "./codeowners.mjs";
-import { securityReviewsFor } from "./review-lines.mjs";
+import {
+  AUTOMATIC_REVIEW_HEADING,
+  securityReviewsFor,
+} from "./review-lines.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
@@ -496,9 +499,16 @@ function namedRecords(text, verdict) {
 /**
  * The review records of one comment: { kind: "fresh" | "cross", reviewer, head,
  * verdict }. Formats: docs/agents/workflow.md → Review layers. A copied record
- * never approves, but one with an objection still counts as that objection.
+ * never approves, but one with an objection still counts as that objection. The
+ * comment of the automatic review is advice and never a record.
  */
 export function recordsIn(body) {
+  if (
+    String(body ?? "")
+      .trimStart()
+      .startsWith(AUTOMATIC_REVIEW_HEADING)
+  )
+    return [];
   const { copied, text } = ownWords(body);
   const own = namedRecords(text, lastVerdict(body));
   const objection = verdictsIn(copied).find(isObjection);

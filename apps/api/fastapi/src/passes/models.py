@@ -93,10 +93,12 @@ class AccessPass(Base):
         sa.Index("ix_passes_expiry", "status", "valid_to"),
         sa.Index("ix_passes_previous", "previous_id"),
         sa.Index(
-            "uq_passes_successor",
+            "uq_passes_uncancelled_successor",
             "previous_id",
             unique=True,
-            postgresql_where=sa.text("issued_at IS NOT NULL"),
+            postgresql_where=sa.text(
+                "issued_at IS NOT NULL AND cancelled_before_use_at IS NULL"
+            ),
         ),
         sa.CheckConstraint("valid_from <= valid_to", name="date_order"),
         sa.CheckConstraint(
@@ -139,6 +141,7 @@ class AccessPass(Base):
     second_allowed: Mapped[bool] = mapped_column(default=False)
     issued_by: Mapped[uuid.UUID | None]
     issued_at: Mapped[datetime | None]
+    cancelled_before_use_at: Mapped[datetime | None]
     #: When a revoked card came back. The pass stays revoked, so that this stays known.
     collected_at: Mapped[datetime | None]
     reminded_30: Mapped[bool] = mapped_column(default=False)

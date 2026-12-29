@@ -262,6 +262,33 @@ async def test_base_loss_and_found_forms_still_work(w: World) -> None:
     assert (await w.call(path))["status"] == "out"
 
 
+@pytest.mark.parametrize(
+    ("step", "fields"),
+    [("lost", {"reason": "Missing."}), ("hand-over", GUEST), ("found", {})],
+)
+async def test_base_forms_require_custody_after_a_handover(
+    w: World, step: str, fields: dict[str, Any]
+) -> None:
+    path = await w.key()
+    await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)))
+    shown = await w.call(path)
+    late = (
+        phone(**fields)
+        if step == "found"
+        else phone(loan_id=shown["loan_id"], **fields)
+    )
+    await w.call(
+        path + "/hand-over", await w.loan(path, holder_user_id=str(w.manager.id))
+    )
+    if step == "found":
+        await w.call(path + "/lost", await w.loan(path, reason="Missing."))
+    before = await w.call(path)
+    refused = await w.call(path + "/" + step, late, code=409)
+    assert refused["detail"] == "This key changed hands meanwhile. Open the key again."
+    assert await w.call(path) == before
+    await w.call(path + "/" + step, await w.loan(path, **fields))
+
+
 async def test_an_old_api_move_updates_custody_for_the_new_api(w: World) -> None:
     path = await w.key()
     await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)))

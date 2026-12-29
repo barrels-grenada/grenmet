@@ -123,9 +123,7 @@ describe("a point of a draft", () => {
       { ...LIST[0], criteria: [point("a", { label: "New" }), point("b")] },
     ] as Section[];
     expect(savePoint(other, sent({ key: "a", seen }))).toBe("changed");
-    expect(removePoint(other, { key: "a", seen: print(point("a")) })).toBe(
-      "changed"
-    );
+    expect(removePoint(other, { key: "a", seen })).toBe("changed");
     // Another point is no reason to refuse.
     expect(
       shape(
@@ -158,7 +156,7 @@ describe("a point of a draft", () => {
   });
 
   it("is not removed when it is the last one", () => {
-    const seen = print(point("c"));
+    const seen = pointPrint(point("c"), "two");
     expect(shape(removePoint(LIST, { key: "c", seen }))).toEqual(["one a b"]);
     expect(removePoint([LIST[1] as Section], { key: "c", seen })).toBe("last");
   });

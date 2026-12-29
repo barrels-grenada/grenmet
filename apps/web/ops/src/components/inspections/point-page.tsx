@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PointFields } from "@/components/inspections/point-fields";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
-import { findPoint, pointPrint, print } from "@/lib/inspections/drafts";
+import { findPoint, pointPrint } from "@/lib/inspections/drafts";
 import { loadChecklist, sectionsOf } from "@/lib/inspections/setup";
 import { isDrafted } from "@/lib/inspections/setup-words";
 
@@ -62,9 +62,7 @@ export function PointPage({
         const sections = sectionsOf(checklist);
         const found = key === undefined ? null : findPoint(sections, key);
         if (key !== undefined && !found) notFound();
-        const seen = found
-          ? pointPrint(found.point, found.section.key)
-          : undefined;
+        const seen = found ? pointPrint(found.point, found.section.key) : "";
         return (
           <>
             <a className={`${LINK} max-w-full min-w-0`} href={base}>
@@ -102,7 +100,7 @@ export function PointPage({
               <Remove
                 action={`/api/org${base}/remove`}
                 point={found.point.key}
-                seen={print(found.point)}
+                seen={seen}
               />
             ) : null}
           </>

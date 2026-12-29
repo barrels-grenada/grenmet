@@ -137,7 +137,9 @@ async def test_office_and_contractor(w: World) -> None:
     assert immediate["action"] == "handed_over"
     assert (await w.call(path))["offered_to"] is None
     await w.call(path + "/accept", await w.offer(path), by=w.manager, code=409)
-    await w.call(path + "/hand-over", phone(holder_user_id=str(w.driver.id)))
+    await w.call(
+        path + "/hand-over", await w.loan(path, holder_user_id=str(w.driver.id))
+    )
     incoming = (await w.call("/keys/mine", by=w.driver))["data"][0]
     assert incoming["offered_to_me"]
     assert incoming["opens"] is None

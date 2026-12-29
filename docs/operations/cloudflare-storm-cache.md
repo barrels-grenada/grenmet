@@ -230,9 +230,9 @@ the browser's error page. The page then keeps its last warnings, on four conditi
 4. Past the end that it knows, a warning is not shown as in force
    (`apps/web/gms/src/components/in-force.tsx`). The lists get one part of each warning, with
    the end of that part, so they never say "Ended": the card says that this end has passed
-   and that other areas may still be under the warning. The status then says "Alerts
-   unavailable", never a lower level or "No active alerts", unless a warning at least as
-   severe is still in effect; then it gives that level without a number. The page of one
+   and that other areas may still be under the warning. A part the feed did not show
+   could be more severe. The status says "Alerts unavailable" unless a red warning is
+   still known to be in effect. Then it gives that level without a number. The page of one
    warning and the box in a post have all parts. They go on with the parts that are left and
    say "Ended" after the last one. What they say later is prepared with the page, up to a
    limit (`MOST_PREPARED`). A larger warning shows all its parts as always; without an answer,
@@ -240,10 +240,11 @@ the browser's error page. The page then keeps its last warnings, on four conditi
    effect. The page counts from the site's time, because a phone's own can be wrong. It says
    that an end has passed only by the browser's steady clock. When only the phone's clock is
    past it (it was set forward, or the phone slept), the page says that it can't tell what is
-   in effect, and keeps the warning with its level; the status then gives no number. After the start of a planned warning nothing says "later" or
-   "not yet": the status is "Alerts unavailable", unless a warning at least as severe is in
-   effect. Not covered: Green alerts and bulletins, which show their times, and the cards of
-   the week on the homepage, which can still say "In effect until" a time that has passed.
+   in effect, and keeps the warning with its level; the status then gives no number. Once a
+   planned start may have passed, the page drops "later" and "not yet". The feed gives only
+   the first part to come, so the same rule for the status applies. Not covered: Green alerts
+   and bulletins, which show their times, and the week cards on the homepage, which can still
+   say "In effect until" a time that has passed.
 
 ## Static last-known-good snapshot (no origin needed)
 

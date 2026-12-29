@@ -15,7 +15,7 @@ import { ExerciseBanner } from "@/components/pages/exercise-banner";
 import { GreenAlertList } from "@/components/pages/green-alerts";
 import { WarningStatusBand } from "@/components/pages/warning-status-band";
 import { AlertLists } from "@/components/pages/warnings-status";
-import { fetchPublicAlert } from "@/lib/cap";
+import { fetchActiveAlerts, fetchPublicAlert } from "@/lib/cap";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { warningVersion } from "@/lib/cap-alerts";
 import { fetchEventIcons } from "@/lib/event-icons";
@@ -34,7 +34,11 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
-vi.mock("@/lib/cap", () => ({ fetchPublicAlert: vi.fn() }));
+vi.mock("@/lib/env", () => ({ env: { CAP_API_URL: "http://api.test" } }));
+vi.mock("@/lib/cap", async (original) => ({
+  ...(await original<typeof import("@/lib/cap")>()),
+  fetchPublicAlert: vi.fn(),
+}));
 vi.mock("@/lib/event-icons", () => ({
   fetchEventIcons: vi.fn(async () => null),
 }));
@@ -85,6 +89,9 @@ const CARD = /Strong wind a/u;
 const OTHER_CARD = /Strong wind b/u;
 const ENDED = /\bended\b/iu;
 const STATUS_WITH_NUMBER = /\d active/u;
+const ORANGE_STATUS = /Be prepared · \d active/u;
+const UNAVAILABLE_RIBBON = /^Alerts unavailable.*View alerts$/u;
+const CURRENT_LABELS = /^In effect( now)?$/u;
 const MAY_GO_ON = "May still be in effect";
 const CANT_TELL = "This page can't tell what is in effect now.";
 const END_PASSED =
@@ -116,6 +123,9 @@ describe("an open page without an answer", () => {
     expect(within(card).getByText(MAY_GO_ON)).toBeInTheDocument();
     expect(card).toHaveTextContent(END_PASSED);
     expect(text()).not.toMatch(ENDED);
+    const lastRead = screen.getByRole("region", { name: "Last read warnings" });
+    expect(lastRead).toHaveTextContent("Strong wind a");
+    expect(lastRead).toHaveTextContent(END_PASSED);
   });
 
   it("never falls to a lower warning when the part shown of a red one is over", async () => {
@@ -247,6 +257,47 @@ describe("an open page without an answer", () => {
       ...read(...now),
       later: [{ ...warning("p", 600), group: "Wind", starts: at(starts) }],
     }) as AlertsResult;
+
+  it.each([
+    { active: false, seconds: 121 },
+    { active: true, seconds: 60 },
+  ])(
+    "shows unavailable when a hidden part could be worse (yellow active at load: $active)",
+    async ({ active, seconds }) => {
+      const orange = warning("a", 600, "Severe");
+      const yellow = warning("b", 600, "Moderate");
+      // CAP gives only the first future part. Red starts at 120 seconds in both cases.
+      const feed = {
+        activeCount: active ? 2 : 1,
+        as_of: at(0),
+        groups: [
+          {
+            alerts: active
+              ? [orange, { ...yellow, expires: at(60) }]
+              : [orange],
+            name: "Wind",
+          },
+        ],
+        later: [{ ...yellow, group: "Wind", starts: at(active ? 90 : 60) }],
+      };
+      vi.stubGlobal("fetch", async () => Response.json(feed));
+      const alerts = await fetchActiveAlerts();
+      expect(alerts.status).toBe("ok");
+      vi.stubGlobal("fetch", () => Promise.reject(new TypeError("down")));
+      openPage(alerts);
+      await pass(59);
+      expect(screen.queryAllByText(ORANGE_STATUS).length).toBeGreaterThan(0);
+      await pass(seconds - 59);
+      expect(
+        screen.queryByRole("link", { name: UNAVAILABLE_RIBBON })
+      ).toBeInTheDocument();
+      expect(screen.queryAllByText(ORANGE_STATUS)).toHaveLength(0);
+      expect(screen.getByRole("link", { name: CARD })).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("link", { name: OTHER_CARD }).length
+      ).toBeGreaterThan(0);
+    }
+  );
 
   it("never says that a planned warning is still to come after its start", async () => {
     const drill = { ...warning("d", 600), status: "Exercise" };
@@ -492,10 +543,13 @@ describe("one warning on an open page without an answer", () => {
 
   it("shows it on its own page and in a post past an end by the phone's clock", async () => {
     vi.mocked(fetchPublicAlert).mockResolvedValue({
-      alert: oneWarning,
+      alert: {
+        ...oneWarning,
+        info: oneWarning.info?.map((part) => ({ ...part, effective: null })),
+      },
       status: "ok",
     });
-    const pages = [
+    const [page, linked] = [
       await WarningPage({
         params: Promise.resolve({ identifier: "a" }),
         searchParams: Promise.resolve({}),
@@ -505,23 +559,29 @@ describe("one warning on an open page without an answer", () => {
     render(
       <>
         <KeepCurrent alerts={read(warning("a", 60))} readAt={START} />
-        {pages}
+        {page}
+        {linked}
       </>
     );
     await pass(31);
+    expect(screen.getAllByText(CURRENT_LABELS)).toHaveLength(2);
     // Two hours forward: past the end of every part.
     vi.setSystemTime(Date.now() + 7_200_000);
     await pass(1);
     expect(text().split(CANT_TELL)).toHaveLength(3);
+    expect(screen.queryAllByText(CURRENT_LABELS)).toHaveLength(0);
     expect(text()).toContain("Strong wind in Grenada");
     expect(text()).toContain("Strong wind in Carriacou");
     expect(text()).toContain("What to do");
+    expect(text()).toContain("Stay inside in Grenada");
+    expect(text()).toContain("Orange · Be prepared");
     expect(text()).not.toMatch(ENDED);
     // The first part is over by both; the second still only by the phone's.
     await pass(28);
     expect(text()).not.toContain("wind in Grenada");
     expect(text()).toContain("Strong wind in Carriacou");
     expect(text()).toContain(CANT_TELL);
+    expect(screen.queryAllByText(CURRENT_LABELS)).toHaveLength(0);
     expect(text()).not.toMatch(ENDED);
     await pass(60);
     expect(text()).toContain("Ended");

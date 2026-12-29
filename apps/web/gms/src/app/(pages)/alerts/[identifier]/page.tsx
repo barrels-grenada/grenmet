@@ -8,7 +8,7 @@ import { TriangleAlertIcon } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AsPartsChange } from "@/components/in-force";
+import { AsPartsChange, WhilePartStatusKnown } from "@/components/in-force";
 import { LevelHeading } from "@/components/level-heading";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
@@ -122,7 +122,9 @@ function headings(detail: WarningDetail) {
  * When it counts. A Cancel message calls the hazard off, so its own end is only that
  * of its advice. An ended warning gives its times and claims nothing about now.
  */
-function whenItCounts(detail: WarningDetail): [string, string | null][] {
+function whenItCounts(
+  detail: WarningDetail
+): [term: string, value: string | null, current?: boolean][] {
   if (detail.cancels) {
     return [["Advice valid until", detail.expires]];
   }
@@ -137,7 +139,7 @@ function whenItCounts(detail: WarningDetail): [string, string | null][] {
   // weather is expected, "In effect now" reads as if that had begun.
   const sinceIssued = detail.expectedFrom ? null : "In effect now";
   return [
-    ["Starts", detail.starts ?? sinceIssued],
+    ["Starts", detail.starts ?? sinceIssued, !detail.starts],
     ["Expected from", detail.expectedFrom],
     ["Until", detail.expires ?? "Until further notice"],
     ["How likely", detail.certainty],
@@ -210,16 +212,22 @@ function WarningFacts({ detail }: { detail: WarningDetail }) {
         ...whenItCounts(detail),
         ["Issued", detail.issued],
         ["Issued by", detail.sender],
-      ].map(([term, value]) =>
-        value ? (
+      ].map(([term, value, current]) => {
+        if (!value) return null;
+        const fact = (
           <div key={term}>
             <dt className="ui-kicker text-gm-text-secondary">{term}</dt>
             <dd className="text-body-base text-gm-text-primary leading-body-base">
               {value}
             </dd>
           </div>
-        ) : null
-      )}
+        );
+        return current ? (
+          <WhilePartStatusKnown key={term}>{fact}</WhilePartStatusKnown>
+        ) : (
+          fact
+        );
+      })}
     </dl>
   );
 }

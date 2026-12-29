@@ -1,11 +1,15 @@
 // @vitest-environment node
 import { captureException } from "@sentry/nextjs";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportReadError } from "./report-read-error";
 
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 
 describe("reportReadError", () => {
+  beforeEach(() => {
+    vi.mocked(captureException).mockClear();
+  });
+
   it("reports the same failure once a minute on the server, and another at once", () => {
     vi.useFakeTimers();
     try {
@@ -22,5 +26,26 @@ describe("reportReadError", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("reports each CAP fetch cause once", () => {
+    const fetchError = (code: string) =>
+      new TypeError("fetch failed", {
+        cause: Object.assign(new Error("Could not reach CAP"), { code }),
+      });
+    const refused = fetchError("ECONNREFUSED");
+    const timeout = fetchError("UND_ERR_CONNECT_TIMEOUT");
+    for (const error of [
+      refused,
+      timeout,
+      fetchError("ECONNREFUSED"),
+      fetchError("UND_ERR_CONNECT_TIMEOUT"),
+    ]) {
+      reportReadError(error, "cap-public-warnings");
+    }
+    expect(captureException).toHaveBeenCalledTimes(2);
+    const [first, second] = vi.mocked(captureException).mock.calls;
+    expect(first?.[0]).toBe(refused);
+    expect(second?.[0]).toBe(timeout);
   });
 });

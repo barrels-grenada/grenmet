@@ -1,6 +1,10 @@
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
-import { AsPartsChange, WhileKnown } from "@/components/in-force";
+import {
+  AsPartsChange,
+  WhileKnown,
+  WhilePartStatusKnown,
+} from "@/components/in-force";
 import { ReadOften } from "@/components/keep-current";
 import { LevelHeading } from "@/components/level-heading";
 import { fetchPublicAlert } from "@/lib/cap";
@@ -80,6 +84,16 @@ function LinkedBox({
     : ["In effect", "Starts"];
   const running = detail.startsLater ? `${later} ${detail.startsLater}` : now;
   const state = detail.ended ? "Ended" : running;
+  const current = !(allClear || replaced || detail.ended || detail.startsLater);
+  const chip = (
+    <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">
+      {allClear && !replaced && !detail.ended ? (
+        <WhileKnown over="All clear issued">{state}</WhileKnown>
+      ) : (
+        (replaced && "Replaced") || state
+      )}
+    </span>
+  );
   const what = allClear ? "message" : "warning";
   // The box opens with one part. The others are named too: a warning to come must
   // never stand behind the words "All clear" alone.
@@ -93,13 +107,7 @@ function LinkedBox({
       <p className="ui-kicker text-gm-heading flex flex-wrap items-center gap-2">
         <ShieldAlertIcon aria-hidden="true" className="size-4" />
         Official {what}
-        <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">
-          {allClear && !replaced && !detail.ended ? (
-            <WhileKnown over="All clear issued">{state}</WhileKnown>
-          ) : (
-            (replaced && "Replaced") || state
-          )}
-        </span>
+        {current ? <WhilePartStatusKnown>{chip}</WhilePartStatusKnown> : chip}
       </p>
       <p className="text-body-base text-gm-heading leading-body-base font-bold">
         {detail.headline}

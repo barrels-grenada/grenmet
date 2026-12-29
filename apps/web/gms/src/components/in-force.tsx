@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import {
   endsOf,
@@ -57,6 +57,12 @@ export function useWithoutEnded(alerts: AlertsResult): AlertsResult {
 }
 
 const CANT_TELL = "This page can't tell what is in effect now.";
+const PartStatusKnown = createContext(true);
+
+/** Words that claim a part is in effect now. */
+export function WhilePartStatusKnown({ children }: { children: ReactNode }) {
+  return useContext(PartStatusKnown) ? children : null;
+}
 
 /**
  * Put this around any words that say there is nothing in effect, or all is clear. A page
@@ -160,9 +166,10 @@ export function AsPartsChange({
     unknownFrom === undefined ? times : [unknownFrom]
   );
   const shown = later.find(({ from }) => from === passed)?.shown ?? children;
-  if (maybe > passed) {
-    return (
-      <>
+  const uncertain = maybe > passed;
+  return (
+    <>
+      {uncertain && (
         <p
           className="ui-note border-gm-risk-amber text-body text-gm-text-primary leading-body mb-6 p-4 font-semibold"
           role="status"
@@ -172,9 +179,10 @@ export function AsPartsChange({
             ? ""
             : " The warning below is shown as it was at the last update."}
         </p>
+      )}
+      <PartStatusKnown.Provider value={!uncertain}>
         {shown}
-      </>
-    );
-  }
-  return shown;
+      </PartStatusKnown.Provider>
+    </>
+  );
 }

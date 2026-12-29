@@ -1,4 +1,3 @@
-import { WARNING_SEVERITY_RANK } from "@barrelsgd/gms/warning-levels";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import { laterWarnings } from "@/lib/cap-alerts";
 
@@ -77,12 +76,8 @@ export function withoutEnded(result: AlertsResult, time: number): AlertsResult {
 }
 
 /**
- * The same for a status in words, on a stopped page. A list holds one part of each warning,
- * so past its end the warning can go on in another area, and one that was due to start may
- * have begun. Without a warning at least as severe that is still in effect, nobody knows what
- * holds now: that is "unavailable", never a lower level and never "No active alerts". With
- * one, the level holds and the number doesn't (`mayBeMore`). A warning that is over only by
- * the phone's own clock keeps its level: it may still be in force.
+ * A start or end can bring a more severe part that the feed did not show.
+ * Only a red warning still in force can cover that gap, and only for the level.
  */
 export function knownInForce(
   result: AlertsResult,
@@ -96,23 +91,18 @@ export function knownInForce(
       .flatMap((group) => group.alerts)
       .filter((alert) => alert.status === "Actual");
   const inEffect = real(left.groups);
-  const unsure = [
-    ...real(result.groups).filter((alert) => endOf(alert) <= surely),
-    ...laterWarnings(result).filter(
-      ({ starts }) => Date.parse(starts) <= possibly
-    ),
-  ];
-  const covered = unsure.every(({ severity }) =>
+  const mayHaveChanged =
+    real(result.groups).some((alert) => endOf(alert) <= surely) ||
+    laterWarnings(result).some(({ starts }) => Date.parse(starts) <= possibly);
+  const covered =
+    !mayHaveChanged ||
     inEffect.some(
-      (alert) =>
-        WARNING_SEVERITY_RANK[alert.severity] <= WARNING_SEVERITY_RANK[severity]
-    )
-  );
+      (alert) => alert.severity === "Extreme" && !(endOf(alert) <= possibly)
+    );
   if (!covered || inEffect.length + laterWarnings(left).length === 0) {
     return { status: "unavailable" };
   }
   const known =
-    unsure.length === 0 &&
-    inEffect.every((alert) => !(endOf(alert) <= possibly));
+    !mayHaveChanged && inEffect.every((alert) => !(endOf(alert) <= possibly));
   return known ? left : { ...left, mayBeMore: true };
 }

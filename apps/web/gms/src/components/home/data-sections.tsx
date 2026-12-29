@@ -247,7 +247,8 @@ export async function SectorDeskCard({
           {SECTORS.map(({ value, label }) => {
             const { Icon, tone } = SECTOR_TILES[value];
             const peak = tiles?.find((tile) => tile.sector === value)?.peak;
-            const { state, word } = sectorStatus(peak, Boolean(tiles));
+            const complete = outlook?.complete === true;
+            const { state, word } = sectorStatus(peak, complete);
             return (
               <li key={value}>
                 <Link
@@ -257,7 +258,7 @@ export async function SectorDeskCard({
                 >
                   <span className="sr-only">
                     {label}:{" "}
-                    {peak || !tiles ? (
+                    {peak || !complete ? (
                       state
                     ) : (
                       <WhileKnown over="not known now">{state}</WhileKnown>
@@ -312,7 +313,8 @@ export async function SectorDeskCard({
 export async function SectorWeek() {
   const week = await loadWeek();
   const { outlook, tiles } = week;
-  const quiet = isEmptyWeek(tiles);
+  const complete = outlook?.complete === true;
+  const quiet = complete && isEmptyWeek(tiles);
   return (
     <div className="flex flex-col gap-4">
       <WeekNotices {...week} quiet={quiet} />
@@ -331,12 +333,14 @@ export async function SectorWeek() {
                   <span className="ui-kicker text-gm-sky-ink">{label}</span>
                 </Link>
                 {tile?.peak ? <ImpactBar peak={tile.peak} /> : null}
-                {tile && !tile.peak ? (
+                {tile && !tile.peak && complete ? (
                   <WhileKnown over={null}>
                     <ImpactBar peak={null} />
                   </WhileKnown>
                 ) : null}
-                {tile ? <SectorItems tile={tile} /> : null}
+                {tile && (complete || tile.items.length > 0) ? (
+                  <SectorItems tile={tile} />
+                ) : null}
               </section>
             </li>
           );

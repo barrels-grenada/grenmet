@@ -108,25 +108,35 @@ describe("KeepCurrent", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("asks again after a check that went wrong in itself", async () => {
+  it("keeps checking and reports each kind of check failure once", async () => {
     vi.stubGlobal("fetch", answers(shown("b")));
     render(<KeepCurrent alerts={shown("a")} readAt={Date.now()} />);
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
-    const wrong = new Error("router");
+    const failures = ["router", "refresh"];
+    let check = 0;
     refresh.mockImplementation(() => {
-      throw wrong;
+      const message = failures[check % failures.length];
+      check += 1;
+      throw new Error(message);
     });
     try {
-      for (let times = 1; times <= 3; times += 1) {
+      for (let times = 1; times <= 4; times += 1) {
         await pass(CHECK_EVERY_MS);
         expect(refresh).toHaveBeenCalledTimes(times);
       }
       vi.useRealTimers();
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(unhandled).not.toHaveBeenCalled();
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(
-        wrong,
+      expect(reportError).toHaveBeenCalledTimes(2);
+      expect(reportError).toHaveBeenNthCalledWith(
+        1,
+        new Error("router"),
+        "gms-keep-current"
+      );
+      expect(reportError).toHaveBeenNthCalledWith(
+        2,
+        new Error("refresh"),
         "gms-keep-current"
       );
     } finally {

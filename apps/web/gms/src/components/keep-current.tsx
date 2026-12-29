@@ -10,6 +10,7 @@ import type { AlertsResult } from "@/lib/cap-alerts";
 import { nextWarningChange, warningVersion } from "@/lib/cap-alerts";
 import { postedLabel } from "@/lib/clock";
 import { reportError } from "@/lib/report-error";
+import { MAX_REPORTED_KINDS, readErrorKind } from "@/lib/report-read-error";
 import { setStoppedClock } from "@/lib/stopped-clock";
 
 /** How often an open page asks whether the warnings changed, at most. */
@@ -279,7 +280,7 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
     let timer: number | undefined;
     let running = false;
     let stopped = false;
-    let reported = false;
+    const reported = new Set<string>();
     const next = (wait: number) => {
       window.clearTimeout(timer);
       if (!stopped) timer = window.setTimeout(run, wait);
@@ -291,9 +292,11 @@ function Watch({ alerts, readAt }: { alerts: AlertsResult; readAt: number }) {
       try {
         if (document.visibilityState === "visible") wait = await check();
       } catch (error) {
-        // Once: a fault that stays would come back at every check of every open page.
-        if (!reported) reportError(error, "gms-keep-current");
-        reported = true;
+        const kind = readErrorKind(error);
+        if (reported.size < MAX_REPORTED_KINDS && !reported.has(kind)) {
+          reported.add(kind);
+          reportError(error, "gms-keep-current");
+        }
       } finally {
         // Whatever went wrong: a page that stops asking would keep its warnings for good.
         running = false;

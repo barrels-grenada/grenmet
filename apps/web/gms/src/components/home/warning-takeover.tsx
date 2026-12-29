@@ -5,7 +5,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { EndPassed, useInForce } from "@/components/in-force";
 import type { AlertsResult } from "@/lib/cap-alerts";
-import { alertsLevel, severityLevel } from "@/lib/cap-alerts";
+import { severityLevel } from "@/lib/cap-alerts";
 import { formatWarningTime, warningHref } from "@/lib/warning-detail";
 
 const urgentIn = (result: AlertsResult) =>
@@ -20,32 +20,35 @@ const urgentIn = (result: AlertsResult) =>
     : [];
 
 /**
- * Red "take action now" band above the sky hero. Renders only when a live
- * CAP alert (status Actual) is at the take-action level, and shows exactly
- * what the alert says — never a sample. Lower levels stay in the ribbon.
- * Without an answer it stays while one such alert is known to be in effect; another
- * whose shown end has passed is still listed, because it may go on in other areas.
+ * Shows red warnings above the sky hero. Lower levels stay in the ribbon.
+ * On a stopped page, the cards stay even when the current level is unknown.
  */
 export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
   const alerts = useInForce(read);
-  if (alerts.status !== "ok" || alertsLevel(alerts) !== "take-action") {
-    return null;
-  }
+  const cards = urgentIn(read);
+  if (cards.length === 0) return null;
+  const unavailable = alerts.status === "unavailable";
   const known = urgentIn(alerts);
-  let title = `${known.length} warnings need action now`;
-  if (alerts.mayBeMore) title = "Warnings need action now";
-  if (known.length === 1 && known[0]) title = known[0].event;
+  let title = "Last read warnings";
+  if (!unavailable) {
+    title = alerts.mayBeMore
+      ? "Warnings need action now"
+      : `${known.length} warnings need action now`;
+    if (known.length === 1 && known[0]) title = known[0].event;
+  }
 
   return (
     <section
       aria-labelledby="takeover-title"
-      className="border-gm-risk-red bg-background border-b-6"
+      className={`bg-background border-b-6 ${unavailable ? "border-gm-border" : "border-gm-risk-red"}`}
     >
       <div className="ui-column grid gap-4 py-6">
-        <p className="ui-kicker bg-gm-warning-red-bg text-gm-warning-red-fg flex w-fit items-center gap-2 rounded px-3 py-1">
-          <TriangleAlertIcon aria-hidden="true" className="size-4" />
-          Take action now
-        </p>
+        {!unavailable && (
+          <p className="ui-kicker bg-gm-warning-red-bg text-gm-warning-red-fg flex w-fit items-center gap-2 rounded px-3 py-1">
+            <TriangleAlertIcon aria-hidden="true" className="size-4" />
+            Take action now
+          </p>
+        )}
         <h2
           className="font-gm-heading text-gm-display text-gm-heading font-bold tracking-wide text-balance uppercase"
           id="takeover-title"
@@ -53,7 +56,7 @@ export function WarningTakeover({ alerts: read }: { alerts: AlertsResult }) {
           {title}
         </h2>
         <ul className="grid gap-3 md:grid-cols-2">
-          {urgentIn(read).map((alert) => (
+          {cards.map((alert) => (
             <li
               className="ui-card border-l-gm-risk-red border-l-6 p-4"
               key={alert.identifier}

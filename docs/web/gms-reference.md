@@ -220,11 +220,10 @@ src/app/
   `@barrelsgd/gms/sectors`). An untagged item shows under every sector as
   "Affects everyone"; an unreachable feed says so and a partial one says the
   lists may be incomplete (the notices sit together in one status region); the
-  card ends with "Updated" and the outlook's `as_of` in Grenada time; an empty
-  sector says "No alert or warning impacts published for this sector", never
-  "minimal". With nothing published, the card says the sectors can plan as
-  normal only while a public forecast is in force (`hasForecastInForce`, the
-  desk briefing's rule); otherwise it says there are no alerts or warnings this week
+  card shows "Updated" with the outlook's `as_of` in Grenada time. Only a complete
+  outlook can say a sector or the week is empty. In a complete, empty week, the card
+  says the sectors can plan as normal only while a public forecast is in force
+  (`hasForecastInForce`). Otherwise it says there are no alerts or warnings this week
   and there is no current public forecast to show. Nothing is typed in the CMS.
   Tests: `placeholder-notice.test.tsx`, the "hero readings" block in
   `sky-hero-panels.test.tsx` and `data-sections.test.tsx` guard this.
@@ -369,8 +368,11 @@ src/app/
   seconds of silence it says that the page stopped updating, and a list
   says of a warning past the end shown that other areas may still be under it, never "Ended"
   (`in-force.tsx`; use `useInForce`, `EndPassed` or, with all parts, `AsPartsChange` on a new
-  surface). Put any text that says nothing is in effect in `WhileKnown`, and a level's name in
-  `LevelHeading`.
+  surface). Once a start may have passed or a listed part has ended, a part the feed did
+  not show could be more severe. The status is "Alerts unavailable" unless a red warning
+  is still known to be in force. The warning cards stay. The warning page and the box in a
+  post drop their "In effect" labels while their status is uncertain. Put any text that says
+  nothing is in effect in `WhileKnown`, and a level's name in `LevelHeading`.
 
 ## Forms
 

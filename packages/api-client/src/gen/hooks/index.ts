@@ -2467,6 +2467,16 @@ export {
   useEregisterAddStation,
 } from "./useEregisterAddStation.js";
 export {
+  eregisterApproveOldHoursMutationKey,
+  eregisterApproveOldHoursMutationOptions,
+  useEregisterApproveOldHours,
+} from "./useEregisterApproveOldHours.js";
+export {
+  eregisterCheckOldSheetMutationKey,
+  eregisterCheckOldSheetMutationOptions,
+  useEregisterCheckOldSheet,
+} from "./useEregisterCheckOldSheet.js";
+export {
   eregisterCorrectRegisterObservationMutationKey,
   eregisterCorrectRegisterObservationMutationOptions,
   useEregisterCorrectRegisterObservation,
@@ -2486,6 +2496,11 @@ export {
   eregisterEmailRegisterObservationMutationOptions,
   useEregisterEmailRegisterObservation,
 } from "./useEregisterEmailRegisterObservation.js";
+export {
+  eregisterEnterOldHourMutationKey,
+  eregisterEnterOldHourMutationOptions,
+  useEregisterEnterOldHour,
+} from "./useEregisterEnterOldHour.js";
 export type { EregisterExportRegisterObservationsQueryKey } from "./useEregisterExportRegisterObservations.js";
 export {
   eregisterExportRegisterObservationsQueryKey,
@@ -2540,6 +2555,12 @@ export {
   eregisterListObservationSendsQueryOptions,
   useEregisterListObservationSends,
 } from "./useEregisterListObservationSends.js";
+export type { EregisterListOldHoursQueryKey } from "./useEregisterListOldHours.js";
+export {
+  eregisterListOldHoursQueryKey,
+  eregisterListOldHoursQueryOptions,
+  useEregisterListOldHours,
+} from "./useEregisterListOldHours.js";
 export type { EregisterListQcFlagsQueryKey } from "./useEregisterListQcFlags.js";
 export {
   eregisterListQcFlagsQueryKey,
@@ -2564,6 +2585,11 @@ export {
   eregisterListRegistryStationsQueryOptions,
   useEregisterListRegistryStations,
 } from "./useEregisterListRegistryStations.js";
+export {
+  eregisterLoadOldSheetMutationKey,
+  eregisterLoadOldSheetMutationOptions,
+  useEregisterLoadOldSheet,
+} from "./useEregisterLoadOldSheet.js";
 export {
   eregisterOverrideRegisterObservationBufrMutationKey,
   eregisterOverrideRegisterObservationBufrMutationOptions,
@@ -2612,6 +2638,11 @@ export {
   eregisterRecoverMissingHourMutationOptions,
   useEregisterRecoverMissingHour,
 } from "./useEregisterRecoverMissingHour.js";
+export {
+  eregisterRefuseOldHourMutationKey,
+  eregisterRefuseOldHourMutationOptions,
+  useEregisterRefuseOldHour,
+} from "./useEregisterRefuseOldHour.js";
 export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,

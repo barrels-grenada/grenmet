@@ -162,7 +162,7 @@ def shown(cell: str) -> str:
     return repr(cell if len(cell) <= SHOWN_CELL else f"{cell[:SHOWN_CELL]}…")
 
 
-def _column_letters(column: int) -> str:
+def column_letters(column: int) -> str:
     """The name of a column in Excel: A to Z, then AA, AB and so on."""
     letters, left = "", column + 1
     while left:
@@ -188,15 +188,11 @@ def _refuse_rows(problem: str, rows: Sequence[str]) -> None:
     )
 
 
-def read_sheet(text: str) -> list[tuple[int, list[str]]]:
-    """Data rows as (sheet row number, cells). Row 1 is the header and is checked.
-
-    A file that was cut off, a short row and a value beyond the last column refuse the
-    whole file: any of them can put a value in the wrong place.
-    """
+def csv_rows(text: str) -> list[tuple[int, list[str]]]:
+    """Every row of a CSV as (row number, cells). A file that was cut off is refused."""
     rows: list[list[str]] = []
     # Strict: a file that ends inside a quoted cell is an error, not an empty value.
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")), strict=True)
+    reader = csv.reader(io.StringIO(text.lstrip("\ufeff")), strict=True)
     try:
         while (cells := next(reader, None)) is not None:
             rows.append(cells)
@@ -204,19 +200,34 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
         raise Cl1FormatError(
             f"Sheet row {len(rows) + 1} cannot be read: {exc}."
         ) from exc
+    return list(enumerate(rows, start=1))
+
+
+def read_sheet(text: str) -> list[tuple[int, list[str]]]:
+    """Data rows as (sheet row number, cells). Row 1 is the header and is checked."""
+    return data_rows(csv_rows(text))
+
+
+def data_rows(rows: Sequence[tuple[int, list[str]]]) -> list[tuple[int, list[str]]]:
+    """The rows that hold anything, after the header, which is checked.
+
+    A short row and a value beyond the last column refuse the whole file: either can
+    put a value in the wrong place.
+    """
     if not rows:
         raise Cl1FormatError("The file is empty.")
+    top, first = rows[0]
     header = tuple(
-        cell.strip().upper().split()[0] if cell.strip() else "" for cell in rows[0][:4]
+        cell.strip().upper().split()[0] if cell.strip() else "" for cell in first[:4]
     )
-    if header != HEADER_START or len(rows[0]) < MIN_COLUMNS:
+    if header != HEADER_START or len(first) < MIN_COLUMNS:
         raise Cl1FormatError(
             "Not the hourly sheet: expected YEAR, MONTH, DAY, HOUR (LST) and "
             f"{MIN_COLUMNS} columns in the first row."
         )
     held = [
         (number, cells)
-        for number, cells in enumerate(rows[1:], start=2)
+        for number, cells in rows[1:]
         if any(cell.strip() for cell in cells)
     ]
     _refuse_rows(
@@ -230,10 +241,10 @@ def read_sheet(text: str) -> list[tuple[int, list[str]]]:
     # The column only: what stands there may be a name. The first row counts too: a
     # column put into the sheet shows there when no row is wider for it.
     _refuse_rows(
-        f"Values beyond the last column ({_column_letters(MIN_COLUMNS - 1)})",
+        f"Values beyond the last column ({column_letters(MIN_COLUMNS - 1)})",
         [
-            f"row {number} in column {_column_letters(column)}"
-            for number, cells in [(1, rows[0]), *held]
+            f"row {number} in column {column_letters(column)}"
+            for number, cells in [(top, first), *held]
             if (column := _first_beyond(cells)) is not None
         ],
     )
@@ -351,7 +362,7 @@ def _is_unobserved(cells: Sequence[str]) -> bool:
 def _values_not_saved(cells: Sequence[str]) -> list[SynopValidationIssue]:
     """A warning when an hour that counts as not observed holds other values."""
     held = [
-        _column_letters(column)
+        column_letters(column)
         for column in range(TOTAL_CLOUD, MIN_COLUMNS)
         if not _empty_or_zero(cells[column])
     ]

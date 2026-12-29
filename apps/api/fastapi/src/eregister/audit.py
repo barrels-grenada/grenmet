@@ -9,6 +9,7 @@ from src.audit import registry
 from src.auth.models import User
 from src.auth.policy import has_permission
 
+from .old_hours import AUDIT_ENTITY as OLD_HOURS_AUDIT_ENTITY
 from .qc import AUDIT_ENTITY
 from .registry import AUDIT_ENTITY as REGISTRY_AUDIT_ENTITY
 from .stations import AUDIT_ENTITY as STATION_AUDIT_ENTITY
@@ -27,3 +28,4 @@ def register() -> None:
     registry.register_entity(AUDIT_ENTITY, _staff)
     registry.register_entity(STATION_AUDIT_ENTITY, _staff)
     registry.register_entity(REGISTRY_AUDIT_ENTITY, _staff)
+    registry.register_entity(OLD_HOURS_AUDIT_ENTITY, _staff)

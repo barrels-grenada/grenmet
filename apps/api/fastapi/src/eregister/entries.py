@@ -10,7 +10,7 @@ and stays visible).
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -353,21 +353,48 @@ _UPDATE = text(
 )
 
 
+class Recorder(Protocol):
+    """Who recorded an entry: a signed-in person, or the id kept with an old hour."""
+
+    @property
+    def id(self) -> UUID: ...
+
+
+async def _mark_checked(
+    register: AsyncSession, observation_id: UUID, checked_by: UUID
+) -> dict[str, Any]:
+    result = await register.execute(
+        text(
+            """
+            UPDATE register_observations
+            SET review_outcome = 'reviewed', reviewed_by = :by, reviewed_at = now()
+            WHERE id = :id
+            RETURNING *
+            """
+        ),
+        {"id": str(observation_id), "by": str(checked_by)},
+    )
+    return dict(result.mappings().one())
+
+
 async def create(
     *,
     register: AsyncSession,
     app_session: AsyncSession,
     data: RegisterObservationCreate,
-    user: User,
+    user: Recorder,
     state: Literal["draft", "historical"] = "draft",
     expect_empty: bool = False,
     seen_updated_at: datetime | None = None,
+    checked_by: UUID | None = None,
 ) -> tuple[dict[str, Any], bool]:
     """Save an observation. Returns the row and whether it was newly inserted.
 
-    ``state`` is ``draft`` for every API save. Only the archive importer passes
-    ``historical``; it may also refresh its own unsent historical row in place, and
-    may load older years (``observation_date``). ``expect_empty`` and
+    ``state`` is ``draft`` for every save of a new reading. The archive importer and
+    the approval of an old hour (``old_hours``) pass ``historical``, which may be of an
+    older year (``observation_date``); the importer may also refresh its own unsent
+    historical row in place. ``checked_by`` is the second person who approved the
+    entry, kept as its review. ``expect_empty`` and
     ``seen_updated_at`` are what the caller saw of this hour: when it holds anything
     else by now, or nothing any more, nothing is saved.
     """
@@ -388,7 +415,9 @@ async def create(
         )
     values = data.model_dump()
     values.update(_server_records(notes))
-    values["body"] = derive.apply_to_body(values["body"], station)
+    values["body"] = derive.apply_to_body(
+        values["body"], None if state == "historical" else station
+    )
     existing = await lock_live_row(
         register, data.station_id, data.observed_at, data.kind
     )
@@ -447,6 +476,8 @@ async def create(
             },
         )
         saved = dict(result.mappings().one())
+        if checked_by is not None:
+            saved = await _mark_checked(register, saved["id"], checked_by)
         await register.commit()
     except IntegrityError as exc:
         await register.rollback()
@@ -527,7 +558,10 @@ async def correct(
         # never in the acceptance queue.
         "state": "historical" if old["state"] == "historical" else "draft",
     }
-    values["body"] = derive.apply_to_body(values["body"], station)
+    # The amounts are today's: they say nothing about a barometer of years ago.
+    values["body"] = derive.apply_to_body(
+        values["body"], None if old["state"] == "historical" else station
+    )
     # The old row leaves the live set first so the unique index admits the new one.
     await register.execute(
         text(

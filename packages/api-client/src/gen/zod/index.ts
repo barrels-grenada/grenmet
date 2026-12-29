@@ -2522,6 +2522,8 @@ export {
 export { binaryFileSchema } from "./binaryFileSchema.js";
 export { blankFormTypeSchema } from "./blankFormTypeSchema.js";
 export { bodyAuthLoginAccessTokenSchema } from "./bodyAuthLoginAccessTokenSchema.js";
+export { bodyEregisterCheckOldSheetSchema } from "./bodyEregisterCheckOldSheetSchema.js";
+export { bodyEregisterLoadOldSheetSchema } from "./bodyEregisterLoadOldSheetSchema.js";
 export { bodyHrCreateReadSignDocumentSchema } from "./bodyHrCreateReadSignDocumentSchema.js";
 export { bodyHrCreateReadSignVersionSchema } from "./bodyHrCreateReadSignVersionSchema.js";
 export { bodyHrImportTerminalPunchesSchema } from "./bodyHrImportTerminalPunchesSchema.js";
@@ -6445,6 +6447,24 @@ export {
   eregisterAddStationStatus422Schema,
 } from "./eregisterAddStationSchema.js";
 export {
+  eregisterApproveOldHoursBodySchema,
+  eregisterApproveOldHoursErrorSchema,
+  eregisterApproveOldHoursResponseSchema,
+  eregisterApproveOldHoursStatus200Schema,
+  eregisterApproveOldHoursStatus401Schema,
+  eregisterApproveOldHoursStatus403Schema,
+  eregisterApproveOldHoursStatus422Schema,
+} from "./eregisterApproveOldHoursSchema.js";
+export {
+  eregisterCheckOldSheetBodySchema,
+  eregisterCheckOldSheetErrorSchema,
+  eregisterCheckOldSheetResponseSchema,
+  eregisterCheckOldSheetStatus200Schema,
+  eregisterCheckOldSheetStatus401Schema,
+  eregisterCheckOldSheetStatus403Schema,
+  eregisterCheckOldSheetStatus422Schema,
+} from "./eregisterCheckOldSheetSchema.js";
+export {
   eregisterCorrectRegisterObservationBodySchema,
   eregisterCorrectRegisterObservationErrorSchema,
   eregisterCorrectRegisterObservationPathObservationIdSchema,
@@ -6499,6 +6519,16 @@ export {
   eregisterEmailRegisterObservationStatus409Schema,
   eregisterEmailRegisterObservationStatus422Schema,
 } from "./eregisterEmailRegisterObservationSchema.js";
+export {
+  eregisterEnterOldHourBodySchema,
+  eregisterEnterOldHourErrorSchema,
+  eregisterEnterOldHourResponseSchema,
+  eregisterEnterOldHourStatus204Schema,
+  eregisterEnterOldHourStatus401Schema,
+  eregisterEnterOldHourStatus403Schema,
+  eregisterEnterOldHourStatus409Schema,
+  eregisterEnterOldHourStatus422Schema,
+} from "./eregisterEnterOldHourSchema.js";
 export {
   eregisterExportRegisterObservationsErrorSchema,
   eregisterExportRegisterObservationsQueryEndSchema,
@@ -6609,6 +6639,16 @@ export {
   eregisterListObservationSendsStatus422Schema,
 } from "./eregisterListObservationSendsSchema.js";
 export {
+  eregisterListOldHoursErrorSchema,
+  eregisterListOldHoursQueryDaySchema,
+  eregisterListOldHoursQuerySchema,
+  eregisterListOldHoursResponseSchema,
+  eregisterListOldHoursStatus200Schema,
+  eregisterListOldHoursStatus401Schema,
+  eregisterListOldHoursStatus403Schema,
+  eregisterListOldHoursStatus422Schema,
+} from "./eregisterListOldHoursSchema.js";
+export {
   eregisterListQcFlagsErrorSchema,
   eregisterListQcFlagsQueryElementSchema,
   eregisterListQcFlagsQueryLimitSchema,
@@ -6658,6 +6698,15 @@ export {
   eregisterListRegistryStationsStatus403Schema,
   eregisterListRegistryStationsStatus422Schema,
 } from "./eregisterListRegistryStationsSchema.js";
+export {
+  eregisterLoadOldSheetBodySchema,
+  eregisterLoadOldSheetErrorSchema,
+  eregisterLoadOldSheetResponseSchema,
+  eregisterLoadOldSheetStatus200Schema,
+  eregisterLoadOldSheetStatus401Schema,
+  eregisterLoadOldSheetStatus403Schema,
+  eregisterLoadOldSheetStatus422Schema,
+} from "./eregisterLoadOldSheetSchema.js";
 export {
   eregisterOverrideRegisterObservationBufrBodySchema,
   eregisterOverrideRegisterObservationBufrErrorSchema,
@@ -6758,6 +6807,18 @@ export {
   eregisterRecoverMissingHourStatus409Schema,
   eregisterRecoverMissingHourStatus422Schema,
 } from "./eregisterRecoverMissingHourSchema.js";
+export {
+  eregisterRefuseOldHourBodySchema,
+  eregisterRefuseOldHourErrorSchema,
+  eregisterRefuseOldHourPathOldHourIdSchema,
+  eregisterRefuseOldHourPathSchema,
+  eregisterRefuseOldHourResponseSchema,
+  eregisterRefuseOldHourStatus204Schema,
+  eregisterRefuseOldHourStatus401Schema,
+  eregisterRefuseOldHourStatus403Schema,
+  eregisterRefuseOldHourStatus404Schema,
+  eregisterRefuseOldHourStatus422Schema,
+} from "./eregisterRefuseOldHourSchema.js";
 export {
   eregisterRejectRegisterObservationBodySchema,
   eregisterRejectRegisterObservationErrorSchema,
@@ -13298,6 +13359,15 @@ export { occurrenceSchema } from "./occurrenceSchema.js";
 export { occurrenceStateSchema } from "./occurrenceStateSchema.js";
 export { offerReplySchema } from "./offerReplySchema.js";
 export { officeRunViewSchema } from "./officeRunViewSchema.js";
+export { oldHourCreateSchema } from "./oldHourCreateSchema.js";
+export { oldHourNotApprovedSchema } from "./oldHourNotApprovedSchema.js";
+export { oldHourPropertiesOriginEnumSchema } from "./oldHourPropertiesOriginEnumSchema.js";
+export { oldHourRefusalSchema } from "./oldHourRefusalSchema.js";
+export { oldHourSchema } from "./oldHourSchema.js";
+export { oldHoursApprovalSchema } from "./oldHoursApprovalSchema.js";
+export { oldHoursApprovedSchema } from "./oldHoursApprovedSchema.js";
+export { oldHoursDaySchema } from "./oldHoursDaySchema.js";
+export { oldHoursWaitingSchema } from "./oldHoursWaitingSchema.js";
 export { onboardingStatusSchema } from "./onboardingStatusSchema.js";
 export { openFindingSchema } from "./openFindingSchema.js";
 export { opsLogActionConflictSchema } from "./opsLogActionConflictSchema.js";
@@ -16810,6 +16880,10 @@ export { settlementSummarySchema } from "./settlementSummarySchema.js";
 export { settlementTierSchema } from "./settlementTierSchema.js";
 export { severityCountsSchema } from "./severityCountsSchema.js";
 export { severitySchema } from "./severitySchema.js";
+export { sheetGapSchema } from "./sheetGapSchema.js";
+export { sheetHourPropertiesStatusEnumSchema } from "./sheetHourPropertiesStatusEnumSchema.js";
+export { sheetHourSchema } from "./sheetHourSchema.js";
+export { sheetReportSchema } from "./sheetReportSchema.js";
 export { shiftAssignmentCreateSchema } from "./shiftAssignmentCreateSchema.js";
 export { shiftAssignmentUpdateSchema } from "./shiftAssignmentUpdateSchema.js";
 export { shiftCatalogCreateSchema } from "./shiftCatalogCreateSchema.js";

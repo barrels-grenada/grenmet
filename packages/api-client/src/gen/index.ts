@@ -469,10 +469,13 @@ export { environmentGetNaturalEvents } from "./clients/environmentGetNaturalEven
 export { environmentGetSpaceWeather } from "./clients/environmentGetSpaceWeather.js";
 export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptRegisterObservation.js";
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
+export { eregisterApproveOldHours } from "./clients/eregisterApproveOldHours.js";
+export { eregisterCheckOldSheet } from "./clients/eregisterCheckOldSheet.js";
 export { eregisterCorrectRegisterObservation } from "./clients/eregisterCorrectRegisterObservation.js";
 export { eregisterCreateRegisterObservation } from "./clients/eregisterCreateRegisterObservation.js";
 export { eregisterEditStation } from "./clients/eregisterEditStation.js";
 export { eregisterEmailRegisterObservation } from "./clients/eregisterEmailRegisterObservation.js";
+export { eregisterEnterOldHour } from "./clients/eregisterEnterOldHour.js";
 export { eregisterExportRegisterObservations } from "./clients/eregisterExportRegisterObservations.js";
 export { eregisterGetMissingHours } from "./clients/eregisterGetMissingHours.js";
 export { eregisterGetQmsMetrics } from "./clients/eregisterGetQmsMetrics.js";
@@ -482,10 +485,12 @@ export { eregisterGetWmoDeliveries } from "./clients/eregisterGetWmoDeliveries.j
 export { eregisterGmsProLatestMetar } from "./clients/eregisterGmsProLatestMetar.js";
 export { eregisterListAwcCrosscheck } from "./clients/eregisterListAwcCrosscheck.js";
 export { eregisterListObservationSends } from "./clients/eregisterListObservationSends.js";
+export { eregisterListOldHours } from "./clients/eregisterListOldHours.js";
 export { eregisterListQcFlags } from "./clients/eregisterListQcFlags.js";
 export { eregisterListQcLimits } from "./clients/eregisterListQcLimits.js";
 export { eregisterListRegisterObservations } from "./clients/eregisterListRegisterObservations.js";
 export { eregisterListRegistryStations } from "./clients/eregisterListRegistryStations.js";
+export { eregisterLoadOldSheet } from "./clients/eregisterLoadOldSheet.js";
 export { eregisterOverrideRegisterObservationBufr } from "./clients/eregisterOverrideRegisterObservationBufr.js";
 export { eregisterPublicClimateIndices } from "./clients/eregisterPublicClimateIndices.js";
 export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurrentConditions.js";
@@ -495,6 +500,7 @@ export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
 export { eregisterPutStationSending } from "./clients/eregisterPutStationSending.js";
 export { eregisterPutStationSettings } from "./clients/eregisterPutStationSettings.js";
 export { eregisterRecoverMissingHour } from "./clients/eregisterRecoverMissingHour.js";
+export { eregisterRefuseOldHour } from "./clients/eregisterRefuseOldHour.js";
 export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectRegisterObservation.js";
 export { eregisterReopenRegisterObservation } from "./clients/eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./clients/eregisterReviewRegisterDay.js";
@@ -3889,6 +3895,16 @@ export {
   useEregisterAddStation,
 } from "./hooks/useEregisterAddStation.js";
 export {
+  eregisterApproveOldHoursMutationKey,
+  eregisterApproveOldHoursMutationOptions,
+  useEregisterApproveOldHours,
+} from "./hooks/useEregisterApproveOldHours.js";
+export {
+  eregisterCheckOldSheetMutationKey,
+  eregisterCheckOldSheetMutationOptions,
+  useEregisterCheckOldSheet,
+} from "./hooks/useEregisterCheckOldSheet.js";
+export {
   eregisterCorrectRegisterObservationMutationKey,
   eregisterCorrectRegisterObservationMutationOptions,
   useEregisterCorrectRegisterObservation,
@@ -3908,6 +3924,11 @@ export {
   eregisterEmailRegisterObservationMutationOptions,
   useEregisterEmailRegisterObservation,
 } from "./hooks/useEregisterEmailRegisterObservation.js";
+export {
+  eregisterEnterOldHourMutationKey,
+  eregisterEnterOldHourMutationOptions,
+  useEregisterEnterOldHour,
+} from "./hooks/useEregisterEnterOldHour.js";
 export type { EregisterExportRegisterObservationsQueryKey } from "./hooks/useEregisterExportRegisterObservations.js";
 export {
   eregisterExportRegisterObservationsQueryKey,
@@ -3962,6 +3983,12 @@ export {
   eregisterListObservationSendsQueryOptions,
   useEregisterListObservationSends,
 } from "./hooks/useEregisterListObservationSends.js";
+export type { EregisterListOldHoursQueryKey } from "./hooks/useEregisterListOldHours.js";
+export {
+  eregisterListOldHoursQueryKey,
+  eregisterListOldHoursQueryOptions,
+  useEregisterListOldHours,
+} from "./hooks/useEregisterListOldHours.js";
 export type { EregisterListQcFlagsQueryKey } from "./hooks/useEregisterListQcFlags.js";
 export {
   eregisterListQcFlagsQueryKey,
@@ -3986,6 +4013,11 @@ export {
   eregisterListRegistryStationsQueryOptions,
   useEregisterListRegistryStations,
 } from "./hooks/useEregisterListRegistryStations.js";
+export {
+  eregisterLoadOldSheetMutationKey,
+  eregisterLoadOldSheetMutationOptions,
+  useEregisterLoadOldSheet,
+} from "./hooks/useEregisterLoadOldSheet.js";
 export {
   eregisterOverrideRegisterObservationBufrMutationKey,
   eregisterOverrideRegisterObservationBufrMutationOptions,
@@ -4034,6 +4066,11 @@ export {
   eregisterRecoverMissingHourMutationOptions,
   useEregisterRecoverMissingHour,
 } from "./hooks/useEregisterRecoverMissingHour.js";
+export {
+  eregisterRefuseOldHourMutationKey,
+  eregisterRefuseOldHourMutationOptions,
+  useEregisterRefuseOldHour,
+} from "./hooks/useEregisterRefuseOldHour.js";
 export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,
@@ -9252,6 +9289,8 @@ export type { BinaryFile } from "./models/BinaryFile.js";
 export type { BlankFormType } from "./models/BlankFormType.js";
 export { blankFormType } from "./models/BlankFormType.js";
 export type { BodyAuthLoginAccessToken } from "./models/BodyAuthLoginAccessToken.js";
+export type { BodyEregisterCheckOldSheet } from "./models/BodyEregisterCheckOldSheet.js";
+export type { BodyEregisterLoadOldSheet } from "./models/BodyEregisterLoadOldSheet.js";
 export type { BodyHrCreateReadSignDocument } from "./models/BodyHrCreateReadSignDocument.js";
 export type { BodyHrCreateReadSignVersion } from "./models/BodyHrCreateReadSignVersion.js";
 export type { BodyHrImportTerminalPunches } from "./models/BodyHrImportTerminalPunches.js";
@@ -10341,6 +10380,16 @@ export type { OccurrenceState } from "./models/OccurrenceState.js";
 export { occurrenceState } from "./models/OccurrenceState.js";
 export type { OfferReply } from "./models/OfferReply.js";
 export type { OfficeRunView } from "./models/OfficeRunView.js";
+export type { OldHour } from "./models/OldHour.js";
+export type { OldHourCreate } from "./models/OldHourCreate.js";
+export type { OldHourNotApproved } from "./models/OldHourNotApproved.js";
+export type { OldHourPropertiesOriginEnum } from "./models/OldHourPropertiesOriginEnum.js";
+export { oldHourPropertiesOriginEnum } from "./models/OldHourPropertiesOriginEnum.js";
+export type { OldHourRefusal } from "./models/OldHourRefusal.js";
+export type { OldHoursApproval } from "./models/OldHoursApproval.js";
+export type { OldHoursApproved } from "./models/OldHoursApproved.js";
+export type { OldHoursDay } from "./models/OldHoursDay.js";
+export type { OldHoursWaiting } from "./models/OldHoursWaiting.js";
 export type { OnboardingStatus } from "./models/OnboardingStatus.js";
 export type { OpenFinding } from "./models/OpenFinding.js";
 export type { OpsLogActionConflict } from "./models/OpsLogActionConflict.js";
@@ -11089,6 +11138,11 @@ export type { SettlementTier } from "./models/SettlementTier.js";
 export type { Severity } from "./models/Severity.js";
 export { severity } from "./models/Severity.js";
 export type { SeverityCounts } from "./models/SeverityCounts.js";
+export type { SheetGap } from "./models/SheetGap.js";
+export type { SheetHour } from "./models/SheetHour.js";
+export type { SheetHourPropertiesStatusEnum } from "./models/SheetHourPropertiesStatusEnum.js";
+export { sheetHourPropertiesStatusEnum } from "./models/SheetHourPropertiesStatusEnum.js";
+export type { SheetReport } from "./models/SheetReport.js";
 export type { ShiftAssignmentCreate } from "./models/ShiftAssignmentCreate.js";
 export type { ShiftAssignmentUpdate } from "./models/ShiftAssignmentUpdate.js";
 export type { ShiftCatalogCreate } from "./models/ShiftCatalogCreate.js";
@@ -14221,6 +14275,8 @@ export {
 export { binaryFileSchema } from "./zod/binaryFileSchema.js";
 export { blankFormTypeSchema } from "./zod/blankFormTypeSchema.js";
 export { bodyAuthLoginAccessTokenSchema } from "./zod/bodyAuthLoginAccessTokenSchema.js";
+export { bodyEregisterCheckOldSheetSchema } from "./zod/bodyEregisterCheckOldSheetSchema.js";
+export { bodyEregisterLoadOldSheetSchema } from "./zod/bodyEregisterLoadOldSheetSchema.js";
 export { bodyHrCreateReadSignDocumentSchema } from "./zod/bodyHrCreateReadSignDocumentSchema.js";
 export { bodyHrCreateReadSignVersionSchema } from "./zod/bodyHrCreateReadSignVersionSchema.js";
 export { bodyHrImportTerminalPunchesSchema } from "./zod/bodyHrImportTerminalPunchesSchema.js";
@@ -18144,6 +18200,24 @@ export {
   eregisterAddStationStatus422Schema,
 } from "./zod/eregisterAddStationSchema.js";
 export {
+  eregisterApproveOldHoursBodySchema,
+  eregisterApproveOldHoursErrorSchema,
+  eregisterApproveOldHoursResponseSchema,
+  eregisterApproveOldHoursStatus200Schema,
+  eregisterApproveOldHoursStatus401Schema,
+  eregisterApproveOldHoursStatus403Schema,
+  eregisterApproveOldHoursStatus422Schema,
+} from "./zod/eregisterApproveOldHoursSchema.js";
+export {
+  eregisterCheckOldSheetBodySchema,
+  eregisterCheckOldSheetErrorSchema,
+  eregisterCheckOldSheetResponseSchema,
+  eregisterCheckOldSheetStatus200Schema,
+  eregisterCheckOldSheetStatus401Schema,
+  eregisterCheckOldSheetStatus403Schema,
+  eregisterCheckOldSheetStatus422Schema,
+} from "./zod/eregisterCheckOldSheetSchema.js";
+export {
   eregisterCorrectRegisterObservationBodySchema,
   eregisterCorrectRegisterObservationErrorSchema,
   eregisterCorrectRegisterObservationPathObservationIdSchema,
@@ -18198,6 +18272,16 @@ export {
   eregisterEmailRegisterObservationStatus409Schema,
   eregisterEmailRegisterObservationStatus422Schema,
 } from "./zod/eregisterEmailRegisterObservationSchema.js";
+export {
+  eregisterEnterOldHourBodySchema,
+  eregisterEnterOldHourErrorSchema,
+  eregisterEnterOldHourResponseSchema,
+  eregisterEnterOldHourStatus204Schema,
+  eregisterEnterOldHourStatus401Schema,
+  eregisterEnterOldHourStatus403Schema,
+  eregisterEnterOldHourStatus409Schema,
+  eregisterEnterOldHourStatus422Schema,
+} from "./zod/eregisterEnterOldHourSchema.js";
 export {
   eregisterExportRegisterObservationsErrorSchema,
   eregisterExportRegisterObservationsQueryEndSchema,
@@ -18308,6 +18392,16 @@ export {
   eregisterListObservationSendsStatus422Schema,
 } from "./zod/eregisterListObservationSendsSchema.js";
 export {
+  eregisterListOldHoursErrorSchema,
+  eregisterListOldHoursQueryDaySchema,
+  eregisterListOldHoursQuerySchema,
+  eregisterListOldHoursResponseSchema,
+  eregisterListOldHoursStatus200Schema,
+  eregisterListOldHoursStatus401Schema,
+  eregisterListOldHoursStatus403Schema,
+  eregisterListOldHoursStatus422Schema,
+} from "./zod/eregisterListOldHoursSchema.js";
+export {
   eregisterListQcFlagsErrorSchema,
   eregisterListQcFlagsQueryElementSchema,
   eregisterListQcFlagsQueryLimitSchema,
@@ -18357,6 +18451,15 @@ export {
   eregisterListRegistryStationsStatus403Schema,
   eregisterListRegistryStationsStatus422Schema,
 } from "./zod/eregisterListRegistryStationsSchema.js";
+export {
+  eregisterLoadOldSheetBodySchema,
+  eregisterLoadOldSheetErrorSchema,
+  eregisterLoadOldSheetResponseSchema,
+  eregisterLoadOldSheetStatus200Schema,
+  eregisterLoadOldSheetStatus401Schema,
+  eregisterLoadOldSheetStatus403Schema,
+  eregisterLoadOldSheetStatus422Schema,
+} from "./zod/eregisterLoadOldSheetSchema.js";
 export {
   eregisterOverrideRegisterObservationBufrBodySchema,
   eregisterOverrideRegisterObservationBufrErrorSchema,
@@ -18457,6 +18560,18 @@ export {
   eregisterRecoverMissingHourStatus409Schema,
   eregisterRecoverMissingHourStatus422Schema,
 } from "./zod/eregisterRecoverMissingHourSchema.js";
+export {
+  eregisterRefuseOldHourBodySchema,
+  eregisterRefuseOldHourErrorSchema,
+  eregisterRefuseOldHourPathOldHourIdSchema,
+  eregisterRefuseOldHourPathSchema,
+  eregisterRefuseOldHourResponseSchema,
+  eregisterRefuseOldHourStatus204Schema,
+  eregisterRefuseOldHourStatus401Schema,
+  eregisterRefuseOldHourStatus403Schema,
+  eregisterRefuseOldHourStatus404Schema,
+  eregisterRefuseOldHourStatus422Schema,
+} from "./zod/eregisterRefuseOldHourSchema.js";
 export {
   eregisterRejectRegisterObservationBodySchema,
   eregisterRejectRegisterObservationErrorSchema,
@@ -24997,6 +25112,15 @@ export { occurrenceSchema } from "./zod/occurrenceSchema.js";
 export { occurrenceStateSchema } from "./zod/occurrenceStateSchema.js";
 export { offerReplySchema } from "./zod/offerReplySchema.js";
 export { officeRunViewSchema } from "./zod/officeRunViewSchema.js";
+export { oldHourCreateSchema } from "./zod/oldHourCreateSchema.js";
+export { oldHourNotApprovedSchema } from "./zod/oldHourNotApprovedSchema.js";
+export { oldHourPropertiesOriginEnumSchema } from "./zod/oldHourPropertiesOriginEnumSchema.js";
+export { oldHourRefusalSchema } from "./zod/oldHourRefusalSchema.js";
+export { oldHourSchema } from "./zod/oldHourSchema.js";
+export { oldHoursApprovalSchema } from "./zod/oldHoursApprovalSchema.js";
+export { oldHoursApprovedSchema } from "./zod/oldHoursApprovedSchema.js";
+export { oldHoursDaySchema } from "./zod/oldHoursDaySchema.js";
+export { oldHoursWaitingSchema } from "./zod/oldHoursWaitingSchema.js";
 export { onboardingStatusSchema } from "./zod/onboardingStatusSchema.js";
 export { openFindingSchema } from "./zod/openFindingSchema.js";
 export { opsLogActionConflictSchema } from "./zod/opsLogActionConflictSchema.js";
@@ -28509,6 +28633,10 @@ export { settlementSummarySchema } from "./zod/settlementSummarySchema.js";
 export { settlementTierSchema } from "./zod/settlementTierSchema.js";
 export { severityCountsSchema } from "./zod/severityCountsSchema.js";
 export { severitySchema } from "./zod/severitySchema.js";
+export { sheetGapSchema } from "./zod/sheetGapSchema.js";
+export { sheetHourPropertiesStatusEnumSchema } from "./zod/sheetHourPropertiesStatusEnumSchema.js";
+export { sheetHourSchema } from "./zod/sheetHourSchema.js";
+export { sheetReportSchema } from "./zod/sheetReportSchema.js";
 export { shiftAssignmentCreateSchema } from "./zod/shiftAssignmentCreateSchema.js";
 export { shiftAssignmentUpdateSchema } from "./zod/shiftAssignmentUpdateSchema.js";
 export { shiftCatalogCreateSchema } from "./zod/shiftCatalogCreateSchema.js";

@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-22
 
 **Audited 22 December 2026** against the eRegister routers and their dependencies.
-Of 33 operations, 24 lack a zone immediately after `/api/v1/eregister`.
+Of 39 operations, 24 lack a zone immediately after `/api/v1/eregister`.
 The [route catalogue](routes.md#eregister) finds zone words anywhere in the path.
 This audit uses [ADR-0025](../adr/0025-api-conventions.md) and the caller each
 handler admits. It changes no paths or permissions.
@@ -19,7 +19,7 @@ handler admits. It changes no paths or permissions.
   any of `eregister.observe`, `eregister.qc` or `eregister.send`. Other staff
   rows name the specific key checked instead. SYNOP validation also checks
   register access even though it uses `PublicRegisterSession`.
-- **Review** six existing `org` paths. Their intended audience under the current
+- **Review** twelve `org` paths. Their intended audience under the current
   checks is `admin`. The `key_holder` dependencies in `src/eregister/dependencies.py`
   check a staff permission without resolving `OrgContext`. Confirm the path
   with consumers before migration. Requiring an organisation would change access.
@@ -41,6 +41,12 @@ No operation serves only the caller's own records (`me`).
 | `eregisterGmsProLatestMetar` | GET | `/api/v1/eregister/gmspro/metar/latest` | org or admin | `GmsProReader` | Review |
 | `eregisterGetMissingHours` | GET | `/api/v1/eregister/org/missing-hours` | admin | `eregister.missing_hours.read` | Review |
 | `eregisterRecoverMissingHour` | POST | `/api/v1/eregister/org/missing-hours/recover` | admin | `eregister.missing_hours.recover` | Review |
+| `eregisterListOldHours` | GET | `/api/v1/eregister/org/old-hours` | admin | Register access | Review |
+| `eregisterEnterOldHour` | POST | `/api/v1/eregister/org/old-hours` | admin | Register access | Review |
+| `eregisterApproveOldHours` | POST | `/api/v1/eregister/org/old-hours/approve` | admin | `eregister.observations.accept` | Review |
+| `eregisterLoadOldSheet` | POST | `/api/v1/eregister/org/old-hours/sheet` | admin | Register access | Review |
+| `eregisterCheckOldSheet` | POST | `/api/v1/eregister/org/old-hours/sheet/check` | admin | Register access | Review |
+| `eregisterRefuseOldHour` | POST | `/api/v1/eregister/org/old-hours/{old_hour_id}/refuse` | admin | Register access; another person's hour `eregister.observations.reject` | Review |
 | `eregisterListQcFlags` | GET | `/api/v1/eregister/org/qc-flags` | admin | `eregister.qc_limits.read` | Review |
 | `eregisterListQcLimits` | GET | `/api/v1/eregister/org/qc-limits` | admin | `eregister.qc_limits.read` | Review |
 | `eregisterPutQcLimits` | PUT | `/api/v1/eregister/org/qc-limits/{element}` | admin | `eregister.qc_limits.set` | Review |

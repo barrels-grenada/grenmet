@@ -71,7 +71,7 @@ import { ERegisterWorkbook, NOT_TAKEN } from "./eregister-workbook";
 // live read succeeds the page shows loading, empty or error states; it never
 // shows sample observations as if they were recorded.
 
-const STATION = {
+export const STATION = {
   name: "Maurice Bishop International Airport",
   number: "78958",
   icao: "TGPY",
@@ -312,7 +312,7 @@ interface Hour {
   time_utc: string;
 }
 
-function hourOf(at: Date): Hour {
+export function hourOf(at: Date): Hour {
   return {
     day: String(at.getUTCDate()).padStart(2, "0"),
     time_utc: String(at.getUTCHours()).padStart(2, "0"),
@@ -332,7 +332,7 @@ function toBody(values: Record<string, unknown>) {
  * The form of a new observation. A measurement starts empty: a box nobody filled
  * must never pass for a reading.
  */
-function emptyForm(
+export function emptyForm(
   observerName: string | null | undefined,
   hour: Hour
 ): Record<string, string> {
@@ -346,7 +346,7 @@ function emptyForm(
   };
 }
 
-function holdsReadings(values: Record<string, string>): boolean {
+export function holdsReadings(values: Record<string, string>): boolean {
   return Object.entries(values).some(
     ([key, value]) => value.trim() !== "" && !NOT_READINGS.has(key)
   );
@@ -1671,6 +1671,15 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
               variant="outline"
             >
               WMO deliveries
+            </Button>
+          ) : null}
+          {canReadRegister ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/wxproducts/hourly/old" />}
+              variant="outline"
+            >
+              Old observations
             </Button>
           ) : null}
         </div>

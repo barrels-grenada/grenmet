@@ -46,12 +46,12 @@ async function renderLayout() {
 }
 
 describe("Barrels support address on bookings pages", () => {
-  it("links the platform support mailbox from the public business layout", async () => {
+  it("links the contact page, not the mailbox, from the public business footer", async () => {
     await renderLayout();
-    expect(screen.getByRole("link", { name: SUPPORT })).toHaveAttribute(
-      "href",
-      "mailto:support@barrels.gd"
-    );
+    expect(
+      screen.getByRole("link", { name: "Contact Barrels" })
+    ).toHaveAttribute("href", "https://barrels.gd/contact/");
+    expect(screen.queryByRole("link", { name: SUPPORT })).toBeNull();
   });
 
   it("links the terms and privacy pages from the public business footer", async () => {

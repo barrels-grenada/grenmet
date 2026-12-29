@@ -8,6 +8,9 @@ description: "Use when a change to an app screen or an API route is built and be
 **Does not apply** when the diff is only docs, only tests or only generated
 files. Say so and stop.
 
+**Warnings** (`apps/web/cap`, `apps/api/fastapi/src/cap`): [cap.md](cap.md) starts
+the desk with the cases that broke it before. Follow it together with this page.
+
 ## Limits
 
 Local addresses only, never staging or production. Submit, send, issue or

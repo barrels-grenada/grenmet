@@ -16,6 +16,7 @@ export type LegacyStoredProduct = {
   };
   revision: number;
   publishedRevision: number | null;
+  publishedIssuedAt?: string | null;
   /**
    * Format: `date-time`
    */

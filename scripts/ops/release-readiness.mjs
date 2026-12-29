@@ -12,6 +12,7 @@
 //   5. no journey in that run skipped, unless it is on the written list
 //      accepted-journey-skips.json and its review date has not passed (#4343),
 //   6. no `incident` issue is open,
+//   7. every public site on staging serves that commit (public-sites.mjs),
 // and prints a one-screen report. Exit 0 only when every check passes. The
 // release request message must quote the report and the Staging Smoke run link.
 // The list in 5 is read at the judged commit, not from this checkout. A failed
@@ -28,6 +29,7 @@ import {
   PARKED_WARNING,
   parkedSpecs,
 } from "./parked-journeys.mjs";
+import { describe, siteStates } from "./public-sites.mjs";
 
 const VERSION = /^v\d+\.\d+\.\d+$/u;
 const SHA = /^[0-9a-f]{40}$/u;
@@ -463,6 +465,19 @@ export function checkIncidents(open) {
   );
 }
 
+// A read that fails is NOT READY, never a pass.
+function checkSites(sha, api, repo) {
+  const name = "Public sites on staging serve this commit";
+  try {
+    const { ok, detail } = describe(
+      siteStates({ sha, env: "staging", api, repo })
+    );
+    return result(name, ok, detail);
+  } catch (error) {
+    return result(name, false, `could not be read: ${oneLine(error?.message)}`);
+  }
+}
+
 function mark(check) {
   if (!check.ok) return "FAIL";
   return check.warn ? "WARN" : "PASS";
@@ -567,6 +582,7 @@ export function run({
       today,
     }),
     checkIncidents(incidents),
+    checkSites(sha, api, repo),
   ];
   return { checks, report: renderReport({ version, sha, tag, checks }) };
 }

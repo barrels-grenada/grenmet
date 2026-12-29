@@ -704,8 +704,8 @@ access policy on every request. Account activation alone grants no authoring acc
 
 | Endpoint                                       | Contract                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/wxproducts/products`              | `{ products: StoredProduct[] }`; all authorized authored product kinds/dates, including drafts and historical products; newest update first with ID tie-break. Optional `kind` and `issue_date` filters (date includes undated drafts), `limit` (1–100, default 100), `offset` (default 0). |
-| `POST /api/v1/wxproducts/products`             | Body: `id`, `expectedRevision`, `kind`, `values`, `action` (`draft`, `publish`, `withdraw`), `changeSummary`, `reviewed`; returns `StoredProduct`                                                                                                                                           |
+| `GET /api/v1/wxproducts/products`              | `{ products: StoredProduct[] }`; all authorized authored product kinds/dates, including drafts and historical products; newest update first with ID tie-break. Optional `kind` and `issue_date` filters (date includes undated drafts; with `include_published_issue_date=true` also products whose published revision has that date), `limit` (1–100, default 100), `offset` (default 0). |
+| `POST /api/v1/wxproducts/products`             | Body: `id`, `expectedRevision`, `kind`, `values`, `action` (`draft`, `publish`, `withdraw`), `changeSummary`, `reviewed`; returns `StoredProduct`, which also gives `publishedIssuedAt`, the issue time of the published revision (null without one)                                                                                                                                           |
 | `GET /api/v1/wxproducts/products/{id}/history` | `{ history: [...] }`; up to 100 newest permitted revisions, exposing action, revision, actor name, note and timestamp, never revision content or actor IDs                                                                                                                                  |
 
 ### Tracked tropical systems (added 24 Oct 2026)
@@ -1623,11 +1623,15 @@ check is proposed in a GitHub issue.
   `expire_cap_alerts`. `never` and `unknown` are not failures: a fresh environment or a
   Redis flush leaves no time, which is not the same as a broken job. A failed run does not
   refresh the time, so a job that keeps failing still goes stale.
-- `email_outbox`: `pending`, `stale_pending` (due more than `OUTBOX_STALE_MINUTES` ago),
-  and `dead_last_window` (dead in `OUTBOX_DEAD_WINDOW_HOURS`) for `email.send` and
-  `email.deliver` rows.
+- `email_outbox`: `pending` and `stale_pending` count `email.send` and `email.deliver`
+  rows. Overdue means more than `OUTBOX_STALE_MINUTES` past the planned try, so a mail that
+  waits hours for its next try is only pending. `dead_last_window` counts the emails lost in
+  `OUTBOX_DEAD_WINDOW_HOURS`: every try failed, or their useful time ran out; notification
+  emails too. `dead_last_hour` counts those of the last hour and `lost_warnings` those of the
+  window that carried a weather warning. An address the provider refused is not counted.
 - `healthy` is true only when every enabled feed is `fresh`, no alerting job is `stale`,
-  and the email backlog is at or under `OUTBOX_ALERT_THRESHOLD`. `telemetry_available:
+  `stale_pending` is at or under `OUTBOX_ALERT_THRESHOLD`, no warning email was lost, and
+  fewer than 5 emails were lost in an hour and fewer than 10 in the window. `telemetry_available:
   false` means the success times could not be read, so `healthy` is false.
 
 `GET /api/v1/monitoring/admin/freshness/probe` is the token-free uptime check for
@@ -1635,7 +1639,8 @@ Better Stack. It takes `Authorization: Bearer <MONITORING_PROBE_TOKEN>` (a heade
 query string) and answers 200 `{healthy: true, checked_at, failing_checks: []}` when
 `healthy` above is true, or 503 with the same shape and failing check names such as
 `feed:cap_feeds`, `job:enqueue_booking_reminders`, `telemetry`,
-`email_outbox.stale_pending` or `email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
+`email_outbox.stale_pending`, `email_outbox.lost_warnings`, `email_outbox.dead_last_hour`
+or `email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
 and more than 60 calls a minute from one address 429. It carries no counts or recipients.
 
 Success times are written to Redis (`telemetry:v1:<env>:feed-success` for feeds,

@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-412 variables.
+413 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -55,6 +55,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
 | `AVIATIONMET_ANTHROPIC_API_KEY` | api: aviationmet | yes | no | hidden (secret) |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | api: aviationmet | no | no | `"gaa"` |
+| `AVIATIONMET_REPORT_LOOKUP_ENABLED` | api: aviationmet | no | no | `true` |
 | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | api: aviationmet | no | no | `200` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |
 | `AWC_CACHE_SECONDS` | api: eregister | no | no | `600` |
@@ -158,6 +159,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
+| `EREGISTER_OBS_EMAIL_USEFUL_MINUTES` | api: eregister | no | no | `60` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED` | api: eregister | no | no | `true` |
 | `EVENTS_APP_URL` | api: auth; web: account, auth | no | no | api auth: `"http://localhost:3009"`; web account, web auth: unset |
@@ -265,7 +267,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
-| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `5` |
+| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `11` |
 | `NOTIFICATIONS_WEB_BASE_URL` | api: notifications | no | no | `"http://localhost:3001"` |
 | `OPENSKY_API_URL` | api: flights | no | no | `"https://opensky-network.org/api"` |
 | `OPENSKY_CLIENT_ID` | api: flights | no | no | unset |

@@ -29,7 +29,8 @@ Never ask the owner for a release until this passes (Sprint 2 retro, #3971):
 `node scripts/ops/release-readiness.mjs --version vX.Y.Z [--sha <staging sha>]`.
 It checks staging has commits production lacks, the Commit blog post and
 `docs/releases/vX.Y.Z.md` are on staging, CI is green, the `Staging Smoke` run for
-that exact sha passed smoke, journeys and verify, and no `incident` issue is open.
+that exact sha passed smoke, journeys and verify, no `incident` issue is open, and every public
+site on staging serves that commit (`scripts/ops/public-sites.mjs`).
 Exit 0 means ready. The release request quotes its report and the Staging Smoke
 run link. On a failure, fix it first; do not ask.
 

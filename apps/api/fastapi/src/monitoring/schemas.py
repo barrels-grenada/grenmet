@@ -59,7 +59,12 @@ class JobFreshness(BaseModel):
 class EmailOutboxBacklog(BaseModel):
     pending: int
     stale_pending: int
+    #: Emails lost in the last ``dead_window_hours``: every try failed, or their
+    #: useful time ran out.
     dead_last_window: int
+    dead_last_hour: int
+    #: Those of ``dead_last_window`` that carried a weather warning.
+    lost_warnings: int
     dead_window_hours: int
     stale_after_minutes: int
 
@@ -77,8 +82,8 @@ class ProbeReport(BaseModel):
     """The uptime probe answer: a verdict and failing check names, nothing personal.
 
     Failing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,
-    ``telemetry``, ``email_outbox.stale_pending`` or
-    ``email_outbox.dead_last_window``.
+    ``telemetry``, ``email_outbox.stale_pending``, ``email_outbox.lost_warnings``,
+    ``email_outbox.dead_last_hour`` or ``email_outbox.dead_last_window``.
     """
 
     healthy: bool

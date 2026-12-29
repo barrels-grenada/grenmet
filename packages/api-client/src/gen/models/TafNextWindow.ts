@@ -4,9 +4,13 @@
  */
 
 /**
- * @description The next routine TAF: issue it by ``issue_at`` for this validity.
+ * @description The next routine TAF: issue it from ``issue_from``, by ``issue_at``.
  */
 export type TafNextWindow = {
+  /**
+   * Format: `date-time`
+   */
+  issue_from: string;
   /**
    * Format: `date-time`
    */

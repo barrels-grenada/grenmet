@@ -10,13 +10,14 @@ import { buildApiProxyUrl } from "@/lib/api-proxy-target";
 import { getAuthApiBaseUrl } from "@/lib/auth-config";
 import { isBackgroundRequest } from "@/lib/background-request";
 import { env } from "@/lib/env";
-import { OLD_REGISTER_PAGE, PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
+import { OLD_REGISTER_PAGE } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import {
   isOldRegisterCheck,
   isSameOrigin,
   isWriteMethod,
   pageAccountRefusal,
+  refusalStatus,
 } from "@/lib/request-guards";
 import type { SessionAccessTokenResponse } from "@/lib/server-session";
 import {
@@ -269,7 +270,7 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   if (refusal) {
     return NextResponse.json(refusal, {
       headers: { "cache-control": "no-store" },
-      status: PAGE_ACCOUNT_STATUS,
+      status: refusalStatus(refusal, upstreamUrl.pathname),
     });
   }
 

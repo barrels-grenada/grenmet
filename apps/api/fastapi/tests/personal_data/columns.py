@@ -26,7 +26,7 @@ PERSON = re.compile(
     re.I,
 )
 FREE = re.compile(
-    r"(^|_)(note|notes|comment|comments|message|body|reason|description|details|text|remarks"
+    r"(^|_)(note|notes|comment|comments|message|body|reason|description|details|text|remarks?"
     r"|payload|changes|snapshot|answers|data|meta|metadata|props|context|content|summary"
     r"|reply|response|caption|alt|pdf|raw|html|statement|params)(_|$)",
     re.I,

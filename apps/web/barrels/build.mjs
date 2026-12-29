@@ -12,6 +12,7 @@ import {
   renderStore,
   SELF_ID,
 } from "./store.build.mjs";
+import { versionAssets } from "./versions.build.mjs";
 
 const directory = new URL("./", import.meta.url);
 const foundation = readFileSync(
@@ -292,6 +293,8 @@ writeFileSync(
   new URL("tokens.css", output),
   `:root {${tokens}\n}\n${brandTokens}`
 );
+// Last of the files that pages load: their links carry a version from here on.
+versionAssets(output, PAGES);
 // Cloudflare Pages redirects. The products page became the store home
 // (#2475), so its old address keeps working.
 writeFileSync(

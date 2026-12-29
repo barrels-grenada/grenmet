@@ -19,6 +19,7 @@
     --gaa-blue: #1450b8;
     --gaa-gold: #f7bd36;
     --gaa-green: #007a47;
+    --gaa-coral: #ff9a83;
 
     --gaa-navy: #0b1534;
     --gaa-link: #1450b8;
@@ -91,9 +92,6 @@
   --text-head: clamp(2rem, 3.7vw, 3.5rem);
   --text-head--line-height: 1.06;
   --text-head--letter-spacing: -0.04em;
-  --text-code: clamp(min(45vw, 8.125rem), 19.6vw, 18.75rem);
-  --text-code--line-height: 0.84;
-  --text-code--letter-spacing: -0.075em;
   --text-giant: clamp(min(39vw, 7rem), 20.5vw, 20rem);
   --text-giant--line-height: 0.8;
   --text-giant--letter-spacing: -0.085em;
@@ -104,6 +102,7 @@
   --color-gaa-blue: var(--gaa-blue);
   --color-gaa-gold: var(--gaa-gold);
   --color-gaa-green: var(--gaa-green);
+  --color-gaa-coral: var(--gaa-coral);
   --color-gaa-ink: var(--gaa-ink);
   --color-gaa-muted: var(--gaa-muted);
   --color-gaa-sky: var(--gaa-sky);
@@ -134,34 +133,111 @@ h3 {
   text-wrap: balance;
 }
 
-/* A code of three or four letters, filled with a photo of its airport. */
-.photo-code {
-  color: transparent;
-  background-clip: text;
-  background-size: cover;
+/* An airport as an aircraft window: the chosen one opens wide. */
+.airport-window {
+  transition: flex-grow 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
-.outline-code {
-  color: transparent;
-  -webkit-text-stroke: 2px #8ea2e0;
+
+/* The history along a dotted line: down the page on a phone, across from a tablet up. */
+.flight-path {
+  position: relative;
+  view-timeline: --flight-path;
 }
-:is(a, button):hover > .outline-code {
-  -webkit-text-stroke-color: var(--gaa-gold);
+.flight-path::before {
+  position: absolute;
+  inset-block: 10px;
+  left: 20px;
+  content: "";
+  border-left: 4px dotted var(--gaa-link);
 }
-/* Windows high contrast removes the photo: the letters must still show. */
-@media (forced-colors: active) {
-  .photo-code,
-  .outline-code {
-    color: CanvasText;
-    -webkit-text-stroke: 0;
-    background: none;
+.flight-path-plane {
+  position: absolute;
+  top: calc(100% - 4.5rem);
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+/* The drawing points up and to the right. */
+.flight-path-plane svg {
+  rotate: 135deg;
+}
+@media (width >= 48rem) {
+  .flight-path::before {
+    inset: 24px 0 auto;
+    border-top: 5px dotted var(--gaa-link);
+    border-left: 0;
+  }
+  .flight-path-plane {
+    top: 0;
+    left: calc(100% - 6.5rem);
+    width: 54px;
+    height: 54px;
+  }
+  .flight-path-plane svg {
+    rotate: 45deg;
+  }
+}
+
+/* Round photos that drift a little against each other. */
+.bubbles > * {
+  position: absolute;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* Only the reader's own scrolling moves these. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .flight-path-plane {
+      animation: fly-down linear both;
+      animation-timeline: --flight-path;
+      animation-range: entry 80% exit 10%;
+    }
+    @media (width >= 48rem) {
+      .flight-path-plane {
+        animation-name: fly-across;
+      }
+    }
+    .bubbles > * {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .airport-window {
+    transition: none;
+  }
+}
+@keyframes fly-down {
+  from {
+    top: 0;
+  }
+}
+@keyframes fly-across {
+  from {
+    left: 0;
+  }
+}
+@keyframes drift {
+  from {
+    translate: 0 var(--drift);
+  }
+  to {
+    translate: 0 calc(var(--drift) * -1);
   }
 }
 
 /* One visible focus ring: blue on light fields, gold on dark ones. */
 :focus-visible {
-  outline: 3px solid var(--gaa-link);
-  outline-offset: 4px;
+  outline: 3px solid var(--focus-ring, var(--gaa-link));
+  outline-offset: var(--focus-offset, 4px);
 }
-.on-dark :focus-visible {
-  outline-color: var(--gaa-gold);
+.on-dark {
+  --focus-ring: var(--gaa-gold);
 }

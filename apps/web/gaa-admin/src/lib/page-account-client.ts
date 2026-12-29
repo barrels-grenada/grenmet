@@ -1,5 +1,6 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { BrowserSession } from "@barrelsgd/api-client";
 import { createClient } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
@@ -68,6 +69,14 @@ export function writeWentThrough(sent: SentWrite) {
   if (sent.waits === waits) waitForAccount(false);
 }
 
+/**
+ * For a call outside React Query: when it was refused because the sign-in is locked or
+ * over, the page is covered now and not at its next check. What was typed stays.
+ */
+export function checkIfRefused(answer: { status: number } | undefined) {
+  if (answer?.status === 401 && !waitsForItsAccount()) checkSignIn();
+}
+
 export const closeAccountChange = () => setChange(null);
 
 /** A call of the page at `path` was refused: that page waits for its account. */
@@ -116,6 +125,8 @@ export class AccountChangedError extends Error {
     );
   }
 }
+
+type Person = AccountChangedBody["signed_in"];
 
 const pageOf = (user: SessionUserPublic) => ({
   email: user.email,
@@ -170,6 +181,7 @@ export function accountClient(user: SessionUserPublic) {
   client.interceptors.response.use((answer, call) => {
     const sent = call && writes.get(call);
     if (answer.response.ok && sent) writeWentThrough(sent);
+    checkIfRefused(answer.response);
     if (
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)
@@ -191,4 +203,25 @@ export type AccountClient = ReturnType<typeof accountClient>;
 export function useAccountClient() {
   const user = useSessionUser();
   return useMemo(() => accountClient(user), [user]);
+}
+
+/**
+ * The same for a server action that puts a name on a record: it gets the account of
+ * the page, checks it with `clientForAccount`, and answers with `signedIn` when
+ * somebody else is signed in by then.
+ */
+export function useNamedAction() {
+  const user = useSessionUser();
+  return async <T extends { signedIn?: Person } | object>(
+    action: (account: string) => Promise<T>
+  ): Promise<T> => {
+    const sent = { path: window.location.pathname, waits };
+    const outcome = await action(user.id);
+    if ("signedIn" in outcome && outcome.signedIn) {
+      showAccountChange(user, outcome.signedIn, sent.path);
+    } else if (!("error" in outcome) && sent.waits === waits) {
+      waitForAccount(false);
+    }
+    return outcome;
+  };
 }

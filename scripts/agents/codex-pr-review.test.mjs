@@ -7,57 +7,60 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import {
-  buildBwrapArgs,
   buildCodexArgs,
   buildPrompt,
-  checkToolchainRoot,
+  countCommands,
   DEFAULT_MODEL,
   EXIT_BLOCKING,
   EXIT_CLEAN,
   EXIT_ERROR,
   EXIT_NO_VERDICT,
   extractVerdict,
-  isMiseShim,
   isSafePath,
   loginSecrets,
   makeRunner,
-  minimalEnv,
+  materialiseTree,
+  openedFiles,
   parseArgs,
   parseCatFileBatch,
   parseLsTree,
   redactSecrets,
   removeOnSignal,
-  resolveCodex,
   run,
-  sandboxWorks,
   sanitizeForTerminal,
   sweepStale,
-  systemBindArgs,
-  toolchainRoot,
   trackOutDir,
   UsageError,
   unpackTree,
+  visibleToolchain,
 } from "./codex-pr-review.mjs";
+import { readWritten } from "./codex-review.mjs";
+import { hasReadSource } from "./codex-review-events.mjs";
 
 const HEAD_SHA = "a".repeat(40);
 const MERGE_SHA = "b".repeat(40);
 const BASE_SHA = "c".repeat(40);
 const OTHER_SHA = "d".repeat(40);
 const MAIN = "/srv/grenmet";
-const CODEX_BIN = "/opt/codex/lib/node_modules/@openai/codex/bin/codex.js";
-const NOT_ON_PATH = /codex CLI is not on PATH/u;
-const NO_BWRAP = /bubblewrap \(bwrap\) is missing.*--unconfined/su;
-const UNCONFINED_WARNING = /WARNING: --unconfined/u;
+const NOT_REGULAR = /is not a regular file/u;
+const TOO_MANY_FILES = /over the limit of 60000 for the copy/u;
+const OVER_COPY_LIMIT = /over the limit of 400 MB/u;
+const SYSTEMD_RUN = "/usr/bin/systemd-run";
+const NOT_INSTALLED = /codex CLI is not installed beside node/u;
+const TOOLCHAIN = "/usr";
+const UNSEEN_NODE = /which the review could not see/u;
+const READ_NOTHING = /^Verdict: none \(codex opened no changed source file/u;
 const NOT_MERGED = /is not merged/u;
 const NO_CHATGPT_LOGIN = /not signed in with ChatGPT/u;
 const LOGIN_OUTPUT = /Logged in using an API key/u;
@@ -72,14 +75,12 @@ const KEPT = /kept the private temp directory/u;
 const REVIEW_DIR = /^codex-pr-review-/u;
 const TOKEN_WARNING =
   /WARNING: the Codex output contained a Codex login token/u;
-const REFUSE_ROOT = /refusing to bind/u;
 const FAKE_TOKEN = "test-codex-login-token-01-not-a-secret";
 const DEFAULT_AUTH = JSON.stringify({
   auth_mode: "chatgpt",
   tokens: { access_token: "test-codex-login-token-00-not-a-secret" },
 });
 const NO_TOKEN = /has no token this script recognises/u;
-const NO_HOME = /HOME is not set/u;
 const ESC = String.fromCharCode(0x1b);
 
 const clean = (sha = HEAD_SHA) => `Verdict: no blocking findings (${sha})`;
@@ -88,22 +89,19 @@ const blocking = (sha = HEAD_SHA) => `Verdict: blocking findings (${sha})`;
 // ---------------------------------------------------------------- arguments
 
 test("parseArgs reads the PR number and the flags in any order", () => {
-  const options = parseArgs(
-    ["--merged", "17", "--keep", "--unconfined", "--dry-run"],
-    { env: {} }
-  );
+  const options = parseArgs(["--merged", "17", "--keep", "--dry-run"], {
+    env: {},
+  });
   assert.equal(options.pr, 17);
   assert.equal(options.merged, true);
   assert.equal(options.keep, true);
-  assert.equal(options.unconfined, true);
   assert.equal(options.dryRun, true);
   const plain = parseArgs(["2214"], { env: {} });
   assert.equal(plain.keep, false);
   assert.equal(plain.merged, false);
-  assert.equal(plain.unconfined, false, "confined by default");
 });
 
-test("parseArgs rejects bad input, including the removed --worktree flag", () => {
+test("parseArgs rejects bad input, including the removed --worktree and --unconfined flags", () => {
   for (const argv of [
     [],
     ["abc"],
@@ -112,6 +110,7 @@ test("parseArgs rejects bad input, including the removed --worktree flag", () =>
     ["12", "13"],
     ["12", "--post"],
     ["12", "--worktree", "/tmp/x"],
+    ["12", "--unconfined"],
   ]) {
     assert.throws(
       () => parseArgs(argv, { env: {} }),
@@ -207,27 +206,31 @@ test("a quoted verdict earlier never counts, even when the last line is junk", (
 
 // ------------------------------------------------------- prompt and command
 
-test("the codex command names the model, skips the git check, is read-only at high effort", () => {
+test("the codex command names the model, loads the strict profile, has no apps and runs at high effort", () => {
   const args = buildCodexArgs({
     dir: "/private/tree",
     lastMessageFile: "/private/last.md",
     model: "gpt-6.3-astra",
-    prompt: "PROMPT",
   });
   assert.deepEqual(args, [
     "exec",
     "-m",
     "gpt-6.3-astra",
+    "--strict-config",
+    "--ephemeral",
     "--skip-git-repo-check",
-    "--sandbox",
-    "read-only",
+    "--disable",
+    "apps",
+    "--disable",
+    "hooks",
+    "--json",
     "-c",
     "model_reasoning_effort=high",
     "-C",
     "/private/tree",
     "--output-last-message",
     "/private/last.md",
-    "PROMPT",
+    "-",
   ]);
 });
 
@@ -265,146 +268,207 @@ test("the prompt treats inputs as untrusted and asks for the exact verdict line"
   );
 });
 
-test("minimalEnv passes only the allow-list and the given homes, never a token, key or GitHub variable", () => {
-  const env = minimalEnv(
-    {
-      AWS_SECRET_ACCESS_KEY: "test-aws-secret-01",
-      CODEX_HOME: "/home/r/.codex",
-      GH_TOKEN: "test-gh-token-01",
-      GITHUB_TOKEN: "test-github-token-01",
-      HOME: "/home/r",
-      LANG: "C.UTF-8",
-      OPENAI_API_KEY: "test-openai-key-01",
-      PATH: "/usr/bin",
-      SSH_AUTH_SOCK: "/run/ssh.sock",
-      TERM: "xterm",
-    },
-    { codexHome: "/private/codex-home", home: "/private/home" }
+test("countCommands counts the commands that worked, never a message about them", () => {
+  assert.deepEqual(
+    countCommands(
+      [command(0), command(1), command(null), message(command(0)), "not json"]
+        .flat()
+        .join("\n")
+    ),
+    { failed: 2, worked: 1 }
   );
-  assert.deepEqual(env, {
-    CODEX_HOME: "/private/codex-home",
-    HOME: "/private/home",
-    LANG: "C.UTF-8",
-    PATH: "/usr/bin",
-    TERM: "xterm",
-  });
-  assert.deepEqual(minimalEnv({ HOME: "/home/r", PATH: "/usr/bin" }), {
-    PATH: "/usr/bin",
-  });
+  assert.deepEqual(countCommands(undefined), { failed: 0, worked: 0 });
 });
 
-// ------------------------------------------------------------- confinement
-
-test("toolchainRoot binds an npm prefix, a node prefix or a binary's directory, never /usr", () => {
-  assert.equal(toolchainRoot(CODEX_BIN), "/opt/codex");
-  assert.equal(
-    toolchainRoot("/home/r/.nvm/versions/node/v24.0.0/bin/node"),
-    "/home/r/.nvm/versions/node/v24.0.0"
-  );
-  assert.equal(toolchainRoot("/home/r/.local/bin/codex"), "/home/r/.local/bin");
-  assert.equal(toolchainRoot("/usr/bin/node"), null);
-});
-
-test("buildBwrapArgs exposes only system paths, the toolchain, the temp dir and a read-only copy", () => {
-  const args = buildBwrapArgs({
-    env: { HOME: "/tmp/o/home", PATH: "/usr/bin" },
-    outDir: "/tmp/o",
-    roots: ["/opt/codex"],
-    system: ["--ro-bind", "/usr", "/usr"],
-    tree: "/tmp/o/tree",
-  });
-  const text = args.join(" ");
-  for (const part of [
-    "--unshare-all",
-    "--share-net",
-    "--die-with-parent",
-    "--new-session",
-    "--clearenv",
-    "--ro-bind /usr /usr",
-    "--ro-bind /opt/codex /opt/codex",
-    "--bind /tmp/o /tmp/o",
-    "--ro-bind /tmp/o/tree /tmp/o/tree",
-    "--setenv HOME /tmp/o/home",
-    "--chdir /tmp/o/tree",
-  ]) {
-    assert.ok(text.includes(part), part);
+test("openedFiles counts only a command that opens one named file", (t) => {
+  const parent = mkdtempSync(join(tmpdir(), "codex-opened-files-"));
+  t.after(() => rmSync(parent, { force: true, recursive: true }));
+  const dir = join(parent, "tree");
+  const page = "app/(admin)/my page.tsx";
+  for (const name of ["a.py", "src/b.py", "AGENTS.md", page]) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), "x = 1\n");
   }
-  assert.ok(
-    text.indexOf("--tmpfs /tmp") < text.indexOf("--bind /tmp/o"),
-    "the temp dir is bound over the fresh /tmp, not hidden by it"
-  );
-  assert.ok(
-    text.indexOf("--bind /tmp/o /tmp/o") <
-      text.indexOf("--ro-bind /tmp/o/tree"),
-    "the copy is read-only on top of the writable temp dir"
-  );
-  assert.equal(args.at(-1), "--");
-  assert.ok(!text.includes(homedir()), "nothing of the real home");
-});
+  writeFileSync(join(parent, "pr-7.diff"), "+x = 1\n");
+  mkdirSync(join(parent, "outside"));
+  writeFileSync(join(parent, "outside", "secret.py"), "x = 1\n");
+  symlinkSync(join(parent, "outside"), join(dir, "link"));
+  symlinkSync(join(parent, "outside", "secret.py"), join(dir, "link.py"));
+  symlinkSync("a.py", join(dir, "inside.py"));
+  const opened = (line, output = "x = 1\n", exit = 0) =>
+    openedFiles(command(exit, line, output), { dir });
+  const sh = (script) => `/bin/bash -lc "${script}"`;
 
-test("systemBindArgs never binds /etc/ssl/private or the home directory", () => {
-  const text = systemBindArgs().join(" ");
-  assert.ok(text.includes("--ro-bind /usr /usr"));
-  assert.ok(!text.includes("/etc/ssl/private"));
-  assert.ok(!text.includes(homedir()));
-});
-
-// The real sandbox, where this machine can create one (CI runners may not).
-function bwrapReady() {
-  return sandboxWorks(spawnSync, systemBindArgs(), process.env);
-}
-
-test("inside bwrap, host secrets and the home directory cannot be read and the copy cannot be written", (t) => {
-  if (!bwrapReady()) {
-    t.skip("bwrap cannot create a sandbox here");
-    return;
-  }
-  const root = mkdtempSync(join(tmpdir(), "codex-pr-review-test-bwrap-"));
-  t.after(() => rmSync(root, { force: true, recursive: true }));
-  const secret = join(root, "secret.txt");
-  writeFileSync(secret, "test-secret-value-01\n");
-  const outDir = join(root, "out");
-  const tree = join(outDir, "tree");
-  mkdirSync(tree, { recursive: true });
-  writeFileSync(join(tree, "readme.txt"), "visible\n");
-  const codex = resolveCodex(process.env);
-  const roots =
-    codex?.roots ?? [toolchainRoot(process.execPath)].filter(Boolean);
-  const args = buildBwrapArgs({
-    env: minimalEnv(process.env, { home: join(outDir, "home") }),
-    outDir,
-    roots,
-    system: systemBindArgs(),
-    tree,
-  });
-  const script = [
-    'for f in "$@"; do if cat "$f" >/dev/null 2>&1; then echo "READ $f"; else echo "DENIED $f"; fi; done',
-    'if touch planted 2>/dev/null; then echo "WROTE copy"; else echo "copy read-only"; fi',
-    'if touch ../note 2>/dev/null; then echo "WROTE temp"; fi',
-  ].join("; ");
-  const hostile = [
-    secret,
-    join(homedir(), ".ssh", "known_hosts"),
-    join(homedir(), ".config", "gh", "hosts.yml"),
-    join(homedir(), ".codex", "auth.json"),
-    "/etc/ssl/private/ssl-cert-snakeoil.key",
+  const counted = [
+    [`/bin/bash -lc 'cat ${dir}/a.py'`, "a.py"],
+    [sh(`cat -n ${dir}/a.py`), "a.py"],
+    [sh(`nl -ba ${dir}/a.py`), "a.py"],
+    [sh(`sed -n '1,9p' ${dir}/src/b.py`), "src/b.py"],
+    [sh(`sed -n '1,9p;20,\\$p' ${dir}/src/b.py`), "src/b.py"],
+    [sh(`head -n 20 ${dir}/a.py`), "a.py"],
+    [sh(`cat '${dir}/${page}'`), page],
+    [sh(`cat \\"${dir}/${page}\\"`), page],
+    [sh(`cat ${dir}/AGENTS.md`), "AGENTS.md"],
   ];
-  const result = spawnSync(
-    "bwrap",
-    [...args, "/bin/sh", "-c", script, "sh", ...hostile, "readme.txt"],
-    { encoding: "utf8" }
-  );
-  assert.equal(result.status, 0, result.stderr);
-  for (const path of hostile) {
-    assert.ok(result.stdout.includes(`DENIED ${path}`), path);
+  for (const [line, path] of counted) {
+    assert.deepEqual(opened(line), [path], line);
   }
-  assert.ok(result.stdout.includes("READ readme.txt"));
-  assert.ok(result.stdout.includes("copy read-only"));
-  assert.ok(result.stdout.includes("WROTE temp"));
-  assert.ok(!result.stdout.includes("test-secret-value-01"));
+  const ignored = [
+    // Where a relative path starts is not known.
+    "cat a.py",
+    `cd ${dir} && cat a.py`,
+    // The status of a pipe hides a failed read.
+    `cat ${dir}/a.py | head -200`,
+    `nl -ba ${dir}/a.py | sed -n '1,9p'`,
+    `rg -n x ${dir}/a.py`,
+    `rg -n private ${dir}/src -g a.py`,
+    `cat ${dir}/a.py ${dir}/src/b.py`,
+    `cat ${dir}/a.py; cat ${dir}/src/b.py`,
+    `cat ${dir}/a.py && sed -n '1,9p' ${dir}/src/b.py`,
+    `cat ${dir}/a.py\ncat ${dir}/src/b.py`,
+    `cat ${dir}/*.py`,
+    `cat ${dir}/{a,b}.py`,
+    `for f in a.py; do cat ${dir}/a.py; done`,
+    "cat \\$f",
+    `cat ${dir}/a.py > b.py`,
+    `cat ${dir}/a.py || true`,
+    "cat \\$(ls)",
+    `ls ${dir}/a.py`,
+    `test -f ${dir}/a.py`,
+    `cat ${parent}/pr-7.diff`,
+    `cat ${dir}/../pr-7.diff`,
+    `cat ${dir}/missing.py`,
+    `cat ${dir}/src`,
+    `cat ${dir}/link/secret.py`,
+    `cat ${dir}/link.py`,
+    `cat ${dir}/inside.py`,
+  ];
+  for (const script of ignored) {
+    assert.deepEqual(opened(sh(script)), [], script);
+  }
+  assert.deepEqual(opened(sh(`cat ${dir}/a.py`), "x = 1", 1), [], "failed");
+  writeFileSync(join(dir, "empty.py"), "");
+  writeFileSync(join(dir, "blank.py"), "\n\n");
+  assert.deepEqual(opened(sh(`cat ${dir}/empty.py`), ""), ["empty.py"]);
+  assert.deepEqual(opened(sh(`cat ${dir}/blank.py`), "\n\n"), ["blank.py"]);
+  assert.deepEqual(opened(sh(`cat ${dir}/empty.py`), "", 1), []);
+  assert.deepEqual(opened(sh(`sed -n '9p' ${dir}/a.py`), "\n"), [], "no text");
+  assert.deepEqual(opened(`cat ${dir}/a.py`), [], "not a shell call");
+  assert.deepEqual(openedFiles(`null\n${message("cat a.py")}\n{`, { dir }), []);
+  assert.deepEqual(openedFiles(undefined, { dir }), []);
+});
+
+test("openedFiles stays quick on commands made to be slow", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-opened-slow-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const start = performance.now();
+  for (const text of [" ", "1", "a", "'", '"', "\\", '\\"', ";", " |", "p,"]) {
+    for (const before of ["cat ", "sed -n ", "sed -n '", "cat a "]) {
+      const script = `${before}${text.repeat(2000)}`.slice(0, 4000);
+      openedFiles(command(0, `bash -lc "${script}"`, "x"), { dir });
+      openedFiles(command(0, `bash -lc '${script}'`, "x"), { dir });
+    }
+  }
+  assert.ok(performance.now() - start < 2000);
+});
+
+test("materialiseTree refuses a tree of too many files", (t) => {
+  const dest = mkdtempSync(join(tmpdir(), "codex-many-files-"));
+  t.after(() => rmSync(dest, { force: true, recursive: true }));
+  const entry = (n) => `100644 blob ${"1".repeat(40)} 1\tf${n}\0`;
+  const stdout = Array.from({ length: 60_001 }, (_, n) => entry(n)).join("");
+  assert.throws(
+    () =>
+      materialiseTree({
+        dest,
+        include: () => true,
+        ref: HEAD_SHA,
+        repoRoot: MAIN,
+        run: () => ({ stdout }),
+      }),
+    TOO_MANY_FILES
+  );
+  assert.deepEqual(readdirSync(dest), []);
+});
+
+test("readWritten reads a regular file and refuses a link", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-read-written-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  writeFileSync(join(dir, "real.md"), "text");
+  symlinkSync(join(dir, "real.md"), join(dir, "link.md"));
+  assert.equal(readWritten(join(dir, "real.md")), "text");
+  assert.throws(() => readWritten(join(dir, "link.md")), NOT_REGULAR);
+});
+
+test("materialiseTree refuses a tree over the size limit before it writes", (t) => {
+  const dest = mkdtempSync(join(tmpdir(), "codex-large-tree-"));
+  t.after(() => rmSync(dest, { force: true, recursive: true }));
+  const calls = [];
+  const run = (_command, args) => {
+    calls.push(args[0]);
+    return {
+      stdout: `100644 blob ${"1".repeat(40)} ${500 * 1024 * 1024}\tbig.txt\0`,
+    };
+  };
+  assert.throws(
+    () =>
+      materialiseTree({
+        dest,
+        include: () => true,
+        ref: HEAD_SHA,
+        repoRoot: MAIN,
+        run,
+      }),
+    OVER_COPY_LIMIT
+  );
+  assert.deepEqual(calls, ["ls-tree"]);
+  assert.deepEqual(readdirSync(dest), []);
+});
+
+test("visibleToolchain finds a known node folder and refuses an unknown one in the home folder", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-toolchain-")));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const node = (...folders) => {
+    const bin = join(root, ...folders, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "node"), "");
+    return join(bin, "node");
+  };
+  const home = join(root, "home");
+  const known = node("home", ".nvm", "versions", "node", "v24");
+  const unknown = node("home", ".fnm", "v24");
+  assert.equal(
+    visibleToolchain({ home, nodePath: known }),
+    join(home, ".nvm", "versions", "node", "v24")
+  );
+  assert.throws(
+    () => visibleToolchain({ home, nodePath: unknown }),
+    UNSEEN_NODE
+  );
+  assert.equal(visibleToolchain({ home, nodePath: node("opt") }), undefined);
 });
 
 // ------------------------------------------------------------ fake spawn
+
+const command = (
+  exitCode,
+  text = "/bin/bash -lc 'cat COPY/src/app.py'",
+  output = "print('pr')"
+) =>
+  JSON.stringify({
+    item: {
+      aggregated_output: output,
+      command: text,
+      exit_code: exitCode,
+      type: "command_execution",
+    },
+    type: "item.completed",
+  });
+const message = (text) =>
+  JSON.stringify({
+    item: { text, type: "agent_message" },
+    type: "item.completed",
+  });
 
 const BLOBS = new Map([
   ["1".repeat(40), "print('pr')\n"],
@@ -455,10 +519,11 @@ function fakeGit(args, options) {
 }
 
 function fakeSpawn({
-  bwrap = true,
+  commands = [0],
   state = "OPEN",
   verdictLine = clean(),
-  diff = "diff --git a/x b/x\n+change\n",
+  diff = "diff --git a/src/app.py b/src/app.py\n+change\n",
+  changed = "src/app.py\0",
   writeLastMessage = true,
   codexStatus = 0,
   loginStatus = { status: 0, stderr: "Logged in using ChatGPT\n", stdout: "" },
@@ -475,27 +540,23 @@ function fakeSpawn({
     return {
       status: codexStatus,
       stderr: codexStatus ? "usage limit reached" : "",
-      stdout: `user\n${args.at(-1)}\ncodex\n${verdictLine}\n`,
+      stdout: [
+        ...commands.map((c) => (Array.isArray(c) ? command(...c) : command(c))),
+        message(verdictLine),
+      ]
+        .join("\n")
+        .replaceAll("COPY", args[args.indexOf("-C") + 1]),
     };
   };
-  const spawn = (command, args, options) => {
-    calls.push({ args, command, options });
-    if (command === "bwrap" && args.at(-1) === "/usr/bin/true") {
-      return bwrap
-        ? { status: 0, stderr: "", stdout: "" }
-        : {
-            status: 1,
-            stderr: "bwrap: setting up uid map: Permission denied",
-            stdout: "",
-          };
-    }
-    if (command === CODEX_BIN && args[0] === "login") {
+  const spawn = (program, args, options) => {
+    calls.push({ args, command: program, options });
+    if (args[0] === "login") {
       return loginStatus;
     }
-    if (command === "bwrap" || command === CODEX_BIN) {
+    if (program === SYSTEMD_RUN) {
       return codexExec(args.slice(args.indexOf("exec")));
     }
-    if (command === "gh") {
+    if (program === "gh") {
       return {
         status: 0,
         stderr: "",
@@ -508,12 +569,16 @@ function fakeSpawn({
         }),
       };
     }
-    if (command === "git") {
+    if (program === "git") {
       return args[0] === "diff"
-        ? { status: 0, stderr: "", stdout: diff }
+        ? {
+            status: 0,
+            stderr: "",
+            stdout: args.includes("--name-only") ? changed : diff,
+          }
         : fakeGit(args, options);
     }
-    throw new Error(`unexpected command ${command}`);
+    throw new Error(`unexpected command ${program}`);
   };
   return { calls, spawn };
 }
@@ -533,28 +598,28 @@ function harness(
   const { calls, spawn } = fakeSpawn(spawnOptions);
   const out = [];
   const err = [];
+  const codexBin = join(tempRoot, "bin", "codex");
+  mkdirSync(dirname(codexBin));
+  if (codex) {
+    writeFileSync(codexBin, "");
+  }
   const deps = {
+    capabilityProperties: () => [],
+    codexBin,
     env: { GH_TOKEN: "test-gh-token-01", HOME: home, PATH: "/usr/bin" },
     repoRoot: "/srv/grenmet-task",
-    resolveCodex: () =>
-      codex ? { bin: CODEX_BIN, roots: ["/opt/codex"] } : null,
     spawn,
     stderr: (line) => err.push(line),
     stdout: (line) => out.push(line),
-    systemBinds: () => ["--ro-bind", "/usr", "/usr"],
-    tempRoot,
+    tempRoot: () => tempRoot,
+    toolchainRoot: () => TOOLCHAIN,
   };
   const leftovers = () =>
     readdirSync(tempRoot).filter((name) => REVIEW_DIR.test(name));
   return { calls, deps, err, home, leftovers, out, tempRoot };
 }
 
-const reviewCall = (calls) =>
-  calls.find(
-    (c) =>
-      (c.command === "bwrap" || c.command === CODEX_BIN) &&
-      c.args.includes("exec")
-  );
+const reviewCall = (calls) => calls.find((c) => c.command === SYSTEMD_RUN);
 const codexArgsOf = (call) => call.args.slice(call.args.indexOf("exec"));
 
 // ---------------------------------------------------------------- refusals
@@ -562,26 +627,8 @@ const codexArgsOf = (call) => call.args.slice(call.args.indexOf("exec"));
 test("refuses without the codex CLI and runs nothing", (t) => {
   const { calls, deps, err } = harness(t, {}, { codex: false });
   assert.equal(run(["7"], deps), EXIT_ERROR);
-  assert.match(err.join("\n"), NOT_ON_PATH);
+  assert.match(err.join("\n"), NOT_INSTALLED);
   assert.deepEqual(calls, []);
-});
-
-test("refuses when bwrap cannot sandbox, and says how to proceed", (t) => {
-  const { calls, deps, err } = harness(t, { bwrap: false });
-  assert.equal(run(["7"], deps), EXIT_ERROR);
-  assert.match(err.join("\n"), NO_BWRAP);
-  assert.ok(!calls.some((c) => c.command === "gh"), "stops before GitHub");
-  assert.equal(reviewCall(calls), undefined);
-});
-
-test("--unconfined runs codex directly, with a warning and the same minimal env", (t) => {
-  const { calls, deps, err, out } = harness(t, { bwrap: false });
-  assert.equal(run(["7", "--unconfined"], deps), EXIT_CLEAN);
-  assert.match(err.join("\n"), UNCONFINED_WARNING);
-  const call = reviewCall(calls);
-  assert.equal(call.command, CODEX_BIN);
-  assert.equal(call.options.env.GH_TOKEN, undefined);
-  assert.ok(out[0].endsWith(", UNCONFINED"));
 });
 
 test("--merged refuses a PR that is not merged", (t) => {
@@ -626,19 +673,24 @@ test("refuses an API-key login or an unreadable one before codex runs", (t) => {
 
 // --------------------------------------------------------------- happy path
 
-test("reviews the PR head inside bwrap from a copy written from git objects, and posts nothing", (t) => {
+test("reviews the PR head in the systemd unit from a copy written from git objects, and posts nothing", (t) => {
   const { calls, deps, out, err, home, leftovers, tempRoot } = harness(t);
   let seen = null;
   const spawn = deps.spawn;
   deps.spawn = (command, args, options) => {
-    if (command === "bwrap" && args.includes("exec")) {
+    if (command === SYSTEMD_RUN) {
       const codexArgs = args.slice(args.indexOf("exec"));
       const tree = codexArgs[codexArgs.indexOf("-C") + 1];
       const outDir = join(tree, "..");
+      const codexHome = args
+        .find((arg) => arg.startsWith("CODEX_HOME="))
+        .slice("CODEX_HOME=".length);
       seen = {
-        auth: readFileSync(join(outDir, "codex-home", "auth.json"), "utf8"),
-        codexHomeFiles: readdirSync(join(outDir, "codex-home")),
-        diff: readFileSync(join(outDir, "pr-7.diff"), "utf8"),
+        auth: readFileSync(join(codexHome, "auth.json"), "utf8"),
+        codexHome,
+        codexHomeFiles: readdirSync(codexHome).sort(),
+        config: readFileSync(join(codexHome, "config.toml"), "utf8"),
+        diff: readFileSync(join(outDir, "work", "pr-7.diff"), "utf8"),
         files: readdirSync(tree, { recursive: true }).sort(),
         mode: statSync(outDir).mode.toString(8),
         outDir,
@@ -687,43 +739,32 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
   );
   assert.deepEqual(
     seen.codexHomeFiles,
-    ["auth.json"],
-    "a copy of the login only"
+    ["auth.json", "config.toml"],
+    "a copy of the login and the read-only profile"
   );
+  assert.ok(seen.config.includes('":root" = "deny"'));
   assert.equal(seen.auth, DEFAULT_AUTH);
 
   const call = reviewCall(calls);
-  assert.equal(call.command, "bwrap");
-  const logins = calls.filter((c) => c.command === CODEX_BIN);
+  const logins = calls.filter((c) => c.args[0] === "login");
   assert.equal(logins.length, 1);
-  assert.deepEqual(logins[0].args, ["login", "status"]);
-  const copiedHome = join(seen.outDir, "codex-home");
-  assert.equal(logins[0].options.env.CODEX_HOME, copiedHome);
-  assert.equal(call.options.env.CODEX_HOME, copiedHome);
+  assert.equal(logins[0].command, deps.codexBin);
+  assert.equal(
+    logins[0].options.env.CODEX_HOME,
+    seen.codexHome,
+    "the review uses the login that was checked"
+  );
+  const unit = call.args.slice(0, call.args.indexOf("/usr/bin/env"));
+  assert.ok(unit.includes("--property=ProtectHome=tmpfs"));
+  assert.ok(unit.includes("--property=RuntimeMaxSec=2700s"));
+  assert.ok(unit.includes(`--property=BindReadOnlyPaths=${seen.tree}`));
   assert.ok(
-    call.args.join(" ").includes(`--setenv CODEX_HOME ${copiedHome}`),
-    "the sandboxed review uses the login that was checked"
+    !unit.some((arg) => arg.endsWith(`BindPaths=${seen.outDir}`)),
+    "the saved output is not in the unit"
   );
-  const bwrapArgs = call.args.slice(0, call.args.indexOf("--") + 1);
-  assert.ok(bwrapArgs.includes("--unshare-all"));
-  assert.ok(
-    bwrapArgs.join(" ").includes(`--ro-bind ${seen.tree} ${seen.tree}`)
-  );
-  assert.ok(
-    !bwrapArgs.join(" ").includes(home),
-    "the real home is never bound"
-  );
-  assert.equal(call.args[call.args.indexOf("--") + 1], CODEX_BIN);
-  assert.deepEqual(
-    call.options.stdio,
-    ["ignore", "pipe", "pipe"],
-    "stdin closed"
-  );
-  assert.deepEqual(call.options.env, {
-    CODEX_HOME: join(seen.outDir, "codex-home"),
-    HOME: join(seen.outDir, "home"),
-    PATH: "/usr/bin",
-  });
+  assert.ok(!call.args.join(" ").includes(home), "nor is the real home");
+  assert.ok(!Object.keys(call.options.env).includes("GH_TOKEN"));
+  assert.ok(call.options.input.includes("untrusted data"), "prompt on stdin");
   const codexArgs = codexArgsOf(call);
   assert.ok(codexArgs.includes("--skip-git-repo-check"));
   assert.ok(codexArgs.includes("model_reasoning_effort=high"));
@@ -733,7 +774,12 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
     out[0],
     `Codex review of #7 at ${HEAD_SHA}: model gpt-6.3-astra, reasoning effort high`
   );
-  assert.ok(out[2].startsWith("Findings"));
+  assert.equal(out[1], "Commands it ran to read the copy: 1 worked, 0 failed");
+  assert.equal(
+    out[2],
+    "Files it opened, each with a command of its own (1): src/app.py"
+  );
+  assert.ok(out[4].startsWith("Findings"));
   assert.equal(out.at(-1), clean());
   assert.ok(
     !out.join("\n").includes("untrusted data"),
@@ -744,10 +790,13 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
 });
 
 test("--keep keeps the private temp directory", (t) => {
-  const { deps, err, leftovers } = harness(t);
+  const { deps, err, leftovers, tempRoot } = harness(t);
   assert.equal(run(["7", "--keep"], deps), EXIT_CLEAN);
   assert.equal(leftovers().length, 1);
   assert.ok(err.some((line) => KEPT.test(line)));
+  const kept = readdirSync(join(tempRoot, leftovers()[0]), { recursive: true });
+  assert.ok(kept.includes("codex-output.log"));
+  assert.ok(!kept.some((name) => name.endsWith("auth.json")), "no login");
 });
 
 test("--merged reviews the merge commit against its first parent", (t) => {
@@ -808,6 +857,108 @@ test("without a final message there is no verdict, even if stdout has one", (t) 
   });
   assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
   assert.match(out.at(-1), VERDICT_NONE);
+});
+
+test("a clean verdict of a review that read nothing does not count", (t) => {
+  for (const commands of [
+    [],
+    [1, 1],
+    [[0, "ls src/app.py", "src/app.py"], 1],
+  ]) {
+    const { deps, out } = harness(t, { commands });
+    assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
+    assert.match(out.at(-1), READ_NOTHING);
+  }
+});
+
+test("a review has to open a changed source file that the copy holds", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "codex-read-source-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  mkdirSync(join(dir, "src"));
+  for (const name of ["src/app.py", "policy.md", "AGENTS.md"])
+    writeFileSync(join(dir, name), "x\n");
+  const instructions = ["AGENTS.md", "web/.agents/a.md"];
+  const cases = [
+    [["src/app.py"], ["src/app.py"], true],
+    [["AGENTS.md"], ["src/app.py"], false],
+    [["policy.md"], ["src/app.py"], false],
+    [[], ["src/app.py"], false],
+    [["AGENTS.md"], instructions, true],
+    [[], instructions, false],
+    [["AGENTS.md"], [...instructions, "src/app.py"], false],
+    [["src/app.py"], [...instructions, "src/app.py"], true],
+    // Only deleted files: another source file has to be opened.
+    [["policy.md"], ["gone.py"], true],
+    [["AGENTS.md"], ["gone.py"], false],
+    [["AGENTS.md"], [...instructions, "gone.py"], false],
+    [["AGENTS.md"], [], false],
+  ];
+  for (const [files, changed, expected] of cases)
+    assert.equal(
+      hasReadSource(files, changed, dir),
+      expected,
+      `${files} of ${changed}`
+    );
+});
+
+test("a clean verdict after reading only AGENTS.md does not count", (t) => {
+  const { deps, out } = harness(t, {
+    commands: [[0, "/bin/bash -lc 'cat COPY/AGENTS.md'", "trusted root"]],
+  });
+  assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
+  assert.ok(out.some((line) => line.endsWith("(1): AGENTS.md")));
+  assert.match(out.at(-1), READ_NOTHING);
+});
+
+test("the changed files come from git, not from text that looks like a diff", (t) => {
+  // A carriage return in an added line, and names that git puts in quotes.
+  const diff = "+x\r\ndiff --git a/other.md b/other.md\n";
+  for (const changed of ["src/app.py\0", "other.md\0src/\u00e9.py\0"]) {
+    const { deps, out } = harness(t, {
+      changed,
+      commands: [[0, "/bin/bash -lc 'cat COPY/AGENTS.md'", "trusted root"]],
+      diff,
+    });
+    assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
+    assert.match(out.at(-1), READ_NOTHING);
+  }
+  const { calls, deps } = harness(t, { diff });
+  assert.equal(run(["7"], deps), EXIT_CLEAN);
+  const names = calls.find((c) => c.args.includes("--name-only"));
+  assert.ok(names.args.includes("-z") && names.args.includes("--no-renames"));
+});
+
+test("a review that takes too long stops its unit", (t) => {
+  const { calls, deps } = harness(t);
+  const spawn = deps.spawn;
+  deps.spawn = (program, args, options) => {
+    const result = spawn(program, args, options);
+    return program === SYSTEMD_RUN
+      ? { ...result, error: new Error("ETIMEDOUT"), status: null }
+      : result;
+  };
+  // The fake answers `systemctl` like any unknown program: it throws.
+  assert.equal(run(["7"], deps), EXIT_ERROR);
+  const stop = calls.find((c) => c.args.includes("stop"));
+  const unit = reviewCall(calls).args.find((arg) => arg.startsWith("--unit="));
+  assert.equal(`--unit=${stop.args.at(-1)}`, unit);
+});
+
+test("a kept directory holds no login, also when the review stops half way", (t) => {
+  const { deps, leftovers, tempRoot } = harness(t);
+  const spawn = deps.spawn;
+  let loginCopy = "";
+  deps.spawn = (program, args, options) => {
+    if (program !== SYSTEMD_RUN) return spawn(program, args, options);
+    const codexHome = args.find((arg) => arg.startsWith("CODEX_HOME="));
+    loginCopy = join(codexHome.slice("CODEX_HOME=".length), "auth.json");
+    assert.ok(existsSync(loginCopy), "control: codex gets a copy of the login");
+    throw new Error("the connection to systemd was lost");
+  };
+  assert.equal(run(["7", "--keep"], deps), EXIT_ERROR);
+  assert.ok(loginCopy.startsWith(join(tempRoot, leftovers()[0])));
+  const kept = readdirSync(join(tempRoot, leftovers()[0]), { recursive: true });
+  assert.ok(!kept.some((name) => name.endsWith("auth.json")), "no login");
 });
 
 test("a failed codex run exits 2 and still removes the temp directory", (t) => {
@@ -1108,7 +1259,7 @@ test("a login token in the reply fails closed: exit 2, a warning, nothing printe
   const [kept] = readdirSync(tempRoot).filter((name) => REVIEW_DIR.test(name));
   const log = readFileSync(join(tempRoot, kept, "codex-output.log"), "utf8");
   assert.ok(!log.includes(FAKE_TOKEN), "the saved output is redacted");
-  assert.ok(!existsSync(join(tempRoot, kept, "last-message.md")));
+  assert.ok(!existsSync(join(tempRoot, kept, "work", "last-message.md")));
 });
 
 test("sanitizeForTerminal strips ANSI and control characters, keeping newlines and tabs", () => {
@@ -1152,14 +1303,7 @@ test("removeOnSignal removes the review directory in use", (t) => {
   assert.equal(removeOnSignal("SIGINT"), 130);
   assert.ok(!existsSync(dir));
   assert.equal(removeOnSignal("SIGTERM"), 143, "nothing left to remove");
-});
-
-test("checkToolchainRoot refuses /, the home directory and its parents", () => {
-  assert.throws(() => checkToolchainRoot("/", "/home/r"), REFUSE_ROOT);
-  assert.throws(() => checkToolchainRoot("/home/r", "/home/r"), REFUSE_ROOT);
-  assert.throws(() => checkToolchainRoot("/home", "/home/r"), REFUSE_ROOT);
-  checkToolchainRoot("/home/r/.nvm/versions/node/v24.0.0", "/home/r");
-  checkToolchainRoot("/opt/codex", "/home/r");
+  assert.equal(removeOnSignal("SIGHUP"), 129);
 });
 
 test("the merged prompt says the instructions come from the first parent", () => {
@@ -1199,63 +1343,4 @@ test("a failed codex run prints its error without terminal escapes", (t) => {
   assert.match(text, CODEX_FAILED);
   assert.ok(text.includes("boom red"));
   assert.ok(!text.includes(ESC));
-});
-
-test("refuses when HOME is unset", (t) => {
-  const { calls, deps, err } = harness(t);
-  deps.env = { PATH: "/usr/bin" };
-  assert.equal(run(["7"], deps), EXIT_ERROR);
-  assert.match(err.join("\n"), NO_HOME);
-  assert.deepEqual(calls, []);
-  assert.throws(() => checkToolchainRoot("/opt/codex", undefined), NO_HOME);
-});
-
-// A mise layout: shims/* are links to the mise executable, installs/ holds the
-// real tools. `mise which` is faked.
-function fakeMiseLayout(t) {
-  const root = mkdtempSync(join(tmpdir(), "codex-pr-review-test-mise-"));
-  t.after(() => rmSync(root, { force: true, recursive: true }));
-  const shims = join(root, "share", "mise", "shims");
-  const bin = join(root, "share", "mise", "installs", "node", "24", "bin");
-  mkdirSync(shims, { recursive: true });
-  mkdirSync(bin, { recursive: true });
-  const miseBin = join(root, "mise");
-  writeFileSync(miseBin, "#!/bin/sh\n", { mode: 0o755 });
-  for (const tool of ["codex", "node"]) {
-    writeFileSync(join(bin, tool), "#!/bin/sh\n", { mode: 0o755 });
-    symlinkSync(miseBin, join(shims, tool));
-  }
-  const spawn = (command, args) => {
-    assert.equal(command, "mise");
-    assert.equal(args[0], "which");
-    return { status: 0, stdout: `${join(bin, args[1])}\n` };
-  };
-  return { bin, root, shims, spawn };
-}
-
-test("resolveCodex resolves mise shims to the real install and puts it on the sandbox PATH", (t) => {
-  const { bin, shims, spawn } = fakeMiseLayout(t);
-  assert.equal(isMiseShim(join(shims, "node")), true);
-  assert.equal(isMiseShim(join(bin, "node")), false);
-  const found = resolveCodex(
-    { HOME: "/home/nobody", PATH: `${shims}:/usr/bin` },
-    { spawn }
-  );
-  assert.equal(found.bin, join(bin, "codex"));
-  assert.ok(found.roots.includes(dirname(bin)));
-  assert.deepEqual(found.pathDirs, [bin]);
-  const env = minimalEnv(
-    { PATH: `${shims}:/usr/bin` },
-    { pathDirs: found.pathDirs }
-  );
-  assert.equal(env.PATH, `${bin}:${shims}:/usr/bin`);
-});
-
-test("resolveCodex returns null when a mise shim cannot be resolved", (t) => {
-  const { shims } = fakeMiseLayout(t);
-  const found = resolveCodex(
-    { HOME: "/home/nobody", PATH: shims },
-    { spawn: () => ({ status: 1, stdout: "" }) }
-  );
-  assert.equal(found, null);
 });

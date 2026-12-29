@@ -68,6 +68,7 @@ import {
   createReviewCodexHome,
   hasChatgptLogin,
   probeCapabilityProperties,
+  readWritten,
   reviewRuntimeRoot,
   reviewToolchainRoot,
   stopReviewUnit,
@@ -380,8 +381,10 @@ export function parseCatFileBatch(buffer) {
 const AMBIGUOUS_NAME = /[,"\p{Cc}]/u;
 const MEGABYTE = 1024 * 1024;
 // The copy is in the user's runtime folder, which is memory that other services
-// share. The whole repository held 158 MB on 29 Dec 2026.
+// share. The whole repository held 158 MB in 21,412 files on 29 Dec 2026.
 const MAX_COPY_BYTES = 400 * MEGABYTE;
+const MAX_COPY_FILES = 60_000;
+const BLOCK = 4096;
 
 // Write the regular files of `ref` that `include` accepts into `dest`, from
 // git objects: no checkout, no attributes, no symlinks or submodules.
@@ -395,7 +398,16 @@ export function materialiseTree({ run, repoRoot, ref, dest, include }) {
       isSafePath(entry.path) &&
       include(entry.path)
   );
-  const bytes = entries.reduce((sum, entry) => sum + entry.size, 0);
+  if (entries.length > MAX_COPY_FILES) {
+    throw new Error(
+      `${ref} holds ${entries.length} files, over the limit of ${MAX_COPY_FILES} for the copy; nothing was written`
+    );
+  }
+  // A file takes whole blocks, however small it is.
+  const bytes = entries.reduce(
+    (sum, { size }) => sum + Math.ceil(size / BLOCK) * BLOCK,
+    0
+  );
   if (bytes > MAX_COPY_BYTES) {
     throw new Error(
       `the files of ${ref} hold ${Math.ceil(bytes / MEGABYTE)} MB, over the limit of ${MAX_COPY_BYTES / MEGABYTE} MB for the copy; nothing was written`
@@ -451,17 +463,6 @@ export function unpackTree({ run, repoRoot, sha, trustedRef, dest }) {
 export function loginFile(env) {
   const source = env.CODEX_HOME || (env.HOME && join(env.HOME, ".codex"));
   return source ? join(source, "auth.json") : null;
-}
-
-/**
- * A file from a folder that the unit could write, read after the unit has ended:
- * a link there could name any file of the user.
- */
-export function readWritten(path) {
-  if (!lstatSync(path).isFile()) {
-    throw new Error(`${basename(path)} is not a regular file`);
-  }
-  return readFileSync(path, "utf8");
 }
 
 function checkLogin(env) {

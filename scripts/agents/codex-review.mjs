@@ -29,6 +29,7 @@ import {
   copyFileSync,
   existsSync,
   constants as fsConstants,
+  lstatSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -39,6 +40,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import {
+  basename,
   delimiter,
   dirname,
   isAbsolute,
@@ -587,6 +589,17 @@ export function createReviewCodexHome({
   };
 }
 
+/**
+ * A file from a folder that the unit could write, read after the unit has ended:
+ * a link there could name any file of the user.
+ */
+export function readWritten(path) {
+  if (!lstatSync(path).isFile()) {
+    throw new Error(`${basename(path)} is not a regular file`);
+  }
+  return readFileSync(path, "utf8");
+}
+
 /** Collect the exact diff outside the sandbox; git metadata is not exposed. */
 export function collectReviewDiff(root, info, spawn = spawnSync) {
   const diffBase = info.reviewBase ?? info.mergeBase;
@@ -1114,7 +1127,7 @@ function runReview({
     }
     let review;
     try {
-      review = parseReview(readFileSync(outFile, "utf8"));
+      review = parseReview(readWritten(outFile));
     } catch {
       console.error(
         "Review failed: output is empty or malformed; no review receipt was written."

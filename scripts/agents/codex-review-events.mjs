@@ -56,19 +56,26 @@ const HERE = /(?<![\w.])\.\//gu;
 const PATH_CHARACTER = /[\w./-]/u;
 // What stands before the name of a program: nothing, `sh -c`, or an operator.
 const PROGRAM_NEXT = /(?:^|[|;&(\n]|\s-l?c)\s*$/u;
-// `rg -n` and `grep -n` begin a line with the path and the line number.
-const SEARCH_HIT = /^(?:\.\/)?([^:\n]+):\d+:/gmu;
+// `rg -n` and `grep -n` begin a line with the path and the line number. Matched
+// against one line at a time: over a whole output, odd line breaks make it slow.
+const SEARCH_HIT = /^(?:\.\/)?([^:]+):\d+:/u;
 const READS_DIFF = /pr-\d+\.diff|\.\.\/work\b/u;
 // What rg, grep, cat -n and nl put before a line of the file.
-const LINE_PREFIX = /^(?:[^:\n]+:)?\s*\d+[:\t -]\s*/u;
+const LINE_PREFIX = /^(?:[^:]+:)?\s*\d+[:\t -]\s*/u;
+// How a listing may write a name: `./name`, `name/`.
+const NAME_AROUND = /^\.\/|\/$/gu;
 const MIN_LINE_LENGTH = 8;
 // Stands for bytes that are no text. Two such names can look the same, and one
 // of them can be a link, so neither is opened.
 const UNREADABLE_NAME = "\uFFFD";
 
-/** The regular files below `dir`, relative to it. Links are not followed. */
+/**
+ * The regular files below `dir`, relative to it, and the names of all files and
+ * folders. Links are not followed.
+ */
 function listFiles(dir, late) {
   const files = [];
+  const names = new Set();
   const folders = [""];
   while (folders.length > 0 && !late()) {
     const folder = folders.pop();
@@ -81,11 +88,13 @@ function listFiles(dir, late) {
     for (const entry of entries) {
       const path = folder ? `${folder}/${entry.name}` : entry.name;
       if (path === ".git" || path.includes(UNREADABLE_NAME)) continue;
+      names.add(path);
+      names.add(entry.name);
       if (entry.isDirectory()) folders.push(path);
       else if (entry.isFile()) files.push(path);
     }
   }
-  return files;
+  return { files, names };
 }
 
 /**
@@ -108,44 +117,43 @@ function namesPath(text, path) {
 }
 
 /** The lines of an output, with and without what a search puts before them. */
-function outputLines(output) {
+function readOutput(output, dir) {
   const lines = new Set();
+  const hits = new Set();
   for (const text of output.split("\n")) {
     lines.add(text.trim());
     lines.add(text.replace(LINE_PREFIX, "").trim());
+    const hit = SEARCH_HIT.exec(text);
+    if (hit) hits.add(hit[1].replace(`${dir}/`, ""));
   }
-  return lines;
+  return { hits, lines };
 }
 
 /**
- * Whether a line of the file is in the output. A line that is the name of a file
- * proves nothing, because a listing shows it too.
+ * Whether a line of the file is in the output, or all of them when every line is
+ * short. A line that is the name of a file or folder proves nothing, because a
+ * listing shows it too.
  */
-function showsContent({ lines, output }, dir, path, names) {
+function showsContent(lines, dir, path, names) {
   let content;
   try {
     const file = join(dir, path);
     if (statSync(file).size > MAX_FILE_BYTES) return false;
-    content = readFileSync(file, "utf8").trim();
+    content = readFileSync(file, "utf8");
   } catch {
     return false;
   }
-  if (content === "" || names.has(content) || path.includes(content)) {
-    return false;
-  }
-  if (content.length < MIN_LINE_LENGTH) return lines.has(content);
-  return (
-    content.split("\n").some((text) => {
-      const line = text.trim();
-      return (
-        line.length >= MIN_LINE_LENGTH &&
-        lines.has(line) &&
-        !names.has(line) &&
-        !path.includes(line)
-      );
-    }) ||
-    (content.includes("\n") && output.includes(content))
-  );
+  const telling = content
+    .split("\n")
+    .map((text) => text.trim())
+    .filter((line) => {
+      const name = line.replace(NAME_AROUND, "");
+      return line !== "" && !names.has(name) && !path.includes(line);
+    });
+  const long = telling.filter((line) => line.length >= MIN_LINE_LENGTH);
+  return long.length > 0
+    ? long.some((line) => lines.has(line))
+    : telling.length > 0 && telling.every((line) => lines.has(line));
 }
 
 /**
@@ -160,8 +168,7 @@ export function openedFiles(
 ) {
   const end = performance.now() + budgetMs;
   const late = () => performance.now() >= end;
-  const files = listFiles(dir, late);
-  const names = new Set(files);
+  const { files, names } = listFiles(dir, late);
   const opened = new Set();
   for (const item of completedCommands(events)) {
     const full = String(item.command).slice(0, MAX_COMMAND_CHARACTERS);
@@ -180,18 +187,13 @@ export function openedFiles(
       .replaceAll(QUOTING, "")
       .replaceAll(`${dir}/`, "")
       .replaceAll(HERE, "");
-    const hits = new Set(
-      [...output.matchAll(SEARCH_HIT)].map(([, path]) =>
-        path.replace(`${dir}/`, "")
-      )
-    );
-    const shown = { lines: outputLines(output), output };
+    const { hits, lines } = readOutput(output, dir);
     for (const file of files) {
       if (late()) return [...opened].sort();
       if (
         !opened.has(file) &&
         (hits.has(file) || namesPath(command, file)) &&
-        showsContent(shown, dir, file, names)
+        showsContent(lines, dir, file, names)
       ) {
         opened.add(file);
       }

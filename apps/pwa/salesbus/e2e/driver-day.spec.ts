@@ -213,6 +213,10 @@ function summaryBody(visits: Record<string, unknown>[]) {
   };
 }
 
+/** How many screens of the app Back can close now (pwa-kit back-step.ts). */
+const openSteps = (page: Page): Promise<number> =>
+  page.evaluate(() => Number(window.history.state?.pwaStep ?? 0));
+
 test("a driver completes three stops and sees the day's totals", {
   tag: ["@journey-driver-day", "@smoke"],
 }, async ({ page }) => {
@@ -290,13 +294,17 @@ test("a driver completes three stops and sees the day's totals", {
   ).toBeVisible();
   await expect(page.getByText("XCD 30.00")).toBeVisible();
   await expect(page.getByText("Milk 1L × 3")).toBeVisible();
-  // Two steps deep, then Back: it lands on an entry the app made itself.
-  await page.getByRole("button", { exact: true, name: "Account" }).click();
+  // Two steps deep, then Back: it lands on an entry the app made itself. Then the
+  // same page opens the sheet again; a reloaded one would have left the totals.
+  const account = page.getByRole("button", { exact: true, name: "Account" });
+  await account.click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect.poll(() => openSteps(page)).toBe(2);
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText("XCD 30.00")).toBeVisible();
-  await page.waitForTimeout(1500);
+  await account.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect.poll(() => openSteps(page)).toBe(2);
   expect(loads).toBe(0);
   expect(visits).toHaveLength(3);
   expect(visits[0]).toMatchObject({

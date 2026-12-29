@@ -218,8 +218,11 @@ async function sellOneDollar(page: Page): Promise<void> {
   await expect(page.getByText("Sale recorded.")).toBeVisible();
 }
 
-/** Long enough for a reload that the last step would have started. */
-const settle = (page: Page) => page.waitForTimeout(1500);
+/** Waits until Back can close this many screens of the app (pwa-kit back-step.ts). */
+const atStep = (page: Page, steps: number) =>
+  expect
+    .poll(() => page.evaluate(() => Number(window.history.state?.pwaStep ?? 0)))
+    .toBe(steps);
 
 const JOURNEY = { tag: ["@journey-shopkeeper-back"] };
 
@@ -234,9 +237,11 @@ test(
     await page.getByRole("button", { name: "Void this sale" }).click();
     await page.getByRole("button", { name: "Yes, void the sale" }).click();
     await expect(page.getByRole("button", { name: VOIDED_ROW })).toBeVisible();
-    await settle(page);
+    await atStep(page, 1);
+    // Still the same page: the voided sale opens. A reloaded one shows Sell.
+    await page.getByRole("button", { name: VOIDED_ROW }).click();
+    await atStep(page, 2);
     expect(loads()).toBe(0);
-    await expect(page.getByRole("button", { name: VOIDED_ROW })).toBeVisible();
     await expect(tab(page, "Today")).toHaveAttribute("aria-current", "page");
   }
 );
@@ -250,14 +255,14 @@ test(
     await tab(page, "Today").click();
     await page.getByRole("button", { name: RECEIPT_ROW }).click();
     await expect(page.getByText("Back to today")).toBeVisible();
-    await settle(page);
+    await atStep(page, 2);
     await page.goBack();
     await expect(page.getByText("Back to today")).toHaveCount(0);
     await expect(tab(page, "Today")).toHaveAttribute("aria-current", "page");
-    await settle(page);
+    await atStep(page, 1);
     await page.goBack();
     await expect(tab(page, "Sell")).toHaveAttribute("aria-current", "page");
-    await settle(page);
+    await atStep(page, 0);
     expect(loads()).toBe(0);
     await expect(page).toHaveURL(`${APP}/`);
   }
@@ -268,7 +273,7 @@ test("sheets and sign-out work after sign-in", JOURNEY, async ({ page }) => {
   // A sheet that is closed by Back, by its button, and by its own save.
   await page.getByRole("button", { name: OTHER_AMOUNT }).click();
   await expect(page.getByLabel("Price (XCD)")).toBeVisible();
-  await settle(page);
+  await atStep(page, 1);
   await page.goBack();
   await expect(page.getByLabel("Price (XCD)")).toHaveCount(0);
   await page.getByRole("button", { name: OTHER_AMOUNT }).click();
@@ -276,7 +281,7 @@ test("sheets and sign-out work after sign-in", JOURNEY, async ({ page }) => {
   await expect(page.getByLabel("Price (XCD)")).toHaveCount(0);
   await tab(page, "Today").click();
   await page.getByRole("button", { exact: true, name: "Account" }).click();
-  await settle(page);
+  await atStep(page, 2);
   expect(loads()).toBe(0);
   await page.getByRole("button", { exact: true, name: "Sign out" }).click();
   await expect(page).toHaveURL(SIGNED_OUT);

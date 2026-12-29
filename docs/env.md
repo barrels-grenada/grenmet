@@ -1471,7 +1471,7 @@ when the value is empty.
 | Setting | Kind | Goes to |
 |---|---|---|
 | `MBIA_CONTACT_RECIPIENT`, `BARRELS_CONTACT_RECIPIENT`, `GMS_DATA_REQUEST_RECIPIENT` | variables | API only (#2373: only `src/contact_forms/service.py` reads them) |
-| `EREGISTER_OBS_RECIPIENTS` | variable | API and worker |
+| `EREGISTER_OBS_RECIPIENTS` | secret first, then variable | API and worker. Set the secret only, because it holds addresses and the log of a deploy is public. |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | variable | API and worker. The production domain filter is independent of the test recipient list. |
 | `NON_PRODUCTION_RECIPIENTS` | secret (optional) | API and workers, staging only. A secret and not a variable, because it holds addresses and the log of a deploy is public. `render-env.py` refuses an entry that is no whole address, such as a domain |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED`, `WIS2BOX_S3_ENDPOINT_URL`, `WIS2BOX_S3_BUCKET`, `WIS2BOX_TOPIC_HIERARCHY`, `FLIGHTS_OPENSKY_ENABLED` | variables | API and worker |

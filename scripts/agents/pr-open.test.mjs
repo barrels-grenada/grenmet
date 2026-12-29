@@ -4,6 +4,7 @@ import test from "node:test";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import {
   finishBody,
+  OPEN_LIMIT,
   parseArgs,
   REPO,
   run,
@@ -22,6 +23,8 @@ function harness({
   body = PLAN,
   files = FILE_SETS.standard,
   labels = [],
+  open = 0,
+  bots = 0,
 } = {}) {
   const ghCalls = [];
   const lines = [];
@@ -32,6 +35,15 @@ function harness({
         return {
           status: 0,
           stdout: "https://github.com/barrels-grenada/grenmet/pull/77\n",
+          stderr: "",
+        };
+      if (args[1] === "list")
+        return {
+          status: 0,
+          stdout: JSON.stringify([
+            ...new Array(open).fill({ author: { login: "a-member" } }),
+            ...new Array(bots).fill({ author: { login: "app/dependabot" } }),
+          ]),
           stderr: "",
         };
       if (args[0] === "api")
@@ -58,6 +70,8 @@ function harness({
   };
   return { ghCalls, io, lines };
 }
+
+const created = (h) => h.ghCalls.find((call) => call.args[1] === "create");
 
 for (const [tier, files] of Object.entries(FILE_SETS)) {
   test(`the label equals risk-tier for a ${tier} diff`, () => {
@@ -132,7 +146,7 @@ test("dry-run makes no gh call and prints the command", () => {
 test("create marks the PR ready after opening it", () => {
   const h = harness();
   run(["--title", "t"], h.io);
-  const create = h.ghCalls[0].args;
+  const create = created(h).args;
   assert.equal(create[create.indexOf("--repo") + 1], REPO);
   assert.deepEqual(h.ghCalls.at(-1).args, [
     "pr",
@@ -200,4 +214,28 @@ test("a PR URL that cannot be read exits 1 and warns", () => {
       : gh(args, opts);
   assert.equal(run(["--title", "t"], h.io), 1);
   assert.ok(!h.ghCalls.some((c) => c.args[1] === "ready"));
+});
+
+test("at the limit a new pull request is refused, and Dependabot's do not count", () => {
+  const full = harness({ open: OPEN_LIMIT });
+  assert.equal(run(["--title", "t"], full.io), 2);
+  assert.equal(created(full), undefined);
+  const room = harness({ bots: 9, open: OPEN_LIMIT - 1 });
+  assert.equal(run(["--title", "t"], room.io), 0);
+  assert.ok(created(room));
+});
+
+test("a reason passes the limit and is written in the body", () => {
+  const h = harness({ open: OPEN_LIMIT + 3 });
+  const reason = "staging smoke is red";
+  assert.equal(run(["--title", "t", "--over-limit", reason], h.io), 0);
+  assert.match(created(h).input, /limit 12\): staging smoke is red/u);
+  assert.equal(run(["--title", "t", "--over-limit", " "], h.io), 2);
+});
+
+test("--draft leaves the pull request a draft", () => {
+  const h = harness();
+  assert.equal(run(["--title", "t", "--draft"], h.io), 0);
+  assert.ok(created(h).args.includes("--draft"));
+  assert.ok(!h.ghCalls.some((call) => call.args[1] === "ready"));
 });

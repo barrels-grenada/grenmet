@@ -133,7 +133,11 @@ A story is Ready when it has:
    valuable, estimable, small, testable);
 3. its dependencies done, or in the same sprint;
 4. no open owner question, money or secret blocking it;
-5. the nested `AGENTS.md` to read named in the issue.
+5. the nested `AGENTS.md` to read named in the issue;
+6. an expected size of at most 500 hand-written lines, tests and generated files
+   apart. Expect more: split it, or say in the issue why it cannot be split.
+   (Of 419 changes merged 22-29 December 2026, 19% of those up to 500 lines were
+   changed again after being marked ready, against 54% of the larger ones.)
 
 Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
 `ready-for-human` and `tracking` keep their meanings from
@@ -161,8 +165,13 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
 - Owner jobs (`ready-for-human`) and tracking issues carry no points and are
   reported apart.
 - **Work in progress:** no fixed number of stories (owner, 27 December 2026); at most 2 open
-  pull requests per issue. Heavy jobs (tests, builds, installs, Docker, e2e)
-  follow the machine-wide `heavy` wrapper limit in
+  pull requests per issue, and at most **12 open pull requests into `dev`** in all
+  (owner agreed to a limit, 29 December 2026), drafts included, Dependabot's apart. At the
+  limit, finish, review or land one before opening another; `pr-open.mjs`
+  refuses, and `--over-limit "<reason>"` is for an incident, a repair of `dev` or
+  staging, or work the owner asked for now. In the week of 22 December the
+  calmest quarter had 11 or fewer open (median 17, peak above 50). Heavy jobs
+  (tests, builds, installs, Docker, e2e) follow the machine-wide `heavy` wrapper limit in
   [agents/tool-usage.md](agents/tool-usage.md) (one at a time on the shared
   machine); this page does not set its own number. Stop starting,
   start finishing.

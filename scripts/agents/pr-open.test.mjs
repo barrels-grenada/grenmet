@@ -41,14 +41,17 @@ function harness({
       if (args[1] === "list")
         return {
           status: 0,
-          stdout: JSON.stringify([
-            ...new Array(open).fill({ author: { login: "a-member" } }),
-            ...new Array(bots).fill({ author: { login: "app/dependabot" } }),
-            ...new Array(forks).fill({
-              author: { login: "outsider" },
-              isCrossRepository: true,
-            }),
-          ]),
+          // Newest first and cut at --limit, as gh does.
+          stdout: JSON.stringify(
+            [
+              ...new Array(bots).fill({ author: { login: "app/dependabot" } }),
+              ...new Array(forks).fill({
+                author: { login: "outsider" },
+                isCrossRepository: true,
+              }),
+              ...new Array(open).fill({ author: { login: "a-member" } }),
+            ].slice(0, Number(args[args.indexOf("--limit") + 1]))
+          ),
           stderr: "",
         };
       if (args[0] === "api")
@@ -230,6 +233,12 @@ test("at the limit a new pull request is refused; Dependabot and forks do not co
   assert.ok(created(room));
 });
 
+test("newer bot and fork pull requests do not hide the ones that count", () => {
+  const h = harness({ bots: 150, forks: 150, open: OPEN_LIMIT });
+  assert.equal(run(["--title", "t"], h.io), 2);
+  assert.equal(created(h), undefined);
+});
+
 test("a reason passes the limit and is written in the body", () => {
   const h = harness({ open: OPEN_LIMIT + 3 });
   const reason = "staging smoke is red";
@@ -251,6 +260,12 @@ test("a forgotten reason never swallows the next flag", () => {
     assert.equal(run(["--title", "t", "--over-limit", flag], h.io), 2);
     assert.equal(h.ghCalls.length, 0);
   }
+});
+
+test("a forgotten title never swallows --dry-run", () => {
+  const h = harness();
+  assert.equal(run(["--title", "--dry-run"], h.io), 2);
+  assert.equal(h.ghCalls.length, 0);
 });
 
 test("a reason cannot write or hide a line the merge gate reads", () => {

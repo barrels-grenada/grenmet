@@ -37,7 +37,9 @@ export const FOOTERS = {
 const FAMILIES = Object.keys(FOOTERS);
 /** Open pull requests at which a new one is refused (docs/scrum.md). */
 export const OPEN_LIMIT = 12;
-const LIST_MAX = "200";
+// gh pages up to this many. Bots and forks are left out after listing, so a
+// small number could hide pull requests that count.
+const LIST_MAX = "1000";
 const REASON_MAX = 300;
 // A line break or comment mark could write or hide a line the merge gate reads.
 const REASON_UNSAFE = /[\r\n\u2028\u2029`~]|<!|--/u;

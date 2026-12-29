@@ -30,6 +30,7 @@ import {
   EXIT_OWNER_MERGE,
   lastVerdict,
   makeApi,
+  ownWords,
   parseArgs,
   parseRecord,
   recordsIn,
@@ -373,6 +374,11 @@ test("two reviews in one comment approve nothing", () => {
   const wordy = `${code.replace("Verdict", `Delta review since ${"c".repeat(9)}.\nHead: ${HEAD}\nVerdict`)}`;
   assert.equal(recordsIn(wordy).length, 1);
   assert.equal(parseRecord(wordy).verdict, "no blocking findings");
+});
+
+test("no tag survives in copied text, also when removing one joins another", () => {
+  const { copied } = ownWords("<pre>\n<<b>b>Verdict: blocking\n</pre>");
+  assert.equal(copied.trim(), "Verdict: blocking");
 });
 
 test("a copied review never approves, but its objection counts", () => {

@@ -123,10 +123,21 @@ export function ownWords(body) {
   }
   return {
     // Without its tags, so that a line begins with its first word.
-    copied: copied.join("\n").replace(TAG, ""),
+    copied: withoutTags(copied.join("\n")),
     text: own.join("\n"),
     unclosed: ends !== null,
   };
+}
+
+/** Removes tags until none is left: taking one out can join two halves of another. */
+function withoutTags(text) {
+  let rest = text;
+  let before;
+  do {
+    before = rest;
+    rest = rest.replace(TAG, "");
+  } while (rest !== before);
+  return rest;
 }
 
 /** The tags in a line: 1 for each that opens, -1 for each that closes. */

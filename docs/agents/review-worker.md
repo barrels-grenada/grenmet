@@ -66,8 +66,8 @@ The worker now takes no lock when nothing could change the outcome:
   cache as soon as it finishes, so a later failure in the same run (for example
   the security review) does not repeat it.
 - **No usable review (advisory mode).** `codex-review.mjs` exits with status 5,
-  posts nothing and writes no receipt when Codex opened no source file with a
-  command of its own (searches, joined commands and instruction files such as
+  posts nothing and writes no receipt when Codex opened no changed source file with
+  a command of its own (searches, pipes, joined commands and instruction files such as
   `AGENTS.md` do not count, except in a change of instructions only), when the
   time or output limit ended it after it had run a command, when its answer is
   missing or malformed after that, or when posting is refused before GitHub is

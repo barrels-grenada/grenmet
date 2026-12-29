@@ -2245,7 +2245,7 @@ test("three unusable reviews are the limit for a head, also when base or labels 
   const reviewResult = () => ({ code: NO_REVIEW_STATUS, receipt: null });
   const changes = [
     {},
-    { pull: { base: { ...PR.base, sha: "e".repeat(40) } } },
+    { baseTip: "e".repeat(40) },
     { labels: [{ name: "risk:low" }] },
   ];
   const lines = captureStderr(() => {
@@ -2255,6 +2255,7 @@ test("three unusable reviews are the limit for a head, also when base or labels 
     }
   });
   assert.equal(settled.get(588).unusable, 3);
+  assert.equal(settled.get(588).labels, "risk:low");
   assert.equal(settled.get(588).retryAt, null);
   assert.match(lines.at(-1), UNTIL_NEW_HEAD);
   for (const change of changes) {
@@ -2266,6 +2267,32 @@ test("three unusable reviews are the limit for a head, also when base or labels 
   assert.ok(
     advisoryRun(settled, T0 + 9 * HOUR, {}, newHead).calls.includes("claim")
   );
+});
+
+test("a finished code review does not reset the unusable security reviews of a head", () => {
+  const settled = new Map();
+  const options = { advisoryReviewCache: new Map() };
+  const files = [".github/workflows/check.yml"];
+  const reviewResult = (kind, info) =>
+    kind === "security"
+      ? { code: NO_REVIEW_STATUS, receipt: null }
+      : { code: 0, receipt: createReviewReceipt(info, CLEAN) };
+  for (const n of [0, 1])
+    advisoryRun(
+      settled,
+      T0 + n * HOUR,
+      { reviewResult, options },
+      { baseTip: BASE, files }
+    );
+  assert.equal(settled.get(588).unusable, 2);
+  const codeOnly = advisoryRun(
+    settled,
+    T0 + 3 * HOUR,
+    { reviewResult, options },
+    { files: ["README.md"] }
+  );
+  assert.equal(codeOnly.outcome.outcome, "reviewed");
+  assert.equal(settled.get(588).unusable, 2);
 });
 
 test("the back-off starts when the failed review ends", (t) => {

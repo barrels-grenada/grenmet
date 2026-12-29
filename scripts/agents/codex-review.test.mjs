@@ -900,6 +900,13 @@ test("a run without an answer counts when Codex had worked, unless an outage end
     ],
     [{ events: () => work, writesOutput: false }, NO_REVIEW_STATUS],
     [{ codexStatus: 1, events: () => `${work}\n${ends("usage limit")}` }, 1],
+    [
+      {
+        codexStatus: 1,
+        events: () => `${work}\n${ends("503 Service Unavailable")}`,
+      },
+      1,
+    ],
     // An error that did not end the run, and an end that is no outage.
     [{ codexStatus: 1, events: () => `${warning}\n${work}` }, NO_REVIEW_STATUS],
     [

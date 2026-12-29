@@ -127,6 +127,10 @@ const CODEX_DIAGNOSTIC_CATEGORIES = [
     /status=218\/CAPABILITIES|Failed at step CAPABILITIES|Failed to drop capabilities: Operation not permitted/iu,
   ],
   ["usage limit", /usage limit/iu],
+  [
+    "service failure",
+    /\b50[0234]\b|service unavailable|overloaded|at capacity|stream (?:disconnected|closed|error)/iu,
+  ],
 ];
 
 // The categories that are no fault of the pull request.
@@ -135,6 +139,7 @@ const OUTAGES = [
   "model refresh failure",
   "network failure",
   "usage limit",
+  "service failure",
 ];
 
 // Properties that make systemd drop kernel capabilities. Some hosts (marcus100:
@@ -1034,7 +1039,7 @@ function describeReading(codex, dir, diff) {
     if (codex.status === 0) {
       const files = openedFiles(codex.stdout, { dir });
       opened = files.length;
-      isReview = hasReadSource(files, diff);
+      isReview = hasReadSource(files, diff, dir);
     }
   } catch {
     console.error("The files that Codex opened could not be determined.");
@@ -1172,7 +1177,7 @@ function runReview({
     }
     if (!reading.isReview) {
       console.error(
-        `Codex review rejected: it answered (${review.status}) without opening a source file by itself; ${reading.summary}. Nothing was posted.`
+        `Codex review rejected: it answered (${review.status}) without opening a changed source file on its own; ${reading.summary}. Nothing was posted.`
       );
       return NO_REVIEW_MARKER;
     }

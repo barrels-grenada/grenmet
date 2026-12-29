@@ -333,6 +333,7 @@ function recordSettled(settled, pr, options, result, now) {
       merge: Boolean(options.merge),
       attempts: 0,
       failures: 0,
+      unusable: unusableReviews(previous, pr),
       retryAt: null,
     });
   } else if (

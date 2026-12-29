@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { contractorOrganisationSetSchema } from "./contractorOrganisationSetSchema.js";
 import { janitorialContractorSchema } from "./janitorialContractorSchema.js";
+import { stepUpRefusalBodySchema } from "./stepUpRefusalBodySchema.js";
 
 /**
  * Contractor Id
@@ -28,11 +29,12 @@ export const janitorialSetContractorOrganisationStatus401Schema =
   apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * StepUpRefusalBody
+ * A 403 from a route that can ask for a recent code (ADR-0070): the readable
+ * ``detail``, and ``code`` when a code is what is missing.
  */
 export const janitorialSetContractorOrganisationStatus403Schema =
-  apiErrorSchema;
+  stepUpRefusalBodySchema;
 
 /**
  * ApiError

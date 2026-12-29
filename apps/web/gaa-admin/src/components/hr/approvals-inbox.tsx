@@ -40,6 +40,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { TableSkeleton } from "@/components/data-table/table-skeleton";
 import { formatLastDay } from "@/lib/employment-end";
+import { failureText } from "@/lib/page-account";
 import { JURY_DUTY_LABEL } from "./leave/leave-values";
 import { ruleWarningsFrom } from "./roster/rule-codes";
 import { RuleOverrideDialog } from "./roster/rule-override-dialog";
@@ -167,8 +168,7 @@ export function ApprovalsInbox() {
         setOverride({ item, action, warnings });
         return false;
       }
-      const detail =
-        error instanceof Error ? error.message : "Something went wrong";
+      const detail = failureText(error);
       toast.error(`Action failed: ${detail}`);
       return false;
     } finally {

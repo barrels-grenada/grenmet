@@ -64,6 +64,9 @@ import { hrFormFilename } from "@/lib/pdf-filename";
 import { reportError } from "@/lib/report-error";
 import { EMPTY_LEAVE, JURY_DUTY_LABEL, LEAVE_TYPES } from "./leave-values";
 
+// FastAPI refuses more than ten co-approvers on a leave request (#2273).
+const MAX_LEAVE_CO_APPROVERS = 10;
+
 /** Paper-form labels → API LeaveType values. */
 const LEAVE_TYPE_MAP: Record<string, LeaveType> = {
   "Annual Vacation": "VACATION",
@@ -802,13 +805,16 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
+                            aria-labelledby={`${field.name}-label`}
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>
                               field.handleChange(Boolean(checked))
                             }
                           />
-                          Request salary in advance
+                          <span id={`${field.name}-label`}>
+                            Request salary in advance
+                          </span>
                         </label>
                       )}
                     </form.Field>
@@ -886,13 +892,16 @@ export function LeaveApplicationEditor() {
                           htmlFor={field.name}
                         >
                           <Checkbox
+                            aria-labelledby={`${field.name}-label`}
                             checked={field.state.value}
                             id={field.name}
                             onCheckedChange={(checked) =>
                               field.handleChange(Boolean(checked))
                             }
                           />
-                          An acting appointment will be required
+                          <span id={`${field.name}-label`}>
+                            An acting appointment will be required
+                          </span>
                         </label>
                       )}
                     </form.Field>
@@ -904,6 +913,7 @@ export function LeaveApplicationEditor() {
                       <CoApproverPicker
                         departmentId={departmentId}
                         excludeUserId={sessionUser.id}
+                        maxSelected={MAX_LEAVE_CO_APPROVERS}
                         onChange={setCoApprovers}
                         selected={coApprovers}
                       />

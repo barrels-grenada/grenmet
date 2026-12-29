@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SessionsPage() {
   const session = await requireSessionDetails("/security/sessions");
-  const security = await loadSecurity().catch(() => null);
+  const security = await loadSecurity(session.user.id).catch(() => null);
 
   return (
     <AccountPage
@@ -21,6 +21,7 @@ export default async function SessionsPage() {
     >
       {security ? (
         <SessionsList
+          account={session.user.id}
           currentSessionId={session.session.id}
           sessions={security.sessions}
         />
@@ -42,6 +43,7 @@ export default async function SessionsPage() {
             </p>
           </div>
           <form action="/auth/logout-all" method="post">
+            <input name="account" type="hidden" value={session.user.id} />
             <button
               className="border-destructive/30 text-destructive hover:bg-destructive/10 rounded-lg border px-3 py-1.5 text-sm font-medium transition"
               type="submit"

@@ -1,8 +1,14 @@
+import { isHttpError } from "@barrelsgd/pwa-kit/lib/call-errors";
 import { reportError } from "@/lib/report-error";
 
 // What a failed call means, in plain words. Pure, so every mapping is covered by
-// a test. Errors are recognised by name, not `instanceof`: the API client exports
-// ResponseError twice and the bundler drops that export (as the Printix app does).
+// a test. The errors themselves come from the shared kit.
+
+export {
+  invalidResponse,
+  isHttpError,
+  sessionEnded,
+} from "@barrelsgd/pwa-kit/lib/call-errors";
 
 /** Used when the server gives no usable Retry-After. */
 const DEFAULT_RETRY_SECONDS = 60;
@@ -26,42 +32,6 @@ export type Problem =
 export type Outcome<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly problem: Problem };
-
-interface HttpError extends Error {
-  readonly data?: unknown;
-  readonly response: Response;
-  readonly status: number;
-}
-
-function namedError(name: string, message: string): Error {
-  const error = new Error(message);
-  error.name = name;
-  return error;
-}
-
-/** A response that did not match the generated schema: never shown as data. */
-export function invalidResponse(): Error {
-  return namedError(
-    "InvalidResponseError",
-    "The server answered with an unexpected shape."
-  );
-}
-
-/** The session ended (the refresh was refused). Screens return to sign-in. */
-export function sessionEnded(): Error {
-  return namedError("SessionEndedError", "The Salesbus session has ended.");
-}
-
-export function isHttpError(error: unknown): error is HttpError {
-  return (
-    error instanceof Error &&
-    error.name === "ResponseError" &&
-    "status" in error &&
-    typeof error.status === "number" &&
-    "response" in error &&
-    error.response instanceof Response
-  );
-}
 
 /** The server's own wording for a refusal, or empty. */
 export function detailOf(data: unknown): string {

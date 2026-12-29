@@ -6,6 +6,7 @@ import { FlashNotice } from "@/components/flash-notice";
 import { NowView } from "@/components/now-view";
 import { SafetyCard, SafetyCardWaiting } from "@/components/safety/now-card";
 import { Shell } from "@/components/shell";
+import { WriterProvider } from "@/components/writer";
 import { loadFormChoices } from "@/lib/actions";
 import { env } from "@/lib/env";
 import { loadPicture } from "@/lib/load-picture";
@@ -35,16 +36,22 @@ export default async function NowPage({
     entry: {
       conflict: "The log entry was not added. The text you typed was not kept.",
       failed: "That did not go through. The text you typed was not kept.",
+      "other-person":
+        "Somebody else signed in on this browser after the page was opened, so nothing was saved. The text you typed was not kept.",
+      "out-of-date":
+        "The page was out of date, so nothing was saved. It is up to date now: enter it again. The text you typed was not kept.",
     },
   });
-  const session = await requireSession(`/${org}`);
+  // A screen on the wall comes back as one after a sign-in or an unlock.
+  const here = wall ? `/${org}?wall=1` : `/${org}`;
+  const session = await requireSession(here);
   const safetyMenu = wall ? false : hasSafety(session.accessToken, org);
   const result = await loadPicture(session.accessToken, org);
   const initialReadAt = Date.now();
 
   const safety = await safetyMenu;
   if (result.kind === "signed-out")
-    redirect(`/signin?returnTo=${encodeURIComponent(`/${org}`)}`);
+    redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
   const choices =
     result.kind === "ok" && !wall
@@ -53,6 +60,7 @@ export default async function NowPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}
@@ -61,15 +69,19 @@ export default async function NowPage({
       wall={wall}
     >
       {result.kind === "ok" ? (
-        <NowView
-          choices={choices}
-          initialNotice={wall ? null : notice}
-          initialPicture={wall ? redactForWall(result.picture) : result.picture}
-          initialReadAt={initialReadAt}
-          org={org}
-          publicSite={env.GMS_SITE_URL}
-          wall={wall}
-        />
+        <WriterProvider id={wall ? undefined : session.userId}>
+          <NowView
+            choices={choices}
+            initialNotice={wall ? null : notice}
+            initialPicture={
+              wall ? redactForWall(result.picture) : result.picture
+            }
+            initialReadAt={initialReadAt}
+            org={org}
+            publicSite={env.GMS_SITE_URL}
+            wall={wall}
+          />
+        </WriterProvider>
       ) : (
         <>
           <FlashNotice notice={wall ? null : notice} />

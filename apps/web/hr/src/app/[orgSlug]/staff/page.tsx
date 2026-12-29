@@ -6,9 +6,16 @@ import {
   AllOrganisationsLink,
   NotGrantedOrganisation,
   OrganisationPage,
+  WideOrganisationPage,
 } from "@/components/organisation-page";
 import { StaffList } from "@/components/staff-list";
-import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
+import { StaffRecordBody } from "@/components/staff-record";
+import { loadSetupDepartments } from "@/lib/hr-setup";
+import {
+  loadOrganisationGrades,
+  loadOrganisationStaff,
+  loadStaffRecord,
+} from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requireSession } from "@/lib/session";
 
@@ -20,6 +27,7 @@ export const dynamic = "force-dynamic";
 
 interface OrganisationStaffProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams?: Promise<{ record?: string | string[] }>;
 }
 
 /**
@@ -29,6 +37,7 @@ interface OrganisationStaffProps {
  */
 export default async function OrganisationStaffPage({
   params,
+  searchParams,
 }: OrganisationStaffProps) {
   const { orgSlug } = await params;
   const session = await requireSession(`/${orgSlug}/staff`);
@@ -36,7 +45,7 @@ export default async function OrganisationStaffPage({
 
   if (access.state === "unavailable") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <p className="text-muted-foreground" role="alert">
           We could not load this organisation just now. Refresh the page to try
           again.
@@ -47,15 +56,15 @@ export default async function OrganisationStaffPage({
 
   if (access.state === "no-access") {
     return (
-      <OrganisationPage>
-        <NoAccess />
+      <OrganisationPage account={session.userId}>
+        <NoAccess account={session.userId} />
       </OrganisationPage>
     );
   }
 
   if (access.state === "not-granted") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NotGrantedOrganisation count={access.organisations.length} />
       </OrganisationPage>
     );
@@ -67,90 +76,101 @@ export default async function OrganisationStaffPage({
     organisation.id
   );
 
-  // Add staff needs the grades; without them the list still shows.
-  const grades = load.ok
-    ? await loadOrganisationGrades(session.accessToken, organisation.id)
-    : null;
-
   if (!load.ok && load.reason === "not-found") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NotGrantedOrganisation count={organisations.length} />
       </OrganisationPage>
     );
   }
 
-  return (
-    <OrganisationPage>
-      <AllOrganisationsLink count={organisations.length} />
-      <header className="space-y-1">
-        <p className="text-muted-foreground text-sm font-medium">
+  if (!load.ok) {
+    return (
+      <OrganisationPage account={session.userId}>
+        <AllOrganisationsLink count={organisations.length} />
+        <header>
           <Link
-            className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+            className="text-muted-foreground inline-flex min-h-11 items-center text-sm underline-offset-4 hover:underline"
             href={`/${organisation.slug}` as Route}
           >
             {organisation.name}
           </Link>
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight">Staff</h1>
-      </header>
-      {grades?.ok ? (
-        <AddStaff grades={grades.grades} orgSlug={organisation.slug} />
-      ) : null}
-      <section aria-labelledby="staff-heading" className="space-y-3">
-        <h2 className="text-lg font-semibold" id="staff-heading">
-          Staff list
-        </h2>
-        <StaffListBody load={load} orgSlug={organisation.slug} />
-      </section>
-      <p className="text-muted-foreground text-sm">
-        Changes to an existing staff record are still made in the GAA staff
-        portal until HR screens move into Barrels HR.
-      </p>
-    </OrganisationPage>
-  );
-}
-
-function StaffListBody({
-  load,
-  orgSlug,
-}: {
-  load: Awaited<ReturnType<typeof loadOrganisationStaff>>;
-  orgSlug: string;
-}) {
-  if (!load.ok) {
-    if (load.reason === "not-admin") {
-      return (
-        <p className="text-muted-foreground">
-          The staff list is for HR administrators of this organisation. If you
-          need to see it, ask your organisation&apos;s HR administrator.
-        </p>
-      );
-    }
-    return (
-      <p className="text-muted-foreground" role="alert">
-        We could not load the staff list just now. Refresh the page to try
-        again.
-      </p>
+          <h1 className="text-2xl font-semibold tracking-tight">Staff</h1>
+        </header>
+        {load.reason === "not-admin" ? (
+          <p className="text-muted-foreground">
+            The staff list is for HR administrators of this organisation. If you
+            need to see it, ask your organisation&apos;s HR administrator.
+          </p>
+        ) : (
+          <p className="text-muted-foreground" role="alert">
+            We could not load the staff list just now. Refresh the page to try
+            again.
+          </p>
+        )}
+      </OrganisationPage>
     );
   }
 
-  if (load.staff.length === 0) {
-    return (
-      <p className="text-muted-foreground">
-        No staff records for this organisation yet.
-      </p>
-    );
-  }
+  const requested = (await searchParams)?.record;
+  // Reading a record is logged, so only the one named in the address is read.
+  const selected = load.staff.find(({ user_id }) => user_id === requested);
+  const [gradeLoad, departmentLoad, recordLoad] = await Promise.all([
+    loadOrganisationGrades(session.accessToken, organisation.id),
+    loadSetupDepartments(session.accessToken, organisation.id),
+    selected
+      ? loadStaffRecord(session.accessToken, organisation.id, selected.user_id)
+      : null,
+  ]);
+  const departments = departmentLoad.ok ? departmentLoad.departments : [];
+  const grades = gradeLoad.ok ? gradeLoad.grades : [];
+  const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <>
-      <p className="text-muted-foreground text-sm">
-        {load.staff.length === 1
-          ? "1 staff record"
-          : `${load.staff.length} staff records`}
-      </p>
-      <StaffList orgSlug={orgSlug} staff={load.staff} />
-    </>
+    <WideOrganisationPage account={session.userId}>
+      <StaffList
+        account={session.userId}
+        addStaff={
+          gradeLoad.ok ? (
+            <AddStaff grades={grades} orgSlug={organisation.slug} />
+          ) : null
+        }
+        departments={departments}
+        grades={grades}
+        orgSlug={organisation.slug}
+        record={
+          recordLoad ? (
+            <StaffRecordBody
+              departments={departments}
+              grades={grades}
+              load={recordLoad}
+              orgSlug={organisation.slug}
+              today={today}
+            />
+          ) : null
+        }
+        selectedId={selected?.user_id}
+        staff={load.staff.map((member) => ({
+          account_active: member.account_active,
+          department_id: member.department_id,
+          email: member.email,
+          email_verified: member.email_verified,
+          employee_number: member.employee_number,
+          employment_ready: member.employment_ready,
+          employment_status: member.employment_status,
+          employment_type: member.employment_type,
+          grade_id: member.grade_id,
+          name: member.name,
+          number: member.number,
+          probation_completed_date: member.probation_completed_date,
+          probation_end_date: member.probation_end_date,
+          registration_pending: member.registration_pending,
+          start_date: member.start_date,
+          status: member.status,
+          user_id: member.user_id,
+        }))}
+        today={today}
+      />
+    </WideOrganisationPage>
   );
 }

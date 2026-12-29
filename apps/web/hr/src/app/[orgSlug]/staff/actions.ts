@@ -5,7 +5,7 @@ import type { AddStaffState } from "@/lib/add-staff-state";
 import { loadOrganisationGrades } from "@/lib/hr-staff";
 import { addStaffMember } from "@/lib/hr-staff-add";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 const NO_ACCESS = "You cannot add staff in this organisation.";
 
@@ -24,7 +24,13 @@ export async function addStaffAction(
   _previous: AddStaffState,
   data: FormData
 ): Promise<AddStaffState> {
-  const session = await requireSession(`/${orgSlug}/staff`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/staff`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };

@@ -72,6 +72,24 @@ describe("loadOrganisationStaff", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("keeps the employment status from the staff list response", async () => {
+    reply = () =>
+      HttpResponse.json([
+        { ...STAFF, employment_status: "TERMINATED" },
+        { ...STAFF, employment_status: "ACTIVE" },
+      ]);
+
+    expect(await loadOrganisationStaff("tok-1", ORGANISATION_ID)).toMatchObject(
+      {
+        ok: true,
+        staff: [
+          { employment_status: "TERMINATED" },
+          { employment_status: "ACTIVE" },
+        ],
+      }
+    );
+  });
+
   it("reads every page so callers keep the full list", async () => {
     const full = Array.from({ length: 2000 }, () => STAFF);
     let calls = 0;

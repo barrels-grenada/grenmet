@@ -1,5 +1,6 @@
 import { userPublicSchema } from "@barrelsgd/api-client";
 import { SessionUserProvider } from "@barrelsgd/auth";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -16,13 +17,16 @@ import {
   readSessionCookie,
 } from "@/lib/server-session";
 import { signInPath } from "@/lib/sign-in-path";
+import { switchedOn } from "@/lib/switched-on";
 import type { MenuRights } from "@/navigation/sidebar-items";
-import { NO_MENU_RIGHTS } from "@/navigation/sidebar-items";
+import { MENU_SWITCHES, NO_MENU_RIGHTS } from "@/navigation/sidebar-items";
 
 export interface AdmittedStaff {
   avatar?: string;
   /** All off unless the layout asked for them (`withMenuRights`). */
   menuRights: MenuRights;
+  /** Release switches that are on, of those in the menu; read with the rights. */
+  switchedOn: ReadonlySet<string>;
   user: SessionUserPublic;
 }
 
@@ -48,12 +52,13 @@ export async function admitStaff(
   let user: SessionUserPublic | undefined;
   let avatar: string | undefined;
   let menuRights = NO_MENU_RIGHTS;
+  let on: ReadonlySet<string> = new Set();
   let mfaDetail: string | undefined;
   try {
     const response = await exchangeSessionForAccessToken(sessionToken);
     // The photo and the menu rights never reject, so they run beside the staff
     // check without adding a round trip or changing how auth failures are handled.
-    const [, photo, rights] = await Promise.all([
+    const [, photo, rights, switches] = await Promise.all([
       authApiFetch("/auth/staff/me", userPublicSchema, {
         method: "GET",
         accessToken: response.access_token,
@@ -68,17 +73,18 @@ export async function admitStaff(
             report: reportError,
           })
         : NO_MENU_RIGHTS,
+      switchedOn(withMenuRights ? MENU_SWITCHES : []),
     ]);
     user = response.user;
     avatar = photo;
     menuRights = rights;
+    on = switches;
   } catch (error) {
     // An expired session (401) is normal; an unreachable auth API is not.
     if (
       isAuthApiError(error) &&
       error.status === 403 &&
-      (error.detail.startsWith("Set up two-step verification") ||
-        error.detail.startsWith("Sign in again with your authenticator"))
+      twoStepProblemIn(error.detail)
     ) {
       mfaDetail = error.detail;
     } else {
@@ -112,7 +118,7 @@ export async function admitStaff(
 
   return (
     <SessionUserProvider user={user}>
-      {render({ avatar, menuRights, user })}
+      {render({ avatar, menuRights, switchedOn: on, user })}
     </SessionUserProvider>
   );
 }

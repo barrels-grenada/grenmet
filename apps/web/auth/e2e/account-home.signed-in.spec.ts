@@ -1,10 +1,10 @@
 import { expect, test } from "../../../../tests/kit";
+import { ACCOUNT_HOME } from "./account-stub";
 
 // Starts signed in from the setup project's storage state: no page sign-in.
 // The dedicated sign-in and two-step journeys are sign-in.spec.ts and
 // two-step.spec.ts.
 
-const ACCOUNT_HOME = "http://account.e2e.test/";
 const REDIRECT = 307;
 
 test("a signed-in visit to the sign-in page is sent to the account home", {
@@ -15,5 +15,5 @@ test("a signed-in visit to the sign-in page is sent to the account home", {
   // of the signed-in storage state, so the answer proves the session works.
   const response = await context.request.get("/", { maxRedirects: 0 });
   expect(response.status()).toBe(REDIRECT);
-  expect(response.headers().location).toBe(ACCOUNT_HOME);
+  expect(response.headers().location).toMatch(ACCOUNT_HOME);
 });

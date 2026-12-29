@@ -13,6 +13,7 @@ import { WarningLevelPicker } from "@/components/desk/warning-level-picker";
 import type { GmsProduct } from "@/lib/desk/cap/cap-levels";
 import { needsColour } from "@/lib/desk/cap/cap-levels";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 import type { DeskCheck } from "@/lib/desk/profiles";
 
 /**
@@ -59,12 +60,15 @@ export function ProfileAlertStarter({
     if (!canStart) return;
     setError(null);
     startTransition(async () => {
-      const outcome = await startAlertDraftFromProfileAction({
-        colour: needsColour(catalogue, product) ? colour : null,
-        level: product,
-        profileId: profile.id,
-        subtype,
-      });
+      const outcome = await startAlertDraftFromProfileAction(
+        {
+          colour: needsColour(catalogue, product) ? colour : null,
+          level: product,
+          profileId: profile.id,
+          subtype,
+        },
+        pageAccount()
+      );
       if (!outcome.ok) {
         setError(outcome.error);
         return;

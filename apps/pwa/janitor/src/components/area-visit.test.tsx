@@ -696,6 +696,22 @@ describe("a problem in the area", () => {
     ]);
   });
 
+  it("goes back one screen for each Back of the phone", async () => {
+    server();
+    setup();
+    await openForm();
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(2));
+    window.history.back();
+    expect(
+      await screen.findByRole("button", { name: "Done here" })
+    ).toBeEnabled();
+    window.history.back();
+    expect(
+      await screen.findByRole("heading", { name: "Today" })
+    ).toBeInTheDocument();
+    await waitFor(() => expect(window.history.state?.pwaStep ?? 0).toBe(0));
+  });
+
   it("asks for a kind when Send comes first, and sends nothing", async () => {
     const { spy } = server();
     setup();

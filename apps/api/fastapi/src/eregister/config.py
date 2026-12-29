@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.storage.wis2box_incoming import Wis2boxIncomingConfig
@@ -19,6 +20,10 @@ class ERegisterConfig(BaseSettings):
     # for internal use (marked provisional). WIS2 publication always requires
     # "accepted", whatever this says.
     SEND_REQUIRE_ACCEPTED: bool = True
+    # How long an observation email is worth sending, counted from the moment it is
+    # queued. After that it is given up and duty staff decide about it. One hour,
+    # because the next hourly report replaces it.
+    OBS_EMAIL_USEFUL_MINUTES: int = Field(default=60, ge=15, le=1440)
 
     @property
     def recipients(self) -> list[str]:

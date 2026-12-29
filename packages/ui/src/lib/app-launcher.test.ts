@@ -5,7 +5,6 @@ import {
   buildLauncherGroups,
   FALLBACK_APP_KEYS,
   isLauncherAppKey,
-  isListedInLauncher,
   LAUNCHER_APPS,
   launcherAppMeta,
 } from "./app-launcher";
@@ -48,13 +47,9 @@ describe("launcher and catalogue", () => {
     }
   });
 
-  it("gives a hidden public app no tile, joined or not", () => {
-    expect(appStatus("mbia")).toBe("hidden");
-    expect(isListedInLauncher("mbia")).toBe(false);
-    expect(tileKeys(buildLauncherGroups([], URLS))).not.toContain("mbia");
-    expect(
-      tileKeys(buildLauncherGroups([{ joined: true, key: "mbia" }], URLS))
-    ).not.toContain("mbia");
+  it("advertises the airport website now that the catalogue lists it", () => {
+    expect(appStatus("mbia")).toBe("live");
+    expect(tileKeys(buildLauncherGroups([], URLS))).toContain("mbia");
   });
 
   it("shows no staff tool to someone who has not joined it", () => {

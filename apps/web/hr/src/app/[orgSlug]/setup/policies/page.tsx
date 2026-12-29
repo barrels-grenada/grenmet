@@ -75,7 +75,7 @@ export default async function SetupPoliciesPage({ params }: PoliciesProps) {
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

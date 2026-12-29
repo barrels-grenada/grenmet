@@ -41,13 +41,15 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 - **Till** (`src/components/till.tsx`): the signed-in business's Sell and Today tabs. The
   basket (`src/lib/cart.ts`, pure) and the sale in flight live in `Till`, so switching tab
   loses neither. Calls are in `src/lib/sales-api.ts` (generated client, schema-checked).
-  - **Sell** (`sell-screen.tsx`): favourites grid (`GET /commerce/org/favourites`), search
-    over the business's products (loaded client side, up to 1,000), a custom amount, quantity
+  - **Layout** (`SellLayout`): from 768 px the basket, cash or receipt sits beside
+    the products. `ShopApp` draws `AppTop`. Cash disables the product controls.
+  - **Sell** (`products.tsx`, `basket.tsx`): favourites grid (`GET /commerce/org/favourites`), all products while there are none, search
+    over the business's products (loaded client side, up to 1,000), another amount (in a sheet), quantity
     steppers, then a cash step (quick amounts, change, short-by). A product's units are read once on first tap
     (`GET /products/{id}/units`): one unit adds straight to the basket, several open a unit picker
     (smallest first, preselected; price = catalogue price x `units_per_unit`), and different units
-    of one product stay separate lines. A product with no price or no unit cannot be added (use a
-    custom amount). Search shows notices when results are cut (20 shown, 1,000 loaded); a sale
+    of one product stay separate lines. A product with no price or no unit cannot be added (use
+    Other amount). Search shows notices when results are cut (20 shown, 1,000 loaded); a sale
     holds at most 100 lines. The VAT rate comes from `GET /commerce/org/settings` and is
     sent per line exactly as the server derives it (`vatRateBp`).
   - **No double sale: the server is the source of truth.** A sale has a client id (also sent as
@@ -78,6 +80,9 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   - **Today** (`today-screen.tsx`): net takings and counts from `GET /commerce/org/sales`
     (Grenada day, voids subtract), the list, a receipt per row, and a void behind a
     confirmation (own client id, kept until it works).
+  - **Basket** (`src/lib/basket-draft.ts`, `use-basket.ts`): kept for this person until it is
+    charged. After a restart, and whenever the products are read again, a line whose price or
+    VAT rule changed is taken out and named: an old price is never charged.
   - Online only; no offline sales, camera barcode, printer or trust yet.
 - **Install hint** (`install-after-sale.tsx`, #2585): under the receipt of a sale just
   recorded, below New sale. Mounting there marks the moment of value, so the kit's hint
@@ -91,16 +96,19 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 
 ## Rules
 
-- **Storage (ADR-0086):** `localStorage` holds the session token, the chosen business id,
-  the not-secret fresh-sign-in flag and the install hint's own record
-  (`pwa-kit.install.shopkeeper`: a yes or no, two counts and two times; written first when a
-  sale completes, never at sign-in; a snooze must outlive the tab). The possibly-recorded
-  sale (`shopkeeper.sale.<user>.<business>`: request body, basket, cash text and a save time; no token, no customer details; removed on a definite server answer, by a sign-out that has named it, and otherwise when the app is opened after 24 hours, #3778). The pending void (`shopkeeper.void.<user>.<business>.<sale>`: the void id and a save time) follows the same rules (#3881). Expired sale and void records are swept when the app starts or is shown again (`sweepExpiredAttempts`); a forced session end keeps its records so the same person can still ask the server after signing in again. `sessionStorage` holds
-  the sign-in attempt (verifier, state) for the round trip only, and a mark until it is finished. The access token stays in memory. Nothing in IndexedDB, a
-  service-worker cache or a URL. `src/components/shop-app.test.tsx` covers the storage split.
-  `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`). Stock and device data (later
-  slices) need their own decision before they are stored on the phone. The selling exceptions are the
-  possibly-recorded sale and void above (`localStorage`, per person and business, deleted by a sign-out that has named them, or when the app is opened after 24 hours).
+- **Storage (ADR-0086):** `localStorage` holds the session, business, fresh sign-in
+  flag, install hint (`pwa-kit.install.shopkeeper`) and these records:
+  - `shopkeeper.sale.<user>.<business>` and `shopkeeper.void.<user>.<business>.<sale>`
+    for attempts. No tokens or customer details. Expire after 24 hours. Sign-out
+    deletes named attempts. A forced session end keeps them for the same person.
+  - `shopkeeper.draft.<user>.<business scope>` for the basket, including prices
+    and counts. No customer details. Expires after 12 hours. A charge or sign-out
+    that names it deletes it.
+  `sessionStorage` holds only the in-flight sign-in attempt and unsettled sign-in
+  mark. The access token stays in memory. Nothing is kept in IndexedDB or a URL.
+  The worker caches the app files only. `src/components/shop-app.test.tsx` checks
+  storage. Stock and device data need their own storage decision.
+  `NEXT_PUBLIC_AUTH_URL` defaults to `https://auth.barrels.gd`.
 - Everything stays static: no server actions, no route handlers, no API
   logic in the app. Backend logic goes in FastAPI (`src/commerce/`).
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`
@@ -115,7 +123,7 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   the staging API. On Pages it refuses a build with no API, or with the wrong one
   for its branch. Never write a staging origin into `public/_headers`.
 - Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
-  and there is no service worker (see Storage). The app has one address: any other
+  and `public/sw.js` (the kit's shared worker) keeps the page and its files, never an answer. The app has one address: any other
   is the export's `404.html` (`src/app/not-found.tsx`), which goes to `/`. Do not
   add `public/_redirects`. `src/pages-files.test.ts` checks all of this.
 - Controls at least 44 px tall; inputs at 16 px or more.

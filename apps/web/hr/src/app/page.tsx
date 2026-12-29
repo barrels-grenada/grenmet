@@ -1,4 +1,7 @@
+import { SignInWatch } from "@barrelsgd/admin-kit/components/sign-in-watch";
+import { signOutOf } from "@barrelsgd/admin-kit/lib/sign-out";
 import type { Metadata } from "next";
+import { PageAccountProvider } from "@/components/account-form";
 import { NoAccess } from "@/components/no-access";
 import { OrganisationList } from "@/components/organisation-list";
 import { PasskeyStepUpReturn } from "@/components/passkey-step-up-return";
@@ -14,7 +17,8 @@ export const dynamic = "force-dynamic";
 /**
  * The organisation picker: the organisations this person can route to. One
  * organisation is still listed, so the page never guesses. An empty list is the
- * "no access" state; a failed read says it could not load, never "no access".
+ * "no access" state; a failed read says it could not load, never "no access". It says
+ * whom it was read for: a tab can start here, before any page of an organisation.
  */
 export default async function OrganisationPickerPage() {
   const session = await requireSession("/");
@@ -29,7 +33,7 @@ export default async function OrganisationPickerPage() {
       </p>
     );
   } else if (load.organisations.length === 0) {
-    body = <NoAccess />;
+    body = <NoAccess account={session.userId} />;
   } else {
     body = <OrganisationList organisations={load.organisations} />;
   }
@@ -39,15 +43,25 @@ export default async function OrganisationPickerPage() {
       className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6"
       id="main-content"
     >
-      <header className="space-y-1">
-        <p className="text-muted-foreground text-sm font-medium">Barrels HR</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Your organisations
-        </h1>
-      </header>
+      <PageAccountProvider account={session.userId}>
+        <SignInWatch
+          account={session.userId}
+          coverOthers
+          name={session.name ?? session.email}
+          signOut={signOutOf(session.userId, { action: "/auth/logout" })}
+        />
+        <header className="space-y-1">
+          <p className="text-muted-foreground text-sm font-medium">
+            Barrels HR
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Your organisations
+          </h1>
+        </header>
 
-      <PasskeyStepUpReturn />
-      {body}
+        <PasskeyStepUpReturn />
+        {body}
+      </PageAccountProvider>
     </main>
   );
 }

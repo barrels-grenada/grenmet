@@ -1,4 +1,6 @@
 import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import { hrApiErrorMessage } from "../hr/api-error";
 
 export interface SuperuserActionFailure {
@@ -95,6 +97,19 @@ export function isStepUpRequired(error: unknown): boolean {
   );
 }
 
+/** Which part of two-step sign-in the API's 403 says is missing. */
+export function twoStepProblem(error: unknown): TwoStepProblem | null {
+  if (statusOf(error) !== 403) return null;
+  return twoStepProblemIn(hrApiErrorMessage(error));
+}
+
+export const TWO_STEP_NEEDED: Record<TwoStepProblem, string> = {
+  "set-up":
+    "This change was not made. It needs two-step verification, which your account does not have yet. Set it up, then sign in again.",
+  "sign-in":
+    "This change was not made. It needs a sign-in with your authenticator code.",
+};
+
 /** Plain-language outcome for a failed superuser admin action. */
 export function describeSuperuserFailure(
   error: unknown
@@ -108,6 +123,8 @@ export function describeSuperuserFailure(
       true
     );
   }
+  const problem = twoStepProblem(error);
+  if (problem) return expected(TWO_STEP_NEEDED[problem], problem === "set-up");
   if (status === 403) return expected("Only a superuser can do this.");
   if (status === 404) {
     return expected("This account no longer exists. Refresh the list.");

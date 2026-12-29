@@ -13,6 +13,7 @@ import {
   Table,
 } from "./docs-components";
 import { DocsProse } from "./docs-prose";
+import { WarningDesk } from "./warning-desk";
 
 const components = {
   a: DocsLink,
@@ -23,6 +24,7 @@ const components = {
   Note,
   Resources,
   table: Table,
+  WarningDesk,
   wrapper: DocsProse,
 };
 

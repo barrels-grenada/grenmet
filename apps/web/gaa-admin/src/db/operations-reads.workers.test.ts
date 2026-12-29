@@ -16,7 +16,11 @@ import {
 } from "./stores/queries";
 import { getCurrentTimetable, getRunBoard } from "./transport/queries";
 
-const session = vi.hoisted(() => ({ cookie: vi.fn(), background: vi.fn() }));
+const session = vi.hoisted(() => ({
+  cookie: vi.fn(),
+  background: vi.fn(),
+  exchange: vi.fn(),
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "https://api.example.test",
@@ -25,6 +29,7 @@ vi.mock("@/lib/auth-config", () => ({
 }));
 vi.mock("@/lib/server-session", () => ({
   readSessionCookie: session.cookie,
+  exchangeSessionForAccessToken: session.exchange,
   isBackgroundRender: session.background,
 }));
 
@@ -67,8 +72,12 @@ const loadWranglerDependency = createRequire(
   createRequire(import.meta.url).resolve("wrangler/package.json")
 );
 const redirectUrl = "https://elsewhere.example.test/";
-const requests: { url: string; withSession: boolean; background: boolean }[] =
-  [];
+const requests: {
+  url: string;
+  withSession: boolean;
+  withAccessToken: boolean;
+  background: boolean;
+}[] = [];
 let runtime: Runtime | undefined;
 
 beforeAll(() => {
@@ -83,6 +92,7 @@ beforeAll(() => {
         requests.push({
           url,
           withSession: headers.has("cookie"),
+          withAccessToken: headers.has("authorization"),
           background: headers.get("x-background-request") === "1",
         });
         return url === redirectUrl
@@ -141,6 +151,9 @@ function fixtureResponse(input: RequestInfo | URL, status: number): Response {
 
 beforeEach(() => {
   session.cookie.mockReset().mockResolvedValue("fixture ops");
+  session.exchange
+    .mockReset()
+    .mockResolvedValue({ access_token: "fixture-stores" });
   session.background.mockReset().mockResolvedValue(false);
 });
 
@@ -169,16 +182,22 @@ it("stops operations reads at the configured API on Workers", async () => {
   for (const [url, init] of fetcher.mock.calls) {
     expect(init?.cache).toBe("no-store");
     expect(init?.signal).toBeDefined();
-    expect(new Headers(init?.headers).get("cookie")).toBe(
-      "session=fixture%20ops"
-    );
+    const headers = new Headers(init?.headers);
+    if (String(url) === stores) {
+      expect(headers.get("authorization")).toBe("Bearer fixture-stores");
+      expect(headers.has("cookie")).toBe(false);
+    } else {
+      expect(headers.get("cookie")).toBe("session=fixture%20ops");
+      expect(headers.has("authorization")).toBe(false);
+    }
     answers.push(await readInWorkers(String(url), init ?? {}));
   }
   expect(answers).toEqual(originals.map(() => ({ status: 307 })));
   expect(requests).toEqual(
     originals.map((url, index) => ({
       url,
-      withSession: true,
+      withSession: url !== stores,
+      withAccessToken: url === stores,
       background: index === 0,
     }))
   );
@@ -221,4 +240,32 @@ it("checks sign-in before requesting any of the three portals", async () => {
   await expect(getRequisitions(openRequisitions)).rejects.toThrow("Sign in");
   await expect(getRunBoard(null)).rejects.toThrow("Sign in");
   expect(fetcher).not.toHaveBeenCalled();
+  expect(session.exchange).not.toHaveBeenCalled();
+});
+
+it("uses the signed-in access token for the bearer-only Stores API", async () => {
+  const access = {
+    organisation_id: "fictional-organisation",
+    department_id: "fictional-department",
+    can_view: true,
+    can_request: true,
+    can_approve: false,
+    can_manage: false,
+  };
+  const fetcher = vi.fn<typeof fetch>((_url, init) => {
+    const requestHeaders = new Headers(init?.headers);
+    return Promise.resolve(
+      requestHeaders.get("authorization") === "Bearer fixture-stores"
+        ? Response.json(access)
+        : new Response(null, { status: 401 })
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  await expect(getStoresAccessOrNull()).resolves.toMatchObject(access);
+  expect(session.exchange).toHaveBeenCalledExactlyOnceWith("fixture ops");
+  expect(fetcher).toHaveBeenCalledOnce();
+  const [url, init] = fetcher.mock.calls[0] ?? [];
+  expect(String(url)).toBe("https://api.example.test/api/v1/stores/access");
+  expect(new Headers(init?.headers).has("cookie")).toBe(false);
 });

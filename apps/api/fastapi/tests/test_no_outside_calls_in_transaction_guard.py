@@ -185,9 +185,10 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
     "notifications/dispatch.py::send_outbound_row": (
         "notifications",
         "Email through the platform outbox: the handler runs inside the outbox row's "
-        "transaction, whose row lock is the claim, and Resend is given a stable "
-        "idempotency key so a retry never sends twice. Ending the transaction needs the "
-        "outbox to allow a handler to commit part-way (not built).",
+        "transaction, whose row lock is the claim, and Resend gets the same idempotency "
+        "key on each try. Before the first try of ordinary or account mail, the runner "
+        "saves a cutoff of at most 23 hours if the mail could otherwise wait longer. It "
+        "then claims the row again and runs the handler.",
     ),
     "notifications/dispatch.py::_deliver": (
         "notifications",

@@ -5,6 +5,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { ShieldCheck } from "@barrelsgd/ui/lib/icons";
+import { BARRELS_SUPPORT_HREF } from "@barrelsgd/ui/lib/support";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -44,8 +45,6 @@ const SHORTCUTS = [
   { href: "/bookings", label: "Bookings" },
   { href: "/rewards", label: "Rewards" },
 ] as const;
-
-const HELP_HREF = "mailto:support@barrels.gd";
 
 interface HomeReads {
   emailUnconfirmed: boolean;
@@ -143,6 +142,7 @@ export default async function AccountHomePage({
 
   return (
     <AccountShell
+      account={session.userId}
       current="home"
       email={session.email}
       name={name}
@@ -207,6 +207,7 @@ export default async function AccountHomePage({
 
         {reads.newsletter && !reads.emailUnconfirmed ? (
           <NewsletterSwitch
+            account={session.userId}
             message={newsletterMessage}
             newsletter={reads.newsletter}
           />
@@ -219,7 +220,7 @@ export default async function AccountHomePage({
           <Button
             className="h-12 flex-1 rounded-full"
             nativeButton={false}
-            render={<a href={HELP_HREF} />}
+            render={<a href={BARRELS_SUPPORT_HREF} />}
             variant="outline"
           >
             Get help

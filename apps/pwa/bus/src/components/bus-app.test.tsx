@@ -61,6 +61,9 @@ function pressLater(name: string | RegExp) {
 let pressClock = 0;
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   vi.useFakeTimers({ toFake: ["Date"] });
   setTime("04:08");
   noteServerTime(new Date().toISOString());
@@ -374,6 +377,25 @@ describe("a driver", () => {
     expect(
       await screen.findByRole("heading", { name: "Old Mill Junction" })
     ).toBeInTheDocument();
+  });
+
+  it("leaves from Me without another Back step", async () => {
+    busServer({ runs: () => driverRuns(), timetable: timetable() });
+    const go = vi
+      .spyOn(window.history, "go")
+      .mockImplementation(() => undefined);
+    const navigate = vi.fn();
+    render(<BusApp navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Me" }));
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
+    press("Sign out");
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        "https://auth.example.test/signed-out?app=bus&device=1"
+      )
+    );
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("warns before signing out deletes waiting marks", async () => {

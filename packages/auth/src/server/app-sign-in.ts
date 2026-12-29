@@ -9,6 +9,7 @@ import { noticeCookieName } from "./account-routes";
 import { authApiFetch, writeSessionCookieOnResponse } from "./auth-api-fetch";
 import { getRequestOrigin, getSafeLocalReturnTo } from "./auth-redirect";
 import { isProductionRuntime } from "./env";
+import { sessionAccountId } from "./session";
 
 /**
  * Single sign-on through auth.barrels.gd (ADR-0017). Mount `startAppSignIn`
@@ -70,7 +71,13 @@ function finish(
   return response;
 }
 
-/** Remember where to come back to, then send the browser to auth's /continue. */
+const ACCOUNT_ID = /^[0-9a-f-]{36}$/iu;
+
+/**
+ * Remember where to come back to, then send the browser to auth's /continue. An
+ * `account` in the address is the person expected back: auth asks who is signing
+ * in when another account is signed in there.
+ */
 export function startAppSignIn(
   config: AuthConfig,
   request: NextRequest
@@ -81,11 +88,42 @@ export function startAppSignIn(
   const target = new URL("/continue", config.authAppUrl);
   target.searchParams.set("app", config.appName);
   target.searchParams.set("state", state);
+  const account = request.nextUrl.searchParams.get("account");
+  if (account && ACCOUNT_ID.test(account)) {
+    target.searchParams.set("account", account);
+  }
   const response = NextResponse.redirect(target);
   response.cookies.set(
     stateCookieName(config),
     `${state}.${encodeURIComponent(returnTo)}`,
     stateCookieOptions(STATE_MAX_AGE_SECONDS)
+  );
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+/**
+ * For a link that names its person (`account`): straight to `returnTo` when this app is
+ * already open for them, so that such a link leaves no second session and touches no
+ * sign-in that another tab has begun. Null when a sign-in is needed, also when the auth
+ * service can't say whose session it is.
+ */
+export async function keepAppSession(
+  config: AuthConfig,
+  request: NextRequest
+): Promise<NextResponse | null> {
+  const account = request.nextUrl.searchParams.get("account");
+  const token = request.cookies.get(config.sessionCookieName)?.value;
+  if (!(account && token)) return null;
+  // In the background: comparing must not keep somebody else's session alive.
+  const open = await sessionAccountId(config, token, {
+    background: true,
+  }).catch(() => null);
+  if (open !== account) return null;
+  const returnTo =
+    getSafeLocalReturnTo(request.nextUrl.searchParams.get("returnTo")) ?? "/";
+  const response = NextResponse.redirect(
+    new URL(returnTo, getRequestOrigin(request.headers))
   );
   response.headers.set("Cache-Control", "no-store");
   return response;

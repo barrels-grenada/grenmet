@@ -19,6 +19,8 @@ import { LogOut } from "@barrelsgd/ui/lib/icons";
 import { initialsFor } from "@/lib/initials";
 
 interface AvatarMenuProps {
+  /** The account that "Sign out" is for: the one this page was drawn for. */
+  readonly account: string;
   readonly email: string;
   readonly name: string | null;
   /** Same-origin photo URL, or null for the initials. */
@@ -29,7 +31,12 @@ interface AvatarMenuProps {
  * The header avatar. It opens the person's name and email, the theme choice
  * (Light, Dark, System) and sign-out of this app.
  */
-export function AvatarMenu({ email, name, photoSrc }: AvatarMenuProps) {
+export function AvatarMenu({
+  account,
+  email,
+  name,
+  photoSrc,
+}: AvatarMenuProps) {
   const initials = initialsFor(name, email);
   return (
     <DropdownMenu>
@@ -65,6 +72,7 @@ export function AvatarMenu({ email, name, photoSrc }: AvatarMenuProps) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <form action="/auth/logout-all" method="post">
+          <input name="account" type="hidden" value={account} />
           <DropdownMenuItem
             nativeButton
             onClick={(event) =>

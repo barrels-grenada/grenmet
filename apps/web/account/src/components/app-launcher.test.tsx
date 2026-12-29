@@ -33,7 +33,7 @@ describe("buildLauncherGroups", () => {
       URLS
     );
     expect(keys(groups, "your-apps")).toEqual(["account", "events"]);
-    expect(keys(groups, "more-apps")).toEqual(["bookings"]);
+    expect(keys(groups, "more-apps")).toEqual(["bookings", "mbia"]);
   });
 
   it("never shows staff apps to a customer", () => {
@@ -54,10 +54,10 @@ describe("buildLauncherGroups", () => {
     expect(keys(groups, "your-apps")).toEqual(["account", "cap"]);
   });
 
-  it("leaves out a public app the catalogue hides, even with an address", () => {
+  it("shows the airport website once, under Your apps for someone who joined it", () => {
     const groups = buildLauncherGroups([{ joined: true, key: "mbia" }], URLS);
-    const all = groups.flatMap((g) => g.tiles.map((t) => t.key));
-    expect(all).not.toContain("mbia");
+    expect(keys(groups, "your-apps")).toEqual(["account", "mbia"]);
+    expect(keys(groups, "more-apps")).not.toContain("mbia");
   });
 
   it("shows a joined staff app the store hides", () => {
@@ -137,7 +137,7 @@ describe("AppLauncher", () => {
     expect(document.activeElement).toBe(account);
     fireEvent.keyDown(account, { key: "ArrowDown" });
     expect(document.activeElement).toBe(
-      screen.getByRole("link", { name: "Bookings" })
+      screen.getByRole("link", { name: "Airport" })
     );
   });
 

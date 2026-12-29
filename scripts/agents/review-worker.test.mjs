@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import {
   chmodSync,
@@ -58,6 +58,8 @@ import {
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
+const LEFT_OUT_GUIDES = /These folder guides did not fit: (.+?)\. Read each/u;
+const OVER_THE_LIMIT = /exceed the size limit/u;
 const REPO = { full_name: GRENMET_REPO };
 const PR = {
   number: 588,
@@ -1798,6 +1800,90 @@ test("trusted instruction bundles for each review kind fit under the cap", () =>
       bytes < MAX_TRUSTED_INSTRUCTIONS * 0.9,
       `${role} bundle is ${bytes} bytes, over 90% of the cap`
     );
+  }
+});
+
+test("a pull request over every folder still gets its instructions", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const guides = execFileSync("git", ["ls-files", "*/AGENTS.md"], {
+    cwd: root,
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n");
+  // The last one in the list, so only its count can bring it in.
+  const busiest = guides.at(-1);
+  const files = [
+    ...guides.map((guide) => guide.replace("AGENTS.md", "changed.ts")),
+    busiest.replace("AGENTS.md", "second.ts"),
+    busiest.replace("AGENTS.md", "third.ts"),
+  ];
+  for (const role of ["code-reviewer", "security-reviewer"]) {
+    const text = trustedReviewInstructions(root, role, files);
+    assert.ok(text.includes(`--- Trusted file: ${busiest} ---`), role);
+    assert.ok(
+      Buffer.byteLength(text, "utf8") < MAX_TRUSTED_INSTRUCTIONS + 16 * 1024
+    );
+    const [, named] = LEFT_OUT_GUIDES.exec(text);
+    for (const guide of guides)
+      assert.ok(
+        text.includes(`--- Trusted file: ${guide} ---`) !==
+          named.split(", ").includes(guide),
+        `${guide} is neither given nor named, or both (${role})`
+      );
+  }
+});
+
+test("a small pull request gets every guide and no list of missing ones", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const text = trustedReviewInstructions(root, "security-reviewer", [
+    "apps/web/ops/src/app/page.tsx",
+  ]);
+  assert.ok(text.includes("--- Trusted file: apps/web/ops/AGENTS.md ---"));
+  assert.ok(!LEFT_OUT_GUIDES.test(text));
+});
+
+test("extra files elsewhere cannot push out a guide the pull request changes", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  const guide = "apps/api/fastapi/src/cap/AGENTS.md";
+  const padding = [
+    "apps/pwa/janitor",
+    "packages/pwa-kit",
+    "apps/web/ops",
+    "apps/web/account",
+    "apps/web/cap",
+    "apps/web/mbia",
+  ].flatMap((folder) => [`${folder}/a.ts`, `${folder}/b.ts`]);
+  const text = trustedReviewInstructions(root, "security-reviewer", [
+    ...padding,
+    guide,
+  ]);
+  assert.ok(LEFT_OUT_GUIDES.test(text), "the padding is over the limit");
+  assert.ok(text.includes(`--- Trusted file: ${guide} ---`));
+});
+
+test("a file that becomes a folder does not stop the review", () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  assert.ok(
+    trustedReviewInstructions(root, "code-reviewer", ["README.md/new/a.ts"])
+  );
+});
+
+test("required instructions over the limit still stop the review", () => {
+  const root = mkdtempSync(join(tmpdir(), "review-instructions-"));
+  try {
+    mkdirSync(join(root, ".claude/agents"), { recursive: true });
+    writeFileSync(join(root, ".claude/agents/code-reviewer.md"), "brief");
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      "a".repeat(MAX_TRUSTED_INSTRUCTIONS)
+    );
+    assert.throws(
+      () => trustedReviewInstructions(root, "code-reviewer", []),
+      OVER_THE_LIMIT
+    );
+  } finally {
+    rmSync(root, { force: true, recursive: true });
   }
 });
 

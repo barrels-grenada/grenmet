@@ -1,404 +1,112 @@
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { websiteJsonLd } from "@barrelsgd/ui/lib/seo";
-import { cn } from "@barrelsgd/ui/lib/utils";
-import {
-  Armchair,
-  ArrowRight,
-  CarFront,
-  PlaneLanding,
-  PlaneTakeoff,
-} from "lucide-react";
-import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { HomeFlightBoard } from "@/components/home-flight-board";
-import { getNews } from "@/lib/content";
-import { formatDate } from "@/lib/content-utils";
+import { AirportDirectory } from "@/components/airport-directory";
+import { FlightBand } from "@/components/flight-band";
+import { GoodToKnow } from "@/components/good-to-know";
+import { JourneyLine, JourneySign } from "@/components/journey";
+import { PremiumServices } from "@/components/premium-services";
+import { VisitGrenada } from "@/components/visit-grenada";
 import { env } from "@/lib/env";
-import { QUICK_TASKS } from "@/lib/nav";
 
-const QUICK_TASK_ICONS = [PlaneLanding, PlaneTakeoff, CarFront, Armchair];
-
-const AIRPORT_CARDS = [
-  {
-    href: "/airports/mbia",
-    code: "GND",
-    name: "Maurice Bishop International Airport",
-    blurb:
-      "Grenada's international gateway at Point Salines — direct connections to North America, the UK and the Caribbean.",
-    image: "/images/mbia-terminal-sea.jpg",
-    alt: "Maurice Bishop International Airport terminal with the Caribbean Sea beyond",
-  },
-  {
-    href: "/airports/lauriston",
-    code: "CRU",
-    name: "Lauriston Airport, Carriacou",
-    blurb:
-      "Your passage to paradise — the regional hub linking Carriacou and Petite Martinique with Grenada and beyond.",
-    image: "/images/lauriston.jpg",
-    alt: "Lauriston Airport runway beside the sea on Carriacou",
-  },
-  {
-    href: "/airports/pearls",
-    code: "Historic",
-    name: "Pearls Airport",
-    blurb:
-      "Grenada's first airport, near Grenville — no longer in operation, but a living piece of our aviation history.",
-    image: "/images/pearls.jpg",
-    alt: "The historic Pearls Airport site with remnants of old aircraft",
-  },
-] as const;
-
-const EXPERIENCE_CARDS = [
-  {
-    href: "/at-the-airport/dine",
-    title: "Dine",
-    blurb: "Local flavours and casual bites before you board.",
-    image: "/images/dining.jpg",
-    alt: "Café seating at Maurice Bishop International Airport",
-  },
-  {
-    href: "/at-the-airport/shopping",
-    title: "Shop",
-    blurb: "Duty-free, spices, crafts and last-minute gifts.",
-    image: "/images/shopping.jpg",
-    alt: "Duty-free shopping hall at MBIA",
-  },
-  {
-    href: "/at-the-airport/airport-lounges",
-    title: "Relax",
-    blurb: "Executive, VIP diplomatic and jet-centre lounges.",
-    image: "/images/departure-lounge.jpg",
-    alt: "Departure lounge seating at MBIA",
-  },
-] as const;
-
-const AIRLINES = [
-  ["American-Airlines", "American Airlines"],
-  ["JetBlue-Airways", "JetBlue"],
-  ["virgin-atlantic", "Virgin Atlantic"],
-  ["British-Airways", "British Airways"],
-  ["Air-Canada", "Air Canada"],
-  ["WestJet", "WestJet"],
-  ["Caribbean-Airlines", "Caribbean Airlines"],
-  ["InterCaribbean-Airways", "interCaribbean Airways"],
-  ["Sunrise-Airways", "Sunrise Airways"],
-  ["flysvg-Air", "SVG Air"],
-  ["Liat-Air", "LIAT"],
-] as const;
+const PRICE =
+  "text-[1.625rem] leading-tight font-black tracking-[-0.04em] md:text-4xl";
 
 function Hero() {
   return (
-    <div className="bg-gaa-navy-ink relative isolate overflow-hidden">
-      <JsonLd
-        data={websiteJsonLd({
-          name: "Grenada Airports Authority",
-          siteUrl: env.NEXT_PUBLIC_SITE_URL,
-          description:
-            "Flight information and travel guidance for Maurice Bishop International Airport (GND) and Lauriston Airport (CRU).",
-        })}
-      />
-      <Image
-        alt="Aerial view of Maurice Bishop International Airport between the hills and the Caribbean Sea"
-        className="absolute inset-0 size-full object-cover"
-        fill
-        preload
-        sizes="100vw"
-        src="/images/hero-mbia-aerial.jpg"
-      />
-      <div className="from-gaa-navy-ink via-gaa-navy-ink/60 to-gaa-navy-ink/20 absolute inset-0 bg-linear-to-t" />
-      <div className="relative mx-auto flex min-h-[70vh] max-w-7xl flex-col justify-end px-4 pt-32 pb-40 lg:px-8">
-        <p className="text-gaa-gold text-xs font-semibold tracking-[0.25em] uppercase sm:text-sm">
-          Grenada Airports Authority
-        </p>
-        <h1 className="font-display mt-4 max-w-3xl text-4xl leading-[1.05] font-bold text-white sm:text-5xl lg:text-6xl">
-          Gateway to the Spice of the Caribbean
+    <section className="on-dark bg-gaa-green flex flex-col text-white md:grid md:min-h-83 md:grid-cols-[1.15fr_1fr]">
+      <div className="order-2 flex flex-col justify-center gap-3.5 px-5 pt-4.5 pb-5 md:order-1 md:gap-6 md:py-11 md:pr-8 md:pl-[max(1.25rem,calc((100vw-80rem)/2+1.25rem))]">
+        <h1 className="text-[clamp(2.25rem,5.6vw,4.875rem)] leading-none font-extrabold tracking-[-0.035em]">
+          Flying out or flying in?
         </h1>
-        <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
-          Connecting you to Grenada, Carriacou &amp; Petite Martinique — and the
-          world beyond.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Button
-            asChild
-            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep font-semibold"
-            size="lg"
-          >
-            <Link href="/flights">
-              <PlaneTakeoff aria-hidden="true" className="size-4" />
-              Flight Information
-            </Link>
-          </Button>
-          <Button
-            asChild
-            className="border-white/40 bg-white/10 text-white backdrop-blur hover:bg-white/20"
-            size="lg"
-            variant="outline"
-          >
-            <Link href="/travel">Plan Your Travel</Link>
-          </Button>
-        </div>
+        <JourneySign />
       </div>
-    </div>
+      <div className="relative order-1 h-42 md:order-2 md:h-auto">
+        <Image
+          alt="A traveller walks past the baggage belt with a suitcase at Maurice Bishop International Airport"
+          className="object-cover object-[50%_27%] md:object-[46%_32%]"
+          fill
+          preload
+          sizes="(min-width: 768px) 50vw, 100vw"
+          src="/images/traveller.webp"
+        />
+      </div>
+    </section>
   );
 }
 
-function QuickTasks() {
+/** The rates with their limit and the number of spaces are in content/travel/parking-at-mbia.mdx. */
+function Facts() {
   return (
-    <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
-      {QUICK_TASKS.map((task, i) => {
-        const Icon = QUICK_TASK_ICONS[i] ?? ArrowRight;
-        return (
-          <Link
-            className="group border-gaa-rule hover:border-gaa-sea/40 flex items-start gap-4 rounded-2xl border bg-white p-5 transition-[translate,box-shadow,border-color] hover:-translate-y-0.5 hover:shadow-lg"
-            href={task.href as Route}
-            key={task.href}
-          >
-            <span className="bg-gaa-mist text-gaa-navy group-hover:bg-gaa-navy rounded-xl p-3 transition-colors group-hover:text-white">
-              <Icon aria-hidden="true" className="size-5" />
-            </span>
-            <span>
-              <span className="font-display text-gaa-navy block font-semibold">
-                {task.label}
-              </span>
-              <span className="text-gaa-muted mt-1 block text-sm leading-snug">
-                {task.description}
-              </span>
-            </span>
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
-function SectionHeading({
-  eyebrow,
-  title,
-  href,
-  linkLabel,
-  onMist = false,
-}: {
-  onMist?: boolean;
-  eyebrow: string;
-  title: string;
-  href?: string;
-  linkLabel?: string;
-}) {
-  return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p
-          className={cn(
-            "text-xs font-semibold tracking-[0.2em] uppercase",
-            onMist ? "text-gaa-navy" : "text-gaa-sea"
-          )}
+    <section
+      aria-label="Parking and money"
+      className="grid md:grid-cols-[1.2fr_1fr]"
+    >
+      <Link
+        className="bg-gaa-parking flex items-center gap-4 px-5 py-4.5 text-white [--focus-offset:-8px] [--focus-ring:white] md:gap-6 md:py-7 md:pr-8 md:pl-[max(1.25rem,calc((100vw-80rem)/2+1.25rem))]"
+        href="/travel/parking-at-mbia"
+      >
+        <span
+          aria-hidden="true"
+          className="grid size-19 shrink-0 place-items-center rounded-[14px] border-[5px] border-white pt-1.5 text-[3.875rem] leading-none font-black md:size-30 md:rounded-[20px] md:border-[7px] md:pt-2.5 md:text-[6.25rem]"
         >
-          {eyebrow}
-        </p>
-        <h2 className="font-display text-gaa-navy mt-2 text-3xl font-bold sm:text-4xl">
-          {title}
+          P
+        </span>
+        <span className="text-[15px] leading-snug md:text-[17px]">
+          <span className="sr-only">Parking: </span>
+          <strong className={PRICE}>EC$3.50</strong> an hour, or part of one
+          <br />
+          <strong className={PRICE}>EC$28</strong> per calendar day, up to a
+          maximum of eight hours per day
+          <br />
+          About 200 spaces
+        </span>
+      </Link>
+      <div className="bg-gaa-ink content-center px-5 py-4.5 text-white md:p-8">
+        <h2 className="text-[clamp(1.4375rem,3vw,2.5rem)] leading-[1.04] font-extrabold tracking-[-0.03em]">
+          No bank machine. No currency exchange.
         </h2>
-        <div className="bg-gaa-gold mt-4 h-1 w-16 rounded-full" />
+        <p className="mt-1 text-[15px] leading-snug md:text-[17px]">
+          Have the money you need before you come.
+        </p>
       </div>
-      {href && linkLabel ? (
-        <Link
-          className={cn(
-            "flex items-center gap-1.5 text-sm font-medium",
-            onMist
-              ? "text-gaa-navy hover:underline"
-              : "text-gaa-sea hover:text-gaa-navy"
-          )}
-          href={href as Route}
+    </section>
+  );
+}
+
+function Carriacou() {
+  return (
+    <section
+      aria-labelledby="carriacou"
+      className="on-dark bg-gaa-dusk relative isolate min-h-76 overflow-hidden text-white md:min-h-[27rem]"
+    >
+      <Image
+        alt="A propeller aircraft at Herbert A. Blaize Airport on Carriacou at sunset"
+        className="-z-20 object-cover object-bottom"
+        fill
+        sizes="100vw"
+        src="/images/herbert-a-blaize.webp"
+      />
+      <div className="from-gaa-dusk/85 via-gaa-dusk/60 absolute inset-0 -z-10 bg-linear-to-b via-55% to-transparent" />
+      <div className="mx-auto max-w-[80rem] px-5 py-6 md:py-11">
+        <h2
+          className="max-w-[10ch] text-[clamp(2.375rem,7vw,5.75rem)] leading-[0.98] font-black tracking-[-0.04em]"
+          id="carriacou"
         >
-          {linkLabel}
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </Link>
-      ) : null}
-    </div>
-  );
-}
-
-function Airports() {
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-20 lg:px-8">
-      <SectionHeading
-        eyebrow="Our Airports"
-        title="Three airports, one story"
-      />
-      <div className="grid gap-6 md:grid-cols-3">
-        {AIRPORT_CARDS.map((airport) => (
-          <Link
-            className="group border-gaa-rule overflow-hidden rounded-2xl border bg-white transition-[translate,box-shadow,border-color] hover:-translate-y-1 hover:shadow-xl"
-            href={airport.href}
-            key={airport.href}
-          >
-            <div className="relative aspect-[3/2] overflow-hidden">
-              <Image
-                alt={airport.alt}
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
-                fill
-                sizes="(min-width: 768px) 33vw, 100vw"
-                src={airport.image}
-              />
-              <span className="bg-gaa-navy-ink/85 absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-semibold text-white backdrop-blur">
-                {airport.code}
-              </span>
-            </div>
-            <div className="p-6">
-              <h3 className="font-display text-gaa-navy text-lg leading-snug font-semibold">
-                {airport.name}
-              </h3>
-              <p className="text-gaa-muted mt-2 text-sm leading-relaxed">
-                {airport.blurb}
-              </p>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function Experience() {
-  return (
-    <section className="bg-gaa-mist">
-      <div className="mx-auto max-w-7xl px-4 py-20 lg:px-8">
-        <SectionHeading
-          eyebrow="At the Airport"
-          href="/at-the-airport"
-          linkLabel="Everything at the airport"
-          onMist
-          title="Arrive early, enjoy it"
-        />
-        <div className="grid gap-6 md:grid-cols-3">
-          {EXPERIENCE_CARDS.map((card) => (
-            <Link
-              className="group relative aspect-[4/3] overflow-hidden rounded-2xl"
-              href={card.href}
-              key={card.href}
-            >
-              <Image
-                alt={card.alt}
-                className="object-cover transition-transform duration-500 group-hover:scale-105"
-                fill
-                sizes="(min-width: 768px) 33vw, 100vw"
-                src={card.image}
-              />
-              <div className="from-gaa-navy-ink/90 via-gaa-navy-ink/30 absolute inset-0 bg-linear-to-t to-transparent" />
-              <div className="absolute right-0 bottom-0 left-0 p-6">
-                <h3 className="font-display text-xl font-bold text-white">
-                  {card.title}
-                </h3>
-                <p className="mt-1 text-sm text-white/80">{card.blurb}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Airlines() {
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-20 lg:px-8">
-      <SectionHeading
-        eyebrow="Our Partners"
-        href="/travel/airlines-serving"
-        linkLabel="Routes and airlines"
-        title="Airlines serving Grenada"
-      />
-      <ul className="grid grid-cols-3 items-center gap-x-8 gap-y-10 sm:grid-cols-4 lg:grid-cols-6">
-        {AIRLINES.map(([file, name]) => (
-          <li className="flex justify-center" key={file}>
-            <Image
-              alt={name}
-              className="h-9 w-auto object-contain opacity-80 transition-opacity hover:opacity-100"
-              height={36}
-              src={`/images/airlines/${file}.png`}
-              width={120}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function LatestNews() {
-  const news = getNews().slice(0, 3);
-  if (news.length === 0) {
-    return null;
-  }
-  return (
-    <section className="bg-gaa-mist">
-      <div className="mx-auto max-w-7xl px-4 py-20 lg:px-8">
-        <SectionHeading
-          eyebrow="News & Media"
-          href="/news"
-          linkLabel="All news"
-          onMist
-          title="Latest from the GAA"
-        />
-        <div className="grid gap-6 md:grid-cols-3">
-          {news.map((post) => (
-            <Link
-              className="group border-gaa-rule flex flex-col rounded-2xl border bg-white p-6 transition-[translate,box-shadow,border-color] hover:-translate-y-0.5 hover:shadow-lg"
-              href={`/news/${post.slug}`}
-              key={post.slug}
-            >
-              <time className="text-gaa-muted text-xs">
-                {formatDate(post.publishedAt)}
-              </time>
-              <h3 className="font-display text-gaa-navy group-hover:text-gaa-sea mt-2 flex-1 text-lg leading-snug font-semibold">
-                {post.title}
-              </h3>
-              <p className="text-gaa-muted mt-3 line-clamp-3 text-sm leading-relaxed">
-                {post.dek}
-              </p>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function BusinessBand() {
-  return (
-    <section className="bg-gaa-navy-ink">
-      <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-4 py-16 lg:flex-row lg:items-center lg:px-8">
-        <div>
-          <p className="text-gaa-gold text-xs font-semibold tracking-[0.2em] uppercase">
-            Business &amp; Partners
-          </p>
-          <h2 className="font-display mt-3 max-w-xl text-3xl font-bold text-white">
-            Do business with Grenada&rsquo;s airports
-          </h2>
-          <p className="mt-3 max-w-xl text-white/70">
-            Aviation support services, cargo, advertising, commercial space and
-            air service development — partner with the GAA.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button
-            asChild
-            className="bg-gaa-gold text-gaa-navy-ink hover:bg-gaa-gold-deep font-semibold"
-            size="lg"
-          >
-            <Link href="/business">Business services</Link>
-          </Button>
-          <Button
-            asChild
-            className="border-white/40 bg-transparent text-white hover:bg-white/10"
-            size="lg"
-            variant="outline"
-          >
-            <Link href="/contact">Contact us</Link>
-          </Button>
-        </div>
+          Carry on to Carriacou
+        </h2>
+        <p className="mt-2 mb-4 max-w-[36ch] text-base leading-snug md:text-xl">
+          Herbert A. Blaize Airport links Carriacou and Petite Martinique with
+          Grenada.
+        </p>
+        <Button
+          asChild
+          className="bg-gaa-yellow text-gaa-ink hover:bg-gaa-yellow-soft min-h-12 rounded-lg px-5 pt-0.5 text-[17px] font-extrabold"
+        >
+          <Link href="/airports/herbert-a-blaize">See the airport</Link>
+        </Button>
       </div>
     </section>
   );
@@ -407,18 +115,23 @@ function BusinessBand() {
 export default function HomePage() {
   return (
     <>
+      <JsonLd
+        data={websiteJsonLd({
+          name: "Grenada Airports Authority",
+          siteUrl: env.NEXT_PUBLIC_SITE_URL,
+          description:
+            "Flight information and travel guidance for Maurice Bishop International Airport (GND) and Herbert A. Blaize Airport (CRU).",
+        })}
+      />
       <Hero />
-      <div className="relative z-10 mx-auto -mt-24 max-w-5xl px-4 lg:px-8">
-        <HomeFlightBoard />
-      </div>
-      <div className="py-16">
-        <QuickTasks />
-      </div>
-      <Airports />
-      <Experience />
-      <Airlines />
-      <LatestNews />
-      <BusinessBand />
+      <FlightBand />
+      <AirportDirectory />
+      <PremiumServices />
+      <GoodToKnow />
+      <JourneyLine />
+      <Facts />
+      <VisitGrenada />
+      <Carriacou />
     </>
   );
 }

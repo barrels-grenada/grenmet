@@ -33,7 +33,7 @@ describe("SuperuserInviteForm: reading the link", () => {
     window.history.replaceState(null, "", `/superuser-invite#token=${TOKEN}`);
     render(
       <StrictMode>
-        <SuperuserInviteForm securityHref={SECURITY_HREF} />
+        <SuperuserInviteForm />
       </StrictMode>
     );
     await waitFor(() =>
@@ -48,7 +48,7 @@ describe("SuperuserInviteForm: reading the link", () => {
     window.history.replaceState(null, "", "/superuser-invite");
     render(
       <StrictMode>
-        <SuperuserInviteForm securityHref={SECURITY_HREF} />
+        <SuperuserInviteForm />
       </StrictMode>
     );
     expect(await screen.findByText(NEEDS_LINK)).toBeInTheDocument();

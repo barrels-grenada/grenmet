@@ -31,7 +31,17 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
   "/api/health",
 ]);
 
+/**
+ * Pages among the route handlers under `/auth/`: a page of its own at the top would
+ * take the address of an organisation with that name.
+ */
+const AUTH_PAGES: ReadonlySet<string> = new Set([
+  "/auth/not-done",
+  "/auth/unlock",
+]);
+
 function isHandlerPath(pathname: string): boolean {
+  if (AUTH_PAGES.has(pathname)) return false;
   return (
     HANDLER_PATHS.has(pathname) ||
     PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))
@@ -104,10 +114,18 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   if (isPublicPath(pathname)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
-  if (!request.cookies.get(env.HR_SESSION_COOKIE_NAME)?.value) {
+  // Next's own actions answer the open page themselves (`requirePageSession`): a visit
+  // of the sign-in page would lose what was typed on it.
+  const isAction =
+    request.method === "POST" && request.headers.has("next-action");
+  if (!(isAction || request.cookies.get(env.HR_SESSION_COOKIE_NAME)?.value)) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
-    return NextResponse.redirect(signInUrl);
+    // A plain form post becomes a visit of the sign-in page.
+    return NextResponse.redirect(
+      signInUrl,
+      request.method === "POST" ? 303 : 307
+    );
   }
   return NextResponse.next({ request: { headers: requestHeaders } });
 }

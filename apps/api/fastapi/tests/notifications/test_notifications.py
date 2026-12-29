@@ -33,7 +33,7 @@ from src.hr.workflow.models import (
 )
 from src.hr.workflow.schemas import WorkflowActionRequest
 from src.hr.workflow.service import apply_workflow_action
-from src.notifications import dispatch
+from src.notifications import dispatch, retry
 from src.notifications import service as notification_service
 from src.notifications.config import notification_settings
 from src.notifications.models import (
@@ -48,6 +48,7 @@ from src.notifications.schemas import (
     NotificationSettingUpdate,
 )
 from src.organisations.models import OrganisationKind, PlatformOrganisation
+from src.outbox import retry_delay_seconds
 from src.push import service as push_service
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
@@ -687,12 +688,13 @@ async def test_a_retried_notification_email_keeps_its_key_and_no_address(
 
 @pytest.mark.parametrize(
     ("attempts", "seconds"),
-    [(1, 10), (2, 20), (3, 40), (4, 80), (9, 2560), (10, 3600), (20, 3600)],
+    [(1, 60), (2, 120), (3, 240), (8, 7680), (9, 14_400), (10, 14_400)],
 )
-def test_email_retry_delay_doubles_from_ten_seconds_and_caps_at_an_hour(
+def test_email_retry_delay_doubles_from_a_minute_and_caps_at_four_hours(
     attempts: int, seconds: int
 ) -> None:
-    assert dispatch._retry_delay_seconds(attempts) == seconds
+    pause = retry_delay_seconds(attempts, retry.ORDINARY.max_pause_seconds)
+    assert pause == seconds
 
 
 @pytest.mark.usefixtures("email_on")
@@ -714,8 +716,8 @@ async def test_email_delivery_waits_then_stops_when_attempts_run_out(
         )
         await db_async.commit()
 
-    # Three attempts allowed: the waits after each failure are 10 s, 20 s, 40 s.
-    for attempt, seconds in ((1, 10), (2, 20), (3, 40)):
+    # Three attempts allowed: 60 s and 120 s of wait, and none after the last.
+    for attempt, seconds in ((1, 60), (2, 120), (3, 0)):
         await make_due()
         before = utc_now()
         assert (
@@ -726,10 +728,14 @@ async def test_email_delivery_waits_then_stops_when_attempts_run_out(
         )
         await db_async.refresh(delivery)
         assert delivery.attempts == attempt
+        if attempt == 3:
+            break
         assert timedelta(seconds=seconds - 5) <= delivery.next_retry_at - before
         assert delivery.next_retry_at - before <= timedelta(seconds=seconds + 5)
 
-    # Exhausted: still FAILED, but no attempt is left, so even a due row is not picked.
+    # Exhausted: FAILED with no retry time, which is final. Even a row that kept one
+    # (written by an older server) is not picked.
+    assert delivery.next_retry_at is None
     await make_due()
     assert (
         await dispatch.process_due_deliveries(

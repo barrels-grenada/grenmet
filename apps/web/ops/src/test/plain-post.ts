@@ -34,7 +34,7 @@ export function stubFastApi(
   const writes: Write[] = [];
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     const path = new URL(url).pathname.replace("/api/v1", "");
-    if (path === "/organisations/mine") return Response.json(MINE);
+    if (path.endsWith("organisations/mine")) return Response.json(MINE);
     if (init.method === "GET") return Response.json(read);
     writes.push({
       body: init.body ? JSON.parse(String(init.body)) : undefined,

@@ -459,6 +459,10 @@
     },
     "skip": [
       {
+        "path": "/api/v1/eregister/org/old-hours",
+        "reason": "lists who entered each waiting hour, so no monitoring account reads it"
+      },
+      {
         "path": "/api/v1/carpark/me/organisations",
         "reason": "new product, not reviewed for the nightly sweep yet"
       },

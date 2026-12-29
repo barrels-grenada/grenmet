@@ -245,21 +245,35 @@ function Measures({ report }: { report: ForecastVerification }) {
 /** The upper end of the forecast range against the highest hourly wind. */
 type WindWithWindow = DayWind & { window_complete?: boolean };
 
-function windText(wind: WindWithWindow | null | undefined): string {
-  const pair = `${num(wind?.forecast_max_kt ?? wind?.forecast_min_kt, "", 0)} / ${num(wind?.observed_max_kt, "", 0)}`;
+function Wind({ wind }: { wind: WindWithWindow | null | undefined }) {
+  const note = windNote(wind);
+  return (
+    <>
+      {`${num(wind?.forecast_max_kt ?? wind?.forecast_min_kt, "", 0)} / ${num(wind?.observed_max_kt, "", 0)}${note ? " " : ""}`}
+      {note ? (
+        // On its own lines: beside the values it pushes the rain off the screen.
+        <span className="text-muted-foreground block text-xs whitespace-normal">
+          {`(${note})`}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** Why the wind of this day has no score, if so. */
+function windNote(wind: WindWithWindow | null | undefined): string | null {
   const hours = wind?.observed_hours;
   if (hours === null || hours === undefined) {
-    return pair;
+    return null;
   }
   if (wind?.window_complete === false) {
-    return `${pair} (${hours} approved hours, window still open)`;
+    return `${hours} approved hours, window still open`;
   }
   // Earlier responses used 18 hours.
   const required = wind?.required_hours ?? 18;
-  if (hours < required) {
-    return `${pair} (${hours} of ${required} approved hours, not scored)`;
-  }
-  return pair;
+  return hours < required
+    ? `${hours} of ${required} approved hours, not scored`
+    : null;
 }
 
 function DayRow({ day }: { day: VerificationDay }) {
@@ -286,7 +300,9 @@ function DayRow({ day }: { day: VerificationDay }) {
       <td className={TD}>
         {num(day.forecast_tonight_min_c)} / {num(day.observed_tonight_min_c)}
       </td>
-      <td className={TD}>{windText(day.wind)}</td>
+      <td className={TD}>
+        <Wind wind={day.wind} />
+      </td>
       <td className="px-3 py-2">
         {rainForecast(day.forecast_rain)}, observed{" "}
         {num(day.observed_rain_mm, " mm")}

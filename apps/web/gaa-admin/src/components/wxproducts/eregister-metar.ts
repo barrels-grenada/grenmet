@@ -49,14 +49,16 @@ export function windGroup(v: Values): string {
   const direction = digits(v.wind_dir, 2);
   const raw = digits(v.wind_speed, 2) ?? digits(v.wind_speed, 3);
   if (direction === null || raw === null) return "/////KT";
-  const metres = v.wind_indicator === "0" || v.wind_indicator === "1";
+  const indicator = v.wind_indicator?.trim();
+  const metres = indicator === "0" || indicator === "1";
   const knots = metres ? Math.round(raw * KNOTS_PER_MS) : raw;
-  const speed = String(knots).padStart(2, "0");
   if (direction > 36 && direction !== 99) return "/////KT";
   // dd 00 with a speed is not a valid pair (calm is 00/00): show it as missing.
   if (direction === 0 && knots > 0) return "/////KT";
+  if (knots === 0) return "00000KT";
   const heading =
     direction === 99 ? "VRB" : String(direction * 10).padStart(3, "0");
+  const speed = String(knots).padStart(2, "0");
   let gust = "";
   const gustRaw = digits(v.wind_gust, 2) ?? digits(v.wind_gust, 3);
   if (gustRaw !== null) {

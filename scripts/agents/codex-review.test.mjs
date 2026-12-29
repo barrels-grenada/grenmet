@@ -26,6 +26,7 @@ import {
   createReviewCodexHome,
   DIFF_TOO_LARGE_STATUS,
   flag,
+  NOTHING_READ_STATUS,
   pinHead,
   postBlockers,
   probeCapabilityProperties,
@@ -611,8 +612,21 @@ test("posting is blocked when the findings quote a vault path or a token", () =>
   }
 });
 
+const SOURCE_LINE = "export const answer = 42;";
+const commandEvent = (command, output, exitCode = 0) =>
+  JSON.stringify({
+    type: "item.completed",
+    item: {
+      type: "command_execution",
+      command,
+      aggregated_output: output,
+      exit_code: exitCode,
+    },
+  });
+
 /**
- * A spawn double that records calls. Codex writes `findings` to its out file
+ * A spawn double that records calls. Codex reads one source file unless
+ * `events` gives the events of another run. Codex writes `findings` to its out file
  * unless `writesOutput` is false; `throwOn` makes that command throw.
  */
 function fakeSpawn({
@@ -622,6 +636,7 @@ function fakeSpawn({
   codexError,
   diffStatus = 0,
   diffOutput = "diff --git a/docs/a.md b/docs/a.md\n+reviewable change\n",
+  events = (dir) => commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE),
   findings = "No findings.",
   rawOutput,
   authStatus = 0,
@@ -659,6 +674,7 @@ function fakeSpawn({
     }
     if (cmd === "git" && args[0] === "worktree" && args[1] === "add") {
       state.pinDir = args[3];
+      writeFileSync(join(state.pinDir, "answer.mjs"), `${SOURCE_LINE}\n`);
     }
     if (cmd === "git" && args[0] === "diff") {
       return { status: diffStatus, stdout: diffOutput };
@@ -689,7 +705,11 @@ function fakeSpawn({
       assert.equal(options.input.startsWith("Read-only review."), true);
       assert.match(options.input, HOST_COLLECTED_DIFF);
       assert.ok(options.input.includes("reviewable change"));
-      return { status: codexStatus, stderr: codexStderr };
+      return {
+        status: codexStatus,
+        stderr: codexStderr,
+        stdout: events(state.pinDir),
+      };
     }
     if (cmd === "gh" && args[1] === "comment") {
       return { status: commentStatus, stdout: "", stderr: "" };
@@ -949,6 +969,43 @@ test("failed or invalid reruns invalidate a previous approval", () => {
     assert.notEqual(runQuiet([], { collect: gather(), spawn }).code, 0);
     assert.equal(readReviewReceipt(state.receiptPath), null);
   }
+});
+
+test("an answer without an opened source file is a tool failure: no comment, no receipt", () => {
+  const runs = {
+    "no command": () => "",
+    "a failed command": (dir) =>
+      commandEvent(`cat ${dir}/answer.mjs`, SOURCE_LINE, 1),
+    "only a listing": (dir) => commandEvent(`ls ${dir}`, "answer.mjs"),
+  };
+  for (const [name, events] of Object.entries(runs)) {
+    for (const reviewStatus of ["completed", "incomplete"]) {
+      const { calls, spawn, state } = fakeSpawn({ events, reviewStatus });
+      const code = run(["--post", "7"], { collect: gather(), spawn });
+      assert.equal(code, NOTHING_READ_STATUS, `${name}, ${reviewStatus}`);
+      assert.equal(
+        calls.some((c) => c.cmd === "gh" && c.args[1] === "comment"),
+        false
+      );
+      assert.equal(existsSync(state.receiptPath), false);
+      assert.equal(removed(calls).length, 1);
+    }
+  }
+});
+
+test("a process that exits with the nothing-read status is a plain failure", () => {
+  const { spawn } = fakeSpawn({ codexStatus: NOTHING_READ_STATUS });
+  assert.equal(run([], { collect: gather(), spawn }), 1);
+});
+
+test("the request says that an answer without an opened file is discarded", () => {
+  const { calls, spawn } = fakeSpawn();
+  run([], { collect: gather(), spawn });
+  const review = calls.find((c) => c.cmd === SYSTEMD_RUN);
+  assert.ok(review.args.includes("--json"));
+  assert.ok(
+    review.options.input.includes("without opening a source file is discarded")
+  );
 });
 
 test("incomplete and changes-requested reviews fail despite a successful CLI exit", () => {

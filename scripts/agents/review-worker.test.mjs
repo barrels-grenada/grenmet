@@ -15,7 +15,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { GRENMET_REPO } from "../lib/repo.mjs";
-import { DIFF_TOO_LARGE_STATUS } from "./codex-review.mjs";
+import { DIFF_TOO_LARGE_STATUS, NOTHING_READ_STATUS } from "./codex-review.mjs";
 import { publishReviewStatus } from "./github-app-status.mjs";
 import { createReviewReceipt } from "./review-receipt.mjs";
 import {
@@ -71,6 +71,7 @@ const PR = {
 const ADVISORY_SETTLED_FILE = /advisory\.json$/u;
 const CI = ["CI Success", "Build Web Apps"];
 const ADVISORY_MERGE_CONFLICT = /cannot be combined/u;
+const NOTHING_READ_REASON = /opened no source file/u;
 const BASE_QUERY = /base=([^&]+)/u;
 const PIN_REVIEW_CONTEXTS = /pin both review status contexts/u;
 const ONE_REVIEW_APP = /one GitHub App/u;
@@ -2082,6 +2083,34 @@ test("an incomplete advisory review (exit 0, receipt not completed) backs off to
   assert.ok(run1.error);
   assert.equal(settled.get(588).failures, 1);
   assert.equal(advisoryRun(settled, T0 + MIN).outcome.outcome, "skipped");
+});
+
+test("answers without an opened file are never reviews and stop after three tries on a head", () => {
+  const settled = new Map();
+  const { api, reviewed } = queueApi();
+  api.review = (number, kind) => {
+    reviewed.push(`${number}:${kind}`);
+    return { code: NOTHING_READ_STATUS, receipt: null };
+  };
+  const cache = new Map();
+  const lines = [];
+  for (let attempt = 0; attempt < 6; attempt++)
+    processQueue(
+      [1],
+      {
+        advisory: true,
+        settled,
+        advisoryReviewCache: cache,
+        now: T0 + attempt * 2 * HOUR,
+      },
+      api,
+      [],
+      (line) => lines.push(line)
+    );
+  assert.equal(reviewed.length, 3);
+  assert.equal(cache.size, 0);
+  assert.equal(settled.get(1).retryAt, null);
+  assert.match(JSON.parse(lines[0]).reason, NOTHING_READ_REASON);
 });
 
 test("a too-large diff is a final skip: no error, the queue goes on, the next run takes no claim", () => {

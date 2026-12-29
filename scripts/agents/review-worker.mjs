@@ -21,7 +21,11 @@ import { riskTier } from "../guardrails/risk-tier.mjs";
 import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { claimLock, releaseLock } from "./claim-issue.mjs";
-import { DIFF_TOO_LARGE_STATUS, run as runReview } from "./codex-review.mjs";
+import {
+  DIFF_TOO_LARGE_STATUS,
+  NOTHING_READ_STATUS,
+  run as runReview,
+} from "./codex-review.mjs";
 import { classifyPath } from "./review-gate.mjs";
 import {
   acquireReviewLock,
@@ -258,11 +262,13 @@ function recordFailedReview(settled, pr, options, now, failure) {
     previous?.base === pr.base.sha &&
     previous?.labels === labels &&
     previous?.merge === Boolean(options.merge);
-  // Every failed attempt drives the back-off; only a posted review counts
-  // toward the limit, so an outage never makes a PR final.
+  // Every failed attempt drives the back-off. A posted review counts toward the
+  // limit, and so does an answer without an opened file: it used the allowance.
+  // An outage does not, so it never makes a PR final.
   const attempts = (sameRevision ? previous.attempts : 0) + 1;
   const failures =
-    (sameRevision ? previous.failures : 0) + (failure.reviewPosted ? 1 : 0);
+    (sameRevision ? previous.failures : 0) +
+    (failure.reviewPosted || failure.nothingRead ? 1 : 0);
   const final = failures >= MAX_FAILED_REVIEWS;
   settled.set(pr.number, {
     head: pr.head.sha,
@@ -1050,6 +1056,13 @@ function executeReview(api, pr, kind, info, advisory) {
     const tooLarge = new Error(DIFF_TOO_LARGE_REASON);
     tooLarge.diffTooLarge = true;
     throw tooLarge;
+  }
+  if (advisory && result.code === NOTHING_READ_STATUS) {
+    const nothingRead = new Error(
+      `${kind} review: Codex opened no source file, so there is no review and nothing was posted.`
+    );
+    nothingRead.nothingRead = true;
+    throw nothingRead;
   }
   if (failed) {
     const error = new Error(`${kind} review failed or requested changes.`);

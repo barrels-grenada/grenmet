@@ -297,9 +297,16 @@ function find(source, block) {
   while (index >= 0) {
     const without =
       source.slice(0, index) + source.slice(index + block.text.length);
-    if (block.at(without) === index) return index;
-    only = index;
-    count += 1;
+    // Whole lines only: a line that was commented out would leave its mark behind.
+    if (
+      !block.text.endsWith("\n") ||
+      index === 0 ||
+      source[index - 1] === "\n"
+    ) {
+      if (block.at(without) === index) return index;
+      only = index;
+      count += 1;
+    }
     index = source.indexOf(block.text, index + 1);
   }
   // Later products may have moved the place; a single occurrence is still ours.

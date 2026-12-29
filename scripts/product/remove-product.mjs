@@ -56,11 +56,13 @@ export function readOptions(argv) {
   // The record decides what is deleted, so it is not taken on trust.
   const migration = migrations(root).find(
     ({ path, revision }) =>
-      path === record.migration && revision === record.revision
+      path === record.migration &&
+      path.endsWith(`_${name}_schema.py`) &&
+      revision === record.revision
   );
   if (!migration) {
     throw new UsageError(
-      `${RECORD(name)} names the migration ${record.migration} (${record.revision}), which is not there. Correct it first.`
+      `${RECORD(name)} names the migration ${record.migration} (${record.revision}), which is not there or not its own. Correct it first.`
     );
   }
   return {
@@ -210,8 +212,10 @@ export function removeProduct(plan) {
  */
 export function databaseSteps({ downRevision, name, revision }) {
   return `A local database that ran with it still names its migration, and the API will not start on it. If yours did, run this in it. It deletes the product's records there:
+  BEGIN;
   DROP SCHEMA IF EXISTS ${name} CASCADE;
-  UPDATE alembic_version SET version_num = '${downRevision}' WHERE version_num = '${revision}';`;
+  UPDATE alembic_version SET version_num = '${downRevision}' WHERE version_num = '${revision}';
+  COMMIT;`;
 }
 
 /** Tracked files that still say the name, outside the generated ones. */

@@ -133,7 +133,13 @@ before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
 Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`
 (never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:`
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
-dev moves). The body is the `/commit` recap.
+dev moves). The body is the `/commit` recap. It also refuses a new PR while 12
+are open ([scrum.md](../scrum.md) → Work in progress).
+
+**Ready means finished.** Open without `--draft`, or run `gh pr ready`, only when the
+acceptance check is met, the tests of the changed code pass, you have read your own whole
+diff once against the task, and no commit is still planned. Otherwise open with `--draft`.
+After that only review findings and CI repairs change the branch; new scope is a new issue.
 
 The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
 on `pull_request_target`, and GitHub runs that trigger from the repository's
@@ -151,7 +157,7 @@ dependency unchecked (#2023).
 
 Every PR, in this order:
 
-0. The PR is not a draft: run `gh pr ready <num>` after creating it (it exits 0
+0. The PR is finished and not a draft: `gh pr ready <num>` clears the flag (it exits 0
    on a ready PR). A cloud sandbox cannot clear the flag: read
    `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .draft` and, when
    `true`, stop and report it under step 5.

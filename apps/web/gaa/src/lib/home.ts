@@ -28,6 +28,7 @@ export const BUSINESS: readonly BusinessOffer[] = [
     text: "Scheduled, seasonal or charter flights from places without a direct service.",
     href: onAirportSite("/business/air-service-development"),
     photo: {
+      // A crop of mbia-aerial.webp, the airport's own photo.
       src: "/images/apron.webp",
       alt: "Aircraft on the apron beside the terminal",
       focus: "50% 40%",

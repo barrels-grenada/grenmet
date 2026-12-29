@@ -97,8 +97,8 @@ it("links to pages that exist", () => {
 it("leaves out a date in Grenada once it is over there", () => {
   const titles = (now: string) =>
     datesFrom(new Date(now)).map(({ title }) => title);
-  expect(titles("2027-02-07T23:59:00-04:00")).toContain("Independence Day");
-  expect(titles("2027-02-08T00:00:00-04:00")).not.toContain("Independence Day");
+  expect(titles("2027-02-08T23:59:00-04:00")).toContain("Independence Day");
+  expect(titles("2027-02-09T00:00:00-04:00")).not.toContain("Independence Day");
   expect(datesFrom(new Date("2028-01-01T00:00:00-04:00"))).toEqual([]);
   expect(GRENADA_DATES).toHaveLength(3);
 });

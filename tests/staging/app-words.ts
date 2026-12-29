@@ -564,7 +564,7 @@ export const APP_WORDS: AppWord[] = [
     name: "MBIA_HOME",
     pattern: MBIA_HOME,
     sources: [
-      at("apps/web/mbia/src/app/page.tsx", "Flying out or flying in?</h1>"),
+      at("apps/web/mbia/src/app/page.tsx", "Flying out or flying in? </h1>"),
     ],
   },
   {

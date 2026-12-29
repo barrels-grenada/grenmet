@@ -46,7 +46,7 @@ export function AirportWindows({
               type="button"
             >
               <Image
-                alt={open ? airport.imageAlt : ""}
+                alt=""
                 className="object-cover"
                 fill
                 preload
@@ -82,6 +82,8 @@ export function AirportWindows({
           <p className="mt-1 text-[15px] leading-snug text-white/90 md:text-base">
             {airport.short}
           </p>
+          {/* The label of the window would hide this from a screen reader. */}
+          <p className="sr-only">Photo: {airport.imageAlt}</p>
         </div>
       ))}
     </div>

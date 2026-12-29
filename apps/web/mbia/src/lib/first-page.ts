@@ -174,7 +174,7 @@ export const GOOD_TO_KNOW: readonly {
   {
     icon: "customs",
     title: "What you can bring in",
-    text: "One litre of wine or spirits, 200 cigarettes, other goods up to EC$1,000.",
+    text: "One litre of wine or spirits and 200 cigarettes from age 18, other goods up to EC$1,000. Not after a trip of under 24 hours.",
     href: "/travel/customs-duty-free-regulations",
   },
   {
@@ -238,13 +238,16 @@ export interface GrenadaDate {
   when: string;
 }
 
-/** Spicemas: dates of the Spicemas Corporation's own calendar, read on 29 December 2026. */
+/**
+ * Holidays: Bank Holidays Act, Cap. 25 (a holiday on a Sunday moves to the Monday).
+ * Spicemas: dates of the Spicemas Corporation's own calendar, read on 29 December 2026.
+ */
 export const GRENADA_DATES: readonly GrenadaDate[] = [
   {
     when: "7 Feb 2027",
     title: "Independence Day",
-    text: "Public holiday",
-    endsBefore: "2027-02-08",
+    text: "A Sunday, so Monday 8 February is the public holiday",
+    endsBefore: "2027-02-09",
   },
   {
     when: "9 and 10 Aug 2027",

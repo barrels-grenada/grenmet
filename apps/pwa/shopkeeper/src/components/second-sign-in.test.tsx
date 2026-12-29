@@ -11,6 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShopApp } from "@/components/shop-app";
 import { BUSINESS_STORAGE_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
+import { finishSlide } from "@/test/sheet";
 import type { Routes } from "@/test/shop-fetch";
 import { countCalls, json, loginBody, routeFetch } from "@/test/shop-fetch";
 
@@ -200,11 +201,13 @@ describe("a second sign-in on a shared phone", () => {
     await screen.findByRole("button", { name: RE_BUSINESS });
     signedIn = SECOND;
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    finishSlide();
     // It first says what goes.
     expect(screen.getByText(RE_UNCONFIRMED)).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Sign out and delete it" })
+      await screen.findByRole("button", { name: "Sign out and delete it" })
     );
 
     expect(
@@ -247,9 +250,11 @@ describe("a second sign-in on a shared phone", () => {
     });
     render(<ShopApp navigate={vi.fn()} />);
     await screen.findByRole("button", { name: RE_BUSINESS });
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    finishSlide();
     fireEvent.click(
-      screen.getByRole("button", { name: "Sign out and delete it" })
+      await screen.findByRole("button", { name: "Sign out and delete it" })
     );
     await screen.findByRole("button", { name: "Sign in with Barrels" });
     expect(window.localStorage.getItem(at("b-1"))).toBeNull();
@@ -356,7 +361,9 @@ describe("a second sign-in on a shared phone", () => {
     routes();
     render(<ShopApp navigate={vi.fn()} />);
     await screen.findByRole("button", { name: RE_BUSINESS });
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    finishSlide();
     await waitFor(() =>
       expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull()
     );
@@ -405,7 +412,9 @@ describe("a second sign-in on a shared phone", () => {
     await waitFor(() => expect(countCalls(spy, ORGS)).toBe(1));
     signedIn = SECOND;
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-second-0");
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    finishSlide();
     await screen.findByText(RE_REPLACED);
     answer(json(200, [BUSINESS]));
     await new Promise((resolve) => setTimeout(resolve, 50));

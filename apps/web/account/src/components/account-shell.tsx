@@ -7,13 +7,14 @@ import { AccountLauncher } from "@/components/account-launcher";
 import { AccountNav } from "@/components/account-nav";
 import { AvatarMenu } from "@/components/avatar-menu";
 import type { AccountSection } from "@/lib/account-sections";
-import { FOOTER_LINKS } from "@/lib/account-sections";
+import { LEGAL_LINKS } from "@/lib/account-sections";
+import { helpHref } from "@/lib/app-gallery";
 
 function FooterLinks({ className }: { readonly className?: string }) {
   return (
     <nav aria-label="Privacy, terms and help" className={className}>
       <ul className="text-muted-foreground flex flex-wrap gap-x-5 text-sm">
-        {FOOTER_LINKS.map((link) => (
+        {[...LEGAL_LINKS, { href: helpHref(), label: "Help" }].map((link) => (
           <li key={link.label}>
             <a
               className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"

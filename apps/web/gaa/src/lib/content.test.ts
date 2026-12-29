@@ -84,7 +84,14 @@ describe("front matter", () => {
   });
 
   it("takes a planned project only with its year", () => {
-    const project = { ...page, summary: "S", status: "planned", order: 1 };
+    const panel = { sign: "CRU", title: "T", text: "S", link: "L" };
+    const project = {
+      ...page,
+      summary: "S",
+      status: "planned",
+      order: 1,
+      panel,
+    };
     expect(projectFrontMatter.safeParse(project).success).toBe(false);
     expect(
       projectFrontMatter.safeParse({ ...project, year: 2025 }).success

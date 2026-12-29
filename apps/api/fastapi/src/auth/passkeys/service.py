@@ -412,6 +412,7 @@ def verify_assertion(
     row: PasskeyCredential,
     *,
     handle_optional: bool = False,
+    origin: str | None = None,
 ) -> Any:
     """Check one assertion against the stored challenge and credential: not from a
     cross-origin frame, the user handle of this credential, and the library's checks of
@@ -425,7 +426,10 @@ def verify_assertion(
     ``handle_optional`` is for the two paths where the account is already known and
     ``allowCredentials`` lists its passkeys: WebAuthn lets the authenticator omit the
     handle there, so an absent one passes once the caller confirmed the credential is
-    the user's; a supplied one must still match."""
+    the user's; a supplied one must still match.
+
+    ``origin`` is the page the ceremony must have run on: the auth site, except for the
+    unlock of a staff app, which runs on that app's own page (``session_lock``)."""
     _check_not_cross_origin(credential)
     handle = credential["response"].get("userHandle")
     if (handle or not handle_optional) and (
@@ -437,7 +441,7 @@ def verify_assertion(
         credential=credential,
         expected_challenge=_challenge_bytes(challenge),
         expected_rp_id=auth_settings.PASSKEY_RP_ID,
-        expected_origin=auth_settings.PASSKEY_ORIGIN,
+        expected_origin=origin or auth_settings.PASSKEY_ORIGIN,
         credential_public_key=row.public_key,
         credential_current_sign_count=0,
         require_user_verification=True,

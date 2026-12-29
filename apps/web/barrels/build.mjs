@@ -6,12 +6,13 @@ import { withCspReporting } from "../../../scripts/ops/csp-report-headers.mjs";
 import { apiOriginFor, cspForApi, isTestBuild } from "./api-origin.mjs";
 import {
   assertStoreCatalogue,
-  launcherTiles,
+  homeSoonApps,
   loadCatalogue,
   loadSharedHeader,
   renderStore,
   SELF_ID,
 } from "./store.build.mjs";
+import { versionAssets } from "./versions.build.mjs";
 
 const directory = new URL("./", import.meta.url);
 const foundation = readFileSync(
@@ -72,7 +73,7 @@ writeFileSync(
     Object.fromEntries(appCatalogue.apps.map(({ id, name }) => [id, name]))
   )};\n`
 );
-partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
+partials.store = renderStore(appCatalogue, { notify });
 // The shared Barrels header (ADR-0087), drawn by the same module the React
 // apps use. The grid lists the live apps that have an address.
 const { renderSharedHeaderHtml } = await loadSharedHeader();
@@ -179,7 +180,8 @@ const listedApps = appCatalogue.apps.filter(
 const liveProducts = listedApps
   .filter((app) => app.status === "live" && app.url)
   .map(({ name, summary, url }) => ({ name, summary: summary ?? "", url }));
-const soonProducts = listedApps.filter((app) => app.status === "soon");
+// Only the coming-soon apps the home page shows.
+const soonProducts = homeSoonApps(appCatalogue);
 const serviceGraph = JSON.parse(
   pageOf("services/index.html").html.match(JSON_LD)?.[1] ?? "null"
 );
@@ -249,7 +251,9 @@ const BRAND_ASSETS = [
 ];
 for (const file of [
   "style.css",
+  "home.css",
   "store.mjs",
+  "circles.mjs",
   "shared-header.mjs",
   "analytics.mjs",
   "forms.mjs",
@@ -289,6 +293,8 @@ writeFileSync(
   new URL("tokens.css", output),
   `:root {${tokens}\n}\n${brandTokens}`
 );
+// Last of the files that pages load: their links carry a version from here on.
+versionAssets(output, PAGES);
 // Cloudflare Pages redirects. The products page became the store home
 // (#2475), so its old address keeps working.
 writeFileSync(

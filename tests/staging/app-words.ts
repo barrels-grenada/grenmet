@@ -129,10 +129,18 @@ export const CANCELLED_MESSAGE = "Cancelled. A CAP Cancel message";
 export const DOCS_HOME = /barrels documentation/iu;
 export const DOCS_SEARCH = /search the documentation/iu;
 export const CMS_SIGN_IN = /sign in with your barrels account/iu;
-export const MBIA_HOME = /gateway to the spice of the caribbean/iu;
+export const MBIA_HOME = /flying out or flying in/iu;
 export const MBIA_CONTACT = /contact us/iu;
 export const SIGNAL_HOME = /daily signal|the latest from signal/iu;
 export const SIGNAL_ABOUT = /from grenada\. for curious minds/iu;
+
+// Phone apps (apps/pwa). The kit names the menu after the app
+// (packages/pwa-kit/src/components/app-bar.tsx).
+export const SALESBUS_MENU = "Salesbus";
+export const SHOPKEEPER_MENU = "Shop Keeper";
+export const OTHER_AMOUNT = /^other amount\b/iu;
+// "Charge" beside the basket on a wide screen, "Charge $1.00" on a phone.
+export const CHARGE = /^charge\b/iu;
 
 // A template-literal hole as the app source writes it: `${name}`.
 const hole = (name: string): string => `\${${name}}`;
@@ -564,10 +572,7 @@ export const APP_WORDS: AppWord[] = [
     name: "MBIA_HOME",
     pattern: MBIA_HOME,
     sources: [
-      at(
-        "apps/web/mbia/src/app/page.tsx",
-        "Gateway to the Spice of the Caribbean </h1>"
-      ),
+      at("apps/web/mbia/src/app/page.tsx", "Flying out or flying in? </h1>"),
     ],
   },
   {
@@ -593,6 +598,40 @@ export const APP_WORDS: AppWord[] = [
         "apps/web/signal/src/app/about/page.tsx",
         'title="From Grenada. For curious minds everywhere."'
       ),
+    ],
+  },
+  {
+    name: "SALESBUS_MENU",
+    pattern: SALESBUS_MENU,
+    sources: [
+      at("apps/pwa/salesbus/src/components/van-app.tsx", 'app="Salesbus"'),
+    ],
+  },
+  {
+    name: "SHOPKEEPER_MENU",
+    pattern: SHOPKEEPER_MENU,
+    sources: [
+      at(
+        "apps/pwa/shopkeeper/src/components/shop-app.tsx",
+        'app="Shop Keeper"'
+      ),
+    ],
+  },
+  {
+    name: "OTHER_AMOUNT",
+    pattern: OTHER_AMOUNT,
+    sources: [
+      at(
+        "apps/pwa/shopkeeper/src/components/products.tsx",
+        '<Icon className="size-5" name="plus" /> Other amount </span>'
+      ),
+    ],
+  },
+  {
+    name: "CHARGE",
+    pattern: CHARGE,
+    sources: [
+      at("apps/pwa/shopkeeper/src/components/basket.tsx", ': "Charge"}'),
     ],
   },
 ];

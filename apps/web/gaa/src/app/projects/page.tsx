@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/page-header";
-import { ProjectList } from "@/components/project-list";
+import { ProjectPanels } from "@/components/project-panels";
 import { getProjects } from "@/lib/content";
 import { pageMetadata } from "@/lib/metadata";
 
@@ -17,8 +17,8 @@ export default function ProjectsPage() {
   return (
     <>
       <PageHeader lead={lead} title={title} />
-      <div className="mx-auto max-w-7xl px-4 py-10 lg:px-8 lg:py-16">
-        <ProjectList heading="h2" projects={getProjects()} />
+      <div className="pt-10 lg:pt-16">
+        <ProjectPanels heading="h2" projects={getProjects()} />
       </div>
     </>
   );

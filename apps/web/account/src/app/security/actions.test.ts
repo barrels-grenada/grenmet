@@ -68,6 +68,7 @@ import {
   disableMfaWithRecoveryCode,
   loadSecurity,
   replaceRecoveryCodes,
+  revokeSecuritySession,
   sendDisableCodeAction,
 } from "./actions";
 
@@ -351,6 +352,11 @@ describe.each([
     });
   });
 
+  it("reads no devices", async () => {
+    await expect(loadSecurity(account)).rejects.toThrow("Nothing was changed");
+    expect(mocks.security).not.toHaveBeenCalled();
+  });
+
   it("changes no password", async () => {
     expect(await changeAccountPassword("new-password-4567", account)).toEqual({
       status: "error",
@@ -376,6 +382,7 @@ describe.each([
 
   it.each([
     ["starts no two-step", () => beginMfa(account)],
+    ["signs no device out", () => revokeSecuritySession("s1", account)],
     ["turns no two-step on", () => activateMfa("123456", undefined, account)],
     ["makes no recovery codes", () => replaceRecoveryCodes(account)],
     ["turns no two-step off", () => disableMfa(account)],

@@ -3,17 +3,14 @@
 import { useEffect, useState } from "react";
 import { env } from "@/lib/env";
 import type { FlightData } from "@/lib/flights";
-import { SAMPLE_DATA } from "@/lib/flights";
 import { loadFlightData } from "@/lib/live-flights";
 
 /**
- * The flight board for a static page. The prerendered HTML and the first render
- * carry the labelled sample board; once the browser has fetched the live board
- * from FastAPI it replaces the sample. If the API is down or has no live data
- * the visitor keeps the labelled sample.
+ * The movements that the API has, or null: before the browser has asked, when
+ * the API has none, and when it is down. The prerendered page has null.
  */
-export function useFlightData(): FlightData {
-  const [data, setData] = useState<FlightData>(SAMPLE_DATA);
+export function useFlightData(): FlightData | null {
+  const [data, setData] = useState<FlightData | null>(null);
   useEffect(() => {
     let cancelled = false;
     loadFlightData(env.NEXT_PUBLIC_API_URL)
@@ -23,7 +20,7 @@ export function useFlightData(): FlightData {
         }
       })
       .catch(() => {
-        // loadFlightData already falls back to the sample; nothing to show.
+        // loadFlightData already answers null on a failure; nothing to show.
       });
     return () => {
       cancelled = true;

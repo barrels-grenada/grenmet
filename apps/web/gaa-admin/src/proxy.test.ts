@@ -348,6 +348,17 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
   });
 });
 
+it("lets the server decide between unlock and sign-in when there is a session", () => {
+  const response = proxy(
+    new NextRequest("https://admin.test/signin?returnTo=%2Fhr", {
+      headers: { cookie: "test-session=abc" },
+    })
+  );
+  expect(response.headers.get("location")).toBe(
+    "https://admin.test/auth/start?returnTo=%2Fhr"
+  );
+});
+
 it("sends signed-out /signin visitors to auth in one hop, keeping the return path and state cookie", () => {
   const response = proxy(
     new NextRequest("https://admin.test/signin?returnTo=%2Fcap%2Fprofiles")

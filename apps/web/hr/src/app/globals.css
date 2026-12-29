@@ -7,3 +7,12 @@
    so the reused primitives' utilities are generated (docs/design-system.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
 @source "../../node_modules/@barrelsgd/admin-kit/src";
+
+/* The staff record sticks to the viewport. Clipping the enclosing frame
+   keeps its horizontal guard without creating an intervening scrollport. */
+@media (width >= 48rem) {
+  [data-slot="sidebar-inset"]:has([data-hr-staff-directory]),
+  #main-content:has([data-hr-staff-directory]) {
+    overflow: clip;
+  }
+}

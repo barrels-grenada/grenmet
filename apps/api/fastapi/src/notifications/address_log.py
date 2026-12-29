@@ -87,7 +87,10 @@ async def _clear_queued(session: AsyncSession, clean: str, now: datetime) -> int
             Outbox.topic == outbox_handlers.EMAIL_SEND,
             func.lower(func.right(Outbox.dedupe_key, len(clean) + 1)) == f":{clean}",
         )
-        .values(dedupe_key=func.concat("erased:", cast(Outbox.id, String)))
+        .values(
+            dedupe_key=func.concat("erased:", cast(Outbox.id, String)),
+            updated_at=Outbox.updated_at,
+        )
         .execution_options(synchronize_session=False)
     )
     return len(queued)

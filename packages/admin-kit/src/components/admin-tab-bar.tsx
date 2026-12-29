@@ -91,7 +91,7 @@ export function AdminTabBar({
                 ? "text-primary bg-muted"
                 : "text-foreground"
             )}
-            onClick={() => setOpenMobile(true)}
+            onClick={(event) => setOpenMobile(true, event.currentTarget)}
             type="button"
           >
             <Ellipsis aria-hidden="true" />

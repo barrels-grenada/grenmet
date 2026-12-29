@@ -20,6 +20,9 @@ import { submitContact } from "@/lib/contact-api";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/report-error";
 
+/** The size of the fields on the request forms: easy to tap, and no zoom on a phone. */
+const CONTROL = "h-12 bg-white text-[17px] md:text-[17px]";
+
 export function ContactForm() {
   const [state, setState] = useState<FormState>({ status: "idle" });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function ContactForm() {
       reportError(error, "mbia-contact");
       setState({
         status: "error",
-        message: "Could not reach the server — please try again.",
+        message: "Could not reach the server. Please try again.",
       });
     }
   }
@@ -65,16 +68,33 @@ export function ContactForm() {
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="contact-name">Name</Label>
-          <Input id="contact-name" name="name" required />
+          <Input
+            autoComplete="name"
+            className={CONTROL}
+            id="contact-name"
+            name="name"
+            required
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="contact-email">Email</Label>
-          <Input id="contact-email" name="email" required type="email" />
+          <Input
+            autoComplete="email"
+            className={CONTROL}
+            id="contact-email"
+            name="email"
+            required
+            type="email"
+          />
         </div>
       </div>
       <div className="space-y-2">
         <Label htmlFor="contact-subject">Subject</Label>
-        <NativeSelect className="w-full" id="contact-subject" name="subject">
+        <NativeSelect
+          className="w-full [&_select]:h-12 [&_select]:bg-white [&_select]:text-[17px]"
+          id="contact-subject"
+          name="subject"
+        >
           {CONTACT_SUBJECTS.map((subject) => (
             <NativeSelectOption key={subject} value={subject}>
               {subject}
@@ -84,7 +104,13 @@ export function ContactForm() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="contact-message">Message</Label>
-        <Textarea id="contact-message" name="message" required rows={6} />
+        <Textarea
+          className="min-h-36 bg-white text-[17px] md:text-[17px]"
+          id="contact-message"
+          name="message"
+          required
+          rows={6}
+        />
       </div>
       <Turnstile
         onToken={setTurnstileToken}
@@ -92,7 +118,7 @@ export function ContactForm() {
         siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
       />
       <Button
-        className="bg-gaa-navy hover:bg-gaa-navy-deep text-white"
+        className="bg-gaa-green hover:bg-gaa-deep min-h-13 px-6 pt-0.5 text-[17px] font-extrabold text-white"
         disabled={state.status === "submitting"}
         type="submit"
       >
@@ -100,7 +126,7 @@ export function ContactForm() {
       </Button>
       {state.status === "success" && (
         <p className="text-gaa-status-ontime text-sm" role="status">
-          Thank you — your message has been received.
+          Thank you. Your message has been received.
         </p>
       )}
       {state.status === "error" && (

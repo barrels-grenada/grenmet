@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  beatLock,
   claimLock,
   listLocks,
   prsMentionIssue,
@@ -19,6 +20,8 @@ const HELD_BY_ALPHA = /already claimed \(agent lock for #7 by alpha/u;
 const HELD_BY_NEXT = /by next/u;
 const BY_SLOW = /by slow/u;
 const NO_LOCK = /no lock to release/u;
+const KEPT_FOR_OTHER = /kept the lock.*by beta/u;
+const NOT_YOURS = /not yours.*by alpha.*stop this work/u;
 const REFUSED = /remote refused.*pnpm agents:sweep/u;
 
 function git(cwd, ...args) {
@@ -55,7 +58,9 @@ const remoteLocks = (origin) =>
 
 function run(cwd, args) {
   return new Promise((resolve) => {
-    const child = spawn("node", [SCRIPT, ...args, "--no-label"], { cwd });
+    // A name in the developer's own environment must not decide a test.
+    const { AGENT_NAME: _, ...env } = process.env;
+    const child = spawn("node", [SCRIPT, ...args, "--no-label"], { cwd, env });
     let stdout = "";
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
@@ -86,24 +91,26 @@ test("five simultaneous claimants: exactly one wins", async (t) => {
 test("different issues can be claimed in parallel", async (t) => {
   const { workdirs } = createRemote(t, 2);
   const [a, b] = await Promise.all([
-    run(workdirs[0], ["claim", "1"]),
-    run(workdirs[1], ["claim", "2"]),
+    run(workdirs[0], ["claim", "1", "--as", "alpha"]),
+    run(workdirs[1], ["claim", "2", "--as", "beta"]),
   ]);
   assert.deepEqual([a.status, b.status], [0, 0]);
 });
 
 test("release frees the issue for the next claimant", async (t) => {
   const { origin, workdirs } = createRemote(t, 2);
-  assert.equal((await run(workdirs[0], ["claim", "9"])).status, 0);
-  const released = await run(workdirs[0], ["release", "9"]);
+  const claimed = await run(workdirs[0], ["claim", "9", "--as", "alpha"]);
+  assert.equal(claimed.status, 0);
+  const released = await run(workdirs[0], ["release", "9", "--as", "alpha"]);
   assert.equal(released.status, 0);
   assert.equal(remoteLocks(origin), "");
-  assert.equal((await run(workdirs[1], ["claim", "9"])).status, 0);
+  const next = await run(workdirs[1], ["claim", "9", "--as", "beta"]);
+  assert.equal(next.status, 0);
 });
 
 test("releasing a lock that does not exist is harmless", async (t) => {
   const { workdirs } = createRemote(t);
-  const result = await run(workdirs[0], ["release", "5"]);
+  const result = await run(workdirs[0], ["release", "5", "--as", "alpha"]);
   assert.equal(result.status, 0);
   assert.match(result.stdout, NO_LOCK);
 });
@@ -258,11 +265,27 @@ test("a remote that refuses deletes is reported as refused, not as an absent loc
   assert.equal(releaseLock({ cwd, issue: 99 }).reason, "absent");
 });
 
+test("a lock taken over during the release is kept and reported as another run's", (t) => {
+  const { origin, workdirs } = createRemote(t, 2);
+  const [mine, theirs] = workdirs;
+  claimLock({ claimant: "alpha", cwd: mine, issue: 8 });
+  claimLock({ claimant: "beta", cwd: theirs, issue: 9 });
+  // Runs after git has read the remote's refs and before it deletes the lock.
+  writeFileSync(
+    join(mine, ".git", "hooks", "pre-push"),
+    `#!/bin/sh\ngit -C "${origin}" update-ref refs/heads/agent-lock/8 refs/heads/agent-lock/9\n`,
+    { mode: 0o755 }
+  );
+  const result = releaseLock({ claimant: "alpha", cwd: mine, issue: 8 });
+  assert.equal(result.reason, "other");
+  assert.deepEqual(listLocks({ cwd: mine }).sort(), [8, 9]);
+});
+
 test("the release command tells a maintainer how to clear a refused lock", async (t) => {
   const { origin, workdirs } = createRemote(t);
   claimLock({ claimant: "cloud", cwd: workdirs[0], issue: 8 });
   refuseDeletes(origin);
-  const result = await run(workdirs[0], ["release", "8"]);
+  const result = await run(workdirs[0], ["release", "8", "--as", "cloud"]);
   assert.equal(result.status, 0);
   assert.match(result.stdout, REFUSED);
 });
@@ -342,4 +365,119 @@ test("a NaN or negative --stale-hours is rejected with exit code 2", async (t) =
     (await run(workdirs[0], ["claim", "6", "--stale-hours", "-1"])).status,
     2
   );
+});
+
+const MINUTE = 60_000;
+
+test("a renewed lock is free after 2 silent hours, another keeps 24 hours", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const [a, b] = workdirs;
+  const start = Date.now();
+  const take = (issue, minutes) =>
+    claimLock({
+      claimant: "beta",
+      cwd: b,
+      hasOpenPr: () => false,
+      issue,
+      now: start + minutes * MINUTE,
+    });
+  for (const issue of [7, 8])
+    claimLock({ claimant: "alpha", cwd: a, issue, now: start });
+  const later = start + 20 * MINUTE;
+  assert.ok(
+    beatLock({ claimant: "alpha", cwd: a, issue: 7, now: later }).renewed
+  );
+  assert.equal(take(7, 139).claimed, false);
+  assert.equal(take(7, 141).stolen, true);
+  assert.equal(take(8, 141).claimed, false);
+});
+
+test("an open PR keeps a silent renewed lock", (t) => {
+  const { workdirs } = createRemote(t);
+  const lock = { claimant: "alpha", cwd: workdirs[0], issue: 7 };
+  claimLock(lock);
+  beatLock(lock);
+  const now = Date.now() + 5 * HOUR_MS;
+  const taken = claimLock({
+    ...lock,
+    claimant: "beta",
+    hasOpenPr: () => true,
+    now,
+  });
+  assert.equal(taken.claimed, false);
+});
+
+test("nobody renews a lock that is gone, or that another run holds", (t) => {
+  const { workdirs } = createRemote(t, 2);
+  const [a, b] = workdirs;
+  const alpha = { claimant: "alpha", cwd: a, issue: 7 };
+  assert.equal(beatLock(alpha).renewed, false);
+  claimLock(alpha);
+  assert.equal(beatLock({ claimant: "beta", cwd: b, issue: 7 }).renewed, false);
+  assert.equal(beatLock(alpha).renewed, true);
+});
+
+test("the beat command renews its own lock and refuses another's", async (t) => {
+  const { workdirs } = createRemote(t);
+  await run(workdirs[0], ["claim", "7", "--as", "alpha"]);
+  assert.equal(
+    (await run(workdirs[0], ["beat", "7", "--as", "alpha"])).status,
+    0
+  );
+  const other = await run(workdirs[0], ["beat", "7", "--as", "beta"]);
+  assert.equal(other.status, 3);
+  assert.match(other.stdout, NOT_YOURS);
+  assert.equal((await run(workdirs[0], ["beat", "7"])).status, 2);
+});
+
+/** Runs `work` with a git whose pushes arrive but report a failure. */
+function withLostPushAnswers(dir, work) {
+  const bin = join(dir, "..", "bin");
+  mkdirSync(bin);
+  const real = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim();
+  writeFileSync(
+    join(bin, "git"),
+    `#!/bin/sh\n"${real}" "$@"; code=$?\n[ "$1" = push ] && exit 1\nexit $code\n`,
+    { mode: 0o755 }
+  );
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    work();
+  } finally {
+    process.env.PATH = path;
+  }
+}
+
+test("a claim and a renewal whose answer was lost still count", (t) => {
+  const { workdirs } = createRemote(t);
+  const lock = { claimant: "alpha", cwd: workdirs[0], issue: 7 };
+  withLostPushAnswers(workdirs[0], () => {
+    assert.equal(claimLock(lock).claimed, true);
+    assert.equal(beatLock(lock).renewed, true);
+  });
+});
+
+test("release with a name keeps the lock of another run", async (t) => {
+  const { origin, workdirs } = createRemote(t);
+  await run(workdirs[0], ["claim", "7", "--as", "beta"]);
+  const other = await run(workdirs[0], ["release", "7", "--as", "alpha"]);
+  assert.match(other.stdout, KEPT_FOR_OTHER);
+  assert.notEqual(remoteLocks(origin), "");
+  await run(workdirs[0], ["release", "7", "--as", "beta"]);
+  assert.equal(remoteLocks(origin), "");
+});
+
+test("a release without a name is refused and keeps the lock", async (t) => {
+  const { origin, workdirs } = createRemote(t);
+  await run(workdirs[0], ["claim", "7", "--as", "beta"]);
+  const result = await run(workdirs[0], ["release", "7"]);
+  assert.equal(result.status, 2);
+  assert.notEqual(remoteLocks(origin), "");
+});
+
+test("a link to the issue in the PR body counts as a mention", () => {
+  const pr = { body: "See https://github.com/o/r/issues/7." };
+  assert.ok(prsMentionIssue([pr], 7));
+  assert.ok(!prsMentionIssue([pr], 70));
 });

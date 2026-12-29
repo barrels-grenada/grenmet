@@ -3,7 +3,7 @@ import { MDXContent } from "@content-collections/mdx/react";
 const components = {
   a: (props: React.ComponentProps<"a">) => (
     <a
-      className="text-gaa-sea hover:text-gaa-navy underline underline-offset-2"
+      className="text-gaa-green hover:text-gaa-ink font-bold underline underline-offset-4"
       {...props}
     />
   ),

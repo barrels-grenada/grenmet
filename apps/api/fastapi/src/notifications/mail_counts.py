@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.outbox import Outbox, OutboxStatus
 
-from . import service
+from . import service, transitions
 from .models import OutboundEmail, OutboundEmailStatus
 
 
@@ -48,11 +48,8 @@ async def count_mail(
     """
     status = OutboundEmail.status
     sent = status == OutboundEmailStatus.SENT.value
-    failed = status == OutboundEmailStatus.FAILED.value
-    final = failed & OutboundEmail.next_retry_at.is_(None)
-    waiting = (status == OutboundEmailStatus.PENDING.value) | (
-        failed & OutboundEmail.next_retry_at.is_not(None)
-    )
+    final = transitions.gave_up(OutboundEmail)
+    waiting = transitions.waiting(OutboundEmail)
     errors = sa.type_coerce(
         sa.func.array_agg(
             aggregate_order_by(
@@ -104,6 +101,31 @@ async def count_mail(
         failed_at,
         error[len(marker) :] if error and error.startswith(marker) else None,
     )
+
+
+async def any_failing(session: AsyncSession, *prefixes: str, tries: int) -> bool:
+    """Whether a mail under the prefixes still waits after a failed try, and after at
+    least ``tries`` counted ones (a short rate limit is not counted)."""
+    found = await session.scalar(
+        sa.select(OutboundEmail.id)
+        .join(
+            Outbox,
+            sa.and_(
+                Outbox.topic == service.EMAIL_DELIVER,
+                Outbox.dedupe_key == sa.cast(OutboundEmail.id, sa.String),
+            ),
+        )
+        .where(
+            OutboundEmail.dedupe_key.is_not(None),
+            sa.or_(*(_under(p, include_nested=False) for p in prefixes)),
+            transitions.waiting(OutboundEmail),
+            Outbox.status == OutboxStatus.PENDING.value,
+            Outbox.last_error.is_not(None),
+            Outbox.attempts >= tries,
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 async def count_skipped(session: AsyncSession, reason: str, *prefixes: str) -> int:

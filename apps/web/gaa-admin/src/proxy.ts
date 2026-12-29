@@ -32,6 +32,7 @@ const PUBLIC_PATHS = [
   "/signin",
   "/api",
   "/auth/start",
+  "/auth/lock",
   "/auth/callback",
   "/auth/logout",
   "/auth/logout-all",
@@ -194,6 +195,12 @@ function route(request: NextRequest, requestHeaders: Headers): Response {
   if (path === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
       return NextResponse.next({ request: { headers: requestHeaders } });
+    }
+    // A session that is locked, not over, is unlocked there instead.
+    if (sessionToken) {
+      return NextResponse.redirect(
+        new URL(`/auth/start${request.nextUrl.search}`, request.url)
+      );
     }
     return startAppSignIn(getAuthConfig(), request);
   }

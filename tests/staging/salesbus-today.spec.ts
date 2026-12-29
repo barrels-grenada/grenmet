@@ -1,3 +1,4 @@
+import { SALESBUS_MENU } from "./app-words";
 import { openFirstBusiness, requireTestAccount, signInToPwa } from "./pwa-app";
 import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, test, watchPageErrors } from "./staging";
@@ -27,7 +28,7 @@ test.describe("Salesbus Today", {
     const errors = watchPageErrors(page);
 
     await signInToPwa(page, account, stagingDomain, "salesbus");
-    const sections = page.getByRole("navigation", { name: "Sections" });
+    const sections = page.getByRole("navigation", { name: SALESBUS_MENU });
     await openFirstBusiness(page, sections, NO_BUSINESS);
     const todayTab = sections.getByRole("button", { name: TODAY_TAB });
     await expect

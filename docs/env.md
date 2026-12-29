@@ -233,7 +233,7 @@ the API image and the local source mount contain the same migration assets.
 | `SESSION_EXPIRE_DAYS` | Absolute lifetime of an ordinary session, from original sign-in; refresh never extends it (default: `30`) |
 | `SESSION_IDLE_DAYS` | Idle timeout of an ordinary session (default: `14`) |
 | `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | Absolute lifetime of a staff, admin or CMS session (default: `12`) |
-| `SESSION_PRIVILEGED_IDLE_MINUTES` | Idle timeout of a staff, admin or CMS session (default: `30`) |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | Idle timeout of a staff, admin or CMS session; a staff app is then locked until a quick unlock (default: `60`, ADR-0086) |
 | `SESSION_REUSE_GRACE_SECONDS` | A rotated session secret replayed within this many seconds is treated as a retry (two tabs, a lost response) and gets a plain 401; a later replay ends the whole session chain (default: `30`, #2193) |
 | `PASSKEY_RP_ID` | Passkey relying party ID: the registrable domain the auth site runs on (`barrels.gd`; `localhost` locally). Empty (default) turns passkeys off. A passkey only works for this domain (#3092) |
 | `PASSKEY_ORIGIN` | The one origin allowed to register and use passkeys: the auth site, such as `https://auth.barrels.gd`. Matched exactly, never widened. Empty (default) turns passkeys off |
@@ -309,7 +309,7 @@ the API image and the local source mount contain the same migration assets.
 | `EMAILS_FROM_NAME` | Optional display name for outgoing emails |
 | `EMAIL_RENDER_URL` | Optional web-auth render endpoint for React Email templates |
 | `EMAIL_RENDER_SECRET` | Optional shared secret sent to the email render endpoint |
-| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | Password reset link lifetime |
+| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | Password reset link lifetime in hours (default and most: `1`) |
 | `EMAIL_TEST_USER` | Recipient used by email tests and diagnostics |
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for Resend webhook verification |
 | `NON_PRODUCTION_RECIPIENTS` | Outside production, list whole email addresses separated by commas. Matching ignores case and surrounding spaces. A domain or a wildcard lets nobody in. Empty holds all broadcast mail, including warning, newsletter, staff and reminder emails. On staging it is a GitHub secret that `deploy.yml` passes to the API and the workers. Production ignores it. |
@@ -319,7 +319,7 @@ the API image and the local source mount contain the same migration assets.
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | Organisation whose issued TAFs GMS Pro readers see, shown as issued by Grenada Meteorological Service (`src/aviationmet/service_taf.py`; default `gaa`). Empty returns no TAFs. Other organisations' TAFs are never shown. |
 | `AVIATIONMET_ANTHROPIC_API_KEY` | Secret. Anthropic API key for the plain-language TAF/METAR summary (`src/aviationmet/summary_client.py`). Unset (default): no summary and no call, even with the flag on. Both this and the flag `aviationmet-plain-summary` must be set. Not yet passed through `render-env.py` and `deploy.yml` (owner-merge files); set it in the environment secret store, never in a committed file. Runbook and cost: `docs/operations/aviation-plain-summary.md` |
 | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | Hard daily ceiling on billed summary calls (UTC day; default `200`, `0` stops all calls). Past it the summary is null and the reports still show |
-| `NOTIFICATIONS_BATCH_SIZE`, `NOTIFICATIONS_MAX_ATTEMPTS` | Worker email outbox batch size (50) and retry limit (5); also used for the public-flow outbox (subscriptions, contact) |
+| `NOTIFICATIONS_BATCH_SIZE`, `NOTIFICATIONS_MAX_ATTEMPTS` | Worker email outbox batch size (50) and retry limit (11, about 12 hours; keep the whole time under a day, `src/notifications/retry.py`); also used for the public-flow outbox (subscriptions, contact) |
 | `MBIA_CONTACT_RECIPIENT` | Inbox that receives MBIA website contact messages (`site: "mbia"`). Unset: messages are stored and logged only, nothing is emailed. Sent through the worker outbox as transactional mail |
 | `BARRELS_CONTACT_RECIPIENT` | Inbox that receives Barrels Grenada website contact messages (`site: "barrels"`). Same behaviour as `MBIA_CONTACT_RECIPIENT`; each site has its own inbox and a message is never sent to another site's inbox |
 | `GMS_DATA_REQUEST_RECIPIENT` | Inbox that receives GMS climate data requests (`POST /api/v1/contact/data-requests`). Unset: requests are stored and logged only; the requester's confirmation email is still queued. Transactional mail through the worker outbox |
@@ -1267,7 +1267,7 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 
 ### eRegister send actions
 
-`EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says.
+`EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says. `EREGISTER_OBS_EMAIL_USEFUL_MINUTES` (default `60`, 15 to 1440) is how long an observation email is tried, counted from the moment it is queued; the API reads it when it queues the email.
 
 `AWC_CROSSCHECK_ENABLED` (default `true`) turns on the advisory METAR cross-check of the observer's METAR against the Aviation Weather Center data API (`AWC_BASE_URL`, default `https://aviationweather.gov/api/data`, free and keyless; `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` tune it). The worker asks once every 30 minutes at :07 and :37 and never retries within a run. A failed fetch is recorded, not alerted. Results are shown only to register staff and never change an observation.
 

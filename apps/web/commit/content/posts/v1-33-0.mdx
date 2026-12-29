@@ -1,0 +1,28 @@
+---
+title: Emails that keep trying
+summary: Version 1.33.0 tries emails for about 12 hours when the mail provider has a problem, shows the unlock page at once when a save meets the lock, and gives both airport websites a livelier first page.
+date: 2026-12-29
+release: 1.33.0
+apps: [gms, barrels, api]
+highlights:
+  - "Emails are tried for about 12 hours, and stopped when they come too late."
+  - "The unlock page appears as soon as a save meets the lock."
+  - "Both airport websites have livelier first pages, with more photos and more of what people come to look for."
+---
+
+<New>
+<Entry>Gave both airport websites livelier first pages. #5170</Entry>
+<Entry>Added one command that sets up a new product, and one that takes it out again. #5098</Entry>
+</New>
+
+<Improved>
+<Entry app="api">Tried emails for about 12 hours, and stopped those that come too late. #5172</Entry>
+<Entry app="gms">Told staff on duty when an observation or warning email keeps failing. #5172</Entry>
+<Entry app="gms">Showed the unlock page at once when a save meets the lock. #5169</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="barrels">Loaded the newest styles of the home page right after a release. #5175</Entry>
+<Entry app="gms">Sent the corrected values when an observation is corrected before its email got through. Observation emails are not switched on yet. #5172</Entry>
+<Entry>Left out the link to delete an account when it is not known who is signed in. #5174</Entry>
+</Fixed>

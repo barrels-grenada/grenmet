@@ -98,7 +98,7 @@ test("readEjection names the run and its failed jobs", () => {
   assert.ok(line.includes("actions/runs/42") && line.includes("Alembic heads"));
 });
 
-test("an ejection with no listed run still says so; unreadable GitHub is not an ejection", () => {
+test("an ejection with no listed run still says so; an unreadable timeline says that it was not read", () => {
   const none = readEjection(
     gh({ "/timeline": [[REMOVED]], "/actions/runs?": { workflow_runs: [] } }),
     "o/r",
@@ -106,7 +106,7 @@ test("an ejection with no listed run still says so; unreadable GitHub is not an 
   );
   assert.equal(none.run, null);
   assert.ok(describeEjection(none).includes("no failed merge-group run found"));
-  assert.equal(readEjection(gh({}), "o/r", 5), null);
+  assert.deepEqual(readEjection(gh({}), "o/r", 5), { unread: true });
 });
 
 const BY_QUEUE = { actor: { login: "github-merge-queue[bot]" } };

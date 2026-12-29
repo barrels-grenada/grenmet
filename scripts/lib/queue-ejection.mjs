@@ -208,8 +208,8 @@ export function failedGroupRun(runs, number) {
 }
 
 /**
- * null when the PR is not ejected (or GitHub could not be read: an unreadable
- * timeline never invents an ejection); else
+ * null when the PR is not ejected; {unread: true} when its timeline could not
+ * be read, so that a merge can wait; else
  * {at, run: {id, url, name} | null, jobs: [names], retry: boolean}.
  */
 export function readEjection(gh, repo, number) {
@@ -219,7 +219,7 @@ export function readEjection(gh, repo, number) {
     "--paginate",
     "--slurp",
   ]);
-  if (!Array.isArray(timeline)) return null;
+  if (!Array.isArray(timeline)) return { unread: true };
   const ejected = latestEjection(timeline.flat());
   if (!ejected) return null;
   const listed = readJson(gh, [

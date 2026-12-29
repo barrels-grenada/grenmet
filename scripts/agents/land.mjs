@@ -1284,7 +1284,14 @@ function blockReport(report, text) {
 function queueChecks(report, options, gh, { ejection, mergeCheck }) {
   if (report.state !== "OPEN" || report.base !== BASE) return;
   const ejected = ejection(gh, options.repo, options.number);
-  if (ejected) {
+  // Perhaps a person took it out: nobody queues it again on a guess.
+  if (ejected?.unread) {
+    if (report.verdictKind === "READY")
+      blockReport(
+        report,
+        "BLOCKED: GitHub did not say whether this PR was removed from the merge queue; run land again"
+      );
+  } else if (ejected) {
     const text = describeEjection(ejected);
     report.queue = `EJECTED: ${text}`;
     if (ejected.retry)

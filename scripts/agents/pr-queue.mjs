@@ -301,8 +301,10 @@ function attachEjections(prs, repo, ejections) {
       !pr.isDraft &&
       pr.baseRefName === DEV &&
       pr.mergeStateStatus !== "DIRTY"
-    )
-      pr.ejection = ejections(repo, pr.number) ?? undefined;
+    ) {
+      const ejection = ejections(repo, pr.number);
+      if (ejection && !ejection.unread) pr.ejection = ejection;
+    }
 }
 
 export function run(

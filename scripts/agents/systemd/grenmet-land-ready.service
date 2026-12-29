@@ -6,7 +6,8 @@ After=network-online.target
 Type=oneshot
 WorkingDirectory=%h/.local/share/grenmet-factory/runner
 # Without the App key, gh-as-app would merge with the owner's login.
-ExecStartPre=/usr/bin/bash -lc 'test "$${GRENMET_FACTORY_APP:-on}" != off && node scripts/agents/app-token.mjs >/dev/null'
+# "exit 1": SuccessExitStatus below also counts for this line.
+ExecStartPre=/usr/bin/bash -lc 'test "$${GRENMET_FACTORY_APP:-on}" != off && node scripts/agents/app-token.mjs >/dev/null || exit 1'
 ExecStart=/usr/bin/bash -lc 'exec node scripts/agents/land-ready.mjs --apply'
 # 3: paused or stopped, the journal and issue #2663 say why
 SuccessExitStatus=3

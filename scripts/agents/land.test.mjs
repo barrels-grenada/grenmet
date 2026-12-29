@@ -1753,9 +1753,12 @@ test("a removal followed by a new queue entry or a new commit is not EJECTED", (
   }
 });
 
-test("an unreadable timeline does not invent an ejection", () => {
-  const result = land(["7"], { timelineFails: true });
+test("an unreadable timeline is no ejection, and nothing is queued on a guess", () => {
+  const result = land(["7", "--merge"], { ejected: { unread: true } });
   assert.ok(!result.text.includes("EJECTED"));
+  assert.equal(result.exitCode, 1);
+  assert.ok(result.text.includes("BLOCKED: GitHub did not say whether"));
+  assert.equal(result.merges.length, 0);
 });
 
 // A fake gh on PATH that says which token it got; no real key is read.

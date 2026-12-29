@@ -514,6 +514,46 @@ async def test_an_edited_entry_stops_its_own_email_queued_without_a_note(
     assert sorted(provider.got) == [("a@gms.test", "second"), ("b@gms.test", "second")]
 
 
+async def test_duty_hears_of_a_correction_that_was_queued_too_late(
+    send_client: Client,
+    db_async: AsyncSession,
+    provider: Provider,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    original = await send_tests.save(client, accepted=True)
+    old = await _queued_before(db_async, original, minutes=61)
+    # The hour of the register entry, which is long over too.
+    old.observed_at = send_tests.OBSERVED.replace(tzinfo=None)
+    await db_async.commit()
+    correction = await _replace(client, original, "0290")
+    await _accept_without_email(client, correction, monkeypatch)
+    provider.down = False
+    await _drain()
+    await _drain()
+    await _sweep()
+
+    assert provider.got == []
+    rows = await db_async.scalars(
+        select(ERegisterSend)
+        .where(ERegisterSend.observation_id == UUID(correction))
+        .execution_options(populate_existing=True)
+    )
+    [new] = [row for row in rows if row.detail.get("email_ids")]
+    assert (new.status, new.refused_by_policy) == ("failed", False)
+    await db_async.refresh(old)
+    assert old.last_error == sends.REPLACED_MAIL
+    # One notice for the correction; the approval without recipients has its own.
+    told = [
+        body
+        for title, body in await _told(db_async, duty)
+        if "email" in title and sends.NO_RECIPIENTS_MESSAGE not in body
+    ]
+    assert len(told) == 1
+    assert "was NOT sent" in told[0]
+
+
 async def test_a_correction_nobody_emailed_takes_the_place_of_an_email_without_a_limit(
     send_client: Client,
     db_async: AsyncSession,

@@ -431,6 +431,29 @@ async def test_one_file_is_read_at_a_time(
     assert len(started_processes) == 2
 
 
+async def test_only_one_upload_waits_and_the_next_is_refused_at_once(
+    send_client: Client,
+) -> None:
+    client, _ = send_client
+    sheet = as_csv(old_row())
+    held = os.open(sheet_process.__file__, os.O_RDONLY)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        uploads = [asyncio.create_task(upload(client, sheet)) for _ in range(2)]
+        started = time.monotonic()
+        refused, waits = await asyncio.wait(
+            uploads, return_when=asyncio.FIRST_COMPLETED
+        )
+        assert time.monotonic() - started < sheet_process.WAIT_SECONDS / 4
+        assert [task.result().status_code for task in refused] == [503]
+        assert (await upload(client, sheet)).status_code == 503
+    finally:
+        os.close(held)
+    # The one that waited is read as soon as the lock is free, and leaves room again.
+    assert [(await task).status_code for task in waits] == [200]
+    assert (await upload(client, sheet)).status_code == 200
+
+
 async def test_the_process_gets_nothing_of_the_settings_of_the_api() -> None:
     process = await asyncio.create_subprocess_exec(
         sys.executable,

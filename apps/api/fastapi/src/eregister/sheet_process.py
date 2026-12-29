@@ -28,16 +28,18 @@ MEMORY_BYTES: Final = 300 * 1024 * 1024
 CPU_SECONDS: Final = 10
 #: From the start of the child to its answer.
 TIMEOUT_SECONDS: Final = 20.0
-#: How long an upload waits while another one is read.
+#: How long an upload waits while another one is read. A waiting request keeps its
+#: database connection, so only one waits per worker process; the next is refused.
 WAIT_SECONDS: Final = 20.0
 MAX_ANSWER_BYTES: Final = 8 * 1024 * 1024
 
 _CODE = Path(__file__)
 _POLL_SECONDS = 0.1
+_waiting: set[int] = set()  # the lock handle of the upload that waits
 
 
 class SheetReaderBusyError(Exception):
-    """Another file was being read for all the time that this one could wait."""
+    """Another file is being read, and this one cannot wait, or not any longer."""
 
 
 @contextlib.asynccontextmanager
@@ -52,11 +54,14 @@ async def _one_at_a_time() -> AsyncIterator[None]:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except BlockingIOError:
-                if time.monotonic() >= until:
+                if time.monotonic() >= until or _waiting - {handle}:
                     raise SheetReaderBusyError from None
+            _waiting.add(handle)
             await asyncio.sleep(_POLL_SECONDS)
+        _waiting.discard(handle)
         yield
     finally:
+        _waiting.discard(handle)
         os.close(handle)
 
 

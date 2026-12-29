@@ -46,11 +46,9 @@ from datetime import datetime, timedelta
 from sqlalchemy import (
     ColumnElement,
     Select,
-    and_,
     delete,
     func,
     inspect,
-    or_,
     select,
     update,
 )
@@ -63,10 +61,10 @@ from src.auth.utils import ANONYMISED_PASSWORD_MARKER
 from src.contact_forms.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
 from src.idempotency import IdempotencyKey
+from src.notifications import transitions
 from src.notifications.models import (
     NotificationOccurrence,
     OutboundEmail,
-    OutboundEmailStatus,
 )
 from src.orm import Base
 from src.outbox import Outbox, OutboxStatus
@@ -178,19 +176,6 @@ async def _null_comments_batched(session: AsyncSession, cutoff: datetime) -> int
             return total
 
 
-def outbound_email_is_final() -> ColumnElement[bool]:
-    """SQL form of ``not dispatch.is_unsent``: sent, skipped, or failed with no retry."""
-    return or_(
-        OutboundEmail.status.in_(
-            [OutboundEmailStatus.SENT.value, OutboundEmailStatus.SKIPPED.value]
-        ),
-        and_(
-            OutboundEmail.status == OutboundEmailStatus.FAILED.value,
-            OutboundEmail.next_retry_at.is_(None),
-        ),
-    )
-
-
 async def purge_expired(
     *, session: AsyncSession, now: datetime | None = None
 ) -> PurgeResult:
@@ -240,7 +225,7 @@ async def purge_expired(
         outbound_emails=await _delete_batched(
             session,
             OutboundEmail,
-            outbound_email_is_final(),
+            transitions.final(OutboundEmail),
             OutboundEmail.created_at < mail_cutoff,
         ),
         username_holds=await _delete_batched(

@@ -93,6 +93,8 @@ DOMAIN = Domain(
     registrations=(
         "src.eregister.audit",
         "src.eregister.monitoring_feed",
+        # A waiting observation email is dropped once its report is replaced.
+        "src.eregister.mail_check",
         # Approved MBIA days for forecast verification (#4102).
         "src.eregister.verification_source",
     ),

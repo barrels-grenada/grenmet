@@ -731,7 +731,7 @@ a settings change reaches browsers within a minute.
 | --- | --- | --- |
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
-| Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
+| Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. It starts the build again when a newer merge into `dev` drops it, at most three times. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
 | Staging says `Promotion blocked` | The newest completed automatic staging smoke ended without success | Recover and re-run the original automatic smoke. When the fix needs a new cut, follow the owner-only repair procedure in section 2. |
 | Production refuses the staging tree | Staging has no verified digests for the tree, or its newest automatic smoke or verification job has yet to pass | If the staging deploy failed, repair and re-run Staging Pipeline, then use its new automatic smoke. If staging still serves the commit and smoke jobs failed, re-run those jobs (`gh run rerun <run-id> --failed`). If the deployed commit needs verification again and no job failed, re-run all jobs of the original automatic smoke. A newer staging SHA needs its own passing run and approval. |
 

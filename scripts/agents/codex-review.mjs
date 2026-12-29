@@ -29,6 +29,7 @@ import {
   copyFileSync,
   existsSync,
   constants as fsConstants,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -37,6 +38,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import {
+  basename,
   delimiter,
   dirname,
   isAbsolute,
@@ -76,11 +78,11 @@ const SANDBOX_STOP_GRACE_MS = 30_000;
 const REVIEW_HOST_PATHS = [
   "/mnt",
   "/media",
-  "/run/docker.sock",
-  "/var/run/docker.sock",
-  "/run/containerd/containerd.sock",
-  "/run/dbus/system_bus_socket",
-  "/var/run/dbus/system_bus_socket",
+  // Every socket of a service on this host. The review's own directories and the
+  // resolver file are bound back in.
+  "/run",
+  // The system logs, which some accounts may read.
+  "/var/log",
 ];
 
 const PUSHED_LINE = /^Pushed: .*$/mu;
@@ -276,7 +278,7 @@ export function reviewConfig({
   ].join("\n");
 }
 
-function systemdClientEnv(source = process.env) {
+export function systemdClientEnv(source = process.env) {
   const env = {};
   for (const key of [
     "DBUS_SESSION_BUS_ADDRESS",
@@ -390,7 +392,7 @@ export function probeCapabilityProperties({
   return selection.supported;
 }
 
-function stopReviewUnit(unitName, spawn, cwd) {
+export function stopReviewUnit(unitName, spawn, cwd) {
   try {
     spawn(SYSTEMCTL, ["--user", "stop", unitName], {
       cwd,
@@ -425,6 +427,7 @@ export function buildIsolatedCodexArgs({
   resolverPath = "/etc/resolv.conf",
   platform = process.platform,
   capabilityProperties = CAPABILITY_PROPERTIES,
+  timeoutMs = CODEX_TIMEOUT_MS,
 } = {}) {
   if (platform !== "linux") {
     throw new Error(
@@ -465,6 +468,8 @@ export function buildIsolatedCodexArgs({
     "--property=ProtectSystem=strict",
     "--property=ProtectHome=tmpfs",
     "--property=PrivateTmp=yes",
+    // PrivateTmp leaves the shared-memory folder of the host in view.
+    "--property=TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,size=64M",
     "--property=PrivateUsers=yes",
     "--property=ProtectProc=invisible",
     "--property=ProcSubset=pid",
@@ -476,7 +481,7 @@ export function buildIsolatedCodexArgs({
     // RestrictRealtime=yes breaks Codex workspace routing under WSL systemd.
     // Keep RT scheduling unavailable through its per-user resource limit.
     "--property=LimitRTPRIO=0",
-    `--property=RuntimeMaxSec=${CODEX_TIMEOUT_MS / 1000}s`,
+    `--property=RuntimeMaxSec=${timeoutMs / 1000}s`,
     "--property=TimeoutStopSec=5s",
     ...capabilityProperties.map((property) => `--property=${property}`),
   ];
@@ -487,7 +492,8 @@ export function buildIsolatedCodexArgs({
   args.push(`--property=BindReadOnlyPaths=${pinnedRoot}`);
   if (toolchain) args.push(`--property=BindReadOnlyPaths=${toolchain}`);
   for (const path of hiddenPaths) {
-    if (resolverMount.hiddenPaths.includes(path)) {
+    // An empty folder, not a closed one, when something below it is bound back in.
+    if (resolverMount.hiddenPaths.includes(path) || isWithin(runtime, path)) {
       args.push(`--property=TemporaryFileSystem=${path}:ro`);
     } else {
       args.push(`--property=InaccessiblePaths=${path}`);
@@ -550,6 +556,17 @@ export function createReviewCodexHome({
       rmSync(isolatedHome, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * A file from a folder that the unit could write, read after the unit has ended:
+ * a link there could name any file of the user.
+ */
+export function readWritten(path) {
+  if (!lstatSync(path).isFile()) {
+    throw new Error(`${basename(path)} is not a regular file`);
+  }
+  return readFileSync(path, "utf8");
 }
 
 /** Collect the exact diff outside the sandbox; git metadata is not exposed. */
@@ -1048,7 +1065,7 @@ function runReview({
     }
     let review;
     try {
-      review = parseReview(readFileSync(outFile, "utf8"));
+      review = parseReview(readWritten(outFile));
     } catch {
       console.error(
         "Review failed: output is empty or malformed; no review receipt was written."

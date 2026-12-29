@@ -70,48 +70,10 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   only, kept two years (`retain_until`, 731 days after the event); triggers refuse
   UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
   `recipient_name` is personal data GMS owns (ADR-0033).
-- **Met Office shift handover** (`handover_router.py`, `service_handover.py`,
-  `schemas_handover.py`; keys `aviationmet.handovers.{read,write,accept}`, held only by the role
-  `aviationmet-shift` and organisation admins). Separate from the ops log's handover on
-  purpose: the Met Office shares its organisation with the airport's log readers. An
-  organisation's handovers form one line under one advisory lock: a new one names the newest
-  it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no
-  fault gets lost. One shift has one handover, also after the roster moved its start: the same code with
-  more than an hour in common is a 409. A correction is a new row (`corrects_id`), by the same writer, and is accepted again. Someone
-  else than the writer accepts, once. `lines` are what the web app filled in, as the signer
-  saw them; the API does not check them against the records. The facts have no end date; the
-  trigger refuses every UPDATE and DELETE with two exceptions: emptying who signed after
-  `names_until` (731 days), which the daily job `remove_handover_names` does, and taking words
-  about a person out (`POST …/removals`, key `aviationmet.handovers.remove`, organisation admins
-  only). That covers every version of the handover, its remark, and the copies of its faults and
-  actions elsewhere, and needs a `shift_handover_removal` row of the same transaction (who, when,
-  a fixed reason, in how many places; never the words). A correction says how many removals its
-  writer saw (`previous_removals`, else 409), so that removed words do not come back. The writer
-  sees on the page that words were taken out of what they signed. The answer names the other handovers that
-  hold the same words.
-- **What left the office** (`sent_router.py`, `service_sent.py`, `report_lookup.py`; read with
-  `aviationmet.handovers.read`, recorded with `aviationmet.sent_reports.record`). METARs, SPECIs
-  and TAFs still leave by hand through another system. A job asks aviationweather.gov every
-  ten minutes what it holds of our aerodrome (`found_report`), and staff record a sending by
-  hand (`sent_report`). Neither overwrites the other, and nothing here sends a report. A wrong
-  entry gets a newer one that names it (`replaces_id`); without `sent_at` it means "not sent
-  after all". `report_lookup` holds the times in which each list answered: "not found" means nothing
-  outside of them, and an empty list is no answer. The TAF desk's own issue record is separate and stays so.
-- **What a handover fills in** (`GET …/shift-records`, `service_shift_records.py`, key
-  `aviationmet.handovers.read`): shift staff hold no key to the products, the register or the
-  roster, so this gives them states only, never a draft's text or a name. Those sources meet in
-  the kernel hook `src/shift_records.py`; they are the Met Service's, so only its organisation
-  (`NOTIFICATIONS_GMS_ORGANISATION_ID`) gets them. Null is "could not be read", never "nothing".
-- **What a shift owes** (`settings.shift_duties`, #4977): the forecasts of each shift, saved by an
-  owner or admin on `/handover/duties`, with a change history. Null means the usual ones, which
-  only the page knows (`lib/shift/duties.ts`). Each forecast once a day and outlooks six hours
-  apart, because the page finds what was issued by day and hour. A writer sends the list they
-  saw (`shift_duties_before`); another one by then is a 409. Overdue notices do not read it.
-- **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): while it is off, the
-  routes of the handover, `shift-records` and `sent-reports` are 404 and `look_for_reports`
-  asks nothing. Not behind it: `…/removals` and the daily `remove_handover_names`, because what
-  was written while it was on can still name somebody. The page is behind it, so while it is off an
-  organisation admin calls `POST …/removals` by hand, or the switch goes on for as long as it takes.
+- **Met Office shift** (handover, what left the office, what a shift owes; behind the release switch
+  `MET_SHIFT_PAGE`): nothing here sends a report, and the facts are never updated or deleted except to
+  remove names (731 days) or words about a person. Null is "could not be read", never "nothing".
+  Read `docs/api/aviationmet-reference.md`, "Met Office shift", before you change it.
 
 ## TAF lifecycle (#4101)
 
@@ -132,19 +94,16 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   and archives the CNL row. A cancelled TAF that has not ended can be amended, only with
   `amends_cancelled`: the AMD supersedes the CNL and has no `delta`. No expiry job, no integration events.
 - Discard: a draft, or a checked AMD that is `overtaken` (can no longer be issued), by its drafter only.
-- **What an amendment takes over** (`taf_remaining.py`): the forecast for the hours that are left, or
-  everything as typed when a change has no safe place or a group is on the wrong side of a begun FM.
 - **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409
   once a later message for that aerodrome and end of validity was issued, or once a TAF that ends later
   has begun, cancelled or not. They and discard take one advisory lock per organisation before any row
   (`_one_at_a_time`); keep that order.
 - **In force** (`taf_in_force.py`, the only place that decides it): the begun TAF that ends last, in the version issued last; a CNL there means none. Every `TafPublic` carries its `place`; pages show it and work out nothing. Change `tests/fixtures/taf_in_force.json` first.
-- **Coding findings** (`service_taf.findings_of`, #4102, #4980): a draft or checked TAF carries `findings`, what the coding rules say about its text. A `warning` is advice. An `error` stops the check and the issue (422, `stopped`) behind the release switch `met-taf-code-rules`; a fault in the rules themselves never does. Saving a draft is never stopped.
-- **Earliest issue** (`taf_schedule._LEADS`, same switch): a routine TAF is not issued before `issue_from`; an AMD has no such limit. The time is the setting `taf_issue_time`: `two_hours`, `one_hour` or `undecided` (default; opens at two, late after one). The shift and home pages count "late" from the same setting (`lib/shift/duties.ts`).
+- **Coding findings and earliest issue** (`service_taf.findings_of`, `taf_schedule._LEADS`, switch `met-taf-code-rules`): an `error` in `findings` stops the check and the issue (422), a `warning` never, and saving a draft is never stopped. A routine TAF is not issued before `issue_from` (setting `taf_issue_time`).
 - **Watch on the TAF in force** (`service_taf_watch.py`, #4102): reads carry `report_check` for the TAF whose `place` is `in_force`: how the newest METAR or SPECI of the last 90 minutes (`src.aerodrome_reports`, never a new fetch) differs from it, by `iwxxm/taf_watch.py`. Advice only: it sends and stores nothing. No answer within 2.5 s reads as "no report", what cannot be read as `not_compared`, never as a failed request.
 - **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification; no author, checker or issuer leaves the module.
 - **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`): built on request from `issued_text` with `src/iwxxm`; never stored, never sent.
-- How amendments, the text form and IWXXM work: `docs/api/aviationmet-reference.md`, "TAF desk".
+- How amendments (what they take over: `taf_remaining.py`), the text form and IWXXM work: `docs/api/aviationmet-reference.md`, "TAF desk".
 
 ## GMS Pro read (slice 2, owner decision 16 Dec)
 

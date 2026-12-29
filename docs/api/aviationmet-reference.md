@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GMS (data); Barrels maintains the code  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-29
 
 How features of `apps/api/fastapi/src/aviationmet/` work, moved out of its `AGENTS.md`
 so agents load them only when they work on that feature. The AGENTS.md keeps the
@@ -83,6 +83,9 @@ A routine TAF cannot be issued before `issue_from`. The organisation chooses tha
 validity, or `undecided`, the default. While it is undecided a TAF is accepted from two hours before and counts as late
 only after one hour before.
 
+A fault in the rules themselves never stops a TAF. The shift and home pages count "late" from the
+same setting (`lib/shift/duties.ts`). An amendment has no earliest time.
+
 Not written by the desk: `TX`/`TN` (only by regional agreement), `NIL`
 and `COR` (amend instead).
 
@@ -96,6 +99,51 @@ hours, checked on input only, so that a stored TAF stays readable. A cancellatio
 of an issued TAF, AMD or CNL (`service_taf.iwxxm_record`). A draft or checked TAF is 409; an encoder
 failure is an invalid record, not a 500. `iwxxm_source_text` maps the older cancellation header.
 Tests: `tests/aviationmet/test_taf_iwxxm.py`.
+
+## Met Office shift
+
+- **Met Office shift handover** (`handover_router.py`, `service_handover.py`,
+  `schemas_handover.py`; keys `aviationmet.handovers.{read,write,accept}`, held only by the role
+  `aviationmet-shift` and organisation admins). Separate from the ops log's handover on
+  purpose: the Met Office shares its organisation with the airport's log readers. An
+  organisation's handovers form one line under one advisory lock: a new one names the newest
+  it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no
+  fault gets lost. One shift has one handover, also after the roster moved its start: the same code with
+  more than an hour in common is a 409. A correction is a new row (`corrects_id`), by the same writer, and is accepted again. Someone
+  else than the writer accepts, once. `lines` are what the web app filled in, as the signer
+  saw them; the API does not check them against the records. The facts have no end date; the
+  trigger refuses every UPDATE and DELETE with two exceptions: emptying who signed after
+  `names_until` (731 days), which the daily job `remove_handover_names` does, and taking words
+  about a person out (`POST …/removals`, key `aviationmet.handovers.remove`, organisation admins
+  only). That covers every version of the handover, its remark, and the copies of its faults and
+  actions elsewhere, and needs a `shift_handover_removal` row of the same transaction (who, when,
+  a fixed reason, in how many places; never the words). A correction says how many removals its
+  writer saw (`previous_removals`, else 409), so that removed words do not come back. The writer
+  sees on the page that words were taken out of what they signed. The answer names the other handovers that
+  hold the same words.
+- **What left the office** (`sent_router.py`, `service_sent.py`, `report_lookup.py`; read with
+  `aviationmet.handovers.read`, recorded with `aviationmet.sent_reports.record`). METARs, SPECIs
+  and TAFs still leave by hand through another system. A job asks aviationweather.gov every
+  ten minutes what it holds of our aerodrome (`found_report`), and staff record a sending by
+  hand (`sent_report`). Neither overwrites the other, and nothing here sends a report. A wrong
+  entry gets a newer one that names it (`replaces_id`); without `sent_at` it means "not sent
+  after all". `report_lookup` holds the times in which each list answered: "not found" means nothing
+  outside of them, and an empty list is no answer. The TAF desk's own issue record is separate and stays so.
+- **What a handover fills in** (`GET …/shift-records`, `service_shift_records.py`, key
+  `aviationmet.handovers.read`): shift staff hold no key to the products, the register or the
+  roster, so this gives them states only, never a draft's text or a name. Those sources meet in
+  the kernel hook `src/shift_records.py`; they are the Met Service's, so only its organisation
+  (`NOTIFICATIONS_GMS_ORGANISATION_ID`) gets them. Null is "could not be read", never "nothing".
+- **What a shift owes** (`settings.shift_duties`, #4977): the forecasts of each shift, saved by an
+  owner or admin on `/handover/duties`, with a change history. Null means the usual ones, which
+  only the page knows (`lib/shift/duties.ts`). Each forecast once a day and outlooks six hours
+  apart, because the page finds what was issued by day and hour. A writer sends the list they
+  saw (`shift_duties_before`); another one by then is a 409. Overdue notices do not read it.
+- **Release switch** `MET_SHIFT_PAGE` (`src/feature_flags/releases.py`): while it is off, the
+  routes of the handover, `shift-records` and `sent-reports` are 404 and `look_for_reports`
+  asks nothing. Not behind it: `…/removals` and the daily `remove_handover_names`, because what
+  was written while it was on can still name somebody. The page is behind it, so while it is off an
+  organisation admin calls `POST …/removals` by hand, or the switch goes on for as long as it takes.
 
 ## Public aerodrome weather and plain-language summary
 

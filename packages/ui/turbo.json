@@ -6,7 +6,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/web/*/wrangler.jsonc",
-        "$TURBO_ROOT$/apps/web/*/*-worker.mjs"
+        "$TURBO_ROOT$/apps/web/*/*-worker.mjs",
+        "$TURBO_ROOT$/scripts/production/cloudflare-hosts.json"
       ]
     }
   }

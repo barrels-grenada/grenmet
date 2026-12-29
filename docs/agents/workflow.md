@@ -48,7 +48,7 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   conflict (a clean merge is not regenerated: run the regeneration commands
   yourself when it changed their inputs; `land.mjs` refuses the merge of such a
   PR, see "Before the merge command" below); a conflict in a hand-written
-  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed.
+  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed. When the merge changed the API client it also builds `dist/` again; after a merge you finish by hand, run `pnpm --filter @barrelsgd/api-client run build` yourself.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
   and bump the head-pinning tests when another branch landed. Migration filenames
   use today's date; `merge-dev.mjs` re-points a lone branch migration onto dev's
@@ -250,9 +250,11 @@ an App-authored PR that touches one cannot merge until the owner does.
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 
-**Before the merge command: the merge result and ejections (#4361).** The queue tests dev plus the PR, so a PR that is green on its own head can still fail there. `land.mjs` therefore computes the merge result itself with `git merge-tree --write-tree origin/dev <head>` (`scripts/agents/merge-result.mjs`, no checkout) and prints `BLOCKED` with `merge-dev.mjs` as the fix when (a) the merged tree has more than one Alembic head (`findHeadsInTree` in `merge-dev.mjs` reads a git tree, not the working directory), or (b) dev since the merge base and the PR both changed any of `apps/api/fastapi/alembic/versions/**`, `apps/api/fastapi/openapi.json`, `packages/api-client/src/gen/**`, `docs/api/routes.md` or `apps/api/fastapi/tests/endpoint_ledger_allowlist.txt` (the PR's generated copies are stale even when git merges them cleanly). It fails closed: a git error is a refusal. Both `land.mjs` and `pr-queue.mjs` also read the PR timeline (GET only): when the newest queue event is `removed_from_merge_queue` and no commit followed it, they print `EJECTED` with the failed `merge_group` run and its failed jobs instead of plain OPEN/CLEAN, and `land.mjs` is BLOCKED (read the run, fix, push, run it again; the author owns an EJECTED row in `pr-queue.mjs`). An unreadable timeline is never reported as an ejection. A commit authored but not pushed before the removal can read as "answered": check the run by hand if a row looks wrong.
+**Before the merge command.** `land.mjs` works out the merge result itself and prints `BLOCKED` when it would have two Alembic heads or stale generated files: run `merge-dev.mjs` (after a clean merge also the generators, when both sides changed the API), push, review again. `EJECTED` means the queue removed the PR: read the failed run, fix and push. Details: [merge-queue.md](merge-queue.md).
 
-**Merge queue on dev (#3268).** The `merge_queue` rule from `infra/github/rulesets.json` is live on `dev` (since 13 Dec 2026), so the command of step 3 enqueues the PR instead of merging it (never `--auto` or `--admin`). GitHub then tests the queued PRs together on a `gh-readonly-queue/dev/...` branch: `ci-web`, `ci-api` and `ci-api-client` run on the `merge_group` event (image and suite selection in the same `affected` mode as a dev push, from the group's `base_sha..head_sha`, with whole-repo type check and tests rather than `--affected`; the PR-only guardrail steps are replaced by one range check; merge groups read the Turbo cache but never write it), and the PR merges only when that group is green. `land.mjs --merge` waits up to 9 minutes for `MERGED`; if the PR is still queued it prints `QUEUED ...` and exits 4 (`land-flow.mjs` stops there: no run record or dev wait). Run `land.mjs <num> --head <reviewed sha>` without `--merge` later: it prints `MERGED <time>` or `QUEUED`, and `--merge` on a queued PR never issues the merge command again, and a PR that was armed for auto-merge but is not in the queue is refused (exit 1) by `--merge`, which disables the auto-merge (a plain run changes nothing and prints `ARMED`), because a later push would merge unreviewed. If the queued checks failed and the PR left the queue, the `--merge` run that watched prints `NOT MERGED ...` (exit 5); a later plain run prints `READY` again: read the queue run, fix, and enqueue again. When a queue merges several PRs as one push, only the newest merge commit has a dev run: `land-flow` uses the first later dev commit with runs for the earlier ones. `land.mjs --merge` refuses to report MERGED when the merged or queued head is not the pinned head (`NOT CONFIRMED`), and `land.mjs <num> --head <sha>` does the same for a later run. The required check `Apply risk tier` runs on the PR-target event, so `.github/workflows/risk-merge-group.yml` reports it as a success for merge groups. To watch a queued PR's group, run `gh run list --event merge_group --limit 6`; `gh pr view <num> --json autoMergeRequest` stays `null` while it waits. The cloud REST form (`PUT .../merge`) may be refused by a required queue; use `gh pr merge` there until the hook and tool-usage.md say otherwise.
+**Merge queue on dev (#3268).** The command of step 3 queues the PR; never use `--auto` or `--admin`. `QUEUED` (exit 4) is not merged: run `land.mjs <num> --head <reviewed sha>` later until it prints `MERGED`. `NOT MERGED` (exit 5): read the queue run, fix, queue again. `NOT CONFIRMED`: the merged or queued head is not the reviewed one.
+
+**When you stop on work that waits for somebody:** say so once with `waiting.mjs set` ([waiting-work.md](waiting-work.md)).
 
 ### Staging and production
 
@@ -379,6 +381,20 @@ pinned to the PR head.
   - Scan the output for secrets; never paste it raw. Delete a `--keep` directory: it holds the
     Codex login.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
+
+**Two review rounds, then split** (owner, 24 Dec 2026). When a second full review still
+finds a blocking point, the lead asks: if the second part never arrives, is the first
+part still safe and useful alone? Yes: land it through every usual gate on its new head
+and give the other point its own small PR. No: keep it together, repair it and have it
+reviewed again in full. Sign-in, permissions, personal data, deleting or moving data,
+money, warnings and a migration the other part needs are always "no". Nothing merges
+with a blocking point open. A security fault is never split off or described in public:
+report it privately ([SECURITY.md](../../SECURITY.md)).
+
+**A repair goes to its builder as a message.** The session that built the PR does not
+see review comments unless it watches the PR, so whoever posts the record also sends
+it the blocking points. If that session has ended, tell the lead, who gives the repair
+to another. The comment on the PR stays the record.
 
 **A mistake becomes a check** (owner, 22 Dec 2026). When an agent makes an error
 or a reviewer finds a fault, the repair includes what would have stopped it: a

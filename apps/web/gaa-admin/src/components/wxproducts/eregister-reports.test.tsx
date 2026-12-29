@@ -46,7 +46,10 @@ it("shows only the latest report until history is opened", () => {
   expect(latest).not.toHaveAttribute("tabindex");
   expect(screen.queryByText(codedReport("AAXX older"))).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View all (2)" }));
-  expect(screen.getByText(codedReport("AAXX older"))).toBeTruthy();
+  const older = screen.getByText(codedReport("AAXX older"));
+  // A long report wraps between its groups instead of widening the table.
+  expect(older).toHaveClass("whitespace-pre-wrap");
+  expect(older.querySelectorAll("span.whitespace-nowrap")).toHaveLength(2);
 });
 
 it("shows the restored report as latest and keeps the rejected row in history", () => {
@@ -60,20 +63,20 @@ it("shows the restored report as latest and keeps the rejected row in history", 
 
   expect(screen.getByText("Latest · 2026-07-07 23:00 UTC")).toBeVisible();
   expect(screen.getByText(codedReport(latest.message))).toBeVisible();
-  expect(screen.queryByText(rejected.message)).toBeNull();
+  expect(screen.queryByText(codedReport(rejected.message))).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View all (3)" }));
-  expect(screen.getByText(rejected.message).closest("tr")).toHaveTextContent(
-    "Rejected"
-  );
+  expect(
+    screen.getByText(codedReport(rejected.message)).closest("tr")
+  ).toHaveTextContent("Rejected");
 });
 
 it("offers history without a latest line when every row was superseded", () => {
   renderReports("ready", [{ ...synop[0], state: "superseded" }]);
   expect(screen.queryByText("Latest · 2026-07-07 23:00 UTC")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "View all (1)" }));
-  expect(screen.getByText(synop[0].message).closest("tr")).toHaveTextContent(
-    "Superseded"
-  );
+  expect(
+    screen.getByText(codedReport(synop[0].message)).closest("tr")
+  ).toHaveTextContent("Superseded");
 });
 
 it("says so when a report type has no records", () => {

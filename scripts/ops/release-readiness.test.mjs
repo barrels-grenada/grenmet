@@ -205,7 +205,8 @@ test("run wires the gh calls and treats a missing file as not present", () => {
   const { checks } = run({ version: "v1.0.1", sha: SHA, gh });
   assert.deepEqual(
     checks.map((check) => check.ok),
-    [true, false, true, true, true, true, true]
+    // The last one: this fake answers no commit history, so the sites are unread.
+    [true, false, true, true, true, true, true, false]
   );
   assert.throws(() => run({ version: "1.0", sha: SHA, gh }), RE_VERSION);
   assert.throws(() => run({ version: "v1.0.1", sha: "abc", gh }), RE_SHA);
@@ -264,7 +265,8 @@ test("check runs are read across every page and an API error fails closed", () =
     sha: SHA,
     gh: fakeGh({ checkRunPages: pages, contents: () => "{}" }),
   });
-  assert.deepEqual(seen, [1, 2]);
+  // Read twice: for CI, and for the public sites.
+  assert.deepEqual(seen, [1, 2, 1, 2]);
   assert.equal(checks[2].ok, false, "a failure on page 2 is seen");
   assert.throws(
     () =>

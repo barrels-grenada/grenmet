@@ -1,4 +1,4 @@
-import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
+import { leaveApp, replaceAddress } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { readSignIn, startSignIn } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useEffect, useRef, useState } from "react";
@@ -104,7 +104,7 @@ export function useSession(navigate: (url: string) => void) {
     const returned = readSignIn(
       window.location.href,
       browserSessionStorage() ?? NO_STORAGE,
-      (url) => window.history.replaceState(null, "", url),
+      replaceAddress,
       next.hasSession()
     );
     if (returned.kind === "code") {

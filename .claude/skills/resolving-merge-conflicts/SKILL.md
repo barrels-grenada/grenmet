@@ -18,4 +18,4 @@ description: "Use when you need to resolve an in-progress git merge/rebase confl
 
 4. Discover the project's **automated checks** and run them — typically typecheck, then tests, then format. Fix anything the merge broke.
 
-5. **Finish the merge/rebase.** Stage only resolved files belonging to this merge/rebase, review the staged diff, and commit. If rebasing, continue the rebase process until all commits are rebased.
+5. **Finish the merge/rebase.** Stage only resolved files belonging to this merge/rebase, review the staged diff, and commit. After a stop of `merge-dev.mjs`, run it again instead of committing: it regenerates, then commits. If rebasing, continue the rebase process until all commits are rebased.

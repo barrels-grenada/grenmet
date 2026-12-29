@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { leaveApp, useBackStep } from "./back-step";
+import { leaveApp, replaceAddress, useBackStep } from "./back-step";
 
 const depth = () => window.history.state?.pwaStep ?? 0;
 /** jsdom moves through the history, and the steps settle, on timers. */
@@ -139,5 +139,29 @@ describe("useBackStep", () => {
     await settled();
     expect(depth()).toBe(0);
     screen.getByText("tab closed");
+  });
+});
+
+describe("replaceAddress", () => {
+  const CLEAN = "/";
+  afterEach(() => window.history.replaceState(null, "", CLEAN));
+
+  it("keeps the mark of Next.js, and nothing that can hold the code", () => {
+    window.history.replaceState(
+      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { search: "?code=c" } },
+      "",
+      "/?code=c"
+    );
+    const entries = window.history.length;
+    replaceAddress(CLEAN);
+    expect(window.location.search).toBe("");
+    expect(window.history.state).toEqual({ __NA: true });
+    expect(window.history.length).toBe(entries);
+  });
+
+  it("marks nothing where Next.js has not", () => {
+    window.history.replaceState({ other: 1 }, "", "/?code=c");
+    replaceAddress(CLEAN);
+    expect(window.history.state).toBeNull();
   });
 });

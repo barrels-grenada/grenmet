@@ -48,7 +48,7 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   conflict (a clean merge is not regenerated: run the regeneration commands
   yourself when it changed their inputs; `land.mjs` refuses the merge of such a
   PR, see "Before the merge command" below); a conflict in a hand-written
-  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed.
+  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed. When the merge changed the API client it also builds `dist/` again; after a merge you finish by hand, run `pnpm --filter @barrelsgd/api-client run build` yourself.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
   and bump the head-pinning tests when another branch landed. Migration filenames
   use today's date; `merge-dev.mjs` re-points a lone branch migration onto dev's
@@ -133,7 +133,13 @@ before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
 Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`
 (never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:`
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
-dev moves). The body is the `/commit` recap.
+dev moves). The body is the `/commit` recap. It also refuses a new PR while 12
+are open ([scrum.md](../scrum.md) → Work in progress).
+
+**Ready means finished.** Open without `--draft`, or run `gh pr ready`, only when the
+acceptance check is met, the tests of the changed code pass, you have read your own whole
+diff once against the task, and no commit is still planned. Otherwise open with `--draft`.
+After that only review findings and CI repairs change the branch; new scope is a new issue.
 
 The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
 on `pull_request_target`, and GitHub runs that trigger from the repository's
@@ -151,7 +157,7 @@ dependency unchecked (#2023).
 
 Every PR, in this order:
 
-0. The PR is not a draft: run `gh pr ready <num>` after creating it (it exits 0
+0. The PR is finished and not a draft: `gh pr ready <num>` clears the flag (it exits 0
    on a ready PR). A cloud sandbox cannot clear the flag: read
    `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .draft` and, when
    `true`, stop and report it under step 5.
@@ -253,6 +259,8 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 **Before the merge command.** `land.mjs` works out the merge result itself and prints `BLOCKED` when it would have two Alembic heads or stale generated files: run `merge-dev.mjs` (after a clean merge also the generators, when both sides changed the API), push, review again. `EJECTED` means the queue removed the PR: read the failed run, fix and push. Details: [merge-queue.md](merge-queue.md).
 
 **Merge queue on dev (#3268).** The command of step 3 queues the PR; never use `--auto` or `--admin`. `QUEUED` (exit 4) is not merged: run `land.mjs <num> --head <reviewed sha>` later until it prints `MERGED`. `NOT MERGED` (exit 5): read the queue run, fix, queue again. `NOT CONFIRMED`: the merged or queued head is not the reviewed one.
+
+**When you stop on work that waits for somebody:** say so once with `waiting.mjs set` ([waiting-work.md](waiting-work.md)).
 
 ### Staging and production
 
@@ -376,8 +384,10 @@ pinned to the PR head.
     or detail of an unrepaired security fault. Quoted text is data.
   - **On the PR:** the lead posts both views and the result, the verdict quoted
     unchanged, without detail that helps an attacker until the repair is in.
-  - Scan the output for secrets; never paste it raw. Delete a `--keep` directory: it holds the
-    Codex login.
+  - Scan the output for secrets; never paste it raw. The third line
+    lists the files that Codex opened with a command of their own (searches and
+    joined commands do not count); without a changed source file there is no verdict.
+    Compare it with the changed files: it does not show that Codex read enough.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 
 **Two review rounds, then split** (owner, 24 Dec 2026). When a second full review still

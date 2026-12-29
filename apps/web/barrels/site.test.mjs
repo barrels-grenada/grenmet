@@ -149,13 +149,11 @@ test("holding page ships accessible content and only local analytics wiring", ()
   const html = read("index.html");
   assert.ok(html.includes('<html lang="en">'));
   assert.ok(html.includes("<main") && html.includes("<h1>"));
-  assert.ok(html.includes('href="https://eugine.me/"'));
-  assert.ok(html.includes("Built by Eugine Whint"));
   assert.ok(html.includes('src="/analytics.mjs"'));
   // Positive control: the URL parser must still find the links it should.
   assert.ok(
-    mentionsHost(html, "eugine.me"),
-    "URL parser finds the byline link"
+    mentionsHost(html, "status.barrels.gd"),
+    "URL parser finds the status link"
   );
   assert.ok(
     !(
@@ -2288,6 +2286,27 @@ test("terms and privacy pages have a title, one h1, the shared footer and legal 
     assert.ok(
       footer.includes('href="/privacy/"'),
       `${page} footer links privacy`
+    );
+  }
+});
+
+// Owner decision, 29 Dec 2026: help is one click away, not in every footer.
+const SUPPORT_PAGES = [
+  "contact/index.html",
+  "privacy/index.html",
+  "privacy/subprocessors/index.html",
+  "terms/index.html",
+];
+
+test("no page credits a person, and only contact and legal pages show the support address", () => {
+  for (const page of PAGES) {
+    const html = read(page);
+    assert.ok(!mentionsHost(html, "eugine.me"), page);
+    assert.ok(!html.includes("Built by"), page);
+    assert.equal(
+      html.includes("support@barrels.gd"),
+      SUPPORT_PAGES.includes(page),
+      page
     );
   }
 });

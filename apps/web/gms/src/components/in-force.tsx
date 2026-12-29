@@ -57,11 +57,25 @@ export function useWithoutEnded(alerts: AlertsResult): AlertsResult {
 }
 
 const CANT_TELL = "This page can't tell what is in effect now.";
-const PartStatusKnown = createContext(true);
+/** Why the page can't tell whether a part is in effect now; null while it can. */
+const PartStatusUnknown = createContext<string | null>(null);
 
 /** Words that claim a part is in effect now. */
 export function WhilePartStatusKnown({ children }: { children: ReactNode }) {
-  return useContext(PartStatusKnown) ? children : null;
+  return useContext(PartStatusUnknown) === null ? children : null;
+}
+
+/** The line that says so, for a page that chooses its place (`noteInside`). */
+export function PartStatusNote() {
+  const note = useContext(PartStatusUnknown);
+  return note === null ? null : (
+    <p
+      className="ui-note border-gm-risk-amber text-body text-gm-text-primary leading-body mb-6 p-4 font-semibold"
+      role="status"
+    >
+      {note}
+    </p>
+  );
 }
 
 /**
@@ -154,10 +168,13 @@ export function NamesUntil({
 export function AsPartsChange({
   children,
   later,
+  noteInside = false,
   unknownFrom,
 }: {
   children: ReactNode;
   later: readonly { from: number; shown: ReactNode }[];
+  /** The children place `PartStatusNote` themselves, or it would split a page's header. */
+  noteInside?: boolean;
   unknownFrom?: number;
 }) {
   const times = later.map(({ from }) => from);
@@ -166,23 +183,16 @@ export function AsPartsChange({
     unknownFrom === undefined ? times : [unknownFrom]
   );
   const shown = later.find(({ from }) => from === passed)?.shown ?? children;
-  const uncertain = maybe > passed;
+  const asRead =
+    passed > 0
+      ? ""
+      : " The warning below is shown as it was at the last update.";
   return (
-    <>
-      {uncertain && (
-        <p
-          className="ui-note border-gm-risk-amber text-body text-gm-text-primary leading-body mb-6 p-4 font-semibold"
-          role="status"
-        >
-          {CANT_TELL}
-          {passed > 0
-            ? ""
-            : " The warning below is shown as it was at the last update."}
-        </p>
-      )}
-      <PartStatusKnown.Provider value={!uncertain}>
-        {shown}
-      </PartStatusKnown.Provider>
-    </>
+    <PartStatusUnknown.Provider
+      value={maybe > passed ? `${CANT_TELL}${asRead}` : null}
+    >
+      {noteInside ? null : <PartStatusNote />}
+      {shown}
+    </PartStatusUnknown.Provider>
   );
 }

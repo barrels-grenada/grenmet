@@ -569,6 +569,12 @@ describe("one warning on an open page without an answer", () => {
     vi.setSystemTime(Date.now() + 7_200_000);
     await pass(1);
     expect(text().split(CANT_TELL)).toHaveLength(3);
+    // Below the title of the page, or it would split the header's band.
+    const [note] = screen.getAllByText(CANT_TELL, { exact: false });
+    const [title] = screen.getAllByRole("heading", { level: 1 });
+    expect(title && note && title.compareDocumentPosition(note)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
     expect(screen.queryAllByText(CURRENT_LABELS)).toHaveLength(0);
     expect(text()).toContain("Strong wind in Grenada");
     expect(text()).toContain("Strong wind in Carriacou");

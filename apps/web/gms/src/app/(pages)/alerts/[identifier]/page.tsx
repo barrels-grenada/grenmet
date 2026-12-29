@@ -8,7 +8,11 @@ import { TriangleAlertIcon } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AsPartsChange, WhilePartStatusKnown } from "@/components/in-force";
+import {
+  AsPartsChange,
+  PartStatusNote,
+  WhilePartStatusKnown,
+} from "@/components/in-force";
 import { LevelHeading } from "@/components/level-heading";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
@@ -251,6 +255,7 @@ function WarningText({
         icon={<EventIcon className="size-9 shrink-0" icon={eventIcon} />}
         title={detail.event}
       />
+      <PartStatusNote />
 
       {previous && (
         <p className="ui-note text-body text-gm-text-secondary leading-body mb-6 p-4 lg:p-5">
@@ -399,6 +404,7 @@ export default async function WarningPage({ params, searchParams }: Props) {
         from: next.from,
         shown: text(next.detail),
       }))}
+      noteInside
       unknownFrom={unknownFrom}
     >
       {text(detail)}

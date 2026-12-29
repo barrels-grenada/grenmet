@@ -1109,6 +1109,9 @@ function performReview(
     api.publish(pr.head.sha, context, "pending", description, pr.number);
   try {
     state.reviewStarted = true;
+    // An earlier review of this run was posted, not this one: an outage now must
+    // not count as a failed review.
+    state.reviewPosted = false;
     const { result, completed } = executeReview(api, pr, kind, info, advisory);
     // The comment is posted: remember it whatever fails next.
     state.reviewPosted = true;

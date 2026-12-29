@@ -50,20 +50,21 @@ The worker now takes no lock when nothing could change the outcome:
 - **Back-off.** A PR that comes back `waiting` without a review (for example a
   stale base waiting on a branch sync) is retried after 5 minutes, then 10, 20,
   40 and at most every 60 minutes, per head and base.
-- **Failed review (advisory mode).** When an advisory review fails or comes
-  back incomplete, the worker records it for that PR, head, base and label set
-  and takes no claim while the back-off runs: 5 minutes, then 10, 20, 40 and at
-  most 60. An attempt whose review was posted (the wrapper writes its receipt
-  only after the comment is posted) and one that gave no usable review (next
-  point) count toward the limit: the third such failure on the same head, base and labels is final, with no more
-  attempts by the queue until the head, base or labels change, and the worker
-  prints one line saying it has stopped trying. `--pr <n> --advisory --retry` is one
-  forced attempt by hand: the stored count for the queue is unchanged. An attempt
-  in which the reviewer could not run or named an error (for example an outage or
-  the usage limit) is retried with the same back-off and never becomes final, so reviews
-  resume by themselves. A new head starts again from zero. A review that
-  completed is kept in the advisory cache as soon as it finishes, so a later
-  failure in the same run (for example the security review) does not repeat it.
+- **Failed review (advisory mode).** When an advisory review fails or comes back
+  incomplete, the worker records it for that PR, head, base and label set and
+  takes no claim while the back-off runs: 5 minutes, then 10, 20, 40 and at most
+  60. An attempt whose review was posted (the wrapper writes its receipt only
+  after the comment is posted) and one that gave no usable review (next point)
+  count toward the limit: the third such failure on the same head, base and
+  labels is final, with no more attempts by the queue until the head, base or
+  labels change, and the worker prints one line saying it has stopped trying.
+  `--pr <n> --advisory --retry` is one forced attempt by hand: the stored count
+  for the queue is unchanged. An attempt in which the reviewer could not run or
+  named an error (for example an outage or the usage limit) is retried with the
+  same back-off and never becomes final, so reviews resume by themselves. A new
+  head starts again from zero. A review that completed is kept in the advisory
+  cache as soon as it finishes, so a later failure in the same run (for example
+  the security review) does not repeat it.
 - **No usable review (advisory mode).** `codex-review.mjs` exits with status 5,
   posts nothing and writes no receipt when Codex opened no source file, when the
   time or output limit ended it after it had run a command, when its answer is

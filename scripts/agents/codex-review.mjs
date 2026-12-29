@@ -126,6 +126,14 @@ const CODEX_DIAGNOSTIC_CATEGORIES = [
   ["usage limit", /usage limit/iu],
 ];
 
+// The categories that are no fault of the pull request.
+const OUTAGES = [
+  "workspace routing failure",
+  "model refresh failure",
+  "network failure",
+  "usage limit",
+];
+
 // Properties that make systemd drop kernel capabilities. Some hosts (marcus100:
 // kernel 7.0, systemd 259.9) refuse them for a user manager with exit 218, so
 // each is probed once and applied only where the host supports it.
@@ -1036,7 +1044,12 @@ function describeReading(codex, dir) {
  */
 function failedRunStatus(codex) {
   const { failed, worked } = countCommands(codex.stdout);
-  if (failed + worked > 0 && errorMessages(codex.stdout).length === 0) {
+  const named = codexDiagnosticStderr(codex.stderr);
+  if (
+    failed + worked > 0 &&
+    errorMessages(codex.stdout).length === 0 &&
+    !OUTAGES.some((category) => named.includes(category))
+  ) {
     return NO_REVIEW_MARKER;
   }
   return codex.status || 1;

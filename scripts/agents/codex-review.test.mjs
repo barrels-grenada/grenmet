@@ -86,6 +86,8 @@ function git(cwd, ...args) {
 const HEADER = /^Read-only review\. Write nothing/u;
 const USAGE_LIMIT = /usage limit/u;
 const SECRET_TEXT = /secret-text/u;
+// systemd exit status for a NAMESPACE step failure.
+const NO_NAMESPACE = 226;
 const TASK_LINE = /Task: Add the thing/u;
 const CRITERIA_LINE = /Acceptance criteria: It does the thing/u;
 const HEAD = "a".repeat(40);
@@ -123,17 +125,7 @@ function unitRuntime() {
   try {
     const ready = spawnSync(
       "/usr/bin/systemd-run",
-      [
-        "--user",
-        "--wait",
-        "--quiet",
-        "--collect",
-        // GitHub's runners have a user manager that cannot make a namespace.
-        "--property=PrivateUsers=yes",
-        "--property=ProtectSystem=strict",
-        "--property=PrivateTmp=yes",
-        "/usr/bin/true",
-      ],
+      ["--user", "--wait", "--quiet", "--collect", "/usr/bin/true"],
       { timeout: 15_000 }
     );
     return ready.status === 0 ? reviewRuntimeRoot() : undefined;
@@ -189,6 +181,10 @@ test("inside the real unit the copy is readable, not writable, and the host is h
     encoding: "utf8",
     timeout: 45_000,
   });
+  if (result.status === NO_NAMESPACE && process.env.GITHUB_ACTIONS) {
+    t.skip("GitHub's runners cannot make this namespace");
+    return;
+  }
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.trim().split("\n"), [
     "source text",
@@ -900,6 +896,10 @@ test("a run without an answer counts only when Codex had worked and named no err
     ],
     [{ events: () => work, writesOutput: false }, NO_REVIEW_STATUS],
     [{ codexStatus: 1, events: () => `${work}\n${limit}` }, 1],
+    [
+      { codexStatus: 1, codexStderr: "ERROR: usage limit", events: () => work },
+      1,
+    ],
     [{ codexStatus: 1, events: () => "" }, 1],
     [{ codexError: new Error("ENOENT") }, 1],
     [{ events: () => "", writesOutput: false }, 1],

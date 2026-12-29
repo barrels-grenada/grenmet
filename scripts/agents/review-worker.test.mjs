@@ -2085,6 +2085,30 @@ test("an incomplete advisory review (exit 0, receipt not completed) backs off to
   assert.equal(advisoryRun(settled, T0 + MIN).outcome.outcome, "skipped");
 });
 
+test("a posted code review does not make a later security outage count", () => {
+  const settled = new Map();
+  const outage = (n) =>
+    advisoryRun(
+      settled,
+      T0 + n * 2 * HOUR,
+      {
+        reviewResult: (kind, info) => {
+          if (n < 2) return { code: NO_REVIEW_STATUS, receipt: null };
+          return kind === "code"
+            ? { code: 0, receipt: createReviewReceipt(info, CLEAN) }
+            : { code: 1, receipt: null };
+        },
+      },
+      { labels: ["risk:high"] }
+    );
+  outage(0);
+  outage(1);
+  const mixed = outage(2);
+  assert.ok(mixed.calls.includes("review:security"));
+  assert.equal(settled.get(588).failures, 2);
+  assert.notEqual(settled.get(588).retryAt, null);
+});
+
 test("answers without an opened file are never reviews and stop after three tries on a head", () => {
   const settled = new Map();
   const { api, reviewed } = queueApi();

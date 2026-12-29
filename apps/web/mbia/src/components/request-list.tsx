@@ -29,10 +29,9 @@ export function RequestList() {
     );
   }
   return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-x-12 gap-y-4 md:grid-cols-2">
       {open.map((form) => (
         <PageCard
-          action="Open the form"
           dek={form.dek}
           href={`/requests/${form.slug}`}
           key={form.slug}

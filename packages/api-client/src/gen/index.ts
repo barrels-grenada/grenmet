@@ -143,6 +143,9 @@ export { authSecondStepVerify } from "./clients/authSecondStepVerify.js";
 export { authSendAddPasswordCode } from "./clients/authSendAddPasswordCode.js";
 export { authSendConfirmIdentityCode } from "./clients/authSendConfirmIdentityCode.js";
 export { authSendEmailChangeCode } from "./clients/authSendEmailChangeCode.js";
+export { authSessionState } from "./clients/authSessionState.js";
+export { authSessionUnlock } from "./clients/authSessionUnlock.js";
+export { authSessionUnlockOptions } from "./clients/authSessionUnlockOptions.js";
 export { authSignInOptions } from "./clients/authSignInOptions.js";
 export { authSignInVerify } from "./clients/authSignInVerify.js";
 export { authStepUpOptions } from "./clients/authStepUpOptions.js";
@@ -357,6 +360,12 @@ export { capUpdateFeed } from "./clients/capUpdateFeed.js";
 export { capUpdatePredefinedArea } from "./clients/capUpdatePredefinedArea.js";
 export { capUpdateWebhook } from "./clients/capUpdateWebhook.js";
 export { capValidateAlert } from "./clients/capValidateAlert.js";
+export { carparkCreateCarPark } from "./clients/carparkCreateCarPark.js";
+export { carparkListCarParks } from "./clients/carparkListCarParks.js";
+export { carparkListMyOrganisations } from "./clients/carparkListMyOrganisations.js";
+export { carparkListPublicCarParks } from "./clients/carparkListPublicCarParks.js";
+export { carparkRecordFullness } from "./clients/carparkRecordFullness.js";
+export { carparkUpdateCarPark } from "./clients/carparkUpdateCarPark.js";
 export { casesAcceptRisk } from "./clients/casesAcceptRisk.js";
 export { casesApproveInvestigation } from "./clients/casesApproveInvestigation.js";
 export { casesChangeActionStatus } from "./clients/casesChangeActionStatus.js";
@@ -2114,6 +2123,21 @@ export {
   useAuthSendEmailChangeCode,
 } from "./hooks/useAuthSendEmailChangeCode.js";
 export {
+  authSessionStateMutationKey,
+  authSessionStateMutationOptions,
+  useAuthSessionState,
+} from "./hooks/useAuthSessionState.js";
+export {
+  authSessionUnlockMutationKey,
+  authSessionUnlockMutationOptions,
+  useAuthSessionUnlock,
+} from "./hooks/useAuthSessionUnlock.js";
+export {
+  authSessionUnlockOptionsMutationKey,
+  authSessionUnlockOptionsMutationOptions,
+  useAuthSessionUnlockOptions,
+} from "./hooks/useAuthSessionUnlockOptions.js";
+export {
   authSignInOptionsMutationKey,
   authSignInOptionsMutationOptions,
   useAuthSignInOptions,
@@ -3272,6 +3296,39 @@ export {
   capValidateAlertMutationOptions,
   useCapValidateAlert,
 } from "./hooks/useCapValidateAlert.js";
+export {
+  carparkCreateCarParkMutationKey,
+  carparkCreateCarParkMutationOptions,
+  useCarparkCreateCarPark,
+} from "./hooks/useCarparkCreateCarPark.js";
+export type { CarparkListCarParksQueryKey } from "./hooks/useCarparkListCarParks.js";
+export {
+  carparkListCarParksQueryKey,
+  carparkListCarParksQueryOptions,
+  useCarparkListCarParks,
+} from "./hooks/useCarparkListCarParks.js";
+export type { CarparkListMyOrganisationsQueryKey } from "./hooks/useCarparkListMyOrganisations.js";
+export {
+  carparkListMyOrganisationsQueryKey,
+  carparkListMyOrganisationsQueryOptions,
+  useCarparkListMyOrganisations,
+} from "./hooks/useCarparkListMyOrganisations.js";
+export type { CarparkListPublicCarParksQueryKey } from "./hooks/useCarparkListPublicCarParks.js";
+export {
+  carparkListPublicCarParksQueryKey,
+  carparkListPublicCarParksQueryOptions,
+  useCarparkListPublicCarParks,
+} from "./hooks/useCarparkListPublicCarParks.js";
+export {
+  carparkRecordFullnessMutationKey,
+  carparkRecordFullnessMutationOptions,
+  useCarparkRecordFullness,
+} from "./hooks/useCarparkRecordFullness.js";
+export {
+  carparkUpdateCarParkMutationKey,
+  carparkUpdateCarParkMutationOptions,
+  useCarparkUpdateCarPark,
+} from "./hooks/useCarparkUpdateCarPark.js";
 export {
   casesAcceptRiskMutationKey,
   casesAcceptRiskMutationOptions,
@@ -9521,6 +9578,16 @@ export type { CapWebhookRotate } from "./models/CapWebhookRotate.js";
 export type { CapWebhookRotated } from "./models/CapWebhookRotated.js";
 export type { CapWebhookUpdate } from "./models/CapWebhookUpdate.js";
 export type { CapWithdrawAction } from "./models/CapWithdrawAction.js";
+export type { CarparkFullness } from "./models/CarparkFullness.js";
+export { carparkFullness } from "./models/CarparkFullness.js";
+export type { CarparkFullnessInput } from "./models/CarparkFullnessInput.js";
+export type { CarparkInput } from "./models/CarparkInput.js";
+export type { CarparkMyOrganisation } from "./models/CarparkMyOrganisation.js";
+export type { CarparkStaffList } from "./models/CarparkStaffList.js";
+export type { CarparkStaffView } from "./models/CarparkStaffView.js";
+export type { CarparkUpdate } from "./models/CarparkUpdate.js";
+export type { CarparkVisitorList } from "./models/CarparkVisitorList.js";
+export type { CarparkVisitorView } from "./models/CarparkVisitorView.js";
 export type { CaseAccess } from "./models/CaseAccess.js";
 export type { CaseActionCreate } from "./models/CaseActionCreate.js";
 export type { CaseActionPublic } from "./models/CaseActionPublic.js";
@@ -10355,6 +10422,7 @@ export { organisationKind } from "./models/OrganisationKind.js";
 export type { OrganisationPeoplePublic } from "./models/OrganisationPeoplePublic.js";
 export type { OrganisationPreview } from "./models/OrganisationPreview.js";
 export type { OrganisationPublic } from "./models/OrganisationPublic.js";
+export type { OrganisationStaffRow } from "./models/OrganisationStaffRow.js";
 export type { OrganisationStatus } from "./models/OrganisationStatus.js";
 export { organisationStatus } from "./models/OrganisationStatus.js";
 export type { OrganisationSummary } from "./models/OrganisationSummary.js";
@@ -10457,6 +10525,8 @@ export type { PassCheckPublic } from "./models/PassCheckPublic.js";
 export type { PassInvalidReason } from "./models/PassInvalidReason.js";
 export { passInvalidReason } from "./models/PassInvalidReason.js";
 export type { PassIssue } from "./models/PassIssue.js";
+export type { PasskeyAssertion } from "./models/PasskeyAssertion.js";
+export type { PasskeyAssertionResponse } from "./models/PasskeyAssertionResponse.js";
 export type { PasskeyCeremonyVerify } from "./models/PasskeyCeremonyVerify.js";
 export type { PasskeyEligibility } from "./models/PasskeyEligibility.js";
 export type { PasskeyOptionsPublic } from "./models/PasskeyOptionsPublic.js";
@@ -10474,6 +10544,7 @@ export type { PassReviewReason } from "./models/PassReviewReason.js";
 export type { PassSearch } from "./models/PassSearch.js";
 export type { PassStatus } from "./models/PassStatus.js";
 export { passStatus } from "./models/PassStatus.js";
+export type { PasswordResetResponse } from "./models/PasswordResetResponse.js";
 export type { PasswordResetSignIn } from "./models/PasswordResetSignIn.js";
 export type { PasswordResetSignInResponse } from "./models/PasswordResetSignInResponse.js";
 export type { PauseChange } from "./models/PauseChange.js";
@@ -10991,10 +11062,16 @@ export type { SendObservationBody } from "./models/SendObservationBody.js";
 export type { SendObservationRequest } from "./models/SendObservationRequest.js";
 export type { ServiceCalendarView } from "./models/ServiceCalendarView.js";
 export type { SessionAccessTokenResponse } from "./models/SessionAccessTokenResponse.js";
+export type { SessionLockRequest } from "./models/SessionLockRequest.js";
 export type { SessionLoginRequest } from "./models/SessionLoginRequest.js";
 export type { SessionLoginResponse } from "./models/SessionLoginResponse.js";
 export type { SessionPublic } from "./models/SessionPublic.js";
+export type { SessionStatePublic } from "./models/SessionStatePublic.js";
+export type { SessionStatePublicPropertiesStatusEnum } from "./models/SessionStatePublicPropertiesStatusEnum.js";
+export { sessionStatePublicPropertiesStatusEnum } from "./models/SessionStatePublicPropertiesStatusEnum.js";
+export type { SessionStateRequest } from "./models/SessionStateRequest.js";
 export type { SessionTokenRequest } from "./models/SessionTokenRequest.js";
+export type { SessionUnlockRequest } from "./models/SessionUnlockRequest.js";
 export type { SessionUserPublic } from "./models/SessionUserPublic.js";
 export type { Settlement } from "./models/Settlement.js";
 export type { SettlementCash } from "./models/SettlementCash.js";
@@ -11088,6 +11165,7 @@ export type { StatutoryTablesPublic } from "./models/StatutoryTablesPublic.js";
 export type { StepUpCeremonyVerify } from "./models/StepUpCeremonyVerify.js";
 export type { StepUpCompleted } from "./models/StepUpCompleted.js";
 export type { StepUpPublic } from "./models/StepUpPublic.js";
+export type { StepUpRefusalBody } from "./models/StepUpRefusalBody.js";
 export type { StepUpRequest } from "./models/StepUpRequest.js";
 export type { StepUpRequestCreate } from "./models/StepUpRequestCreate.js";
 export type { StepUpRequestCreated } from "./models/StepUpRequestCreated.js";
@@ -13200,6 +13278,41 @@ export {
   authSendEmailChangeCodeStatus422Schema,
   authSendEmailChangeCodeStatus429Schema,
 } from "./zod/authSendEmailChangeCodeSchema.js";
+export {
+  authSessionStateBodySchema,
+  authSessionStateErrorSchema,
+  authSessionStateResponseSchema,
+  authSessionStateStatus200Schema,
+  authSessionStateStatus401Schema,
+  authSessionStateStatus404Schema,
+  authSessionStateStatus409Schema,
+  authSessionStateStatus422Schema,
+  authSessionStateStatus429Schema,
+} from "./zod/authSessionStateSchema.js";
+export {
+  authSessionUnlockOptionsBodySchema,
+  authSessionUnlockOptionsErrorSchema,
+  authSessionUnlockOptionsResponseSchema,
+  authSessionUnlockOptionsStatus200Schema,
+  authSessionUnlockOptionsStatus400Schema,
+  authSessionUnlockOptionsStatus401Schema,
+  authSessionUnlockOptionsStatus404Schema,
+  authSessionUnlockOptionsStatus409Schema,
+  authSessionUnlockOptionsStatus422Schema,
+  authSessionUnlockOptionsStatus429Schema,
+} from "./zod/authSessionUnlockOptionsSchema.js";
+export {
+  authSessionUnlockBodySchema,
+  authSessionUnlockErrorSchema,
+  authSessionUnlockResponseSchema,
+  authSessionUnlockStatus200Schema,
+  authSessionUnlockStatus400Schema,
+  authSessionUnlockStatus401Schema,
+  authSessionUnlockStatus404Schema,
+  authSessionUnlockStatus409Schema,
+  authSessionUnlockStatus422Schema,
+  authSessionUnlockStatus429Schema,
+} from "./zod/authSessionUnlockSchema.js";
 export {
   authSignInOptionsErrorSchema,
   authSignInOptionsResponseSchema,
@@ -16173,6 +16286,92 @@ export { capWebhookRotatedSchema } from "./zod/capWebhookRotatedSchema.js";
 export { capWebhookRotateSchema } from "./zod/capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./zod/capWebhookUpdateSchema.js";
 export { capWithdrawActionSchema } from "./zod/capWithdrawActionSchema.js";
+export {
+  carparkCreateCarParkBodySchema,
+  carparkCreateCarParkErrorSchema,
+  carparkCreateCarParkHeadersSchema,
+  carparkCreateCarParkHeaderXBarrelsOrganisationSchema,
+  carparkCreateCarParkResponseSchema,
+  carparkCreateCarParkStatus201Schema,
+  carparkCreateCarParkStatus400Schema,
+  carparkCreateCarParkStatus401Schema,
+  carparkCreateCarParkStatus403Schema,
+  carparkCreateCarParkStatus404Schema,
+  carparkCreateCarParkStatus409Schema,
+  carparkCreateCarParkStatus422Schema,
+} from "./zod/carparkCreateCarParkSchema.js";
+export { carparkFullnessInputSchema } from "./zod/carparkFullnessInputSchema.js";
+export { carparkFullnessSchema } from "./zod/carparkFullnessSchema.js";
+export { carparkInputSchema } from "./zod/carparkInputSchema.js";
+export {
+  carparkListCarParksErrorSchema,
+  carparkListCarParksHeadersSchema,
+  carparkListCarParksHeaderXBarrelsOrganisationSchema,
+  carparkListCarParksResponseSchema,
+  carparkListCarParksStatus200Schema,
+  carparkListCarParksStatus400Schema,
+  carparkListCarParksStatus401Schema,
+  carparkListCarParksStatus403Schema,
+  carparkListCarParksStatus404Schema,
+  carparkListCarParksStatus422Schema,
+} from "./zod/carparkListCarParksSchema.js";
+export {
+  carparkListMyOrganisationsErrorSchema,
+  carparkListMyOrganisationsResponseSchema,
+  carparkListMyOrganisationsStatus200Schema,
+  carparkListMyOrganisationsStatus401Schema,
+  carparkListMyOrganisationsStatus403Schema,
+  carparkListMyOrganisationsStatus422Schema,
+} from "./zod/carparkListMyOrganisationsSchema.js";
+export {
+  carparkListPublicCarParksErrorSchema,
+  carparkListPublicCarParksPathSchema,
+  carparkListPublicCarParksPathSiteKeySchema,
+  carparkListPublicCarParksResponseSchema,
+  carparkListPublicCarParksStatus200Schema,
+  carparkListPublicCarParksStatus404Schema,
+  carparkListPublicCarParksStatus422Schema,
+  carparkListPublicCarParksStatus429Schema,
+} from "./zod/carparkListPublicCarParksSchema.js";
+export { carparkMyOrganisationSchema } from "./zod/carparkMyOrganisationSchema.js";
+export {
+  carparkRecordFullnessBodySchema,
+  carparkRecordFullnessErrorSchema,
+  carparkRecordFullnessHeadersSchema,
+  carparkRecordFullnessHeaderXBarrelsOrganisationSchema,
+  carparkRecordFullnessPathCarParkIdSchema,
+  carparkRecordFullnessPathSchema,
+  carparkRecordFullnessResponseSchema,
+  carparkRecordFullnessStatus201Schema,
+  carparkRecordFullnessStatus400Schema,
+  carparkRecordFullnessStatus401Schema,
+  carparkRecordFullnessStatus403Schema,
+  carparkRecordFullnessStatus404Schema,
+  carparkRecordFullnessStatus409Schema,
+  carparkRecordFullnessStatus422Schema,
+  carparkRecordFullnessStatus429Schema,
+} from "./zod/carparkRecordFullnessSchema.js";
+export { carparkStaffListSchema } from "./zod/carparkStaffListSchema.js";
+export { carparkStaffViewSchema } from "./zod/carparkStaffViewSchema.js";
+export {
+  carparkUpdateCarParkBodySchema,
+  carparkUpdateCarParkErrorSchema,
+  carparkUpdateCarParkHeadersSchema,
+  carparkUpdateCarParkHeaderXBarrelsOrganisationSchema,
+  carparkUpdateCarParkPathCarParkIdSchema,
+  carparkUpdateCarParkPathSchema,
+  carparkUpdateCarParkResponseSchema,
+  carparkUpdateCarParkStatus200Schema,
+  carparkUpdateCarParkStatus400Schema,
+  carparkUpdateCarParkStatus401Schema,
+  carparkUpdateCarParkStatus403Schema,
+  carparkUpdateCarParkStatus404Schema,
+  carparkUpdateCarParkStatus409Schema,
+  carparkUpdateCarParkStatus422Schema,
+} from "./zod/carparkUpdateCarParkSchema.js";
+export { carparkUpdateSchema } from "./zod/carparkUpdateSchema.js";
+export { carparkVisitorListSchema } from "./zod/carparkVisitorListSchema.js";
+export { carparkVisitorViewSchema } from "./zod/carparkVisitorViewSchema.js";
 export { caseAccessSchema } from "./zod/caseAccessSchema.js";
 export { caseActionCreateSchema } from "./zod/caseActionCreateSchema.js";
 export { caseActionPublicSchema } from "./zod/caseActionPublicSchema.js";
@@ -25509,6 +25708,7 @@ export { organisationKindSchema } from "./zod/organisationKindSchema.js";
 export { organisationPeoplePublicSchema } from "./zod/organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./zod/organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./zod/organisationPublicSchema.js";
+export { organisationStaffRowSchema } from "./zod/organisationStaffRowSchema.js";
 export { organisationStatusSchema } from "./zod/organisationStatusSchema.js";
 export { organisationSummarySchema } from "./zod/organisationSummarySchema.js";
 export {
@@ -26461,6 +26661,8 @@ export {
 } from "./zod/passesSubmitSchema.js";
 export { passInvalidReasonSchema } from "./zod/passInvalidReasonSchema.js";
 export { passIssueSchema } from "./zod/passIssueSchema.js";
+export { passkeyAssertionResponseSchema } from "./zod/passkeyAssertionResponseSchema.js";
+export { passkeyAssertionSchema } from "./zod/passkeyAssertionSchema.js";
 export { passkeyCeremonyVerifySchema } from "./zod/passkeyCeremonyVerifySchema.js";
 export { passkeyEligibilitySchema } from "./zod/passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./zod/passkeyOptionsPublicSchema.js";
@@ -26477,6 +26679,7 @@ export { passReasonSchema } from "./zod/passReasonSchema.js";
 export { passReviewReasonSchema } from "./zod/passReviewReasonSchema.js";
 export { passSearchSchema } from "./zod/passSearchSchema.js";
 export { passStatusSchema } from "./zod/passStatusSchema.js";
+export { passwordResetResponseSchema } from "./zod/passwordResetResponseSchema.js";
 export { passwordResetSignInResponseSchema } from "./zod/passwordResetSignInResponseSchema.js";
 export { passwordResetSignInSchema } from "./zod/passwordResetSignInSchema.js";
 export { pauseChangeSchema } from "./zod/pauseChangeSchema.js";
@@ -28283,10 +28486,15 @@ export { sendObservationBodySchema } from "./zod/sendObservationBodySchema.js";
 export { sendObservationRequestSchema } from "./zod/sendObservationRequestSchema.js";
 export { serviceCalendarViewSchema } from "./zod/serviceCalendarViewSchema.js";
 export { sessionAccessTokenResponseSchema } from "./zod/sessionAccessTokenResponseSchema.js";
+export { sessionLockRequestSchema } from "./zod/sessionLockRequestSchema.js";
 export { sessionLoginRequestSchema } from "./zod/sessionLoginRequestSchema.js";
 export { sessionLoginResponseSchema } from "./zod/sessionLoginResponseSchema.js";
 export { sessionPublicSchema } from "./zod/sessionPublicSchema.js";
+export { sessionStatePublicPropertiesStatusEnumSchema } from "./zod/sessionStatePublicPropertiesStatusEnumSchema.js";
+export { sessionStatePublicSchema } from "./zod/sessionStatePublicSchema.js";
+export { sessionStateRequestSchema } from "./zod/sessionStateRequestSchema.js";
 export { sessionTokenRequestSchema } from "./zod/sessionTokenRequestSchema.js";
+export { sessionUnlockRequestSchema } from "./zod/sessionUnlockRequestSchema.js";
 export { sessionUserPublicSchema } from "./zod/sessionUserPublicSchema.js";
 export { settlementCashSchema } from "./zod/settlementCashSchema.js";
 export { settlementChannelPropertiesChannelEnumSchema } from "./zod/settlementChannelPropertiesChannelEnumSchema.js";
@@ -28370,6 +28578,7 @@ export { statutoryTablesPublicSchema } from "./zod/statutoryTablesPublicSchema.j
 export { stepUpCeremonyVerifySchema } from "./zod/stepUpCeremonyVerifySchema.js";
 export { stepUpCompletedSchema } from "./zod/stepUpCompletedSchema.js";
 export { stepUpPublicSchema } from "./zod/stepUpPublicSchema.js";
+export { stepUpRefusalBodySchema } from "./zod/stepUpRefusalBodySchema.js";
 export { stepUpRequestCreatedSchema } from "./zod/stepUpRequestCreatedSchema.js";
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./zod/stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./zod/stepUpRequestCreateSchema.js";

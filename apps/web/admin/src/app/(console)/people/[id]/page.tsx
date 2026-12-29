@@ -85,7 +85,8 @@ export default async function PersonPage({
 }) {
   const { id } = await params;
   const gate = await requireGate(`/people/${id}`);
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   if (!isUuid(id)) notFound();
   const token = gate.accessToken;
 

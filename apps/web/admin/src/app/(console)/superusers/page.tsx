@@ -16,7 +16,8 @@ export default async function SuperusersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const gate = await requireGate("/superusers");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   const { notice: rawNotice } = await searchParams;
   const code = Array.isArray(rawNotice) ? rawNotice[0] : rawNotice;
   const notice = superuserNoticeFor(code);

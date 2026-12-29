@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.config import settings
 from src.database import engine
 from tests.database_target import require_owned_database
+from tests.migration_rehearsal import history_turn
 
 REVISION = "printixscanlogorder20261118"
 INDEX = "scan_log_pairing_id_happened_at_idx"
@@ -31,7 +32,7 @@ async def before_migration(
     assert target is not None
     previous = target.down_revision
     assert isinstance(previous, str)
-    with engine.connect() as connection:
+    with history_turn(), engine.connect() as connection:
         transaction = connection.begin()
         try:
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))

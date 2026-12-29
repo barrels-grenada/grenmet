@@ -2,7 +2,13 @@
 export const PAGE_ACCOUNT_FIELD = "page_account";
 
 const NOT_DONE = "Not done: ";
-const OUT_OF_DATE = `${NOT_DONE}this page is out of date. Write down what you typed, reload the page, then try again.`;
+/** Never empty, so that a check of it also tells whether there is a session. */
+export type PageRefusal = `${typeof NOT_DONE}${string}`;
+
+const OUT_OF_DATE: PageRefusal = `${NOT_DONE}this page is out of date. Write down what you typed, reload the page, then try again.`;
+
+/** The page was locked, or the sign-in ended, as the form was sent. */
+export const NOT_SIGNED_IN: PageRefusal = `${NOT_DONE}the page was locked or your sign-in ended. What you typed is still here. Unlock the page, or sign in again in a new tab, then try again.`;
 
 /**
  * Why a change from this form may not go on, or null when it may. `signedIn` comes
@@ -11,7 +17,7 @@ const OUT_OF_DATE = `${NOT_DONE}this page is out of date. Write down what you ty
 export function pageAccountRefusal(
   data: FormData,
   signedIn: { email: string; name: string | null; userId: string }
-): string | null {
+): PageRefusal | null {
   const account = data.get(PAGE_ACCOUNT_FIELD);
   if (account === signedIn.userId) {
     return null;

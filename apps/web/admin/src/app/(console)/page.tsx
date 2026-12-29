@@ -18,7 +18,8 @@ export const dynamic = "force-dynamic";
 
 export default async function OverviewPage() {
   const gate = await requireGate("/");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const { audit, billing, decisions, status } = await loadDashboard(gate);
   const nothingToShow = [status, decisions, audit, billing].every(

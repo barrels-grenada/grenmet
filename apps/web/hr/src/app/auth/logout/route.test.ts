@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const logoutSession = vi.hoisted(() => vi.fn());
+const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
 vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
   readSessionCookie,
   logoutSession,
+  refuseSignOutOfOther,
   clearSessionCookieOnResponse: vi.fn(),
 }));
 vi.mock("@/lib/auth-config", () => ({
@@ -35,6 +37,15 @@ describe("logout", () => {
     const response = await post("https://app.barrels.test");
     expect(response.status).toBe(303);
     expect(logoutSession).toHaveBeenCalledOnce();
+  });
+
+  it("ends nothing for a page that was opened for another account", async () => {
+    refuseSignOutOfOther.mockResolvedValueOnce(
+      new Response("Nobody was signed out", { status: 409 })
+    );
+    const response = await post("https://app.barrels.test");
+    expect(response.status).toBe(409);
+    expect(logoutSession).not.toHaveBeenCalled();
   });
 
   it("refuses a POST from another barrels.gd host", async () => {

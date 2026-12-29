@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/pwa-kit/styles/base";
+
+/*
+ * Barrels Parking's look. The shared parts (packages/pwa-kit) colour themselves only
+ * with the --color-pwa-* names; set them here. Never use --gm-* tokens.
+ */
+@theme {
+  --color-pwa-background: #ffffff;
+  --color-pwa-accent: #1d4ed8;
+  --color-pwa-on-accent: #ffffff;
+
+  --font-sans: system-ui, sans-serif;
+}
+
+/*
+ * The dark values follow the device, as in the other phone apps: an attendant at
+ * night should not hold a white screen.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-pwa-background: #0e0e0f;
+    --color-pwa-surface: #1a1a1c;
+    --color-pwa-rule: #3a3a3e;
+    --color-pwa-text: #f2f2f2;
+    --color-pwa-muted: #b4b7bd;
+    --color-pwa-accent: #4d8dff;
+    --color-pwa-on-accent: #0b0b0c;
+    --color-pwa-bad: #ff8a80;
+    --color-pwa-on-bad: #1a0000;
+    color-scheme: dark;
+  }
+}
+
+html,
+body {
+  height: 100%;
+}

@@ -51,6 +51,7 @@ from src.main import app
 from src.organisations.models import MembershipRole
 from tests.database_target import require_owned_database
 from tests.factories import make_user
+from tests.migration_rehearsal import history_turn
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/billing/org/subscriptions"
@@ -1425,7 +1426,7 @@ async def before_migration(db_async: AsyncSession) -> AsyncGenerator[Any]:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     target = scripts.get_revision(REVISION)
     assert target is not None
-    with engine.connect() as connection:
+    with history_turn(), engine.connect() as connection:
         transaction = connection.begin()
         try:
             connection.execute(text("SET LOCAL lock_timeout = '5s'"))

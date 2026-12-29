@@ -22,6 +22,7 @@ from src.auth import account_notices, breached_passwords, service, terms
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
+    session_id_of,
     verify_factor,
 )
 from src.auth.audit_events import (
@@ -727,6 +728,12 @@ async def account_security(
         .scalars()
         .all()
     )
+    # What began with the sign-in that asks. Ending one staff app ends all of these
+    # (``sessions.end_sign_in``), so the page keeps them apart from other devices.
+    here = session_id_of(token) if token else None
+    this_sign_in = {
+        row.signed_in_at or row.created_at for row in sessions if row.id == here
+    }
     return AccountSecurityPublic(
         privileged_mfa_required=await service.holds_user_admin_key(session, user),
         privileged_mfa_enforced=auth_settings.AUTH_PRIVILEGED_MFA_MODE == "enforce",
@@ -754,6 +761,7 @@ async def account_security(
                 ip_address=row.ip_address,
                 last_used_at=row.last_used_at,
                 expires_at=row.expires_at,
+                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in,
             )
             for row in sessions
         ],

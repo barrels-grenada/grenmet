@@ -3,6 +3,7 @@ import {
   messageSchema,
   sessionAccessTokenResponseSchema,
   sessionLoginResponseSchema,
+  sessionStatePublicSchema,
   tokenSchema,
 } from "@barrelsgd/api-client";
 import type {
@@ -11,10 +12,15 @@ import type {
   MessageResponse,
   SessionAccessTokenResponse,
   SessionLoginResponse,
+  SessionState,
   Token,
 } from "../types";
 import { isAuthApiError } from "../types";
-import { authApiFetch, authApiFormFetch } from "./auth-api-fetch";
+import {
+  authApiFetch,
+  authApiFormFetch,
+  readSessionCookie,
+} from "./auth-api-fetch";
 
 /**
  * `background`: a poll nobody is looking at (the notification bell). The session is
@@ -38,19 +44,47 @@ export function exchangeSessionForAccessToken(
   );
 }
 
+/**
+ * Whose session this app's cookie holds and whether it is locked. Null when there
+ * is none or it has ended. Asking is no activity.
+ */
+export async function readSessionState(
+  config: AuthConfig
+): Promise<SessionState | null> {
+  const sessionToken = await readSessionCookie(config);
+  if (!sessionToken) return null;
+  try {
+    return await authApiFetch(
+      config,
+      "/auth/sessions/state",
+      sessionStatePublicSchema,
+      { body: { session_token: sessionToken }, method: "POST" }
+    );
+  } catch (error) {
+    if (isAuthApiError(error) && error.status < 500) return null;
+    throw error;
+  }
+}
+
 /** The session has ended (401), or the cookie does not hold one (422). */
 const NO_SESSION = new Set([401, 422]);
 
 /**
  * The id of the account that a session belongs to; null when it has ended.
- * Throws when the auth service can't say.
+ * Throws when the auth service can't say. With `background` the look-up does not
+ * count as activity of that account.
  */
 export async function sessionAccountId(
   config: AuthConfig,
-  sessionToken: string
+  sessionToken: string,
+  options: { background?: boolean } = {}
 ): Promise<string | null> {
   try {
-    const { user } = await exchangeSessionForAccessToken(config, sessionToken);
+    const { user } = await exchangeSessionForAccessToken(
+      config,
+      sessionToken,
+      options
+    );
     return user.id;
   } catch (error) {
     if (isAuthApiError(error) && NO_SESSION.has(error.status)) return null;

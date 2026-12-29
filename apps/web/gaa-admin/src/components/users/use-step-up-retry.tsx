@@ -34,8 +34,15 @@ interface CancelOptions {
  * A screen can close while its change waits, or before the refusal arrives. Nobody can
  * answer there: a toast then says that the change was not made. Give `notMade` to say it
  * for whom, and look at `isGone()` to say it for a second refusal too.
+ * The code field takes the keyboard focus. `focusAfter` gets it when the prompt goes:
+ * something that stays on the screen, near the change, with `tabIndex={-1}` if needed.
+ * Give `offerPasskey: false` where only superusers are asked: the API takes no passkey
+ * from them, so the button would only take them off the page.
  */
-export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
+export function useStepUpRetry(
+  focusAfter: RefObject<HTMLElement | null>,
+  { offerPasskey = true }: { offerPasskey?: boolean } = {}
+): {
   ask: (retry: Retry, options?: CancelOptions) => void;
   cancel: () => void;
   /** What the Cancel button does, for a dialog that closes with the prompt open. */
@@ -91,7 +98,7 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
   }, [cancel]);
   const focusPrompt = useCallback(
     (section: HTMLElement | null) => {
-      if (!(section && focusAfter)) return;
+      if (!section) return;
       section.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
       return () => {
         const active = document.activeElement;
@@ -126,11 +133,14 @@ export function useStepUpRetry(focusAfter?: RefObject<HTMLElement | null>): {
     >
       <p className="text-sm" role="status">
         This change needs a fresh two-step check. Enter the code from your
-        authenticator app and it will go ahead. Using your passkey leaves this
-        page, so anything typed here is lost.
+        authenticator app and it will go ahead.
+        {offerPasskey
+          ? " Using your passkey leaves this page, so anything typed here is lost."
+          : null}
       </p>
       <PayrollStepUpForm
         action="other_admin"
+        offerPasskey={offerPasskey}
         onVerified={() => {
           if (current.current !== pending.id) return;
           // Held before the prompt lets go, so nothing else can start in between.

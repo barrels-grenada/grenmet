@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useActionState } from "react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pageAccountRefusal } from "@/lib/page-account";
+import { NOT_SIGNED_IN, pageAccountRefusal } from "@/lib/page-account";
 
 const OTHER_RE = /Ben Example is signed in now/u;
 const ANOTHER_RE = /Somebody else is signed in now/u;
@@ -83,6 +83,16 @@ describe("AccountForm", () => {
     expect(renderToString(page("ana", () => IDLE))).toContain(
       '<input type="hidden" name="page_account" value="ana"/>'
     );
+  });
+
+  it("keeps what was typed and has the sign-in looked at when the page was locked", async () => {
+    const looked = vi.fn();
+    window.addEventListener("barrels:check-sign-in", looked);
+    render(page("ana", () => ({ message: NOT_SIGNED_IN, status: "error" })));
+    await send("long words");
+    expect(screen.getByLabelText("Text")).toHaveValue("long words");
+    expect(looked).toHaveBeenCalledOnce();
+    window.removeEventListener("barrels:check-sign-in", looked);
   });
 
   const named = (answer: { mock: { calls: [FormData][] } }) =>
@@ -211,10 +221,11 @@ describe("pages", () => {
     /<(?:(?:Wide)?OrganisationPage|PageAccountProvider)\b[^>]*>/gu;
   /** The returns of the page itself, not of a function inside it. */
   const RETURN_RE = /^ {2,4}return\b\s*\(?\s*(.*)/gmu;
-  /** They draw their own `main`: the list of organisations, with its body inside, and two without a record. */
+  /** They draw their own `main`: the list of organisations, with its body inside, and three without a record. */
   const OWN_MAIN = [
     "app/page.tsx",
     "app/auth/not-done/page.tsx",
+    "app/auth/unlock/page.tsx",
     "app/signin/page.tsx",
   ];
 

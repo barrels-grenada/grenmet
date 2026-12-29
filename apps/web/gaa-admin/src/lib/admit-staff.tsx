@@ -1,5 +1,6 @@
 import { userPublicSchema } from "@barrelsgd/api-client";
 import { SessionUserProvider } from "@barrelsgd/auth";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -83,8 +84,7 @@ export async function admitStaff(
     if (
       isAuthApiError(error) &&
       error.status === 403 &&
-      (error.detail.startsWith("Set up two-step verification") ||
-        error.detail.startsWith("Sign in again with your authenticator"))
+      twoStepProblemIn(error.detail)
     ) {
       mfaDetail = error.detail;
     } else {

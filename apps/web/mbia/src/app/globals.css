@@ -11,92 +11,113 @@
 @source "../../node_modules/@barrelsgd/ui/src";
 
 /*
-  Grenada Airports Authority (GAA) brand layer.
+  Maurice Bishop International Airport brand layer (docs/design/mbia.md).
 
   Consumes the @barrelsgd/ui foundation (shadcn semantic @theme mapping) and
-  overrides the semantic :root tokens to the GAA palette so reused primitives
-  reskin automatically.
+  overrides the semantic :root tokens, so reused primitives reskin.
 
-  Palette: deep aviation navy (from the GAA wordmark #011963), Caribbean sea
-  teal (from the MBIA aerial photography), and spice gold ("Gateway to the
-  Spice of the Caribbean"). Light mode only — a public info site whose
-  documents must stay printable.
+  The look is what a traveller meets on the way: the green road sign, the yellow
+  line on the taxiway, the dark asphalt under it and the blue parking sign.
+  Light mode only: a public info site whose documents must stay printable.
 */
 @layer base {
   :root {
-    --gaa-navy: #0a1e5e;
-    --gaa-navy-deep: #011963;
-    --gaa-navy-ink: #071240;
-    --gaa-sea: #0e7fa8;
-    --gaa-sea-bright: #48a4d8;
-    --gaa-gold: #f0b429;
-    --gaa-gold-deep: #de911d;
-    --gaa-ink: #101828;
-    --gaa-muted: #52627d;
-    --gaa-mist: #f4f7fb;
-    --gaa-rule: #e2e9f3;
+    --gaa-green: #007a47;
+    --gaa-deep: #00402a;
+    --gaa-yellow: #ffc91f;
+    --gaa-yellow-soft: #ffdb66;
+    --gaa-tar: #2a2d31;
+    --gaa-parking: #0b57a4;
+    --gaa-ink: #10201a;
+    --gaa-muted: #46564f;
+    --gaa-mist: #eef5f1;
+    --gaa-rule: #cfded6;
     --gaa-paper: #ffffff;
-    /* Flight-status colors (board only, not general UI) */
+    /* Under the Carriacou sunset photo, dark enough for white text. */
+    --gaa-dusk: #24112e;
+    /* Form messages on white. */
     --gaa-status-ontime: #15803d;
     --gaa-status-delayed: #b45309;
     --gaa-status-cancelled: #b91c1c;
+    /* The same three on the asphalt flight board. */
+    --gaa-board-ontime: #7fe0ad;
+    --gaa-board-delayed: #ffd45c;
+    --gaa-board-cancelled: #ffb0a8;
 
-    /* Override @barrelsgd/ui shadcn semantics -> GAA */
+    /* Override @barrelsgd/ui shadcn semantics */
     --background: var(--gaa-paper);
     --foreground: var(--gaa-ink);
     --card: var(--gaa-paper);
     --card-foreground: var(--gaa-ink);
     --popover: var(--gaa-paper);
     --popover-foreground: var(--gaa-ink);
-    --primary: var(--gaa-navy);
+    --primary: var(--gaa-green);
     --primary-foreground: #ffffff;
     --secondary: var(--gaa-mist);
-    --secondary-foreground: var(--gaa-navy-ink);
+    --secondary-foreground: var(--gaa-ink);
     --muted: var(--gaa-mist);
     --muted-foreground: var(--gaa-muted);
-    --accent: var(--gaa-gold);
-    --accent-foreground: var(--gaa-navy-ink);
+    --accent: var(--gaa-yellow);
+    --accent-foreground: var(--gaa-ink);
     --destructive: var(--gaa-status-cancelled);
     --destructive-foreground: #ffffff;
     --border: var(--gaa-rule);
-    /* Control outlines (inputs, textareas, selects) need 3:1 (WCAG 1.4.11).
-       --gaa-rule is 1.22:1 on white, so inputs use the muted ink (6.17:1). */
+    /* Control outlines (inputs, textareas, selects) need 3:1 (WCAG 1.4.11):
+       --gaa-rule is decoration only, so inputs use the muted ink. */
     --input: var(--gaa-muted);
-    --ring: var(--gaa-sea);
-    --radius: 0.75rem;
+    --ring: var(--gaa-green);
+    --radius: 0.5rem;
 
     color-scheme: light;
   }
 }
 
-/* GAA-specific Tailwind utilities + font tokens.
-
-   --font-sans overrides the shared --brand-font-sans (Noto Sans first) back to
-   Inter: GAA is a separate brand from GMS with its own Manrope/Inter pairing,
-   documented in this app's AGENTS.md. Commit 7dcfc9ff added a repo-wide Noto
-   Sans load that silently won here once --font-noto-sans became defined; this
-   restores the pre-existing, intended body face. */
+/* One family, Overpass, drawn after the letters on road signs. The shared
+   --brand-font-sans (Noto Sans first) belongs to GMS, so it is overridden. */
 @theme inline {
   --font-sans: var(
-    --font-inter,
-    var(--font-noto-sans, ui-sans-serif, system-ui, sans-serif)
+    --font-overpass,
+    "Highway Gothic",
+    ui-sans-serif,
+    system-ui,
+    sans-serif
   );
-  --font-display: var(--font-manrope, var(--font-sans));
+  --font-display: var(--font-sans);
 
-  --color-gaa-navy: var(--gaa-navy);
-  --color-gaa-navy-deep: var(--gaa-navy-deep);
-  --color-gaa-navy-ink: var(--gaa-navy-ink);
-  --color-gaa-sea: var(--gaa-sea);
-  --color-gaa-sea-bright: var(--gaa-sea-bright);
-  --color-gaa-gold: var(--gaa-gold);
-  --color-gaa-gold-deep: var(--gaa-gold-deep);
+  --color-gaa-green: var(--gaa-green);
+  --color-gaa-deep: var(--gaa-deep);
+  --color-gaa-yellow: var(--gaa-yellow);
+  --color-gaa-yellow-soft: var(--gaa-yellow-soft);
+  --color-gaa-tar: var(--gaa-tar);
+  --color-gaa-parking: var(--gaa-parking);
   --color-gaa-ink: var(--gaa-ink);
   --color-gaa-muted: var(--gaa-muted);
   --color-gaa-mist: var(--gaa-mist);
   --color-gaa-rule: var(--gaa-rule);
+  --color-gaa-dusk: var(--gaa-dusk);
   --color-gaa-status-ontime: var(--gaa-status-ontime);
   --color-gaa-status-delayed: var(--gaa-status-delayed);
   --color-gaa-status-cancelled: var(--gaa-status-cancelled);
+  --color-gaa-board-ontime: var(--gaa-board-ontime);
+  --color-gaa-board-delayed: var(--gaa-board-delayed);
+  --color-gaa-board-cancelled: var(--gaa-board-cancelled);
+
+  /* Sign lettering: large, tight and read at a glance. */
+  --text-mega: clamp(3.375rem, 11.4vw, 10.5rem);
+  --text-mega--line-height: 0.88;
+  --text-mega--letter-spacing: -0.05em;
+  --text-hero: clamp(2.875rem, 7.4vw, 6.75rem);
+  --text-hero--line-height: 0.94;
+  --text-hero--letter-spacing: -0.04em;
+  --text-title: clamp(2.375rem, 6.4vw, 4.75rem);
+  --text-title--line-height: 1.02;
+  --text-title--letter-spacing: -0.03em;
+  --text-part: clamp(1.75rem, 4vw, 3.125rem);
+  --text-part--line-height: 1.05;
+  --text-part--letter-spacing: -0.03em;
+  --text-sign: clamp(1.6875rem, 3.4vw, 3rem);
+  --text-sign--line-height: 1.05;
+  --text-sign--letter-spacing: -0.025em;
 }
 
 body {
@@ -108,4 +129,175 @@ body {
 /* Flight boards and schedules read as signage: aligned, tabular digits. */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Anchored places stop below the sticky header. */
+html {
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* A long word in a phone-width sign title breaks instead of running out. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.prose {
+  --tw-prose-body: var(--gaa-ink);
+  --tw-prose-headings: var(--gaa-ink);
+  --tw-prose-lead: var(--gaa-muted);
+  --tw-prose-links: var(--gaa-green);
+  --tw-prose-bold: var(--gaa-ink);
+  --tw-prose-counters: var(--gaa-muted);
+  --tw-prose-bullets: var(--gaa-green);
+  --tw-prose-hr: var(--gaa-rule);
+  --tw-prose-th-borders: var(--gaa-ink);
+  --tw-prose-td-borders: var(--gaa-rule);
+  font-size: 1.0625rem;
+  /* A long web address breaks instead of leaving a small phone. */
+  overflow-wrap: break-word;
+}
+
+/* The yellow taxiway line with a mark at every step: down the page on a phone,
+   across it from a tablet up. */
+.taxi-line {
+  position: relative;
+}
+.taxi-line::before {
+  position: absolute;
+  inset-block: 1rem 1.75rem;
+  left: 5px;
+  width: 4px;
+  content: "";
+  background: var(--gaa-yellow);
+}
+.taxi-line li::before {
+  position: absolute;
+  top: 0.75rem;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  content: "";
+  background: var(--gaa-yellow);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--gaa-tar);
+}
+@media (width >= 48rem) {
+  .taxi-line {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1.125rem;
+  }
+  .taxi-line::before {
+    inset: 5px 0 auto;
+    width: auto;
+    height: 5px;
+  }
+  .taxi-line li::before {
+    top: -1px;
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* The plane on the taxi line. It rolls along as the reader scrolls, and stands at the
+   first step where the browser cannot do that or the reader wants less motion. */
+.taxi-way {
+  position: relative;
+  view-timeline: --taxi-way;
+}
+.taxi-plane {
+  position: absolute;
+  top: 0.25rem;
+  left: -8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--gaa-ink);
+  background: var(--gaa-yellow);
+  border-radius: 50%;
+}
+.taxi-plane svg {
+  rotate: 135deg;
+}
+@media (width >= 48rem) {
+  .taxi-plane {
+    top: -8px;
+    left: -6px;
+  }
+  .taxi-plane svg {
+    rotate: 45deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .taxi-plane {
+      animation: taxi-down linear both;
+      animation-timeline: --taxi-way;
+      animation-range: entry 90% exit 10%;
+    }
+    @media (width >= 48rem) {
+      .taxi-plane {
+        animation-name: taxi-across;
+      }
+    }
+  }
+}
+@keyframes taxi-down {
+  to {
+    top: calc(100% - 3.5rem);
+  }
+}
+@keyframes taxi-across {
+  to {
+    left: calc(100% - 24px);
+  }
+}
+
+/* The saw-tooth roof of the terminal, along the top of the footer. */
+.terminal-roof {
+  height: clamp(30px, 5vw, 64px);
+  background: var(--gaa-deep);
+  clip-path: polygon(
+    0 100%,
+    0 62%,
+    8.33% 0,
+    16.66% 62%,
+    25% 0,
+    33.33% 62%,
+    41.66% 0,
+    50% 62%,
+    58.33% 0,
+    66.66% 62%,
+    75% 0,
+    83.33% 62%,
+    91.66% 0,
+    100% 62%,
+    100% 100%
+  );
+}
+
+/* One visible focus ring for the whole site: ink on light, yellow on dark. It stands
+   outside the layers, so it also beats the ring of the shared components. A part
+   changes its own ring with the two values, not with outline classes. */
+:root {
+  --focus-ring: var(--gaa-ink);
+  --focus-offset: 3px;
+}
+.on-dark {
+  --focus-ring: var(--gaa-yellow);
+}
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }

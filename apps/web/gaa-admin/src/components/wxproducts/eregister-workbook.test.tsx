@@ -436,6 +436,7 @@ it("wraps the METAR preview in a constrained column and preserves its text", () 
 
   const preview = screen.getByText(codedReport(METAR_PREVIEW));
   expect(preview.textContent).toBe(message);
+  expect(within(preview).getByText("-SHRA")).toHaveClass("whitespace-nowrap");
   expect(preview).toHaveClass("whitespace-pre-wrap");
   expect(preview).not.toHaveClass("overflow-x-auto");
   expect(preview).not.toHaveClass("whitespace-nowrap");

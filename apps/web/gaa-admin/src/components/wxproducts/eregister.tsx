@@ -21,7 +21,7 @@ import { isOffline } from "@barrelsgd/ui/lib/not-sent";
 import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
 import type { FormEvent, SetStateAction } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
 import { useAccountChange, useAccountClient } from "@/lib/page-account-client";
@@ -174,10 +174,12 @@ function hourText(at: Date): string {
   return at.toISOString().slice(0, 16);
 }
 
-/** The order of the register's own list; entries of one hour keep their order. */
+/** The register lists the newest hour first, then the newest entry of that hour. */
 function newestFirst(items: RegisterObservationRead[]) {
   return [...items].sort(
-    (a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at)
+    (a, b) =>
+      Date.parse(b.observed_at) - Date.parse(a.observed_at) ||
+      Date.parse(b.created_at) - Date.parse(a.created_at)
   );
 }
 
@@ -250,7 +252,10 @@ function toReportRows(
           .slice(0, 16)
           .replace("T", " ")
       : "Unknown",
-    message: observation.raw_tac ?? `Structured ${observation.kind} record`,
+    message:
+      observation.raw_tac ||
+      (observation.kind === "SYNOP" && observation.coded) ||
+      `Structured ${observation.kind} record`,
     state: observation.state,
   }));
 }
@@ -365,6 +370,12 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   const [liveObservations, setLiveObservations] = useState<
     RegisterObservationRead[]
   >([]);
+  const liveObservationsRef = useRef(liveObservations);
+  const [observationsMayBeStale, setObservationsMayBeStale] = useState(false);
+  // A QC decision can complete after the list has rendered again.
+  useLayoutEffect(() => {
+    liveObservationsRef.current = liveObservations;
+  }, [liveObservations]);
   // The clock when the day or the hour was typed, or the hour that an empty form starts
   // with: it gives them their month and year.
   const [typedAt, setTypedAt] = useState(() => new Date());
@@ -970,22 +981,43 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   function showQcDecision(updated: RegisterObservationRead) {
     setLiveObservations((current) =>
-      current.map((item) => (item.id === updated.id ? updated : item))
+      current.map((item) =>
+        item.id === updated.id
+          ? {
+              ...updated,
+              // The reply can be without the text; the text listed is of the old values.
+              coded:
+                updated.coded ??
+                (JSON.stringify(updated.body) === JSON.stringify(item.body) ||
+                sameBody(updated.body, item.body)
+                  ? item.coded
+                  : null),
+            }
+          : item
+      )
     );
     if (updated.state !== "rejected" || !updated.supersedes_id) return;
     // The reject reply contains only the correction. Read the restored row.
+    const superseded = liveObservationsRef.current.find(
+      (item) => item.id === updated.supersedes_id && item.state === "superseded"
+    );
     void hourHolder(updated.observed_at).then(
       (restored) => {
-        if (!restored || restored.id !== updated.supersedes_id) return;
+        // The API gives versions as fixed-width UTC strings with microseconds.
+        if (
+          !(restored && superseded) ||
+          restored.id !== superseded.id ||
+          restored.updated_at < superseded.updated_at
+        ) {
+          return;
+        }
         setLiveObservations((current) =>
-          current.map((item) =>
-            item.id === restored.id && item.state === "superseded"
-              ? restored
-              : item
-          )
+          current.includes(superseded)
+            ? current.map((item) => (item === superseded ? restored : item))
+            : current
         );
       },
-      () => undefined
+      () => setObservationsMayBeStale(true)
     );
   }
 
@@ -1028,17 +1060,18 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setSaveState("saved");
     markKept();
     savedRef.current = { key: formKey, record: saved };
-    // An in-place update of the observer's own draft keeps its id.
+    // An in-place update of the observer's own draft keeps its id. Nothing is cut from
+    // the list: COR and a rejection need this entry and the one it replaced.
     setLiveObservations((current) => {
       const others = current.filter((item) => item.id !== saved.id);
-      return [
+      return newestFirst([
         saved,
         ...others.map((item) =>
           item.id === replacedId
             ? { ...item, state: "superseded" as const }
             : item
         ),
-      ].slice(0, 24);
+      ]);
     });
     setLiveState("ready");
     return { kind: "saved", record: saved };
@@ -1792,7 +1825,15 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
             are shown.
           </p>
         </SectionCard>
-        <div className="min-w-80 flex-1">
+        <div className="min-w-0 shrink grow basis-80">
+          {observationsMayBeStale ? (
+            <p
+              className="mb-3 rounded-lg border px-4 py-3 text-sm"
+              role="alert"
+            >
+              The observation list may be out of date, so reload the page.
+            </p>
+          ) : null}
           <LatestReports reports={reports} />
         </div>
       </div>

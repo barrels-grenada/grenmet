@@ -28,6 +28,7 @@ import {
   it,
   vi,
 } from "vitest";
+import UsersPage from "@/app/(admin)/users/page";
 import { rememberUser, useAllRoles } from "./use-all-pages";
 import { UsersManager } from "./users-manager";
 import {
@@ -38,12 +39,15 @@ import {
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/lib/auth-config", () => ({
+  getAuthAppUrl: () => "https://auth.example",
 }));
 
 const BASE = "http://localhost";
 const ASSIGNMENTS = `${BASE}/api/v1/auth/role-assignments`;
+const UNREADABLE = "Unable to load this account. Open it again from Users.";
 const NEW_ACCOUNT = "New account without email";
 const OPEN_ACTIONS = /^Open actions for /u;
 const ALL_101 = /^101 people/u;
@@ -190,6 +194,132 @@ function renderUsers() {
 }
 
 describe("UsersManager", () => {
+  describe("opened to approve one person", () => {
+    const person = {
+      ...USERS.data[0],
+      id: "00000000-0000-4000-8000-000000000042",
+      email: "pending@example.com",
+      registration_pending: true,
+    };
+    const refused = "This person's details have changed since the page loaded.";
+    const saved = "Staff access approved.";
+
+    async function open(read: () => Response) {
+      const sent = vi.fn();
+      router.replace.mockClear();
+      server.use(
+        http.get(`${BASE}/api/v1/auth/users/${person.id}`, read),
+        http.get(`${BASE}/api/v1/hr/organisations`, () =>
+          HttpResponse.json([{ id: "gaa", name: "GAA" }])
+        ),
+        http.get(`${BASE}/api/v1/hr/setup/grades`, () =>
+          HttpResponse.json([
+            {
+              id: "GRADE_ONE",
+              department_id: "dept_met",
+              label: "Officer",
+              is_active: true,
+            },
+          ])
+        )
+      );
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const page = async (approve?: string) => (
+        <QueryClientProvider client={queryClient}>
+          {await UsersPage({ searchParams: Promise.resolve({ approve }) })}
+        </QueryClientProvider>
+      );
+      const view = render(await page(person.id));
+      const dialog = within(await screen.findByRole("dialog"));
+      const answer = (reply: () => Response) =>
+        server.use(
+          http.post(`${BASE}/api/v1/hr/org/staff`, async ({ request }) => {
+            sent(await request.json());
+            return reply();
+          })
+        );
+      const approve = async () => {
+        fireEvent.change(await dialog.findByLabelText("Department and grade"), {
+          target: { value: "GRADE_ONE" },
+        });
+        fireEvent.click(dialog.getByRole("button", { name: "Approve staff" }));
+      };
+      return { answer, approve, dialog, page, sent, view };
+    }
+
+    it("refuses when the address changes after the form opens", async () => {
+      const { answer, approve, dialog, sent } = await open(() =>
+        HttpResponse.json(person)
+      );
+      answer(() => HttpResponse.json({ detail: refused }, { status: 409 }));
+      expect(await dialog.findByText(person.email)).toBeVisible();
+      expect(dialog.queryByLabelText("Email address")).toBeNull();
+      await approve();
+
+      expect(await dialog.findByRole("alert")).toHaveTextContent(refused);
+      expect(sent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          email: person.email,
+          expected_user_id: person.id,
+        })
+      );
+    });
+
+    it("offers nothing to save for somebody who no longer waits", async () => {
+      const { dialog } = await open(() =>
+        HttpResponse.json({ ...person, registration_pending: false })
+      );
+
+      expect(await dialog.findByRole("status")).toHaveTextContent(
+        `${person.email} is not waiting for approval.`
+      );
+      expect(
+        dialog.queryByRole("button", { name: "Approve staff" })
+      ).toBeNull();
+      expect(dialog.queryByLabelText("Department and grade")).toBeNull();
+    });
+
+    it("keeps the answer when the person can't be read again after saving", async () => {
+      let reads = 0;
+      const { answer, approve, dialog } = await open(() => {
+        reads += 1;
+        return reads === 1
+          ? HttpResponse.json(person)
+          : HttpResponse.json({ detail: "Down" }, { status: 503 });
+      });
+      answer(() => HttpResponse.json({ message: saved }));
+      await approve();
+
+      expect(await dialog.findByText(`Done. ${saved}`)).toBeVisible();
+      await waitFor(() => expect(reads).toBeGreaterThan(1));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(dialog.getByText(`Done. ${saved}`)).toBeVisible();
+      expect(dialog.queryByText(UNREADABLE)).toBeNull();
+    });
+
+    it("takes the person out of the address when it closes, and opens again by the same link", async () => {
+      const { dialog, page, view } = await open(() =>
+        HttpResponse.json(person)
+      );
+      await dialog.findByText(person.email);
+      fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith("/users", {
+        scroll: false,
+      });
+
+      view.rerender(await page());
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("button", { name: "Add staff" })).toBeEnabled();
+      view.rerender(await page(person.id));
+      const again = within(await screen.findByRole("dialog"));
+      expect(await again.findByText(person.email)).toBeVisible();
+    });
+  });
+
   it("shows a desktop table and a phone card list, without bulk checkboxes in the cards", async () => {
     renderUsers();
     await screen.findAllByText("Grove Example07");
@@ -226,6 +356,15 @@ describe("UsersManager", () => {
     expect(screen.getByRole("button", { name: "Add staff" })).toBeEnabled();
     expect(screen.getByRole("button", { name: NEW_ACCOUNT })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "New user" })).toBeNull();
+  });
+
+  it("gives the two filters and the page size a name for a screen reader", async () => {
+    renderUsers();
+    expect(await screen.findByRole("combobox", { name: "Role" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Status" })).toBeVisible();
+    expect(
+      screen.getByRole("combobox", { name: "Rows per page" })
+    ).toBeVisible();
   });
 
   it("lists users with roles, status pills, and superuser badge; filters by search", async () => {
@@ -541,6 +680,87 @@ it("offers every role, past the first hundred", async () => {
 const OUT_OF_DATE =
   "The list could not be loaded again, so it may be out of date.";
 
+const AUTHENTICATOR_REQUIRED = "Sign in again with your authenticator code.";
+
+it("keeps a refused change and its draft visible when staff list reads also need two-step sign-in", async () => {
+  server.use(
+    http.patch(`${BASE}/api/v1/hr/employment/:id`, () =>
+      HttpResponse.json({ detail: AUTHENTICATOR_REQUIRED }, { status: 403 })
+    )
+  );
+  const { client, visit } = portal();
+  visit(<UsersManager />);
+  const table = await screen.findByRole("table");
+  const manage = await openManageDialog(table);
+  const position = await manage.findByLabelText("Position");
+  fireEvent.change(position, { target: { value: "Forecaster" } });
+  fireEvent.click(manage.getByRole("button", { name: "Save employment" }));
+  await manage.findByText(AUTHENTICATOR_REQUIRED, { exact: false });
+
+  const reads = vi.fn();
+  for (const list of ["users", "roles", "role-assignments"]) {
+    server.use(
+      http.get(`${BASE}/api/v1/auth/${list}`, () => {
+        reads(list);
+        return HttpResponse.json(
+          { detail: AUTHENTICATOR_REQUIRED },
+          { status: 403 }
+        );
+      })
+    );
+  }
+  await act(async () => {
+    await Promise.all(
+      STAFF_LISTS.map((queryKey) => client.invalidateQueries({ queryKey }))
+    );
+  });
+  expect(await manage.findByText(OUT_OF_DATE)).toBeVisible();
+  expect(
+    manage.getByText("To load the staff lists, sign in with", { exact: false })
+  ).toBeVisible();
+  act(() => client.getQueryCache().onOnline());
+  expect(client.isFetching()).toBe(0);
+  expect(reads.mock.calls.flat().sort()).toEqual([
+    "role-assignments",
+    "role-assignments",
+    "roles",
+    "users",
+  ]);
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(position).toHaveValue("Forecaster");
+  expect(
+    manage.getByText(AUTHENTICATOR_REQUIRED, { exact: false })
+  ).toBeVisible();
+  expect(table).toBeInTheDocument();
+  expect(screen.queryByText("No staff yet")).toBeNull();
+  expect(screen.queryByText(NO_RIGHT, { exact: false })).toBeNull();
+});
+
+it.each([
+  [AUTHENTICATOR_REQUIRED, "sign in with your authenticator code"],
+  ["Set up two-step verification first.", "set up two-step verification"],
+])(
+  "shows the two-step notice when the first staff list read says %s",
+  async (detail, message) => {
+    const asked = vi.fn();
+    server.use(
+      http.get(ASSIGNMENTS, () => {
+        asked();
+        return HttpResponse.json({ detail }, { status: 403 });
+      })
+    );
+    renderUsers();
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
+      "href",
+      "/signin"
+    );
+    expect(asked).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("No staff yet")).toBeNull();
+  }
+);
+
 it("keeps the table and an open Manage when the list cannot be loaded again", async () => {
   let assignments = ROLE_ASSIGNMENTS.data.slice(0, 1);
   let broken = false;
@@ -808,6 +1028,43 @@ it("takes the table away too when the roles of the person in Manage are refused"
   );
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText("Grove Example07")).toBeNull();
+});
+
+it("keeps roles selected and stops the batch when the check before assigning needs two-step sign-in", async () => {
+  let refused = false;
+  const checked = vi.fn();
+  const given = vi.fn();
+  server.use(
+    http.get(ASSIGNMENTS, () => {
+      if (!refused) return HttpResponse.json({ data: [], count: 0 });
+      checked();
+      return HttpResponse.json(
+        { detail: AUTHENTICATOR_REQUIRED },
+        { status: 403 }
+      );
+    }),
+    http.post(ASSIGNMENTS, () => {
+      given();
+      return HttpResponse.json({ id: "a-9" }, { status: 201 });
+    })
+  );
+  renderUsers();
+  const manage = await openManageDialog(await screen.findByRole("table"));
+  const staff = await manage.findByRole("checkbox", { name: "staff" });
+  const supervisor = manage.getByRole("checkbox", { name: "hr-supervisor" });
+  fireEvent.click(staff);
+  fireEvent.click(supervisor);
+  const assign = manage.getByRole("button", { name: "Assign" });
+  await waitFor(() => expect(assign).toBeEnabled());
+  refused = true;
+  fireEvent.click(assign);
+  expect(
+    await screen.findByText(`staff was not assigned: ${AUTHENTICATOR_REQUIRED}`)
+  ).toBeVisible();
+  expect(staff).toBeChecked();
+  expect(supervisor).toBeChecked();
+  expect(checked).toHaveBeenCalledOnce();
+  expect(given).not.toHaveBeenCalled();
 });
 
 it("ends the page when only the look before a role is given is refused, and sends no role", async () => {

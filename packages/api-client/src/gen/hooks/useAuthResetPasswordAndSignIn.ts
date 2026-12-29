@@ -61,6 +61,7 @@ export function authResetPasswordAndSignInMutationOptions<TContext = unknown>(
  * `POST /api/v1/auth/password/reset/sign-in`
  * @description Same link and password rules as /auth/password/reset, then opens a session so the person is signed in. Every other session ends. An account with two-step verification must send totp_code: without a right one nothing changes and the link stays usable (400, 'Two-factor authentication code required or invalid'). An account still waiting to set a password gets session null.
  * @summary Reset the password and sign in
+ * @deprecated
  */
 export function useAuthResetPasswordAndSignIn<TContext>(
   options: {

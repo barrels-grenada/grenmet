@@ -10,7 +10,7 @@ area you change before editing it, and update it in the same PR.
 
 ## Invariants
 
-- **Routes:** all under `/api/v1/auth`; no new prefixes or aliases; never an email or personal data in a path. Rate-limited endpoints use `src.rate_limit.limiter`; keep limits on every new unauthenticated route; mail limits key on `rate_limit.mail_limit_address`. Only the handoff redeem reads `X-Visitor-IP`. Phone code delivery stays `disabled` in production until a provider is approved.
+- **Routes:** all under `/api/v1/auth`; no new prefixes or aliases; never an email or personal data in a path. Rate-limited endpoints use `src.rate_limit.limiter`; keep limits on every new unauthenticated route; mail limits key on `rate_limit.mail_limit_address`. `X-Visitor-IP`: only redeem, mail, `request_ip`. Phone code delivery stays `disabled` in production until a provider is approved.
 - **Account deletion is anonymisation (ADR-0058 s7, #1375):** `service.delete_user` never removes the `user` row; it anonymises, revokes, removes role links and audits `account_deletion`. Products clear data through `Domain.account_deletion` steps; auth imports no product. A new personal column is nulled in `_anonymise_fields` and the Core `update(User)` in `delete_user`; the rest and the download (#2921): `docs/api/auth-reference.md` → Personal data, Download your data. Any path that changes `User.email` or deletes a user calls `contacts.service.unlink_account` (#1384); a new real address also calls `totp_enrolment.ensure_email_change_allowed` and re-sets `email_verification_required`.
 - **Passwords max 72 bytes (bcrypt 5):** every new-password field is `Annotated[str, BcryptSafe]`; login and verification fields must not use it; `verify_password` never raises.
 - **Email verification never gates access** (ADR-0018): a code sign-in is the verification and sets `email_verified_at`; admin approval never sets it; staff-role and owner/admin gates accept admin-activated accounts as verified.
@@ -32,7 +32,7 @@ area you change before editing it, and update it in the same PR.
 - **Lock order (#3357, #3364):** lock the account row first, then credential rows, then session rows; never a session before its account.
 - **Sign-in audit:** Google finish writes `google_sign_in`, handoff redeem `handoff_sign_in` (no secrets); a refusal for a known account writes `sign_in_failed`. A console grant is capped at the person's scheduled end date and audited `CAP_TO_END_DATE` (#3628).
 - **Sign-in links (#3976):** a `code-link` challenge is spent with its code; a `browser_nonce` link finishes only in that browser (403 `other_device`); the newsletter confirmation never creates a session, account or Terms. Phone apps' `/auth/apps/{app}/email-code/*` answer 410 when `PUBLIC_CLIENT_EMAIL_CODE_ENABLED` is false.
-- Activation uses hashed, expiring, one-use challenges; audit events carry no secrets (`docs/operations/staff-onboarding.md`). Step-up and passkeys as two-step (`second_factor.py`, `passkeys/two_step.py`; never for superusers): `docs/security.md`. First password: `password_add.py` docstring.
+- Activation uses hashed, expiring, one-use challenges; audit events carry no secrets (`docs/operations/staff-onboarding.md`). Step-up and passkeys as two-step (`second_factor.py`, `passkeys/two_step.py`; never for superusers): `docs/security.md`. First password: `password_add.py`; lock: `session_lock.py`.
 
 ## Read before you change
 

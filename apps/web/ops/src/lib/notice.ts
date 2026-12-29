@@ -58,6 +58,7 @@ const SUBJECT = {
   reopen: "Incident reopened.",
   close: "Incident closed.",
   comment: "Update added.",
+  "handover-withdraw": "Handover withdrawn.",
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
   // Safety (one code for each change of an issue).

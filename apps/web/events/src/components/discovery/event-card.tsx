@@ -87,7 +87,7 @@ export function EventCard({
             {event.recurrence}
           </p>
         ) : null}
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
           <GoingAvatars names={event.goingNames} total={event.goingCount} />
           <span className="text-caption shrink-0 font-semibold">
             {priceLabel(event)}
@@ -104,7 +104,7 @@ export function EventCard({
   // The save button is a sibling of the link, not inside it: interactive
   // elements must not nest inside an anchor.
   return (
-    <div className="relative h-full">
+    <div className="relative h-full min-w-0">
       <Link
         className="focus-visible:outline-ring block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4"
         href={href ?? `/events/${event.slug}`}
@@ -113,8 +113,12 @@ export function EventCard({
       </Link>
       <SaveButton
         className={cn(
-          "absolute top-3",
-          layout === "row" ? "left-20 sm:left-32" : "right-3"
+          "absolute",
+          // The small phone picture has one free corner: the top right one is too
+          // near the date.
+          layout === "row"
+            ? "top-12 left-2 sm:top-3 sm:left-32"
+            : "top-3 right-3"
         )}
         initiallySaved={event.viewerSaved ?? false}
         slug={event.slug}

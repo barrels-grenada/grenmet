@@ -24,9 +24,10 @@ export function AccountChanged() {
   if (!change) return null;
   const { page, signedIn } = change;
   // One person can have two accounts under the same name.
-  const sameName = page.name === signedIn.name;
+  const sameName = page.name === signedIn?.name;
   const pageName = sameName ? page.email : page.name;
-  const signedInName = sameName ? signedIn.email : signedIn.name;
+  const signedInName =
+    (sameName ? signedIn?.email : signedIn?.name) ?? "another person";
   return (
     <AlertDialog onOpenChange={(open) => !open && closeAccountChange()} open>
       <AlertDialogContent className="data-[size=default]:sm:max-w-lg">
@@ -43,8 +44,8 @@ export function AccountChanged() {
         <ul className="list-disc space-y-2 pl-5 text-sm">
           <li>
             Are you {pageName}? Keep this page open. Ask {signedInName} first:
-            the next step signs {signedInName} out everywhere, also on other
-            computers and phones. Then, in{" "}
+            the next step signs {signedInName} out here, and can end the other
+            staff apps on this computer too. Then, in{" "}
             <a
               className="text-primary underline"
               href="/"
@@ -53,13 +54,14 @@ export function AccountChanged() {
             >
               a new tab
             </a>
-            , choose Log out of all apps and sign in as yourself. Come back here
+            , choose Not you? at the top and sign in as yourself. Come back here
             and check first that the page shows what your step was for: the same
             hour, day or person. Then do it again.
           </li>
           <li>
-            Are you {signedInName}? Reload this page before you enter anything.
-            What {pageName} typed then leaves this page, so ask first.
+            Are you {signedIn ? signedInName : "somebody else"}? Reload this
+            page before you enter anything. What {pageName} typed then leaves
+            this page, so ask first.
           </li>
         </ul>
         <AlertDialogFooter>

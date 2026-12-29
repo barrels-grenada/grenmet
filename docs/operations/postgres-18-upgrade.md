@@ -282,7 +282,9 @@ Moved together in the pull request that added the script and the workflow:
   path the database image declares, so it starts on 17 and 18)
 
 Still per environment, at its upgrade: the GitHub variables `CORE_POSTGRES_IMAGE` and
-`CORE_PGDATA_VOLUME`. After both environments run 18, a follow-up can set
+`CORE_PGDATA_VOLUME`. With production's upgrade, `REHEARSAL_POSTGRES_IMAGE` in
+`scripts/production/restore-drill.py` moves to the 18 image too. After both environments
+run 18, a follow-up can set
 `PGDATA_VOLUME` in the environment files to the 18 volumes, delete `CORE_PGDATA_VOLUME`,
 move it out of `pending` in `scripts/ci/environment-settings.json`, and drop 17 from
 `render-env.py`.

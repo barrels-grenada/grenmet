@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-404 variables.
+413 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -105,8 +105,10 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `CAP_SIGNING_KEY` | api: cap | yes | no | hidden (secret) |
 | `CAP_SIGNING_KEY_REF` | api: cap | no | no | `"cap-signing-key"` |
 | `CAP_SSO_CLIENT_SECRET` | api: auth; web: cap | yes | no | hidden (secret) |
+| `CARPARK_APP_URL` | api: auth | no | no | `"https://park.barrels.gd"` |
 | `CDSAPI_KEY` | api: environmental | yes | no | hidden (secret) |
 | `CDSAPI_URL` | api: environmental | no | no | `"https://ads.atmosphere.copernicus.eu/api"` |
+| `CF_PAGES_BRANCH` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
 | `CMS_API_URL` | web: gms | no | no | unset |
 | `CMS_APP_URL` | api: auth | no | no | `"http://localhost:3006"` |
 | `CMS_DEPARTMENT_ID` | web: cms | no | no | `"GMS"` |
@@ -141,7 +143,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EMAIL_HASH_PEPPER` | api: settings | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
 | `EMAIL_RENDER_SECRET` | api: email_config; web: auth | yes | no | hidden (secret) |
 | `EMAIL_RENDER_URL` | api: email_config | no | no | unset |
-| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | api: email_config | no | no | `48` |
+| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | api: email_config | no | no | computed |
 | `EMAIL_TEST_USER` | api: email_config | no | no | `"test@example.com"` |
 | `ENVIRONMENT` | api: auth, janitorial/migrations/env, operations/histories, settings, transport/migrations/env, wxproducts/migrations/env, wxwatch/migrations/env | no | no | api auth, api settings: `"local"`; api janitorial/migrations/env, api operations/histories, api transport/migrations/env, api wxproducts/migrations/env, api wxwatch/migrations/env: unset |
 | `ENVIRONMENT_FORECAST_HOURS` | api: environmental | no | no | `120` |
@@ -156,6 +158,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `EONET_STALE_AFTER_HOURS` | api: environmental | no | no | `8` |
 | `EREGISTER_DATABASE_URL` | api: eregister | yes | no | hidden (secret) |
 | `EREGISTER_DB_NAME` | api: eregister/migrations/env | no | no | `"eregister"` |
+| `EREGISTER_OBS_EMAIL_USEFUL_MINUTES` | api: eregister | no | no | `60` |
 | `EREGISTER_OBS_RECIPIENTS` | api: eregister | no | no | `""` |
 | `EREGISTER_SEND_REQUIRE_ACCEPTED` | api: eregister | no | no | `true` |
 | `EVENTS_APP_URL` | api: auth; web: account, auth | no | no | api auth: `"http://localhost:3009"`; web account, web auth: unset |
@@ -177,6 +180,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `FRONTEND_HOST` | api: settings | no | no | unset |
 | `GAA_ADMIN_APP_URL` | api: auth; web: hr | no | no | `"http://localhost:3001"` |
 | `GAA_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: gaa-admin | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
+| `GAA_LAUNCHED` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
+| `GAA_SHOW_CAREERS` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
+| `GAA_SHOW_NEWS` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
+| `GAA_SHOW_TENDERS` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
+| `GAA_SITE_URL` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
 | `GAMES_SITE_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
 | `GMSDASH_APP_URL` | api: auth | no | no | `"http://localhost:3013"` |
 | `GMSDASH_SESSION_COOKIE_NAME` | web: gmsdash | no | no | `"gmsdash_session"` |
@@ -196,6 +204,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `JANITORIAL_DATABASE_URL` | api: janitorial | yes | no | hidden (secret) |
 | `JANITORIAL_DB_NAME` | api: janitorial/migrations/env | no | no | computed |
 | `JANITOR_APP_URL` | api: auth; web: gaa-admin | no | no | api auth: `"https://janitor.barrels.gd"`; web gaa-admin: unset |
+| `LEARN_SITE_URL` | web: learn | no | no | see `apps/web/learn/src/env.ts` |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | api: auth | no | no | `900` |
 | `LOGIN_LOCKOUT_SECONDS` | api: auth | no | no | `900` |
 | `LOGIN_MAX_FAILED_ATTEMPTS` | api: auth | no | no | `5` |
@@ -238,10 +247,10 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
 | `NEXT_PHASE` | web: account | no | no | unset |
-| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: bus, janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
-| `NEXT_PUBLIC_AUTH_APP_URL` | web: games | no | no | see `apps/web/games/src/env.ts` |
+| `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin, mbia, signal; pwa: bus, carpark, janitor, salesbus, shopkeeper | no | no | web docs, web mbia, web signal: `"http://localhost:8000"`; web gaa-admin: `""`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa carpark: see `apps/pwa/carpark/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_AUTH_APP_URL` | web: games, learn | no | no | web games: see `apps/web/games/src/env.ts`; web learn: see `apps/web/learn/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
-| `NEXT_PUBLIC_AUTH_URL` | pwa: bus, janitor, salesbus, shopkeeper | no | no | pwa bus: see `apps/pwa/bus/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NEXT_PUBLIC_AUTH_URL` | pwa: bus, carpark, janitor, salesbus, shopkeeper | no | no | pwa bus: see `apps/pwa/bus/src/env.ts`; pwa carpark: see `apps/pwa/carpark/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
 | `NEXT_PUBLIC_GMS_APP_URL` | web: gmsdash | no | no | unset |
 | `NEXT_PUBLIC_POSTHOG_HOST` | web: auth, docs, gaa-admin, gms | no | no | `"https://us.i.posthog.com"` |
@@ -252,12 +261,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr, ops; pwa: bus | no | no | web account, web admin, web auth, web bookings, web gaa-admin, web gmsdash, web hr, web ops: `"development"`; pwa bus: see `apps/pwa/bus/src/env.ts` |
+| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr, ops; pwa: bus, carpark, janitor, salesbus, shopkeeper | no | no | web account, web admin, web auth, web bookings, web gaa-admin, web gmsdash, web hr, web ops: `"development"`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa carpark: see `apps/pwa/carpark/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NON_PRODUCTION_RECIPIENTS` | api: email_config | no | no | `""` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
-| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `5` |
+| `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `11` |
 | `NOTIFICATIONS_WEB_BASE_URL` | api: notifications | no | no | `"http://localhost:3001"` |
 | `OPENSKY_API_URL` | api: flights | no | no | `"https://opensky-network.org/api"` |
 | `OPENSKY_CLIENT_ID` | api: flights | no | no | unset |
@@ -335,7 +344,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
 | `SESSION_IDLE_DAYS` | api: auth | no | no | `14` |
 | `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | api: auth | no | no | `12` |
-| `SESSION_PRIVILEGED_IDLE_MINUTES` | api: auth | no | no | `30` |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | api: auth | no | no | `60` |
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
 | `SHOPKEEPER_APP_URL` | api: auth | no | no | `"https://shopkeeper.barrels.gd"` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |

@@ -1,3 +1,4 @@
+import { SIGN_IN_OPEN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { CapAlertPublic, CapInfoPublic } from "@barrelsgd/api-client";
 import {
   act,
@@ -1282,7 +1283,9 @@ describe("approval and publishing by a colleague", () => {
     show(deskAlert({ lifecycle_state: "APPROVED" }));
     await take("Publish", "Publish real warning");
     expect(
-      await screen.findByRole("link", { name: "Sign in again" })
+      await screen.findByRole("link", {
+        name: "Sign in again (opens a new tab)",
+      })
     ).toHaveAttribute("href", "/desk/signin");
   });
 });
@@ -1885,5 +1888,275 @@ describe("a self-approved warning awaiting review", () => {
     );
     expect(screen.getByText(SELF_APPROVED_REVIEWED)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+  });
+});
+
+const OPEN_AGAIN = /The desk is open again\. The last step was not done/u;
+const TRY_HERE = /try again here/u;
+const AUDIT_NOTE = "Note for the audit history (optional)";
+describe("the desk was locked as a step was sent", () => {
+  const unlock = () =>
+    act(() => {
+      window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
+    });
+  const LOCKED =
+    "The desk was locked, so this was not done. Unlock it, then retry.";
+  const saysSo = () => screen.findByText(LOCKED);
+
+  it("keeps the page and the note, and reads it again once unlocked", async () => {
+    api.capApproveAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    fireEvent.change(screen.getByLabelText(AUDIT_NOTE), {
+      target: { value: "Checked with the radar" },
+    });
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await saysSo()).toBeVisible();
+    expect(router.refresh).not.toHaveBeenCalled();
+    unlock();
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.queryByText(LOCKED)).toBeNull();
+    expect(screen.getByText(OPEN_AGAIN)).toBeVisible();
+    expect(screen.getByLabelText(AUDIT_NOTE)).toHaveValue(
+      "Checked with the radar"
+    );
+  });
+
+  it("keeps the reason of an emergency publish", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+
+    expect(await saysSo()).toBeVisible();
+    expect(router.refresh).not.toHaveBeenCalled();
+    unlock();
+    expect(screen.queryByText(LOCKED)).toBeNull();
+    expect(screen.getByText(OPEN_AGAIN)).toBeVisible();
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
+  });
+
+  it("hears an unlock from the moment it says that the desk was locked", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    const seen = new MutationObserver(() => {
+      if (!screen.queryByText(LOCKED)) return;
+      seen.disconnect();
+      window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    await confirm("Confirm emergency publish");
+
+    expect(await screen.findByText(OPEN_AGAIN)).toBeVisible();
+    expect(screen.queryByText(LOCKED)).toBeNull();
+  });
+
+  it("asks for the reason again when the warning has another text by then", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(
+      refused(401, "locked", "session_locked")
+    );
+    const { rerender } = show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+    await saysSo();
+    unlock();
+    rerender(
+      <AlertActions
+        alert={deskAlert({ content_version: "version-2" })}
+        permissions={ALL}
+        userId="someone-else"
+      />
+    );
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("");
+  });
+});
+
+const STANDS = /The warning is awaiting approval/u;
+
+describe("another person signed in after the page was opened", () => {
+  const SIGNED_IN_NOW = "Not done: Ben Next is signed in now.";
+
+  function accountChanged() {
+    const error = Object.assign(new Error("failed"), {
+      data: { code: "account_changed", signed_in: "Ben Next" },
+      name: "ResponseError",
+      status: 412,
+    });
+    return { unwrap: () => Promise.reject(error) };
+  }
+
+  it("names them, stops the steps and keeps this page", async () => {
+    acceptAll();
+    api.capApproveAlert.mockReturnValue(accountChanged());
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(api.capPublishAlert).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Approve and publish" })
+    ).toBeEnabled();
+  });
+
+  it("keeps the note when the read before the first step finds it", async () => {
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    api.capGetAlert.mockReset();
+    api.capGetAlert.mockReturnValue(accountChanged());
+    fireEvent.change(screen.getByLabelText(AUDIT_NOTE), {
+      target: { value: "Checked with the radar" },
+    });
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(api.capApproveAlert).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(AUDIT_NOTE)).toHaveValue(
+      "Checked with the radar"
+    );
+  });
+
+  it("takes no further step from a page whose first step was done", async () => {
+    acceptAll();
+    api.capApproveAlert.mockReturnValue(accountChanged());
+    show(own({ lifecycle_state: "DRAFT" }), ALL, AUTHOR);
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(api.capSubmitAlert).toHaveBeenCalledOnce();
+    expect(screen.queryByText(TRY_HERE)).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(STANDS);
+    expect(
+      screen.getByRole("button", { name: "Load this page again" })
+    ).toBeEnabled();
+    const again = screen.getByRole("button", { name: "Approve and publish" });
+    expect(again).toBeDisabled();
+    fireEvent.click(again);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page and the reason after an emergency publish that was not done", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(accountChanged());
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+
+    expect(await screen.findByText(SIGNED_IN_NOW)).toBeVisible();
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
+  });
+
+  it("says so when the check was the first to find it", async () => {
+    api.capValidateAlert.mockReturnValue(accountChanged());
+    show(deskAlert());
+    expect(
+      await screen.findByText(
+        "The check was not made: Ben Next is signed in now."
+      )
+    ).toBeVisible();
+  });
+});
+
+describe("two-step sign-in is missing by then", () => {
+  const NO_CODE = "Not done: your sign-in did not use your authenticator.";
+  const NEW_TAB = { name: "Sign in (opens a new tab)" };
+
+  function noTwoStep() {
+    const error = Object.assign(new Error("failed"), {
+      data: {
+        detail:
+          "Sign in again with your authenticator or recovery code before using privileged staff tools",
+      },
+      name: "ResponseError",
+      status: 403,
+    });
+    return { unwrap: () => Promise.reject(error) };
+  }
+
+  it("says that nothing was published, and keeps the page and the reason", async () => {
+    api.capEmergencyPublishAlert.mockReturnValue(noTwoStep());
+    show(deskAlert());
+    fireEvent.click(screen.getByText("Emergency publish"));
+    fireEvent.change(screen.getByLabelText(REASON), {
+      target: { value: "Flash flood under way" },
+    });
+    await confirm("Confirm emergency publish");
+
+    expect(await screen.findByText(NO_CODE)).toBeVisible();
+    expect(screen.getByText(TRY_HERE)).toBeVisible();
+    expect(screen.getByRole("link", NEW_TAB)).toHaveAttribute(
+      "target",
+      "_blank"
+    );
+    // Read again, the page would be the sign-in page.
+    expect(router.refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Emergency publish"));
+    expect(screen.getByLabelText(REASON)).toHaveValue("Flash flood under way");
+  });
+
+  it("does not ask to load the page again when the read before the first step finds it", async () => {
+    show(own({ lifecycle_state: "SUBMITTED" }), ALL, AUTHOR);
+    api.capGetAlert.mockReset();
+    api.capGetAlert.mockReturnValue(noTwoStep());
+    fireEvent.change(screen.getByLabelText(AUDIT_NOTE), {
+      target: { value: "Checked with the radar" },
+    });
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(NO_CODE)).toBeVisible();
+    expect(screen.getByText(TRY_HERE)).toBeVisible();
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Reload the page");
+    expect(api.capApproveAlert).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(AUDIT_NOTE)).toHaveValue(
+      "Checked with the radar"
+    );
+  });
+
+  it("takes no further step from a page whose first step was done", async () => {
+    acceptAll();
+    api.capApproveAlert.mockReturnValue(noTwoStep());
+    show(own({ lifecycle_state: "DRAFT" }), ALL, AUTHOR);
+    await take("Approve and publish", "Publish real warning");
+
+    expect(await screen.findByText(NO_CODE)).toBeVisible();
+    expect(screen.queryByText(TRY_HERE)).toBeNull();
+    const notice = screen.getByRole("alert");
+    expect(notice).toHaveTextContent(STANDS);
+    expect(notice).toHaveTextContent("with your authenticator or a recovery");
+    expect(notice).not.toHaveTextContent("somebody else");
+    expect(
+      screen.getByRole("button", { name: "Load this page again" })
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Approve and publish" })
+    ).toBeDisabled();
+    expect(screen.getByText("Load this page again first")).toBeVisible();
+    expect(
+      screen.queryByText("Wait for the current step to finish")
+    ).toBeNull();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });

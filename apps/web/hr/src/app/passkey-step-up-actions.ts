@@ -13,6 +13,7 @@ import {
 } from "@/lib/hr-passkey-step-up";
 import type { PasskeyStepUpOutcome } from "@/lib/hr-passkey-step-up-shared";
 import { isOrganisationSlug, isStepUpSection } from "@/lib/hr-step-up";
+import { notDonePath, requirePageSession } from "@/lib/page-session";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
 
@@ -25,17 +26,22 @@ const SERVER_ERROR = 500;
  * its id in a cookie only the server reads, and sends the person to the auth page
  * with the id in the #fragment (never sent to a server). The return address is
  * built from a checked slug and a fixed section; a refusal comes back as
- * `?step_up=passkey-unavailable`. The read is never repeated here.
+ * `?step_up=passkey-unavailable`, and a form of another person goes to
+ * `/auth/not-done`. The read is never repeated here.
  */
 export async function startPasskeyStepUpAction(
   orgSlug: string,
-  section: string
+  section: string,
+  data: FormData
 ): Promise<void> {
   if (!(isOrganisationSlug(orgSlug) && isStepUpSection(section))) {
     redirect("/");
   }
   const back = `/${orgSlug}/payroll/${section}`;
-  const session = await requireSession(back);
+  const { refusal, session } = await requirePageSession(back, data);
+  if (refusal) {
+    redirect(notDonePath(back));
+  }
   let target: string | null = null;
   let problem = "failed";
   try {
@@ -63,7 +69,11 @@ export async function startPasskeyStepUpAction(
   redirect((target ?? `${back}?step_up=${problem}`) as Route);
 }
 
-/** Redeems the request this browser sent to the auth page; verified, or why not. */
+/**
+ * Redeems the request this browser sent to the auth page; verified, or why not. No
+ * form sends it, so it names no account: the API takes a request only from the
+ * person who started it.
+ */
 export async function redeemPasskeyStepUpAction(): Promise<PasskeyStepUpOutcome> {
   const session = await requireSession("/");
   const store = await cookies();

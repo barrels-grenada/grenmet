@@ -20,11 +20,15 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { isOffline } from "@barrelsgd/ui/lib/not-sent";
 import { onlineManager } from "@tanstack/react-query";
 import Link from "next/link";
-import type { FormEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import type { FormEvent, SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
-import { useAccountChange, useAccountClient } from "@/lib/page-account-client";
+import {
+  checkIfRefused,
+  useAccountChange,
+  useAccountClient,
+} from "@/lib/page-account-client";
 import { useEregisterCan, useRegisterAccess } from "./eregister-access";
 import type { StationSettings } from "./eregister-derived";
 import { withDerived } from "./eregister-derived";
@@ -40,7 +44,7 @@ import type {
   ReportList,
   ReportRow,
 } from "./eregister-reports";
-import { LatestReports } from "./eregister-reports";
+import { LatestReports, latestEntry } from "./eregister-reports";
 import {
   describeSends,
   failedReason,
@@ -59,8 +63,12 @@ import {
   SectionCard,
   TimeMarks,
 } from "./eregister-ui";
-import type { ApprovalController, SaveStatus } from "./eregister-workbook";
-import { ERegisterWorkbook } from "./eregister-workbook";
+import type {
+  ApprovalController,
+  SaveStatus,
+  ValidationIssue,
+} from "./eregister-workbook";
+import { ERegisterWorkbook, NOT_TAKEN } from "./eregister-workbook";
 
 // Modernised Meteorological Observations eRegister (station 78958, MBIA).
 // The register is backed by the dedicated FastAPI eRegister database. Until a
@@ -106,6 +114,7 @@ type SaveOutcome =
   | { kind: "saved"; record: RegisterObservationRead }
   | { kind: "approved"; id: string }
   | { kind: "confirm"; holder: RegisterObservationRead }
+  | { kind: "review" }
   | { kind: "rejected" }
   | null;
 
@@ -130,6 +139,7 @@ async function hourHolder(observedAt: string) {
     signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
     throwOnError: false,
   });
+  checkIfRefused(result.response);
   if (!result.data) throw new Error("The register did not say who holds it");
   return result.data.observations.find(holdsHour);
 }
@@ -169,10 +179,12 @@ function hourText(at: Date): string {
   return at.toISOString().slice(0, 16);
 }
 
-/** The order of the register's own list; entries of one hour keep their order. */
+/** The register lists the newest hour first, then the newest entry of that hour. */
 function newestFirst(items: RegisterObservationRead[]) {
   return [...items].sort(
-    (a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at)
+    (a, b) =>
+      Date.parse(b.observed_at) - Date.parse(a.observed_at) ||
+      Date.parse(b.created_at) - Date.parse(a.created_at)
   );
 }
 
@@ -230,8 +242,8 @@ function heldMessage(state: string): string {
 
 function unconfirmedMessage(sameValues: boolean): string {
   return sameValues
-    ? "Could not confirm whether it was approved. Try again to check, and do not save it again until it is confirmed."
-    : "Could not confirm whether the earlier values were approved. Your changes are not saved. Try again to check.";
+    ? "Could not confirm whether it was approved. Check the saved hour before pressing again."
+    : "Could not confirm whether the earlier values were approved. Your changes are not saved. Check the saved hour before pressing again.";
 }
 
 function toReportRows(
@@ -245,7 +257,10 @@ function toReportRows(
           .slice(0, 16)
           .replace("T", " ")
       : "Unknown",
-    message: observation.raw_tac ?? `Structured ${observation.kind} record`,
+    message:
+      observation.raw_tac ||
+      (observation.kind === "SYNOP" && observation.coded) ||
+      `Structured ${observation.kind} record`,
     state: observation.state,
   }));
 }
@@ -360,6 +375,12 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   const [liveObservations, setLiveObservations] = useState<
     RegisterObservationRead[]
   >([]);
+  const liveObservationsRef = useRef(liveObservations);
+  const [observationsMayBeStale, setObservationsMayBeStale] = useState(false);
+  // A QC decision can complete after the list has rendered again.
+  useLayoutEffect(() => {
+    liveObservationsRef.current = liveObservations;
+  }, [liveObservations]);
   // The clock when the day or the hour was typed, or the hour that an empty form starts
   // with: it gives them their month and year.
   const [typedAt, setTypedAt] = useState(() => new Date());
@@ -407,9 +428,23 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // The hour was changed under readings of another one.
   const earlierHour =
     readingsHour && readingsHour !== observedAt ? readingsHour : null;
-  const [validationIssues, setValidationIssues] = useState<
-    SynopValidationIssue[]
-  >([]);
+  // Kept here and not in the form, which goes away while the archive is open.
+  const [openSigns, setOpenSigns] = useState<readonly string[]>([]);
+  const [validationIssues, showValidationIssues] = useState<ValidationIssue[]>(
+    []
+  );
+  // The same list for what still runs: a paste can be refused during a check.
+  const issuesRef = useRef<ValidationIssue[]>([]);
+  function setValidationIssues(next: SetStateAction<ValidationIssue[]>): void {
+    issuesRef.current =
+      typeof next === "function" ? next(issuesRef.current) : next;
+    showValidationIssues(issuesRef.current);
+  }
+  /** What the register found, with what this page did not use: only an edit settles that. */
+  const withNotTaken = (found: readonly SynopValidationIssue[]) => [
+    ...issuesRef.current.filter(({ code }) => code === NOT_TAKEN),
+    ...found,
+  ];
   // The METAR of the last check, and whether it was asked for with COR.
   const [checkedMetar, setCheckedMetar] = useState<{
     correction: boolean;
@@ -426,6 +461,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // station amounts that the pressures are worked out from.
   const [approvedShown, setApprovedShown] = useState<string | null>(null);
   const [approvalNotes, setApprovalNotes] = useState(0);
+  const shownNotes = useRef(new Set<string>());
+  const notesReplacement = useRef<RegisterObservationRead | undefined>(
+    undefined
+  );
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   // True for the whole of an approval run (the lock), whatever message it shows.
   const [approvalBusy, setApprovalBusy] = useState(false);
@@ -435,16 +474,6 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     useState<StationSettings | null>(null);
   const [sending, setSendingState] = useState<SendingState>("loading");
   const shownKey = JSON.stringify([formKey, stationSettings]);
-  // New amounts change what the checks say: an open confirmation is stale.
-  const settingsSeen = useRef(stationSettings);
-  useEffect(() => {
-    if (settingsSeen.current === stationSettings) return;
-    settingsSeen.current = stationSettings;
-    setReplacement(null);
-    setApprovalStatus((current) =>
-      current === "confirming" ? "idle" : current
-    );
-  }, [stationSettings]);
   const [liveAviation, setLiveAviation] = useState<
     Record<"METAR" | "SPECI", ReportList>
   >({
@@ -615,7 +644,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       return null;
     }
     const { normalized, valid } = result.data;
-    const issues = result.data.issues ?? [];
+    const issues = withNotTaken(result.data.issues ?? []);
     if (normalized) storedRef.current.set(formKey, toBody({ ...normalized }));
     // The stored form of the values can show that the register holds them as approved
     // already. Then this is no correction after all, and the check is asked once more.
@@ -651,10 +680,31 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   // The question is about the notes of an earlier check.
   function closeApprovalQuestion() {
+    shownNotes.current.clear();
+    notesReplacement.current = undefined;
     setApprovalStatus((current) =>
       current === "confirming" ? "idle" : current
     );
   }
+
+  // Every question of the form is about what it holds. One place closes them all: after
+  // an edit, and after an entry that was not used. A new question belongs in here.
+  // An answer that comes after it opens none: what asks compares the count.
+  const closedCount = useRef(0);
+  function closeQuestions() {
+    closedCount.current += 1;
+    closeApprovalQuestion();
+    setReplacement(null);
+    sends.cancel();
+  }
+
+  // New amounts change what the checks say, so an open question is stale.
+  const settingsSeen = useRef(stationSettings);
+  useEffect(() => {
+    if (settingsSeen.current === stationSettings) return;
+    settingsSeen.current = stationSettings;
+    closeQuestions();
+  });
 
   async function validateDraft() {
     closeApprovalQuestion();
@@ -683,6 +733,39 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   function pendingApproval(): PendingApproval | null {
     const pending = unconfirmedRef.current;
     return pending?.iso === iso ? pending : null;
+  }
+
+  function approvalFailure(message: string) {
+    const pending = pendingApproval();
+    setApprovalStatus("error");
+    setApprovalMessage(
+      pending ? unconfirmedMessage(pending.key === formKey) : message
+    );
+  }
+
+  function reviewApprovalNotes(
+    issues: readonly ValidationIssue[],
+    closed: number,
+    confirmed?: RegisterObservationRead
+  ): boolean {
+    const notes = issues
+      .filter((issue) => issue.severity === "warning")
+      .map(({ cell, code, field, message }) =>
+        JSON.stringify([cell, code, field, message])
+      );
+    if (earlierHour) notes.push(JSON.stringify([earlierHour]));
+    if (notes.every((note) => shownNotes.current.has(note))) return false;
+    if (closed !== closedCount.current) {
+      approvalFailure(
+        "Not approved: the form was changed or left during the check. Read the notes and press again."
+      );
+      return true;
+    }
+    for (const note of notes) shownNotes.current.add(note);
+    notesReplacement.current = confirmed;
+    setApprovalNotes(notes.length);
+    setApprovalStatus("confirming");
+    return true;
   }
 
   /** The entries of the list for the hour shown. */
@@ -762,7 +845,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   }
 
   async function saveObservation(
-    confirmed?: RegisterObservationRead
+    confirmed?: RegisterObservationRead,
+    reviewNotes?: (issues: readonly ValidationIssue[]) => boolean
   ): Promise<SaveOutcome> {
     setSaveState("saving");
     // An unclear accept is settled before anything is saved: the register may
@@ -800,6 +884,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     if (!checked?.valid) {
       setSaveState(checked ? "idle" : "unchecked");
       return null;
+    }
+    if (reviewNotes?.(checked.issues)) {
+      setSaveState("idle");
+      return { kind: "review" };
     }
     const record = {
       station_id: STATION.number,
@@ -896,6 +984,48 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
   }
 
+  function showQcDecision(updated: RegisterObservationRead) {
+    setLiveObservations((current) =>
+      current.map((item) =>
+        item.id === updated.id
+          ? {
+              ...updated,
+              // The reply can be without the text; the text listed is of the old values.
+              coded:
+                updated.coded ??
+                (JSON.stringify(updated.body) === JSON.stringify(item.body) ||
+                sameBody(updated.body, item.body)
+                  ? item.coded
+                  : null),
+            }
+          : item
+      )
+    );
+    if (updated.state !== "rejected" || !updated.supersedes_id) return;
+    // The reject reply contains only the correction. Read the restored row.
+    const superseded = liveObservationsRef.current.find(
+      (item) => item.id === updated.supersedes_id && item.state === "superseded"
+    );
+    void hourHolder(updated.observed_at).then(
+      (restored) => {
+        // The API gives versions as fixed-width UTC strings with microseconds.
+        if (
+          !(restored && superseded) ||
+          restored.id !== superseded.id ||
+          restored.updated_at < superseded.updated_at
+        ) {
+          return;
+        }
+        setLiveObservations((current) =>
+          current.includes(superseded)
+            ? current.map((item) => (item === superseded ? restored : item))
+            : current
+        );
+      },
+      () => setObservationsMayBeStale(true)
+    );
+  }
+
   async function saveCorrection(
     holder: RegisterObservationRead,
     body: Record<string, unknown>
@@ -923,7 +1053,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   function finishSave(result: SaveResult, replacedId?: string): SaveOutcome {
     if (result.error || !result.data) {
       if (result.response?.status === 422 && isSynopRefusal(result.error)) {
-        setValidationIssues(result.error.detail.issues);
+        setValidationIssues(withNotTaken(result.error.detail.issues));
         setValidationState("invalid");
         setSaveState("idle");
         return null;
@@ -935,17 +1065,18 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setSaveState("saved");
     markKept();
     savedRef.current = { key: formKey, record: saved };
-    // An in-place update of the observer's own draft keeps its id.
+    // An in-place update of the observer's own draft keeps its id. Nothing is cut from
+    // the list: COR and a rejection need this entry and the one it replaced.
     setLiveObservations((current) => {
       const others = current.filter((item) => item.id !== saved.id);
-      return [
+      return newestFirst([
         saved,
         ...others.map((item) =>
           item.id === replacedId
             ? { ...item, state: "superseded" as const }
             : item
         ),
-      ].slice(0, 24);
+      ]);
     });
     setLiveState("ready");
     return { kind: "saved", record: saved };
@@ -964,18 +1095,29 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // A call that throws (offline) must not leave the form on "saving".
   async function persistDraft(
     action: SaveAction,
-    confirmed?: RegisterObservationRead
+    confirmed?: RegisterObservationRead,
+    closed = closedCount.current
   ): Promise<SaveOutcome> {
     if (action === "draft") closeApprovalQuestion();
     if (noSignal()) return null;
     setSaving(true);
     try {
-      const result = await saveObservation(confirmed);
+      const result = await saveObservation(
+        confirmed,
+        action === "approve"
+          ? (issues) => reviewApprovalNotes(issues, closed, confirmed)
+          : undefined
+      );
       if (result?.kind === "confirm") {
         // Another entry holds the hour, or other values in the same one: the readings
         // are only here, and nothing of them can be sent.
         forgetKept();
         sends.cancel();
+        if (closed !== closedCount.current) {
+          // Not saved, and said so: the next press asks about what the form holds then.
+          setSaveState("error");
+          return null;
+        }
         setSaveState("idle");
         setApprovalStatus("idle");
         setReplacement({ action, holder: result.holder });
@@ -1006,7 +1148,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     if (saved?.key === formKey) return saved.record.id;
     const result = await persistDraft("draft");
     if (!result || result.kind === "rejected") return null;
-    if (result.kind === "confirm") return;
+    if (result.kind === "confirm" || result.kind === "review") return;
     return result.kind === "saved" ? result.record.id : result.id;
   });
 
@@ -1065,6 +1207,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
         throwOnError: false,
       });
+      checkIfRefused(holders.response);
       held = holders.data?.observations.find((item) => item.id === pending.id);
     } catch {
       held = undefined;
@@ -1091,7 +1234,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     return { kind: "unknown" };
   }
 
-  async function runApproval(confirmed?: RegisterObservationRead) {
+  async function runApproval(
+    confirmed?: RegisterObservationRead,
+    closed = closedCount.current
+  ) {
     const pending = pendingApproval();
     if (pending) {
       const settled = await settleApproval(pending);
@@ -1112,20 +1258,18 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       // Held and not approved: the approval below goes on with the values shown, and
       // asks first when the entry was changed.
     }
-    const result = await persistDraft("approve", confirmed);
+    const result = await persistDraft("approve", confirmed, closed);
     if (result?.kind === "rejected") {
-      setApprovalStatus("error");
-      setApprovalMessage("Not approved: the observation was not saved.");
+      approvalFailure("Not approved: the observation was not saved.");
       return;
     }
     if (!result) {
-      setApprovalStatus("error");
-      setApprovalMessage(
+      approvalFailure(
         "Not approved: the observation was not saved. Fix any errors above, or try again."
       );
       return;
     }
-    if (result.kind === "confirm") return;
+    if (result.kind === "confirm" || result.kind === "review") return;
     if (result.kind === "approved") {
       await announceApproved(result.id);
       return;
@@ -1237,8 +1381,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     try {
       await work();
     } catch {
-      setApprovalStatus("error");
-      setApprovalMessage(
+      approvalFailure(
         "Something went wrong and it is not certain whether it was approved. Check the observation list before trying again."
       );
     } finally {
@@ -1249,31 +1392,25 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   const startApproval = () =>
     guardedApproval(async () => {
+      shownNotes.current.clear();
+      const closed = closedCount.current;
       const checked = await checkObservation();
       if (!checked?.valid) {
-        setApprovalStatus("error");
-        setApprovalMessage(
+        approvalFailure(
           checked
             ? "Not approved: fix the errors listed above."
             : "Not approved: the checks could not run. Try again."
         );
         return;
       }
-      const notes =
-        checked.issues.filter((issue) => issue.severity === "warning").length +
-        (earlierHour ? 1 : 0);
-      if (notes > 0) {
-        setApprovalNotes(notes);
-        setApprovalStatus("confirming");
-        return;
-      }
-      await runApproval();
+      if (reviewApprovalNotes(checked.issues, closed)) return;
+      await runApproval(undefined, closed);
     });
 
   const approval: ApprovalController = {
     busy: approvalBusy,
-    cancel: () => setApprovalStatus("idle"),
-    confirm: () => guardedApproval(runApproval),
+    cancel: closeApprovalQuestion,
+    confirm: () => guardedApproval(() => runApproval(notesReplacement.current)),
     message: approvalMessage,
     start: startApproval,
     status: approvalStatus,
@@ -1305,12 +1442,13 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   function resetForm(at: Date) {
     formRef.current += 1;
     savedRef.current = null;
-    setReplacement(null);
+    closeQuestions();
     setTypedAt(at);
     setStructuredValues(emptyForm(sessionUser.full_name, hourOf(at)));
     setKeptValues(null);
     setReadingsHour(null);
     setValidationIssues([]);
+    setOpenSigns([]);
     setCheckedMetar(null);
     setValidationState("idle");
     setSaveState("idle");
@@ -1403,7 +1541,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     METAR: live ? liveAviation.METAR : registerStatus,
     SPECI: live ? liveAviation.SPECI : registerStatus,
   };
-  const latestBody = liveObservations[0]?.body;
+  const latest = latestEntry(liveObservations);
+  const latestBody = latest?.body;
   const latestValues: Record<string, string> =
     live && latestBody
       ? Object.fromEntries(
@@ -1440,9 +1579,13 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         metarPreview={metarPreview}
         observedAt={observedAt}
         onBack={() => {
-          setReplacement(null);
+          closeQuestions();
           setView("archive");
         }}
+        onCloseQuestions={closeQuestions}
+        onOpenSign={(column) =>
+          setOpenSigns((open) => [...new Set([...open, column])])
+        }
         onSaveStationSettings={
           can("eregister.stations.manage") ? saveStationSettings : undefined
         }
@@ -1465,12 +1608,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           setSaveState((current) =>
             current === "unchanged" || current === "saved" ? "idle" : current
           );
-          setReplacement(null);
-          // A question about sending was about the values before this edit.
-          sends.cancel();
+          closeQuestions();
           if (key === "day" || key === "time_utc") setTypedAt(new Date());
           setStructuredValues((current) => ({ ...current, [key]: value }));
         }}
+        openSigns={openSigns}
         replacement={
           replacement
             ? {
@@ -1495,7 +1637,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
   }
 
-  const lastObserved = lastObservedLabel(liveState, liveObservations[0]);
+  const lastObserved = lastObservedLabel(liveState, latest);
 
   return (
     <div className="flex flex-col gap-6">
@@ -1675,14 +1817,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       </div>
 
       {live ? (
-        <QcQueue
-          onDecided={(updated) =>
-            setLiveObservations((current) =>
-              current.map((item) => (item.id === updated.id ? updated : item))
-            )
-          }
-          userId={sessionUser.id}
-        />
+        <QcQueue onDecided={showQcDecision} userId={sessionUser.id} />
       ) : null}
 
       {/* Daily summaries beside the latest reports */}
@@ -1696,7 +1831,15 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
             are shown.
           </p>
         </SectionCard>
-        <div className="min-w-80 flex-1">
+        <div className="min-w-0 shrink grow basis-80">
+          {observationsMayBeStale ? (
+            <p
+              className="mb-3 rounded-lg border px-4 py-3 text-sm"
+              role="alert"
+            >
+              The observation list may be out of date, so reload the page.
+            </p>
+          ) : null}
           <LatestReports reports={reports} />
         </div>
       </div>

@@ -8,7 +8,7 @@ import { fileShiftExchangeAction } from "./actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({
+  getSession: vi.fn(async () => ({
     accessToken: "tok-1",
     userId: "22222222-2222-4222-8222-222222222222",
   })),
@@ -41,6 +41,7 @@ const VALID = {
 
 function form(values: Record<string, string>) {
   const data = new FormData();
+  data.set("page_account", "22222222-2222-4222-8222-222222222222");
   for (const [key, value] of Object.entries(values)) {
     data.set(key, value);
   }

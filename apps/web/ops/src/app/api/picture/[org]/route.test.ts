@@ -5,7 +5,8 @@ vi.mock("@/lib/load-picture", () => ({
   loadPicture: (...args: unknown[]) => loadPicture(...args),
 }));
 vi.mock("@/lib/session", () => ({
-  getSession: () => Promise.resolve({ accessToken: "token-01" }),
+  // A poll that counted as activity would keep an unattended page open.
+  getSessionForPoll: () => Promise.resolve({ accessToken: "token-01" }),
 }));
 
 import { GET } from "./route";

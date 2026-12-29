@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { REFUSED_GATE, STAFF_ID } from "@/test/desk-gate.fixture";
 
 const mocks = vi.hoisted(() => {
   class FakeAuthApiError extends Error {
@@ -37,7 +38,7 @@ const STAFF = {
   name: "Forecaster",
   permissions: { importAlert: true, read: true } as never,
   status: "staff",
-  userId: "u1",
+  userId: STAFF_ID,
 };
 
 describe("importAlertAction", () => {
@@ -47,9 +48,16 @@ describe("importAlertAction", () => {
     mocks.reportError.mockReset();
   });
 
+  it("does nothing for a page that another account opened", async () => {
+    mocks.getDeskGate.mockResolvedValue(STAFF);
+    const outcome = await importAlertAction(GOOD, "somebody-else");
+    expect(outcome).toMatchObject({ ok: false, error: { kind: "account" } });
+    expect(mocks.importAlert).not.toHaveBeenCalled();
+  });
+
   it("asks for sign-in when the session has ended and does not import", async () => {
     mocks.getDeskGate.mockResolvedValue({ status: "signed-out" });
-    const outcome = await importAlertAction(GOOD);
+    const outcome = await importAlertAction(GOOD, STAFF_ID);
     expect(outcome).toMatchObject({ ok: false, error: { kind: "session" } });
     expect(mocks.importAlert).not.toHaveBeenCalled();
   });
@@ -59,7 +67,7 @@ describe("importAlertAction", () => {
       ...STAFF,
       permissions: { importAlert: false, read: true },
     });
-    const outcome = await importAlertAction(GOOD);
+    const outcome = await importAlertAction(GOOD, STAFF_ID);
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "not-allowed" },
@@ -68,11 +76,8 @@ describe("importAlertAction", () => {
   });
 
   it("refuses an account that is staff but not refused by the gate", async () => {
-    mocks.getDeskGate.mockResolvedValue({
-      email: "x@example.org",
-      status: "refused",
-    });
-    const outcome = await importAlertAction(GOOD);
+    mocks.getDeskGate.mockResolvedValue(REFUSED_GATE);
+    const outcome = await importAlertAction(GOOD, STAFF_ID);
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "not-allowed" },
@@ -82,7 +87,10 @@ describe("importAlertAction", () => {
 
   it("rejects an unconfirmed import before any network call", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
-    const outcome = await importAlertAction({ ...GOOD, reviewed: false });
+    const outcome = await importAlertAction(
+      { ...GOOD, reviewed: false },
+      STAFF_ID
+    );
     expect(outcome).toMatchObject({ ok: false, error: { kind: "validation" } });
     expect(mocks.importAlert).not.toHaveBeenCalled();
   });
@@ -90,11 +98,14 @@ describe("importAlertAction", () => {
   it("sends only the validated fields with the staff token", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
     mocks.importAlert.mockResolvedValue({ id: ID, schema_conformant: true });
-    const outcome = await importAlertAction({
-      ...GOOD,
-      extra: "dropped",
-      value: "  <alert/>  ",
-    });
+    const outcome = await importAlertAction(
+      {
+        ...GOOD,
+        extra: "dropped",
+        value: "  <alert/>  ",
+      },
+      STAFF_ID
+    );
     expect(mocks.importAlert).toHaveBeenCalledWith("token-abc", {
       source: "xml",
       value: "<alert/>",
@@ -114,7 +125,7 @@ describe("importAlertAction", () => {
       schema_conformant: false,
       schema_error: "line 4: bad sent",
     });
-    const outcome = await importAlertAction(GOOD);
+    const outcome = await importAlertAction(GOOD, STAFF_ID);
     expect(outcome).toMatchObject({
       ok: true,
       schemaConformant: false,
@@ -128,7 +139,7 @@ describe("importAlertAction", () => {
     mocks.importAlert.mockRejectedValue(
       new FakeAuthApiError(400, "CAP import failed: malformed XML")
     );
-    const outcome = await importAlertAction(GOOD);
+    const outcome = await importAlertAction(GOOD, STAFF_ID);
     expect(outcome).toMatchObject({
       ok: false,
       error: { items: ["malformed XML"], kind: "validation" },
@@ -141,7 +152,7 @@ describe("importAlertAction", () => {
     mocks.importAlert.mockRejectedValue(
       new FakeAuthApiError(502, "bad gateway")
     );
-    const outcome = await importAlertAction(GOOD);
+    const outcome = await importAlertAction(GOOD, STAFF_ID);
     expect(outcome).toMatchObject({
       ok: false,
       error: { kind: "unavailable" },
@@ -155,6 +166,8 @@ describe("importAlertAction", () => {
   it("lets an unexpected failure throw to error.tsx", async () => {
     mocks.getDeskGate.mockResolvedValue(STAFF);
     mocks.importAlert.mockRejectedValue(new TypeError("fetch failed"));
-    await expect(importAlertAction(GOOD)).rejects.toThrow("fetch failed");
+    await expect(importAlertAction(GOOD, STAFF_ID)).rejects.toThrow(
+      "fetch failed"
+    );
   });
 });

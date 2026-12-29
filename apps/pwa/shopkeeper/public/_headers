@@ -22,3 +22,7 @@
 # reaches phones. (Pages already revalidates the page itself on every visit.)
 /manifest.webmanifest
   Cache-Control: no-cache
+
+# The worker that opens the app without internet: a new one is picked up at once.
+/sw.js
+  Cache-Control: no-cache

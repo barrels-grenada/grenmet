@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
@@ -207,6 +213,36 @@ describe("PasskeySignIn", () => {
       returnTo: null,
       totpCode: "",
     });
+  });
+
+  it("stays quiet when the browser refuses the autofill offer nobody asked for", async () => {
+    supportedBrowser({ autofill: true });
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("not here"), { name: "NotSupportedError" })
+    );
+    render(<PasskeySignIn returnTo={null} />);
+    await screen.findByRole("button", BUTTON);
+    await waitFor(() =>
+      expect(webauthn.startAuthentication).toHaveBeenCalledTimes(1)
+    );
+    await act(async () => undefined);
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(captureClientException).not.toHaveBeenCalled();
+  });
+
+  it("says so when the browser refuses the ceremony of the button", async () => {
+    supportedBrowser({ autofill: false });
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("not here"), { name: "NotSupportedError" })
+    );
+    render(<PasskeySignIn returnTo={null} />);
+
+    fireEvent.click(await screen.findByRole("button", BUTTON));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      PASSKEY_SIGN_IN_FAILED
+    );
   });
 
   it("ends quietly when the person cancels the passkey sheet", async () => {

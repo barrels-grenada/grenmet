@@ -25,6 +25,11 @@ describe("HR submission dates", () => {
       <TimesheetDocument submission={submission} values={EMPTY_TIMESHEET} />
     );
     expect(screen.getByText("06 Sept 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "MAURICE BISHOP INTERNATIONAL AIRPORT & HERBERT A. BLAIZE AIRPORT"
+      )
+    ).toBeInTheDocument();
   });
   it("marks an unsaved timesheet as not submitted", () => {
     render(<TimesheetDocument values={EMPTY_TIMESHEET} />);

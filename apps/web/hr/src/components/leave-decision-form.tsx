@@ -3,6 +3,7 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useActionState } from "react";
 import { decideLeaveAction } from "@/app/[orgSlug]/leave/approvals/actions";
+import { AccountForm } from "@/components/account-form";
 import { SetupMessage } from "@/components/setup-field";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -30,7 +31,7 @@ export function LeaveDecisionForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid gap-2">
+    <AccountForm action={action} className="grid gap-2" state={state}>
       <input name="instance_id" type="hidden" value={instanceId} />
       <div className="flex flex-wrap gap-2">
         <Button
@@ -56,6 +57,6 @@ export function LeaveDecisionForm({
         ) : null}
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

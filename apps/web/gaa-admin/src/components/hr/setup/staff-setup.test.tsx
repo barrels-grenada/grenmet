@@ -694,11 +694,11 @@ const POLICY = {
 };
 
 /** Serve one policy whose first `refusals` saves need a fresh code; returns what was sent. */
-function servePolicy(refusals: number) {
+function servePolicy(refusals: number, policy = POLICY) {
   const sent: unknown[] = [];
   server.use(
     http.get(`${BASE}/api/v1/hr/setup/policies`, () =>
-      HttpResponse.json([POLICY])
+      HttpResponse.json([policy])
     ),
     http.put(`${BASE}/api/v1/hr/setup/policies/:key`, async ({ request }) => {
       sent.push(await request.json());
@@ -707,7 +707,7 @@ function servePolicy(refusals: number) {
             { detail: "Step-up required", code: "step_up_required" },
             { status: 403 }
           )
-        : HttpResponse.json({ ...POLICY, allow_self_approval: true });
+        : HttpResponse.json({ ...policy, allow_self_approval: true });
     }),
     http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
       HttpResponse.json({ step_up_verified_at: "2026-12-21T10:00:00Z" })
@@ -716,11 +716,38 @@ function servePolicy(refusals: number) {
   return sent;
 }
 
+it("sends the stored CAP distinct-approver setting whether it is true or false", async () => {
+  for (const distinct of [false, true]) {
+    const sent = servePolicy(0, {
+      ...POLICY,
+      key: "cap",
+      require_distinct_approvers: distinct,
+    });
+    const { unmount } = renderSetup();
+    const save = await screen.findByRole("button", { name: "Save policy" });
+    expect(
+      screen.queryByLabelText("Require different people at each approval stage")
+    ).toBeNull();
+    fireEvent.click(save);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent).toEqual([
+      {
+        allow_self_approval: false,
+        require_distinct_approvers: distinct,
+      },
+    ]);
+    unmount();
+  }
+});
+
 /** Allow self-approval on the policy, save, and give a good code when asked. */
 async function allowSelfApprovalWithCode() {
   renderSetup();
   fireEvent.click(
     await screen.findByLabelText("Allow someone to approve their own request")
+  );
+  fireEvent.click(
+    screen.getByLabelText("Require different people at each approval stage")
   );
   fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
   fireEvent.change(await screen.findByLabelText("Authenticator code"), {
@@ -737,7 +764,7 @@ it("asks for a fresh code before weakening an approval policy, then saves it (#2
   );
   const change = {
     allow_self_approval: true,
-    require_distinct_approvers: true,
+    require_distinct_approvers: false,
   };
   await waitFor(() => expect(sent).toEqual([change, change]));
 });
@@ -758,7 +785,7 @@ it("closes the code prompt when a later policy save goes through without it", as
   );
   fireEvent.click(self);
   fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
-  await screen.findByLabelText("Authenticator code");
+  expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
   fireEvent.click(self);
   fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
   await waitFor(() => expect(sent).toHaveLength(2));
@@ -862,6 +889,59 @@ it("hides the staff and says so when a later read is refused", async () => {
   );
   expect(await screen.findByText(READ_REFUSED)).toBeInTheDocument();
   expect(screen.queryByText("Test Staff · draft")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+const SIGN_IN_AGAIN = "Sign in again with your authenticator code.";
+const SIGN_IN_TO_READ =
+  "To load the staff lists, sign in with your authenticator code.";
+
+function refuseStaffForTwoSteps() {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json({ detail: SIGN_IN_AGAIN }, { status: 403 })
+    )
+  );
+}
+
+it("keeps what is typed and says how to sign in when a later read needs two steps", async () => {
+  server.use(
+    http.get(`${BASE}/api/v1/hr/setup/staff`, () =>
+      HttpResponse.json([user, OTHER])
+    )
+  );
+  renderSetup();
+  const typed = await typeForOther();
+  refuseStaffForTwoSteps();
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: "Refresh onboarding status",
+    })[0] as HTMLElement
+  );
+  expect(
+    await screen.findByText(SIGN_IN_TO_READ, { exact: false })
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "The staff could not be read again, so this page may be out of date."
+    )
+  ).toBeInTheDocument();
+  expect(screen.queryByText(READ_REFUSED)).toBeNull();
+  expect(typed).toBeInTheDocument();
+  expect(typed).toHaveValue("MET-777");
+});
+
+it("says how to sign in when the first read needs two steps", async () => {
+  refuseStaffForTwoSteps();
+  renderSetup();
+  expect(
+    await screen.findByText(SIGN_IN_TO_READ, { exact: false })
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
+    "href",
+    "/signin"
+  );
+  expect(screen.queryByText(READ_REFUSED)).toBeNull();
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 

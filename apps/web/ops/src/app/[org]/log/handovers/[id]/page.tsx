@@ -221,8 +221,7 @@ export default async function HandoverPage({
       ok: "Handover acknowledged.",
       conflict: HANDOVER_CONFLICTS.acknowledge,
     },
-    action: {
-      ok: "Handover withdrawn.",
+    "handover-withdraw": {
       conflict: HANDOVER_CONFLICTS.takeBack,
     },
   });
@@ -230,6 +229,7 @@ export default async function HandoverPage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
         name={session.name}
         org={org}
@@ -249,6 +249,7 @@ export default async function HandoverPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}

@@ -13,6 +13,10 @@ from src.models import BaseModel, UtcDateTime
 
 from .models import LeaveType, ProfAppointmentType
 
+# Matches the hr.barrels.gd leave form's limit; each id costs a membership query
+# and a workflow step, so the list must stay bounded.
+MAX_CO_APPROVERS = 10
+
 
 class LeaveRequestCreate(SignatureConsent):
     department_id: str
@@ -33,14 +37,19 @@ class LeaveRequestCreate(SignatureConsent):
     acting_officer_id: uuid.UUID | None = None
     expected_return_date: date | None = None
     # Named colleagues who must all approve before the request reaches the
-    # supervisor/management tiers. Ignored when as_draft is true.
-    co_approver_user_ids: list[uuid.UUID] = Field(default_factory=list)
+    # supervisor/management tiers. Ignored when as_draft is true. Duplicates
+    # collapse to one step; the requester may not name themselves.
+    co_approver_user_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=MAX_CO_APPROVERS
+    )
     # Save without submitting: persist as DRAFT with no approval chain yet.
     as_draft: bool = False
 
 
 class LeaveRequestSubmit(SignatureConsent):
-    co_approver_user_ids: list[uuid.UUID] = Field(default_factory=list)
+    co_approver_user_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=MAX_CO_APPROVERS
+    )
 
 
 class LeaveRequestAction(BaseModel):

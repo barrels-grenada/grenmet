@@ -2,12 +2,14 @@ import {
   clearSessionCookieOnResponse,
   logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/desk/auth-config";
+import { NOT_DONE_COOKIE, NOT_DONE_OPTIONS } from "@/lib/desk/not-done";
 import { isSameOrigin } from "@/lib/desk/request-guards";
 
-/** Ends the warning-desk session only; the account and other apps stay signed in. */
+/** Ends the sign-in of this browser, every staff app included; other devices stay signed in. */
 export async function POST(request: Request): Promise<NextResponse> {
   // A page on another *.barrels.gd host must not be able to sign a forecaster out.
   if (!isSameOrigin(request.headers)) {
@@ -20,6 +22,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
   const config = getAuthConfig();
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
   if (sessionToken) {
     try {
@@ -32,5 +36,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const response = NextResponse.redirect(getSignedOutUrl(), 303);
   response.headers.set("Cache-Control", "private, no-store");
   clearSessionCookieOnResponse(config, response);
+  // The next person at this browser did not ask for what was refused.
+  response.cookies.set(NOT_DONE_COOKIE, "", { ...NOT_DONE_OPTIONS, maxAge: 0 });
   return response;
 }

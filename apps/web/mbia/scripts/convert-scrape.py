@@ -3,7 +3,7 @@
 
 Reads the raw scrape in .source/scrape/ (gitignored) and writes
 content/<section>/<slug>.mdx. Idempotent: re-running overwrites the generated
-files. Hand-edited MDX survives as long as its slug is removed from PAGE_MAP.
+files, except those in HAND_EDITED: add a page there once you edit its MDX by hand.
 
 Usage: python3 scripts/convert-scrape.py  (from apps/web/mbia)
 """
@@ -69,13 +69,13 @@ PAGE_MAP: dict[str, tuple[str, str, str | None]] = {
     "filming-photography": ("corporate", "filming-photography", None),
     "drone-policy": ("corporate", "drone-policy", None),
     "mbia-history": ("corporate", "mbia-history", "MBIA History"),
-    "lauriston-airport-history": ("corporate", "lauriston-airport-history", None),
+    "lauriston-airport-history": ("corporate", "herbert-a-blaize-airport-history", None),
     "pearls-airport-history": ("corporate", "pearls-airport-history", None),
     # development
     "future-plans": ("development", "future-plans", None),
     "ongoing-upcoming-projects": ("development", "ongoing-upcoming-projects", None),
     "recently-completed-projects": ("development", "recently-completed-projects", None),
-    "lauriston-airport-development": ("development", "lauriston-airport-development", None),
+    "lauriston-airport-development": ("development", "herbert-a-blaize-airport-development", None),
     # news
     "gaa-unveils-30-year-plan-to-transform-maurice-bishop-international-airport": (
         "news",
@@ -83,6 +83,46 @@ PAGE_MAP: dict[str, tuple[str, str, str | None]] = {
         None,
     ),
     "multi-million-dollar-airport-upgrade": ("news", "multi-million-dollar-airport-upgrade", None),
+}
+
+# Edited by hand after the conversion (the new name of the airport on Carriacou, whole
+# leads, lists instead of run-on lines, numbers that can be tapped): not written
+# again. They stay in PAGE_MAP, because links to them need their route.
+HAND_EDITED = {
+    "about-gaa",
+    "accessibility",
+    "advertising-promotions",
+    "agriculture-control-quarantine",
+    "air-cargo-services",
+    "air-service-development",
+    "airport-lounges",
+    "aviation-support-services",
+    "baggage-polices",
+    "careers-opportunities",
+    "check-in-procedures",
+    "community-engagement",
+    "company-profile",
+    "customs-duty-free-regulations",
+    "dine",
+    "executive-lounge",
+    "fast-track-meet-greet",
+    "filming-photography",
+    "gaa-unveils-30-year-plan-to-transform-maurice-bishop-international-airport",
+    "ground-transportation",
+    "health-safety-protocols",
+    "iam-jet-centre-lounge",
+    "lauriston-airport-development",
+    "lauriston-airport-history",
+    "leadership-governance",
+    "meeting-events-spaces",
+    "multi-million-dollar-airport-upgrade",
+    "ongoing-upcoming-projects",
+    "our-partners",
+    "parking-at-mbia",
+    "shopping",
+    "sustainability-community",
+    "vip-diplomatic-lounge",
+    "visa-immigration-guidelines",
 }
 
 # old path segment -> new route, for rewriting internal links
@@ -93,8 +133,8 @@ ROUTE_MAP.update(
     {
         "mbia": "/airports/mbia",
         "about-mbia": "/airports/mbia",
-        "lauriston-airport": "/airports/lauriston",
-        "lauriston-general-information": "/airports/lauriston",
+        "lauriston-airport": "/airports/herbert-a-blaize",
+        "lauriston-general-information": "/airports/herbert-a-blaize",
         "gaa-contact-us": "/contact",
         "contacts": "/contact",
         "mbia-arrivals": "/flights?board=arrivals",
@@ -375,6 +415,8 @@ def main() -> int:
         return 1
     written = 0
     for old_dir, (section, slug, title_override) in sorted(PAGE_MAP.items()):
+        if old_dir in HAND_EDITED:
+            continue
         src = SCRAPE / old_dir
         if not (src / "index.html").is_file():
             print(f"  !! missing scrape page: {old_dir}", file=sys.stderr)
@@ -397,7 +439,7 @@ def main() -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text("\n".join(front) + "\n\n" + body + "\n", encoding="utf-8")
         written += 1
-    print(f"wrote {written}/{len(PAGE_MAP)} pages")
+    print(f"wrote {written}/{len(PAGE_MAP) - len(HAND_EDITED)} pages")
     return 0
 
 

@@ -3,11 +3,28 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type * as React from "react";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+interface TableProps extends React.ComponentProps<"table"> {
+  /**
+   * Names the scrolling area and makes it a tab stop, so the arrow keys can
+   * scroll it. For a table wider than the page with nothing in it to focus; a
+   * table with links or fields needs no extra stop.
+   */
+  readonly scrollLabel?: string;
+}
+
+function Table({ className, scrollLabel, ...props }: TableProps) {
+  const scrollArea = scrollLabel
+    ? { "aria-label": scrollLabel, role: "region", tabIndex: 0 }
+    : {};
   return (
     <div
-      className="relative w-full overflow-x-auto"
+      className={cn(
+        "relative w-full overflow-x-auto",
+        scrollLabel &&
+          "focus-visible:ring-ring/50 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+      )}
       data-slot="table-container"
+      {...scrollArea}
     >
       <table
         className={cn("w-full caption-bottom text-sm", className)}

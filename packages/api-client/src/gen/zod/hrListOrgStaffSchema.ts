@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { staffSetupSchema } from "./staffSetupSchema.js";
+import { organisationStaffRowSchema } from "./organisationStaffRowSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -38,7 +38,9 @@ export const hrListOrgStaffQueryOffsetSchema = z
 /**
  * Response Hrlistorgstaff
  */
-export const hrListOrgStaffStatus200Schema = z.array(staffSetupSchema);
+export const hrListOrgStaffStatus200Schema = z.array(
+  organisationStaffRowSchema
+);
 
 /**
  * ApiError

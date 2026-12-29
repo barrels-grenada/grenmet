@@ -123,6 +123,7 @@ cp apps/web/bookings/.env.local.example     apps/web/bookings/.env.local
 cp apps/web/cap/.env.local.example          apps/web/cap/.env.local
 cp apps/web/commit/.env.local.example       apps/web/commit/.env.local
 cp apps/web/events/.env.local.example       apps/web/events/.env.local
+cp apps/web/gaa/.env.local.example          apps/web/gaa/.env.local
 cp apps/web/hr/.env.local.example           apps/web/hr/.env.local
 cp apps/web/mbia/.env.local.example         apps/web/mbia/.env.local
 
@@ -232,7 +233,7 @@ the API image and the local source mount contain the same migration assets.
 | `SESSION_EXPIRE_DAYS` | Absolute lifetime of an ordinary session, from original sign-in; refresh never extends it (default: `30`) |
 | `SESSION_IDLE_DAYS` | Idle timeout of an ordinary session (default: `14`) |
 | `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | Absolute lifetime of a staff, admin or CMS session (default: `12`) |
-| `SESSION_PRIVILEGED_IDLE_MINUTES` | Idle timeout of a staff, admin or CMS session (default: `30`) |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | Idle timeout of a staff, admin or CMS session; a staff app is then locked until a quick unlock (default: `60`, ADR-0086) |
 | `SESSION_REUSE_GRACE_SECONDS` | A rotated session secret replayed within this many seconds is treated as a retry (two tabs, a lost response) and gets a plain 401; a later replay ends the whole session chain (default: `30`, #2193) |
 | `PASSKEY_RP_ID` | Passkey relying party ID: the registrable domain the auth site runs on (`barrels.gd`; `localhost` locally). Empty (default) turns passkeys off. A passkey only works for this domain (#3092) |
 | `PASSKEY_ORIGIN` | The one origin allowed to register and use passkeys: the auth site, such as `https://auth.barrels.gd`. Matched exactly, never widened. Empty (default) turns passkeys off |
@@ -288,6 +289,7 @@ the API image and the local source mount contain the same migration assets.
 | `SALESBUS_APP_URL` | Public URL of the Salesbus van-sales app (`salesbus.barrels.gd`, ADR-0063, #2670; browser-only, signs in at auth.barrels.gd as a public PKCE client, 30-day session, no client secret, ADR-0086; its return address is this URL plus `/`, so on staging set it to the staging Salesbus address). Default `https://salesbus.barrels.gd`; `docker-compose.deploy.yml` sets `https://salesbus.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
 | `NEXT_PUBLIC_AUTH_URL` | Salesbus and Shop Keeper build setting (`apps/pwa/salesbus`, `apps/pwa/shopkeeper`, ADR-0086): the sign-in site the app sends people to. `https://auth.barrels.gd` when unset; set `https://auth.staging.barrels.gd` on the staging Pages project. Only https, or http on localhost. |
 | `JANITOR_APP_URL` | Public URL of the Janitor cleaners' app (`janitor.barrels.gd`, ADR-0079, #2891; browser-only, sign-in by emailed code, 12-hour session cap, no client secret, role `janitor-member`). Default `https://janitor.barrels.gd`; `docker-compose.deploy.yml` sets `https://janitor.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. The gaa-admin variable of the same name (area QR labels, below) is the same origin. |
+| `CARPARK_APP_URL` | Public URL of Barrels Parking (`park.barrels.gd`; phone app, no client secret, role `carpark-member`). Default `https://park.barrels.gd`. `docker-compose.deploy.yml` sets `https://park.${BASE_DOMAIN}` and lists it in `AUTH_ALLOWED_RETURN_HOSTS`. Before the app is deployed, its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `BUS_APP_URL` | Public URL of the staff Bus app (`bus.barrels.gd`, ADR-0079, #2894; browser-only, sign-in by emailed code, no client secret, role `bus-member`). Default `https://bus.barrels.gd`; `docker-compose.deploy.yml` sets `https://bus.${BASE_DOMAIN}` and lists it in `AUTH_ALLOWED_RETURN_HOSTS`. Before the app is deployed, its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Secret the account web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/account`. |
 | `MODELS_GUIDANCE_ENABLED` | Worker fetch of ECMWF IFS/AIFS and NOAA GFS point guidance (`src/models_guidance`). Default `false`; a run downloads hundreds of MB, so enable deliberately. |
@@ -307,7 +309,7 @@ the API image and the local source mount contain the same migration assets.
 | `EMAILS_FROM_NAME` | Optional display name for outgoing emails |
 | `EMAIL_RENDER_URL` | Optional web-auth render endpoint for React Email templates |
 | `EMAIL_RENDER_SECRET` | Optional shared secret sent to the email render endpoint |
-| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | Password reset link lifetime |
+| `EMAIL_RESET_TOKEN_EXPIRE_HOURS` | Password reset link lifetime in hours (default and most: `1`) |
 | `EMAIL_TEST_USER` | Recipient used by email tests and diagnostics |
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for Resend webhook verification |
 | `NON_PRODUCTION_RECIPIENTS` | Outside production, list whole email addresses separated by commas. Matching ignores case and surrounding spaces. A domain or a wildcard lets nobody in. Empty holds all broadcast mail, including warning, newsletter, staff and reminder emails. On staging it is a GitHub secret that `deploy.yml` passes to the API and the workers. Production ignores it. |
@@ -317,7 +319,7 @@ the API image and the local source mount contain the same migration assets.
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | Organisation whose issued TAFs GMS Pro readers see, shown as issued by Grenada Meteorological Service (`src/aviationmet/service_taf.py`; default `gaa`). Empty returns no TAFs. Other organisations' TAFs are never shown. |
 | `AVIATIONMET_ANTHROPIC_API_KEY` | Secret. Anthropic API key for the plain-language TAF/METAR summary (`src/aviationmet/summary_client.py`). Unset (default): no summary and no call, even with the flag on. Both this and the flag `aviationmet-plain-summary` must be set. Not yet passed through `render-env.py` and `deploy.yml` (owner-merge files); set it in the environment secret store, never in a committed file. Runbook and cost: `docs/operations/aviation-plain-summary.md` |
 | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | Hard daily ceiling on billed summary calls (UTC day; default `200`, `0` stops all calls). Past it the summary is null and the reports still show |
-| `NOTIFICATIONS_BATCH_SIZE`, `NOTIFICATIONS_MAX_ATTEMPTS` | Worker email outbox batch size (50) and retry limit (5); also used for the public-flow outbox (subscriptions, contact) |
+| `NOTIFICATIONS_BATCH_SIZE`, `NOTIFICATIONS_MAX_ATTEMPTS` | Worker email outbox batch size (50) and retry limit (11, about 12 hours; keep the whole time under a day, `src/notifications/retry.py`); also used for the public-flow outbox (subscriptions, contact) |
 | `MBIA_CONTACT_RECIPIENT` | Inbox that receives MBIA website contact messages (`site: "mbia"`). Unset: messages are stored and logged only, nothing is emailed. Sent through the worker outbox as transactional mail |
 | `BARRELS_CONTACT_RECIPIENT` | Inbox that receives Barrels Grenada website contact messages (`site: "barrels"`). Same behaviour as `MBIA_CONTACT_RECIPIENT`; each site has its own inbox and a message is never sent to another site's inbox |
 | `GMS_DATA_REQUEST_RECIPIENT` | Inbox that receives GMS climate data requests (`POST /api/v1/contact/data-requests`). Unset: requests are stored and logged only; the requester's confirmation email is still queued. Transactional mail through the worker outbox |
@@ -327,7 +329,7 @@ the API image and the local source mount contain the same migration assets.
 | `AUTH_TURNSTILE_FLAGGED_NETWORKS` | Optional, API. Comma-separated CIDR ranges (for example `203.0.113.0/24`) whose emailed sign-in code requests always need the Turnstile check (#3086). Empty (default): none flagged; entries that are not a range are ignored. Only matters while `AUTH_TURNSTILE_SECRET_KEY` is set |
 | `EMAIL_HASH_PEPPER` | Secret key for the HMAC-SHA256 hash of suppressed and unsubscribed email addresses (`src/utils/email_hash.py`). Generate with `openssl rand -base64 32 \| tr -d '\n'` and store it without a trailing newline (`gh secret set EMAIL_HASH_PEPPER --env <env> < pepper-file`); the deploy's render-config step rejects a multi-line value. Never reuse `SECRET_KEY`. Unset is allowed only when `ENVIRONMENT=local` (a fixed dev key is used); outside local the API refuses to start without it (see "Startup secret checks" below), and a worker that hashes without it raises `EmailHashPepperMissingError`. Rotating or losing it makes every stored hash unmatchable, so keep a copy with the other backed-up secrets. |
 | `CAP_DELIVERY_FAILURE_RECIPIENTS` | Worker. Comma-separated GMS addresses emailed (through the notifications outbox) when a warning delivery job (email, push, webhooks, PDF and so on) has failed on every attempt. One email per failed job and address, deduplicated by job id; it names the warning headline, channel, attempts and error class only. Every recipient must hold an active Barrels account to receive the alert: an address with no account (a shared mailbox, for example) is skipped, and when every recipient is skipped the worker logs an error that Sentry captures (with the count and job id, no address). Empty (default): no email; the worker still logs an error that Sentry captures. |
-| `TRUSTED_WEB_SECRET` | Shared secret (at least 32 characters, `openssl rand -base64 32`) that Next.js web hosts send with `X-Visitor-IP` and `X-Visitor-Secret` so rate limits (`src/rate_limit.py`) key on the real visitor, not the web server. Empty, or locally a value shorter than 32 characters (a startup warning is logged, never the value), ignores both headers and keys on the connecting address, as does a wrong or missing secret, a non-ASCII value, and every `/auth` route, so a spoofed header changes nothing (one exception: the app sign-in code redeem, `/auth/apps/<app>/handoff/redeem`, which honours a valid pair so a Cloudflare Worker host does not share one bucket across all visitors). IPv6 visitors key on their /64; IPv4-mapped IPv6 maps to IPv4. Set the same value for the API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` and `apps/web/mbia` (mbia: the contact form; gms: the weather site's email and browser alert sign-ups; without it every visitor shares one bucket of 5 email and 10 push sign-ups a minute); a web-side value under 32 characters fails the bookings, Events, gms and mbia env validation (the auth app also reads it, but the API ignores the pair on every `/auth` route, so deployment does not pass it to `web-auth`). The owner sets it on web-gms. Deploys (`render-env.py`, `deploy.yml`, `docker-compose.deploy.yml`) require it for staging and production, at least 32 characters, different from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`, and pass it to `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings` only. Outside local the API refuses to start with a set value shorter than 32 characters (see "Startup secret checks" below); empty stays allowed. Events forwards the pair on its server-side API calls (`apps/web/events/src/lib/api.ts`) but never on `/auth/email-code/*`, which the API ignores it on anyway. |
+| `TRUSTED_WEB_SECRET` | Shared secret (at least 32 characters, `openssl rand -base64 32`) that Next.js web hosts send with `X-Visitor-IP` and `X-Visitor-Secret` so rate limits (`src/rate_limit.py`) key on the real visitor, not the web server. Empty, or locally a value shorter than 32 characters (a startup warning is logged, never the value), ignores both headers and keys on the connecting address, as does a wrong or missing secret, a non-ASCII value, and the limits of every `/auth` route, so a spoofed header changes nothing (two exceptions honour a valid pair: the limits on requests that send mail and on Google sign-up, and the app sign-in code redeem, `/auth/apps/<app>/handoff/redeem`, so a Cloudflare Worker host does not share one bucket across all visitors). The address on a session record also comes from a valid pair (`request_ip`). IPv6 visitors key on their /64; IPv4-mapped IPv6 maps to IPv4. Set the same value for the API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` and `apps/web/mbia` (mbia: the contact form; gms: the weather site's email and browser alert sign-ups; without it every visitor shares one bucket of 5 email and 10 push sign-ups a minute); a web-side value under 32 characters fails the bookings, Events, gms and mbia env validation (the auth app also reads it, but runs behind our own proxy, which names the visitor, so deployment does not pass it to `web-auth`). The owner sets it on web-gms. Deploys (`render-env.py`, `deploy.yml`, `docker-compose.deploy.yml`) require it for staging and production, at least 32 characters, different from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`, and pass it to `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings` only. Outside local the API refuses to start with a set value shorter than 32 characters (see "Startup secret checks" below); empty stays allowed. Events forwards the pair on its server-side API calls (`apps/web/events/src/lib/api.ts`) but not on `/auth/email-code/*`. There the API would honour a valid pair for the limit on sent codes (`mail_limit_address`); without it that limit keys on the connecting address. |
 | `VISITOR_IP_PROXY_HOPS` | The API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` (whole number 1 to 5, anything else fails startup; default 1). Number of reverse proxies in front of the server that append to `x-forwarded-for` (1: the right-most entry, as written by a Traefik that does not trust its peer). Behind Cloudflare and a Traefik that trusts it (`trustedIPs`), 2. The visitor is counted from the right; leading entries are visitor-controlled and ignored, and `x-real-ip` is not used. On the API it sets the address that rate limits fall back to (`src/rate_limit.py` `connecting_address`; at 1 that is uvicorn's address, unchanged). Deploys set it from `CLOUDFLARE_PROXY_ENABLED` (`render-env.py`) for `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings`. Babydoll is a static site with no server and does not read it. The auth app has its own, `AUTH_VISITOR_PROXY_HOPS`. |
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | The API (whole number, default 1000; 0 turns it off). Requests a minute per client address, shared across every route that has no `@limiter.limit` of its own (`src/rate_limit.py` `DefaultRateLimitMiddleware`); 1000 leaves room for a venue where many people share one Wi-Fi address. Never counted: the health and readiness probes, the Stripe, Resend and payment-provider webhooks and the CMS hook (matched by route template), a direct call from our own containers on the compose network (no forwarding header), and a trusted web host's call that names no visitor. Unmatched paths and 405s are counted. Redis down: per-process counting, then allowed (fail open). |
 | `DEFAULT_RATE_LIMIT_MODE` | The API (`log`, `enforce` or `off`; default `log`). `log` counts and logs `default rate limit would apply bucket_kind=... route=... suppressed=N` (at most once a minute per route and bucket kind; `N` counts the lines skipped) but never answers 429; `enforce` answers 429; `off` disables it. Read the logs, then switch to `enforce`. |
@@ -436,7 +438,7 @@ called from `src/main.py`; issue #2369) and names every setting at fault, never 
 - `TRUSTED_WEB_SECRET` is set but shorter than 32 characters, or equals `SECRET_KEY` or a
   `*_SSO_CLIENT_SECRET`. Empty stays allowed on purpose: rate limits then key on the
   connecting address, and the deploy does not give the secret to every host that reads it
-  (not to `web-auth`, since the API ignores the pair on `/auth` routes);
+  (not to `web-auth`: it runs behind our own proxy, which names the visitor);
 - a single sign-on secret breaks the deploy's own rule (`scripts/production/render-env.py`):
   `GAA_ADMIN_SSO_CLIENT_SECRET` and `CMS_SSO_CLIENT_SECRET` are required (their staff apps
   cannot sign in without them), any other `*_SSO_CLIENT_SECRET` may stay empty (that app's
@@ -504,7 +506,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `AUTH_API_V1_STR` | API version prefix (e.g. `/api/v1`) |
 | `AUTH_SESSION_COOKIE_NAME` | Host-only account session cookie (default `auth_session`). Every app keeps its own cookie (ADR-0017); none sets a `Domain` |
 | `AUTH_ALLOWED_RETURN_HOSTS` | See section below |
-| `TRUSTED_WEB_SECRET` | Optional, 32+ characters, same value as the API's. Sent as `X-Visitor-Secret` so the API can key rate limits on the visitor; the API ignores it on `/auth` routes, so deployment does not pass it to `web-auth` |
+| `TRUSTED_WEB_SECRET` | Optional, 32+ characters, same value as the API's. Sent as `X-Visitor-Secret` so the API can key rate limits on the visitor; this app runs behind our own proxy, which names the visitor, so deployment does not pass it to `web-auth` |
 | `AUTH_VISITOR_PROXY_HOPS` | Whole number 1 to 5 (default 1): reverse proxies in front of this server that append to `x-forwarded-for`. Read only by the auth app; not passed by deployment |
 | `EMAIL_RENDER_SECRET` | Optional shared secret required on FastAPI email-render requests |
 | `NEXT_PUBLIC_SENTRY_DSN` | Optional browser Sentry DSN |
@@ -555,7 +557,9 @@ shopkeeper, salesbus and janitor), all built from `${BASE_DOMAIN}`. A leading-do
 entry such as `.${BASE_DOMAIN}` is ignored by the code and reaches no app.
 `EXTRA_RETURN_HOSTS`, if set, is appended as it is and must start with a comma.
 `scripts/production/auth-return-origins.test.mjs` fails when an app in the API
-registry is neither honoured nor named. Babydoll does not sign in through the auth
+registry is neither honoured nor named. `learn` is named as well: it is a static site
+with a sign-in link and no API registry entry, so that test lists it as its one
+exception. In development `return-to.ts` also accepts Learn's port, 3046. Babydoll does not sign in through the auth
 app, so it is not listed. Current production configuration does not add `.weather.gd`. Production CORS origins are the
 frontend hosts listed in `infra/docker/production.env` (`BACKEND_CORS_ORIGINS`);
 staging lists the staging equivalents of the apps it serves.
@@ -775,6 +779,18 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 |---|---|
 | `COMMIT_SITE_URL` | Public origin for metadata, the sitemap and RSS links (default `https://commit.barrels.gd`; only the origin of the value is kept) |
 
+### GAA corporate web (`apps/web/gaa`, Cloudflare Pages)
+
+Read through `src/env.ts` (hand-written, no schema library) when the site is built. Without any of them the site builds safe: not listed by search engines, no careers, news or tenders page. A switch is on only for the exact word `true`. Both build steps read the settings files with the loader of Next.js, so a value in `.env.local` or `.env.production` counts for the pages and for the headers.
+
+| Variable | Purpose |
+|---|---|
+| `GAA_LAUNCHED` | Lets search engines list the site. Off: noindex in the pages and the response headers, no sitemap. Belongs to the production build only: staging and preview builds never set it, and a Pages build of another branch than `main` ignores it |
+| `GAA_SHOW_CAREERS` | Publishes the careers page and every link to it. Turn on when GAA confirms which positions are open |
+| `GAA_SHOW_NEWS` | Publishes the news pages and every link to them. Needs at least one article in `content/news/`; without one the section stays hidden |
+| `GAA_SHOW_TENDERS` | Publishes the tenders and notices page, its files in `public/documents/` and every link to them. Turn on when GAA names who posts them |
+| `GAA_SITE_URL` | Public origin for metadata, canonical links and the sitemap (default `https://gaa.barrels.gd`; only the origin of an http or https address is kept) |
+
 ### Games web (`apps/web/games`, Cloudflare Pages)
 
 Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production; each value falls back to its default when unset or invalid.
@@ -782,6 +798,15 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 | Variable | Purpose |
 |---|---|
 | `GAMES_SITE_URL` | Public origin for metadata, the sitemap and the sign-in return address (default `https://games.barrels.gd`; only the origin of the value is kept) |
+| `NEXT_PUBLIC_AUTH_APP_URL` | Shared sign-in origin the header's Sign in link goes to (default `https://auth.barrels.gd`; build time) |
+
+### Learn web (`apps/web/learn`, Cloudflare Pages)
+
+Read through `src/env.ts` (hand-written, no schema library). The site is static and needs no variables in production; each value falls back to its default when unset or invalid. The staging Pages project must set both, or its pages point at production.
+
+| Variable | Purpose |
+|---|---|
+| `LEARN_SITE_URL` | Public origin for metadata, the sitemap, `llms.txt` and the sign-in return address (default `https://learn.barrels.gd`; only the origin of the value is kept) |
 | `NEXT_PUBLIC_AUTH_APP_URL` | Shared sign-in origin the header's Sign in link goes to (default `https://auth.barrels.gd`; build time) |
 
 ### Elections web (`apps/web/elections`, Cloudflare Pages)
@@ -894,7 +919,9 @@ example files.
 | `PORT` | Next.js, Dockerfiles | Listen port in containers; local `next dev` ports come from each app's `dev` script (docs/ports.md) |
 | `CMS_TEST_DATABASE_URL` | `apps/web/cms` tests | Isolated database for the CMS test suite; unset skips those tests |
 | `COMMIT_SITE_URL` | `apps/web/commit` | See the Commit section |
+| `GAA_LAUNCHED`, `GAA_SHOW_CAREERS`, `GAA_SHOW_NEWS`, `GAA_SHOW_TENDERS`, `GAA_SITE_URL` | `apps/web/gaa` | See the GAA corporate section |
 | `GAMES_SITE_URL` | `apps/web/games` | See the Games section |
+| `LEARN_SITE_URL` | `apps/web/learn` | See the Learn section |
 
 ## Turbo cache and env vars
 
@@ -1240,7 +1267,7 @@ Configure `WXWATCH_DATABASE_URL` in the FastAPI environment with access to the s
 
 ### eRegister send actions
 
-`EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says.
+`EREGISTER_OBS_RECIPIENTS` is a comma-separated list of addresses that receive "Email observation" (one outbox email each, sent by the worker). Unset: the action answers 409 "No recipients configured". `EREGISTER_SEND_REQUIRE_ACCEPTED` (default `true`) requires QC state `accepted` for email too; set `false` to let email go out for any validated, non-rejected observation (internal use, marked provisional). WIS2 publication always requires `accepted`, whatever this says. `EREGISTER_OBS_EMAIL_USEFUL_MINUTES` (default `60`, 15 to 1440) is how long an observation email is tried, counted from the moment it is queued; the API reads it when it queues the email.
 
 `AWC_CROSSCHECK_ENABLED` (default `true`) turns on the advisory METAR cross-check of the observer's METAR against the Aviation Weather Center data API (`AWC_BASE_URL`, default `https://aviationweather.gov/api/data`, free and keyless; `AWC_TIMEOUT_SECONDS`, `AWC_CACHE_SECONDS`, `AWC_HOURS` tune it). The worker asks once every 30 minutes at :07 and :37 and never retries within a run. A failed fetch is recorded, not alerted. Results are shown only to register staff and never change an observation.
 

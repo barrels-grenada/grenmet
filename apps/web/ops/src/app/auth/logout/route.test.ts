@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 const logoutSession = vi.hoisted(() => vi.fn());
+const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
   logoutSession,
+  refuseSignOutOfOther,
   readSessionCookie: () => Promise.resolve("token"),
 }));
 
@@ -24,6 +26,15 @@ describe("POST /auth/logout", () => {
   it("refuses a post from another origin and keeps the session", async () => {
     const response = await POST(post({ origin: "https://cap.barrels.gd" }));
     expect(response.status).toBe(403);
+    expect(logoutSession).not.toHaveBeenCalled();
+  });
+
+  it("ends nothing for a page that was opened for another account", async () => {
+    refuseSignOutOfOther.mockResolvedValueOnce(
+      new Response("Nobody was signed out", { status: 409 })
+    );
+    const response = await POST(post({ origin: "https://ops.barrels.gd" }));
+    expect(response.status).toBe(409);
     expect(logoutSession).not.toHaveBeenCalled();
   });
 

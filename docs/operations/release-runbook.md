@@ -26,10 +26,21 @@ Before anyone asks the owner for a release, run the readiness check
 staging has something new, the blog post and release notes are there, CI and the
 `Staging Smoke` run (smoke and journeys) are green on that exact commit, no
 journey skipped outside the written list
-(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
-incident is open. The request quotes its report and the run link; a failing
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`), no
+incident is open and every public site on staging serves that commit. The request quotes its report and the run link; a failing
 check means no request. For a staging commit made before the skip check reached
 staging, the script on `main` decides, only until the check is released.
+
+**When a public site is behind.** Cloudflare can skip a build that was due, and the
+staging tests then pass against the old site (29 Dec 2026). The check names each
+site. The account builds one site at a time, 60 to 90 minutes for all of them, and a
+site that is still waiting its turn also shows as `stale`. So look in the project in
+Cloudflare first: if the newest deployment of the branch says skipped or failed, start
+one for that branch; if it is queued or building, wait. Test the site again after it.
+After the merge into `main`, follow the live sites with
+`node scripts/ops/public-sites.mjs --sha <main sha> --env production`. The sites and
+what their builds read are listed in `scripts/ops/public-sites.mjs`; change them there
+too when the build watch paths change in Cloudflare.
 
 ## Releases stop after 31 January 2027 unless the skip list is renewed
 
@@ -435,7 +446,9 @@ job and nothing writes the new tag. To let that release through:
   `gh pr merge <n> --merge --match-head-commit <approved sha>`, which refuses if
   staging has moved. A newer sha gets its own summary and its own yes.
 - The owner merges it. Agents do not merge it or arm auto-merge (`AGENTS.md`,
-  Git). Merging to `main` does NOT deploy prod — prod is release-gated.
+  Git). Merging to `main` does NOT deploy the production servers: they are release-gated.
+  It does publish every Cloudflare Pages site at once, before the release is published
+  ([Pages guide](pages-cutover.md#what-each-site-lost)).
 
 ## 4. Publish the release (deploys prod)
 

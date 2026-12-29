@@ -876,22 +876,27 @@ async def test_expected_user_id_mismatch_is_refused_before_any_write(
     pending.staff_access_requested_at = utc_now()
     db_async.add(pending)
     await db_async.commit()
-    moved = "moved-away-3295@example.com"
+    old_email = pending.email
+    pending.email = "moved-away-3295@example.com"
+    await db_async.commit()
 
-    # The address in the form now belongs to nobody (the person's email changed).
     response = await async_client.post(
         URL,
-        json=_body(moved, expected_user_id=str(pending.id)),
+        json=_body(old_email, expected_user_id=str(pending.id)),
         headers=_headers(admin),
     )
 
     assert response.status_code == 409, response.text
     assert (
-        await db_async.scalar(select(User).where(func.lower(User.email) == moved))
+        await db_async.scalar(select(User).where(func.lower(User.email) == old_email))
         is None
     )
     await db_async.refresh(pending)
     assert pending.registration_pending is True
+    assert await employment_for(db_async, pending.id) is None
+    assert await _staff_role_assignment(db_async, pending, "staff") == []
+    assert await _emails(db_async, old_email) == 0
+    assert await _emails(db_async, pending.email) == 0
 
 
 @pytest.mark.asyncio

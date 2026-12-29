@@ -1,11 +1,14 @@
+import { CHECK_SIGN_IN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import { eregisterCreateRegisterObservation } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AccountChangedError,
   accountClient,
   closeAccountChange,
+  namedWriteHeaders,
   waitsForItsAccount,
 } from "@/lib/page-account-client";
 import { AccountChanged } from "./account-changed";
@@ -82,7 +85,7 @@ it("says who opened the page and who is signed in now, until it is closed", asyn
   expect(dialog.textContent).toContain("Ann Joseph opened this page.");
   expect(dialog.textContent).toContain("What you typed is still here");
   expect(dialog.textContent).toContain(
-    "Ask Ben Baptiste first: the next step signs Ben Baptiste out everywhere"
+    "Ask Ben Baptiste first: the next step signs Ben Baptiste out here, and can end the other staff apps on this computer too"
   );
 
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -108,6 +111,82 @@ it("tells two accounts of one name apart by their addresses", async () => {
   ).toBeTruthy();
 });
 
+describe("the headers of a write through the backend rewrite", () => {
+  const session = (userId: string) => () =>
+    Promise.resolve({ csrfToken: "proof", userId });
+
+  afterEach(async () => {
+    window.history.pushState(null, "", "/");
+    await namedWriteHeaders(ANN, session(ANN.id));
+  });
+
+  it("name the account of the page", async () => {
+    expect(await namedWriteHeaders(ANN, session(ANN.id))).toEqual({
+      "Content-Type": "application/json",
+      "X-CSRF-Token": "proof",
+      "x-page-account": ANN.id,
+    });
+    expect(waitsForItsAccount()).toBe(false);
+  });
+
+  it("are refused, without a name, when only another id is known", async () => {
+    render(<AccountChanged />);
+    await act(() =>
+      expect(namedWriteHeaders(ANN, session("ben"))).rejects.toThrow(
+        AccountChangedError
+      )
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Not done: another person is signed in now",
+    });
+    expect(dialog.textContent).toContain("Are you somebody else?");
+    expect(waitsForItsAccount()).toBe(true);
+  });
+
+  it("make the page that asked wait, not the one that is open by then", async () => {
+    const asked = namedWriteHeaders(ANN, session("ben"));
+    window.history.pushState(null, "", "/hr");
+    await expect(asked).rejects.toThrow(AccountChangedError);
+    expect(waitsForItsAccount()).toBe(false);
+    window.history.pushState(null, "", "/");
+    expect(waitsForItsAccount()).toBe(true);
+  });
+
+  it("do not end the wait of the open page when they are refused on another", async () => {
+    let answer: (value: { csrfToken: string; userId: string }) => void = () =>
+      undefined;
+    const asked = namedWriteHeaders(
+      ANN,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    window.history.pushState(null, "", "/hr");
+    await save(Response.json(REFUSED, { status: 412 }));
+    expect(waitsForItsAccount()).toBe(true);
+    answer({ csrfToken: "proof", userId: "ben" });
+    await expect(asked).rejects.toThrow(AccountChangedError);
+    expect(waitsForItsAccount()).toBe(true);
+  });
+
+  it("do not end a wait that began after they were asked for", async () => {
+    let answer: (value: { csrfToken: string; userId: string }) => void = () =>
+      undefined;
+    const asked = namedWriteHeaders(
+      ANN,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    await expect(namedWriteHeaders(ANN, session("ben"))).rejects.toThrow();
+    answer({ csrfToken: "proof", userId: ANN.id });
+    await asked;
+    expect(waitsForItsAccount()).toBe(true);
+  });
+});
+
 it("stays silent on any other refusal", async () => {
   render(<AccountChanged />);
   await save(Response.json({ detail: "No" }, { status: 409 }));
@@ -128,6 +207,35 @@ it("keeps the page where it is until a write goes through again", async () => {
 
   await save(Response.json({}, { status: 201 }));
   expect(waitsForItsAccount()).toBe(false);
+});
+
+describe("a write that is refused because the sign-in is locked or over", () => {
+  const looked = vi.fn();
+  beforeEach(() => {
+    looked.mockClear();
+    window.addEventListener(CHECK_SIGN_IN_EVENT, looked);
+  });
+  afterEach(async () => {
+    window.removeEventListener(CHECK_SIGN_IN_EVENT, looked);
+    await save(Response.json({}, { status: 201 }));
+  });
+
+  it("has the page look at its sign-in at once", async () => {
+    const { result } = await save(Response.json({}, { status: 401 }));
+    expect(result.response?.status).toBe(401);
+    expect(looked).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([201, 403, 422, 500])("does not for an answer %i", async (status) => {
+    await save(Response.json({}, { status }));
+    expect(looked).not.toHaveBeenCalled();
+  });
+
+  it("leaves a page alone that waits for its own person", async () => {
+    await save(Response.json(REFUSED, { status: 412 }));
+    await save(Response.json({}, { status: 401 }));
+    expect(looked).not.toHaveBeenCalled();
+  });
 });
 
 describe("a write that is still on its way", () => {

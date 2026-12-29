@@ -263,8 +263,10 @@ export default async function HandoverListPage({
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
   const base = `/${encodeURIComponent(org)}`;
+  // After a post that kept no fields, an older draft would pass for its text.
+  const keptNothing = KEPT_NOTHING.has(flash?.split(".", 1)[0] ?? "");
   const draft =
-    result.kind === "ok" && result.logId
+    !keptNothing && result.kind === "ok" && result.logId
       ? draftFor(read, { about: result.logId, by: session.userId })
       : null;
   const said = noticeFromFlash(flash, {
@@ -278,17 +280,14 @@ export default async function HandoverListPage({
     },
   });
   // The kept fields last five minutes; the refusal is announced only once.
-  // An older draft's reason must not hide a post that kept no fields.
-  const own =
-    draft?.reason &&
-    flash !== SIGNED_OUT_FLASH &&
-    !KEPT_NOTHING.has(flash?.split(".", 1)[0] ?? "");
+  const own = draft?.reason && flash !== SIGNED_OUT_FLASH;
   const notice =
     own && said && !said.good
       ? { good: false, text: `Not handed over. ${draft.reason}` }
       : said;
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}

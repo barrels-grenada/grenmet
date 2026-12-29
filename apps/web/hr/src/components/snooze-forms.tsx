@@ -11,6 +11,7 @@ import {
   createSnoozeAction,
   endSnoozeAction,
 } from "@/app/[orgSlug]/setup/notifications/snoozes/actions";
+import { AccountForm } from "@/components/account-form";
 import { SELECT_CLASS, SetupMessage } from "@/components/setup-field";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
@@ -37,7 +38,7 @@ export function AddSnoozeForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       <label htmlFor={`${id}-event`}>
         Notification
         <select
@@ -112,7 +113,7 @@ export function AddSnoozeForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }
 
@@ -131,7 +132,7 @@ export function EndSnoozeForm({
     SETUP_FORM_IDLE
   );
   return (
-    <form action={action}>
+    <AccountForm action={action} state={state}>
       <input name="id" type="hidden" value={snooze.id} />
       <Button
         aria-label={`End snooze for ${label}`}
@@ -142,6 +143,6 @@ export function EndSnoozeForm({
         {pending ? "Ending…" : "End snooze"}
       </Button>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

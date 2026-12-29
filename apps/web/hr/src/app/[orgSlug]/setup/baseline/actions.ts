@@ -6,7 +6,7 @@ import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { loadOrganisationStaff } from "@/lib/hr-staff";
 import { FORM_LEAVE_TYPES } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 import { parseBalanceForm, parseServiceForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -22,8 +22,14 @@ function error(message: string): SetupFormState {
  * staff list, read from the API now. Department, grade and the rest of the
  * record come from that list, never from the form.
  */
-async function findStaff(orgSlug: string, userId: string) {
-  const session = await requireSession(`/${orgSlug}/setup/baseline`);
+async function findStaff(orgSlug: string, userId: string, data: FormData) {
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/setup/baseline`,
+    data
+  );
+  if (refusal) {
+    return { ok: false as const, state: error(refusal) };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { ok: false as const, state: error(NO_ACCESS) };
@@ -60,7 +66,7 @@ export async function saveServiceAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const found = await findStaff(orgSlug, userId);
+  const found = await findStaff(orgSlug, userId, data);
   if (!found.ok) {
     return found.state;
   }
@@ -88,7 +94,7 @@ export async function saveBalanceAction(
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const found = await findStaff(orgSlug, userId);
+  const found = await findStaff(orgSlug, userId, data);
   if (!found.ok) {
     return found.state;
   }

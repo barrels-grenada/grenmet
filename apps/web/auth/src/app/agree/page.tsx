@@ -8,7 +8,7 @@ import {
   primaryButtonClass,
   textLinkClass,
 } from "@/components/form-styles";
-import { accountPageUrl } from "@/lib/account-links";
+import { accountPageUrlFor } from "@/lib/account-links";
 import { accountOfReturn } from "@/lib/return-for-account";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
@@ -55,8 +55,11 @@ export default async function AgreePage({ searchParams }: PageProps) {
   }
 
   // With no account host configured the link would fall back to auth's own home,
-  // which sends the person straight back here: show no link instead.
-  const deleteHref = accountPageUrl("/delete-account");
+  // which sends the person straight back here: show no link instead. Nor when it is
+  // not known who this is: the link must never open another account's deletion page.
+  const deleteHref = person
+    ? accountPageUrlFor(person.id, "/delete-account")
+    : null;
 
   return (
     <AuthShell>

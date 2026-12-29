@@ -12,7 +12,9 @@ type Post = (
 ) => Promise<Response>;
 
 const modules = Object.entries(
-  import.meta.glob<{ POST?: Post }>("/src/app/**/route.ts", { eager: true })
+  import.meta.glob<{ POST?: Post }>("/src/app/**/route.{ts,tsx}", {
+    eager: true,
+  })
 );
 const all = modules.flatMap(([path, { POST }]) =>
   POST ? [{ path, POST }] : []
@@ -24,10 +26,11 @@ const sources = Object.entries(
     query: "?raw",
   })
 ).filter(([path]) => !path.includes(".test."));
-const SERVER_ACTION = /^\s*["']use server["']/mu;
+const SERVER_ACTION = /["']use server["']/u;
 
-/** These write nothing in a person's name. */
+/** These write nothing in a person's name. The lock names its account to the API. */
 const NO_FORM = [
+  "/src/app/auth/lock/route.ts",
   "/src/app/auth/logout/route.ts",
   "/src/app/csp-report/route.ts",
 ];

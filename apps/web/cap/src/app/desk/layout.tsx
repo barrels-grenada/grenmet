@@ -8,9 +8,10 @@ import {
   SkipLink,
 } from "@barrelsgd/ui/components/ui/skip-link";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { DeskApiClient } from "@/components/desk/api-client";
+import { NotDoneNotice } from "@/components/desk/not-done-notice";
+import { PerDesk } from "@/components/desk/per-desk";
 import { getDeskGate } from "@/lib/desk/gate";
 import { deskNavGroups } from "@/lib/desk/nav";
 
@@ -45,12 +46,13 @@ export default async function DeskLayout({
         <SkipLink />
         <header className="bg-card border-b">
           <div className="mx-auto flex max-w-6xl items-center px-4 py-3">
-            <Link
+            {/* Loads the page anew: whoever signed in elsewhere gets their own desk. */}
+            <a
               className="inline-flex min-h-11 items-center font-semibold"
               href="/desk"
             >
               GMS warning desk
-            </Link>
+            </a>
           </div>
         </header>
         <main
@@ -64,8 +66,7 @@ export default async function DeskLayout({
     );
   }
 
-  const email = gate.email;
-  const name = gate.status === "staff" ? gate.name : gate.email;
+  const { email, name, userId } = gate;
   const mark = (
     <Logo
       alt="Grenada Meteorological Service"
@@ -76,7 +77,7 @@ export default async function DeskLayout({
 
   return (
     <>
-      <DeskApiClient />
+      <DeskApiClient account={userId} />
       <ThemeBootScript defaults={DESK_DEFAULTS} />
       <PreferencesStoreProvider
         contentLayout={PREFERENCE_DEFAULTS.content_layout}
@@ -85,22 +86,43 @@ export default async function DeskLayout({
         themeMode={DESK_DEFAULTS.theme_mode}
         themePreset={PREFERENCE_DEFAULTS.theme_preset}
       >
-        <AdminShell
-          brand={{
-            collapsedLogo: mark,
-            href: "/desk",
-            logo: mark,
-            name: "GMS warning desk",
-          }}
-          layoutControls={false}
-          navigation={
-            gate.status === "staff" ? deskNavGroups(gate.permissions) : []
+        <PerDesk
+          account={{ id: userId, name }}
+          notYou={
+            <>
+              Not {name}? Tell {name} first. Then press the button, choose Not
+              you? at the top and sign in as yourself.
+            </>
           }
-          themeSwitcher={false}
-          user={{ signOut: { action: "/auth/logout" }, user: { email, name } }}
         >
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
-        </AdminShell>
+          <AdminShell
+            brand={{
+              collapsedLogo: mark,
+              href: "/desk",
+              logo: mark,
+              name: "GMS warning desk",
+            }}
+            layoutControls={false}
+            navigation={
+              gate.status === "staff" ? deskNavGroups(gate.permissions) : []
+            }
+            staffSignIn={{
+              account: userId,
+              signOut: { action: "/auth/logout" },
+            }}
+            themeSwitcher={false}
+            user={{
+              signOut: { action: "/auth/logout" },
+              user: { email, name },
+            }}
+          >
+            {/* The journeys read the account here for the calls they make themselves. */}
+            <div className="mx-auto w-full max-w-6xl" data-account={userId}>
+              <NotDoneNotice />
+              {children}
+            </div>
+          </AdminShell>
+        </PerDesk>
       </PreferencesStoreProvider>
     </>
   );

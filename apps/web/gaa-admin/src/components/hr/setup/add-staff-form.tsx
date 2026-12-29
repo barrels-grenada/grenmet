@@ -112,7 +112,8 @@ export function AddStaffForm({
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const grade = active.find((item) => item.id === gradeId);
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section);
 
   function fail(text: string, whom: string) {
     if (stepUp.isGone()) {
@@ -170,7 +171,7 @@ export function AddStaffForm({
 
   // The prompt is a form of its own, so it sits beside this one, not inside it.
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3" ref={section} tabIndex={-1}>
       <form
         className="grid gap-3"
         onSubmit={(event) => {

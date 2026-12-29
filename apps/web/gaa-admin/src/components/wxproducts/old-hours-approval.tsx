@@ -164,11 +164,11 @@ export function OldHoursApproval() {
         <RefuseDialog
           hour={refusing}
           onClose={() => setRefusing(null)}
-          onRefused={async (text) => {
+          onRefused={(text) => {
             setRefusing(null);
             setFailures([]);
             setMessage(text);
-            await list.refetch();
+            void list.refetch();
           }}
         />
       ) : null}

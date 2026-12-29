@@ -339,7 +339,7 @@ class _Workbook:
         parser.close()
 
 
-def _sheets(book: zipfile.ZipFile) -> list[_Held]:
+def _read_sheets(book: zipfile.ZipFile) -> list[_Held]:
     """Every sheet that holds anything; hidden sheets count as well."""
     parts = set(book.namelist())
     names = sorted(n for n in parts if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n))
@@ -362,7 +362,7 @@ def _workbook_rows(content: bytes) -> Rows:
     """The one sheet of the workbook that holds hours."""
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as book:
-            sheets = _sheets(book)
+            sheets = _read_sheets(book)
     except Cl1FormatError:
         raise
     except SafeTree.ParseError as exc:

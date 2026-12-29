@@ -46,6 +46,7 @@ import {
   visibleToolchain,
 } from "./codex-pr-review.mjs";
 import { readWritten } from "./codex-review.mjs";
+import { hasReadSource } from "./codex-review-events.mjs";
 
 const HEAD_SHA = "a".repeat(40);
 const MERGE_SHA = "b".repeat(40);
@@ -298,6 +299,7 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
   writeFileSync(join(dir, "f"), "./src/a.py\n");
   writeFileSync(join(dir, "-1"), "app\n");
   writeFileSync(join(dir, "own-name.txt"), "own-name.txt\n");
+  writeFileSync(join(dir, "log.txt"), `b.py:2:${text("b.py")}\n`);
   const work = join(parent, "work");
   const opened = (...events) => openedFiles(events.join("\n"), { dir, work });
 
@@ -354,6 +356,13 @@ test("openedFiles lists only files whose text a working command shows", (t) => {
     ["ls names.txt a.py", "names.txt\nsrc/a.py\n", []],
     ["cat -n b.py", `     2\t${text("b.py")}`, ["b.py"]],
     ["cat rg", "package.json\n", ["rg"]],
+    // Text that looks like a search hit, printed by something else.
+    ["cat log.txt", `b.py:2:${text("b.py")}\n`, ["log.txt"]],
+    [
+      "cat log.txt; rg -n text b.py",
+      `b.py:2:${text("b.py")}\n`,
+      ["b.py", "log.txt"],
+    ],
   ];
   for (const [line, output, files] of cases) {
     assert.deepEqual(opened(command(0, line, output)), files, line);
@@ -925,6 +934,29 @@ test("a clean verdict of a review that read nothing does not count", (t) => {
     assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
     assert.match(out.at(-1), READ_NOTHING);
   }
+});
+
+test("reading only instruction files counts only when nothing else changed", () => {
+  const header = (path) => `diff --git a/${path} b/${path}\n+x\n`;
+  const instructions = `${header("AGENTS.md")}${header("web/.agents/a.md")}`;
+  const mixed = `${instructions}${header("src/app.py")}`;
+  const read = ["AGENTS.md", "web/AGENTS.md"];
+  assert.equal(hasReadSource(read, mixed), false);
+  assert.equal(hasReadSource([...read, "src/app.py"], mixed), true);
+  assert.equal(hasReadSource(read, instructions), true);
+  assert.equal(hasReadSource([], instructions), false);
+  // A header inside the text of a file is not a header of the diff.
+  const quoted = `${header("src/app.py")}+${header("AGENTS.md")}`;
+  assert.equal(hasReadSource(read, quoted), false);
+});
+
+test("a clean verdict after reading only AGENTS.md does not count", (t) => {
+  const { deps, out } = harness(t, {
+    commands: [[0, "cat AGENTS.md", "trusted root"]],
+  });
+  assert.equal(run(["7"], deps), EXIT_NO_VERDICT);
+  assert.ok(out.some((line) => line.endsWith("(1): AGENTS.md")));
+  assert.match(out.at(-1), READ_NOTHING);
 });
 
 test("a review that takes too long stops its unit", (t) => {

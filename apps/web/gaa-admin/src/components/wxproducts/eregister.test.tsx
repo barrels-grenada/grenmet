@@ -172,7 +172,7 @@ it("keeps the register and aviation reports gated when the SYNOP read is refused
   expect(
     screen.getByText("METAR reports are shown to register staff only.")
   ).toBeTruthy();
-  expect(screen.queryByText(codedReport(metar.raw_tac))).toBeNull();
+  expect(document.body).not.toHaveTextContent(metar.raw_tac);
 });
 
 it("says no observations are saved when the live read is empty", async () => {
@@ -658,26 +658,43 @@ it("keeps the archive empty when no observation counts", async () => {
   expect(screen.queryByText("1225")).toBeNull();
 });
 
-it("shows the restored entry after rejecting a correction from the archive", async () => {
-  const original = {
-    ...ACCEPTED,
-    body: { time_mark_anemograph: "1215" },
-    raw_tac: "AAXX restored",
-  };
+const ORIGINAL = {
+  ...ACCEPTED,
+  body: { time_mark_anemograph: "1215" },
+  coded: "AAXX restored",
+  updated_at: "2026-11-08T12:09:00.000002Z",
+};
+const restoreResult = (original = ORIGINAL) => ({
+  data: { observations: [original] },
+});
+
+async function rejectArchiveCorrection(
+  readRestored: () => Promise<unknown> = () => Promise.resolve(restoreResult())
+) {
   const correction = {
     ...SAVED,
     id: "correction",
     created_at: "2026-11-08T12:09:00Z",
-    supersedes_id: original.id,
+    supersedes_id: ORIGINAL.id,
     body: { time_mark_anemograph: "1225" },
+  };
+  const earlier = {
+    ...ACCEPTED,
+    id: "earlier-hour",
+    observed_at: "2026-11-08T11:00:00Z",
+    body: { time_mark_anemograph: "1115" },
   };
   mocks.list.mockImplementation(({ query }) => {
     let observations: object[] = [];
     if (query.kind === "SYNOP") {
       if (query.limit === 24) {
-        observations = [correction, { ...original, state: "superseded" }];
-      } else if (query.observed_at === correction.observed_at) {
-        observations = [original];
+        observations = [
+          correction,
+          { ...ORIGINAL, state: "superseded" },
+          earlier,
+        ];
+      } else if (query.observed_at) {
+        return readRestored();
       } else if (
         query.state === "draft,qc_pending" &&
         !mocks.reject.mock.calls.length
@@ -697,9 +714,151 @@ it("shows the restored entry after rejecting a correction from the archive", asy
   fireEvent.change(screen.getByLabelText("Reason (required)"), {
     target: { value: "Wrong time mark" },
   });
-  clickButton("Reject observation");
+  await act(async () => clickButton("Reject observation"));
+}
+
+it("shows the restored entry after rejecting a correction from the archive", async () => {
+  await rejectArchiveCorrection();
   expect(await screen.findByText("1215")).toBeVisible();
-  expect(screen.getByText(codedReport(original.raw_tac))).toBeVisible();
+  expect(screen.getByText(codedReport(ORIGINAL.coded))).toBeVisible();
+});
+
+it.each([
+  { workbook: { air_temp: "284" }, shown: "AAXX before" },
+  { workbook: { air_temp: "286" }, shown: "Structured SYNOP record" },
+])(
+  "shows $shown after an acceptance that came back without its text",
+  async ({ workbook, shown }) => {
+    const draft = {
+      ...SAVED,
+      body: { workbook: { air_temp: "284" } },
+      coded: "AAXX before",
+    };
+    mocks.list.mockImplementation(({ query }) =>
+      Promise.resolve({
+        data: { observations: query.kind === "SYNOP" ? [draft] : [] },
+      })
+    );
+    mocks.accept.mockResolvedValue({
+      data: { ...ACCEPTED, body: { workbook }, coded: null },
+    });
+    render(<ERegister keepsTyped />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    await act(async () => clickButton("Accept observation"));
+
+    const synop = screen.getByRole("tabpanel", { name: "SYNOP" });
+    expect(await within(synop).findByText("Accepted")).toBeVisible();
+    expect(within(synop).getByText(codedReport(shown))).toBeVisible();
+  }
+);
+
+it("asks for a reload when the restored observation could not be read", async () => {
+  await rejectArchiveCorrection(() =>
+    Promise.resolve({
+      error: { detail: "Unavailable" },
+      response: { status: 503 },
+    })
+  );
+
+  expect(await screen.findByText("1115")).toBeVisible();
+  expect(
+    screen.getByText(
+      "The observation list may be out of date, so reload the page."
+    )
+  ).toHaveAttribute("role", "alert");
+});
+
+it("ignores a restored observation older than the row already listed", async () => {
+  const stale = { ...ORIGINAL, updated_at: "2026-11-08T12:09:00.000001Z" };
+  await rejectArchiveCorrection(() => Promise.resolve(restoreResult(stale)));
+
+  expect(await screen.findByText("1115")).toBeVisible();
+  expect(screen.queryByText("1215")).toBeNull();
+});
+
+it("keeps a restored observation superseded if it was corrected again during the read", async () => {
+  const delayed = Promise.withResolvers<ReturnType<typeof restoreResult>>();
+  const read = vi
+    .fn(() => Promise.resolve(restoreResult()))
+    .mockReturnValueOnce(delayed.promise);
+  const newCorrection = {
+    ...SAVED,
+    id: "new-correction",
+    created_at: "2026-11-08T12:10:00Z",
+    supersedes_id: ORIGINAL.id,
+    coded: "AAXX new correction",
+  };
+  checked([]);
+  mocks.correct.mockResolvedValue({ data: newCorrection });
+
+  await rejectArchiveCorrection(read);
+  expect(await screen.findByText("1115")).toBeVisible();
+  expect(read).toHaveBeenCalledTimes(1);
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  fireEvent.click(await screen.findByRole("button", { name: REPLACE }));
+  await screen.findByText(DRAFT_SAVED);
+  clickButton("Observation archive");
+
+  await act(async () => delayed.resolve(restoreResult()));
+
+  expect(screen.getByText(codedReport(newCorrection.coded))).toBeVisible();
+  clickButton("View all (4)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  const originalRow = within(history)
+    .getByText(codedReport(ORIGINAL.coded))
+    .closest("tr");
+  expect(originalRow).toHaveTextContent("Superseded");
+});
+
+it("shows generated SYNOP text and only the raw text for aviation reports", async () => {
+  const generated = "AAXX generated SYNOP";
+  const raw = "AAXX raw SYNOP";
+  const metar = "METAR raw aviation";
+  const aviationFallback = "AAXX wrong for aviation";
+  const observations = {
+    SYNOP: [
+      { ...SAVED, raw_tac: "", coded: generated },
+      {
+        ...SAVED,
+        id: "earlier-synop",
+        observed_at: "2026-11-08T11:00:00Z",
+        raw_tac: raw,
+        coded: "AAXX unused",
+      },
+    ],
+    METAR: [
+      { ...SAVED, kind: "METAR", raw_tac: metar, coded: aviationFallback },
+    ],
+    SPECI: [
+      { ...SAVED, kind: "SPECI", raw_tac: null, coded: aviationFallback },
+    ],
+  };
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: {
+        observations:
+          observations[query.kind as keyof typeof observations] ?? [],
+      },
+    })
+  );
+  render(<ERegister keepsTyped />);
+
+  expect(await screen.findByText(codedReport(generated))).toBeVisible();
+  clickButton("View all (2)");
+  // The acceptance queue shows the generated text of the same entry, so look here only.
+  const history = within(screen.getByRole("table", { name: "SYNOP history" }));
+  expect(history.getByText(codedReport(raw))).toBeVisible();
+  expect(history.queryByText(codedReport("AAXX unused"))).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "METAR" }));
+  expect(await screen.findByText(codedReport(metar))).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: "SPECI" }));
+  expect(
+    await screen.findByText(codedReport("Structured SPECI record"))
+  ).toBeVisible();
+  expect(screen.queryByText(codedReport(aviationFallback))).toBeNull();
 });
 
 const DRAFT_LABEL = "Draft · QC required";
@@ -717,6 +876,16 @@ const CHECK_SAVED_HOUR =
   /Could not confirm.*Check the saved hour before pressing again/u;
 const NOT_APPROVED = /Not approved/u;
 const SAVED_AS_DRAFT = /Not approved\. It is saved as a draft/u;
+
+/** As many hours as the page reads, all after the hour of the form. */
+function newerHours() {
+  const nextHour = Date.parse(ACCEPTED.observed_at) + 3_600_000;
+  return Array.from({ length: 24 }, (_, index) => ({
+    ...ACCEPTED,
+    id: `newer-${index}`,
+    observed_at: new Date(nextHour + index * 3_600_000).toISOString(),
+  })).reverse();
+}
 
 async function openEntryForm(held: object[] = []) {
   mocks.list.mockResolvedValue({ data: { observations: held } });
@@ -1779,14 +1948,7 @@ it("Email waits for an accepted observation and is disabled with the reason unti
 it("emails an approved hour that is older than the newest 24", async () => {
   checked([]);
   mocks.email.mockResolvedValue({ data: QUEUED });
-  const nextHour = Date.parse(ACCEPTED.observed_at) + 3_600_000;
-  await openEntryForm(
-    Array.from({ length: 24 }, (_, index) => ({
-      ...ACCEPTED,
-      id: `newer-${index}`,
-      observed_at: new Date(nextHour + index * 3_600_000).toISOString(),
-    })).reverse()
-  );
+  await openEntryForm(newerHours());
   // Only the look at who holds the hour finds it.
   mocks.list.mockImplementation(() =>
     Promise.resolve({
@@ -1888,6 +2050,42 @@ describe("a new observation", () => {
     await openEntryForm();
     fireEvent.change(screen.getByLabelText(AIR), { target: { value } });
   }
+
+  it("keeps the newer hour first after a late save", async () => {
+    const late = {
+      ...SAVED,
+      id: "late-hour",
+      created_at: "2026-11-08T12:10:00Z",
+      observed_at: "2026-11-08T11:00:00Z",
+      coded: "AAXX late hour",
+    };
+    const newest = {
+      ...ACCEPTED,
+      coded: "AAXX newer hour",
+      body: { time_mark_anemograph: "1215" },
+    };
+    mocks.create.mockResolvedValue({ data: late });
+    await openEntryForm([newest]);
+    registerHolds();
+    fireEvent.change(screen.getByLabelText(HOUR_BOX), {
+      target: { value: "0811" },
+    });
+    fireEvent.change(screen.getByLabelText(AIR), { target: { value: "284" } });
+    press("Save draft");
+    await screen.findByText(DRAFT_SAVED);
+    expect(mocks.create.mock.calls[0]?.[0].body.observed_at).toBe(
+      "2026-11-08T11:00:00.000Z"
+    );
+
+    press("Observation archive");
+    expect(
+      screen.getByText("Last observation").parentElement
+    ).toHaveTextContent("2026-11-08 12:00 UTC");
+    expect(screen.getByText("1215")).toBeVisible();
+    expect(screen.getByText(codedReport(newest.coded))).toBeVisible();
+    press("View all (2)");
+    expect(screen.getByText(codedReport(late.coded))).toBeVisible();
+  });
 
   it("starts empty at the current hour after the last one was approved", async () => {
     mocks.accept.mockResolvedValue({ data: ACCEPTED });
@@ -2517,6 +2715,22 @@ describe("a new observation", () => {
       expect(screen.queryByText(codedReport(PLAIN))).toBeNull();
     });
 
+    it("keeps COR after the correction of an hour older than the newest 24", async () => {
+      await keyOver(...newerHours());
+      registerHolds(APPROVED);
+      press("Save draft");
+      await screen.findByRole("alertdialog");
+      press(REPLACE);
+      await screen.findByText(DRAFT_SAVED);
+
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "286" },
+      });
+      press("Validate observation");
+      await screen.findByText(codedReport(MARKED));
+      expect(screen.queryByText(codedReport(PLAIN))).toBeNull();
+    });
+
     it("gets COR with the question when the form did not know of the approved hour", async () => {
       await keyOver();
       press("Validate observation");
@@ -2706,6 +2920,18 @@ describe("a new observation", () => {
       registerHolds();
       approve();
       expect(await screen.findByText(NOT_SAVED)).toBeTruthy();
+      await saysSo(1);
+    });
+
+    it("says so for an hour older than the newest 24", async () => {
+      await openEntryForm(newerHours());
+      registerHolds();
+      fireEvent.change(screen.getByLabelText(AIR), {
+        target: { value: "284" },
+      });
+      press("Save draft");
+      await screen.findByText(DRAFT_SAVED);
+      approve();
       await saysSo(1);
     });
 

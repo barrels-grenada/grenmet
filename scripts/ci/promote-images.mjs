@@ -48,7 +48,7 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const WHITESPACE = /\s+/u;
 
 /** Every release image repository: the API first, then the web images. */
-export function imageRepositories(owner, repository) {
+export function imageRepositories(owner, repository, images = webImages) {
   if (!(owner && repository)) {
     throw new Error(
       "GITHUB_REPOSITORY_OWNER and GITHUB_REPOSITORY must be set to resolve image repositories"
@@ -56,7 +56,7 @@ export function imageRepositories(owner, repository) {
   }
   return [
     { key: "api", repo: `ghcr.io/${repository.toLowerCase()}` },
-    ...webImages.map((image) => ({
+    ...images.map((image) => ({
       key: image.image,
       repo: `ghcr.io/${owner.toLowerCase()}/barrelsgd-${image.image}`,
     })),

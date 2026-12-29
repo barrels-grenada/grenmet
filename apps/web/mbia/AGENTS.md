@@ -114,7 +114,7 @@ an old answer must not look new. The rates in the MDX are the airport's own text
 ## Static export
 
 `output: "export"` writes `out/`. `/runtime-env.js` is a static file: `serve-out.mjs` writes
-it from the container environment at start-up, the Pages build writes it from build variables
+it from its own environment at start-up (`pnpm start`, local checks only), the Pages build writes it from build variables
 (`scripts/pages-headers.mjs`); `src/lib/env.ts` prefers it over the inlined build-time value.
 Headers live in `public/_headers` (shared report-only CSP, `app: "mbia"`); the build adds the
 Sentry report endpoint and `scripts/verify-static-export.mjs` fails the build if a page or

@@ -338,7 +338,7 @@ test("dev plan builds changed images and reuses the rest by digest", () => {
     event: { before: BEFORE, after: DEV },
     git: fakeGit({
       trees: { [BEFORE]: PREVIOUS_TREE, [DEV]: TREE },
-      diff: "apps/web/docs/src/app/page.tsx\0",
+      diff: "apps/web/events/src/app/page.tsx\0",
     }),
     docker: registry.docker,
     owner: "Marcus100",
@@ -348,10 +348,10 @@ test("dev plan builds changed images and reuses the rest by digest", () => {
   assert.equal(result.api, false);
   assert.deepEqual(
     result.web.map((image) => image.image),
-    ["web-docs"]
+    ["web-events"]
   );
   assert.equal(result.reuse.length, repos.length - 1);
-  assert.ok(result.reuse.every(({ key }) => key !== "web-docs"));
+  assert.ok(result.reuse.every(({ key }) => key !== "web-events"));
 });
 
 test("dev plan builds an image the previous tree lacks", () => {
@@ -579,7 +579,7 @@ test("a dev plan skips images that already exist for the tree", () => {
     event: { before: BEFORE, after: DEV },
     git: fakeGit({
       trees: { [BEFORE]: PREVIOUS_TREE, [DEV]: TREE },
-      diff: "apps/web/docs/x.ts\0",
+      diff: "apps/web/events/x.ts\0",
     }),
     docker: registry.docker,
     owner: "Marcus100",

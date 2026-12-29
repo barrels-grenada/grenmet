@@ -112,7 +112,7 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
   from the browser); server Sentry.
 - **mbia:** sign-in and the account button; `/api/contact` proxy (the form posts to the API from
   the browser, the API sees the visitor's address); the server-fetched flight board (the
-  browser fetches it after load, the prerendered page shows the labelled sample board first);
+  browser fetches it after load, the prerendered page links to the airlines);
   `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` for this site; server Sentry.
 
 What the switch itself changes:

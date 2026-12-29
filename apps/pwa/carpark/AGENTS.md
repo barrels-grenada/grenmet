@@ -29,7 +29,9 @@ public address: `https://park.barrels.gd`. API: `apps/api/fastapi/src/carpark/AG
   schema or it is a failure, never data.
 - Storage (ADR-0086): the session token and the chosen business id in
   `localStorage`; the access token in memory; the sign-in attempt in
-  `sessionStorage` for the round trip only.
+  `sessionStorage` for the round trip only. A half-typed car park is kept per person
+  (`car-park-form.tsx`, the kit's `lib/draft.ts`) until it is saved or they sign out.
+- `public/sw.js` is the kit's shared worker: change it there.
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`
   is the API origin; unset means "not connected".
 - Errors: catch, show a fallback, call `reportError` (`src/lib/report-error.ts`).

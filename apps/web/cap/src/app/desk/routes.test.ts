@@ -13,9 +13,13 @@ const auth = vi.hoisted(() => ({
   getRequestOrigin: (headers: Headers) => `https://${headers.get("host")}`,
 }));
 vi.mock("@barrelsgd/auth/server", () => auth);
-vi.mock("@barrelsgd/auth", () => ({ isAuthApiError: () => false }));
+vi.mock("@barrelsgd/auth", () => ({
+  isAuthApiError: (error: unknown) =>
+    error instanceof Error && "status" in error,
+}));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
+import { reportError } from "@/lib/report-error";
 import { POST as logout } from "../auth/logout/route";
 import { GET as proxyGet, POST as proxyPost } from "./api/[...path]/route";
 
@@ -117,6 +121,43 @@ describe("POST /desk/api", () => {
     );
     expect(response.status).toBe(200);
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  describe("when the session gives no token", () => {
+    async function refused(status: number, detail: string) {
+      auth.exchangeSessionForAccessToken.mockRejectedValue(
+        Object.assign(new Error(detail), { detail, status })
+      );
+      return await proxyPost(proxyRequest("{}"));
+    }
+
+    it.each([
+      "Sign in again with your authenticator or recovery code before using privileged staff tools",
+      "Set up two-step verification and save recovery codes in account security before using privileged staff tools (mfa_enrolment_required)",
+    ])("says that two-step sign-in is missing: %s", async (detail) => {
+      const response = await refused(403, detail);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ detail });
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      // Nothing was sent on, the person stays signed in, and it is no fault of ours.
+      expect(fetch).not.toHaveBeenCalled();
+      expect(auth.clearSessionCookieOnResponse).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [403, "Something else"],
+      [500, "Sign in again with your authenticator"],
+      [429, "Too many requests"],
+    ])("keeps any other failure a 503: %i %s", async (status, detail) => {
+      expect((await refused(status, detail)).status).toBe(503);
+      expect(reportError).toHaveBeenCalledOnce();
+    });
+
+    it("ends a session that is over", async () => {
+      expect((await refused(401, "Invalid session")).status).toBe(401);
+      expect(auth.clearSessionCookieOnResponse).toHaveBeenCalledOnce();
+    });
   });
 
   it("answers 412 with the name of who is signed in when another account's page asks", async () => {

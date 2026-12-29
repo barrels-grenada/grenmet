@@ -10,17 +10,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@barrelsgd/ui/components/ui/dialog";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
-import { createContext, use, useState } from "react";
+import { createContext, use, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { TwoStepProblem } from "@/components/users/superuser-action-error";
-import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import {
+  STEP_UP_AGAIN_MESSAGE,
   TWO_STEP_NEEDED,
-  TwoStepNotice,
-} from "@/components/users/two-step-notice";
+} from "@/components/users/superuser-action-error";
+import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
 import { saveFailure } from "./save-failure";
 
@@ -64,7 +64,8 @@ export function SaveDialog({
   const [error, setError] = useState("");
   const [twoStep, setTwoStep] = useState<TwoStepProblem | null>(null);
   const mutation = useMutation({ mutationFn: save });
-  const stepUp = useStepUpRetry(undefined, { offerPasskey: false });
+  const dialog = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(dialog, { offerPasskey: false });
   const locked = mutation.isPending || stepUp.waiting;
 
   /** Closed while it was sent: the dialog is not there to say it, so a toast does. */
@@ -108,7 +109,10 @@ export function SaveDialog({
       }}
       open
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        ref={dialog}
+      >
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -141,7 +145,7 @@ export function SaveDialog({
           </DialogFooter>
         </form>
         {/* A form of its own, so it sits beside that one, not inside it. */}
-        {stepUp.prompt}
+        {stepUp.waiting ? <div className="pt-4">{stepUp.prompt}</div> : null}
       </DialogContent>
     </Dialog>
   );

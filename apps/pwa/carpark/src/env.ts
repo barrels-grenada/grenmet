@@ -47,6 +47,8 @@ export interface AppEnv {
   readonly API_URL: string | null;
   /** Origin of auth.barrels.gd, where people sign in. */
   readonly AUTH_URL: string;
+  /** Keep the app's own files on the phone (public/sw.js). Off in development, where files change. */
+  readonly OFFLINE_SHELL: boolean;
   /** Public origin of the app, used for page metadata. Fixed: not configurable. */
   readonly SITE_URL: string;
 }
@@ -56,6 +58,7 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
     SITE_URL: originOf(undefined, DEFAULT_SITE_URL),
     API_URL: apiOriginOf(source.API_URL),
     AUTH_URL: authOriginOf(source.AUTH_URL),
+    OFFLINE_SHELL: source.NODE_ENV === "production",
   };
 }
 
@@ -64,4 +67,5 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
 export const env = parseEnv({
   API_URL: process.env.NEXT_PUBLIC_API_URL,
   AUTH_URL: process.env.NEXT_PUBLIC_AUTH_URL,
+  NODE_ENV: process.env.NODE_ENV,
 });

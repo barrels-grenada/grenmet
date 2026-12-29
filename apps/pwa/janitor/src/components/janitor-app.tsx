@@ -1,16 +1,19 @@
 "use client";
 
 import type { SessionLoginResponse } from "@barrelsgd/api-client";
+import { NoConnection } from "@barrelsgd/pwa-kit/components/no-connection";
 import {
   StillSignedIn,
   WaitingWorkQuestion,
 } from "@barrelsgd/pwa-kit/components/shared-phone";
+import { leaveApp, useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   readSignIn,
   signInFinished,
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
+import { useOnline } from "@barrelsgd/pwa-kit/lib/use-online";
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { CleanerWork } from "@/components/cleaner-work";
@@ -110,23 +113,6 @@ const TABS: readonly { readonly id: Tab; readonly label: string }[] = [
   { id: "me", label: "Me" },
 ];
 
-/** True while the device reports no network. A banner, never a blocker. */
-function useOnline(): boolean {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    setOnline(navigator.onLine);
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
-    return () => {
-      window.removeEventListener("online", up);
-      window.removeEventListener("offline", down);
-    };
-  }, []);
-  return online;
-}
-
 /**
  * Janitor: sign in at auth.barrels.gd (ADR-0086), then the Today, Reports and Me tabs. The
  * session token is kept in localStorage (the server ends it); the access token
@@ -155,6 +141,7 @@ export function JanitorApp({
   const outbox = usePunchOutbox(session, personId);
   const dropped = useDropped(personId);
   const workQueue = useWorkQueue(session, personId);
+  useBackStep(isAway(personId, tab), () => setTab("today"));
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -248,7 +235,7 @@ export function JanitorApp({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -289,7 +276,7 @@ export function JanitorApp({
     // (page cache) cannot show the last cleaner's name or areas to the next person.
     setScreen({ name: "sign-in", notice: null });
     if (navigator.onLine) {
-      navigate(signedOutAddress(env.AUTH_URL));
+      leaveApp(signedOutAddress(env.AUTH_URL), navigate);
     }
   }
 
@@ -307,11 +294,7 @@ export function JanitorApp({
           <h1 className="text-lg font-semibold">Janitor</h1>
         </header>
 
-        <Alerts
-          notSignedOut={notSignedOut}
-          online={online}
-          signedIn={signedIn}
-        />
+        <Alerts notSignedOut={notSignedOut} online={online} screen={screen} />
 
         <PlainMessage screen={screen} />
 
@@ -352,21 +335,10 @@ export function JanitorApp({
         ) : null}
 
         {screen.name === "resume-failed" && session ? (
-          <section className="flex flex-col gap-3">
-            <p
-              className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg"
-              role="alert"
-            >
-              {problemMessage(screen.problem)}
-            </p>
-            <button
-              className="bg-pwa-accent text-pwa-on-accent min-h-14 rounded-xl px-5 text-lg font-semibold"
-              onClick={() => void resume(session, setScreen)}
-              type="button"
-            >
-              Try again
-            </button>
-          </section>
+          <ResumeFailed
+            onRetry={() => resume(session, setScreen)}
+            problem={screen.problem}
+          />
         ) : null}
 
         {screen.name === "replaced" ? (
@@ -404,29 +376,79 @@ export function JanitorApp({
         ) : null}
       </main>
 
-      {signedIn && !wholeScreen ? (
-        <nav
-          aria-label="Janitor"
-          className="border-pwa-rule bg-pwa-background sticky bottom-0 grid grid-cols-3 border-t-2 pb-[env(safe-area-inset-bottom)]"
-        >
-          {TABS.map((item) => (
-            <button
-              aria-current={tab === item.id ? "page" : undefined}
-              className={`min-h-14 border-t-4 text-lg font-semibold active:opacity-80 ${
-                tab === item.id
-                  ? "text-pwa-accent border-current"
-                  : "text-pwa-muted border-transparent"
-              }`}
-              key={item.id}
-              onClick={() => setTab(item.id)}
-              type="button"
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      ) : null}
+      {signedIn && !wholeScreen ? <TabBar onTab={setTab} tab={tab} /> : null}
     </div>
+  );
+}
+
+/** Signed in, and not on the first tab: Back goes there before it leaves the app. */
+const isAway = (personId: string | null, tab: Tab) =>
+  personId !== null && tab !== "today";
+
+function TabBar({
+  onTab,
+  tab,
+}: {
+  readonly onTab: (tab: Tab) => void;
+  readonly tab: Tab;
+}) {
+  return (
+    <nav
+      aria-label="Janitor"
+      className="border-pwa-rule bg-pwa-background sticky bottom-0 grid grid-cols-3 border-t-2 pb-[env(safe-area-inset-bottom)]"
+    >
+      {TABS.map((item) => (
+        <button
+          aria-current={tab === item.id ? "page" : undefined}
+          className={`min-h-14 border-t-4 text-lg font-semibold active:opacity-80 ${
+            tab === item.id
+              ? "text-pwa-accent border-current"
+              : "text-pwa-muted border-transparent"
+          }`}
+          key={item.id}
+          onClick={() => onTab(item.id)}
+          type="button"
+        >
+          {item.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** The session is still here, but nobody could say whose it is. */
+function ResumeFailed({
+  onRetry,
+  problem,
+}: {
+  readonly onRetry: () => unknown;
+  readonly problem: Problem;
+}) {
+  if (problem.kind === "no-signal") {
+    return (
+      <NoConnection
+        app="Janitor"
+        kept={countedFor(() => true, []).length > 0}
+        onRetry={onRetry}
+      />
+    );
+  }
+  return (
+    <section className="flex flex-col gap-3">
+      <p
+        className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg"
+        role="alert"
+      >
+        {problemMessage(problem)}
+      </p>
+      <button
+        className="bg-pwa-accent text-pwa-on-accent min-h-14 rounded-xl px-5 text-lg font-semibold"
+        onClick={() => void onRetry()}
+        type="button"
+      >
+        Try again
+      </button>
+    </section>
   );
 }
 
@@ -477,12 +499,13 @@ function StayedScreen(props: {
 function Alerts(props: {
   readonly notSignedOut: boolean;
   readonly online: boolean;
-  readonly signedIn: boolean;
+  readonly screen: Screen;
 }) {
   const words: string[] = [];
-  if (!props.online) {
+  // A failed start says so itself, on the whole screen.
+  if (!props.online && props.screen.name !== "resume-failed") {
     words.push(
-      props.signedIn
+      props.screen.name === "signed-in"
         ? "No connection. Your work is kept on this phone."
         : "No connection. Sign-in waits until the signal is back."
     );
@@ -604,7 +627,7 @@ async function stay(
         ? { name: "stayed", person: asked.before }
         : { name: "sign-in", notice: ENDED_NOTICE.expired }
     );
-    navigate(signedOutAddress(env.AUTH_URL));
+    leaveApp(signedOutAddress(env.AUTH_URL), navigate);
   } else if (session.hasSession()) {
     await resume(session, setScreen);
   } else {

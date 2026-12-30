@@ -17,7 +17,9 @@
 // refused. --over-limit "<reason>" opens it anyway and writes the reason in the
 // public body: one plain line, no weakness described. The count is best effort:
 // two sessions at the same moment can both pass. --dry-run skips the open count.
-// Every create, including --draft and --dry-run, counts hand-written lines.
+// Every create, including --draft and --dry-run, counts hand-written lines:
+// added plus deleted, without tests, Markdown, data, generated files and files
+// that git treats as binary. It is a planning aid, not a security limit.
 // Above SIZE_LIMIT, split the change or use --large "<reason>" (same rules as
 // --over-limit). Dry runs print the size. Drafts stay open as drafts.
 // Test plan: a heading or bold label "Test plan", "Tests", "Testing" or "Gates"
@@ -76,9 +78,11 @@ const GENERATED_NAMES = new Set([
   "skills-lock.json",
   "uv.lock",
 ]);
-// Written by a tool: Payload's database migrations, notebooks and data files.
+// Written by a tool: Payload's files, a compiled lock, notebooks and data files.
 const GENERATED_PATH =
-  /^apps\/web\/cms\/src\/migrations\/|\.(?:csv|ipynb|snap|svg)$/su;
+  /^apps\/web\/cms\/src\/(?:migrations\/|payload-types\.ts$|.*\/importMap\.js$)|^surface\/api\/requirements\.txt$|\.(?:csv|ipynb|snap|svg)$/su;
+// The merge helpers call these generated because they go stale; people write them.
+const DB_REVISION = /(?:^|\/)alembic\/versions\//u;
 const PATH_CONTROLS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const PR_URL = /\/pull\/(\d+)\s*$/mu;
 const RISK_NAME = /^risk:(?:low|standard|high)$/iu;
@@ -272,8 +276,7 @@ function must(result, what) {
 function countsTowardSize(path) {
   const name = basename(path);
   return !(
-    isGenerated(path) ||
-    isGeneratedPath(path) ||
+    ((isGenerated(path) || isGeneratedPath(path)) && !DB_REVISION.test(path)) ||
     GENERATED_NAMES.has(name) ||
     GENERATED_PATH.test(path) ||
     TEST_DIR.test(path) ||
@@ -402,6 +405,7 @@ export function create(opts, io) {
         "--numstat",
         "-z",
         "--no-renames",
+        "--no-relative",
         `origin/${opts.base}...HEAD`,
       ]),
       "git diff --numstat"

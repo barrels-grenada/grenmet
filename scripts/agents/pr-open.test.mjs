@@ -290,13 +290,15 @@ test("a reason passes the limit and is written in the body", () => {
 test("countHandwrittenLines excludes generated files, tests, Markdown and binaries", () => {
   const excluded = [
     "apps/api/fastapi/openapi.json",
-    "apps/api/fastapi/alembic/versions/new.py",
     "packages/api-client/src/gen/types/file.ts",
     "apps/web/cap/next-env.d.ts",
     "pnpm-lock.yaml",
     "skills-lock.json",
     "uv.lock",
     "apps/web/cms/src/migrations/20261222_211901_desk_pin_until.json",
+    "apps/web/cms/src/payload-types.ts",
+    "apps/web/cms/src/app/(payload)/admin/importMap.js",
+    "surface/api/requirements.txt",
     "notebooks/models/analysis.ipynb",
     "public/map.svg",
     "src/worker.test.ts",
@@ -316,6 +318,11 @@ test("countHandwrittenLines excludes generated files, tests, Markdown and binari
     files: [],
     total: 0,
   });
+});
+
+test("countHandwrittenLines counts a database revision, which people write", () => {
+  const path = "apps/api/fastapi/alembic/versions/2026-12-05_trim.py";
+  assert.equal(countHandwrittenLines(`364\t0\t${path}\0`).total, 364);
 });
 
 test("countHandwrittenLines preserves tabs, quotes and newlines inside paths", () => {
@@ -352,6 +359,7 @@ test("501 lines without a reason are refused, including in a draft and dry run",
       "--numstat",
       "-z",
       "--no-renames",
+      "--no-relative",
       "origin/other...HEAD",
     ]);
     assert.deepEqual(h.ghCalls, []);

@@ -7,7 +7,7 @@
 //
 // Usage: node scripts/agents/pr-open.mjs --title <t> [--body-file <file>|-]
 //          [--label <name>]... [--base dev] [--author claude|codex] [--draft]
-//          [--over-limit <reason>] [--dry-run]
+//          [--over-limit <reason>] [--large <reason>] [--dry-run]
 //        node scripts/agents/pr-open.mjs --update <pr> [--dry-run]
 // The body comes from --body-file, or from stdin when the file is `-` or absent.
 // --update <pr> recomputes the tier from the PR's current files and swaps the
@@ -16,8 +16,10 @@
 // into the base, drafts included, Dependabot and forks left out, a new one is
 // refused. --over-limit "<reason>" opens it anyway and writes the reason in the
 // public body: one plain line, no weakness described. The count is best effort:
-// two sessions at the same moment can both pass. --dry-run does not count.
-// --draft leaves it a draft, for work that is not finished yet.
+// two sessions at the same moment can both pass. --dry-run skips the open count.
+// Every create, including --draft and --dry-run, counts hand-written lines.
+// Above SIZE_LIMIT, split the change or use --large "<reason>" (same rules as
+// --over-limit). Dry runs print the size. Drafts stay open as drafts.
 // Test plan: a heading or bold label "Test plan", "Tests", "Testing" or "Gates"
 // followed by at least one real line (not empty, TBD, TODO, N/A or none).
 // Decisions: a "Decisions not in the ask" section lists the choices of taste or
@@ -26,9 +28,12 @@
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
+import { basename } from "node:path/posix";
 import { fileURLToPath } from "node:url";
 import { prRiskTier, riskTier } from "../guardrails/risk-tier.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
+import { isGenerated } from "./merge-dev.mjs";
+import { isGeneratedPath } from "./merge-result.mjs";
 import { authorFamily, stripComments } from "./review-gate.mjs";
 
 export const REPO = GRENMET_REPO;
@@ -39,6 +44,7 @@ export const FOOTERS = {
 const FAMILIES = Object.keys(FOOTERS);
 /** Open pull requests at which a new one is refused (docs/scrum.md). */
 export const OPEN_LIMIT = 12;
+export const SIZE_LIMIT = 500;
 // gh pages up to this many. Bots and forks are left out after listing, so a
 // small number could hide pull requests that count.
 const LIST_MAX = "1000";
@@ -48,9 +54,32 @@ const REASON_UNSAFE = /[\r\n\u2028\u2029`~]|<!|--/u;
 const DEPENDABOT = new Set(["app/dependabot", "dependabot[bot]"]);
 const EXIT_FAIL = 1;
 const EXIT_USAGE = 2;
+const VALUE_FLAGS = {
+  "--author": "author",
+  "--base": "base",
+  "--body-file": "bodyFile",
+  "--large": "large",
+  "--over-limit": "overLimit",
+  "--title": "title",
+  "--update": "update",
+};
 const NEWLINES = /\r?\n/u;
 const TRAILING_BLANKS = /\s+$/u;
 const DIGITS = /^\d+$/u;
+const NUMSTAT = /^(\d+|-)\t(\d+|-)\t(.+)$/su;
+const TEST_DIR = /(?:^|\/)(?:tests?|e2e|__tests__)\//u;
+const TEST_FILE =
+  /(?:\.(?:test|spec)\..*|^test_.*\.py|_test\.py|^conftest\.py)$/su;
+const GENERATED_NAMES = new Set([
+  "next-env.d.ts",
+  "pnpm-lock.yaml",
+  "skills-lock.json",
+  "uv.lock",
+]);
+// Written by a tool: Payload's database migrations, notebooks and data files.
+const GENERATED_PATH =
+  /^apps\/web\/cms\/src\/migrations\/|\.(?:csv|ipynb|snap|svg)$/su;
+const PATH_CONTROLS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const PR_URL = /\/pull\/(\d+)\s*$/mu;
 const RISK_NAME = /^risk:(?:low|standard|high)$/iu;
 const PLAN_HEADING =
@@ -87,6 +116,7 @@ function readFlags(argv) {
     bodyFile: "-",
     draft: false,
     dryRun: false,
+    large: null,
     labels: [],
     overLimit: null,
     title: null,
@@ -104,16 +134,21 @@ function readFlags(argv) {
     const flag = argv[i];
     if (flag === "--dry-run") opts.dryRun = true;
     else if (flag === "--draft") opts.draft = true;
-    else if (flag === "--over-limit") opts.overLimit = takes(i++, flag);
-    else if (flag === "--title") opts.title = takes(i++, flag);
-    else if (flag === "--body-file") opts.bodyFile = takes(i++, flag);
-    else if (flag === "--base") opts.base = takes(i++, flag);
     else if (flag === "--label") opts.labels.push(takes(i++, flag));
-    else if (flag === "--author") opts.author = takes(i++, flag);
-    else if (flag === "--update") opts.update = takes(i++, flag);
+    else if (Object.hasOwn(VALUE_FLAGS, flag))
+      opts[VALUE_FLAGS[flag]] = takes(i++, flag);
     else throw usageError(`unknown argument ${flag}`);
   }
   return opts;
+}
+
+function validateReason(reason, flag) {
+  if (reason === null) return;
+  if (isEmptyLine(reason)) throw usageError(`${flag} needs a reason`);
+  if (reason.length > REASON_MAX || REASON_UNSAFE.test(reason))
+    throw usageError(
+      `${flag} takes one plain line of at most ${REASON_MAX} characters`
+    );
 }
 
 export function parseArgs(argv) {
@@ -126,17 +161,8 @@ export function parseArgs(argv) {
   } else if (!opts.title?.trim()) {
     throw usageError("--title is required");
   }
-  if (opts.overLimit !== null) {
-    if (isEmptyLine(opts.overLimit))
-      throw usageError("--over-limit needs a reason");
-    if (
-      opts.overLimit.length > REASON_MAX ||
-      REASON_UNSAFE.test(opts.overLimit)
-    )
-      throw usageError(
-        `--over-limit takes one plain line of at most ${REASON_MAX} characters`
-      );
-  }
+  validateReason(opts.overLimit, "--over-limit");
+  validateReason(opts.large, "--large");
   if (opts.labels.some((label) => label.includes(",")))
     throw usageError("pass one label per --label flag");
   if (opts.labels.some((label) => RISK_NAME.test(label.trim())))
@@ -243,6 +269,59 @@ function must(result, what) {
   return result.stdout;
 }
 
+function countsTowardSize(path) {
+  const name = basename(path);
+  return !(
+    isGenerated(path) ||
+    isGeneratedPath(path) ||
+    GENERATED_NAMES.has(name) ||
+    GENERATED_PATH.test(path) ||
+    TEST_DIR.test(path) ||
+    TEST_FILE.test(name) ||
+    name.endsWith(".md") ||
+    name.endsWith(".mdx")
+  );
+}
+
+/** Count changed lines from git diff --numstat -z --no-renames. */
+export function countHandwrittenLines(numstat) {
+  const records = numstat.split("\0");
+  if (records.pop() !== "") throw new Error("incomplete git diff --numstat");
+  const files = [];
+  let total = 0;
+  for (const record of records) {
+    const match = NUMSTAT.exec(record);
+    if (!match) throw new Error("invalid git diff --numstat record");
+    const [, added, deleted, path] = match;
+    if (added === "-" || deleted === "-" || !countsTowardSize(path)) continue;
+    const lines = Number(added) + Number(deleted);
+    total += lines;
+    files.push({ lines, path });
+  }
+  return { files, total };
+}
+
+function withinSize(raw, opts, { files, total }) {
+  if (total <= SIZE_LIMIT) return raw;
+  if (!opts.large) {
+    const largest = files
+      .sort((a, b) => b.lines - a.lines)
+      .slice(0, 3)
+      .map(({ lines, path }) => {
+        const safePath = JSON.stringify(path).replace(
+          PATH_CONTROLS,
+          (char) => `\\u{${char.codePointAt(0).toString(16)}}`
+        );
+        return `${safePath} (${lines})`;
+      })
+      .join(", ");
+    throw usageError(
+      `This change has ${total} hand-written lines (limit ${SIZE_LIMIT}). Largest files: ${largest}. Split the work. If it cannot be split, use --large "<reason>".`
+    );
+  }
+  return `${raw.replace(TRAILING_BLANKS, "")}\n\nLarge change (${total} hand-written lines, plan for ${SIZE_LIMIT}): ${opts.large.trim()}\n`;
+}
+
 /** The tier of this branch's diff against origin/<base>, from risk-tier rules. */
 export function branchTier(opts, io) {
   const files = must(
@@ -316,8 +395,21 @@ export function create(opts, io) {
   const text = io.readBody(opts.bodyFile);
   const problem = testPlanProblem(text) || decisionsProblem(text);
   if (problem) throw usageError(problem);
-  // A dry run makes no GitHub call, so it does not check the limit.
-  const raw = opts.dryRun ? text : withinLimit(text, opts, io);
+  const size = countHandwrittenLines(
+    must(
+      io.git([
+        "diff",
+        "--numstat",
+        "-z",
+        "--no-renames",
+        `origin/${opts.base}...HEAD`,
+      ]),
+      "git diff --numstat"
+    )
+  );
+  const sized = withinSize(text, opts, size);
+  // A dry run makes no GitHub call, so it skips the open PR limit.
+  const raw = opts.dryRun ? sized : withinLimit(sized, opts, io);
   const branch = must(
     io.git(["rev-parse", "--abbrev-ref", "HEAD"]),
     "git rev-parse"
@@ -339,7 +431,7 @@ export function create(opts, io) {
   if (opts.draft) args.push("--draft");
   args.push("--body-file", "-");
   if (opts.dryRun) {
-    io.out(`pr-open: dry run, risk:${tier}`);
+    io.out(`pr-open: dry run, risk:${tier}, ${size.total} hand-written lines`);
     io.out(`gh ${args.join(" ")}`);
     io.out(body);
     return 0;

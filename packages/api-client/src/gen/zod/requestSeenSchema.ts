@@ -17,9 +17,9 @@ export const requestSeenSchema = z.strictObject({
   /**
    * Found Item Ids
    */
-  found_item_ids: z.array(z.string()).max(200),
+  found_item_ids: z.array(z.string().max(40)).max(200),
   /**
    * Collected Item Ids
    */
-  collected_item_ids: z.array(z.string()).max(200),
+  collected_item_ids: z.array(z.string().max(40)).max(200),
 });

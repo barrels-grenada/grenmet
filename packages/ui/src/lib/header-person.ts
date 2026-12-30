@@ -5,6 +5,7 @@
 // barrels.gd build can copy it to the browser.
 
 export interface HeaderPerson {
+  /** Empty for an account without a name: show a plain person icon. */
   readonly initials: string;
   readonly name: string;
   readonly photoUrl: string | null;

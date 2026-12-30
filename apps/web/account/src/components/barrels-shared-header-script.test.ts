@@ -109,6 +109,17 @@ describe("barrels.gd signed-in corner", () => {
     expect(links[1]?.href).toContain("https://auth.barrels.gd/sign-out?");
   });
 
+  it("shows a plain icon for an account without a name", async () => {
+    open({ initials: "", name: "Your account", photoUrl: null });
+    await vi.waitFor(() => expect(corner()).not.toBeNull());
+    const button = corner()?.querySelector("summary");
+    expect(button?.textContent).toBe("");
+    expect(button?.querySelector("svg")).not.toBeNull();
+    expect(button?.getAttribute("aria-label")).toBe(
+      "Account menu for Your account"
+    );
+  });
+
   it("shows the photo only once it has loaded", async () => {
     const photoUrl = "https://auth.barrels.gd/who/photo";
     open({ initials: "KB", name: "Keisha", photoUrl });

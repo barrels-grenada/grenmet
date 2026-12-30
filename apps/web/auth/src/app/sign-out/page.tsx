@@ -7,10 +7,33 @@ import {
   secondaryButtonClass,
 } from "@/components/form-styles";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
+import { readSessionCookie } from "@/lib/session";
 import { signedInPerson } from "@/lib/signed-in-person";
 
 export const metadata: Metadata = { title: "Sign out — Barrels account" };
 export const dynamic = "force-dynamic";
+
+function MayBeLocked({ back }: { back: string | null }) {
+  return (
+    <AuthShell>
+      <AuthHeading title="Sign out on this browser?">
+        A sign-in on this browser may be locked, not ended. Sign out, so that
+        nobody can unlock it here. Your other devices stay signed in.
+      </AuthHeading>
+      <div className="grid gap-3">
+        <form action={signOutAction}>
+          <input name="returnTo" type="hidden" value="/signed-out" />
+          <button className={primaryButtonClass} type="submit">
+            Sign out on this browser
+          </button>
+        </form>
+        <a className={secondaryButtonClass} href={back ?? "/"}>
+          Go back
+        </a>
+      </div>
+    </AuthShell>
+  );
+}
 
 /**
  * "Sign out" in the top bar of a static site (the homepage, Games, Learn). Such a
@@ -24,7 +47,13 @@ export default async function SignOutPage({
 }) {
   const back = getSafeReturnTo(readQueryParam((await searchParams).returnTo));
   const person = await signedInPerson();
-  if (!person) redirect("/signed-out");
+  if (!person) {
+    // A work session past its hour is locked, not ended: it answers like nobody,
+    // and an unlock brings it back. Whose it is cannot be read, so the form names
+    // nobody, and that ends this browser's sign-in only.
+    if (await readSessionCookie()) return <MayBeLocked back={back} />;
+    redirect("/signed-out");
+  }
   return (
     <AuthShell>
       <AuthHeading title="Sign out of Barrels?">

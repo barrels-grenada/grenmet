@@ -41,17 +41,31 @@ function firstLetter(word: string | undefined): string {
   return Array.from(word ?? "")[0]?.toUpperCase() ?? "";
 }
 
-/** The first name, initials and whether there is a photo. Never the email or an id. */
+/**
+ * The words of the name, or none. An account made without one was given the part
+ * of its email before the @ as a first name, and that is not for a public page.
+ */
+function nameWords(fullName: string, email: string): string[] {
+  const name = fullName.trim();
+  const [address = ""] = email.trim().split("@");
+  // The API keeps the first 100 characters of it.
+  if (name.toLowerCase() === address.slice(0, 100).trim().toLowerCase()) {
+    return [];
+  }
+  return name.split(SPACES).filter(Boolean);
+}
+
+/**
+ * The first name, initials and whether there is a photo. Never the email, a part of
+ * it, or an id. Without a name the initials are empty: the bar shows a plain icon.
+ */
 export async function personInHeader(): Promise<PersonInHeader | null> {
   const session = await look();
   if (!session) return null;
   const { email, full_name: fullName } = session.user;
-  const words = fullName.trim().split(SPACES).filter(Boolean);
-  // No name yet: the first letter of the address, and a word that fits anybody.
-  const initials =
-    words.slice(0, 2).map(firstLetter).join("") || firstLetter(email);
+  const words = nameWords(fullName, email);
   return {
-    initials,
+    initials: words.slice(0, 2).map(firstLetter).join(""),
     name: words[0] ?? "Your account",
     photo: await hasPhoto(session.access_token),
   };

@@ -331,6 +331,14 @@ footer {
   background-clip: content-box;
   border-radius: 50%;
 }
+.shared-header-nobody {
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
 .shared-header-waiting {
   background: var(--barrels-mist);
 }

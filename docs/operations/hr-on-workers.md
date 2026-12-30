@@ -93,7 +93,7 @@ The 23 December decision defers the public launch. Complete the #2653 API connec
 On 22 December, `hr.barrels.gd` redirected to the homepage under the zone's
 "Unbuilt and unknown hosts to the Barrels homepage" rule. The production Worker
 deploy for `v1.29.0` passed on 25 December UTC. Public hostname acceptance follows the
-checklist below. Use the approved release tag for the redirect rule in step 6.
+checklist below. For the redirect rule in step 6, use an approved release tag whose host list has every live host (see step 0).
 [Production Worker deploy](https://github.com/barrels-grenada/grenmet/actions/runs/51705313365/job/159837444208)
 
 This list is the source of truth for hr and ops (`hr-on-workers.md` and
@@ -120,10 +120,11 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
         start `hr ·` and `ops ·`. Do not read the `auth` or `account` rows: those are not
         made by these two Workers.
      4. Both must show your `ip=` address. **Any other address, or none, stops the go-live:**
-        report it on #4265. Cloudflare documents that a same-zone Worker call takes its address
-        from `x-real-ip`, but does not say whether that still holds with
-        `global_fetch_strictly_public`, which these Workers use. If it does not, you will see an
-        address that is not yours, such as `2a06:98c0:3600::103` or another Cloudflare address.
+        report it on #4265. The API records the visitor that the Worker names, and only when
+        the Worker's `TRUSTED_WEB_SECRET` equals the API's. A Cloudflare address such as
+        `2a06:98c0:3600::103` means that the secret is missing or different, or that the API is
+        older than this rule (27 Dec 2026). Then reload a page of each app and read both rows
+        again: every token exchange writes the address.
      5. Also, from a computer: sign in once more with a header-editing extension adding
         `X-Real-IP: 203.0.113.7` and `X-Forwarded-For: 203.0.113.7` (a documentation address).
         The new row must still show your own address.
@@ -138,9 +139,39 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    - Permissions for the test users on production: `hr.staff.read` for HR; the `opspicture`
      entitlement plus `opspicture.read` for the GAA test accounts
      (`docs/operations/ops-runbook.md`).
-   - Redirect-rule plan: export the live zone rules to a file and run
-     `python3 scripts/production/cloudflare-redirect-rules.py --live-file zone.json` from the
-     release tag's checkout; the diff must add only `hr.barrels.gd` and `ops.barrels.gd`.
+   - Redirect-rule plan, from the release tag's checkout, with `CLOUDFLARE_API_TOKEN` and
+     `CLOUDFLARE_ZONE_ID` set. Export only the redirect rules, to a
+     temporary file outside the checkout. The script replaces the whole host list and its plan does
+     not name the hosts, so compare the hosts of that one rule yourself:
+
+     ```bash
+     live="$(mktemp)"
+     printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" | curl -fsS -H @- -o "$live" \
+       "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/rulesets/phases/http_request_dynamic_redirect/entrypoint"
+     python3 scripts/production/cloudflare-redirect-rules.py --live-file "$live"
+     rule='select(.description == "Unbuilt and unknown hosts to the Barrels homepage") | .expression'
+     hosts() { grep -oE '"([a-z0-9-]+\.)*barrels\.gd"' | tr -d '"' | sort -u; }
+     jq -er ".result.rules[] | $rule" "$live" | hosts > "$live.now"
+     python3 scripts/production/cloudflare-redirect-rules.py --print | jq -er ".[] | $rule" | hosts > "$live.next"
+     wc -l "$live.now" "$live.next"
+     diff "$live.now" "$live.next"
+     rm -f "$live" "$live.now" "$live.next"
+     ```
+
+     Both counts must be above zero; a zero means the rule was not found, so stop.
+
+     The diff must print `> hr.barrels.gd` and `> ops.barrels.gd`. Any other line that starts with `>`
+     is a host that `--apply` would open too. Accept it only when that host is already set up: the
+     Cloudflare project, Worker or droplet service behind it exists, its domain is attached and
+     active, and for a staging host a Cloudflare Access application covers its name. Read this in the
+     dashboard: until the rule lists the host, a browser only gets the redirect to the homepage. A
+     production host also needs its own approved go-live. If one is not set up, stop. A line that
+     starts with `<` is a live host that the tag does not have, and `--apply` would send its
+     visitors to the homepage.
+     `v1.29.0` and older tags do not have `games.barrels.gd` or `bishop.staging.barrels.gd`, which
+     were added by hand on 27 Dec 2026; `v1.30.0` and older tags do not have
+     `babydoll.staging.barrels.gd`, added by hand the same day. Use only a tag whose
+     `cloudflare-hosts.json` has all three, and any other host added by hand since.
 1. **R2 buckets, before the release.** `pnpm --dir apps/web/hr exec wrangler r2 bucket create hr-web-opennext-cache`
    and `pnpm --dir apps/web/ops exec wrangler r2 bucket create ops-web-opennext-cache`
    ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
@@ -180,6 +211,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 5. **Attach the custom domains** `hr.barrels.gd` to `hr-web` and `ops.barrels.gd` to `ops-web`
    (Worker, Settings, Domains and Routes). Visitors see no change yet: the edge still 302s.
 6. **Apply the redirect rule from the release tag** (the go-live moment): check out the tag,
+   export the live rules again and repeat the host comparison of step 0. Only if it removes
+   no host, and every host that it adds is set up as step 0 says:
    `python3 scripts/production/cloudflare-redirect-rules.py` (plan), then `--apply`; then
    `python3 scripts/production/cloudflare-drift-check.py` exits 0.
 7. **Verify** (`wrangler tail` open on both Workers):
@@ -209,8 +242,9 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
 
 Rollback, per step: 1 to 2 leave no public effect. 3: `wrangler rollback` (no `--env`).
 4: delete the secret (sign-in goes to 503). 5: remove the custom domain. 6 (edge): roll back
-**both** the domain **and** the allowlist entries (re-run the script from a tag without them,
-or remove the two names in the rule; until the rule matches `main` again the daily drift
+**both** the domain **and** the allowlist entries (remove only the two names in the live rule by
+hand; do not re-run the script from an older tag, which can also drop hosts such as
+`games.barrels.gd`; until the rule matches `main` again the daily drift
 check on `main` stays red); removing only the domain leaves the host reaching
 Traefik with a 403 or 404 instead of the homepage 302.
 

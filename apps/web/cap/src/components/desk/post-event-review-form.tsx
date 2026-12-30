@@ -12,6 +12,7 @@ import {
   usePermanentSave,
 } from "@/components/desk/permanent-save";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 const BLANK_ERROR: DeskError = {
   items: [],
@@ -47,7 +48,7 @@ export function PostEventReviewForm({ alertId }: { alertId: string }) {
       refuse(BLANK_ERROR);
       return;
     }
-    save(() => recordPostEventReview(alertId, { body }), {
+    save(() => recordPostEventReview(alertId, { body }, pageAccount()), {
       focusAfterFailure: submitRef,
       focusAfterSave: noteRef,
       onSaved: () => {

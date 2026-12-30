@@ -7,6 +7,10 @@ import { describe, expect, it } from "vitest";
 const contentDir = path.resolve(import.meta.dirname, "../../content");
 const PARAGRAPH_BREAK = /\n\s*\n/u;
 const TRAILING_SPACE_LINK = "%20)";
+// Read aloud by a screen reader, and drawn differently on every phone.
+const PICTOGRAM = /\p{Extended_Pictographic}/u;
+// The old site cut its summaries off, and they are shown large under the title.
+const CUT_LEAD = /^dek: ".*(?:…|\.\.\.|:)"$/mu;
 const LONG_PARAGRAPH = 80;
 const TOO_MANY = 3;
 
@@ -47,6 +51,20 @@ describe("site content", () => {
   it("has no link ending in an encoded space", () => {
     const offenders = files
       .filter((file) => file.text.includes(TRAILING_SPACE_LINK))
+      .map((file) => file.name);
+    expect(offenders).toEqual([]);
+  });
+
+  it("uses lists and words, not pictograms", () => {
+    const offenders = files
+      .filter((file) => PICTOGRAM.test(file.text))
+      .map((file) => file.name);
+    expect(offenders).toEqual([]);
+  });
+
+  it("has no summary that stops in the middle", () => {
+    const offenders = files
+      .filter((file) => CUT_LEAD.test(file.text))
       .map((file) => file.name);
     expect(offenders).toEqual([]);
   });

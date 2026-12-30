@@ -14,6 +14,7 @@ from fakeredis import FakeAsyncRedis
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import modern_service
 from src.auth.config import AuthConfig, auth_settings
 from src.auth.lockout import (
     factor_lockout,
@@ -213,3 +214,32 @@ async def test_app_password_sign_in_uses_the_same_locks(
         )
     assert locked.status_code == 429
     assert seen == ["198.51.100.9"] * 5
+
+
+async def test_a_password_reset_clears_the_sign_in_lock_and_not_the_factor_lock(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async)
+    for _ in range(10):
+        await login_lockout.record_failure(user.email)
+        await login_address_lockout.record_failure(f"{user.email}|10.0.0.1")
+        await factor_lockout.record_failure(str(user.id))
+    assert (await _session("10.0.0.1", user.email, PASSWORD)).json() == LOCKED
+    token = await modern_service.issue(
+        db_async,
+        "password-reset",
+        user_id=user.id,
+        data={"email": user.email},
+        minutes=60,
+    )
+    await db_async.commit()
+    new = "a-fresh-unlisted-phrase-7"
+
+    async with _from("10.0.0.1") as client:
+        reset = await client.post(
+            "/api/v1/auth/password/reset", json={"token": token, "new_password": new}
+        )
+
+    assert reset.status_code == 200
+    assert (await _session("10.0.0.1", user.email, new)).status_code == 200
+    assert await factor_lockout.is_locked(str(user.id))

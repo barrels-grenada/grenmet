@@ -15,6 +15,7 @@ describe("proxy", () => {
       "/auth/start",
       "/auth/callback",
       "/auth/logout",
+      "/auth/unlock",
       "/api/health",
     ]) {
       expect(proxy(request(path)).status, path).toBe(200);
@@ -27,6 +28,19 @@ describe("proxy", () => {
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.pathname).toBe("/signin");
     expect(location.searchParams.get("returnTo")).toBe("/acme?tab=roster");
+  });
+
+  it("sends a signed-out form post to sign-in as a visit", () => {
+    const post = (headers: Record<string, string> = {}) =>
+      proxy(
+        new NextRequest("http://localhost:3016/acme/me", {
+          headers,
+          method: "POST",
+        })
+      ).status;
+    expect(post()).toBe(303);
+    // Next's own actions reach the page, which keeps what was typed.
+    expect(post({ "next-action": "abc" })).toBe(200);
   });
 
   it("lets a request with the HR session cookie through", () => {

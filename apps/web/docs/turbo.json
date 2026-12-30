@@ -5,6 +5,16 @@
     "build": {
       "env": ["CF_PAGES_BRANCH", "SKIP_ENV_VALIDATION", "SENTRY_PROJECT"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**", "out/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.github/workflows/build-web-images.yml",
+        "$TURBO_ROOT$/apps/web/gaa-admin/src/content/docs/**",
+        "$TURBO_ROOT$/apps/web/mbia/public/_headers",
+        "$TURBO_ROOT$/apps/web/signal/public/_headers",
+        "$TURBO_ROOT$/infra/docker/docker-compose.deploy.yml"
+      ]
     }
   }
 }

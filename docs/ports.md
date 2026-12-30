@@ -28,7 +28,7 @@ is allocated by category.
 | --- | --- | --- |
 | `3000–3019` | Legacy, frozen | Arrival-ordered. 3008 shop, 3016 hr, 3017 business, 3018 account, 3019 commit; **3011 was never used and is never assigned** |
 | `3020–3029` | Platform surfaces | 3020 developers, 3021 status |
-| `3030–3059` | Barrels products | 3030 salesbus POS, 3031 tickets, 3032 passport, 3033 pay, 3034 media, 3035-3041 sector products (education, automotive, delivery, bus, park, taxi, homegrown), 3042 health (ADR-0062), 3043 shopkeeper (ADR-0063), 3044 ops, 3045 games |
+| `3030–3059` | Barrels products | 3030 salesbus POS, 3031 tickets, 3032 passport, 3033 pay, 3034 media, 3035-3041 sector products (education, automotive, delivery, bus, park, taxi, homegrown), 3042 health (ADR-0062), 3043 shopkeeper (ADR-0063), 3044 ops, 3045 games, 3046 learn |
 | `3060–3089` | Client-dedicated apps | 3060 gaa corporate, 3061 Janitor PWA and 3062 Bus PWA (Barrels products since ADR-0079, numbers kept), 3063 gms PWA, 3064 Printix scanner PWA (now a Barrels collaboration; kept here, ports are never renumbered) |
 | `3090–3099` | Dev tools | 3090 UI gallery, 3091 email preview |
 | `4000–4099` | Retired (Hono API) | Never reuse |
@@ -58,8 +58,10 @@ is allocated by category.
 | account | `@barrelsgd/web-account` | 3018 |
 | commit | `@barrelsgd/web-commit` | 3019 |
 | games | `@barrelsgd/web-games` | 3045 |
+| learn | `@barrelsgd/web-learn` | 3046 |
 | hr | `@barrelsgd/web-hr` | 3016 |
 | ops | `@barrelsgd/web-ops` | 3044 |
+| gaa | `@barrelsgd/web-gaa` | 3060 |
 
 ### Reserved and planned
 
@@ -79,14 +81,13 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3036 | `@barrelsgd/web-automotive` (`automotive.barrels.gd`) | Reserved (sector product, not built) |
 | 3037 | `@barrelsgd/web-delivery` (`delivery.barrels.gd`) | Reserved (sector product, not built) |
 | 3038 | `@barrelsgd/web-bus` (`bus.barrels.gd`) | Reserved (sector product, not built); ADR-0079 gives the host to the Bus PWA (3062) |
-| 3039 | `@barrelsgd/web-park` (`park.barrels.gd`) | Reserved (sector product, not built) |
+| 3039 | `@barrelsgd/pwa-carpark` (Barrels Parking PWA, `apps/pwa/carpark`) | On staging at `park.staging.barrels.gd` (`barrels-park-staging`); not live |
 | 3040 | `@barrelsgd/web-taxi` (`taxi.barrels.gd`) | Reserved (sector product, not built) |
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
 | 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Live on Cloudflare Pages, staging and production (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
-| 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
 | 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Live on Cloudflare Pages: staging 11 Dec 2026, production 15 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
-| 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd`, ADR-0079) | Built; on staging (`bus.staging.barrels.gd`), not on production |
+| 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd`, ADR-0079) | Live on Cloudflare Pages: staging 24 Dec 2026, production 27 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3063 | `@barrelsgd/web-gms-pwa` (GMS PWA) | Reserved (client) |
 | 3064 | `@barrelsgd/pwa-printix` (Printix ticket scanner PWA, `apps/pwa/printix`) | Live at `scan.barrels.gd`. Filed as a client app; Printix is now a Barrels collaboration (ADR-0064), but the port stays because ports are never renumbered |
 | 3090 | `ui-gallery` (UI gallery, dev only) | Reserved (dev tool) |
@@ -135,10 +136,10 @@ entry there or its image build fails.
 | auth (Barrels ID) | `localhost:3000` | 3000 | `auth.staging.barrels.gd` | `auth.barrels.gd` | `/` |
 | admin (Barrels staff / superuser console) | `localhost:3012` | 3012 | `admin.staging.barrels.gd` | `admin.barrels.gd` | `/api/health` |
 | gaa-admin (GMS Admin, Met office) | `localhost:3001` | 3001 | `gms.staging.barrels.gd` | `gms.barrels.gd` | `/` (redirects to sign-in) |
-| docs | `localhost:3002` | 3002 | `docs.staging.barrels.gd` | `docs.barrels.gd` | `/` |
+| docs (on Pages; container is the way back only) | `localhost:3002` | 3002 | `docs.staging.barrels.gd` | `docs.barrels.gd` | `/` |
 | gms (public weather site) | `localhost:3003` | 3003 | `weather.staging.barrels.gd` | `weather.barrels.gd` | `/` |
-| signal | `localhost:3004` | 3004 | `signal.staging.barrels.gd` | `signal.barrels.gd` | `/` |
-| mbia | `localhost:3005` | 3005 | `mbia.staging.barrels.gd` | `mbia.barrels.gd` | `/` |
+| signal (on Pages; container is the way back only) | `localhost:3004` | 3004 | `signal.staging.barrels.gd` | `signal.barrels.gd` | `/` |
+| mbia (on Pages; container is the way back only) | `localhost:3005` | 3005 | `mbia.staging.barrels.gd` | `mbia.barrels.gd` | `/` |
 | cms (Payload) | `localhost:3006` | 3006 | `cms.staging.barrels.gd` | `cms.barrels.gd` | `/admin` |
 | events | `localhost:3009` | 3009 | `events.staging.barrels.gd` | `events.barrels.gd` | `/` |
 | cap (public CAP alert hub) | `localhost:3010` | 3010 | `cap.staging.barrels.gd` | `cap.barrels.gd` | `/api/health` |
@@ -148,7 +149,7 @@ entry there or its image build fails.
 | account (Barrels account) | `localhost:3018` | 3018 | `account.staging.barrels.gd` | `account.barrels.gd` | `/api/health` |
 | FastAPI | `localhost:8000` | 8000 | `api.staging.barrels.gd` | `api.barrels.gd` | `/api/v1/utils/health-check/` |
 | Adminer (password) | `localhost:8080` | 8080 | `adminer.staging.barrels.gd` | `adminer.barrels.gd` (reserved; the Adminer service runs under the staging profile only and is never deployed to production) | — |
-| Traefik fallback (`unused-planned` router, temporary redirect to `https://barrels.gd/`, #1657). Bus staging uses Pages. | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `bus.staging.barrels.gd`, `mail.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd` | — |
+| Traefik fallback (`unused-planned` router, temporary redirect to `https://barrels.gd/`, #1657). Both Bus hosts use Pages and never reach it. | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `bus.staging.barrels.gd`, `mail.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd` | — |
 | Traefik dashboard (password) | `localhost:8090` | built in (`api@internal`) | SSH tunnel to port 8080 on the droplet (loopback only) | SSH tunnel to port 8080 on the droplet (loopback only) | — |
 
 Internal only (no hostname): Postgres 5432 (also on the private IP, above),
@@ -190,14 +191,16 @@ Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging proj
 | --- | --- | --- |
 | Barrels company homepage (`apps/web/barrels`) | `barrels.gd` (`www.barrels.gd` redirects with a 301 through a Cloudflare Redirect Rule since 30 Nov 2026; `docs/deployment.md`, "www.barrels.gd redirect") | `barrels.staging.barrels.gd` (`barrels-site-staging`) |
 | elections (`apps/web/elections`, dev port 3007) | `elections.barrels.gd` | `elections.staging.barrels.gd` (`elections-site-staging`) |
-| babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project | none |
+| babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project | `babydoll.staging.barrels.gd` (`babydoll-site-staging`) |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` | `commit.staging.barrels.gd` (`commit-site-staging`) |
-| games (`apps/web/games`, dev port 3045, Barrels Games, Barrels Bingo first, #4336) | `games.barrels.gd` (reserved) | `games.staging.barrels.gd` (allowlisted, Pages project and DNS status await verification) |
-| docs (`apps/web/docs`, dev port 3002) | `docs.barrels.gd` (Pages project `barrels-docs`; not created yet, still served by the droplet container until cutover; `docs/operations/pages-cutover.md`) | `docs.staging.barrels.gd` (`barrels-docs-staging`; not created yet) |
-| signal (`apps/web/signal`, dev port 3004) | `signal.barrels.gd` (`barrels-signal`; not created yet, droplet until cutover) | `signal.staging.barrels.gd` (`barrels-signal-staging`; not created yet) |
-| mbia (`apps/web/mbia`, dev port 3005) | `mbia.barrels.gd` (`barrels-mbia`; not created yet, droplet until cutover) | `mbia.staging.barrels.gd` (`barrels-mbia-staging`; not created yet) |
+| games (`apps/web/games`, dev port 3045, Barrels Games, Barrels Bingo first, #4336) | `games.barrels.gd` (Pages project `barrels-games`, live 27 Dec 2026) | `games.staging.barrels.gd` (`barrels-games-staging`, behind Cloudflare Access) |
+| learn (`apps/web/learn`, dev port 3046, Barrels Learn: Math Lab, Civic Quest, IT Lab and MYROTE) | `learn.barrels.gd` (planned; no Pages project or DNS yet) | `learn.staging.barrels.gd` (`barrels-learn-staging`) |
+| docs (`apps/web/docs`, dev port 3002) | `docs.barrels.gd` (Pages project `barrels-docs`, live 28 Dec 2026; `docs/operations/pages-cutover.md`) | `docs.staging.barrels.gd` (`barrels-docs-staging`) |
+| signal (`apps/web/signal`, dev port 3004) | `signal.barrels.gd` (`barrels-signal`, live 27 Dec 2026) | `signal.staging.barrels.gd` (`barrels-signal-staging`) |
+| mbia (`apps/web/mbia`, dev port 3005) | `mbia.barrels.gd` (`barrels-mbia`, live 27 Dec 2026) | `mbia.staging.barrels.gd` (`barrels-mbia-staging`) |
+| gaa (`apps/web/gaa`, dev port 3060; GAA corporate site) | `gaa.barrels.gd` (`barrels-gaa`) | `gaa.staging.barrels.gd` (`barrels-gaa-staging`) |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` sits behind the staging Cloudflare Access gate). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages: `scan.barrels.gd` is the `printix-scanner` project, uploaded by hand, and `scan.staging.barrels.gd` is `events-scanner-staging`, which builds the `staging` branch behind Cloudflare Access (`docs/products/events-scanner-app.md`). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ### Planned host changes and new hosts
 
@@ -215,8 +218,8 @@ the Status says so.
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
-| `bus.barrels.gd` | Bus PWA (3062, `bus.barrels.gd/<org>`, ADR-0079); was the Mobility sector product (3038) | 3062 | Built; on staging at `bus.staging.barrels.gd` (Cloudflare Pages) since 24 Dec 2026. The production address redirects to the homepage until the app opens there (#1657) |
-| `park.barrels.gd` | Sector product (Mobility cluster) | 3039 | Reserved; building is gated on validated demand |
+| `bus.barrels.gd` | Bus PWA (3062, `bus.barrels.gd/<org>`, ADR-0079); was the Mobility sector product (3038) | 3062 | Live on Cloudflare Pages: staging (`bus.staging.barrels.gd`) since 24 Dec 2026, production since 27 Dec 2026 |
+| `park.barrels.gd` | `@barrelsgd/pwa-carpark` (Barrels Parking) | 3039 | On staging (`park.staging.barrels.gd`), not live; how full car parks are, no payment |
 | `taxi.barrels.gd` | Sector product (Mobility cluster) | 3040 | Reserved; building is gated on validated demand |
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
@@ -287,8 +290,8 @@ Old CORS lists in `infra/docker/.env.*.example` still name some of them.
 | `proxy.*` | retired Hono weather-data proxy (port 4000 range) | Retired |
 | `grenmet.*` | the old project name | Retired |
 
-`gaa.*` (GAA corporate site plan, not built) is not retired: `gaa` is reserved
-and the site is planned on port 3060.
+`gaa.*` is not retired: it is the GAA corporate site (`apps/web/gaa`), built and
+not deployed.
 
 The browser-facing API origins are `BACKEND_CORS_ORIGINS` in
 `infra/docker/{staging,production}.env`. cap and gmsdash call FastAPI from
@@ -312,7 +315,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
-- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, gmspro, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, bus, games, surface, wis2box, wis2box-incoming.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, gmspro, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, bus, games, learn, surface, wis2box, wis2box-incoming.
 - **Reserved sector products (not built):** education, automotive, delivery, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.

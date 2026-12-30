@@ -57,7 +57,7 @@ export function dayToReport(
 
 const AIRPORTS: Record<string, string> = {
   TGPY: "Maurice Bishop International",
-  TGPZ: "Lauriston",
+  TGPZ: "Herbert A. Blaize",
 };
 
 /** An airport by name where we know it; the code always stands with it. */

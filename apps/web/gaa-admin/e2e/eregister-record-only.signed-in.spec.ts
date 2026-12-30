@@ -9,12 +9,17 @@ import {
   REGISTER_OBSERVER,
   REGISTER_REVIEWER,
 } from "./eregister-accounts";
-import { enterSynop, runRegisterStack } from "./eregister-journey";
+import {
+  accountId,
+  enterSynop,
+  PAGE_ACCOUNT_HEADER,
+  runRegisterStack,
+  sending,
+} from "./eregister-journey";
 import { API_URL, freshStorageState } from "./fresh-session";
 import { isJourneyStack } from "./journey-stack";
 
 const REGISTER = "/api/v1/eregister";
-const STATION = `${REGISTER}/stations/78958`;
 const OBSERVATIONS = `${REGISTER}/observations`;
 const HOURLY = "/wxproducts/hourly";
 const APPROVED = /^Approved\./u;
@@ -25,39 +30,6 @@ const GRENADA_DAY = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
-
-async function accountId(
-  context: BrowserContext,
-  email: string
-): Promise<string> {
-  const response = await context.request.get("/api/v1/auth/users/me");
-  expect(response.status()).toBe(200);
-  const user = (await response.json()) as {
-    id: string;
-    email: string;
-    is_superuser: boolean;
-  };
-  expect(user.email).toBe(email);
-  expect(user.is_superuser).toBe(false);
-  return user.id;
-}
-
-async function sending(
-  context: BrowserContext,
-  origin: string,
-  enabled?: boolean
-): Promise<boolean> {
-  const response =
-    enabled === undefined
-      ? await context.request.get(`${STATION}/settings`)
-      : await context.request.put(`${STATION}/sending`, {
-          headers: { origin },
-          data: { enabled },
-        });
-  expect(response.status()).toBe(200);
-  const settings = (await response.json()) as { sends_enabled: boolean };
-  return settings.sends_enabled;
-}
 
 async function expectNoSends(context: BrowserContext, record: string) {
   const response = await context.request.get(`${record}/sends`);
@@ -95,16 +67,18 @@ test("two staff accounts record, review and export without sending", {
   });
 
   let wasSending: boolean | undefined;
+  let reviewerAccount = "";
   try {
     const [observerId, reviewerId] = await Promise.all([
       accountId(observer, REGISTER_OBSERVER.account.email),
       accountId(reviewer, REGISTER_REVIEWER.account.email),
     ]);
     expect(observerId).not.toBe(reviewerId);
-    wasSending = await sending(reviewer, origin);
+    reviewerAccount = reviewerId;
+    wasSending = await sending(reviewer, origin, reviewerId);
     runRegisterStack("reset-wis2");
     if (wasSending) {
-      expect(await sending(reviewer, origin, false)).toBe(false);
+      expect(await sending(reviewer, origin, reviewerId, false)).toBe(false);
     }
 
     const entry = await observer.newPage();
@@ -139,7 +113,7 @@ test("two staff accounts record, review and export without sending", {
     const recordPath = `${OBSERVATIONS}/${record.id}`;
     await expectNoSends(observer, recordPath);
     const selfReview = await observer.request.post(`${recordPath}/review`, {
-      headers: { origin },
+      headers: { origin, [PAGE_ACCOUNT_HEADER]: observerId },
       data: { outcome: "reviewed", updated_at: record.updated_at },
     });
     expect(selfReview.status()).toBe(403);
@@ -167,12 +141,12 @@ test("two staff accounts record, review and export without sending", {
 
     for (const method of ["publish", "email"]) {
       const denied = await observer.request.post(`${recordPath}/${method}`, {
-        headers: { origin },
+        headers: { origin, [PAGE_ACCOUNT_HEADER]: observerId },
         data: {},
       });
       expect(denied.status()).toBe(403);
       const refusal = await reviewer.request.post(`${recordPath}/${method}`, {
-        headers: { origin },
+        headers: { origin, [PAGE_ACCOUNT_HEADER]: reviewerId },
         data: {},
       });
       expect(refusal.status()).toBe(409);
@@ -221,7 +195,9 @@ test("two staff accounts record, review and export without sending", {
       if (wasSending !== undefined) {
         runRegisterStack("reset-wis2");
         if (wasSending) {
-          expect(await sending(reviewer, origin, true)).toBe(true);
+          expect(await sending(reviewer, origin, reviewerAccount, true)).toBe(
+            true
+          );
         }
       }
     } finally {

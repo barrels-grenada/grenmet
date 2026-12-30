@@ -7,6 +7,8 @@ import {
   processEnv,
   test,
 } from "../../../../tests/kit";
+import { ACCOUNT_HOME, ACCOUNT_STUB } from "./account-stub";
+import { authJourney } from "./env";
 import { requireJourneyApi } from "./journey-guard";
 
 // ADR-0081 step 5: a new person signs up with the emailed code, turns on
@@ -19,9 +21,7 @@ import { requireJourneyApi } from "./journey-guard";
 // reaches the person through auth's single sign-on hand-off, so the session the
 // sign-up made is the one the security page uses.
 
-const ACCOUNT_APP = "http://localhost:3018";
-const AUTH_ORIGIN = "http://localhost:3000";
-const ACCOUNT_STUB = "http://account.e2e.test/";
+const { accountOrigin: ACCOUNT_APP, authOrigin: AUTH_ORIGIN } = authJourney;
 
 const CONTINUE = /^continue$/iu;
 const SET_UP = /^set up$/iu;
@@ -62,11 +62,13 @@ async function requestCode(
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);
+  await requireJourneyApi();
   await page.getByRole("button", { name: CONTINUE }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();
   if (again) {
     const resend = page.getByRole("button", { name: RESEND });
     await expect(resend).toBeEnabled({ timeout: COOLDOWN_WAIT_MS });
+    await requireJourneyApi();
     await resend.click();
     await expect(page.getByText(NEW_CODE_SENT)).toBeVisible();
   }
@@ -79,7 +81,7 @@ async function requestCode(
 
 test("a new person signs up by email code, turns on two-step and signs in with both", {
   tag: "@journey-sign-up-two-step",
-}, async ({ page, context, data, mailbox }) => {
+}, async ({ page, context, data, mailbox, request }) => {
   expect(
     processEnv.ACCOUNT_SSO_CLIENT_SECRET,
     "export ACCOUNT_SSO_CLIENT_SECRET (the same value for the API and this run)"
@@ -87,6 +89,14 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   // The 60-second emailed-code cooldown makes the second sign-in slow, so this
   // journey is not tagged @smoke: it runs in the full set only.
   test.setTimeout(240_000);
+  // Compile the Account routes before the browser needs a short-lived handoff.
+  // This request fixture has its own cookies.
+  for (const path of ["/security", "/auth/callback"]) {
+    await request.get(`${ACCOUNT_APP}${path}`, {
+      maxRedirects: 0,
+      timeout: ACCOUNT_FIRST_LOAD_MS,
+    });
+  }
   // The account app lives on another host in production; here its home is a
   // stub so the sign-in redirect can be asserted without loading it.
   await page.route(`${ACCOUNT_STUB}**`, (route) =>
@@ -96,8 +106,9 @@ test("a new person signs up by email code, turns on two-step and signs in with b
 
   // 1. Sign up: the emailed code creates the account and signs the person in.
   const signUpCode = await requestCode(page, mailbox, email);
+  await requireJourneyApi();
   await page.getByLabel("Email code").fill(signUpCode);
-  await expect(page).toHaveURL(ACCOUNT_STUB);
+  await expect(page).toHaveURL(ACCOUNT_HOME);
 
   // 2. Turn on two-step verification in the account app.
   await page.goto(`${ACCOUNT_APP}/security`);
@@ -112,6 +123,7 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   const setupCode = await claimTotp(secret, {
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
+  await requireJourneyApi();
   await page.getByLabel("6-digit code").fill(setupCode);
   await page.getByRole("button", { name: TURN_ON }).click();
   await expect(page.getByText(TWO_STEP_ON)).toBeVisible();
@@ -121,13 +133,15 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   // 3. Sign in again from a clean browser: the emailed code alone is not enough.
   await context.clearCookies();
   const signInCode = await requestCode(page, mailbox, email, true);
+  await requireJourneyApi();
   await page.getByLabel("Email code").fill(signInCode);
   const authenticator = page.getByLabel("Authenticator code");
   await expect(authenticator).toBeVisible();
-  await expect(page).not.toHaveURL(ACCOUNT_STUB);
+  await expect(page).not.toHaveURL(ACCOUNT_HOME);
   const stepCode = await claimTotp(secret, {
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
+  await requireJourneyApi();
   await authenticator.fill(stepCode);
-  await expect(page).toHaveURL(ACCOUNT_STUB);
+  await expect(page).toHaveURL(ACCOUNT_HOME);
 });

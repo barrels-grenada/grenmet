@@ -1,6 +1,5 @@
 import type { FlightBoardResponse } from "@barrelsgd/api-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SAMPLE_FLIGHTS } from "@/lib/flights";
 
 const fetchMock = vi.fn();
 vi.mock("@barrelsgd/api-client", () => ({
@@ -67,17 +66,14 @@ describe("loadFlightData", () => {
     fetchMock.mockReset();
   });
 
-  it("falls back to the labelled sample when unavailable", async () => {
+  it("has nothing when the API has nothing", async () => {
     fetchMock.mockResolvedValue(response({ available: false, rows: [] }));
-    const data = await loadFlightData("http://api.test");
-    expect(data.source).toBe("sample");
-    expect(data.flights).toBe(SAMPLE_FLIGHTS);
+    expect(await loadFlightData("http://api.test")).toBeNull();
   });
 
-  it("falls back to the sample when the API errors", async () => {
+  it("has nothing when the API fails", async () => {
     fetchMock.mockRejectedValue(new Error("down"));
-    const data = await loadFlightData("http://api.test");
-    expect(data.source).toBe("sample");
+    expect(await loadFlightData("http://api.test")).toBeNull();
   });
 
   it("uses live rows when the API has them", async () => {
@@ -89,9 +85,8 @@ describe("loadFlightData", () => {
       )
     );
     const data = await loadFlightData("http://api.test");
-    expect(data.source).toBe("opensky");
-    expect(data.fetchedAt).toBe("2026-10-18T12:00:00Z");
-    expect(data.flights).toHaveLength(2);
-    expect(data.flights.every((f) => f.board === "arrivals")).toBe(true);
+    expect(data?.fetchedAt).toBe("2026-10-18T12:00:00Z");
+    expect(data?.flights).toHaveLength(2);
+    expect(data?.flights.every((f) => f.board === "arrivals")).toBe(true);
   });
 });

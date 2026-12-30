@@ -517,6 +517,29 @@ def tac(**changes: str) -> str:
     return encode.synop_tac(SynopWorkbook.model_validate({**PAPER_ROW, **changes}))
 
 
+@pytest.mark.parametrize(("indicator", "in_section_three"), [("1", False), ("2", True)])
+def test_tac_rainfall_group_follows_the_precipitation_indicator(
+    indicator: str, in_section_three: bool
+) -> None:
+    # WMO-No. 306 Vol. I.1 FM 12, Code table 1819. Group 7 is the separate
+    # 24-hour total and must remain in Section 3 regardless of iR.
+    report = tac(
+        precip_indicator=indicator,
+        precip_amount="005",
+        precip_period="1",
+        s3_rainfall_24h="0060",
+    )
+    section_one, section_three = report.removesuffix("=").split(" 333 ")
+    expected, other = (
+        (section_three, section_one)
+        if in_section_three
+        else (section_one, section_three)
+    )
+    assert "60051" in expected.split()
+    assert "60051" not in other.split()
+    assert section_three.endswith("70060")
+
+
 def test_pressure_change_24h_selects_group_58_or_59_and_decodes_the_sign() -> None:
     _, rise = check(s3_baro_change_24h="8035")
     _, fall = check(s3_baro_change_24h="9035")
@@ -837,3 +860,71 @@ def test_non_ascii_decimal_digit_is_a_validation_error(char: str) -> None:
     """#4406: Arabic-Indic, fullwidth and Thai digits are refused, not copied into the text."""
     issues, _ = check(wind_speed=char + char)
     assert "error:wind_speed" in issues
+
+
+@pytest.mark.parametrize(
+    ("fields", "code"),
+    [
+        (
+            {"precip_indicator": "0", "precip_amount": "005", "precip_period": "1"},
+            "dual_rainfall_unverified",
+        ),
+        ({"precip_indicator": "4", "precip_period": "1"}, "period_without_amount"),
+        (
+            {
+                "precip_indicator": "1",
+                "precip_amount": "000",
+                "precip_period": "1",
+                "s3_group_909": "90912",
+            },
+            "timing_with_zero_rain",
+        ),
+        (
+            {
+                "precip_indicator": "1",
+                "precip_amount": "000",
+                "precip_period": "1",
+                "s3_special_phenomena": "90710 90912",
+            },
+            "timing_with_zero_rain",
+        ),
+    ],
+)
+def test_rainfall_review(fields: dict[str, str], code: str) -> None:
+    issues, _ = rules.validate_synop(
+        SynopWorkbook.model_validate({**PAPER_ROW, **fields})
+    )
+    assert any(i.code == code and i.severity == "warning" for i in issues)
+
+
+@pytest.mark.parametrize("field", ["air_temp", "s3_max_temp", "s3_min_temp"])
+def test_a_temperature_with_a_digit_too_many_is_refused(field: str) -> None:
+    """What the form stores for "0284" typed behind the printed sign."""
+    for stored in ("00284", "028 4"):
+        issues, _ = check(**{field: stored})
+        assert f"error:{field}" in issues, stored
+
+
+@pytest.mark.parametrize("field", ["air_temp", "s3_max_temp", "s3_min_temp"])
+def test_the_register_takes_what_the_form_stores_for_a_temperature(field: str) -> None:
+    """The same values as in ``eregister-workbook.test.tsx``."""
+    for stored in ("", "/", "///", "////", "284", "0284", "1050", "000", "500", "1099"):
+        issues, _ = check(**{field: stored})
+        assert issues.get(f"error:{field}") not in (
+            "invalid_format",
+            "invalid_sign",
+            "out_of_range",
+        ), stored
+    for stored in ("0////", "1////", "28/ /", "1 05", "1 ", "028 4", "501", "1101"):
+        issues, _ = check(**{field: stored})
+        assert f"error:{field}" in issues, stored
+
+
+def test_trace_can_have_timing() -> None:
+    issues, _ = check(
+        precip_indicator="1",
+        precip_amount="990",
+        precip_period="1",
+        s3_group_909="90912",
+    )
+    assert "timing_with_zero_rain" not in issues.values()

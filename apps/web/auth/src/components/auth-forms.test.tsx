@@ -139,6 +139,62 @@ describe("SignInForm (password)", () => {
   });
 });
 
+describe("what the sign-in forms send about asking who is signing in", () => {
+  beforeEach(() => {
+    setState({});
+    formAction.mockClear();
+  });
+
+  async function sent(container: HTMLElement) {
+    const form = container.querySelector("form") as HTMLFormElement;
+    await act(async () => fireEvent.submit(form));
+    expect(formAction).toHaveBeenCalledTimes(1);
+    return formAction.mock.calls[0]?.[0] as FormData;
+  }
+
+  it.each([
+    [true, undefined],
+    [true, "mfa"],
+    [false, undefined],
+  ])("the password form, asking %s, at step %s", async (ask, next) => {
+    setState({ email: "ann@example.com", ...(next ? { next } : {}) });
+    const { container } = render(
+      <SignInForm
+        appName={null}
+        askWhenSignedIn={ask}
+        codeHref={null}
+        returnTo={null}
+      />
+    );
+    const data = await sent(container);
+    expect(data.get("ask_when_signed_in")).toBe(ask ? "1" : "");
+    expect(data.get("email")).toBe("ann@example.com");
+  });
+
+  it.each([
+    [true, "email"],
+    [true, "code"],
+    [true, "mfa"],
+    [false, "email"],
+  ])("the email code form, asking %s, at step %s", async (ask, step) => {
+    setState({ email: "ann@example.com", step });
+    const { container } = render(
+      <EmailCodeForm askWhenSignedIn={ask} returnTo={null} />
+    );
+    const data = await sent(container);
+    expect(data.get("ask_when_signed_in")).toBe(ask ? "1" : "");
+    expect(data.get("email")).toBe("ann@example.com");
+  });
+
+  it("a request for a new code", () => {
+    setState({ email: "ann@example.com", step: "code" });
+    render(<EmailCodeForm askWhenSignedIn returnTo={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    const data = formAction.mock.calls[0]?.[0] as FormData;
+    expect(data.get("ask_when_signed_in")).toBe("1");
+  });
+});
+
 describe("ForgotPasswordForm", () => {
   it("says to check your email once the reset link is sent", () => {
     setState({ email: "jane@example.com", error: null, success: true });
@@ -474,27 +530,52 @@ describe("ResetPasswordForm", () => {
       screen.getByRole("button", { name: "Show password" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Set password and sign in" })
+      screen.getByRole("button", { name: "Set new password" })
     ).toBeInTheDocument();
   });
 
-  it("asks for the authenticator code when the account has two-step verification", () => {
-    setState({ next: "mfa" });
+  it("goes on to the sign-in form, with the address filled in", () => {
+    setState({
+      done: {
+        email: "jane@example.com",
+        passwordReady: true,
+        returnTo: "/continue?app=hr",
+      },
+    });
     render(<ResetPasswordForm token="t" />);
-    expect(screen.getByLabelText("Authenticator code")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Verify and sign in" })
-    ).toBeInTheDocument();
-  });
-
-  it("points an account that cannot use a password yet to sign in", () => {
-    setState({ success: true });
-    render(<ResetPasswordForm token="t" />);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/?ask=1"
+    expect(screen.getByRole("status")).toHaveTextContent("Password changed");
+    expect(screen.getByLabelText("Email address")).toHaveValue(
+      "jane@example.com"
+    );
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(document.querySelector('[name="returnTo"]')).toHaveValue(
+      "/continue?app=hr"
     );
   });
+});
+
+it("sends an account that cannot use a password yet to the emailed code", () => {
+  setState({
+    done: { email: "jane@example.com", passwordReady: false, returnTo: null },
+  });
+  render(<ResetPasswordForm token="t" />);
+  expect(screen.queryByLabelText("Password")).toBeNull();
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/?ask=1"
+  );
+});
+
+it("offers both ways when the API does not say whether the password works yet", () => {
+  setState({ done: { email: "", passwordReady: null, returnTo: null } });
+  render(<ResetPasswordForm token="t" />);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "If your new password does not work yet, use a code sent to your email."
+  );
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(
+    screen.getByRole("link", { name: "Email me a code instead" })
+  ).toHaveAttribute("href", "/?ask=1");
 });
 
 describe("password reset requests keep the way back (#3085)", () => {

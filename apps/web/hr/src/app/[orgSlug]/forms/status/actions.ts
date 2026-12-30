@@ -15,7 +15,7 @@ import { loadStatusStaffing, submitDailyStatus } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { isUuid } from "@/lib/leave-request-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 const NO_ACCESS = "You cannot file a daily status report in this organisation.";
 const TRY_AGAIN =
@@ -145,7 +145,13 @@ export async function fileDailyStatusAction(
   _previous: DailyStatusState,
   data: FormData
 ): Promise<DailyStatusState> {
-  const session = await requireSession(`/${orgSlug}/forms/status`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/forms/status`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };

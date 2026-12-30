@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const writes = vi.hoisted(() => ({ patchCapSettings: vi.fn() }));
@@ -31,13 +31,13 @@ beforeEach(() => {
 describe("saveCapSettings", () => {
   it("sends a valid update with the staff token", async () => {
     writes.patchCapSettings.mockResolvedValue({ sender: "gms.gd" });
-    const result = await saveCapSettings(VALID);
+    const result = await saveCapSettings(VALID, STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.patchCapSettings).toHaveBeenCalledWith("token-test", VALID);
   });
 
   it("rejects input that the schema refuses without calling the API", async () => {
-    const result = await saveCapSettings({ ...VALID, feed_limit: 0 });
+    const result = await saveCapSettings({ ...VALID, feed_limit: 0 }, STAFF_ID);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.kind).toBe("validation");
@@ -48,7 +48,7 @@ describe("saveCapSettings", () => {
 
   it("refuses a user without cap.settings.manage before touching FastAPI", async () => {
     gate.getDeskGate.mockResolvedValue(staffGate({ settingsManage: false }));
-    const result = await saveCapSettings(VALID);
+    const result = await saveCapSettings(VALID, STAFF_ID);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.kind).toBe("not-allowed");
     expect(writes.patchCapSettings).not.toHaveBeenCalled();

@@ -170,7 +170,9 @@ async def _create_step_instances_for_workflow(
     are shifted to follow them. With no co-approvers the template steps keep their
     original ordering, starting at 1.
     """
-    co_approver_user_ids = co_approver_user_ids or []
+    # De-duplicate, keeping first-seen order: a repeated id must never become
+    # a second required step for the same person.
+    co_approver_user_ids = list(dict.fromkeys(co_approver_user_ids or []))
     order_offset = 1 if co_approver_user_ids else 0
 
     if co_approver_user_ids:

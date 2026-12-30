@@ -132,6 +132,8 @@ function setupTurnstile(form, { deferred = false } = {}) {
           state.widget = turnstile.render(container, {
             sitekey: TURNSTILE_SITE_KEY,
             appearance: "interaction-only",
+            // The usual widget is 300px wide; a small phone's card is not.
+            size: container.clientWidth < 300 ? "compact" : "normal",
             callback: (token) => {
               gate.provide(token);
             },
@@ -326,9 +328,6 @@ for (const form of document.querySelectorAll("form[data-notify-form]")) {
   const show = (open) => {
     form.hidden = !open;
     opener.setAttribute("aria-expanded", String(open));
-    // Browsers without :has() widen the card by this class instead, so the form
-    // is never squeezed into a narrow tile (#2746 review).
-    form.closest(".soon-card")?.classList.toggle("is-open", open);
   };
   const hide = () => {
     show(false);
@@ -343,7 +342,6 @@ for (const form of document.querySelectorAll("form[data-notify-form]")) {
     }
     show(true);
     start();
-    // An open card takes a full row, so bring the form into view.
     form.scrollIntoView({
       block: "nearest",
       behavior: reducedMotion.matches ? "auto" : "smooth",

@@ -2,7 +2,7 @@
 
 Last verified against the code: 2026-12-09.
 
-Port **3004** (`docs/ports.md`), served by the DigitalOcean stack at `signal.barrels.gd` (staging `signal.staging.barrels.gd`); health `/api/health`. Grenada Signal is a free English-language, Grenada-rooted news
+Port **3004** (`docs/ports.md`), a static export on Cloudflare Pages at `signal.barrels.gd` (staging `signal.staging.barrels.gd`); health `/api/health`. Grenada Signal is a free English-language, Grenada-rooted news
 and entertainment publication for a broad local, diaspora, Caribbean and
 international audience. Light mode; readers subscribe to the newsletter (no sign-in).
 

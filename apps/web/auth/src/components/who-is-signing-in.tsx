@@ -39,6 +39,7 @@ export function WhoIsSigningIn({
           </button>
         </form>
         <form action={signInAsAnotherPerson}>
+          <input name="account" type="hidden" value={account} />
           <input name="returnTo" type="hidden" value={returnTo ?? ""} />
           <button className={secondaryButtonClass} type="submit">
             Use another account

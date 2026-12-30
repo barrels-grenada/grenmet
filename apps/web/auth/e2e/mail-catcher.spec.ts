@@ -1,4 +1,5 @@
 import { declinedConsent, expect, test } from "../../../../tests/kit";
+import { authJourney } from "./env";
 import { requireJourneyApi } from "./journey-guard";
 
 // The mail catcher check (#3066): ask for a sign-in code through the page and
@@ -10,7 +11,7 @@ import { requireJourneyApi } from "./journey-guard";
 test.use({
   storageState: {
     cookies: [],
-    origins: [declinedConsent("http://localhost:3000")],
+    origins: [declinedConsent(authJourney.authOrigin)],
   },
 });
 
@@ -26,6 +27,7 @@ test("an emailed sign-in code reaches the mail catcher", {
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);
+  await requireJourneyApi();
   await page.getByRole("button", { name: CONTINUE }).click();
   // The page moved to the code step: the request was accepted.
   await expect(page.getByLabel("Email code")).toBeVisible();

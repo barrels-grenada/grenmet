@@ -23,7 +23,7 @@ import {
   restoreWorktree,
   stripHeavy,
 } from "./worktree-quarantine.mjs";
-import { defaultGit } from "./worktree-sweep.mjs";
+import { defaultGit, run as sweep } from "./worktree-sweep.mjs";
 
 const NOW = new Date("2026-12-21T10:00:00Z");
 const DAY = "2026-12-21";
@@ -380,6 +380,66 @@ test("factory-health --restore brings a worktree back from the command line", ()
       { out: (l) => lines.push(l), paths: [], host: "h" }
     );
     assert.equal(again, 1);
+  } finally {
+    rmSync(f.base, { recursive: true, force: true });
+  }
+});
+
+test("a compiled file changed by hand moves to quarantine and comes back unchanged", () => {
+  const f = fixture();
+  const compiled = join("dist", "auth", "tokenSchema.js");
+  const byHand = "export const tokenSchema = 'changed by hand';\n";
+  const roots = [
+    "--repo-dir",
+    f.repo,
+    "--root",
+    join(f.base, "worktrees"),
+    "--quarantine-root",
+    f.root,
+  ];
+  try {
+    writeFileSync(join(f.wt, ".gitignore"), "node_modules\n.next\ndist\n");
+    writeFileSync(
+      join(f.wt, "package.json"),
+      JSON.stringify({ main: "dist/index.js" })
+    );
+    mkdirSync(join(f.wt, "src", "auth"), { recursive: true });
+    writeFileSync(
+      join(f.wt, "src", "auth", "tokenSchema.ts"),
+      "export const tokenSchema = 'from the source';\n"
+    );
+    git(f.wt, "add", ".gitignore", "package.json", "src");
+    git(f.wt, "commit", "-q", "-m", "package");
+    git(f.repo, "merge", "-q", "--no-ff", "-m", "merge", "feat/task");
+    git(f.repo, "update-ref", "refs/remotes/origin/dev", "dev");
+    // The build output no longer matches its source. The sweep cannot see that.
+    mkdirSync(join(f.wt, "dist", "auth"), { recursive: true });
+    writeFileSync(join(f.wt, compiled), byHand);
+
+    const lines = [];
+    const code = sweep(["--apply", ...roots], {
+      base: join(f.base, "worktrees"),
+      out: (l) => lines.push(l),
+      gate: () => null,
+    });
+    assert.equal(code, 0, lines.join("\n"));
+    assert.ok(
+      lines.some((l) => l.startsWith("quarantined task")),
+      lines.join("\n")
+    );
+    assert.equal(existsSync(f.wt), false);
+    const { day } = findEntry(f.root, "task");
+    assert.equal(
+      readFileSync(join(f.root, day, "task", compiled), "utf8"),
+      byHand
+    );
+
+    const restored = main(
+      ["--restore", "task", ...roots, "--log", join(f.base, "log")],
+      { out: (l) => lines.push(l), paths: [], host: "h" }
+    );
+    assert.equal(restored, 0, lines.join("\n"));
+    assert.equal(readFileSync(join(f.wt, compiled), "utf8"), byHand);
   } finally {
     rmSync(f.base, { recursive: true, force: true });
   }

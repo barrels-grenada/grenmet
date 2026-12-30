@@ -1,5 +1,6 @@
 import { confirmPayStepUpAction } from "@/app/[orgSlug]/payroll/step-up-action";
 import { startPasskeyStepUpAction } from "@/app/passkey-step-up-actions";
+import { AccountForm } from "@/components/account-form";
 import { PasskeyStepUpButton } from "@/components/passkey-step-up-button";
 import type { StepUpResult, StepUpSection } from "@/lib/hr-step-up";
 import { STEP_UP_MESSAGES } from "@/lib/hr-step-up";
@@ -31,9 +32,10 @@ export function PayStepUpForm({
         Pay for the whole organisation needs a current code from your
         authenticator app, or your passkey. It stays open for a few minutes.
       </p>
-      <form
+      <AccountForm
         action={confirmPayStepUpAction.bind(null, orgSlug, section)}
         className="flex flex-wrap items-end gap-2"
+        state={{ message: "", status: "idle" }}
       >
         <label className="grid gap-1">
           Authenticator code
@@ -53,7 +55,7 @@ export function PayStepUpForm({
         >
           Verify code
         </button>
-      </form>
+      </AccountForm>
       <PasskeyStepUpButton
         action={startPasskeyStepUpAction.bind(null, orgSlug, section)}
         returnPath={`/${orgSlug}/payroll/${section}`}

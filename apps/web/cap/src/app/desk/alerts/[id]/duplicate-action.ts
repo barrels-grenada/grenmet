@@ -9,7 +9,8 @@ import { parseUuid } from "@/lib/desk/uuid";
 
 /** Copies an alert into a new Draft. Needs cap.alert.create, checked here and by FastAPI. */
 export async function duplicateAlertAsDraft(
-  alertId: unknown
+  alertId: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapAlertPublic>> {
   const id = parseUuid(alertId);
   if (!id) {
@@ -20,7 +21,7 @@ export async function duplicateAlertAsDraft(
       })
     );
   }
-  const result = await runDeskAction("create", (token) =>
+  const result = await runDeskAction("create", account, (token) =>
     duplicateCapAlert(token, id)
   );
   return result;

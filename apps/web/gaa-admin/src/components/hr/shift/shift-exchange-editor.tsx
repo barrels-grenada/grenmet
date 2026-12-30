@@ -613,6 +613,7 @@ function ExchangeShiftPrefill({
   selected: string;
   onPrefill: (code: string) => void;
 }) {
+  const user = useSessionUser();
   const query = useHrListAssignments(
     { query: { scope: "me", start: date, end: date } },
     { query: { enabled: Boolean(date) } }
@@ -620,10 +621,13 @@ function ExchangeShiftPrefill({
   useEffect(() => {
     const entries =
       query.data?.data.filter(
-        (entry) => entry.category === "WORK" && !entry.is_draft
+        (entry) =>
+          entry.user_id === user.id &&
+          entry.category === "WORK" &&
+          !entry.is_draft
       ) ?? [];
     const [only] = entries;
     if (!selected && entries.length === 1 && only) onPrefill(only.shift_code);
-  }, [query.data, selected, onPrefill]);
+  }, [query.data, selected, onPrefill, user.id]);
   return null;
 }

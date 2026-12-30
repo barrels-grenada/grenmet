@@ -11,6 +11,7 @@ import {
   aviationValidationResponseSchema,
   browserSessionSchema,
 } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
@@ -22,6 +23,7 @@ import { CodingFindings } from "@/components/aviationmet/coding-findings";
 import { useEregisterCan } from "@/components/wxproducts/eregister-access";
 import { SectionCard } from "@/components/wxproducts/eregister-ui";
 import { ProductDiscardDialog } from "@/components/wxproducts/product-discard-dialog";
+import { namedWriteHeaders } from "@/lib/page-account-client";
 
 type AviationKind = AviationDraftRead["kind"];
 
@@ -59,6 +61,8 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   }
   return body;
 }
+const readSession = async () =>
+  browserSessionSchema.parse(await request("/_backend/browser-session"));
 function utcInput(value: string | null | undefined) {
   return value ? new Date(value).toISOString().slice(0, -1) : "";
 }
@@ -68,6 +72,7 @@ export function AviationDraft({
 }: {
   initialKind?: AviationKind;
 }) {
+  const user = useSessionUser();
   const can = useEregisterCan();
   const [kind, setKind] = useState<AviationKind>(initialKind);
   const [station, setStation] = useState("TGPY");
@@ -151,16 +156,11 @@ export function AviationDraft({
   }
   async function checkCoding() {
     await action(async () => {
-      const session = browserSessionSchema.parse(
-        await request("/_backend/browser-session")
-      );
+      const headers = await namedWriteHeaders(user, readSession);
       const result = aviationValidationResponseSchema.parse(
         await request(`${BASE}/validate`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRF-Token": session.csrfToken,
-          },
+          headers,
           body: JSON.stringify({
             kind,
             station,
@@ -179,17 +179,12 @@ export function AviationDraft({
   }
   async function save() {
     await action(async () => {
-      const session = browserSessionSchema.parse(
-        await request("/_backend/browser-session")
-      );
+      const headers = await namedWriteHeaders(user, readSession);
       const times = utcTimes();
       const result = aviationDraftReadSchema.parse(
         await request(BASE, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRF-Token": session.csrfToken,
-          },
+          headers,
           body: JSON.stringify({
             id,
             expected_revision: revision,

@@ -30,7 +30,8 @@ export async function hasJourneyMarker(
 /**
  * Resolves only on the journey stack. Anywhere else it throws before any
  * credential is sent or any code is requested, so nothing reaches a developer's
- * API or a real mailbox. The message names the origin, never a credential.
+ * API or a real mailbox. Call it directly before each send, after any wait: another
+ * API can take over the port meanwhile. The message names the origin, never a credential.
  */
 export async function requireJourneyStack(
   apiUrl: string,

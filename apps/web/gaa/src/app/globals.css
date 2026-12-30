@@ -1,0 +1,243 @@
+@import "tailwindcss";
+/* Native-app touch behaviour shared by every app (no PWA features). */
+@import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/ui/styles/globals";
+@plugin "@tailwindcss/typography";
+
+/* Tailwind only scans this app's own source: scan the shared primitives too. */
+@source "../../node_modules/@barrelsgd/ui/src";
+
+/*
+  Grenada Airports Authority brand layer. Navy from the wordmark, a clear blue,
+  a pale sky and gold, used as large flat fields. Light is the default; dark is
+  the reader's own choice. Spec: docs/design/gaa.md.
+*/
+@layer base {
+  :root {
+    /* Fields that are the same in both themes. */
+    --gaa-navy-ink: #071240;
+    --gaa-blue: #1450b8;
+    --gaa-gold: #f7bd36;
+    --gaa-green: #007a47;
+    --gaa-coral: #ff9a83;
+
+    --gaa-navy: #0b1534;
+    --gaa-link: #1450b8;
+    --gaa-ink: #0b1534;
+    --gaa-muted: #4c5a78;
+    --gaa-sky: #d5e6f8;
+    --gaa-rule: #c3d3e6;
+    --gaa-paper: #ffffff;
+
+    --background: var(--gaa-paper);
+    --foreground: var(--gaa-ink);
+    --card: var(--gaa-paper);
+    --card-foreground: var(--gaa-ink);
+    --popover: var(--gaa-paper);
+    --popover-foreground: var(--gaa-ink);
+    --primary: var(--gaa-navy);
+    --primary-foreground: var(--gaa-paper);
+    --secondary: var(--gaa-sky);
+    --secondary-foreground: var(--gaa-navy);
+    --muted: var(--gaa-sky);
+    --muted-foreground: var(--gaa-muted);
+    --accent: var(--gaa-sky);
+    --accent-foreground: var(--gaa-navy);
+    --border: var(--gaa-rule);
+    --input: var(--gaa-muted);
+    --ring: var(--gaa-link);
+    --radius: 0.75rem;
+  }
+}
+
+/* Only the values change: every semantic name above follows. The navy, blue,
+   gold and green fields stay, with the same text on them. */
+.dark {
+  --gaa-navy: #eef3ff;
+  --gaa-link: #93bdf7;
+  --gaa-ink: #e6ebf7;
+  --gaa-muted: #b4c0da;
+  --gaa-sky: #1b2c55;
+  --gaa-rule: #34456f;
+  --gaa-paper: #0b1228;
+
+  --background: var(--gaa-paper);
+  --foreground: var(--gaa-ink);
+  --card: var(--gaa-paper);
+  --card-foreground: var(--gaa-ink);
+  --popover: var(--gaa-paper);
+  --popover-foreground: var(--gaa-ink);
+  --primary: var(--gaa-navy);
+  --primary-foreground: var(--gaa-paper);
+  --secondary: var(--gaa-sky);
+  --secondary-foreground: var(--gaa-navy);
+  --muted: var(--gaa-sky);
+  --muted-foreground: var(--gaa-muted);
+  --accent: var(--gaa-sky);
+  --accent-foreground: var(--gaa-navy);
+  --border: var(--gaa-rule);
+  /* The shared outline button also fills itself with this colour in dark. */
+  --input: var(--gaa-rule);
+  --ring: var(--gaa-link);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter, ui-sans-serif, system-ui, sans-serif);
+  --font-display: var(--font-manrope, var(--font-sans));
+
+  /* Display sizes: Manrope at its heaviest, set tight. */
+  --text-title: clamp(2.5rem, 6.4vw, 6rem);
+  --text-title--line-height: 1.02;
+  --text-title--letter-spacing: -0.045em;
+  --text-head: clamp(2rem, 3.7vw, 3.5rem);
+  --text-head--line-height: 1.06;
+  --text-head--letter-spacing: -0.04em;
+  --text-giant: clamp(min(39vw, 7rem), 20.5vw, 20rem);
+  --text-giant--line-height: 0.8;
+  --text-giant--letter-spacing: -0.085em;
+
+  --color-gaa-navy: var(--gaa-navy);
+  --color-gaa-navy-ink: var(--gaa-navy-ink);
+  --color-gaa-link: var(--gaa-link);
+  --color-gaa-blue: var(--gaa-blue);
+  --color-gaa-gold: var(--gaa-gold);
+  --color-gaa-green: var(--gaa-green);
+  --color-gaa-coral: var(--gaa-coral);
+  --color-gaa-ink: var(--gaa-ink);
+  --color-gaa-muted: var(--gaa-muted);
+  --color-gaa-sky: var(--gaa-sky);
+  --color-gaa-rule: var(--gaa-rule);
+  --color-gaa-paper: var(--gaa-paper);
+}
+
+/* Anchored headings stop below the top edge of the window. */
+html {
+  scroll-padding-top: 1.5rem;
+}
+
+.prose {
+  --tw-prose-body: var(--gaa-ink);
+  --tw-prose-headings: var(--gaa-navy);
+  --tw-prose-lead: var(--gaa-muted);
+  --tw-prose-links: var(--gaa-link);
+  --tw-prose-bold: var(--gaa-ink);
+  --tw-prose-counters: var(--gaa-muted);
+  --tw-prose-bullets: var(--gaa-muted);
+  --tw-prose-hr: var(--gaa-rule);
+  font-size: 1.0625rem;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* An airport as an aircraft window: the chosen one opens wide. */
+.airport-window {
+  transition: flex-grow 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+/* The history along a dotted line: down the page on a phone, across from a tablet up. */
+.flight-path {
+  position: relative;
+  view-timeline: --flight-path;
+}
+.flight-path::before {
+  position: absolute;
+  inset-block: 10px;
+  left: 20px;
+  content: "";
+  border-left: 4px dotted var(--gaa-link);
+}
+.flight-path-plane {
+  position: absolute;
+  top: calc(100% - 4.5rem);
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+/* The drawing points up and to the right. */
+.flight-path-plane svg {
+  rotate: 135deg;
+}
+@media (width >= 48rem) {
+  .flight-path::before {
+    inset: 24px 0 auto;
+    border-top: 5px dotted var(--gaa-link);
+    border-left: 0;
+  }
+  .flight-path-plane {
+    top: 0;
+    left: calc(100% - 6.5rem);
+    width: 54px;
+    height: 54px;
+  }
+  .flight-path-plane svg {
+    rotate: 45deg;
+  }
+}
+
+/* Round photos that drift a little against each other. */
+.bubbles > * {
+  position: absolute;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* Only the reader's own scrolling moves these. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .flight-path-plane {
+      animation: fly-down linear both;
+      animation-timeline: --flight-path;
+      animation-range: entry 80% exit 10%;
+    }
+    @media (width >= 48rem) {
+      .flight-path-plane {
+        animation-name: fly-across;
+      }
+    }
+    .bubbles > * {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .airport-window {
+    transition: none;
+  }
+}
+@keyframes fly-down {
+  from {
+    top: 0;
+  }
+}
+@keyframes fly-across {
+  from {
+    left: 0;
+  }
+}
+@keyframes drift {
+  from {
+    translate: 0 var(--drift);
+  }
+  to {
+    translate: 0 calc(var(--drift) * -1);
+  }
+}
+
+/* One visible focus ring: blue on light fields, gold on dark ones. */
+:focus-visible {
+  outline: 3px solid var(--focus-ring, var(--gaa-link));
+  outline-offset: var(--focus-offset, 4px);
+}
+.on-dark {
+  --focus-ring: var(--gaa-gold);
+}

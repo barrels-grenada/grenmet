@@ -80,6 +80,9 @@ export function SharedHeader({
           >
             {text.name}
           </span>
+          {/* Not drawn between two flex lines, but without it the link reads
+              "Bookingsfrom Barrels" where the text alone is used (axe). */}
+          {text.caption ? " " : null}
           {text.caption ? (
             <span className="text-muted-foreground text-xs font-normal">
               {text.caption}

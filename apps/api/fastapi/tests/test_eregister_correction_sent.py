@@ -289,10 +289,19 @@ async def test_a_resend_keeps_the_label_of_the_first_time(
         (("failed", True, 2), ("failed", False, 1), "COR CCA"),
         # One of the tries can have arrived although each ended in an error.
         (("failed", False, 6), ("failed", False, 1), "COR CCA"),
-        (("failed", False, 1), ("failed", False, 1), "plain"),
+        (("failed", False, 1), ("failed", False, 1), "COR CCA"),
+        (("failed", False, 0), ("failed", False, 0), "plain"),
         (("skipped", False, 0), ("skipped", False, 0), "plain"),
     ],
-    ids=["waits", "one-got-it", "tries-again", "given-up", "refused", "stopped"],
+    ids=[
+        "waits",
+        "one-got-it",
+        "tries-again",
+        "given-up",
+        "unknown",
+        "never-tried",
+        "stopped",
+    ],
 )
 @pytest.mark.usefixtures("recipients")
 async def test_an_email_counts_when_somebody_got_it_or_still_can(

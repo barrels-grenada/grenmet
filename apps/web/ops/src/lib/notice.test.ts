@@ -23,6 +23,16 @@ describe("noticeFromFlash for the incident page", () => {
     expect(notice?.text).toContain("checklist");
   });
 
+  it("claims no lost text for a withdrawn handover, which has none", () => {
+    expect(noticeFromFlash("ok.handover-withdraw")?.text).toBe(
+      "Handover withdrawn."
+    );
+    expect(noticeFromFlash("failed.handover-withdraw")?.text).toBe(
+      "That did not go through. Try again."
+    );
+    expect(noticeFromFlash("failed.action")?.text).toContain("not kept");
+  });
+
   it("ignores unknown codes and forms", () => {
     expect(noticeFromFlash("ok.other")).toBeNull();
     expect(noticeFromFlash("hacked.close")).toBeNull();

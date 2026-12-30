@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { AddTrainingState } from "@/lib/add-training-state";
 import { createTrainingRecord } from "@/lib/hr-training";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/page-session";
 
 const NO_ACCESS = "You cannot add training records in this organisation.";
 const RESULTS = new Set(["completed", "attended", "failed"]);
@@ -26,7 +26,13 @@ export async function addTrainingRecordAction(
   _previous: AddTrainingState,
   data: FormData
 ): Promise<AddTrainingState> {
-  const session = await requireSession(`/${orgSlug}/training`);
+  const { refusal, session } = await requirePageSession(
+    `/${orgSlug}/training`,
+    data
+  );
+  if (refusal) {
+    return { status: "error", message: refusal };
+  }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
   if (access.state !== "granted") {
     return { status: "error", message: NO_ACCESS };

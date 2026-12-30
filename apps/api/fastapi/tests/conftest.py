@@ -19,6 +19,9 @@ from uuid import uuid4
 if TYPE_CHECKING:
     from tests.bookings.memory_code_store import MemoryCodeStore
 
+# Without it a release switch counts as off (src/feature_flags/service.py).
+os.environ.setdefault("ENVIRONMENT", "local")
+
 # --- Test database isolation -------------------------------------------------
 # Every test truncates all application tables between runs, so the suite MUST
 # NOT point at the development database. Force a dedicated database per run and worker
@@ -153,6 +156,7 @@ from src.auth.schemas import UserCreate
 from src.auth.utils import create_access_token
 from src.config import settings
 from src.database import (
+    async_engine,
     async_session_factory,
     init_db_async,
 )
@@ -294,35 +298,51 @@ _APPEND_ONLY = (
     ("audit_entry", "audit_entry_append_only"),
     ("baseline_audit", "baseline_audit_read_only"),
 )
-_clear_sql: str | None = None
+#: Tables emptied per transaction. A DELETE holds a lock on the table and on each of
+#: its indexes until commit: all tables at once held about 2,050 locks per worker.
+_CLEAR_CHUNK = 60
 
 
+@functools.cache
 def _clear_statement() -> str:
     """One server-side block that empties every table in dependency order.
 
-    Sending it as a single statement replaces 175 separate DELETE round trips.
-    Row deletes are kept on purpose: TRUNCATE recreates each table's files, and
-    with several workers the resulting checkpoint backlog stalled DROP DATABASE
+    Sending it as a single statement replaces 175 separate DELETE round trips. It
+    commits after every ``_CLEAR_CHUNK`` tables, so a worker never locks all of them
+    at once. Row deletes are kept on purpose: TRUNCATE recreates each table's files,
+    and with several workers the resulting checkpoint backlog stalled DROP DATABASE
     for minutes.
     """
-    global _clear_sql
-    if _clear_sql is None:
-        off = [f"ALTER TABLE {t} DISABLE TRIGGER {g};" for t, g in _APPEND_ONLY]
-        on = [f"ALTER TABLE {t} ENABLE TRIGGER {g};" for t, g in _APPEND_ONLY]
-        dialect = postgresql.dialect()
-        deletes = [
-            f"{table.delete().compile(dialect=dialect)};"
-            for table in reversed(Base.metadata.sorted_tables)
-            if table.fullname not in REFERENCE_TABLES
-        ]
-        _clear_sql = "DO $$ BEGIN\n" + "\n".join([*off, *deletes, *on]) + "\nEND $$;"
-    return _clear_sql
+    dialect = postgresql.dialect()
+    triggers = dict(_APPEND_ONLY)
+    tables = [
+        table
+        for table in reversed(Base.metadata.sorted_tables)
+        if table.fullname not in REFERENCE_TABLES
+    ]
+    lines: list[str] = []
+    for position, table in enumerate(tables, start=1):
+        name = table.fullname
+        delete = f"{table.delete().compile(dialect=dialect)};"
+        # A ledger's trigger is lifted and restored within one transaction.
+        if trigger := triggers.get(name):
+            delete = (
+                f"ALTER TABLE {name} DISABLE TRIGGER {trigger}; {delete}"
+                f" ALTER TABLE {name} ENABLE TRIGGER {trigger};"
+            )
+        lines.append(delete)
+        if position % _CLEAR_CHUNK == 0:
+            lines.append("COMMIT;")
+    return "DO $$ BEGIN\n" + "\n".join(lines) + "\nEND $$;"
 
 
 async def _clear_database_async(session: AsyncSession) -> None:
     """Clear app tables in dependency order so FK constraints are respected."""
     await session.rollback()
-    await session.execute(text(_clear_statement()))
+    # The block commits by itself, which needs a connection outside a transaction.
+    async with async_engine.connect() as connection:
+        await connection.execution_options(isolation_level="AUTOCOMMIT")
+        await connection.exec_driver_sql(_clear_statement())
     await _assert_categories_are_the_seed(session)
     await session.commit()
 
@@ -559,6 +579,10 @@ def _open_step_up_gate(
         require_holder_step_up,
         require_portal_holder_step_up,
     )
+    from src.janitorial.dependencies import (
+        require_access_step_up,
+        require_contractor_step_up,
+    )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
         return None
@@ -577,6 +601,8 @@ def _open_step_up_gate(
         else get_current_active_superuser
     )
     app.dependency_overrides[require_console_step_up] = open_console_gate
+    app.dependency_overrides[require_access_step_up] = open_console_gate
+    app.dependency_overrides[require_contractor_step_up] = open_console_gate
     # The keyed variant for routes that hold a global key (#3424): its key check stays.
     # Under ``mfa_step_up_gate`` a superuser keeps the authenticator and MFA-session
     # checks and only the step-up stamp is skipped.
@@ -603,6 +629,8 @@ def _open_step_up_gate(
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
+        app.dependency_overrides.pop(require_access_step_up, None)
+        app.dependency_overrides.pop(require_contractor_step_up, None)
         app.dependency_overrides.pop(require_holder_step_up, None)
         app.dependency_overrides.pop(require_portal_holder_step_up, None)
 

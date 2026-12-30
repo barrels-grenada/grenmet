@@ -42,7 +42,7 @@ export default async function AbsenteeReportPage({ params }: Props) {
   ]);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

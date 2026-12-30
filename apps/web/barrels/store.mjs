@@ -1,143 +1,195 @@
-// Store behaviour for the barrels.gd home page (progressive enhancement; every
-// app stays listed without this script).
+// Home page behaviour (progressive enhancement; without this script every app
+// is a plain link, and the coming-soon apps are a plain list).
 //
-// Search filters every app in the store as you type: the featured strip, the
-// shelves and the listings. A group or section with no match is hidden or says
-// so. The count line counts the listings only, so each app is counted once.
-// A category link in the nav whose group the search has hidden is disabled
-// (no href) until the search clears, so it cannot dead-end.
-//
-// The featured strip gets Previous and Next buttons that scroll it by one card.
-// They are added here, so without JavaScript the strip still scrolls by hand.
-// Each button is aria-disabled at the end it cannot go past (focus stays on
-// it, and its click does nothing), and both are hidden
-// when every card fits. Nothing advances on its own, and reduced motion turns
-// the smooth scroll off.
+// Search: a list of matching apps under the field, as you type.
+// Coming soon: the list becomes circles that people push around; the chosen
+// circle's entry shows beside them. Nothing moves until it is touched
+// (ADR-0087), and with reduced motion the circles jump to their place.
+import { createDrag, packCircles, settle, step } from "./circles.mjs";
+
+const WHITESPACE = /\s+/u;
+const MAX_RESULTS = 6;
+// About five seconds: the circles stop even if they still creep.
+const MAX_FRAMES = 300;
+
 const input = document.getElementById("store-search-input");
 const status = document.getElementById("store-search-status");
-const WHITESPACE = /\s+/u;
-const LISTING = "listing";
-const sections = [...document.querySelectorAll("[data-store-section]")];
-const navLinks = [...document.querySelectorAll("[data-nav-group]")];
-// The strip's Previous/Next state, set once the strip exists (below). A search
-// changes which cards show, so it must be refreshed without a scroll event.
-let refreshStrip = () => undefined;
+const results = document.querySelector("[data-search-results]");
+const panel = document.querySelector("[data-soon]");
+let chooseSoon = () => undefined;
 
-// Shows the items that match every word, with their slots; returns the counts.
-function markItems(section, words) {
-  let shown = 0;
-  let total = 0;
-  for (const item of section.querySelectorAll("[data-search]")) {
-    total += 1;
-    const match = words.every((word) => item.dataset.search.includes(word));
-    item.hidden = !match;
-    if (match) shown += 1;
-  }
-  return { shown, total };
+// One result: the app's own icon, name and line, and its own link. A
+// coming-soon app leads to its entry further down.
+function resultLink(item) {
+  const link = document.createElement("a");
+  link.href = item.dataset.soonId
+    ? `#${item.id}`
+    : item.querySelector("a").href;
+  const icon = document.createElement("span");
+  icon.className = `icon ${item.dataset.tone}`;
+  icon.append(item.querySelector("svg").cloneNode(true));
+  const text = document.createElement("span");
+  const line = document.createElement("small");
+  line.textContent = item.dataset.line;
+  text.append(item.dataset.name, line);
+  link.append(icon, text);
+  link.addEventListener("click", () => {
+    results.hidden = true;
+    if (item.dataset.soonId) chooseSoon(item.dataset.soonId);
+  });
+  return link;
 }
 
-// A group with no match is hidden while a search runs.
-function hideGroups(section, query) {
-  for (const group of section.querySelectorAll(".store-group")) {
-    const inGroup = [...group.querySelectorAll("[data-search]")].filter(
-      (item) => !item.hidden
-    ).length;
-    group.hidden = query !== "" && inGroup === 0;
+function search() {
+  const words = input.value.trim().toLowerCase().split(WHITESPACE);
+  if (words[0] === "") {
+    results.hidden = true;
+    status.textContent = "";
+    return;
   }
+  const found = [...document.querySelectorAll("[data-search]")].filter((item) =>
+    words.every((word) => item.dataset.search.includes(word))
+  );
+  results.replaceChildren(...found.slice(0, MAX_RESULTS).map(resultLink));
+  if (found.length === 0) {
+    const none = document.createElement("p");
+    none.textContent = "No app matches that. Try “weather” or “tickets”.";
+    results.append(none);
+  }
+  results.hidden = false;
+  status.textContent =
+    found.length === 1 ? "1 app matches" : `${found.length} apps match`;
 }
 
-// A nav link to a category the search has hidden would go nowhere: disable it
-// until the search clears. The original address is kept in data-href.
-function syncNavLinks() {
-  for (const link of navLinks) {
-    link.dataset.href ??= link.getAttribute("href");
-    const group = document
-      .getElementById(link.dataset.navGroup)
-      ?.closest(".store-group");
-    if (group?.hidden) {
-      link.removeAttribute("href");
-      link.setAttribute("aria-disabled", "true");
-    } else {
-      link.setAttribute("href", link.dataset.href);
-      link.removeAttribute("aria-disabled");
-    }
-  }
-}
-
-function filterStore(query) {
-  const words = query ? query.split(WHITESPACE) : [];
-  let counted = 0;
-  for (const section of sections) {
-    const { shown, total } = markItems(section, words);
-    hideGroups(section, query);
-    const noMatch = section.querySelector(".no-match");
-    if (noMatch) noMatch.hidden = !(query !== "" && total > 0 && shown === 0);
-    if (section.dataset.storeSection === LISTING) counted += shown;
-  }
-  syncNavLinks();
-  return counted;
-}
-
-if (input && status) {
-  input.addEventListener("input", () => {
-    const query = input.value.trim().toLowerCase();
-    const shown = filterStore(query);
-    refreshStrip();
-    status.textContent = query
-      ? `${shown} ${shown === 1 ? "app matches" : "apps match"}`
-      : "";
+if (input && status && results) {
+  const area = input.closest("search");
+  input.addEventListener("input", search);
+  input.addEventListener("focus", search);
+  document.addEventListener("click", (event) => {
+    if (!area.contains(event.target)) results.hidden = true;
+  });
+  area.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !area.contains(event.relatedTarget))
+      results.hidden = true;
+  });
+  area.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || results.hidden) return;
+    input.focus();
+    results.hidden = true;
   });
 }
 
-// Previous and Next for the featured strip.
-const strip = document.querySelector("[data-strip]");
-const controls = document.querySelector("[data-strip-controls]");
-if (strip && controls) {
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const step = (direction) => {
-    const card = strip.querySelector(".strip-item");
-    const gap = Number.parseFloat(getComputedStyle(strip).columnGap) || 0;
-    const distance = card
-      ? card.getBoundingClientRect().width + gap
-      : strip.clientWidth;
-    strip.scrollBy({
-      left: direction * distance,
-      behavior: reduceMotion.matches ? "auto" : "smooth",
-    });
-  };
-  const buttons = [
-    ["Previous", "Previous featured app", -1],
-    ["Next", "Next featured app", 1],
-  ].map(([label, name, direction]) => {
+function setupCircles() {
+  const pool = panel.querySelector("[data-soon-circles]");
+  const toggle = panel.querySelector("[data-soon-toggle]");
+  const entries = [...panel.querySelectorAll("[data-soon-id]")];
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let circles = [];
+  let width = 0;
+  let height = 0;
+  let frame = 0;
+  const drag = createDrag();
+
+  const buttons = entries.map((entry) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "button-link-quiet";
-    button.textContent = label;
-    button.setAttribute("aria-label", name);
-    button.setAttribute("aria-controls", strip.id);
-    button.addEventListener("click", () => {
-      // An end button ignores the click and keeps keyboard focus (#2746 review).
-      if (button.getAttribute("aria-disabled") !== "true") step(direction);
-    });
-    controls.append(button);
+    button.className = "circle";
+    const name = document.createElement("span");
+    name.textContent = entry.dataset.name;
+    button.append(entry.querySelector("svg").cloneNode(true), name);
     return button;
   });
-  const [previous, next] = buttons;
-  // The ends and the overflow: an end the strip cannot scroll past is marked
-  // aria-disabled (not disabled, so focus stays on it),
-  // and with no overflow at all the controls are hidden.
-  const update = () => {
-    const overflows = strip.scrollWidth - strip.clientWidth > 1;
-    controls.hidden = !overflows;
-    previous.setAttribute("aria-disabled", String(strip.scrollLeft <= 1));
-    next.setAttribute(
-      "aria-disabled",
-      String(strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1)
-    );
+  pool.append(...buttons);
+
+  const draw = () => {
+    for (const [index, { x, y, r }] of circles.entries()) {
+      const { style } = buttons[index];
+      style.width = `${r * 2}px`;
+      style.height = `${r * 2}px`;
+      style.transform = `translate(${x - r}px, ${y - r}px)`;
+      style.fontSize = `${Math.max(13, r * 0.26)}px`;
+    }
   };
-  strip.addEventListener("scroll", update, { passive: true });
-  strip.addEventListener("scrollend", update);
-  window.addEventListener("resize", update);
-  update();
-  refreshStrip = update;
+  const move = () => {
+    if (calm.matches) {
+      settle(circles, width, height, 200);
+      draw();
+      return;
+    }
+    if (frame) return;
+    let still = 0;
+    let frames = 0;
+    const next = () => {
+      const moved = step(circles, width, height);
+      draw();
+      still = moved < circles.length * 0.05 ? still + 1 : 0;
+      frames = drag.active() ? 0 : frames + 1;
+      const done = !drag.active() && (still > 8 || frames > MAX_FRAMES);
+      frame = done ? 0 : requestAnimationFrame(next);
+    };
+    frame = requestAnimationFrame(next);
+  };
+  const place = () => {
+    const { clientWidth, clientHeight } = pool;
+    if (clientWidth === 0) return;
+    if (clientWidth === width && clientHeight === height) return;
+    width = clientWidth;
+    height = clientHeight;
+    const weights = entries.map((entry) => Number(entry.dataset.weight));
+    circles = packCircles(weights, width, height);
+    draw();
+  };
+
+  chooseSoon = (id) => {
+    for (const [index, entry] of entries.entries()) {
+      const chosen = entry.dataset.soonId === id;
+      entry.classList.toggle("is-chosen", chosen);
+      buttons[index].setAttribute("aria-pressed", String(chosen));
+    }
+  };
+
+  const wire = (button, index) => {
+    button.addEventListener("click", (event) => {
+      if (!drag.endedBy(event)) chooseSoon(entries[index].dataset.soonId);
+    });
+    button.addEventListener("pointerdown", (event) => {
+      if (!drag.start(circles[index], event)) return;
+      // Keeps the release coming here when the pointer leaves the window.
+      button.setPointerCapture(event.pointerId);
+    });
+    button.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse") return;
+      circles[index].over = true;
+      move();
+    });
+    button.addEventListener("pointerleave", () => {
+      if (!circles[index].over) return;
+      circles[index].over = false;
+      move();
+    });
+  };
+  for (const [index, button] of buttons.entries()) wire(button, index);
+  window.addEventListener("pointermove", (event) => {
+    if (drag.move(event)) move();
+  });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"])
+    window.addEventListener(end, (event) => {
+      if (drag.release(event)) move();
+    });
+
+  const show = (asCircles) => {
+    panel.classList.toggle("has-circles", asCircles);
+    pool.hidden = !asCircles;
+    toggle.textContent = asCircles ? "Show as a list" : "Show as circles";
+    if (asCircles) place();
+  };
+  toggle.addEventListener("click", () => show(pool.hidden));
+  toggle.hidden = false;
+  // A link to one app (#soon-<id>) opens with that app chosen.
+  const linked = entries.find(({ id }) => `#${id}` === location.hash);
+  chooseSoon((linked ?? entries[0]).dataset.soonId);
+  show(true);
+  new ResizeObserver(place).observe(pool);
 }
+
+if (panel) setupCircles();

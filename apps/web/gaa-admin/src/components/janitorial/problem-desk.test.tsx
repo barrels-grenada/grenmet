@@ -342,6 +342,13 @@ describe("taking a report on", () => {
     await waitFor(() => expect(taken).toEqual([handledProblem.id]));
   });
 
+  it("offers takeover when another supervisor has the same name", () => {
+    const other = { ...handledProblem, handledByMe: false };
+    renderDesk({ problems: [other], selectedId: other.id }, "Ann Charles");
+    expect(screen.getByText(ANN_HAS_IT)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: TAKE_OVER })).toBeEnabled();
+  });
+
   it("says when it was not saved, and leaves the report new", async () => {
     server.use(http.post(TAKE, () => HttpResponse.error()));
     renderDesk({ selectedId: openProblem.id });

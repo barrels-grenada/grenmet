@@ -2,7 +2,7 @@
  * Information architecture for the GAA site.
  *
  * Content sections map 1:1 to `content/<section>/` MDX folders; nav groups
- * are the header dropdowns. Task-based grouping (what a passenger is trying
+ * are the subjects in the menu. Task-based grouping (what a passenger is trying
  * to do), not the org chart.
  */
 
@@ -98,7 +98,10 @@ export const NAV_GROUPS: NavGroup[] = [
     href: "/airports",
     links: [
       { label: "Maurice Bishop International", href: "/airports/mbia" },
-      { label: "Lauriston Airport (Carriacou)", href: "/airports/lauriston" },
+      {
+        label: "Herbert A. Blaize Airport (Carriacou)",
+        href: "/airports/herbert-a-blaize",
+      },
       { label: "Pearls Airport (Historic)", href: "/airports/pearls" },
     ],
   },
@@ -154,26 +157,31 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-/** Quick-task tiles under the homepage hero. */
-export const QUICK_TASKS: (NavLink & { description: string })[] = [
-  {
-    label: "Arrivals",
-    href: "/flights?board=arrivals",
-    description: "Sample arrival board for MBIA and Lauriston",
-  },
-  {
-    label: "Departures",
-    href: "/flights?board=departures",
-    description: "Departure times, gates and check-in",
-  },
-  {
-    label: "Getting Here",
-    href: "/travel/ground-transportation",
-    description: "Taxis, buses, car rental and parking",
-  },
-  {
-    label: "Lounges",
-    href: "/at-the-airport/airport-lounges",
-    description: "Executive, VIP diplomatic and jet-centre lounges",
-  },
+/**
+ * The passenger's own words for the places people come for, in the header, at
+ * the top of the menu and in the footer. The first two are places on the home page.
+ */
+export const MAIN_LINKS: NavLink[] = [
+  { label: "Departures", href: "/#departures" },
+  { label: "Arrivals", href: "/#arrivals" },
+  { label: "Parking", href: "/travel/parking-at-mbia" },
+  { label: "Eat and shop", href: "/at-the-airport" },
+  { label: "Carriacou", href: "/airports/herbert-a-blaize" },
+  { label: "Contact", href: "/contact" },
+];
+
+export const FOOTER_LINKS: NavLink[] = [
+  { label: "Flight information", href: "/flights" },
+  { label: "Lost something?", href: "/travel/lost-and-found" },
+  { label: "Baggage rules", href: "/travel/baggage-policies" },
+  { label: "Visas", href: "/travel/visa-immigration-guidelines" },
+  { label: "Car rental", href: "/travel/ground-transportation" },
+  { label: "Questions", href: "/travel/travel-tips-faqs" },
+  { label: "Requests", href: "/requests" },
+  { label: "Business", href: "/business" },
+  { label: "About the Authority", href: "/corporate" },
+  { label: "Careers", href: "/corporate/careers-opportunities" },
+  { label: "News", href: "/news" },
+  { label: "Accessibility", href: "/corporate/accessibility" },
+  { label: "Privacy", href: "/privacy" },
 ];

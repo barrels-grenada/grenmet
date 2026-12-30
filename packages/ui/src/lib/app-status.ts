@@ -40,7 +40,7 @@ export const APP_STATUS = {
   "evidence-library": "soon",
   surface: "soon",
   wis2box: "soon",
-  mbia: "hidden",
+  mbia: "live",
   "gaa-admin": "hidden",
   hr: "soon",
   jobs: "soon",
@@ -51,6 +51,8 @@ export const APP_STATUS = {
   passport: "soon",
   community: "soon",
   signal: "live",
+  games: "live",
+  gaa: "live",
   elections: "live",
   streaming: "soon",
   health: "soon",
@@ -95,6 +97,7 @@ export const APP_AUTH_KEYS: Readonly<Partial<Record<PublicAppId, string>>> = {
   hr: "hr",
   account: "account",
   signal: "signal",
+  mbia: "mbia",
   docs: "docs",
 };
 

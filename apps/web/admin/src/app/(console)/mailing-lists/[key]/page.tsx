@@ -31,7 +31,8 @@ export default async function MailingListPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/mailing-lists");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
   const listKey = parseListKey((await params).key);
   if (!listKey) notFound();
   const raw = await searchParams;

@@ -2,16 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Footer } from "./Footer";
 
-const SUPPORT_TAP_BOX = /min-h-11[^>]*href="mailto:support@barrels\.gd"/u;
+const SUPPORT_TAP_BOX = /min-h-11[^>]*href="https:\/\/barrels\.gd\/contact\/"/u;
 
 vi.mock("@barrelsgd/ui/components/consent-prompt", () => ({
   PrivacyChoicesButton: () => null,
 }));
 
 describe("docs Footer", () => {
-  it("links the Barrels support mailbox in the small print", () => {
+  it("links the Barrels contact page in the small print", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain('href="mailto:support@barrels.gd"');
+    expect(html).toContain('href="https://barrels.gd/contact/"');
+    expect(html).not.toContain("support@barrels.gd");
     expect(html).toContain(">Contact support</a>");
   });
 

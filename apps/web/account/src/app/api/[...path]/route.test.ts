@@ -12,10 +12,12 @@ vi.mock("@barrelsgd/auth/server", () => ({
   clearSessionCookieOnResponse: vi.fn(),
   exchangeSessionForAccessToken: (...args: unknown[]) =>
     exchangeSessionForAccessToken(...args),
+  getRequestOrigin: () => "https://account.test",
+  isSameOrigin: () => true,
   readSessionCookie: () => readSessionCookie(),
 }));
 
-import { GET } from "./route";
+import { DELETE, GET, PATCH, POST, PUT } from "./route";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -63,5 +65,99 @@ describe("API proxy route: response caching", () => {
     expect(response.headers.get("location")).toBe(
       "https://storage.test/photo.jpg"
     );
+  });
+});
+
+describe("API proxy route: two-step sign-in is missing", () => {
+  // This app always gets its token, so the API itself refuses the call.
+  it("passes the refusal on with its words", async () => {
+    const detail =
+      "Sign in again with your authenticator or recovery code before using privileged staff tools";
+    signedIn(Response.json({ detail }, { status: 403 }));
+
+    const response = await GET(request("/api/v1/auth/users/me"));
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ detail });
+  });
+});
+
+describe("API proxy route: the download of your data", () => {
+  const ANN = "11111111-1111-4111-8111-111111111111";
+  const BEN = "22222222-2222-4222-8222-222222222222";
+
+  function download(pageAccount: string | null, path = "export") {
+    const upstream = vi.fn().mockResolvedValue(Response.json({ sections: [] }));
+    readSessionCookie.mockResolvedValue("session-token");
+    exchangeSessionForAccessToken.mockResolvedValue({
+      access_token: "access-1",
+      user: { id: ANN },
+    });
+    vi.stubGlobal("fetch", upstream);
+    const headers = new Headers({
+      host: "account.test",
+      origin: "https://account.test",
+    });
+    if (pageAccount !== null) headers.set("x-page-account", pageAccount);
+    const response = POST(
+      new NextRequest(`https://account.test/api/v1/auth/users/me/${path}`, {
+        body: '{"format":"json"}',
+        headers,
+        method: "POST",
+      })
+    );
+    return { response, upstream };
+  }
+
+  it("is made for the account the page was opened for", async () => {
+    const { response, upstream } = download(ANN);
+    expect((await response).status).toBe(200);
+    expect(upstream).toHaveBeenCalledOnce();
+    // Ours, not the API's.
+    expect(upstream.mock.calls[0]?.[1].headers.has("x-page-account")).toBe(
+      false
+    );
+  });
+
+  it.each([
+    [BEN, "another account is signed in now"],
+    ["", "this page is out of date"],
+    [null, "this page is out of date"],
+  ])("is refused for a page of %j", async (pageAccount, why) => {
+    const { response, upstream } = download(pageAccount);
+    const refused = await response;
+    expect(refused.status).toBe(412);
+    expect(refused.headers.get("cache-control")).toBe("private, no-store");
+    expect(await refused.json()).toEqual({
+      code: "account_changed",
+      detail: expect.stringContaining(`Nothing was done: ${why}`),
+    });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["DELETE", DELETE],
+    ["PATCH", PATCH],
+    ["POST", POST],
+    ["PUT", PUT],
+  ])("so is every other change: %s", async (method, handler) => {
+    const { response, upstream } = download(ANN);
+    await response;
+    upstream.mockClear();
+    const change = (account: string) =>
+      handler(
+        new NextRequest("https://account.test/api/v1/profile-images/me", {
+          headers: {
+            host: "account.test",
+            origin: "https://account.test",
+            "x-page-account": account,
+          },
+          method,
+        })
+      );
+    expect((await change(BEN)).status).toBe(412);
+    expect(upstream).not.toHaveBeenCalled();
+    expect((await change(ANN)).status).toBe(200);
+    expect(upstream).toHaveBeenCalledOnce();
   });
 });

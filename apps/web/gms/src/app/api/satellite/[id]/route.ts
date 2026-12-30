@@ -1,5 +1,5 @@
 import { endpoint } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 import { IMAGERY_CACHE_CONTROL } from "@/lib/storm-cache";
 
 const ID = /^\d{1,12}$/u;
@@ -43,7 +43,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    reportError(error, "gms-satellite-image");
+    reportReadError(error, "gms-satellite-image");
     return new Response("Image unavailable", {
       status: 503,
       headers: { "Cache-Control": "no-store" },

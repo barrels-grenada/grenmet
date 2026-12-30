@@ -48,6 +48,20 @@ export const ICONS = {
     ),
     bar(22, 12, 4, 27, "b", 2)
   ),
+  scan: icon(
+    path(
+      "M5 17V9a4 4 0 0 1 4-4h8v6h-6v6zM31 5h8a4 4 0 0 1 4 4v8h-6v-6h-6zM43 31v8a4 4 0 0 1-4 4h-8v-6h6v-6zM17 43H9a4 4 0 0 1-4-4v-8h6v6h6z"
+    ),
+    bar(4, 21, 40, 6, "b")
+  ),
+  person: icon(dot(24, 15, 10, "b"), bar(7, 28, 34, 16, "a", 11)),
+  pages: icon(
+    bar(9, 4, 30, 40, "a", 7),
+    bar(15, 13, 18, 5, "b"),
+    bar(15, 22, 18, 5, "b"),
+    bar(15, 31, 10, 5, "b")
+  ),
+  commit: icon(bar(3, 21, 42, 6), dot(24, 24, 11), dot(24, 24, 5, "b")),
   plane: icon(
     path(
       "M22 5c2-2 6 0 6 4v9l15 9v5l-15-4v9l5 4v4l-9-2-9 2v-4l5-4v-9L5 32v-5l15-9V9c0-2 1-3 2-4z"

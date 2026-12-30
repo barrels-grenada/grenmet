@@ -19,6 +19,18 @@ import {
   it,
   vi,
 } from "vitest";
+
+vi.mock("@/lib/page-account-client", async () => {
+  const { createClient } = await import("@barrelsgd/api-client");
+  return {
+    useAccountClient: () =>
+      createClient({
+        baseURL: "http://localhost",
+        headers: { "x-page-account": "page-user" },
+      }),
+  };
+});
+
 import { WarningsDesk } from "./warnings-desk";
 
 const RE_1 = /access needed/u;
@@ -39,7 +51,7 @@ const RE_WHO = /could not tell who you are/u;
 const RE_TIMELINE_CANCEL = /Cancelled by you: Storm moved away\./u;
 const RE_VALIDITY_ENDED = /Validity ended/u;
 const RE_DRAFTED = /Drafted by user alice/u;
-const RE_CHECKED = /Checked by user carol/u;
+const RE_CHECKED = /Checked by Carol Dean/u;
 const RE_ISSUED = /Issued by user alice/u;
 const RE_ENDED = /validity has ended/u;
 const RE_STARTS = /Issued, starts/u;
@@ -65,14 +77,18 @@ function warning(over: Record<string, unknown> = {}) {
     cancel_text: null,
     cancelled_at: null,
     cancelled_by: null,
+    cancelled_by_name: null,
     checked_at: null,
     checked_by: null,
+    checked_by_name: null,
     created_at: "2026-12-10T14:00:00Z",
     drafted_by: "alice",
+    drafted_by_name: null,
     gust_kt: null,
     id: "w1",
     issued_at: null,
     issued_by: null,
+    issued_by_name: null,
     kind: "aerodrome",
     observed: false,
     phenomenon: "thunderstorm",
@@ -601,6 +617,7 @@ describe("WarningsDesk check and issue", () => {
       cancelled_by: "bob",
       checked_at: "2026-12-10T14:10:00Z",
       checked_by: "carol",
+      checked_by_name: "Carol Dean",
       issued_at: "2026-12-10T14:20:00Z",
       issued_by: "alice",
     });

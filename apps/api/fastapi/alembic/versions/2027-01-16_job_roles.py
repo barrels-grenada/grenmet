@@ -1,7 +1,7 @@
 """Roles that a job suggests, and which grants came from one (ADR-0055).
 
 Revision ID: jobroles20270116
-Revises: carparkschema20270115
+Revises: verifwind20270116
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "jobroles20270116"
-down_revision = "carparkschema20270115"
+down_revision = "verifwind20270116"
 branch_labels = None
 depends_on = None
 

@@ -3,6 +3,21 @@
  * Do not edit manually.
  */
 
+import type { ShiftDuty } from "./ShiftDuty.js";
+import type { TafIssueTime } from "./TafIssueTime.js";
+
+/**
+ * @description What is left out stays as it is.
+ */
 export type AviationSettingsUpdate = {
-  require_second_person: boolean;
+  require_second_person?: boolean | null;
+  taf_issue_time?: TafIssueTime | null;
+  /**
+   * @description Null goes back to the usual ones.
+   */
+  shift_duties?: ShiftDuty[] | null;
+  /**
+   * @description With `shift_duties`: what the writer saw, null for the usual ones. When it is given and somebody changed the list meanwhile, the answer is a 409.
+   */
+  shift_duties_before?: ShiftDuty[] | null;
 };

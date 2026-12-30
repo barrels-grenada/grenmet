@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { referenceSummarySchema } from "./referenceSummarySchema.js";
+import { verificationMeasuresSchema } from "./verificationMeasuresSchema.js";
 
 /**
  * VerificationSummary
@@ -67,4 +68,9 @@ export const verificationSummarySchema = z.object({
   ecmwf_reference: z
     .union([referenceSummarySchema, z.null().nullable()])
     .optional(),
+  /**
+   * VerificationMeasures
+   * All measures of the days asked for, each with its own number of days.
+   */
+  measures: verificationMeasuresSchema,
 });

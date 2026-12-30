@@ -112,6 +112,7 @@ POST_VERBS: dict[str, str] = {
     "deactivate": "close",
     "admin-activate": "close",
     "erase": "delete",
+    "removals": "delete",  # take words about a person out of a signed record for good
     "solve": "approve",  # a person's check that a finding is solved
     "not-solved": "approve",  # the same check, with the other answer
     "hand-over": "close",  # give a found item to its owner: final (#1892)
@@ -1197,11 +1198,6 @@ UNCLASSIFIED: dict[Call, str] = {
         "src/aviationmet/approval_source.py",
         "pending",
         "aviationmet.warnings.check",
-    ): READ_ONLY,
-    (
-        "src/aviationmet/taf_router.py",
-        "next_taf_window",
-        "aviationmet.tafs.read",
     ): READ_ONLY,
     (
         "src/baseline/catalogue.py",

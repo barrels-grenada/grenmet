@@ -19,4 +19,8 @@ export type TafGroup = {
   visibility_m?: number | null;
   weather?: string[];
   clouds?: CloudLayer[];
+  /**
+   * @description Written VV, instead of cloud, when the sky cannot be seen; in multiples of 100
+   */
+  vertical_visibility_ft?: number | null;
 };

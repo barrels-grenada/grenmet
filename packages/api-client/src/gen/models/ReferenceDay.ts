@@ -6,7 +6,8 @@
 /**
  * @description What a free global model said for the day, issued the day before.
  * Shown beside the published forecast, never in place of it. Errors are against
- * the same approved observation; null when either side is missing.
+ * the same approved observation; null when either side is missing. The minimum has no
+ * error yet: the model's is from midnight to midnight, ours of another period.
  */
 export type ReferenceDay = {
   source: string;

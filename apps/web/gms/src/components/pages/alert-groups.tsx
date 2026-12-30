@@ -8,6 +8,14 @@ import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useId } from "react";
+import {
+  EndPassed,
+  NamesUntil,
+  Until,
+  UntilMaybe,
+  WhileKnown,
+} from "@/components/in-force";
 import type {
   AlertsResult,
   HazardGroup,
@@ -48,23 +56,39 @@ function AlertCard({
   // A drill never wears a level colour or heading: it is not a live warning.
   const body = (
     <>
-      <span
-        aria-hidden="true"
-        className={linked ? WARNING_LEVEL_SWATCH[level] : "bg-gm-border"}
-      />
-      <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+      <Until over={<span className="bg-gm-border" />} time={alert.expires}>
         <span
-          className={cn(
-            "ui-kicker w-fit rounded px-2 py-0.5",
-            linked
-              ? WARNING_LEVEL_SURFACE[level]
-              : "border-gm-border text-gm-text-secondary border"
-          )}
+          aria-hidden="true"
+          className={linked ? WARNING_LEVEL_SWATCH[level] : "bg-gm-border"}
+        />
+      </Until>
+      <span className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
+        <Until
+          over={
+            <span
+              className={cn(
+                "ui-kicker w-fit rounded px-2 py-0.5",
+                WARNING_LEVEL_SURFACE.unknown
+              )}
+            >
+              May still be in effect
+            </span>
+          }
+          time={linked ? alert.expires : null}
         >
-          {linked
-            ? warningLevelHeading(level)
-            : `${alert.status}: not a live warning`}
-        </span>
+          <span
+            className={cn(
+              "ui-kicker w-fit rounded px-2 py-0.5",
+              linked
+                ? WARNING_LEVEL_SURFACE[level]
+                : "border-gm-border text-gm-text-secondary border"
+            )}
+          >
+            {linked
+              ? warningLevelHeading(level)
+              : `${alert.status}: not a live warning`}
+          </span>
+        </Until>
         <span
           className={cn(
             "text-gm-heading text-heading-sm leading-heading-sm flex items-center gap-2 font-bold",
@@ -95,6 +119,7 @@ function AlertCard({
           <span className="text-gm-text-secondary font-semibold">Until</span>
           <span>{until ?? "Until further notice"}</span>
         </span>
+        {linked ? <EndPassed time={alert.expires} /> : null}
         {linked ? (
           <span className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold">
             Full warning
@@ -124,12 +149,15 @@ function GroupCard({
   group,
   icons,
 }: {
-  group: HazardGroup;
+  group: Pick<HazardGroup, "alerts"> & { heading?: ReactNode; name: string };
   icons: EventIconCatalogue | null;
 }) {
+  const id = useId();
   return (
-    <section aria-label={group.name}>
-      <h3 className="ui-kicker text-gm-text-secondary mb-2">{group.name}</h3>
+    <section aria-labelledby={id}>
+      <h3 className="ui-kicker text-gm-text-secondary mb-2" id={id}>
+        {group.heading ?? group.name}
+      </h3>
       <ul className="flex flex-col gap-3">
         {group.alerts.map((alert) => (
           <AlertCard alert={alert} icons={icons} key={alert.identifier} />
@@ -139,11 +167,17 @@ function GroupCard({
   );
 }
 
+const firstStart = (alerts: readonly LaterWarning[]) =>
+  alerts
+    .map(({ starts }) => starts)
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+
 /**
  * A page about one hazard never speaks for the others: it names the real warnings
  * that it does not list, also below a list of its own (a drill, or a warning for
  * rough seas while a gale warning stands under Wind). A warning can also stand in a
- * group that the reader does not expect, because its event is free text.
+ * group that the reader does not expect, because its event is free text. Without an
+ * answer nothing says "in effect" past the end that the page knows, or "later" past a start.
  */
 function OtherWarnings({
   alerts,
@@ -152,15 +186,31 @@ function OtherWarnings({
   readonly alerts: readonly PublicAlert[];
   readonly later: readonly LaterWarning[];
 }) {
-  const named = (words: string, list: readonly PublicAlert[]) =>
-    list.length > 0
-      ? `${words}: ${[...new Set(list.map((alert) => alert.event))].join(", ")}. `
-      : "";
+  const untilEnd = ({ event, expires }: PublicAlert) => ({
+    event,
+    until: expires,
+  });
   if (alerts.length + later.length === 0) return null;
   return (
     <p className="text-body text-gm-text-primary leading-body font-semibold">
-      {named("Other warnings in effect", alerts)}
-      {named("Other warnings that start later", later)}
+      <NamesUntil
+        list={alerts.map(untilEnd)}
+        words="Other warnings in effect"
+      />
+      <UntilMaybe
+        over={
+          <NamesUntil
+            list={later.map(untilEnd)}
+            words="Other warnings with a start time"
+          />
+        }
+        time={firstStart(later)}
+      >
+        <NamesUntil
+          list={later.map(untilEnd)}
+          words="Other warnings that start later"
+        />
+      </UntilMaybe>
       <Link className="text-gm-blue-ink underline" href="/alerts">
         {alerts.length > 0 ? "See all warnings in effect" : "See all warnings"}
       </Link>
@@ -190,6 +240,7 @@ export const NO_SMALL_CRAFT_WARNING = (
  * empty group is no proof that its hazard is absent.
  */
 const NONE_IN_THIS_CATEGORY = "No warnings are listed under this category.";
+const STARTS_LATER = "Alerts that start later";
 /** The same, while the list itself names a warning that starts later. */
 const NONE_YET = "Nothing listed here is in effect yet.";
 
@@ -240,7 +291,15 @@ export function AlertGroups({
   const others = <OtherWarnings alerts={otherAlerts} later={otherLater} />;
   const shown = [
     ...groups,
-    { alerts: later, name: "Alerts that start later" },
+    {
+      alerts: later,
+      heading: (
+        <UntilMaybe over="Alerts with a start time" time={firstStart(later)}>
+          {STARTS_LATER}
+        </UntilMaybe>
+      ),
+      name: STARTS_LATER,
+    },
   ].filter((group) => group.alerts.length > 0);
   let empty = emptyLabel;
   if (otherAlerts.length + otherLater.length > 0) empty = NONE_IN_THIS_CATEGORY;
@@ -251,7 +310,7 @@ export function AlertGroups({
       {total === 0 ? (
         <div className="ui-card flex flex-col gap-2 p-4 lg:p-5">
           <p className="text-body text-gm-text-secondary leading-body">
-            {empty}
+            <WhileKnown>{empty}</WhileKnown>
           </p>
           {others}
         </div>

@@ -182,3 +182,11 @@ def test_a_number_must_belong_to_its_unit() -> None:
     assert _reason("Cloud at 1800 feet.", metar=metar) is None
     assert _reason("Pressure 28 hPa.", metar=metar) == "number not in report"
     assert _reason("Pressure 1013 hPa.", metar=metar) is None
+
+
+def test_a_wind_of_100_kt_or_more_may_be_named() -> None:
+    taf = TAF.replace("07010KT", "070P99GP99KT")
+    fact = "Wind from 070 degrees at more than 99 knots."
+    check = summary_check.rejection_reason
+    assert check(_summary(now=fact), taf=taf, metar=METAR) is None
+    assert check(_summary(now="Wind of 120 knots."), taf=taf, metar=METAR) is not None

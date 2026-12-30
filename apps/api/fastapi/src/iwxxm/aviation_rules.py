@@ -4,7 +4,9 @@ Sources: WMO-No. 306 Manual on Codes Vol. I.1 (FM 15 METAR, FM 16 SPECI,
 FM 51 TAF), ICAO Annex 3 / WMO-No. 49 Vol. II Appendix 3 (METAR/SPECI) and
 Appendix 5 (TAF). `error` marks a code violation the message cannot carry to
 a receiving decoder; `warning` marks reporting practice. Drafts stay savable:
-the composer shows these findings, it does not block saving.
+the composer shows these findings, it does not block saving. The TAF desk stops an
+`error` before the check and the issue (#4980), so mark as `error` only what a source
+says, and what no sound message of ``tests/fixtures/aviation_corpus`` does.
 
 A single message cannot prove a SPECI was warranted. Without the previous
 report SPECI only gets a plausibility warning; with it (``previous_message``)
@@ -42,7 +44,8 @@ MAX_WEATHER_GROUPS = 3
 
 ICAO = re.compile(r"^[A-Z]{4}$")
 TIME_Z = re.compile(r"^(\d{2})(\d{2})(\d{2})Z$")
-WIND = re.compile(r"^(\d{3}|VRB|///)(\d{2,3}|//)(?:G(\d{2,3}))?(KT|MPS)$")
+#: ``P99``: 100 kt or more.
+WIND = re.compile(r"^(\d{3}|VRB|///)(P?\d{2}|\d{3}|//)(?:G(P?\d{2}|\d{3}))?(KT|MPS)$")
 WIND_VARIATION = re.compile(r"^(\d{3})V(\d{3})$")
 VISIBILITY = re.compile(r"^(\d{4}|////)(N|NE|E|SE|S|SW|W|NW|NDV)?$")
 RVR = re.compile(r"^R(\d{2})([LCR])?/([MP])?(\d{4})(?:V([MP])?(\d{4}))?([UDN])?$")
@@ -74,6 +77,9 @@ RECENT = re.compile(
 WINDSHEAR = re.compile(r"^WS$|^RWY\d{2}[LCR]?$|^ALL$")
 TREND_TIME = re.compile(r"^(FM|TL|AT)(\d{2})(\d{2})$")
 TAF_PERIOD = re.compile(r"^(\d{2})(\d{2})/(\d{2})(\d{2})$")
+#: A period with a space inside, such as ``2500/ 2502``. A reader that
+#: works by machine then drops the change, or the whole TAF.
+BROKEN_PERIOD = re.compile(r"(?<!\S)(\d{4})(?: / ?|/ )(\d{4})(?![^\s=])")
 TAF_FM = re.compile(r"^FM(\d{2})(\d{2})(\d{2})$")
 TAF_TEMP = re.compile(r"^(TX|TN)(M?\d{2})/(\d{2})(\d{2})Z$")
 PROB = re.compile(r"^PROB(30|40)$")
@@ -91,8 +97,6 @@ MIN_VIS_RELATIVE_LIMIT_M = 5000
 # Numeric limits from WMO-No. 306 FM 15/FM 51 and ICAO Annex 3 App. 3 / 5.
 MAX_DIRECTION_DEG = 360
 DIRECTION_STEP_DEG = 10
-GUST_TWO_DIGIT_MAX = 99
-GUST_DIGITS = 3
 VARIATION_MIN_EXTENT_DEG = 60
 VARIATION_MAX_EXTENT_DEG = 180
 VIS_50M_STEP_BELOW_M = 800
@@ -174,6 +178,11 @@ class _Report:
         self.add("warning", code, message, group)
 
 
+def _speed(code: str) -> int:
+    """``P99`` says more than 99, so it counts as 100."""
+    return int(code[1:]) + 1 if code.startswith("P") else int(code)
+
+
 # --- element checks (shared by METAR, SPECI, TAF and trend) -------------------
 
 
@@ -186,7 +195,18 @@ def _check_wind(
     vrb_limit, gust_step = (3, 10) if kt else (2, 5)
     if speed == "//" or direction == "///":
         return None, False
-    mean = int(speed)
+    mean = _speed(speed)
+    if (
+        r.kind == "TAF"
+        and kt
+        and any(re.fullmatch(r"\d{3}", v or "") for v in (speed, gust))
+    ):
+        r.error(
+            "wind_over_99",
+            "A wind or gust of 100 kt or more is written P99, for example "
+            "120P99KT or 12080GP99KT.",
+            token,
+        )
     variable = direction == "VRB"
     if not variable:
         degrees = int(direction)
@@ -215,16 +235,14 @@ def _check_wind(
             "cannot be determined, such as thunderstorm).",
             token,
         )
-    if gust is not None:
-        if int(gust) - mean < gust_step:
-            r.error(
-                "wind_gust",
-                f"Gusts are reported only when they exceed the mean speed by "
-                f"{gust_step} {unit} or more.",
-                token,
-            )
-        if int(gust) > GUST_TWO_DIGIT_MAX and len(gust) != GUST_DIGITS:
-            r.error("wind_gust", "Gust speed has two or three digits.", token)
+    # P99 does not say how much more, so there is nothing to compare.
+    if gust is not None and not gust.startswith("P") and int(gust) - mean < gust_step:
+        r.error(
+            "wind_gust",
+            f"Gusts are reported only when they exceed the mean speed by "
+            f"{gust_step} {unit} or more.",
+            token,
+        )
     return mean, variable
 
 
@@ -356,8 +374,7 @@ def _weather_fault(match: re.Match[str]) -> str | None:
     if desc == "FZ" and ph not in ("DZ", "RA", "FG", "UP"):
         return "FZ goes with DZ, RA or FG."
     if intensity == "VC" and (
-        precip
-        or ph in ("BR", "HZ", "FU", "DU", "SA", "SQ")
+        (desc != "BL" and (precip or ph in ("BR", "HZ", "FU", "DU", "SA", "SQ")))
         or (ph is None and desc not in ("TS", "SH"))
     ):
         return "VC goes with TS, SH, FG, FC, PO, VA, DS, SS, BLDU, BLSA or BLSN."
@@ -407,7 +424,8 @@ def _check_weather(
                 token,
             )
         if (
-            ph in ("HZ", "FU", "DU", "SA", "VA")
+            # Volcanic ash is reported at any visibility (Annex 3 App. 3, 4.4.2.3).
+            ph in ("HZ", "FU", "DU", "SA")
             and not desc
             and intensity != "VC"
             and visibility > VISIBILITY_HAZE_M
@@ -598,7 +616,10 @@ def _scan_element(
         _enter(r, section, "cloud", token)
         amount, height, kind = m.groups()
         if not _hundreds_ok(height):
-            r.error(
+            # The steps above 10 000 ft are a rule for reports; for a TAF no text that
+            # we could read gives them.
+            r.add(
+                "warning" if r.kind == "TAF" else "error",
                 "cloud_height_step",
                 "Cloud heights are in steps of 100 ft up to 10 000 ft and "
                 "1000 ft above.",
@@ -615,7 +636,16 @@ def _scan_element(
         if not (m.group("desc") or m.group("ph")):
             return False
         _enter(r, section, "weather", token)
+        if token in section.weather:
+            r.error("weather_repeat", f"{token} is written twice.", token)
         section.weather.append(token)
+        if r.kind == "TAF" and "UP" in (m["ph"] or ""):
+            r.error(
+                "weather_unknown",
+                "UP is for automatic stations that cannot tell the precipitation; a "
+                "forecast names it.",
+                token,
+            )
         if len(section.weather) > MAX_WEATHER_GROUPS:
             r.warn("weather_groups", "At most three present-weather groups.", token)
         section.reduction = (
@@ -634,8 +664,8 @@ def _wind_detail(match: re.Match[str]) -> changes.Wind | None:
     degrees = int(direction) if direction.isdigit() else None
     return changes.Wind(
         degrees,
-        changes.to_knots(int(speed), unit),
-        None if gust is None else changes.to_knots(int(gust), unit),
+        changes.to_knots(_speed(speed), unit),
+        None if gust is None else changes.to_knots(_speed(gust), unit),
     )
 
 
@@ -791,6 +821,18 @@ def _split(text: str) -> list[str]:
     if cleaned.endswith("="):
         cleaned = cleaned[:-1]
     return cleaned.split()
+
+
+def _join_periods(r: _Report, text: str) -> str:
+    """Name each period with a space inside once, and read on as if it had none."""
+    for match in BROKEN_PERIOD.finditer(text):
+        r.error(
+            "period_space",
+            f"There is a space inside this period: write {match[1]}/{match[2]}. A "
+            "computer that reads the TAF drops the change.",
+            match[0],
+        )
+    return BROKEN_PERIOD.sub(r"\1/\2", text)
 
 
 def _check_terminator(r: _Report, text: str) -> None:
@@ -1403,6 +1445,16 @@ def _taf_elements(
     return i
 
 
+def _check_nsw(r: _Report, section: _Section) -> None:
+    if section.seen_nsw and (section.weather or section.cavok):
+        r.error(
+            "nsw_conflict",
+            "NSW says that the weather ends: no other weather group and no CAVOK "
+            "beside it.",
+            "NSW",
+        )
+
+
 def _taf_complete(r: _Report, section: _Section, label: str) -> None:
     if section.wind is None:
         r.error("missing_wind", f"{label}: wind group (dddffKT) is missing.")
@@ -1470,7 +1522,7 @@ def _validate_taf(
     valid_from: datetime | None,
     valid_to: datetime | None,
 ) -> None:
-    tokens = _split(text)
+    tokens = _split(_join_periods(r, text))
     i, calendar, window = _taf_header(
         r, tokens, station, issued_at, valid_from, valid_to
     )
@@ -1643,6 +1695,7 @@ def _validate_taf(
             r.error("unknown_group", f"{token} is not a recognised TAF group.", token)
             continue
         groups += 1
+        _check_nsw(r, section)
         _finish_section(r, section, label=name)
     if groups > MAX_CHANGE_GROUPS:
         r.warn(

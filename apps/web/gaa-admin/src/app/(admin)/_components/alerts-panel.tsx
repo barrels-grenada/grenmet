@@ -16,7 +16,7 @@ const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
 });
 
-interface WarningLine {
+export interface WarningLine {
   alert: CapPublicAlert;
   /** The most severe of the parts that are in effect at `moment`. */
   info: CapInfo | undefined;
@@ -77,7 +77,7 @@ function lineOf(alert: CapPublicAlert, now: number): WarningLine | null {
 }
 
 /** Those in effect first, then those that start later, each with the highest level on top. */
-function linesOf(
+export function linesOf(
   alerts: readonly CapPublicAlert[],
   now: number
 ): WarningLine[] {
@@ -96,7 +96,7 @@ function clock(time: number): string {
 }
 
 /** "Starts Thu 06:00 AST. Next part starts Thu 12:00 AST, up to Severe": what is to come. */
-function startText({ later, moment, started }: WarningLine): string {
+export function startText({ later, moment, started }: WarningLine): string {
   const next = later
     ? `Next part starts ${clock(later.from)}, up to ${later.upTo}`
     : "";

@@ -135,13 +135,14 @@ async def require_step_up(
     that named an action opens only that one (#4247); a stamp that named none keeps its
     session-wide scope.
 
-    An Operations session is refused whatever its stamp, unless ``include_ops=True``:
-    some callers pass the app their token names, and must not open to it (#5225)."""
-    if app_key == OPS_APP_KEY and not include_ops:
-        raise StepUpRequiredError()
+    An Operations session is refused whatever its stamp, unless ``include_ops=True``
+    (#5225). The session row decides, not ``app_key``: a staff app's token names no app,
+    so callers that pass on what the token says pass None."""
     await require_mfa_session(session, user, token=token, app_key=app_key)
     login_session = await _login_session(session, token)
     if login_session is None or not is_fresh(login_session.step_up_verified_at):
+        raise StepUpRequiredError()
+    if login_session.app_name == OPS_APP_KEY and not include_ops:
         raise StepUpRequiredError()
     if login_session.step_up_action not in (None, action):
         raise StepUpRequiredError()
@@ -345,7 +346,7 @@ async def verify_step_up(
     login_session.step_up_credential_id = None
     login_session.step_up_action = stamp_action(action)
     session.add(login_session)
-    await record_security(session, user, AUDIT_STEP_UP)
+    await record_security(session, user, AUDIT_STEP_UP, app=login_session.app_name)
     await session.commit()
 
 

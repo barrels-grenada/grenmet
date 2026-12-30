@@ -137,6 +137,15 @@ async def test_a_right_code_stamps_the_session_and_is_audited(
     assert body["expires_at"]
     assert await stamp(db_async, admin) is not None
     assert "step_up" in await audit_actions(db_async, admin.user)
+    entry = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.action == "step_up",
+                AuditEntry.record_id == str(admin.user.id),
+            )
+        )
+    ).one()
+    assert (ADMIN_APP, "app") in [(c["new"], c["field"]) for c in entry.changes]
 
 
 async def test_a_wrong_code_is_refused_counted_and_audited(
@@ -234,17 +243,15 @@ async def test_an_hr_session_steps_up_with_its_own_code_and_a_stamp_stays_in_its
     assert getattr(caught.value, "status_code", None) == 403
 
 
-@pytest.mark.parametrize("action", ["view_pay", "other_admin"])
+@pytest.mark.parametrize("app_key", ["ops", None])
 async def test_an_operations_stamp_opens_only_what_asks_for_it(
-    db_async: AsyncSession, action: str
+    db_async: AsyncSession, app_key: str | None
 ) -> None:
-    """Pay and approval policies pass the app the token names: never Operations (#5225)."""
+    """A staff token names no app, so ``None`` is what real callers pass (#5225)."""
     ops = await make_admin(db_async, app_name="ops", stepped_up=True)
     token = ops.headers["Authorization"][7:]
     for refused in (
-        step_up.require_step_up(
-            db_async, ops.user, token, app_key="ops", action=action
-        ),
+        step_up.require_step_up(db_async, ops.user, token, app_key=app_key),
         step_up.require_step_up_on_console(db_async, ops.user, token),
         step_up.require_step_up_on_portal(db_async, ops.user, token),
         step_up.require_step_up_on_console(

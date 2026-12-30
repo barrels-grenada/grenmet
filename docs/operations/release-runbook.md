@@ -26,10 +26,21 @@ Before anyone asks the owner for a release, run the readiness check
 staging has something new, the blog post and release notes are there, CI and the
 `Staging Smoke` run (smoke and journeys) are green on that exact commit, no
 journey skipped outside the written list
-(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`) and no
-incident is open. The request quotes its report and the run link; a failing
+(`scripts/ops/accepted-journey-skips.json`, see `docs/testing.md`), no
+incident is open and every public site on staging serves that commit. The request quotes its report and the run link; a failing
 check means no request. For a staging commit made before the skip check reached
 staging, the script on `main` decides, only until the check is released.
+
+**When a public site is behind.** Cloudflare can skip a build that was due, and the
+staging tests then pass against the old site (29 Dec 2026). The check names each
+site. The account builds one site at a time, 60 to 90 minutes for all of them, and a
+site that is still waiting its turn also shows as `stale`. So look in the project in
+Cloudflare first: if the newest deployment of the branch says skipped or failed, start
+one for that branch; if it is queued or building, wait. Test the site again after it.
+After the merge into `main`, follow the live sites with
+`node scripts/ops/public-sites.mjs --sha <main sha> --env production`. The sites and
+what their builds read are listed in `scripts/ops/public-sites.mjs`; change them there
+too when the build watch paths change in Cloudflare.
 
 ## Releases stop after 31 January 2027 unless the skip list is renewed
 
@@ -731,7 +742,7 @@ a settings change reaches browsers within a minute.
 | --- | --- | --- |
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
-| Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
+| Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. It starts the build again when a newer merge into `dev` drops it, at most three times. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
 | Staging says `Promotion blocked` | The newest completed automatic staging smoke ended without success | Recover and re-run the original automatic smoke. When the fix needs a new cut, follow the owner-only repair procedure in section 2. |
 | Production refuses the staging tree | Staging has no verified digests for the tree, or its newest automatic smoke or verification job has yet to pass | If the staging deploy failed, repair and re-run Staging Pipeline, then use its new automatic smoke. If staging still serves the commit and smoke jobs failed, re-run those jobs (`gh run rerun <run-id> --failed`). If the deployed commit needs verification again and no job failed, re-run all jobs of the original automatic smoke. A newer staging SHA needs its own passing run and approval. |
 

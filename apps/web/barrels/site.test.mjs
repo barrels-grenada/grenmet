@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { env as processEnv } from "node:process";
 import test, { before } from "node:test";
+import { pathToFileURL } from "node:url";
 import {
   apiOriginFor,
   cspForApi,
@@ -91,6 +100,10 @@ const WHITESPACE_RUN = /\s+/gu;
 const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
 const TRAILING_SLASH = /\/$/u;
 
+const HEADER_APPS = /<ul class="shared-header-grid-list">([\s\S]*?)<\/ul>/u;
+const HEADER_APP_PICTURE =
+  /<span aria-hidden="true" class="icon [a-z]+"><svg [\s\S]+<\/svg><\/span><span>[^<]+<\/span><\/a>$/u;
+
 const PAGES = [
   "index.html",
   "services/index.html",
@@ -104,8 +117,11 @@ const PAGES = [
   "404.html",
 ];
 
-const read = (path) =>
+const readBuilt = (path) =>
   readFileSync(new URL(`./dist/${path}`, import.meta.url), "utf8");
+// Links without their content version, which has its own tests.
+const VERSION = /\?v=[0-9a-f]{12}(?=")/gu;
+const read = (path) => readBuilt(path).replace(VERSION, "");
 
 // Hosts of every absolute or protocol-relative URL in a text, parsed with
 // `new URL` so a host is compared exactly instead of matched as a substring.
@@ -137,13 +153,11 @@ test("holding page ships accessible content and only local analytics wiring", ()
   const html = read("index.html");
   assert.ok(html.includes('<html lang="en">'));
   assert.ok(html.includes("<main") && html.includes("<h1>"));
-  assert.ok(html.includes('href="https://eugine.me/"'));
-  assert.ok(html.includes("Built by Eugine Whint"));
   assert.ok(html.includes('src="/analytics.mjs"'));
   // Positive control: the URL parser must still find the links it should.
   assert.ok(
-    mentionsHost(html, "eugine.me"),
-    "URL parser finds the byline link"
+    mentionsHost(html, "status.barrels.gd"),
+    "URL parser finds the status link"
   );
   assert.ok(
     !(
@@ -427,6 +441,95 @@ test("the Authority's website is an open tile in the airport band", () => {
   assert.ok(!html.includes('data-soon-id="gaa"'));
 });
 
+// Every link from a page, script or style to a file of our own.
+const OWN_FILE =
+  /(?:\b(?:href|src)="|\burl\(")(\/[\w./-]+\.\w+)([^"]*)"|\bfrom "(\.\/[\w.-]+)([^"]*)";/gu;
+const LOADING_FILE = /\.(?:html|css|m?js)$/u;
+const STYLE_VERSION = /a\.css\?v=(\w+)/u;
+const SCRIPT_VERSION = /a\.mjs\?v=(\w+)/u;
+const NO_VERSION = /gets no version/u;
+const LOADS_ITSELF = /loads itself/u;
+const HAS_VERSION = /^\?v=[0-9a-f]{12}$/u;
+
+test("every file a page loads has a version in its address, the same one everywhere", () => {
+  const files = readdirSync(new URL("./dist/", import.meta.url), {
+    recursive: true,
+  }).filter((file) => LOADING_FILE.test(file));
+  const seen = new Map();
+  for (const file of files)
+    for (const [, path, query, module, moduleQuery] of readBuilt(file).matchAll(
+      OWN_FILE
+    )) {
+      const target = path ?? module.slice(1);
+      const version = query ?? moduleQuery;
+      assert.match(version, HAS_VERSION, `${target} in ${file}`);
+      assert.equal(
+        seen.get(target) ?? version,
+        version,
+        `${target} in ${file}`
+      );
+      seen.set(target, version);
+      assert.ok(existsSync(new URL(`./dist${target}`, import.meta.url)));
+    }
+  for (const target of ["/tokens.css", "/style.css", "/home.css", "/store.mjs"])
+    assert.ok(seen.has(target), target);
+  assert.ok(seen.has("/circles.mjs"), "modules loaded by a script too");
+});
+
+// A small site: a page, a style with a font, and a script with a module.
+const builtSite = (changes = {}) => {
+  const folder = mkdtempSync(`${tmpdir()}/versions-`);
+  const output = pathToFileURL(`${folder}/`);
+  const files = {
+    "index.html":
+      '<link href="/a.css" rel="stylesheet"><script src="/a.mjs"></script><a href="/contact/">',
+    "a.css": '@font-face { src: url("/f.woff2") }',
+    "f.woff2": "font",
+    "a.mjs": 'import { b } from "./b.mjs";\n',
+    "b.mjs": "export const b = 1;\n",
+    ...changes,
+  };
+  try {
+    for (const [name, text] of Object.entries(files))
+      writeFileSync(new URL(name, output), text);
+    versionAssets(output, ["index.html"]);
+    const page = readFileSync(new URL("index.html", output), "utf8");
+    assert.ok(page.includes('<a href="/contact/">'), "page links stay");
+    return {
+      style: page.match(STYLE_VERSION)[1],
+      script: page.match(SCRIPT_VERSION)[1],
+    };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+};
+
+test("a version changes with the file or anything it loads, and only then", () => {
+  const first = builtSite();
+  assert.deepEqual(builtSite(), first, "the same files, the same addresses");
+
+  const module = builtSite({ "b.mjs": "export const b = 2;\n" });
+  assert.notEqual(module.script, first.script);
+  assert.equal(module.style, first.style);
+  const font = builtSite({ "f.woff2": "new font" });
+  assert.notEqual(font.style, first.style);
+  assert.equal(font.script, first.script);
+});
+
+test("the build stops at a file that would get no version", () => {
+  for (const script of [
+    'const b = await import("./b.mjs");\n',
+    'import "./b.mjs";\n',
+    "import { b } from './b.mjs';\n",
+  ])
+    assert.throws(() => builtSite({ "a.mjs": script }), NO_VERSION, script);
+  assert.throws(() => builtSite({ "a.css": '@import "/b.css";' }), NO_VERSION);
+  assert.throws(
+    () => builtSite({ "b.mjs": 'import { a } from "./a.mjs";\n' }),
+    LOADS_ITSELF
+  );
+});
+
 test("forms post JSON to FastAPI with the barrels list, never a native submit", () => {
   const forms = read("forms.mjs");
   assert.ok(forms.includes("/api/v1/subscriptions"));
@@ -498,8 +601,12 @@ test("no third-party script is loaded by the forms or the status page", () => {
 test("all stylesheet tokens resolve from the shared foundation or the Barrels lane", () => {
   const css = read("style.css");
   const tokens = read("tokens.css");
+  // The colours of an app picture are set beside the rules that use them.
   for (const [, token] of css.matchAll(CSS_VARIABLE))
-    assert.ok(tokens.includes(`${token}:`), `Missing ${token}`);
+    assert.ok(
+      tokens.includes(`${token}:`) || css.includes(`${token}:`),
+      `Missing ${token}`
+    );
 });
 
 test("static modules share the reader policy and CSP permits only the required endpoints", () => {
@@ -661,6 +768,7 @@ const {
   renderStore,
 } = await import("./store.build.mjs");
 const { ICONS, PICTURES } = await import("./icons.build.mjs");
+const { versionAssets } = await import("./versions.build.mjs");
 const { createDrag, isApart, packCircles, settle, step } = await import(
   "./circles.mjs"
 );
@@ -1069,7 +1177,11 @@ test("the home page has a name, a search, three bands and Coming soon", () => {
   const html = read("index.html");
   assert.ok(html.includes("<h1>Apps made in Grenada</h1>"));
   assert.ok(html.includes('id="store-search-input"'), "search entry");
-  assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
+  assert.ok(
+    html.includes(
+      'href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in'
+    )
+  );
   const bands = html.match(BAND) ?? [];
   assert.equal(bands.length, 3);
   for (const [index, { title }] of AREAS.entries())
@@ -1195,7 +1307,7 @@ test("a catalogue with nothing coming soon has no Coming soon section", () => {
 });
 
 test("every entry has an icon that exists, a tone with colours, and a line", () => {
-  const css = read("home.css");
+  const css = read("style.css");
   for (const entry of AREAS.flatMap((area) => area.entries)) {
     const label = entry.name ?? entry.app;
     assert.ok(ICONS[entry.icon], `${label} icon`);
@@ -2004,14 +2116,9 @@ test("every image declares its size, and inline logos and icons reserve their bo
   for (const page of PAGES)
     assert.ok(read(page).includes(BRAND_MARK), `${page} has the logo`);
 
-  const home = read("home.css");
-  for (const [sheet, selector] of [
-    [css, ".brand-mark"],
-    [home, ".glyph"],
-    [home, ".icon"],
-  ])
+  for (const selector of [".brand-mark", ".glyph", ".icon"])
     assert.ok(
-      reservesBox(declarationsFor(sheet, selector)),
+      reservesBox(declarationsFor(css, selector)),
       `${selector} reserves its width and height (or aspect-ratio) in CSS`
     );
 });
@@ -2042,9 +2149,13 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
       header.includes('class="shared-header-grid"'),
       `${page} shared header app grid`
     );
+    const apps = header.match(HEADER_APPS)[1].split("</li>").slice(0, -1);
+    assert.ok(apps.length > 0, `${page} apps in the grid`);
+    for (const app of apps)
+      assert.match(app, HEADER_APP_PICTURE, `${page} each app has a picture`);
     assert.ok(
       header.includes(
-        '<a class="shared-header-signin" href="https://account.barrels.gd">Sign in</a>'
+        '<a class="shared-header-signin" data-account="https://account.barrels.gd" href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in</a>'
       ),
       `${page} shared header Sign in`
     );
@@ -2186,6 +2297,27 @@ test("terms and privacy pages have a title, one h1, the shared footer and legal 
     assert.ok(
       footer.includes('href="/privacy/"'),
       `${page} footer links privacy`
+    );
+  }
+});
+
+// Owner decision, 29 Dec 2026: help is one click away, not in every footer.
+const SUPPORT_PAGES = [
+  "contact/index.html",
+  "privacy/index.html",
+  "privacy/subprocessors/index.html",
+  "terms/index.html",
+];
+
+test("no page credits a person, and only contact and legal pages show the support address", () => {
+  for (const page of PAGES) {
+    const html = read(page);
+    assert.ok(!mentionsHost(html, "eugine.me"), page);
+    assert.ok(!html.includes("Built by"), page);
+    assert.equal(
+      html.includes("support@barrels.gd"),
+      SUPPORT_PAGES.includes(page),
+      page
     );
   }
 });

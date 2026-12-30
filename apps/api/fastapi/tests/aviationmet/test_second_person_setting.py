@@ -172,3 +172,83 @@ async def test_a_change_is_in_the_organisation_history(
         )
     )
     assert untouched is None
+
+
+DUTY = {"kind": "morning", "shift": "morning", "time": "07:00"}
+OUTLOOK = {"kind": "outlook", "shift": "evening", "time": "14:00"}
+
+
+async def _duties(
+    client: httpx.AsyncClient, world: World, duties: Any, user: Any = None
+) -> httpx.Response:
+    return await client.put(
+        SETTINGS,
+        headers=world.h(user or world.owner),
+        json={"shift_duties": duties},
+    )
+
+
+async def test_the_forecasts_a_shift_owes_are_saved_and_go_back_to_the_usual(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    shown = await async_client.get(SETTINGS, headers=world.h(world.checker))
+    assert shown.json()["shift_duties"] is None
+    assert (
+        await _duties(async_client, world, [DUTY], world.forecaster)
+    ).status_code == 403
+    season = OUTLOOK | {"season_from": "06-01", "season_to": "11-30"}
+    saved = await _duties(async_client, world, [DUTY, season | {"grace_minutes": 30}])
+    assert saved.status_code == 200, saved.text
+    assert [duty["grace_minutes"] for duty in saved.json()["shift_duties"]] == [15, 30]
+    # Another setting leaves them alone, and nothing owed is not "the usual ones".
+    await _set(async_client, world, True)
+    kept = await async_client.get(SETTINGS, headers=world.h(world.checker))
+    assert len(kept.json()["shift_duties"]) == 2
+    assert (await _duties(async_client, world, [])).json()["shift_duties"] == []
+    assert (await _duties(async_client, world, None)).json()["shift_duties"] is None
+
+
+async def test_a_list_changed_meanwhile_is_not_written_over(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+
+    async def save(duties: Any, before: Any) -> int:
+        answer = await async_client.put(
+            SETTINGS,
+            headers=world.h(world.owner),
+            json={"shift_duties": duties, "shift_duties_before": before},
+        )
+        return answer.status_code
+
+    assert await save([DUTY], None) == 200
+    assert await save([OUTLOOK], None) == 409
+    assert await save(None, [OUTLOOK]) == 409
+    # Another setting is no change of the list, and a default left out is none either.
+    await _set(async_client, world, True)
+    assert await save([OUTLOOK], [DUTY]) == 200
+    shown = await async_client.get(SETTINGS, headers=world.h(world.checker))
+    assert [duty["kind"] for duty in shown.json()["shift_duties"]] == ["outlook"]
+
+
+@pytest.mark.parametrize(
+    "duties",
+    [
+        [DUTY | {"time": "7:00"}],
+        [DUTY | {"time": "24:00"}],
+        [DUTY | {"kind": "climate-bulletin"}],
+        [DUTY | {"season_from": "06-01"}],
+        [DUTY | {"season_from": "02-30", "season_to": "11-30"}],
+        # What was issued is found by its day, and an outlook by its hour.
+        [DUTY, DUTY | {"shift": "evening", "time": "15:00"}],
+        [OUTLOOK, OUTLOOK | {"time": "19:59"}],
+        [OUTLOOK | {"time": "23:00"}, OUTLOOK | {"time": "02:00"}],
+    ],
+)
+async def test_duties_that_the_page_could_not_follow_are_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, duties: list[Any]
+) -> None:
+    world = await _world(db_async)
+    refused = await _duties(async_client, world, duties)
+    assert refused.status_code == 422, refused.text

@@ -1,3 +1,5 @@
+import { WhileKnown } from "@/components/in-force";
+import { ReadOften } from "@/components/keep-current";
 import { PageHeader } from "@/components/page-header";
 import { NO_SMALL_CRAFT_WARNING } from "@/components/pages/alert-groups";
 import { Checklist } from "@/components/pages/checklist";
@@ -22,6 +24,7 @@ export default async function SmallCraftPage() {
 
   return (
     <>
+      <ReadOften />
       <PageHeader
         description="Marine alerts and warnings for small vessels in Grenada waters."
         title="Small craft alerts and warnings"
@@ -36,7 +39,9 @@ export default async function SmallCraftPage() {
       </PageSection>
       <PageSection heading="GMS alerts (green level)">
         <PublishedProducts
-          emptyNotice="No green marine alert is in effect."
+          emptyNotice={
+            <WhileKnown>No green marine alert is in effect.</WhileKnown>
+          }
           kinds={["marine"]}
         />
       </PageSection>

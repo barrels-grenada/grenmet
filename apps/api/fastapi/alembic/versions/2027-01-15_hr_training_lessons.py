@@ -4,7 +4,7 @@ Additive only: five new tables in the ``hr`` schema. Nothing that exists changes
 downgrade refuses while any of these tables hold rows.
 
 Revision ID: hrtraininglessons20270115
-Revises: carparkschema20270115
+Revises: verifwind20270116
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "hrtraininglessons20270115"
-down_revision = "carparkschema20270115"
+down_revision = "verifwind20270116"
 branch_labels = None
 depends_on = None
 

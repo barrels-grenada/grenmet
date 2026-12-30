@@ -1,17 +1,37 @@
 """Routine TAF schedule (#4101): 24 h validity starting at 00, 06, 12 or 18Z.
 
-GMS issues a routine TAF two hours before its validity starts, so the issue
-times are 22, 04, 10 and 16Z (owner, 16 Dec). The rule applies to a new TAF;
-an AMD keeps the validity end of the TAF it amends.
+How long before that it goes out is a setting of the organisation (``TafIssueTime``):
+two hours (22, 04, 10 and 16Z), one hour, or anything between the two. The rules
+apply to a new TAF; an AMD keeps the validity end of the TAF it amends.
 """
 
+import enum
 from datetime import UTC, datetime, timedelta
 
 from src.exceptions import AppValidationError
 
 VALIDITY = timedelta(hours=24)
 START_HOURS = (0, 6, 12, 18)
-ISSUE_LEAD = timedelta(hours=2)
+
+
+class TafIssueTime(str, enum.Enum):
+    """When a routine TAF goes out, by the procedures of the organisation.
+
+    ``UNDECIDED`` is the default: nothing was chosen, so both times are accepted.
+    """
+
+    UNDECIDED = "undecided"
+    TWO_HOURS = "two_hours"
+    ONE_HOUR = "one_hour"
+
+
+_HOUR = timedelta(hours=1)
+#: How long before the validity a TAF may first go out, and by when it should have.
+_LEADS = {
+    TafIssueTime.UNDECIDED: (2 * _HOUR, _HOUR),
+    TafIssueTime.TWO_HOURS: (2 * _HOUR, 2 * _HOUR),
+    TafIssueTime.ONE_HOUR: (_HOUR, _HOUR),
+}
 
 
 def require_routine_validity(valid_from: datetime, valid_to: datetime) -> None:
@@ -33,6 +53,23 @@ def require_routine_validity(valid_from: datetime, valid_to: datetime) -> None:
         )
 
 
+def issue_from(valid_from: datetime, issue_time: TafIssueTime) -> datetime:
+    """The first minute at which a routine TAF may be issued."""
+    return valid_from - _LEADS[issue_time][0]
+
+
+def require_issue_time(
+    valid_from: datetime, now: datetime, issue_time: TafIssueTime
+) -> None:
+    """Refuse a routine TAF that would be issued too early. A late one still goes out."""
+    opens = issue_from(valid_from, issue_time)
+    if now < opens:
+        raise AppValidationError(
+            f"This TAF can be issued from {opens:%H:%MZ} on {opens:%d}, not earlier: "
+            f"its validity begins at {valid_from:%H:%MZ} (issue time set on this desk)."
+        )
+
+
 def require_amendment_validity(
     valid_from: datetime,
     valid_to: datetime,
@@ -50,20 +87,21 @@ def require_amendment_validity(
         raise AppValidationError("An amendment cannot start before the TAF it amends")
 
 
-def next_window(now: datetime) -> dict[str, datetime]:
-    """The next routine TAF still to be issued: its validity and issue time.
+def next_window(now: datetime, issue_time: TafIssueTime) -> dict[str, datetime]:
+    """The next routine TAF still to be issued: its validity and issue times.
 
-    It is the first window whose issue time (two hours before the start) is not
-    before ``now``. A time without a zone is UTC, wherever the computer stands.
+    It is the first window whose last issue time is not before ``now``. A time without a zone is UTC, wherever the computer stands.
     """
     now = now.astimezone(UTC) if now.tzinfo else now.replace(tzinfo=UTC)
+    due = _LEADS[issue_time][1]
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     for offset in range(3):
         for hour in START_HOURS:
             start = day + timedelta(days=offset, hours=hour)
-            if start - ISSUE_LEAD >= now:
+            if start - due >= now:
                 return {
-                    "issue_at": start - ISSUE_LEAD,
+                    "issue_from": issue_from(start, issue_time),
+                    "issue_at": start - due,
                     "valid_from": start,
                     "valid_to": start + VALIDITY,
                 }

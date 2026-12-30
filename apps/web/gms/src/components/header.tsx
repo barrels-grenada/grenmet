@@ -62,8 +62,9 @@ export function Header({ alerts, green }: HeaderProps) {
         {(result) => <WarningRibbon alerts={result} />}
       </WithAlerts>
       <header
-        // One quiet line, so the bar and the sky below read as two things.
-        className="bg-gm-navy text-gm-text-inverse border-gm-text-inverse/25 sticky top-0 z-40 border-b"
+        // One quiet line, so the bar and the sky below read as two things. It scrolls
+        // away while the notice of `KeepCurrent` stands at the top.
+        className="bg-gm-navy text-gm-text-inverse border-gm-text-inverse/25 sticky top-0 z-40 border-b [body:has(#stopped-updating)_&]:static"
         ref={headerRef}
       >
         <div className="border-gm-text-inverse/15 hidden border-b lg:block">

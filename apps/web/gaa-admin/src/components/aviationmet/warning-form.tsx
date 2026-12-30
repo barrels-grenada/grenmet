@@ -19,6 +19,7 @@ import {
   toUtcInput,
   validateWarningForm,
 } from "@/lib/aviationmet/warnings";
+import { useAccountClient } from "@/lib/page-account-client";
 
 const SELECT_CLASS =
   "border-input bg-background h-9 rounded-md border px-2 text-sm";
@@ -72,7 +73,9 @@ export function WarningForm({
   const [values, setValues] = useState(() => initialValues(now()));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const create = useAviationmetCreateWarning();
+  const create = useAviationmetCreateWarning({
+    client: { client: useAccountClient() },
+  });
 
   function set<K extends keyof WarningFormValues>(
     key: K,

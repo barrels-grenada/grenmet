@@ -32,68 +32,6 @@ main.home {
   display: none;
 }
 
-/* Tones: a fill, its text and the two icon colours. */
-.sky {
-  --fill: var(--barrels-sky);
-  --text: var(--barrels-sky-print);
-  --icon: var(--barrels-paper);
-  --icon-2: var(--barrels-sun);
-}
-.night {
-  --fill: var(--barrels-night);
-  --text: var(--barrels-paper);
-  --icon: var(--barrels-paper);
-  --icon-2: var(--barrels-sun);
-}
-.coral {
-  --fill: var(--barrels-coral);
-  --text: var(--barrels-coral-print);
-  --icon: var(--barrels-coral-print);
-  --icon-2: var(--barrels-paper);
-}
-.deep {
-  --fill: var(--barrels-deep);
-  --text: var(--barrels-paper);
-  --icon: var(--barrels-paper);
-  --icon-2: var(--barrels-sun);
-}
-.paper {
-  --fill: var(--barrels-paper);
-  --text: var(--barrels-print);
-  --icon: var(--barrels-print);
-  --icon-2: var(--barrels-deep);
-}
-.sun {
-  --fill: var(--barrels-sun);
-  --text: var(--barrels-print);
-  --icon: var(--barrels-print);
-  --icon-2: var(--barrels-paper);
-}
-.glyph {
-  flex: none;
-  width: 3.375rem;
-  height: 3.375rem;
-}
-.glyph .a {
-  fill: var(--icon);
-}
-.glyph .b {
-  fill: var(--icon-2);
-}
-.icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  background: var(--fill);
-  border-radius: 50%;
-}
-.icon .glyph {
-  width: 58%;
-  height: 58%;
-}
-
 /* Page name and search. */
 .home-hero {
   display: grid;

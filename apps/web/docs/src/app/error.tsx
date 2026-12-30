@@ -1,6 +1,10 @@
 "use client";
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import {
+  BARRELS_SUPPORT_EMAIL,
+  BARRELS_SUPPORT_HREF,
+} from "@barrelsgd/ui/lib/support";
 import { captureException } from "@sentry/nextjs";
 import { useEffect } from "react";
 
@@ -27,6 +31,13 @@ export default function RouteError({
           Reference: {error.digest}
         </p>
       ) : null}
+      <p className="text-muted-foreground text-sm">
+        If it keeps happening, email{" "}
+        <a className="underline" href={BARRELS_SUPPORT_HREF}>
+          {BARRELS_SUPPORT_EMAIL}
+        </a>
+        .
+      </p>
       <Button onClick={() => retry()} type="button">
         Try again
       </Button>

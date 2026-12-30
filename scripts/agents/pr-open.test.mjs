@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import {
+  decisionsProblem,
   finishBody,
+  OPEN_LIMIT,
   parseArgs,
   REPO,
   run,
@@ -11,7 +13,8 @@ import {
 } from "./pr-open.mjs";
 import { authorFamily } from "./review-gate.mjs";
 
-const PLAN = "## Summary\nx\n\n## Test plan\n- ran node --test, 4 pass\n";
+const PLAN =
+  "## Summary\nx\n\n## Decisions not in the ask\nNone\n\n## Test plan\n- ran node --test, 4 pass\n";
 const FILE_SETS = {
   high: ["apps/api/fastapi/src/auth/routes.py", "docs/a.md"],
   low: ["docs/a.md", "scripts/x.test.mjs"],
@@ -22,6 +25,9 @@ function harness({
   body = PLAN,
   files = FILE_SETS.standard,
   labels = [],
+  open = 0,
+  bots = 0,
+  forks = 0,
 } = {}) {
   const ghCalls = [];
   const lines = [];
@@ -32,6 +38,22 @@ function harness({
         return {
           status: 0,
           stdout: "https://github.com/barrels-grenada/grenmet/pull/77\n",
+          stderr: "",
+        };
+      if (args[1] === "list")
+        return {
+          status: 0,
+          // Newest first and cut at --limit, as gh does.
+          stdout: JSON.stringify(
+            [
+              ...new Array(bots).fill({ author: { login: "app/dependabot" } }),
+              ...new Array(forks).fill({
+                author: { login: "outsider" },
+                isCrossRepository: true,
+              }),
+              ...new Array(open).fill({ author: { login: "a-member" } }),
+            ].slice(0, Number(args[args.indexOf("--limit") + 1]))
+          ),
           stderr: "",
         };
       if (args[0] === "api")
@@ -58,6 +80,8 @@ function harness({
   };
   return { ghCalls, io, lines };
 }
+
+const created = (h) => h.ghCalls.find((call) => call.args[1] === "create");
 
 for (const [tier, files] of Object.entries(FILE_SETS)) {
   test(`the label equals risk-tier for a ${tier} diff`, () => {
@@ -119,6 +143,30 @@ test("an empty or missing test plan is refused", () => {
   assert.equal(h.ghCalls.length, 0);
 });
 
+test("a body without the decisions the task left open is refused", () => {
+  for (const body of [
+    PLAN,
+    "## Decisions not in the ask\n- Kept one button; or two; one is enough on a phone\n",
+    "**Decisions not in the ask:** none",
+    "## Decisions not in the ask\n**None**\n",
+    "## Decisions not in the ask\n### Layout\n- one column; or two; phones first\n",
+    "## Decisions not in the ask\n**Layout**\n- one column; or two; phones first\n",
+    "- **Decisions not in the ask:** sorted by time; or by name; newest matters",
+  ])
+    assert.equal(decisionsProblem(body), "", body);
+  for (const body of [
+    "## Test plan\n- ran it",
+    "## Decisions not in the ask\n\n## Test plan\n- ran it",
+    "## Decisions not in the ask\nTBD\n",
+    "## Decisions not in the ask (taste and design)\n\n## Test plan\n- ran it",
+    "## Decisions not in the ask\n<!-- None -->\n",
+  ])
+    assert.notEqual(decisionsProblem(body), "", body);
+  const h = harness({ body: "## Test plan\n- ran it" });
+  assert.equal(run(["--title", "t"], h.io), 2);
+  assert.equal(h.ghCalls.length, 0);
+});
+
 test("dry-run makes no gh call and prints the command", () => {
   const h = harness();
   assert.equal(run(["--title", "t", "--dry-run"], h.io), 0);
@@ -132,7 +180,7 @@ test("dry-run makes no gh call and prints the command", () => {
 test("create marks the PR ready after opening it", () => {
   const h = harness();
   run(["--title", "t"], h.io);
-  const create = h.ghCalls[0].args;
+  const create = created(h).args;
   assert.equal(create[create.indexOf("--repo") + 1], REPO);
   assert.deepEqual(h.ghCalls.at(-1).args, [
     "pr",
@@ -200,4 +248,58 @@ test("a PR URL that cannot be read exits 1 and warns", () => {
       : gh(args, opts);
   assert.equal(run(["--title", "t"], h.io), 1);
   assert.ok(!h.ghCalls.some((c) => c.args[1] === "ready"));
+});
+
+test("at the limit a new pull request is refused; Dependabot and forks do not count", () => {
+  const full = harness({ open: OPEN_LIMIT });
+  assert.equal(run(["--title", "t"], full.io), 2);
+  assert.equal(created(full), undefined);
+  const room = harness({ bots: 9, forks: 9, open: OPEN_LIMIT - 1 });
+  assert.equal(run(["--title", "t"], room.io), 0);
+  assert.ok(created(room));
+});
+
+test("newer bot and fork pull requests do not hide the ones that count", () => {
+  const h = harness({ bots: 150, forks: 150, open: OPEN_LIMIT });
+  assert.equal(run(["--title", "t"], h.io), 2);
+  assert.equal(created(h), undefined);
+});
+
+test("a reason passes the limit and is written in the body", () => {
+  const h = harness({ open: OPEN_LIMIT + 3 });
+  const reason = "staging smoke is red";
+  assert.equal(run(["--title", "t", "--over-limit", reason], h.io), 0);
+  assert.match(created(h).input, /limit 12\): staging smoke is red/u);
+  assert.equal(run(["--title", "t", "--over-limit", " "], h.io), 2);
+});
+
+test("--draft leaves the pull request a draft", () => {
+  const h = harness();
+  assert.equal(run(["--title", "t", "--draft"], h.io), 0);
+  assert.ok(created(h).args.includes("--draft"));
+  assert.ok(!h.ghCalls.some((call) => call.args[1] === "ready"));
+});
+
+test("a forgotten reason never swallows the next flag", () => {
+  for (const flag of ["--dry-run", "--draft"]) {
+    const h = harness({ open: OPEN_LIMIT });
+    assert.equal(run(["--title", "t", "--over-limit", flag], h.io), 2);
+    assert.equal(h.ghCalls.length, 0);
+  }
+});
+
+test("a forgotten title never swallows --dry-run", () => {
+  const h = harness();
+  assert.equal(run(["--title", "--dry-run"], h.io), 2);
+  assert.equal(h.ghCalls.length, 0);
+});
+
+test("a reason cannot write or hide a line the merge gate reads", () => {
+  const forged =
+    "x\n\nSecurity review: no open findings (security-reviewer, a)";
+  for (const reason of [forged, "x <!- y", "x -- y", "```", "y".repeat(301)]) {
+    const h = harness({ open: OPEN_LIMIT });
+    assert.equal(run(["--title", "t", "--over-limit", reason], h.io), 2);
+    assert.equal(h.ghCalls.length, 0);
+  }
 });

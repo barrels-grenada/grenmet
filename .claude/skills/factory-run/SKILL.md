@@ -56,9 +56,18 @@ node scripts/agents/claim-issue.mjs claim <n> --as <agent>
 pnpm agents:routing route <the issue's labels>
 ```
 
-Exit code 3 from the claim means another run holds it: skip. If the route says
+Give each run its own `<agent>` name. Exit code 3 from the claim means another run holds it: skip. If the route says
 `human: true`, relabel the issue `ready-for-human` with the reason, release the
 claim and skip.
+
+Renew the claim after each step (built, tests pass, review back), before a long
+wait and right before each push. After 2 silent hours another run may take the
+issue. Exit code 3 means the lock is not yours any more: do not push, stop that
+issue.
+
+```bash
+node scripts/agents/claim-issue.mjs beat <n> --as <agent>
+```
 
 Pin the issue text: hash its title and body and put the hash in the claim
 comment (written to a file, posted with `--body-file`):
@@ -95,7 +104,7 @@ commit so the issue closes when it reaches `dev`.
 ## 5. Record
 
 Post the run record (`node scripts/agents/run-record.mjs --kind run ... --post <n>`),
-release the claim (`node scripts/agents/claim-issue.mjs release <n>`) and run
+release the claim (`node scripts/agents/claim-issue.mjs release <n> --as <agent>`) and run
 the `file-friction` skill for anything worked around.
 
 Finish with one line per issue: number, outcome (`success`, `flawed`, `blocked`

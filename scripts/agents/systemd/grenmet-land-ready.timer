@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for finished Grenmet pull requests while this host is available
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+Unit=grenmet-land-ready.service
+
+[Install]
+WantedBy=timers.target

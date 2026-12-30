@@ -11,6 +11,10 @@ new files still spread out. Refresh the measurements from CI's JUnit reports
 (the ``backend-test-results-shard-*`` artifacts of a green dev run):
 
     python -m tests.sharding <pytest.xml>...
+
+Give one folder per run instead of files to take the median over several runs, so
+that one slow CI machine does not count as a slow test file.
+``scripts/ci/refresh-shard-durations.mjs`` downloads the reports and does this.
 """
 
 import json
@@ -18,6 +22,7 @@ import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from statistics import median
 
 DURATIONS_FILE = Path(__file__).with_name("shard_durations.json")
 _DEFAULT_SECONDS_PER_TEST = 0.5
@@ -129,7 +134,20 @@ def durations_from_junit(reports: Sequence[Path]) -> dict[str, float]:
     return {key: round(value, 1) for key, value in sorted(totals.items())}
 
 
+def durations_from_runs(runs: Sequence[Path]) -> dict[str, float]:
+    """The median seconds per test file over runs, one folder of reports each."""
+    seconds: dict[str, list[float]] = {}
+    for run in runs:
+        for key, value in durations_from_junit(sorted(run.rglob("*.xml"))).items():
+            seconds.setdefault(key, []).append(value)
+    return {key: round(median(values), 1) for key, values in sorted(seconds.items())}
+
+
 if __name__ == "__main__":
-    measured = durations_from_junit([Path(arg) for arg in sys.argv[1:]])
+    given = [Path(arg) for arg in sys.argv[1:]]
+    folders = bool(given) and all(path.is_dir() for path in given)
+    measured = durations_from_runs(given) if folders else durations_from_junit(given)
+    if not measured:
+        sys.exit("no test times found; shard_durations.json is unchanged")
     DURATIONS_FILE.write_text(json.dumps(measured, indent=1, sort_keys=True) + "\n")
     sys.stdout.write(f"{len(measured)} files, {round(sum(measured.values()))} s\n")

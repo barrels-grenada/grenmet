@@ -33,6 +33,8 @@ DOMAIN = Domain(
     mounts=(
         Mount("aviationmet.org", "src.aviationmet.router:router"),
         Mount("aviationmet.briefing_org", "src.aviationmet.briefing_router:router"),
+        Mount("aviationmet.handover_org", "src.aviationmet.handover_router:router"),
+        Mount("aviationmet.sent_org", "src.aviationmet.sent_router:router"),
     ),
     events=EVENTS,
     schemas=("aviationmet",),
@@ -49,6 +51,16 @@ DOMAIN = Domain(
         WorkerJob(
             "src.aviationmet.jobs:expire_warnings",
             cron={"minute": set(range(0, 60, 5))},
+        ),
+        # Who signed a shift handover or removed words from one, removed two years later (daily).
+        WorkerJob(
+            "src.aviationmet.jobs:remove_handover_names",
+            cron={"hour": {5}, "minute": {50}},
+        ),
+        # Which of our reports the public aviation weather site shows (every ten minutes).
+        WorkerJob(
+            "src.aviationmet.jobs:look_for_reports",
+            cron={"minute": {6, 16, 26, 36, 46, 56}, "timeout": 60},
         ),
         # Plain-language summaries queued by the public route; a no-op while off.
         WorkerJob(
@@ -158,8 +170,38 @@ DOMAIN = Domain(
             entitlement=_ENTITLEMENT,
         ),
         PermissionDef(
+            "aviationmet.handovers.read",
+            "Aviation met: read the Met Office shift handovers",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.handovers.write",
+            "Aviation met: write and correct a Met Office shift handover",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.handovers.accept",
+            "Aviation met: take over a Met Office shift by accepting its handover",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.sent_reports.record",
+            "Aviation met: record that a METAR, SPECI or TAF was sent",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
+            "aviationmet.handovers.remove",
+            "Aviation met: remove a person's details from a Met Office shift handover",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
+        PermissionDef(
             "aviationmet.settings.manage",
-            "Aviation met: turn the organisation's second-person check and issue rule on or off",
+            "Aviation met: change the second-person rule, when routine TAFs go out and what each shift owes",
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),

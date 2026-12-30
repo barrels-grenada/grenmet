@@ -8,7 +8,11 @@ import {
   SignOutQuestion,
   StillSignedIn,
 } from "@barrelsgd/pwa-kit/components/shared-phone";
-import { leaveApp, useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
+import {
+  leaveApp,
+  replaceAddress,
+  useBackStep,
+} from "@barrelsgd/pwa-kit/lib/back-step";
 import {
   deleteDrafts,
   draftKeys,
@@ -166,7 +170,7 @@ export function VanApp({
       : readSignIn(
           window.location.href,
           attempt ?? NO_STORAGE,
-          (url) => window.history.replaceState(null, "", url),
+          replaceAddress,
           next.hasSession()
         );
     if (returned.kind !== "none") {

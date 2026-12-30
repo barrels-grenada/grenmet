@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 
@@ -126,8 +127,11 @@ function gate() {
 }
 
 test("every app has the shared worker unchanged", () => {
-  for (const app of ["bus", "carpark", "salesbus", "shopkeeper"]) {
-    expect(read(`../../../../apps/pwa/${app}/public/sw.js`), app).toBe(WORKER);
+  const cwd = fileURLToPath(new URL("../../../../apps/pwa", import.meta.url));
+  const copies = globSync("*/public/sw.js", { cwd });
+  expect(copies).toContain("salesbus/public/sw.js");
+  for (const path of copies) {
+    expect(read(`../../../../apps/pwa/${path}`), path).toBe(WORKER);
   }
 });
 

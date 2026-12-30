@@ -85,6 +85,14 @@ beforeEach(() => {
 });
 
 it("shows what the correction changes, in Grenada time, with every decision", async () => {
+  vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    keys: new Set([
+      "timesheet.review.reject",
+      "timesheet.review.return",
+      "workflow.instance.action",
+    ]),
+    ok: true,
+  });
   await open("i-1", "s-1");
   expect(screen.getByText("Forgot to clock in")).toBeInTheDocument();
   expect(screen.getByText("9 December at 06:05")).toBeInTheDocument();
@@ -92,6 +100,13 @@ it("shows what the correction changes, in Grenada time, with every decision", as
   expect(
     screen.getAllByRole("button").map((button) => button.textContent)
   ).toEqual(["Approve", "Decline", "Return to author"]);
+});
+
+it("offers only what the person's keys allow", async () => {
+  await open("i-1");
+  expect(
+    screen.getAllByRole("button").map((button) => button.textContent)
+  ).toEqual(["Approve"]);
 });
 
 it("shows nothing of a request or step that is not in the person's own list", async () => {

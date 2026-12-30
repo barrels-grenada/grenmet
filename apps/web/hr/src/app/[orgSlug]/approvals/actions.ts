@@ -62,20 +62,22 @@ export async function decideRequestAction(
   const note = decision === "RETURN" ? formText(data, "note") : "";
   const ruleReason =
     decision === "APPROVE" ? formText(data, "rule_reason") : "";
+  // The box with a typed reason is only on the page while its rules are.
+  const fail = (message: string): DecisionState => ({
+    ...refused(message),
+    rules: decision === "APPROVE" ? previous.rules : undefined,
+  });
   const problem = noteProblem(decision, note, ruleReason);
   if (problem) {
-    return refused(problem);
+    return fail(problem);
   }
   if (ruleReason && ruleReason.length < RULE_REASON_MIN) {
-    return {
-      ...refused(`Give a reason of at least ${RULE_REASON_MIN} characters.`),
-      rules: previous.rules,
-    };
+    return fail(`Give a reason of at least ${RULE_REASON_MIN} characters.`);
   }
   const { accessToken, organisation } = opened;
   const load = await loadApprovals(accessToken, organisation.id);
   if (!load.ok) {
-    return refused(load.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS);
+    return fail(load.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS);
   }
   const item = findApproval(
     load.value,
@@ -83,13 +85,13 @@ export async function decideRequestAction(
     formText(data, "step_id")
   );
   if (!item) {
-    return refused(NOT_FOUND);
+    return fail(NOT_FOUND);
   }
   if (isPayroll(item)) {
-    return refused("Payroll is decided on the payroll page.");
+    return fail("Payroll is decided on the payroll page.");
   }
   if (decision !== "APPROVE" && !canDecline(item)) {
-    return refused("This step can only be marked as done.");
+    return fail("This step can only be marked as done.");
   }
   const outcome = await decide(accessToken, item, {
     action: decision,
@@ -97,9 +99,7 @@ export async function decideRequestAction(
     ruleReason,
   });
   if (!outcome.ok) {
-    return refused(
-      outcome.reason === "refused" ? outcome.message : UNAVAILABLE
-    );
+    return fail(outcome.reason === "refused" ? outcome.message : UNAVAILABLE);
   }
   if (outcome.value.rules.length > 0) {
     return {

@@ -13,11 +13,12 @@ import {
   Landmark,
   ReceiptText,
   Settings,
+  Smartphone,
   Timer,
   Users,
   Wallet,
 } from "lucide-react";
-import { APPROVAL_KEY } from "@/lib/approval-shared";
+import { APPROVAL_KEY, PUNCH_KEYS } from "@/lib/approval-shared";
 
 /**
  * Permission keys that open a link, checked against what the API already
@@ -152,6 +153,13 @@ export function hrNavigation({
           url: `${base}/approvals`,
           icon: <CircleCheckBig />,
           requires: APPROVAL_KEY,
+        },
+        {
+          id: "phone-punches",
+          title: "Phone punches",
+          url: `${base}/approvals/punches`,
+          icon: <Smartphone />,
+          requires: PUNCH_KEYS.join(ANY),
         },
         {
           id: "forms",

@@ -22,6 +22,13 @@ describe("hrNavigation leave approvals", () => {
     expect(ids(new Set(["roster.view"]))).not.toContain("approvals");
     expect(ids(null)).not.toContain("approvals");
   });
+
+  it("shows phone punches to whoever reviews them, also without approvals", () => {
+    const seen = ids(new Set(["attendance.punches.reject"]));
+    expect(seen).toContain("phone-punches");
+    expect(seen).not.toContain("approvals");
+    expect(ids(new Set(["roster.view"]))).not.toContain("phone-punches");
+  });
 });
 
 describe("hrNavigation read and sign", () => {

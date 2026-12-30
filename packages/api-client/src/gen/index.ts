@@ -12089,6 +12089,9 @@ export { workflowAction } from "./models/WorkflowAction.js";
 export type { WorkflowActionRequest } from "./models/WorkflowActionRequest.js";
 export type { WorkflowConfigurationInput } from "./models/WorkflowConfigurationInput.js";
 export type { WorkflowConfigurationPublic } from "./models/WorkflowConfigurationPublic.js";
+export type { WorkflowInboxFact } from "./models/WorkflowInboxFact.js";
+export type { WorkflowInboxFactPropertiesKindEnum } from "./models/WorkflowInboxFactPropertiesKindEnum.js";
+export { workflowInboxFactPropertiesKindEnum } from "./models/WorkflowInboxFactPropertiesKindEnum.js";
 export type { WorkflowInboxItem } from "./models/WorkflowInboxItem.js";
 export type { WorkflowInboxList } from "./models/WorkflowInboxList.js";
 export type { WorkflowInstanceCreate } from "./models/WorkflowInstanceCreate.js";
@@ -32243,6 +32246,8 @@ export { workflowActionRequestSchema } from "./zod/workflowActionRequestSchema.j
 export { workflowActionSchema } from "./zod/workflowActionSchema.js";
 export { workflowConfigurationInputSchema } from "./zod/workflowConfigurationInputSchema.js";
 export { workflowConfigurationPublicSchema } from "./zod/workflowConfigurationPublicSchema.js";
+export { workflowInboxFactPropertiesKindEnumSchema } from "./zod/workflowInboxFactPropertiesKindEnumSchema.js";
+export { workflowInboxFactSchema } from "./zod/workflowInboxFactSchema.js";
 export { workflowInboxItemSchema } from "./zod/workflowInboxItemSchema.js";
 export { workflowInboxListSchema } from "./zod/workflowInboxListSchema.js";
 export { workflowInstanceCreateSchema } from "./zod/workflowInstanceCreateSchema.js";

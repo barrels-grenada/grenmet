@@ -1,5 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { deleteMySignature, saveMySignature } from "@/lib/hr-my-signature";
+import {
+  deleteMySignature,
+  loadMySignature,
+  saveMySignature,
+} from "@/lib/hr-my-signature";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import { deleteSignatureAction, saveSignatureAction } from "./actions";
 
@@ -21,6 +25,7 @@ vi.mock("@/lib/organisation-access", () => ({
 }));
 vi.mock("@/lib/hr-my-signature", () => ({
   deleteMySignature: vi.fn(),
+  loadMySignature: vi.fn(),
   saveMySignature: vi.fn(),
 }));
 
@@ -30,12 +35,17 @@ const DONE = { ok: true as const, value: null };
 function form(values: Record<string, string>, account = "signed-in") {
   const data = new FormData();
   data.set("page_account", account);
+  data.set("shown_version", "v1");
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(loadMySignature).mockResolvedValue({
+    ok: true,
+    signature: { image_data_url: PNG, updated_at: "", version: "v1" },
+  });
   vi.mocked(saveMySignature).mockResolvedValue(DONE);
   vi.mocked(deleteMySignature).mockResolvedValue(DONE);
 });
@@ -46,7 +56,7 @@ it("saves a PNG picture, and nothing else", async () => {
   for (const image of [
     "",
     "data:image/svg+xml;base64,PHN2Zz4=",
-    `data:image/png;base64,${"A".repeat(340_000)}`,
+    `data:image/png;base64,${"A".repeat(342_000)}`,
   ]) {
     expect((await save(image)).status).toBe("error");
   }
@@ -71,4 +81,35 @@ it("deletes the signature only after the box is ticked", async () => {
   expect((await remove({})).status).toBe("error");
   expect(deleteMySignature).not.toHaveBeenCalled();
   expect((await remove({ sure: "on" })).status).toBe("done");
+});
+
+it("changes nothing when another tab saved a newer signature", async () => {
+  const save = (values: Record<string, string>) =>
+    saveSignatureAction(
+      "gaa",
+      SETUP_FORM_IDLE,
+      form({ image: PNG, ...values })
+    );
+  const remove = (values: Record<string, string>) =>
+    deleteSignatureAction(
+      "gaa",
+      SETUP_FORM_IDLE,
+      form({ sure: "on", ...values })
+    );
+  // The page showed an older one, or none at all.
+  for (const shown_version of ["v0", ""]) {
+    expect((await save({ shown_version })).status).toBe("error");
+    expect((await remove({ shown_version })).status).toBe("error");
+  }
+  vi.mocked(loadMySignature).mockResolvedValue({
+    ok: false,
+    reason: "unavailable",
+  });
+  expect((await save({})).status).toBe("error");
+  expect((await remove({})).status).toBe("error");
+  expect(saveMySignature).not.toHaveBeenCalled();
+  expect(deleteMySignature).not.toHaveBeenCalled();
+
+  vi.mocked(loadMySignature).mockResolvedValue({ ok: true, signature: null });
+  expect((await save({ shown_version: "" })).status).toBe("done");
 });

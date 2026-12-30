@@ -33,11 +33,13 @@ function requestFields({ instanceId, stepId }: RequestRef) {
 /** Approve and Decline. Only the request is named; its step is read again on the server. */
 export function DecisionForm({
   approveLabel,
+  canApprove = true,
   canDecline,
   orgSlug,
   request,
 }: {
   approveLabel: string;
+  canApprove?: boolean;
   canDecline: boolean;
   orgSlug: string;
   request: RequestRef;
@@ -75,15 +77,17 @@ export function DecisionForm({
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button
-          aria-label={`${approveLabel} ${request.label}`}
-          className="min-h-11"
-          name="decision"
-          type="submit"
-          value="APPROVE"
-        >
-          {rules.length > 0 ? `${approveLabel} anyway` : approveLabel}
-        </Button>
+        {canApprove ? (
+          <Button
+            aria-label={`${approveLabel} ${request.label}`}
+            className="min-h-11"
+            name="decision"
+            type="submit"
+            value="APPROVE"
+          >
+            {rules.length > 0 ? `${approveLabel} anyway` : approveLabel}
+          </Button>
+        ) : null}
         {canDecline ? (
           <Button
             aria-label={`Decline ${request.label}`}
@@ -152,11 +156,15 @@ export function ReturnForm({
 /** Approve or reject one arrival or departure that somebody recorded from a phone. */
 export function PunchForm({
   arrival,
+  canApprove,
+  canReject,
   label,
   orgSlug,
   punchId,
 }: {
   arrival: boolean;
+  canApprove: boolean;
+  canReject: boolean;
   label: string;
   orgSlug: string;
   punchId: string;
@@ -169,50 +177,54 @@ export function PunchForm({
   return (
     <AccountForm {...form} className="grid max-w-xl gap-3" state={state}>
       <HiddenFields values={{ punch_id: punchId }} />
-      <div>
-        <Button
-          aria-label={`Approve ${label}`}
-          className="min-h-11"
-          name="decision"
-          type="submit"
-          value="APPROVE"
-        >
-          Approve
-        </Button>
-      </div>
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm underline underline-offset-4">
-          Reject it instead
-        </summary>
-        <div className="grid gap-3 pt-2">
-          <label htmlFor={`${id}-reason`}>
-            Reason, which the employee can read
-            <Textarea
-              id={`${id}-reason`}
-              maxLength={PUNCH_REASON_MAX}
-              name="reason"
-            />
-          </label>
-          {arrival ? (
-            <p className="text-muted-foreground text-sm">
-              Rejecting an arrival also rejects the departure that waits with
-              it.
-            </p>
-          ) : null}
-          <div>
-            <Button
-              aria-label={`Reject ${label}`}
-              className="min-h-11"
-              name="decision"
-              type="submit"
-              value="REJECT"
-              variant="destructive"
-            >
-              Reject
-            </Button>
-          </div>
+      {canApprove ? (
+        <div>
+          <Button
+            aria-label={`Approve ${label}`}
+            className="min-h-11"
+            name="decision"
+            type="submit"
+            value="APPROVE"
+          >
+            Approve
+          </Button>
         </div>
-      </details>
+      ) : null}
+      {canReject ? (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm underline underline-offset-4">
+            {canApprove ? "Reject it instead" : "Reject it"}
+          </summary>
+          <div className="grid gap-3 pt-2">
+            <label htmlFor={`${id}-reason`}>
+              Reason, which the employee can read
+              <Textarea
+                id={`${id}-reason`}
+                maxLength={PUNCH_REASON_MAX}
+                name="reason"
+              />
+            </label>
+            {arrival ? (
+              <p className="text-muted-foreground text-sm">
+                Rejecting an arrival also rejects the departure that waits with
+                it.
+              </p>
+            ) : null}
+            <div>
+              <Button
+                aria-label={`Reject ${label}`}
+                className="min-h-11"
+                name="decision"
+                type="submit"
+                value="REJECT"
+                variant="destructive"
+              >
+                Reject
+              </Button>
+            </div>
+          </div>
+        </details>
+      ) : null}
       {pending ? <p role="status">Saving…</p> : null}
       <SetupMessage state={state} />
     </AccountForm>

@@ -4,7 +4,7 @@ import { openApprovals } from "@/components/approval-gate";
 import { MyScreenHeader } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { BackLink } from "@/components/setup-screen";
-import { doneNotice, PUNCH_KEYS } from "@/lib/approval-shared";
+import { APPROVAL_KEY, doneNotice, PUNCH_KEYS } from "@/lib/approval-shared";
 import { grenadaTime } from "@/lib/approval-time";
 import type { HrLoad } from "@/lib/hr-load";
 import type { WaitingPunches } from "@/lib/hr-punch-approvals";
@@ -35,7 +35,7 @@ export default async function PunchesPage({
   if (!gate.ready) {
     return gate.page;
   }
-  const { accessToken, organisation, organisations } = gate;
+  const { accessToken, keys, organisation, organisations } = gate;
   const notice = doneNotice((await searchParams).done);
   const load = await loadWaitingPunches(accessToken, organisation.id);
   return (
@@ -45,24 +45,28 @@ export default async function PunchesPage({
         organisationName={organisation.name}
         title="Phone punches"
       >
-        <BackLink href={`/${organisation.slug}/approvals`}>
-          Back to approvals
-        </BackLink>
+        {keys.has(APPROVAL_KEY) ? (
+          <BackLink href={`/${organisation.slug}/approvals`}>
+            Back to approvals
+          </BackLink>
+        ) : null}
       </MyScreenHeader>
       <p className="max-w-xl text-sm">
         Staff recorded these arrivals and departures from their phone. They
         count as attendance only once you approve them.
       </p>
       {notice ? <p role="status">{notice}</p> : null}
-      <Punches load={load} orgSlug={organisation.slug} />
+      <Punches keys={keys} load={load} orgSlug={organisation.slug} />
     </OrganisationPage>
   );
 }
 
 function Punches({
+  keys,
   load,
   orgSlug,
 }: {
+  keys: ReadonlySet<string>;
   load: HrLoad<WaitingPunches>;
   orgSlug: string;
 }) {
@@ -112,6 +116,8 @@ function Punches({
                 </div>
                 <PunchForm
                   arrival={arrival}
+                  canApprove={keys.has("attendance.punches.approve")}
+                  canReject={keys.has("attendance.punches.reject")}
                   label={`${kind.toLowerCase()} of ${punch.employee_name}`}
                   orgSlug={orgSlug}
                   punchId={punch.id}
@@ -124,7 +130,7 @@ function Punches({
       {elsewhere > 0 ? (
         <p className="text-muted-foreground text-sm">
           {elsewhere} more {elsewhere === 1 ? "is" : "are"} waiting for you in
-          departments that this page cannot show.
+          another organisation.
         </p>
       ) : null}
     </>

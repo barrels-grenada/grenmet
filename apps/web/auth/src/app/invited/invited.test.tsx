@@ -95,14 +95,15 @@ it("still opens after a reload", async () => {
   expect(window.sessionStorage.getItem("staff-invitation")).toBe(TOKEN);
 });
 
-it("forgets the invitation when the page is opened again without a link", async () => {
-  readInvitationAction.mockResolvedValue({ status: "ended" });
+it("asks for the link when the page is opened again without it", async () => {
   window.history.replaceState(null, "", "/invited");
   window.sessionStorage.setItem("staff-invitation", TOKEN);
   openedBy("navigate");
   render(<Invited />);
-  await screen.findByRole("heading", { name: "This invitation has ended" });
-  expect(readInvitationAction).toHaveBeenCalledWith("");
+  await screen.findByRole("heading", {
+    name: "Open the link in your email again",
+  });
+  expect(readInvitationAction).not.toHaveBeenCalled();
   expect(window.sessionStorage.getItem("staff-invitation")).toBeNull();
 });
 

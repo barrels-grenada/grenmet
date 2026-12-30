@@ -87,6 +87,27 @@ function Ended() {
   );
 }
 
+/** Opened again without the link: the invitation may well be good still. */
+function NoLink() {
+  return (
+    <AuthColumns
+      intro={
+        <AuthHeading title="Open the link in your email again">
+          This page needs the link of your invitation. If you signed in already,
+          you do not need it any more.
+        </AuthHeading>
+      }
+    >
+      <Link
+        className={primaryButtonClass}
+        href={signInPath("/", { ask: true, returnTo: INVITED_START })}
+      >
+        Sign in
+      </Link>
+    </AuthColumns>
+  );
+}
+
 function Unavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <AuthColumns
@@ -165,14 +186,18 @@ export function Invited() {
   // Read once: React may run the effect again, after the token left the address.
   const opened = useRef<string | null>(null);
   const [kept, setKept] = useState(false);
-  const [read, setRead] = useState<InvitationRead | null>(null);
+  const [read, setRead] = useState<InvitationRead | "no-link" | null>(null);
 
   useEffect(() => {
     let current = true;
     opened.current ??= openedToken();
     const token = opened.current;
-    if (token) setKept(keepToken(token));
-    else forgetToken();
+    if (!token) {
+      forgetToken();
+      setRead("no-link");
+      return;
+    }
+    setKept(keepToken(token));
     readInvitation(token).then((result) => {
       if (current) setRead(result);
     });
@@ -198,6 +223,7 @@ export function Invited() {
       </p>
     );
   }
+  if (read === "no-link") return <NoLink />;
   if (read.status === "ended") return <Ended />;
   if (read.status === "unavailable") {
     return (

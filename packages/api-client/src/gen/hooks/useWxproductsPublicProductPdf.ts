@@ -68,7 +68,7 @@ export function wxproductsPublicProductPdfQueryOptions(
 
 /**
  * `GET /api/v1/wxproducts/public/products/{product_id}/pdf`
- * @description Anonymous PDF of the product's published revision, the same sheet GMS issued, for its permanent page and feed entry. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.
+ * @description Anonymous PDF of the product's published revision, for its permanent page and feed entry. It has the words and numbers of that revision, drawn in the current layout. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.
  * @summary Download a published weather product as PDF
  */
 export function useWxproductsPublicProductPdf<

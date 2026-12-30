@@ -4712,6 +4712,20 @@ export { capWebhookRotatedSchema } from "./capWebhookRotatedSchema.js";
 export { capWebhookRotateSchema } from "./capWebhookRotateSchema.js";
 export { capWebhookUpdateSchema } from "./capWebhookUpdateSchema.js";
 export { capWithdrawActionSchema } from "./capWithdrawActionSchema.js";
+export { carparkAccessSchema } from "./carparkAccessSchema.js";
+export {
+  carparkAddParkingMemberBodySchema,
+  carparkAddParkingMemberErrorSchema,
+  carparkAddParkingMemberPathOrganisationIdSchema,
+  carparkAddParkingMemberPathSchema,
+  carparkAddParkingMemberResponseSchema,
+  carparkAddParkingMemberStatus201Schema,
+  carparkAddParkingMemberStatus401Schema,
+  carparkAddParkingMemberStatus403Schema,
+  carparkAddParkingMemberStatus404Schema,
+  carparkAddParkingMemberStatus409Schema,
+  carparkAddParkingMemberStatus422Schema,
+} from "./carparkAddParkingMemberSchema.js";
 export {
   carparkCreateCarParkBodySchema,
   carparkCreateCarParkErrorSchema,
@@ -4750,6 +4764,20 @@ export {
   carparkListMyOrganisationsStatus422Schema,
 } from "./carparkListMyOrganisationsSchema.js";
 export {
+  carparkListParkingAccessErrorSchema,
+  carparkListParkingAccessPathOrganisationIdSchema,
+  carparkListParkingAccessPathSchema,
+  carparkListParkingAccessQueryPageSchema,
+  carparkListParkingAccessQuerySchema,
+  carparkListParkingAccessQuerySizeSchema,
+  carparkListParkingAccessResponseSchema,
+  carparkListParkingAccessStatus200Schema,
+  carparkListParkingAccessStatus401Schema,
+  carparkListParkingAccessStatus403Schema,
+  carparkListParkingAccessStatus404Schema,
+  carparkListParkingAccessStatus422Schema,
+} from "./carparkListParkingAccessSchema.js";
+export {
   carparkListPublicCarParksErrorSchema,
   carparkListPublicCarParksPathSchema,
   carparkListPublicCarParksPathSiteKeySchema,
@@ -4759,6 +4787,11 @@ export {
   carparkListPublicCarParksStatus422Schema,
   carparkListPublicCarParksStatus429Schema,
 } from "./carparkListPublicCarParksSchema.js";
+export { carparkMemberAccessPageSchema } from "./carparkMemberAccessPageSchema.js";
+export { carparkMemberAccessSchema } from "./carparkMemberAccessSchema.js";
+export { carparkMemberAccessUpdateSchema } from "./carparkMemberAccessUpdateSchema.js";
+export { carparkMemberAddPropertiesAccessEnumSchema } from "./carparkMemberAddPropertiesAccessEnumSchema.js";
+export { carparkMemberAddSchema } from "./carparkMemberAddSchema.js";
 export { carparkMyOrganisationSchema } from "./carparkMyOrganisationSchema.js";
 export {
   carparkRecordFullnessBodySchema,
@@ -4777,6 +4810,20 @@ export {
   carparkRecordFullnessStatus422Schema,
   carparkRecordFullnessStatus429Schema,
 } from "./carparkRecordFullnessSchema.js";
+export {
+  carparkSetParkingAccessBodySchema,
+  carparkSetParkingAccessErrorSchema,
+  carparkSetParkingAccessPathMembershipIdSchema,
+  carparkSetParkingAccessPathOrganisationIdSchema,
+  carparkSetParkingAccessPathSchema,
+  carparkSetParkingAccessResponseSchema,
+  carparkSetParkingAccessStatus200Schema,
+  carparkSetParkingAccessStatus401Schema,
+  carparkSetParkingAccessStatus403Schema,
+  carparkSetParkingAccessStatus404Schema,
+  carparkSetParkingAccessStatus409Schema,
+  carparkSetParkingAccessStatus422Schema,
+} from "./carparkSetParkingAccessSchema.js";
 export { carparkStaffListSchema } from "./carparkStaffListSchema.js";
 export { carparkStaffViewSchema } from "./carparkStaffViewSchema.js";
 export {

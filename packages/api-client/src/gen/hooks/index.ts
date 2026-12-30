@@ -1924,6 +1924,11 @@ export {
   useCapValidateAlert,
 } from "./useCapValidateAlert.js";
 export {
+  carparkAddParkingMemberMutationKey,
+  carparkAddParkingMemberMutationOptions,
+  useCarparkAddParkingMember,
+} from "./useCarparkAddParkingMember.js";
+export {
   carparkCreateCarParkMutationKey,
   carparkCreateCarParkMutationOptions,
   useCarparkCreateCarPark,
@@ -1940,6 +1945,12 @@ export {
   carparkListMyOrganisationsQueryOptions,
   useCarparkListMyOrganisations,
 } from "./useCarparkListMyOrganisations.js";
+export type { CarparkListParkingAccessQueryKey } from "./useCarparkListParkingAccess.js";
+export {
+  carparkListParkingAccessQueryKey,
+  carparkListParkingAccessQueryOptions,
+  useCarparkListParkingAccess,
+} from "./useCarparkListParkingAccess.js";
 export type { CarparkListPublicCarParksQueryKey } from "./useCarparkListPublicCarParks.js";
 export {
   carparkListPublicCarParksQueryKey,
@@ -1951,6 +1962,11 @@ export {
   carparkRecordFullnessMutationOptions,
   useCarparkRecordFullness,
 } from "./useCarparkRecordFullness.js";
+export {
+  carparkSetParkingAccessMutationKey,
+  carparkSetParkingAccessMutationOptions,
+  useCarparkSetParkingAccess,
+} from "./useCarparkSetParkingAccess.js";
 export {
   carparkUpdateCarParkMutationKey,
   carparkUpdateCarParkMutationOptions,

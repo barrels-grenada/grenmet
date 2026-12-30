@@ -23,7 +23,9 @@ import {
   logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
   refreshSession as _refreshSession,
+  releaseSession as _releaseSession,
   requestPasswordRecovery as _requestPasswordRecovery,
+  signOutOfBrowser as _signOutOfBrowser,
   writeSessionCookie as _writeSessionCookie,
   authApiFetch,
   endReplacedSession,
@@ -59,6 +61,28 @@ export function refreshSession(
 
 export function logoutSession(sessionToken: string): Promise<void> {
   return _logoutSession(getAuthConfig(), sessionToken);
+}
+
+/** The same person signs in again: only this browser's account sign-in is let go. */
+export async function releaseSession(sessionToken: string): Promise<void> {
+  await _releaseSession(getAuthConfig(), sessionToken);
+}
+
+/**
+ * Signs this browser out for somebody else who signs in next. False, with the cookie
+ * kept for another try, when nobody confirmed that the apps in it are signed out.
+ */
+export async function clearForNextPerson(): Promise<boolean> {
+  const sessionToken = await readSessionCookie();
+  if (sessionToken) {
+    const signOut = await _signOutOfBrowser(getAuthConfig(), sessionToken);
+    if (!signOut.ended) {
+      reportError(signOut.error, "auth-sign-out");
+      return false;
+    }
+  }
+  await clearSessionCookie();
+  return true;
 }
 
 export function logoutAllSessions(sessionToken: string): Promise<void> {

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const logoutSession = vi.hoisted(() => vi.fn());
+const releaseSession = vi.hoisted(() => vi.fn());
 const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
 vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
@@ -12,6 +13,7 @@ vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
 vi.mock("@/lib/server-session", () => ({
   readSessionCookie,
   logoutSession,
+  releaseSession,
   clearSessionCookieOnResponse: vi.fn(),
 }));
 vi.mock("@/lib/auth-config", () => ({
@@ -21,9 +23,9 @@ vi.mock("@/lib/auth-config", () => ({
 
 import { POST } from "./route";
 
-function post(accept: string) {
+function post(accept: string, query = "") {
   return POST(
-    new Request("http://web-admin:3001/auth/logout", {
+    new Request(`http://web-admin:3001/auth/logout${query}`, {
       method: "POST",
       headers: {
         accept,
@@ -57,6 +59,15 @@ describe("logout", () => {
     readSessionCookie.mockResolvedValue("admin-session");
     await post("text/html");
     expect(logoutSession).toHaveBeenCalledWith("admin-session");
+    expect(releaseSession).not.toHaveBeenCalled();
+  });
+
+  it("lets only its own sign-in go when the page found its session ended", async () => {
+    readSessionCookie.mockResolvedValue("admin-session");
+    logoutSession.mockClear();
+    await post("*/*", "?session=ended");
+    expect(releaseSession).toHaveBeenCalledWith("admin-session");
+    expect(logoutSession).not.toHaveBeenCalled();
   });
 
   it("still signs the browser out when the upstream session is already gone", async () => {

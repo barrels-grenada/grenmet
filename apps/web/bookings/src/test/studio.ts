@@ -9,6 +9,7 @@ export const session = {
   email: "maya@example.com",
   fullName: "Maya",
   name: "Maya",
+  userId: "maya",
 };
 
 export function apiError(status: number, data: unknown = {}) {

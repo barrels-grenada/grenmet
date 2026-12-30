@@ -518,8 +518,10 @@ async def share_activity(
 
 async def end_sign_in(
     *, session: AsyncSession, db_session: AuthSession, this_device: bool = False
-) -> None:
+) -> int:
     """Log out of a session, and of what its sign-in opened in this browser.
+
+    Returns how many other sessions ended with it.
 
     One sign-in opens every staff app (ADR-0086, amended 27 Dec 2026), so an account
     session left behind would open them for the next person at the computer. A staff app
@@ -538,6 +540,7 @@ async def end_sign_in(
     )
     await revoke_session(session=session, db_session=db_session, commit=False)
     scope = _same_sign_in(db_session)
+    opened: ColumnElement[bool]
     if this_device:
         scope, opened = _same_browser(db_session), true()
     elif can_unlock(db_session):
@@ -546,40 +549,45 @@ async def end_sign_in(
         opened = or_(_account_session(), AuthSession.app_name.in_(_staff_app_keys()))
     else:
         await session.flush()
-        return
+        return 0
     now = utc_now()
-    await session.execute(
+    # The session itself is written first, so that it is not counted.
+    await session.flush()
+    ended = await session.scalars(
         update(AuthSession)
         .where(scope, opened)
         .values(revoked_at=now, updated_at=now)
+        .returning(AuthSession.id)
         .execution_options(synchronize_session=False)
     )
-    await session.flush()
+    return len(ended.all())
 
 
 async def replace_sign_in(
     *, session: AsyncSession, db_session: AuthSession, successor: AuthSession | None
-) -> None:
+) -> int:
     """End the sign-in that ``successor`` took the place of in this browser.
+
+    Returns how many other sessions ended with it.
 
     The same person keeps their everyday apps: these now belong to the browser of the
     new sign-in, so its "Sign out" reaches them. For another person nothing of the old
-    one stays. The route commits."""
+    one stays. They get a new browser id together, so that the secret of an ended
+    session, which still knows the old one, can end nothing here. The route commits."""
     if successor is None or not is_session_active(successor):
-        await end_sign_in(session=session, db_session=db_session)
-        return
+        return await end_sign_in(session=session, db_session=db_session)
     other = successor.user_id != db_session.user_id
-    await end_sign_in(session=session, db_session=db_session, this_device=other)
+    ended = await end_sign_in(session=session, db_session=db_session, this_device=other)
     if other:
-        return
-    browser_id = db_session.browser_id or uuid.uuid4()
+        return ended
     await session.execute(
         update(AuthSession)
         .where(or_(_same_browser(db_session), _same_browser(successor)))
-        .values(browser_id=browser_id)
+        .values(browser_id=uuid.uuid4())
         .execution_options(synchronize_session=False)
     )
     await session.flush()
+    return ended
 
 
 async def revoke_session(

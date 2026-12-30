@@ -63,6 +63,7 @@ export async function loadVisitor(slug: string): Promise<Visitor | null> {
   return {
     bookAgain,
     signedIn: {
+      accountId: session.userId,
       email: session.email,
       name: session.fullName,
       phone,

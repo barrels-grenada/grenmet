@@ -45,6 +45,7 @@ export default async function DashOverviewPage() {
       organiser={managed.organiser}
       organisers={managed.organisers}
       settlement={settlement}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     />
   );

@@ -1,13 +1,18 @@
 import {
   clearSessionCookieOnResponse,
   isSameOrigin,
-  logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
+  signOutOfBrowser,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
+import { reportError } from "@/lib/report-error";
 
-/** Ends this app's session only; the account and other apps stay signed in. */
+/**
+ * Signs out of this device, every Barrels app included; other devices stay signed in.
+ * Auth's page says what is left when the sign-out was not confirmed.
+ */
 export async function POST(request: Request): Promise<NextResponse> {
   // A page on another *.barrels.gd host must not be able to sign a user out.
   if (!isSameOrigin(request.headers)) {
@@ -17,15 +22,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
   }
   const config = getAuthConfig();
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
 
   if (sessionToken) {
-    try {
-      await logoutSession(config, sessionToken);
-    } catch {
-      // Clearing the local cookie still signs the browser out when the session
-      // has already expired or been revoked upstream.
-    }
+    const signOut = await signOutOfBrowser(config, sessionToken);
+    if (!signOut.ended) reportError(signOut.error, "gmsdash-logout");
   }
 
   const response = NextResponse.redirect(getSignedOutUrl(), 303);

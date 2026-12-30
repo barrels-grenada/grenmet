@@ -43,7 +43,11 @@ export interface AccountMenuApp {
  */
 export type AccountMenuSignOut =
   | { readonly page: string }
-  | { readonly href: string }
+  | {
+      readonly href: string;
+      /** Hidden fields the form carries: whose menu this is, so that an old page signs out nobody else. */
+      readonly fields?: Readonly<Record<string, string>>;
+    }
   | { readonly action: (formData: FormData) => void | Promise<void> };
 
 interface SignedInProps {
@@ -91,6 +95,11 @@ function SignOutItem({ signOut }: { readonly signOut: AccountMenuSignOut }) {
   const action = "action" in signOut ? signOut.action : signOut.href;
   return (
     <form action={action} method="post">
+      {Object.entries(("fields" in signOut && signOut.fields) || {}).map(
+        ([field, value]) => (
+          <input key={field} name={field} type="hidden" value={value} />
+        )
+      )}
       <DropdownMenuItem
         className="min-h-11"
         nativeButton

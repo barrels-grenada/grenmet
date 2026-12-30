@@ -18,6 +18,7 @@ from src.auth import (
     sessions,
 )
 from src.auth.apps import get_app
+from src.auth.audit_events import SESSION_REVOKED
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     SIGNED_IN,
@@ -623,6 +624,42 @@ async def test_sign_out_reaches_an_app_opened_from_an_earlier_sign_in_here(
 
     assert not await is_open(db_async, events)
     assert await is_open(db_async, phone)
+
+
+async def test_an_ended_sign_in_cannot_sign_out_the_one_that_replaced_it(
+    async_client, db_async, clock, person
+):
+    """Whoever kept an old secret must not end this browser's sign-in again and again."""
+    source, old = await sessions.create_session(
+        session=db_async, user=person, enforce_approval=False
+    )
+    _, bookings = await sessions.create_session(
+        session=db_async,
+        user=person,
+        app_name="bookings",
+        enforce_approval=False,
+        mfa_source_session=source,
+        signed_in_at=source.signed_in_at,
+    )
+    advance(clock, minutes=1)
+    _, new = await sessions.create_session(
+        session=db_async, user=person, enforce_approval=False
+    )
+    await async_client.post(
+        f"{SESSIONS}/logout",
+        json={"session_token": old, "next_session_token": new},
+    )
+    assert await is_open(db_async, bookings)
+    recorded = (await audited(db_async, person)).count(SESSION_REVOKED)
+
+    await sign_out_here(async_client, old)
+
+    assert await is_open(db_async, new)
+    # What the old secret did end is in the trail; when it ends nothing, nothing is.
+    assert not await is_open(db_async, bookings)
+    assert (await audited(db_async, person)).count(SESSION_REVOKED) == recorded + 1
+    await sign_out_here(async_client, old)
+    assert (await audited(db_async, person)).count(SESSION_REVOKED) == recorded + 1
 
 
 async def test_another_person_who_signs_in_here_ends_all_of_the_one_before(

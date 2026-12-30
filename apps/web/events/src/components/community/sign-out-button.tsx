@@ -5,22 +5,35 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { reportError } from "@/lib/report-error";
 
-export function SignOutButton() {
+const FAILED =
+  "You may still be signed in. Check your connection and try again.";
+const OTHER_PERSON =
+  "Nobody was signed out: another account is signed in here now. Reload the page to see whose.";
+
+/** `account`: whose page this is, so that an old page signs out nobody else. */
+export function SignOutButton({ account }: Readonly<{ account?: string }>) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   async function signOut() {
     setPending(true);
-    setFailed(false);
+    setProblem(null);
     try {
-      const response = await fetch("/auth/logout", { method: "POST" });
+      const body = new FormData();
+      if (account) body.set("account", account);
+      const response = await fetch("/auth/logout", { body, method: "POST" });
+      if (response.status === 409) {
+        setProblem(OTHER_PERSON);
+        setPending(false);
+        return;
+      }
       if (!response.ok) {
         throw new Error(`Sign-out answered ${response.status}`);
       }
     } catch (error) {
       reportError(error, "events-sign-out");
-      setFailed(true);
+      setProblem(FAILED);
       setPending(false);
       return;
     }
@@ -38,9 +51,9 @@ export function SignOutButton() {
       >
         Sign out
       </Button>
-      {failed ? (
+      {problem ? (
         <p className="text-caption text-destructive" role="alert">
-          You may still be signed in. Check your connection and try again.
+          {problem}
         </p>
       ) : null}
     </div>

@@ -2,16 +2,19 @@ import {
   clearSessionCookieOnResponse,
   getRequestOrigin,
   isSameOrigin,
-  logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
+  signOutOfBrowser,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
-import { getAuthConfig } from "@/lib/auth-config";
+import { getAuthConfig, getSignOutFailedUrl } from "@/lib/auth-config";
+import { reportError } from "@/lib/report-error";
 
 /**
  * Signs out of this device, every Barrels app included; other devices stay signed in.
  * The person stays in Bookings, on its public home (owner decision, 15 Dec 2026),
- * which never signs anyone in by itself.
+ * which never signs anyone in by itself. When the sign-out was not confirmed, auth's
+ * page says so and offers it again.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   // A page on another *.barrels.gd host must not be able to sign a user out.
@@ -19,21 +22,19 @@ export async function POST(request: Request): Promise<NextResponse> {
     return new NextResponse("Forbidden", { status: 403 });
   }
   const config = getAuthConfig();
-  const sessionToken = await readSessionCookie(config);
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
 
+  let landing: string | URL = new URL("/", getRequestOrigin(request.headers));
+  const sessionToken = await readSessionCookie(config);
   if (sessionToken) {
-    try {
-      await logoutSession(config, sessionToken);
-    } catch {
-      // Clearing the local cookie still signs the browser out when the session
-      // has already expired or been revoked upstream.
+    const signOut = await signOutOfBrowser(config, sessionToken);
+    if (!signOut.ended) {
+      reportError(signOut.error, "bookings-logout");
+      landing = getSignOutFailedUrl();
     }
   }
-
-  const response = NextResponse.redirect(
-    new URL("/", getRequestOrigin(request.headers)),
-    303
-  );
+  const response = NextResponse.redirect(landing, 303);
   clearSessionCookieOnResponse(config, response);
   return response;
 }

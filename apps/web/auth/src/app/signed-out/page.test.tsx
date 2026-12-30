@@ -93,9 +93,35 @@ const LEFT_AND_ANN_STAYS =
   /account you signed out of.*still signed in as Ann Lee, and that sign-in was not ended/u;
 const OPENS_AS_ANN =
   /still signed in to Barrels as Ann Lee, so opening GMS Admin again signs in as Ann Lee/u;
+const FOR_ANN = /could not sign this browser out of Barrels for Ann Lee\./u;
 const YOU_ARE_STILL = /You're still signed in/u;
 const AS_ANN = /signed in (?:to Barrels )?as Ann Lee/u;
 const SIGNED_OUT_OF = /^You signed out of /u;
+
+describe("a sign-out that nobody confirmed (done=not-ended)", () => {
+  it("says so, names the account and offers it again for that account", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    await show({ app: "bookings", done: "not-ended" });
+    expect(screen.getByRole("heading")).toHaveTextContent(
+      "You may still be signed in"
+    );
+    expect(screen.getByText(FOR_ANN)).toBeVisible();
+    expect(formAccount("Sign out on this device")).toBe("ann");
+  });
+
+  it("offers it again without a name when nobody can say who is signed in", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue(new FakeAuthApiError(503));
+    await show({ done: "not-ended" });
+    expect(formAccount("Sign out on this device")).toBeUndefined();
+  });
+
+  it("without an account sign-in here, says that the apps are not confirmed", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    await show({ done: "not-ended" });
+    expect(screen.getByText(NOT_CONFIRMED)).toBeVisible();
+  });
+});
 
 describe("/signed-out", () => {
   it("says which app was left and offers to sign out everywhere", async () => {

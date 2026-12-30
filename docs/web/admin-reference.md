@@ -141,8 +141,8 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   `GET /auth/staff/me` for non-superusers to check their console keys.
   Each page calls `requireGate` itself because layouts and pages render in
   parallel. A refused account sees `<StaffOnly />`.
-- Session cookie `barrels_admin_session` (host-only). Logout ends only this
-  app's session (`POST /auth/logout`).
+- Session cookie `barrels_admin_session` (host-only). Sign out
+  (`POST /auth/logout`) means this device, every Barrels app included.
 
 ## API consumption
 

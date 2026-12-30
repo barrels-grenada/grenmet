@@ -7,15 +7,18 @@ const redirect = vi.hoisted(() =>
 );
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
-const logoutSession = vi.hoisted(() => vi.fn());
+const clearForNextPerson = vi.hoisted(() => vi.fn());
+const releaseSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const clearSessionCookie = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/session", () => ({
+  clearForNextPerson,
   clearSessionCookie,
   exchangeSessionForAccessToken,
-  logoutSession,
   readSessionCookie,
+  releaseSession,
 }));
 vi.mock("@/lib/handoff", async () => {
   const actual =
@@ -57,15 +60,18 @@ describe("signInAgain (prompt=login)", () => {
       prompt: "login",
       account: "ann",
     });
-    expect(logoutSession).toHaveBeenCalledWith("account-session");
-    expect(clearSessionCookie).toHaveBeenCalled();
+    // The same person: the everyday apps they have open here stay.
+    expect(releaseSession).toHaveBeenCalledWith("account-session");
+    expect(clearForNextPerson).not.toHaveBeenCalled();
+    // The ended session stays named, so that another person's sign-in ends its apps.
+    expect(clearSessionCookie).not.toHaveBeenCalled();
     const returnTo = new URL(`https://x${target}`).searchParams.get("returnTo");
     expect(returnTo).toBe(`/continue?app=salesbus&state=${STATE}`);
   });
 
-  it("still clears the cookie when the upstream session is already gone", async () => {
+  it("still asks for a fresh credential when the session could not be ended", async () => {
     readSessionCookie.mockResolvedValue("account-session");
-    logoutSession.mockRejectedValue(new Error("gone"));
+    releaseSession.mockRejectedValue(new Error("gone"));
     await run({
       app: "salesbus",
       state: STATE,
@@ -73,6 +79,16 @@ describe("signInAgain (prompt=login)", () => {
       account: "ann",
     });
     expect(clearSessionCookie).toHaveBeenCalled();
+  });
+
+  it("'Use another account' signs the browser out first, and stops when it can't", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    const asked = { app: "salesbus", state: STATE, account: "ann" };
+    clearForNextPerson.mockResolvedValue(true);
+    expect(await run(asked)).toContain("/?app=salesbus");
+    clearForNextPerson.mockResolvedValue(false);
+    expect(await run(asked)).toBe("/signed-out?done=not-ended");
+    expect(releaseSession).not.toHaveBeenCalled();
   });
 
   it.each(["ben", ""])(
@@ -87,14 +103,15 @@ describe("signInAgain (prompt=login)", () => {
       expect(await run({ ...asked, account })).toBe(
         `/continue?app=salesbus&state=${STATE}`
       );
-      expect(logoutSession).not.toHaveBeenCalled();
+      expect(releaseSession).not.toHaveBeenCalled();
+      expect(clearForNextPerson).not.toHaveBeenCalled();
       expect(clearSessionCookie).not.toHaveBeenCalled();
     }
   );
 
   it("does nothing for a malformed request", async () => {
     expect(await run({ app: "salesbus", state: "short" })).toBe("/");
-    expect(logoutSession).not.toHaveBeenCalled();
+    expect(releaseSession).not.toHaveBeenCalled();
     expect(clearSessionCookie).not.toHaveBeenCalled();
   });
 });

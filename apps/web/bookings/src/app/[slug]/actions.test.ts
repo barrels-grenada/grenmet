@@ -147,6 +147,7 @@ describe("submitBooking", () => {
       email: "ada@example.com",
       fullName: "Ada",
       name: "Ada",
+      userId: "user-1",
     });
     vi.mocked(createBooking).mockResolvedValue({
       booking: {} as never,
@@ -384,6 +385,7 @@ describe("requestEmailCode", () => {
       email: "ada@example.com",
       fullName: "Ada",
       name: "Ada",
+      userId: "user-1",
     });
     vi.mocked(requestCode).mockResolvedValue({
       required: true,

@@ -13,10 +13,10 @@ vi.mock("next/navigation", () => ({
   },
 }));
 const session = vi.hoisted(() => ({
+  clearForNextPerson: vi.fn(),
   clearSessionCookie: vi.fn(),
   createSession: vi.fn(),
   exchangeSessionForAccessToken: vi.fn(),
-  logoutSession: vi.fn(),
   readSessionCookie: vi.fn(),
   writeSessionCookie: vi.fn(),
 }));
@@ -133,7 +133,7 @@ function askForCode(email: string, returnTo: string, ask = true) {
 beforeEach(() => {
   vi.clearAllMocks();
   session.readSessionCookie.mockResolvedValue(null);
-  session.logoutSession.mockResolvedValue(undefined);
+  session.clearForNextPerson.mockResolvedValue(true);
   authApiFetch.mockResolvedValue({ message: "sent" });
   startCodeBrowser.mockResolvedValue("nonce");
   passkey.passkeySignInOptions.mockResolvedValue({
@@ -284,15 +284,22 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
 
   it("'Use another account' ends this browser's session and keeps the way back", async () => {
     signedInAs("ann");
-    session.logoutSession.mockRejectedValue(new Error("already gone"));
     expectSignInPage(
       await destination(
         signInAsAnotherPerson(form({ account: "ann", returnTo }))
       ),
       returnTo
     );
-    expect(session.logoutSession).toHaveBeenCalledWith("anns-session");
-    expect(session.clearSessionCookie).toHaveBeenCalledTimes(1);
+    expect(session.clearForNextPerson).toHaveBeenCalledTimes(1);
+  });
+
+  it("'Use another account' stops when the browser could not be signed out", async () => {
+    signedInAs("ann");
+    session.clearForNextPerson.mockResolvedValue(false);
+    const url = await destination(
+      signInAsAnotherPerson(form({ account: "ann", returnTo }))
+    );
+    expect(`${url?.pathname}${url?.search}`).toBe("/signed-out?done=not-ended");
   });
 });
 
@@ -305,8 +312,7 @@ it.each(["ann", ""])(
       await destination(signInAsAnotherPerson(form({ account, returnTo }))),
       returnTo
     );
-    expect(session.logoutSession).not.toHaveBeenCalled();
-    expect(session.clearSessionCookie).not.toHaveBeenCalled();
+    expect(session.clearForNextPerson).not.toHaveBeenCalled();
   }
 );
 

@@ -102,6 +102,9 @@ async function postedAccount(request: Request): Promise<string | null> {
   }
 }
 
+/** The person waits for the sign-out, so an API that hangs is not asked for long. */
+const WHOSE_TIMEOUT_MS = 4000;
+
 /**
  * Whether this app's session is known to belong to another account. A staff app's own
  * state also answers while it is locked; any other app has no lock and no state.
@@ -110,12 +113,13 @@ async function isOfOther(
   config: AuthConfig,
   account: string
 ): Promise<boolean> {
-  const state = await readSessionState(config).catch(() => null);
+  const asking = { ...config, authApiTimeoutMs: WHOSE_TIMEOUT_MS };
+  const state = await readSessionState(asking).catch(() => null);
   if (state) return state.account !== account;
   const sessionToken = await readSessionCookie(config);
   const owner =
     sessionToken &&
-    (await sessionAccountId(config, sessionToken).catch(() => null));
+    (await sessionAccountId(asking, sessionToken).catch(() => null));
   return Boolean(owner) && owner !== account;
 }
 

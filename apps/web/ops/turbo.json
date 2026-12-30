@@ -6,9 +6,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/api/fastapi/src/stores/transitions.py",
-        "$TURBO_ROOT$/apps/web/gaa-admin/src/app/(admin)/bus/**",
-        "$TURBO_ROOT$/apps/web/gaa-admin/src/app/(admin)/janitor/**",
-        "$TURBO_ROOT$/apps/web/gaa-admin/src/app/(admin)/salesbus/**",
+        "$TURBO_ROOT$/apps/web/gaa-admin/src/app/*admin*/bus/**",
+        "$TURBO_ROOT$/apps/web/gaa-admin/src/app/*admin*/janitor/**",
+        "$TURBO_ROOT$/apps/web/gaa-admin/src/app/*admin*/salesbus/**",
         "$TURBO_ROOT$/apps/web/gaa-admin/src/components/bus/**",
         "$TURBO_ROOT$/apps/web/gaa-admin/src/components/janitorial/**",
         "$TURBO_ROOT$/apps/web/gaa-admin/src/components/salesbus/**",

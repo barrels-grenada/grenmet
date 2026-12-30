@@ -2,6 +2,12 @@
    open as bands, and the coming-soon apps are circles you can push. Shop-style
    consumer family (ADR-0087): motion only answers the visitor. Colours are the
    --barrels-* tokens of brand.css. */
+/* The backdrop is as wide as 100vw, which counts a classic scroll bar. Both are
+   needed: the browser hands the root's overflow to the window. */
+html:has(.home),
+body:has(> .home) {
+  overflow-x: clip;
+}
 body:has(> .home) {
   padding-inline: max(
     clamp(1rem, 4vw, 3rem),

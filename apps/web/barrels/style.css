@@ -268,10 +268,12 @@ a:focus-visible {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--barrels-space-1);
   width: min(21rem, calc(100vw - 2rem));
-  max-height: min(24rem, 70vh);
-  padding: var(--barrels-space-2);
+  /* As tall as its rows: it only scrolls on a screen too short for them. */
+  max-height: calc(100dvh - 6.5rem);
+  padding: var(--barrels-space-4) var(--barrels-space-2);
   margin: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   background: var(--barrels-mist);
   border: thin solid var(--barrels-line);

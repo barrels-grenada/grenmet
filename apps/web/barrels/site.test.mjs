@@ -2669,6 +2669,16 @@ test("the header has no page links and the footer has each one once", () => {
   assert.ok(!read("index.html").includes("home-links"), "no second link list");
 });
 
+test("the app list is as tall as its rows, with the same space above and below", () => {
+  const list = declarations(
+    cssRules(read("style.css")),
+    ".shared-header-grid-list"
+  );
+  // Limited by the screen only: a fixed height cut the last row off.
+  assert.equal(list["max-height"], "calc(100dvh - 6.5rem)");
+  assert.equal(list.padding, "var(--barrels-space-4) var(--barrels-space-2)");
+});
+
 test("header and footer links are 44px targets", () => {
   const rules = cssRules(read("style.css"));
   const heights = [
@@ -2686,6 +2696,9 @@ test("the pictures behind the page name are decoration and stop within five seco
     assert.ok(html.includes(`<div aria-hidden="true" class="${name}">`), name);
   const css = read("home.css");
   assert.ok(!css.includes("infinite"), "nothing loops");
+  // 100vw counts a classic scroll bar; without both the page scrolls sideways.
+  for (const part of ["html:has(.home)", "body:has(> .home)"])
+    assert.equal(declarations(cssRules(css), part)["overflow-x"], "clip");
   // Its own layer, over the bands: the search results open across them.
   assert.equal(declarations(cssRules(css), ".home-hero")["z-index"], "2");
   const waits = [...css.matchAll(BACKDROP_WAIT)].map(([, s]) => +s);

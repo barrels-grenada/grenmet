@@ -681,3 +681,17 @@ async def test_winds_that_cancel_out_have_no_direction(register: AsyncSession) -
     (day,) = await register_source.observed_days("78958", DAY, DAY)
     assert (day.wind_dir_deg, day.wind_mean_kt) == (None, Decimal("10.0"))
     assert day.gust_kt is None
+
+
+@pytest.mark.parametrize(("variable_kt", "direction"), [("10", 90), ("11", None)])
+async def test_the_direction_rests_on_at_least_half_of_the_wind(
+    register: AsyncSession, variable_kt: str, direction: int | None
+) -> None:
+    await _reading(register, at(10, 14), wind_dir="09", wind_speed="10", iw="4")
+    # 99 is a variable wind: a speed without a direction.
+    await _reading(register, at(10, 15), wind_dir="99", wind_speed=variable_kt, iw="4")
+    # Calm hours outnumber the others and do not count against the direction.
+    for hour in (16, 17, 18):
+        await _reading(register, at(10, hour), wind_dir="00", wind_speed="00", iw="4")
+    (day,) = await register_source.observed_days("78958", DAY, DAY)
+    assert (day.wind_dir_deg, day.wind_hours) == (direction, 5)

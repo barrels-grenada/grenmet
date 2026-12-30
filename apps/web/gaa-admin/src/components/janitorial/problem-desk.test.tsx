@@ -428,6 +428,30 @@ describe("marking a report as sorted", () => {
     expect(screen.getByText(SORTED_AT)).toBeInTheDocument();
   });
 
+  it("takes no more words into the note while it is being saved", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // Falls through to the usual answer once it is let go.
+    server.use(http.post(SORT, () => held));
+    renderDesk({ selectedId: openProblem.id });
+    fireEvent.click(screen.getByRole("button", { name: MARK }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(NOTE)).toHaveAttribute("readonly")
+    );
+    answer();
+    await screen.findByText(SORTED_AT);
+  });
+
+  it("lets a note be changed after a failed save", async () => {
+    server.use(http.post(SORT, () => HttpResponse.error()));
+    renderDesk({ selectedId: openProblem.id });
+    fireEvent.click(screen.getByRole("button", { name: MARK }));
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText(NOTE)).not.toHaveAttribute("readonly");
+  });
+
   it("sends no note when only spaces were typed", async () => {
     renderDesk({ selectedId: openProblem.id });
     fireEvent.change(screen.getByLabelText(NOTE), { target: { value: "  " } });

@@ -441,6 +441,8 @@ function OpenActions({
           maxLength={NOTE_LIMIT}
           onChange={(event) => onNote(event.target.value)}
           placeholder="e.g. New washer fitted"
+          // What is typed now would not go with it, and would be lost.
+          readOnly={sort.isPending}
           value={note}
         />
         <FieldDescription id={`${id}-help`}>

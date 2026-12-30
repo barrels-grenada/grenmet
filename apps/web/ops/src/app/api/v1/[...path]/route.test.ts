@@ -8,6 +8,7 @@ vi.mock("@/lib/server-session", () => ({
   readSessionCookie: session.cookie,
 }));
 
+import { proxy } from "@/proxy";
 import { DELETE, GET, POST } from "./route";
 
 const ORIGIN = "https://ops.barrels.gd";
@@ -110,6 +111,31 @@ it("names who is signed in now, and no secret", async () => {
     detail:
       "Nothing was saved: Ada Joseph is signed in now, and somebody else opened this page. Reload the page to go on as Ada Joseph.",
   });
+});
+
+it("does not give a board that somebody else opened the rights of who is signed in", async () => {
+  const response = await GET(
+    call("GET", "/api/v1/transport/admin/runs", {
+      "x-background-request": "1",
+      "x-page-account": "ben",
+    })
+  );
+  expect(response.status).toBe(412);
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("says signed out to a save without a body, past the proxy", async () => {
+  session.cookie.mockResolvedValue(undefined);
+  const request = call("POST", "/api/v1/stores/requisitions/9f0c/submit", {
+    origin: ORIGIN,
+    "x-page-account": "ada",
+  });
+  // The proxy lets it through to the route, which answers.
+  expect(proxy(request).headers.get("x-middleware-next")).toBe("1");
+  const response = await POST(request);
+  expect(response.status).toBe(401);
+  expect(await response.json()).toEqual({ detail: "Sign in to go on." });
+  expect(api).not.toHaveBeenCalled();
 });
 
 it("saves nothing that is too long", async () => {

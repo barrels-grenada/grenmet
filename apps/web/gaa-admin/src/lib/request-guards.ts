@@ -2,6 +2,7 @@ import {
   capCreateEscalationMutationKey,
   eregisterValidateSynopObservationMutationKey,
   notificationsGetNotificationPreferencesQueryKey,
+  transportListRunBoardQueryKey,
 } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { getRequestOrigin } from "@barrelsgd/auth/server";
@@ -37,6 +38,9 @@ const [{ url: ESCALATIONS_PATH }] = capCreateEscalationMutationKey();
 const [{ url: OWN_NOTIFICATIONS_PATH }] =
   notificationsGetNotificationPreferencesQueryKey();
 
+/** The Bus board, which refreshes itself while nobody touches the page. */
+const [{ url: RUN_BOARD_PATH }] = transportListRunBoardQueryKey();
+
 /** API paths whose writes put the account's name on a record, or change its own settings. */
 const NAMED_WRITE_PATHS = [
   "/api/v1/aviationmet/",
@@ -69,13 +73,14 @@ const [{ url: REGISTER_CHECK_PATH }] =
 /**
  * Reads that fill a form or show a person's own record: HR, with the profile, the
  * address and the timesheet, the history of a record, which shows each reader what their
- * role allows, and the notification switches. All others go on, such as the bell, the
+ * role allows, the notification switches, and the Bus board. All others go on, such as the bell, the
  * register and the question who is signed in.
  */
 const isOwnRead = (pathname: string) =>
   pathname.startsWith("/api/v1/hr/") ||
   pathname.startsWith("/api/v1/audit/") ||
-  pathname === OWN_NOTIFICATIONS_PATH;
+  pathname === OWN_NOTIFICATIONS_PATH ||
+  pathname === RUN_BOARD_PATH;
 
 /** Whether `OLD_REGISTER_PAGE` answers this request, in place of a refusal. */
 export function isOldRegisterCheck(

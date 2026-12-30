@@ -46,8 +46,29 @@ EREGISTER_KEEPS_TYPED = ReleaseSwitch(
     screen_only=True,
 )
 
+#: The Met Office's shift page, its handover and the record of what was sent (GMS Admin).
+MET_SHIFT_PAGE = ReleaseSwitch(
+    key="met-shift-page",
+    issue=4977,
+    remove_by=date(2027, 3, 19),
+    staging=True,
+)
+
+#: The TAF desk stops a TAF with a coding error, or one before its time, instead of only
+#: saying so.
+MET_TAF_CODE_RULES = ReleaseSwitch(
+    key="met-taf-code-rules",
+    issue=4980,
+    remove_by=date(2027, 3, 19),
+    staging=True,
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
-RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (EREGISTER_KEEPS_TYPED,)
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
+    EREGISTER_KEEPS_TYPED,
+    MET_SHIFT_PAGE,
+    MET_TAF_CODE_RULES,
+)
 
 
 def find(key: str) -> ReleaseSwitch | None:

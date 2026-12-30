@@ -24,6 +24,7 @@ type WxproductsLoadProductsOptions = {
   query?: {
     kind?: ForecastSourcePropertiesKindEnum | null;
     issue_date?: string | null;
+    include_published_issue_date?: boolean;
     limit?: number;
     offset?: number;
   };

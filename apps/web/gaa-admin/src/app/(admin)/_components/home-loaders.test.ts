@@ -1,18 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  client: vi.fn(),
+  cookie: vi.fn(),
+  exchange: vi.fn(),
   list: vi.fn(),
   report: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@barrelsgd/api-client", () => ({
-  createClient: () => ({ interceptors: { request: { use: vi.fn() } } }),
+vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  createClient: mocks.client,
   eregisterListRegisterObservations: mocks.list,
 }));
 vi.mock("@/lib/server-session", () => ({
-  exchangeSessionForAccessToken: async () => ({ access_token: "test-token" }),
-  readSessionCookie: async () => "opaque-session",
+  exchangeSessionForAccessToken: mocks.exchange,
+  isAuthApiError: (error: unknown) =>
+    error instanceof Error && "status" in error,
+  readSessionCookie: mocks.cookie,
 }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "http://api.test",
@@ -33,10 +39,18 @@ vi.mock("react", async (importOriginal) => ({
   cache: <T>(fn: T) => fn,
 }));
 
-import { loadLatestMetar } from "./home-loaders";
+import { clientForAccount, loadLatestMetar } from "./home-loaders";
+
+const BEN = { email: "ben@example.test", full_name: "Ben", id: "account-ben" };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.cookie.mockResolvedValue("opaque-session");
+  mocks.exchange.mockResolvedValue({ access_token: "ben-token", user: BEN });
+  mocks.client.mockImplementation(({ headers }) => ({
+    headers,
+    interceptors: { request: { use: vi.fn() } },
+  }));
 });
 
 describe("loadLatestMetar", () => {
@@ -79,5 +93,51 @@ describe("loadLatestMetar", () => {
     mocks.list.mockRejectedValue(new Error("offline"));
     expect(await loadLatestMetar()).toMatchObject({ ok: false });
     expect(mocks.report).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("clientForAccount", () => {
+  it("gives the client of the session that it checked", async () => {
+    expect(await clientForAccount("account-ben")).toMatchObject({
+      client: { headers: { Authorization: "Bearer ben-token" } },
+    });
+    expect(mocks.exchange).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a page of another account and says who is signed in", async () => {
+    expect(await clientForAccount("account-ann")).toEqual({
+      error: expect.stringContaining("Ben is signed in now"),
+      signedIn: { email: "ben@example.test", name: "Ben" },
+    });
+    expect(mocks.client).not.toHaveBeenCalled();
+  });
+
+  it("refuses a call that names no account", async () => {
+    expect(await clientForAccount("")).toEqual({
+      error: expect.stringContaining("out of date"),
+    });
+  });
+
+  it.each([
+    ["nobody is signed in", () => mocks.cookie.mockResolvedValue(null), 0],
+    [
+      "the session has ended",
+      () =>
+        mocks.exchange.mockRejectedValue(
+          Object.assign(new Error("ended"), { status: 401 })
+        ),
+      0,
+    ],
+    [
+      "the check fails",
+      () => mocks.exchange.mockRejectedValue(new Error("network")),
+      1,
+    ],
+  ])("says that nothing was sent when %s", async (_, given, reports) => {
+    given();
+    expect(await clientForAccount("account-ben")).toEqual({
+      error: expect.stringContaining("Nothing was sent"),
+    });
+    expect(mocks.report).toHaveBeenCalledTimes(reports);
   });
 });

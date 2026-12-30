@@ -9,6 +9,7 @@ import {
   aftnTextError,
   errorStatus,
   formatDesk,
+  NOT_THIS_ACCOUNT,
   parseUtcInput,
 } from "./warnings";
 
@@ -30,12 +31,14 @@ export const TAF_CHECK_KEY = "aviationmet.tafs.check";
 export const TAF_ISSUE_KEY = "aviationmet.tafs.issue";
 export const TAF_AMEND_KEY = "aviationmet.tafs.amend";
 export const TAF_CANCEL_KEY = "aviationmet.tafs.cancel";
+export const SETTINGS_KEY = "aviationmet.settings.manage";
 
 export interface TafAccess {
   canAmend: boolean;
   canCancel: boolean;
   canCheck: boolean;
   canIssue: boolean;
+  canManage: boolean;
   canRead: boolean;
   canWrite: boolean;
 }
@@ -51,6 +54,7 @@ export function tafAccess(keys: readonly string[] | undefined): TafAccess {
     canCancel: held.has(TAF_CANCEL_KEY),
     canCheck: held.has(TAF_CHECK_KEY),
     canIssue: held.has(TAF_ISSUE_KEY),
+    canManage: held.has(SETTINGS_KEY),
     canRead: held.has(TAF_READ_KEY),
     canWrite: held.has(TAF_WRITE_KEY),
   };
@@ -62,6 +66,8 @@ export const CHANGE_INDICATORS = [
   "FM",
   "PROB30",
   "PROB40",
+  "PROB30 TEMPO",
+  "PROB40 TEMPO",
 ] as const;
 
 export interface GroupValues {
@@ -116,7 +122,10 @@ export const EMPTY_CHANGE: ChangeValues = {
 };
 
 export type GroupErrors = Partial<
-  Record<keyof GroupValues | "fromTime" | "toTime" | "group", string>
+  Record<
+    keyof GroupValues | "fromTime" | "toTime" | "group" | "indicator",
+    string
+  >
 >;
 
 export interface TafFormErrors {
@@ -136,6 +145,7 @@ const WEATHER =
   /^(?=[-+]?[A-Z]{2,8}$)(?:NS[WC]|VCSH|(?:[-+]|VC)?(?:TS|(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:(?:DZ|RA|SN|SG|PL|GR|GS|UP)+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)))$/u;
 const SPLIT = /[\s,]+/u;
 const CLOUD = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/u;
+const VERTICAL_VISIBILITY = /^VV(0\d{2}|100)$/u;
 
 /** A new TAF is valid for 24 hours from 00, 06, 12 or 18Z. Null when it is. */
 export function routineWindowError(from: Date, to: Date): string | null {
@@ -164,15 +174,25 @@ function hhmm(date: Date): string {
 export function parseClouds(text: string): {
   error?: string;
   layers?: CloudLayer[];
+  /** Feet, from VV: the sky cannot be seen. */
+  verticalVisibility?: number;
 } {
   const words = text.split(SPLIT).filter((word) => word !== "");
+  const [vertical] = words.flatMap(
+    (word) => VERTICAL_VISIBILITY.exec(word.toUpperCase())?.[1] ?? []
+  );
+  if (vertical !== undefined) {
+    return words.length > 1
+      ? { error: "VV is given instead of cloud layers" }
+      : { layers: [], verticalVisibility: Number(vertical) * 100 };
+  }
   if (words.length > 4) return { error: "At most four cloud layers" };
   const layers: CloudLayer[] = [];
   for (const word of words) {
     const match = CLOUD.exec(word.toUpperCase());
     if (!match) {
       return {
-        error: `${word} is not a cloud group; write amount, height in hundreds of feet and type, such as BKN020CB`,
+        error: `${word} is not a cloud group; write amount, height in hundreds of feet and type, such as BKN020CB, or VV002 when the sky cannot be seen`,
       };
     }
     const height = Number(match[2]) * 100;
@@ -272,7 +292,11 @@ function requiredErrors(
   return out;
 }
 
-function parseGroup(values: GroupValues, base: boolean): GroupResult {
+function parseGroup(
+  values: GroupValues,
+  base: boolean,
+  codeRules: boolean
+): GroupResult {
   const speed = whole(values.speed, "Wind speed", 250);
   const gust = whole(values.gust, "Gust", 250);
   const direction = whole(values.direction, "Wind direction", 360);
@@ -283,8 +307,13 @@ function parseGroup(values: GroupValues, base: boolean): GroupResult {
   if (visibility.error) errors.visibility = visibility.error;
   if (weather.error) errors.weather = weather.error;
   if (clouds.error) errors.clouds = clouds.error;
+  if (clouds.verticalVisibility !== undefined && !codeRules) {
+    errors.clouds = "Vertical visibility needs the TAF coding rules to be on.";
+  }
   const hasWxOrCloud =
-    (weather.codes?.length ?? 0) > 0 || (clouds.layers?.length ?? 0) > 0;
+    (weather.codes?.length ?? 0) > 0 ||
+    (clouds.layers?.length ?? 0) > 0 ||
+    clouds.verticalVisibility !== undefined;
   if (values.cavok && (visibility.value !== undefined || hasWxOrCloud)) {
     errors.cavok = "CAVOK excludes visibility, weather and cloud";
   }
@@ -304,6 +333,9 @@ function parseGroup(values: GroupValues, base: boolean): GroupResult {
       cavok: values.cavok,
       clouds: clouds.layers ?? [],
       gust_kt: gust.value ?? null,
+      ...(clouds.verticalVisibility === undefined
+        ? {}
+        : { vertical_visibility_ft: clouds.verticalVisibility }),
       visibility_m: visibility.value ?? null,
       weather: weather.codes ?? [],
       wind_direction_deg: direction.value ?? null,
@@ -388,10 +420,14 @@ function toTimeError(times: ChangeTimes, given: boolean): string | null {
 function changeErrors(
   change: ChangeValues,
   from: Date | null,
-  to: Date | null
+  to: Date | null,
+  codeRules: boolean
 ): { errors: GroupErrors; parsed?: TafChange } {
-  const result = parseGroup(change, false);
+  const result = parseGroup(change, false, codeRules);
   const errors = { ...result.errors };
+  if (!codeRules && change.indicator.endsWith(" TEMPO")) {
+    errors.indicator = "PROB TEMPO needs the TAF coding rules to be on.";
+  }
   const start = parseUtcInput(change.fromTime);
   const end = change.toTime === "" ? null : parseUtcInput(change.toTime);
   const times = { end, from, hoursOnly: change.indicator !== "FM", start, to };
@@ -416,7 +452,8 @@ function changeErrors(
 export function validateTafForm(
   values: TafFormValues,
   mode: TafMode,
-  now: Date
+  now: Date,
+  codeRules = false
 ): { errors: TafFormErrors; payload?: TafCreate } {
   const errors: TafFormErrors = {};
   const aerodrome = values.aerodrome.trim().toUpperCase();
@@ -427,7 +464,7 @@ export function validateTafForm(
   const to = parseUtcInput(values.validTo);
   Object.assign(errors, windowErrors(mode, from, to, now));
 
-  const base = parseGroup(values.base, true);
+  const base = parseGroup(values.base, true, codeRules);
   if (Object.keys(base.errors).length > 0) errors.base = base.errors;
 
   const changes: TafChange[] = [];
@@ -437,7 +474,7 @@ export function validateTafForm(
       errors.validFrom ?? `At most ${MAX_CHANGES} change groups`;
   }
   for (const change of values.changes) {
-    const result = changeErrors(change, from, to);
+    const result = changeErrors(change, from, to, codeRules);
     changeProblems.push(result.errors);
     if (result.parsed) changes.push(result.parsed);
   }
@@ -459,15 +496,21 @@ export function validateTafForm(
   };
 }
 
+function hundreds(feet: number): string {
+  return String(feet / 100).padStart(3, "0");
+}
+
 function groupValues(group: TafGroup): GroupValues {
   return {
     cavok: group.cavok ?? false,
-    clouds: (group.clouds ?? [])
-      .map(
-        (c) =>
-          `${c.amount}${String(c.height_ft / 100).padStart(3, "0")}${c.cloud_type ?? ""}`
-      )
-      .join(" "),
+    clouds:
+      group.vertical_visibility_ft == null
+        ? (group.clouds ?? [])
+            .map(
+              (c) => `${c.amount}${hundreds(c.height_ft)}${c.cloud_type ?? ""}`
+            )
+            .join(" ")
+        : `VV${hundreds(group.vertical_visibility_ft)}`,
     direction:
       group.wind_direction_deg == null
         ? ""
@@ -502,6 +545,7 @@ export interface Reason {
   reason?: string;
 }
 
+const STOPPED = "Correct the errors of the coding check first.";
 const ENDED =
   "This TAF's validity has ended, so it can no longer be checked or issued.";
 
@@ -514,6 +558,7 @@ export function checkRule(
 ): Reason {
   if (taf.status !== "draft") return { allowed: false };
   if (new Date(taf.valid_to) <= now) return { allowed: false, reason: ENDED };
+  if (taf.stopped) return { allowed: false, reason: STOPPED };
   if (me === null) return { allowed: false, reason: "Checking who you are" };
   if (secondPerson && taf.drafted_by === me) {
     return {
@@ -545,6 +590,19 @@ export function issueRule(
     };
   }
   if (taf.status !== "checked") return { allowed: false };
+  if (taf.stopped) {
+    return {
+      allowed: false,
+      reason:
+        "The coding check found an error. The person who drafted this TAF can discard it and write it again.",
+    };
+  }
+  if (taf.issue_from && now < new Date(taf.issue_from)) {
+    return {
+      allowed: false,
+      reason: `This TAF can be issued from ${formatDesk(taf.issue_from)}.`,
+    };
+  }
   if (me === null) return { allowed: false, reason: "Checking who you are" };
   // The database still refuses an issuer who also checked until the contract
   // migration of #4115 ships, so the desk offers no self-issue even when off.
@@ -631,13 +689,15 @@ export function canEditDraft(taf: TafPublic, me: string | null): boolean {
   return taf.status === "draft" && me !== null && taf.drafted_by === me;
 }
 
-/** A draft, or an amendment that can no longer be issued, also after its check. */
+/** A draft, or a TAF that can no longer be issued, also after its check. */
 export function canDiscard(
   taf: TafPublic & { overtaken?: boolean },
   me: string | null
 ): boolean {
   if (canEditDraft(taf, me)) return true;
-  const stranded = taf.status === "checked" && taf.overtaken === true;
+  const stranded =
+    taf.status === "checked" &&
+    (taf.overtaken === true || taf.stopped === true);
   return stranded && me !== null && taf.drafted_by === me;
 }
 
@@ -749,6 +809,8 @@ export function tafActionError(error: unknown): string {
       return detail ?? "You are not allowed to do that.";
     case 404:
       return "This TAF no longer exists. Reload the list.";
+    case 412:
+      return detail ?? NOT_THIS_ACCOUNT;
     case 409:
       return `${detail ?? "This TAF changed after you read it."} Reload it and read it again before you continue.`;
     case 422:

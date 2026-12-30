@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.exceptions import AppValidationError
+from src.feature_flags.releases import MET_TAF_CODE_RULES
+from src.feature_flags.service import is_enabled
 from src.iwxxm import document as iwxxm_document
 from src.iwxxm import taf as iwxxm_taf
 from src.iwxxm.aviation_rules import AviationIssue, validate_aviation
@@ -29,9 +31,21 @@ from .config import aviationmet_settings
 from .exceptions import SecondPersonError, TafNotFoundError, WarningConflictError
 from .models import Taf, TafMessageType, TafStatus
 from .schemas import MAX_LEAD, PAST_TOLERANCE
-from .schemas_taf import MIN_VALIDITY, TafCreate, TafForecast, TafUpdate
-from .service import naive_utc, second_person_required
-from .taf_schedule import require_amendment_validity, require_routine_validity
+from .schemas_taf import (
+    MIN_VALIDITY,
+    ChangeIndicator,
+    TafCreate,
+    TafForecast,
+    TafUpdate,
+)
+from .service import naive_utc, second_person_required, taf_issue_time
+from .taf_schedule import (
+    TafIssueTime,
+    issue_from,
+    require_amendment_validity,
+    require_issue_time,
+    require_routine_validity,
+)
 
 #: Not issued yet, and not set aside.
 _OPEN = (TafStatus.DRAFT.value, TafStatus.CHECKED.value)
@@ -121,8 +135,10 @@ CODING_CHECK_FAILED = AviationIssue(
 IWXXM_ENCODER_FAILED = "The IWXXM encoder failed (see the API log)"
 
 
-def text_of(taf: Taf) -> str:
-    return taf.issued_text or rendering_taf.render_taf(taf, now=utc_now())
+def text_of(taf: Taf, *, legacy_calm: bool = False) -> str:
+    return taf.issued_text or rendering_taf.render_taf(
+        taf, now=utc_now(), legacy_calm=legacy_calm
+    )
 
 
 def fault_place(exc: Exception) -> str:
@@ -131,16 +147,46 @@ def fault_place(exc: Exception) -> str:
     return f"{Path(last.filename).name}:{last.lineno}"
 
 
-def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
-    """What the coding rules say about the text (#4102). Advice for the forecaster:
-    no finding stops a check or an issue, so a wrong rule never holds back a TAF. For the
-    same reason a fault in the rules is shown as a finding, never a failed request.
+def _wind_findings(forecast: TafForecast) -> list[AviationIssue]:
+    issues = []
+    for index, group in enumerate((forecast.base, *forecast.changes)):
+        if group.gust_kt is not None and group.wind_speed_kt is None:
+            message = "A gust needs a wind speed."
+        elif group.wind_speed_kt == 0 and (
+            group.wind_direction_deg or group.gust_kt is not None
+        ):
+            message = "A calm wind (0 kt) has no direction and no gust."
+        else:
+            continue
+        issues.append(
+            AviationIssue(
+                severity="error",
+                code="wind_fields",
+                group="Base forecast" if index == 0 else f"Change group {index}",
+                message=message,
+                rule="WMO-No. 306 FM 51; ICAO Annex 3 App. 5",
+            )
+        )
+    return issues
+
+
+def findings_of(
+    taf: Taf, text: str, *, code_rules: bool = True
+) -> list[AviationIssue] | None:
+    """What the coding rules say about the text (#4102). A warning is advice. An error
+    stops the check and the issue (``errors_of``). A fault in the rules themselves is a
+    warning, so it never holds back a TAF or fails a request.
 
     ``None`` once the TAF is no longer a draft or checked: its text cannot change."""
     if taf.status not in _OPEN:
         return None
     try:
-        return validate_aviation(
+        findings = (
+            _wind_findings(TafForecast.model_validate(taf.forecast))
+            if code_rules
+            else []
+        )
+        return findings + validate_aviation(
             "TAF",
             taf.aerodrome,
             text,
@@ -157,6 +203,70 @@ def findings_of(taf: Taf, text: str) -> list[AviationIssue] | None:
             extra={"area": "aviationmet", "error_type": type(exc).__name__},
         )
         return [CODING_CHECK_FAILED]
+
+
+async def code_rules_on(session: AsyncSession) -> bool:
+    return await is_enabled(session, MET_TAF_CODE_RULES.key)
+
+
+async def _require_writable_forecast(
+    session: AsyncSession, forecast: TafForecast
+) -> None:
+    """Values an API from before these rules cannot read wait for the switch. An
+    amendment copies what is stored already, so it is never held back by this."""
+    probability_tempo = any(
+        change.indicator in (ChangeIndicator.PROB30_TEMPO, ChangeIndicator.PROB40_TEMPO)
+        for change in forecast.changes
+    )
+    vertical_visibility = any(
+        group.vertical_visibility_ft is not None
+        for group in (forecast.base, *forecast.changes)
+    )
+    if (probability_tempo or vertical_visibility) and not await code_rules_on(session):
+        raise AppValidationError(
+            "TAF coding rules are off. PROB TEMPO and vertical visibility cannot be saved."
+        )
+
+
+async def issue_time_in_use(
+    session: AsyncSession, organisation_id: str
+) -> TafIssueTime:
+    """The setting counts once the rules are on; until then a TAF goes out at two hours.
+    One answer for the TAF desk and for the shift, which would else call another TAF late."""
+    if not await code_rules_on(session):
+        return TafIssueTime.TWO_HOURS
+    return await taf_issue_time(session, organisation_id)
+
+
+def errors_of(findings: list[AviationIssue] | None) -> list[AviationIssue]:
+    """What a computer that receives the TAF cannot read, or reads as something else."""
+    return [issue for issue in findings or [] if issue.severity == "error"]
+
+
+#: More would not be read, and the page lists them all.
+_NAMED_ERRORS = 3
+
+
+def _require_coding(taf: Taf) -> None:
+    """Refuse a TAF with a coding error, in one sentence each: where, what and the rule."""
+    errors = errors_of(findings_of(taf, text_of(taf)))
+    if not errors:
+        return
+    named = [
+        f"{f'{issue.group}: ' if issue.group else ''}{issue.message} ({issue.rule})"
+        for issue in errors[:_NAMED_ERRORS]
+    ]
+    if more := len(errors) - len(named):
+        named.append(f"And {more} more.")
+    raise AppValidationError(" ".join(["Correct the TAF first.", *named]))
+
+
+def opens_at(taf: Taf, issue_time: TafIssueTime) -> datetime | None:
+    """When a routine TAF that is not out yet may be issued."""
+    routine = taf.message_type == TafMessageType.ORIGINAL.value
+    if not routine or taf.status not in _OPEN:
+        return None
+    return issue_from(taf.valid_from, issue_time)
 
 
 async def get_taf(
@@ -209,6 +319,7 @@ async def create_taf(
         status=TafStatus.DRAFT.value,
         drafted_by=author.id,
     )
+    await _require_writable_forecast(session, payload.forecast)
     _apply(taf, payload)
     _require_window(taf)
     session.add(taf)
@@ -244,6 +355,7 @@ async def update_taf(
             raise AppValidationError(
                 "An amendment cannot extend past the end of the TAF it amends"
             )
+    await _require_writable_forecast(session, payload.forecast)
     _apply(taf, payload)
     if (
         taf.message_type == TafMessageType.ORIGINAL.value
@@ -259,13 +371,18 @@ async def update_taf(
 async def discard_taf(
     session: AsyncSession, *, organisation_id: str, taf_id: str, actor: User
 ) -> Taf:
-    """A checked TAF is there to be issued. Only an amendment that no longer can be is
-    set aside after its check, or it would wait on the desk until its period ends."""
+    """A checked TAF is there to be issued. Only one that no longer can be (an overtaken
+    amendment, or a coding error found since) is set aside after its check, or it would
+    wait on the desk until its period ends."""
     await _one_at_a_time(session, organisation_id)
     taf = await get_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
-    if taf.status == TafStatus.CHECKED.value and not await overtaken(session, taf):
+    if (
+        taf.status == TafStatus.CHECKED.value
+        and not await overtaken(session, taf)
+        and not await stopped(session, taf)
+    ):
         raise WarningConflictError(
             "A checked TAF can only be discarded when it can no longer be issued"
         )
@@ -290,6 +407,8 @@ async def check_taf(
         if revision != taf.revision:
             raise WarningConflictError("The draft changed since you read it")
         await _require_schedule(session, organisation_id, taf)
+        if await code_rules_on(session):
+            _require_coding(taf)
     transitions.check_taf(
         taf,
         actor_id=actor.id,
@@ -307,6 +426,7 @@ async def issue_taf(
         session, organisation_id=organisation_id, taf_id=taf_id, lock=True
     )
     superseded: Taf | None = None
+    rules = await code_rules_on(session)
     if taf.status == TafStatus.CHECKED.value:
         _require_not_ended(taf)
         if taf.supersedes_id:
@@ -321,6 +441,12 @@ async def issue_taf(
                 raise WarningConflictError("The TAF this amends is no longer issued")
             _require_not_ended(superseded)
             await _require_standing(session, superseded)
+        if rules:
+            # Again: it can have been checked before the rules stopped anything.
+            _require_coding(taf)
+            if taf.supersedes_id is None:
+                issue_time = await taf_issue_time(session, organisation_id)
+                require_issue_time(taf.valid_from, utc_now(), issue_time)
     transitions.issue_taf(
         taf,
         actor_id=actor.id,
@@ -331,7 +457,9 @@ async def issue_taf(
         # A cancellation has no forecast to compare with.
         if superseded.message_type != TafMessageType.CANCELLATION.value:
             taf.delta = delta_against(superseded, taf)
-    taf.issued_text = rendering_taf.render_taf(taf, now=utc_now())
+    taf.issued_text = rendering_taf.render_taf(
+        taf, now=utc_now(), legacy_calm=not rules
+    )
     await session.flush()
     return taf
 
@@ -395,6 +523,13 @@ async def amend_taf(
     session.add(taf)
     await session.flush()
     return taf
+
+
+async def stopped(session: AsyncSession, taf: Taf) -> bool:
+    """Whether a coding error keeps an open TAF from its check and its issue."""
+    if taf.status not in _OPEN or not await code_rules_on(session):
+        return False
+    return bool(errors_of(findings_of(taf, text_of(taf))))
 
 
 async def overtaken(session: AsyncSession, taf: Taf) -> bool:

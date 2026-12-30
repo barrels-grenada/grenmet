@@ -82,8 +82,9 @@ A department's own course on its daily work, taught by one colleague to the next
 separate from training records: a certificate is completed or not and may end, a lesson
 is learned in steps and does not end.
 
-It is off on staging and on the live site until the release switch `hr-training-course`
-is on ([how that works](../agents/landing-switched-off.md)). Off, its addresses answer
+It is on for staging and off on the live site, until the release switch
+`hr-training-course` is on there
+([how that works](../agents/landing-switched-off.md)). Off, its addresses answer
 "not found", its screens are hidden, and the employee search leaves out people found
 only through lesson levels or check results.
 

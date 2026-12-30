@@ -48,7 +48,10 @@ EREGISTER_KEEPS_TYPED = ReleaseSwitch(
 
 #: Lessons, paths and levels in the HR app.
 TRAINING_COURSE = ReleaseSwitch(
-    key="hr-training-course", issue=1890, remove_by=date(2027, 3, 19)
+    key="hr-training-course",
+    issue=1890,
+    remove_by=date(2027, 3, 19),
+    staging=True,
 )
 
 #: The Met Office's shift page, its handover and the record of what was sent (GMS Admin).

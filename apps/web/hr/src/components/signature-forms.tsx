@@ -113,8 +113,9 @@ export function SaveSignatureForm({
       return;
     }
     if (file.type !== "image/png" || file.size > SIGNATURE_MAX_BYTES) {
-      event.target.value = "";
-      setProblem("Choose a PNG picture under 250 KB.");
+      // Nothing is left to save, not an earlier picture either.
+      clear();
+      setProblem("Choose a PNG picture under 250 KB. Nothing is chosen now.");
       return;
     }
     const reader = new FileReader();

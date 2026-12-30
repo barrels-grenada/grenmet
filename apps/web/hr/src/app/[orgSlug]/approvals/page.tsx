@@ -3,6 +3,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { DecisionForm } from "@/components/approval-forms";
 import { openApprovals } from "@/components/approval-gate";
+import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { env } from "@/env";
@@ -27,7 +28,7 @@ export const metadata: Metadata = { title: "Approvals" };
 export const dynamic = "force-dynamic";
 
 const LINK_CLASS =
-  "inline-flex min-h-11 items-center font-medium underline underline-offset-4";
+  "inline-flex min-h-11 min-w-11 items-center font-medium underline underline-offset-4";
 
 interface ApprovalsProps {
   params: Promise<{ orgSlug: string }>;
@@ -69,7 +70,7 @@ export default async function ApprovalsPage({
           </Link>
         ) : null}
       </MyScreenHeader>
-      {notice ? <p role="status">{notice}</p> : null}
+      {notice ? <DoneMessage>{notice}</DoneMessage> : null}
       <Requests load={load} orgSlug={organisation.slug} />
     </OrganisationPage>
   );

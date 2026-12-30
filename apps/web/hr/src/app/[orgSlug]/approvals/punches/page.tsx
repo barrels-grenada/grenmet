@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PunchForm } from "@/components/approval-forms";
 import { openApprovals } from "@/components/approval-gate";
+import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { BackLink } from "@/components/setup-screen";
@@ -55,7 +56,7 @@ export default async function PunchesPage({
         Staff recorded these arrivals and departures from their phone. They
         count as attendance only once you approve them.
       </p>
-      {notice ? <p role="status">{notice}</p> : null}
+      {notice ? <DoneMessage>{notice}</DoneMessage> : null}
       <Punches keys={keys} load={load} orgSlug={organisation.slug} />
     </OrganisationPage>
   );
@@ -99,10 +100,10 @@ function Punches({
             const kind = arrival ? "Arrival" : "Departure";
             return (
               <li
-                className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
+                className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-start lg:justify-between"
                 key={punch.id}
               >
-                <div className="space-y-0.5 text-sm">
+                <div className="min-w-0 space-y-0.5 text-sm wrap-anywhere">
                   <p className="font-medium">
                     {kind} of {punch.employee_name}
                   </p>

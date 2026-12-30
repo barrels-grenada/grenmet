@@ -2,6 +2,7 @@ import "server-only";
 
 import type { HrMeOrganisationPublic } from "@barrelsgd/api-client";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { NOT_CHECKED } from "@/lib/page-account";
 import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -31,6 +32,9 @@ export async function openAction(
     return { ok: false, state: refused(refusal) };
   }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
+  if (access.state === "unavailable") {
+    return { ok: false, state: refused(NOT_CHECKED) };
+  }
   return access.state === "granted"
     ? {
         accessToken: session.accessToken,

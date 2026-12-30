@@ -52,21 +52,21 @@ export async function decideRequestAction(
   data: FormData
 ): Promise<DecisionState> {
   const opened = await openAction(orgSlug, "approvals", data, NO_ACCESS);
-  if (!opened.ok) {
-    return opened.state;
-  }
   const decision = formText(data, "decision");
+  // The box with a typed reason is only on the page while its rules are.
+  const fail = (message: string): DecisionState => ({
+    ...refused(message),
+    rules: decision === "APPROVE" ? previous.rules : undefined,
+  });
+  if (!opened.ok) {
+    return fail(opened.state.message);
+  }
   if (!isDecision(decision)) {
     return refused("Choose what to do with this request.");
   }
   const note = decision === "RETURN" ? formText(data, "note") : "";
   const ruleReason =
     decision === "APPROVE" ? formText(data, "rule_reason") : "";
-  // The box with a typed reason is only on the page while its rules are.
-  const fail = (message: string): DecisionState => ({
-    ...refused(message),
-    rules: decision === "APPROVE" ? previous.rules : undefined,
-  });
   const problem = noteProblem(decision, note, ruleReason);
   if (problem) {
     return fail(problem);

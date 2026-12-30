@@ -605,21 +605,27 @@ async def test_a_superseded_reading_is_replaced_by_its_correction(
         (day,) = await register_source.observed_days("78958", DAY, DAY)
         return day.max_c
 
-    async def move(row: UUID, **values: object) -> None:
-        names = ", ".join(f"{name} = :{name}" for name in values)
-        await register.execute(
-            text(f"UPDATE register_observations SET {names} WHERE id = :id"),  # noqa: S608
-            {"id": row, **values},
-        )
-        await register.commit()
-
-    await move(first, state="superseded", superseded_from="accepted")
+    await register.execute(
+        text(
+            "UPDATE register_observations SET state = 'superseded', "
+            "superseded_from = 'accepted' WHERE id = :id"
+        ),
+        {"id": first},
+    )
+    await register.commit()
     correction = await _reading(
         register, at(10, 18), state="draft", supersedes=first, s3_max_temp="310"
     )
     # The accepted reading counts until its correction is accepted.
     assert await highest() == Decimal("40.0")
-    await move(correction, state="accepted", qc_at=at(11, 9))
+    await register.execute(
+        text(
+            "UPDATE register_observations SET state = 'accepted', qc_at = :qc_at "
+            "WHERE id = :id"
+        ),
+        {"id": correction, "qc_at": at(11, 9)},
+    )
+    await register.commit()
     assert await highest() == Decimal("31.0")
 
 

@@ -29,7 +29,7 @@ vi.mock("@/lib/account-links", () => ({
     return url && `${url}?for=${account}`;
   },
 }));
-vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
+vi.mock("@/app/actions", () => ({ signOutThisDeviceAction: vi.fn() }));
 vi.mock("./actions", () => ({ agreeAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
   AuthShell: ({ children }: { children: React.ReactNode }) => (

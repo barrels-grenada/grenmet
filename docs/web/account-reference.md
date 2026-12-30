@@ -17,7 +17,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
-  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none ends only this app's session; in an outage only this app's session ends (`signOutOfAllAppsResponse`, `@barrelsgd/auth`). Registry key `account`
+  `/auth/logout` (the avatar menu's "Sign out") signs out of this device, every Barrels app included (ADR-0086, "one Sign out"); `/auth/logout-all` ("Sign out everywhere" on Your devices) ends every session on every device and lands on auth's "signed out of your Barrels account" page (`all=1`). The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none, or an outage, ends this device only (`signOutOfAllAppsResponse`, `refuseSignOutOfOther`, `@barrelsgd/auth`). Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
   (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub

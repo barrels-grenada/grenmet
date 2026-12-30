@@ -53,7 +53,7 @@ describe("logout", () => {
     expect(logoutSession).not.toHaveBeenCalled();
   });
 
-  it("ends only this app's session", async () => {
+  it("signs out of this device", async () => {
     readSessionCookie.mockResolvedValue("admin-session");
     await post("text/html");
     expect(logoutSession).toHaveBeenCalledWith("admin-session");

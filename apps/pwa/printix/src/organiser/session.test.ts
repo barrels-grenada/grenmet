@@ -349,7 +349,7 @@ describe("refresh", () => {
       .filter(([request]) => request.url.endsWith("/auth/sessions/logout"))
       .map(([request]) => request.clone().json());
     await expect(Promise.all(logoutTokens)).resolves.toEqual([
-      { session_token: OLD_SESSION },
+      { session_token: OLD_SESSION, this_device: true },
       { session_token: NEW_SESSION },
     ]);
     expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
@@ -374,7 +374,7 @@ describe("sign-out", () => {
 
     expect(countCalls(spy, LOGOUT)).toBe(1);
     const body = await spy.mock.calls[0]?.[0].json();
-    expect(body).toEqual({ session_token: NEW_SESSION });
+    expect(body).toEqual({ session_token: NEW_SESSION, this_device: true });
     expect(window.sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
     expect(session.needsFreshCredential()).toBe(true);
     expect(session.hasSession()).toBe(false);

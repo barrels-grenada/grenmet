@@ -378,6 +378,20 @@ describe("JanitorSession taking over from a session already on the phone", () =>
     expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-9");
   });
 
+  it("ends every app on this phone for a press on Sign out", async () => {
+    const session = sessionWith(fakeStorage());
+    await session.takeOver(parseLogin(loginBody({ sessionToken: "s-9" })));
+    const sent: unknown[] = [];
+    routeFetch({
+      [LOGOUT]: async (request) => {
+        sent.push(await request.json());
+        return json(200, {});
+      },
+    });
+    await session.signOut(session.person()?.id ?? null);
+    expect(sent).toEqual([{ session_token: "s-9", this_device: true }]);
+  });
+
   it("ends nothing when no session was stored", async () => {
     const storage = fakeStorage();
     const ended = server({});

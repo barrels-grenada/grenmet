@@ -24,6 +24,9 @@ interface PageProps {
 }
 
 const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
+/** The account page that has "Sign out everywhere". */
+const TO_END_EVERY_SESSION =
+  "To end every session, sign in again and choose Sign out everywhere under Your devices in your account.";
 // min-h-11 = 44 px, the tap target in this app's AGENTS.md.
 const BUTTON = secondaryButtonClass;
 
@@ -41,7 +44,7 @@ const NO_LIVE_SESSION = new Set([401, 403, 422]);
 
 /**
  * The account that is signed in here, or null. A cookie can outlive its session
- * (revoked by "sign out of all apps"). `unknown` in an outage, and for a work
+ * (revoked by "Sign out everywhere"). `unknown` in an outage, and for a work
  * sign-in that is locked after its hour.
  */
 async function liveAccount(): Promise<
@@ -65,7 +68,7 @@ async function liveAccount(): Promise<
 
 /**
  * The app was left, but nobody can say whether the account session is still open
- * here. The form names no account, so it ends this browser's session only.
+ * here. The form names no account, so it never reaches another device.
  */
 function MayStillBeSignedIn({
   app,
@@ -106,9 +109,9 @@ function NothingLeft({ requested }: { requested: string | null }) {
       <AuthHeading
         title={known ? `You signed out of ${left}` : "You're signed out"}
       >
-        Your Barrels account is not signed in on this browser. Other devices or
-        apps may still be signed in. To end every session, sign in again and
-        choose Sign out of all apps.
+        Your Barrels account is not signed in on this device. An app that is
+        already open may show your name until you reload it. Your other devices
+        may still be signed in. {TO_END_EVERY_SESSION}
       </AuthHeading>
       <a className={BUTTON} href={knownHref ?? SIGN_IN_HREF}>
         {knownHref ? `Sign in to ${left}` : "Sign in"}
@@ -127,10 +130,10 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const requested = readQueryParam(params.app);
   const everywhere = readQueryParam(params.all) === "1";
-  // Only the exact values the this-phone action sends; nothing from the query
+  // Only the exact values the this-device action sends; nothing from the query
   // string is rendered.
   const done = readQueryParam(params.done);
-  const thisPhone = done === "phone";
+  const thisDevice = done === "phone";
   // The sign-out buttons below are for this account only.
   const account = await liveAccount();
   if (account === "unknown") {
@@ -139,8 +142,8 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     );
   }
   // A phone app's Sign out (ADR-0086) sends `device=1`: the phone is probably
-  // shared, so offer to end this browser's account session, which an app sign-out
-  // leaves alive.
+  // shared. An app of a release that ended only its own session leaves this
+  // browser's account session alive, so offer to end it.
   const phoneApp =
     readQueryParam(params.device) === "1" &&
     requested &&
@@ -174,17 +177,16 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     );
   }
 
-  // "Sign out of Barrels on this phone" ends this browser's auth session only.
-  // Say what that did not end, so a shared phone is not left trusting it.
-  if (thisPhone && !everywhere && !account) {
+  // "Sign out" ends this browser's account session and the apps opened with it. An
+  // app opened before the browser was remembered can stay, so say how to check.
+  if (thisDevice && !everywhere && !account) {
     return (
       <AuthShell>
-        <AuthHeading title="You're signed out of Barrels on this phone">
-          We ended your Barrels sign-in on this phone. Open the staff apps you
-          used here and check that they ask you to sign in. Other apps already
-          open on this phone stay signed in until you sign out of them or their
-          session ends, and your other devices are still signed in. To end every
-          session, sign in again and choose Sign out of all apps.
+        <AuthHeading title="You're signed out on this device">
+          We ended your Barrels sign-in here and the apps you opened with it. If
+          an app still shows your name, reload it, and sign out there if your
+          name stays. Your other devices are still signed in.{" "}
+          {TO_END_EVERY_SESSION}
         </AuthHeading>
         <a className={BUTTON} href={SIGN_IN_HREF}>
           Sign in
@@ -197,10 +199,10 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   if (done === "phone-unconfirmed" && !everywhere && !account) {
     return (
       <AuthShell>
-        <AuthHeading title="Your sign-in was cleared on this phone">
-          We could not confirm that the staff apps you opened with it are signed
-          out. Open each of them on this phone and sign out there. To end every
-          session, sign in again and choose Sign out of all apps.
+        <AuthHeading title="Your sign-in was cleared on this device">
+          We could not confirm that the apps you opened with it are signed out.
+          Open each of them on this device and sign out there.{" "}
+          {TO_END_EVERY_SESSION}
         </AuthHeading>
         <a className={BUTTON} href={SIGN_IN_HREF}>
           Sign in
@@ -257,8 +259,8 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
       <AuthHeading title={`You signed out of ${name}`}>
         <span className="wrap-anywhere">
           This browser is still signed in to Barrels as {account.name}, so
-          opening {name} again signs in as {account.name}. Sign out of all apps
-          ends every session of that account.
+          opening {name} again signs in as {account.name}. Sign out everywhere
+          ends every session of that account, on every device.
         </span>
       </AuthHeading>
       <div className="grid gap-3">
@@ -271,7 +273,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
           <input name="account" type="hidden" value={account.id} />
           <input name="returnTo" type="hidden" value="/signed-out?all=1" />
           <button className={BUTTON} type="submit">
-            Sign out of all apps
+            Sign out everywhere
           </button>
         </form>
         <a className={BUTTON} href="/">

@@ -29,7 +29,8 @@ interface AvatarMenuProps {
 
 /**
  * The header avatar. It opens the person's name and email, the theme choice
- * (Light, Dark, System) and sign-out of this app.
+ * (Light, Dark, System) and sign-out of this device ("Sign out everywhere" is on
+ * the page "Your devices").
  */
 export function AvatarMenu({
   account,
@@ -71,7 +72,7 @@ export function AvatarMenu({
           <ThemeMenuItems />
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <form action="/auth/logout-all" method="post">
+        <form action="/auth/logout" method="post">
           <input name="account" type="hidden" value={account} />
           <DropdownMenuItem
             nativeButton

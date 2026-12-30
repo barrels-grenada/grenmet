@@ -76,4 +76,4 @@ production deploys need the owner's go. For an incident, start with the
 
 Do not roll back the API image to a release from before encrypted TOTP support without
 reading the warning in the incident runbook (Rollback). To end all sessions, use
-**Sign out of all apps** in Auth or **Log out on every device** in GMS Admin.
+**Sign out everywhere** under Your devices in the account, or in the GMS Admin menu.

@@ -52,8 +52,7 @@ export class AppSession extends PhoneSession<SessionLoginResponse> {
       api: {
         connect: (getHeaders) =>
           configureApiClient({ baseURL: options.origin, getHeaders }),
-        logout: (session_token, signal) =>
-          authLogoutSession({ body: { session_token }, signal }),
+        logout: (body, signal) => authLogoutSession({ body, signal }),
         refresh: async (session_token, signal) => {
           const { data } = await authRefreshSession({
             body: { session_token },

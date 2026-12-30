@@ -68,7 +68,7 @@ vi.mock("./actions", () => ({
   joinApp: vi.fn(),
   signInAgain: vi.fn(),
 }));
-vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
+vi.mock("@/app/actions", () => ({ signOutThisDeviceAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
   AuthShell: ({ children }: { children: React.ReactNode }) => (
     <main>{children}</main>

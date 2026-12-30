@@ -436,7 +436,7 @@ export class BusSession {
       this.clear(null);
       try {
         if (token !== null) {
-          await requestLogout(token);
+          await requestLogout(token, { this_device: true });
         }
       } catch (error) {
         reportError(error, "bus-sign-out");
@@ -713,9 +713,13 @@ async function requestRefresh(
   return login;
 }
 
-async function requestLogout(sessionToken: string): Promise<void> {
+/** `this_device` ends every app opened in this browser: a person's own Sign out only. */
+async function requestLogout(
+  sessionToken: string,
+  reach: { readonly this_device?: true } = {}
+): Promise<void> {
   await authLogoutSession({
-    body: { session_token: sessionToken },
+    body: { session_token: sessionToken, ...reach },
     signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
   });
 }

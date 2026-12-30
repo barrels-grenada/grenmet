@@ -541,6 +541,127 @@ async def test_log_out_of_an_everyday_app_ends_only_that_app(
     assert (await exchange(async_client, account)).status_code == 200
 
 
+# --- "Sign out" pressed by the person: this device (ADR-0086) ----------------------
+
+
+async def is_open(db: Any, secret: str) -> bool:
+    """Read from the row: the test person has no role in the everyday apps."""
+    row = await sessions.get_session_by_secret(session=db, session_secret=secret)
+    assert row is not None
+    await db.refresh(row)
+    return row.revoked_at is None
+
+
+async def sign_out_here(client, secret: str) -> None:
+    done = await client.post(
+        f"{SESSIONS}/logout", json={"session_token": secret, "this_device": True}
+    )
+    assert done.status_code == 200, done.text
+
+
+@pytest.mark.parametrize("pressed_in", [None, "account", "events", "bookings", "hr"])
+async def test_sign_out_in_any_app_leaves_nothing_open_for_the_next_person(
+    async_client, db_async, clock, person, pressed_in
+):
+    """The shared computer: the next person opens the account page, or any app."""
+    browser = Browser(db_async, person)
+    opened = {
+        name: (await browser.open(name))[1]
+        for name in (None, "account", "events", "bookings", "hr")
+    }
+    advance(clock, seconds=5)
+    _, elsewhere = await Browser(db_async, person).open("events")
+
+    await sign_out_here(async_client, opened[pressed_in])
+
+    for name, secret in opened.items():
+        assert not await is_open(db_async, secret), name
+    assert await is_open(db_async, elsewhere)
+
+
+async def test_sign_out_reaches_an_app_opened_from_an_earlier_sign_in_here(
+    async_client, db_async, clock, person
+):
+    """Staff sign in every day; Monday's Events page is still open on Tuesday."""
+    _, monday = await sessions.create_session(
+        session=db_async, user=person, enforce_approval=False
+    )
+    source = await sessions.get_session_by_secret(
+        session=db_async, session_secret=monday
+    )
+    assert source is not None
+    _, events = await sessions.create_session(
+        session=db_async,
+        user=person,
+        app_name="events",
+        enforce_approval=False,
+        mfa_source_session=source,
+        signed_in_at=source.signed_in_at,
+    )
+    advance(clock, hours=13)
+    _, tuesday = await sessions.create_session(
+        session=db_async, user=person, enforce_approval=False
+    )
+    advance(clock, minutes=1)
+    _, phone = await sessions.create_session(
+        session=db_async, user=person, enforce_approval=False
+    )
+    await async_client.post(
+        f"{SESSIONS}/logout",
+        json={"session_token": monday, "next_session_token": tuesday},
+    )
+    assert not await is_open(db_async, monday)
+    assert await is_open(db_async, events)
+    held = await sessions.get_session_by_secret(session=db_async, session_secret=events)
+    assert held is not None
+    _, events = await sessions.rotate_session(
+        session=db_async, db_session=held, user=person
+    )
+    assert await is_open(db_async, events)
+
+    await sign_out_here(async_client, tuesday)
+
+    assert not await is_open(db_async, events)
+    assert await is_open(db_async, phone)
+
+
+async def test_another_person_who_signs_in_here_ends_all_of_the_one_before(
+    async_client, db_async, person
+):
+    before = Browser(db_async, person)
+    _, account = await before.open(None)
+    _, events = await before.open("events")
+    colleague = await make_user(db_async)
+    _, theirs = await sessions.create_session(
+        session=db_async, user=colleague, enforce_approval=False
+    )
+
+    await async_client.post(
+        f"{SESSIONS}/logout",
+        json={"session_token": account, "next_session_token": theirs},
+    )
+
+    assert not await is_open(db_async, events)
+    assert await is_open(db_async, theirs)
+
+
+async def test_a_successor_that_is_unknown_changes_no_rule(
+    async_client, db_async, person
+):
+    browser = Browser(db_async, person)
+    _, account = await browser.open(None)
+    _, events = await browser.open("events")
+    _, hr = await browser.open("hr")
+
+    await async_client.post(
+        f"{SESSIONS}/logout",
+        json={"session_token": account, "next_session_token": "x" * 40},
+    )
+
+    assert not await is_open(db_async, hr)
+    assert await is_open(db_async, events)
+
+
 # --- Passkey ---------------------------------------------------------------------
 
 

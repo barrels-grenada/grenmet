@@ -88,7 +88,9 @@ GAA Admin retains the staff gate. See the [CMS access guide](../../apps/web/cms/
   sign-in sends the browser back through the live account session and signs it
   in again, so gaa-admin and cms now land on `auth.barrels.gd/signed-out`, which
   offers Sign in again or Sign out of all apps. Apps whose pages are public
-  (Events, gms, mbia) are unchanged.
+  (Events, gms, mbia) are unchanged. Since 30 December 2026 a Sign out ends every
+  app on this device (ADR-0086, amendment "one Sign out"), so that page then has
+  nobody left to offer it for.
 
 ## Simple join amendment — 16 October 2026
 

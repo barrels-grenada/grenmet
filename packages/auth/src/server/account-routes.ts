@@ -70,7 +70,7 @@ export async function accountStatusResponse(
   }
 }
 
-/** `POST /auth/logout`: end this site's session only. */
+/** `POST /auth/logout`: sign out of this browser, every app included. */
 export async function signOutResponse(
   config: AuthConfig,
   request: NextRequest
@@ -102,17 +102,25 @@ async function postedAccount(request: Request): Promise<string | null> {
   }
 }
 
-/** Whether a staff app's session, open or locked, is known to belong to another account. */
+/**
+ * Whether this app's session is known to belong to another account. A staff app's own
+ * state also answers while it is locked; any other app has no lock and no state.
+ */
 async function isOfOther(
   config: AuthConfig,
   account: string
 ): Promise<boolean> {
   const state = await readSessionState(config).catch(() => null);
-  return state !== null && state.account !== account;
+  if (state) return state.account !== account;
+  const sessionToken = await readSessionCookie(config);
+  const owner =
+    sessionToken &&
+    (await sessionAccountId(config, sessionToken).catch(() => null));
+  return Boolean(owner) && owner !== account;
 }
 
 /**
- * What a "Sign out of all apps" press ended, by the account its page was drawn
+ * What a "Sign out everywhere" press ended, by the account its page was drawn
  * for: `everywhere` only when the API confirmed it; `kept` (nothing) when another
  * account is signed in now; `here` when no session was left, in an outage, or when
  * the form names no account (a page from before an update), so a sign-out is never
@@ -136,7 +144,7 @@ async function endAllSessions(
   }
   // Locked, it still belongs to its person, and is not another one's to end.
   if (account && (await isOfOther(config, account))) return "kept";
-  // This app's session only: never reach another person's other devices.
+  // This browser only: never reach another person's other devices.
   await logoutSession(config, sessionToken).catch(() => undefined);
   return "here";
 }
@@ -175,7 +183,7 @@ function nobodySignedOut(): NextResponse {
 }
 
 /**
- * For a staff app's `POST /auth/logout`: the answer when the form names another account
+ * For an app's `POST /auth/logout`: the answer when the form names another account
  * than the one signed in now, open or locked, and null when the sign-out may go on. It
  * goes on too for a form that names nobody and when nobody can say whose session it is.
  */

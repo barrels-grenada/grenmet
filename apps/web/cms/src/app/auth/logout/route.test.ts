@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const logoutSession = vi.hoisted(() => vi.fn());
 const clearSessionCookieOnResponse = vi.hoisted(() => vi.fn());
+const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
 vi.mock("../../../lib/auth-config", () => ({
   getAuthConfig: () => ({ authAppUrl: "https://auth.barrels.test" }),
 }));
@@ -10,6 +11,7 @@ vi.mock("@barrelsgd/auth/server", () => ({
   clearSessionCookieOnResponse,
   logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
 }));
 
 vi.mock("../../../lib/request-guards", () => ({
@@ -50,6 +52,16 @@ describe("POST /auth/logout", () => {
     readSessionCookie.mockResolvedValue("cms-session");
     logoutSession.mockRejectedValue(new Error("revoked"));
     expect((await post()).status).toBe(303);
+  });
+
+  it("ends nothing for a page that was opened for another account", async () => {
+    readSessionCookie.mockResolvedValue("cms-session");
+    refuseSignOutOfOther.mockResolvedValue(
+      new Response("Nobody was signed out", { status: 409 })
+    );
+    expect((await post()).status).toBe(409);
+    expect(logoutSession).not.toHaveBeenCalled();
+    expect(clearSessionCookieOnResponse).not.toHaveBeenCalled();
   });
 
   it("refuses cross-site posts", async () => {

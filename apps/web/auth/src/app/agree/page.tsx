@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
-import { signOutAction } from "@/app/actions";
+import { signOutThisDeviceAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import {
   errorBoxClass,
@@ -120,7 +120,7 @@ export default async function AgreePage({ searchParams }: PageProps) {
           Not ready to agree? You can sign out without agreeing.
         </p>
       )}
-      <form action={signOutAction}>
+      <form action={signOutThisDeviceAction}>
         <input name="account" type="hidden" value={person?.id ?? ""} />
         <button className={`${textLinkClass} text-body-sm`} type="submit">
           Sign out instead

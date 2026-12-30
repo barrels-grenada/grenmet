@@ -29,7 +29,7 @@ function post(origin: string | null = "https://bookings.example.test") {
 }
 
 describe("bookings logout", () => {
-  it("ends this app's session and stays on Bookings' own public home", async () => {
+  it("signs out of this device and stays on Bookings' own public home", async () => {
     readSessionCookie.mockResolvedValue("bookings-session");
     const response = await post();
     expect(logoutSession).toHaveBeenCalledWith({}, "bookings-session");

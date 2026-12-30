@@ -21,6 +21,13 @@ export interface LoginAnswer {
   readonly user: { readonly email: string; readonly id: string };
 }
 
+/** What the API's sign-out takes. */
+export interface LogoutBody {
+  readonly session_token: string;
+  /** Ends every app the person opened in this browser, not this one alone. */
+  readonly this_device?: true;
+}
+
 /**
  * The app's own API client: the kit has none. Both calls must pass `signal` on and
  * throw the client's error for a refusal (`isHttpError`).
@@ -28,10 +35,8 @@ export interface LoginAnswer {
 export interface SessionApi<Login extends LoginAnswer = LoginAnswer> {
   /** Points the client at the API with these headers on every call. */
   readonly connect: (headers: () => Record<string, string>) => void;
-  readonly logout: (
-    sessionToken: string,
-    signal: AbortSignal
-  ) => Promise<unknown>;
+  /** `body` as it is: `this_device` is there only for a person's own Sign out. */
+  readonly logout: (body: LogoutBody, signal: AbortSignal) => Promise<unknown>;
   /** The answer, checked against the schema. */
   readonly refresh: (
     sessionToken: string,
@@ -404,7 +409,7 @@ export class PhoneSession<Login extends LoginAnswer = LoginAnswer> {
       this.askFresh(true);
       try {
         if (token !== null) {
-          await this.requestLogout(token);
+          await this.requestLogout(token, { this_device: true });
         }
       } catch (error) {
         reportError(error, `${this.app}-sign-out`);
@@ -673,8 +678,14 @@ export class PhoneSession<Login extends LoginAnswer = LoginAnswer> {
     );
   }
 
-  private async requestLogout(sessionToken: string): Promise<void> {
-    await this.api.logout(sessionToken, AbortSignal.timeout(LOGOUT_TIMEOUT_MS));
+  private async requestLogout(
+    sessionToken: string,
+    reach: Pick<LogoutBody, "this_device"> = {}
+  ): Promise<void> {
+    await this.api.logout(
+      { session_token: sessionToken, ...reach },
+      AbortSignal.timeout(LOGOUT_TIMEOUT_MS)
+    );
   }
 }
 

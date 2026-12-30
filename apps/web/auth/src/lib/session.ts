@@ -26,6 +26,7 @@ import {
   requestPasswordRecovery as _requestPasswordRecovery,
   writeSessionCookie as _writeSessionCookie,
   authApiFetch,
+  endReplacedSession,
 } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
 import { reportError } from "./report-error";
@@ -74,7 +75,8 @@ export function readSessionCookie(): Promise<string | null> {
 
 /**
  * Puts a new sign-in in this browser. The one it replaces ends, with the staff apps it
- * opened (ADR-0086): nothing here could sign them out later.
+ * opened (ADR-0086). Everyday apps of the same person stay open and end with the new
+ * sign-in; another person's end now.
  */
 export async function writeSessionCookie(
   sessionToken: string,
@@ -85,8 +87,9 @@ export async function writeSessionCookie(
   if (!replaced || replaced === sessionToken) return;
   // The new sign-in stands whatever comes of this. Its secret is gone from the browser
   // now, so a failure is tried once more and then reported.
-  await logoutSession(replaced)
-    .catch(() => logoutSession(replaced))
+  const end = () => endReplacedSession(getAuthConfig(), replaced, sessionToken);
+  await end()
+    .catch(end)
     .catch((error: unknown) => reportError(error, "replaced-sign-in"));
 }
 

@@ -29,8 +29,8 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
     answers for somebody else, so it goes to sign-in (`replaced`) and sends nothing. A sale it may
     have sent stays stored under its own person; a sign-out deletes only the records it has named
     (`deleteRecords`), none while the person is unknown, and ends only the person it names. A failed sign-in signs nobody out and says who is still signed in. Tests: `second-sign-in.test.tsx`.
-  - **Sign out** ends the app session, then (online) opens `auth.barrels.gd/signed-out?app=shopkeeper&device=1`
-    so the person can end this phone's Barrels account session; `shopkeeper.fresh-sign-in`
+  - **Sign out** ends every Barrels app in this browser (`this_device`, ADR-0086), then (online) opens
+    `auth.barrels.gd/signed-out?app=shopkeeper&device=1`, which says so; `shopkeeper.fresh-sign-in`
     (a not-secret flag in `localStorage`) makes the next sign-in send `prompt=login` until a
     sign-in lands, which is the offline fallback.
   - **Session length:** no cap of its own: the everyday rule applies (30 days, 14 days

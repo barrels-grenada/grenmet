@@ -136,6 +136,11 @@ describe("signOutResponse", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       "http://api.test/api/v1/auth/sessions/logout"
     );
+    // The person pressed Sign out: every app in this browser, no other device.
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      session_token: "secret",
+      this_device: true,
+    });
     expect(response.cookies.get("weather_session")?.value).toBe("");
   });
 });
@@ -150,6 +155,36 @@ function stateOf(account: string) {
     passkey: false,
     password: true,
     status: "locked",
+  });
+}
+
+/** What the API answers for the open session of an account. */
+function sessionOf(signedIn: string) {
+  return Response.json({
+    access_token: "t",
+    token_type: "bearer",
+    access_token_expires_at: "2030-01-01T00:00:00Z",
+    session_expires_at: "2030-02-01T00:00:00Z",
+    session: {
+      id: "0b1f7c9e-0000-4000-8000-000000000001",
+      user_id: signedIn,
+      client_type: "web",
+      app_name: "weather",
+      user_agent: null,
+      ip_address: null,
+      expires_at: "2030-02-01T00:00:00Z",
+      last_used_at: "2030-01-01T00:00:00Z",
+      revoked_at: null,
+      created_at: "2030-01-01T00:00:00Z",
+      updated_at: "2030-01-01T00:00:00Z",
+    },
+    user: {
+      id: signedIn,
+      email: "kezia@example.com",
+      full_name: "Kezia Mitchell",
+      is_active: true,
+      is_superuser: false,
+    },
   });
 }
 
@@ -184,8 +219,25 @@ describe("refuseSignOutOfOther", () => {
     ["an outage", ANN, () => Response.json({ detail: "x" }, { status: 503 })],
   ])("lets %s sign out", async (_, account, answer) => {
     jar.set("weather_session", "secret");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer());
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(answer())
+    );
     expect(await press(account)).toBeNull();
+  });
+  // An everyday app has no lock, so the API has no state for it (404).
+  it.each([
+    ["refuses a page of another account", ANN, 409],
+    ["lets the person of the page sign out", BEN, undefined],
+  ])("%s in an everyday app", async (_, account, status) => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+      Promise.resolve(
+        String(input).endsWith("/access-token")
+          ? sessionOf(BEN)
+          : Response.json({ detail: "x" }, { status: 404 })
+      )
+    );
+    expect((await press(account))?.status).toBe(status);
   });
 });
 
@@ -220,34 +272,7 @@ describe("signOutOfAllAppsResponse", () => {
           Response.json({ detail: "x" }, { status: signedIn })
         );
       }
-      return Promise.resolve(
-        Response.json({
-          access_token: "t",
-          token_type: "bearer",
-          access_token_expires_at: "2030-01-01T00:00:00Z",
-          session_expires_at: "2030-02-01T00:00:00Z",
-          session: {
-            id: "0b1f7c9e-0000-4000-8000-000000000001",
-            user_id: signedIn,
-            client_type: "web",
-            app_name: "weather",
-            user_agent: null,
-            ip_address: null,
-            expires_at: "2030-02-01T00:00:00Z",
-            last_used_at: "2030-01-01T00:00:00Z",
-            revoked_at: null,
-            created_at: "2030-01-01T00:00:00Z",
-            updated_at: "2030-01-01T00:00:00Z",
-          },
-          user: {
-            id: signedIn,
-            email: "kezia@example.com",
-            full_name: "Kezia Mitchell",
-            is_active: true,
-            is_superuser: false,
-          },
-        })
-      );
+      return Promise.resolve(sessionOf(signedIn));
     });
     return calls;
   }

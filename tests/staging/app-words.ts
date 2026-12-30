@@ -56,10 +56,7 @@ export const CONTINUE = /^continue$/iu;
 export const SIGN_IN_PREFIX = /^sign in/iu;
 export const SIGN_IN_OR_CREATE = /^sign in or create an account/iu;
 export const HR_SIGN_IN = /^sign in or create an account for barrels hr$/iu;
-export const SIGNED_OUT_OF_APP = /^you signed out of /iu;
-export const SIGN_OUT_THIS_DEVICE = /^sign out of barrels on this phone$/iu;
-export const SIGNED_OUT_THIS_PHONE =
-  /^you.re signed out of barrels on this phone$/iu;
+export const NOBODY_SIGNED_IN = /^you.re signed out$/iu;
 export const ACCOUNT_MENU = /your account menu$/iu;
 export const SIGN_OUT_ITEM = /^sign out$/iu;
 
@@ -253,24 +250,12 @@ export const APP_WORDS: AppWord[] = [
     shown: ["Sign in or create an account for Barrels HR"],
   },
   {
-    name: "SIGNED_OUT_OF_APP",
-    pattern: SIGNED_OUT_OF_APP,
-    sources: [at(AUTH_SIGNED_OUT, `\`You signed out of ${hole("label")}\``)],
-  },
-  {
-    name: "SIGN_OUT_THIS_DEVICE",
-    pattern: SIGN_OUT_THIS_DEVICE,
-    sources: [
-      at(AUTH_SIGNED_OUT, 'type="submit"> Sign out of Barrels on this phone <'),
-    ],
-  },
-  {
-    name: "SIGNED_OUT_THIS_PHONE",
-    pattern: SIGNED_OUT_THIS_PHONE,
+    name: "NOBODY_SIGNED_IN",
+    pattern: NOBODY_SIGNED_IN,
     sources: [
       at(
         AUTH_SIGNED_OUT,
-        'title="You\'re signed out of Barrels on this phone"'
+        `title={known ? \`You signed out of ${hole("left")}\` : "You're signed out"`
       ),
     ],
   },

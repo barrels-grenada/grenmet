@@ -78,9 +78,9 @@ export async function continueAsAccount(formData: FormData): Promise<void> {
 }
 
 /**
- * "Sign in again" (`prompt=login`) and "Use another account": ends this browser's
- * account session when it is the one the screen was drawn for (for another one the
- * screen comes again), then signs in from scratch and returns to /continue without
+ * "Sign in again" (`prompt=login`) and "Use another account": signs this browser out,
+ * every app included, when its account is the one the screen was drawn for (for
+ * another one the screen comes again), then signs in from scratch and returns to /continue without
  * the prompt, so the next code is issued only after a fresh credential. Other devices
  * keep theirs.
  */

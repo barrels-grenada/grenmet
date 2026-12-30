@@ -34,8 +34,8 @@ export async function continueAsSignedIn(formData: FormData): Promise<void> {
 }
 
 /**
- * "Use another account": ends this browser's account session only, then signs in.
- * Ends only the session of the account the question named; for another one, the
+ * "Use another account": signs this browser out, every app included, then signs in.
+ * Ends only the sessions of the account the question named; for another one, the
  * question comes again.
  */
 export async function signInAsAnotherPerson(formData: FormData): Promise<void> {

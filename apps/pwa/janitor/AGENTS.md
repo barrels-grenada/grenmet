@@ -29,9 +29,8 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
     work as them, then asks if anybody else's is left. **A press deletes exactly the jobs it counted**
     (`counted.ts`, `deleteJobs`; refused ones too), never more; a session's end deletes none. What stays
     is only its owner's: nobody else sees, opens or sends it, and it expires (below). "Stay" goes on to the signed-out page.
-  - **Sign out** ends the app session, then (online) opens
-    `auth.barrels.gd/signed-out?app=janitor&device=1` so the person can end this phone's
-    Barrels account session; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)
+  - **Sign out** ends every Barrels app in this browser (`this_device`, ADR-0086), then (online)
+    opens `auth.barrels.gd/signed-out?app=janitor&device=1`, which says so; `janitor.fresh-sign-in` (a not-secret flag in `localStorage`)
     makes the next sign-in send `prompt=login` until a sign-in lands (the offline fallback).
   - **Session length:** no cap of its own: the everyday rule applies (30 days, 14 days
     idle; #3757, ADR-0086).

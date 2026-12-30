@@ -92,12 +92,32 @@ export async function sessionAccountId(
   }
 }
 
+/**
+ * For a press on "Sign out": ends the account session and every app the person
+ * opened in this browser. Their other devices stay signed in (ADR-0086).
+ */
 export async function logoutSession(
   config: AuthConfig,
   sessionToken: string
 ): Promise<void> {
   await authApiFetch(config, "/auth/sessions/logout", messageSchema, {
-    body: { session_token: sessionToken },
+    body: { session_token: sessionToken, this_device: true },
+    method: "POST",
+  });
+}
+
+/**
+ * For the account session that a new sign-in took the place of in this browser. The
+ * API keeps the same person's everyday apps with the new sign-in, and ends everything
+ * of another person.
+ */
+export async function endReplacedSession(
+  config: AuthConfig,
+  sessionToken: string,
+  nextSessionToken: string
+): Promise<void> {
+  await authApiFetch(config, "/auth/sessions/logout", messageSchema, {
+    body: { next_session_token: nextSessionToken, session_token: sessionToken },
     method: "POST",
   });
 }

@@ -337,6 +337,10 @@ class Session(Base):
     # The original sign-in, carried through every refresh (ADR-0061). Naive UTC. NULL
     # on rows from before the column; code falls back to created_at for those.
     signed_in_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # The browser this session is in (ADR-0086, sign-out): made up at a sign-in, carried
+    # to every app opened from it, through every refresh, and to the same person's next
+    # sign-in there. Says nothing about the device. NULL on rows from before the column.
+    browser_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     # The person holds privileged access (``privileged_mfa.is_privileged``), so the
     # privileged lifetimes apply to this session whatever its app (#2915). Stamped at
     # creation; ``sessions.sync_privilege`` raises it when a role is gained.

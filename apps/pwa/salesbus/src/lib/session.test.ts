@@ -54,7 +54,10 @@ describe("VanSession", () => {
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-2");
     expect(await phone.signOut(person?.id ?? null)).toBe("signed-out");
 
-    expect(sent).toEqual([{ session_token: "s-1" }, { session_token: "s-2" }]);
+    expect(sent).toEqual([
+      { session_token: "s-1" },
+      { session_token: "s-2", this_device: true },
+    ]);
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
   });
 

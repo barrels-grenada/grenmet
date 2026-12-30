@@ -12,6 +12,7 @@ import { reportError } from "@/lib/report-error";
 
 const FORM_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data"];
 
+/** Signs out of this device, every Barrels app included; other devices stay signed in. */
 export async function POST(request: Request) {
   // A page on another *.barrels.gd host must not be able to sign a user out.
   if (!isSameOrigin(request.headers)) {

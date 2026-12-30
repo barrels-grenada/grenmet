@@ -4,6 +4,7 @@ import { invalidResponse } from "./call-errors";
 import type {
   EndReason,
   LoginAnswer,
+  LogoutBody,
   SessionApi,
   SessionStorageLike,
 } from "./phone-session";
@@ -73,10 +74,10 @@ function parseLogin(data: unknown): LoginAnswer {
 }
 
 /** An API client as an app would pass one: throws the generated client's error. */
-async function post(path: string, token: string, signal: AbortSignal) {
+async function post(path: string, body: LogoutBody, signal: AbortSignal) {
   const response = await fetch(
     new Request(`${ORIGIN}/api/v1/auth/sessions/${path}`, {
-      body: JSON.stringify({ session_token: token }),
+      body: JSON.stringify(body),
       method: "POST",
       signal,
     })
@@ -95,9 +96,9 @@ async function post(path: string, token: string, signal: AbortSignal) {
 
 const api: SessionApi = {
   connect: () => undefined,
-  logout: (token, signal) => post("logout", token, signal),
+  logout: (body, signal) => post("logout", body, signal),
   refresh: async (token, signal) =>
-    parseLogin(await post("refresh", token, signal)),
+    parseLogin(await post("refresh", { session_token: token }, signal)),
 };
 
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
@@ -572,6 +573,20 @@ describe("PhoneSession taking over from a session already on the phone", () => {
 
     expect(ended).toEqual(["s-2"]);
     expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-9");
+  });
+
+  it("ends every app on this phone for a press on Sign out", async () => {
+    const session = sessionWith(fakeStorage());
+    await session.takeOver(parseLogin(loginBody({ sessionToken: "s-9" })));
+    const sent: unknown[] = [];
+    routeFetch({
+      [LOGOUT]: async (request) => {
+        sent.push(await request.json());
+        return json(200, {});
+      },
+    });
+    await session.signOut(session.person()?.id ?? null);
+    expect(sent).toEqual([{ session_token: "s-9", this_device: true }]);
   });
 
   it("ends nothing when no session was stored", async () => {

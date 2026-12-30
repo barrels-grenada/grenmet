@@ -31,6 +31,7 @@ export { isCloudflareWorker } from "./cloudflare-worker";
 export { type ApiRequest, requestApiClient } from "./request-api-client";
 export {
   createSession,
+  endReplacedSession,
   exchangeSessionForAccessToken,
   getEffectiveAccess,
   loginWithPassword,

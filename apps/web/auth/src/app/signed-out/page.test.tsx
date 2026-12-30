@@ -74,17 +74,16 @@ function formAccount(button: string) {
 }
 
 const NOTHING_SIGNED_IN = /Nothing on this device/u;
-// A claim that every app is closed; the "choose Sign out of all apps" hint is fine.
-const ALL_APPS = /(?<!Sign out of )all apps/u;
+// A claim that every app is closed.
+const ALL_APPS = /all apps|every app\b/u;
 const NOT_ENDED = /ended your Barrels sessions/u;
 const MAY_STILL_BE_SIGNED_IN = /may still be signed in/u;
-const CHOOSE_SIGN_OUT_ALL = /choose Sign out of all apps/u;
+const CHOOSE_SIGN_OUT_ALL = /choose Sign out everywhere under Your devices/u;
 const MAY_STILL_SHOW = /may still show your name/u;
-const CHECK_STAFF_APPS = /check that they ask you to sign in/u;
-const STAFF_APPS_ENDED = /ended[^.]*staff apps/u;
-const NOT_CONFIRMED = /could not confirm that the staff apps/u;
-const STAYS_SIGNED_IN = /stay signed in until you sign out of them/u;
-const OTHER_DEVICES = /your other devices are still signed in/u;
+const APPS_HERE_ENDED = /ended your Barrels sign-in here and the apps/u;
+const CHECK_THE_APPS = /sign out there if your name stays/u;
+const NOT_CONFIRMED = /could not confirm that the apps/u;
+const OTHER_DEVICES = /Your other devices are still signed in/u;
 const EVERYWHERE = /ended your Barrels sessions everywhere/u;
 const MAY_BE_SIGNED_IN_HERE =
   /could not check whether this browser is still signed in to Barrels/u;
@@ -109,7 +108,7 @@ describe("/signed-out", () => {
       screen.getByRole("link", { name: "Sign in to GMS Admin again" })
     ).toHaveProperty("href", "https://admin.example.test/");
     expect(
-      screen.getByRole("button", { name: "Sign out of all apps" })
+      screen.getByRole("button", { name: "Sign out everywhere" })
     ).toBeTruthy();
     expect(
       document.querySelector<HTMLInputElement>('input[name="returnTo"]')?.value
@@ -146,7 +145,7 @@ describe("/signed-out", () => {
     expect(screen.queryByText(NOTHING_SIGNED_IN)).toBeNull();
     expect(screen.getByText(MAY_STILL_SHOW)).toBeTruthy();
     expect(screen.getByText(EVERYWHERE)).toBeTruthy();
-    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
+    expect(screen.queryByText(APPS_HERE_ENDED)).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -280,7 +279,7 @@ describe("/signed-out", () => {
 
 describe("the account that a sign-out button is for", () => {
   it.each([
-    ["Sign out of all apps", { app: "gaa-admin" }],
+    ["Sign out everywhere", { app: "gaa-admin" }],
     ["Sign out of Barrels on this phone", { app: "salesbus", device: "1" }],
   ])("%s names the signed-in account", async (button, params) => {
     readSessionCookie.mockResolvedValue("account-session");
@@ -291,20 +290,19 @@ describe("the account that a sign-out button is for", () => {
   });
 });
 
-describe("the this-phone landing (done=phone)", () => {
+describe("the this-device landing (done=phone)", () => {
   it("says what ended and what did not, and never claims everywhere", async () => {
     readSessionCookie.mockResolvedValue(null);
     await show({ done: "phone" });
     expect(
       screen.getByRole("heading", {
-        name: "You're signed out of Barrels on this phone",
+        name: "You're signed out on this device",
       })
     ).toBeTruthy();
-    expect(screen.getByText(STAYS_SIGNED_IN)).toBeTruthy();
+    expect(screen.getByText(APPS_HERE_ENDED)).toBeTruthy();
     expect(screen.getByText(OTHER_DEVICES)).toBeTruthy();
-    // The API may not have ended the staff apps with it: the person checks.
-    expect(screen.getByText(CHECK_STAFF_APPS)).toBeTruthy();
-    expect(screen.queryByText(STAFF_APPS_ENDED)).toBeNull();
+    // An app from before the browser was remembered can stay: the person checks.
+    expect(screen.getByText(CHECK_THE_APPS)).toBeTruthy();
     expect(screen.queryByText(EVERYWHERE)).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
   });
@@ -314,27 +312,27 @@ describe("the this-phone landing (done=phone)", () => {
     await show({ done: "phone-unconfirmed" });
     expect(
       screen.getByRole("heading", {
-        name: "Your sign-in was cleared on this phone",
+        name: "Your sign-in was cleared on this device",
       })
     ).toBeTruthy();
     expect(screen.getByText(NOT_CONFIRMED)).toBeTruthy();
-    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
+    expect(screen.queryByText(APPS_HERE_ENDED)).toBeNull();
     expect(screen.queryByText(EVERYWHERE)).toBeNull();
   });
 
   it("ignores any other value of done", async () => {
     readSessionCookie.mockResolvedValue(null);
     await show({ done: "<b>hi</b>" });
-    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
+    expect(screen.queryByText(APPS_HERE_ENDED)).toBeNull();
     expect(screen.queryByText(EVERYWHERE)).toBeNull();
     expect(screen.queryByText("hi")).toBeNull();
   });
 
-  it("does not use the this-phone copy when all=1 is also present", async () => {
+  it("does not use the this-device copy when all=1 is also present", async () => {
     readSessionCookie.mockResolvedValue(null);
     await show({ all: "1", done: "phone" });
     expect(screen.getByText(EVERYWHERE)).toBeTruthy();
-    expect(screen.queryByText(STAYS_SIGNED_IN)).toBeNull();
+    expect(screen.queryByText(APPS_HERE_ENDED)).toBeNull();
   });
 
   it("the this-phone button posts no return target of its own", async () => {

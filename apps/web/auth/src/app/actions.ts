@@ -122,7 +122,7 @@ export async function signInAction(
   redirect(returnForAccount(returnTo, response.user.id) ?? "/");
 }
 
-/** Where "Sign out of Barrels on this phone" lands: its own page, never `all=1`. */
+/** Where "Sign out" lands: its own page, never `all=1`. */
 const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone" as Route;
 /** The same when the API did not confirm it: the page then claims less. */
 const SIGNED_OUT_UNCONFIRMED_PATH =
@@ -198,8 +198,8 @@ async function endSession({
 }
 
 /**
- * Signing out of the Barrels account signs out of every app (ADR-0017). Counts
- * for the account the form was drawn for.
+ * "Sign out everywhere": every session on every device (ADR-0017). Counts for the
+ * account the form was drawn for.
  */
 export async function signOutAction(formData: FormData): Promise<never> {
   return await endSession({
@@ -210,8 +210,8 @@ export async function signOutAction(formData: FormData): Promise<never> {
 }
 
 /**
- * "Sign out of Barrels on this phone" (ADR-0086): ends this browser's account
- * session only. Other devices and other sign-ins of the person are untouched.
+ * "Sign out" (ADR-0086): ends this browser's account session and every app the person
+ * opened here. Their other devices are untouched.
  */
 export async function signOutThisDeviceAction(
   formData: FormData

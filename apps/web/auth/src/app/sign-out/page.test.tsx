@@ -6,7 +6,7 @@ const signedInPerson = vi.hoisted(() => vi.fn());
 const readSessionCookie = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/session", () => ({ readSessionCookie }));
 vi.mock("@/lib/signed-in-person", () => ({ signedInPerson }));
-vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
+vi.mock("@/app/actions", () => ({ signOutThisDeviceAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
@@ -18,6 +18,7 @@ vi.mock("@/lib/env", () => ({
 
 import SignOutPage from "./page";
 
+const THIS_DEVICE = /on this device\. Your other devices stay signed in/u;
 const SIGNED_IN_AS = /signed in as Keisha Baptiste/u;
 
 const open = (returnTo?: string) =>
@@ -36,6 +37,7 @@ beforeEach(() => {
 it("asks first, for the named account only", async () => {
   const { container } = render(await open("https://barrels.gd/"));
   expect(screen.getByText(SIGNED_IN_AS)).toBeTruthy();
+  expect(screen.getByText(THIS_DEVICE)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   expect(
     container.querySelector<HTMLInputElement>('input[name="account"]')?.value
@@ -66,7 +68,4 @@ it("offers to end a locked sign-in, which answers like nobody", async () => {
   ).toBeTruthy();
   // Nobody can say whose it is, so the form names nobody: this browser only.
   expect(container.querySelector('input[name="account"]')).toBeNull();
-  expect(
-    container.querySelector<HTMLInputElement>('input[name="returnTo"]')?.value
-  ).toBe("/signed-out");
 });

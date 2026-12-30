@@ -2,7 +2,7 @@ import { BARRELS_SUPPORT_EMAIL } from "@barrelsgd/ui/lib/support";
 import type { Metadata, Route } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
-import { signOutAction } from "@/app/actions";
+import { signOutThisDeviceAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import {
   AppIdentity,
@@ -256,7 +256,7 @@ function UnavailableScreen({
         >
           Go to your account
         </a>
-        <form action={signOutAction}>
+        <form action={signOutThisDeviceAction}>
           <input name="account" type="hidden" value={account} />
           <button
             className="border-border hover:bg-muted h-11 w-full rounded-lg border text-sm font-medium"

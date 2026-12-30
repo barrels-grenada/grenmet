@@ -16897,6 +16897,7 @@ export { sessionAccessTokenResponseSchema } from "./sessionAccessTokenResponseSc
 export { sessionLockRequestSchema } from "./sessionLockRequestSchema.js";
 export { sessionLoginRequestSchema } from "./sessionLoginRequestSchema.js";
 export { sessionLoginResponseSchema } from "./sessionLoginResponseSchema.js";
+export { sessionLogoutRequestSchema } from "./sessionLogoutRequestSchema.js";
 export { sessionPublicSchema } from "./sessionPublicSchema.js";
 export { sessionStatePublicPropertiesStatusEnumSchema } from "./sessionStatePublicPropertiesStatusEnumSchema.js";
 export { sessionStatePublicSchema } from "./sessionStatePublicSchema.js";

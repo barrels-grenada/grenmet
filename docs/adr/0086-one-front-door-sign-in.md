@@ -238,7 +238,8 @@ Checked against NIST SP 800-63B-4 session rules, OpenID Connect (`auth_time`,
    which is not staff scope, has no freshness check yet and is an owner policy
    question (follow-up issue). Everyday apps keep
    "Continue as <name>" (decision 3). Built for staff apps and the scanner (#3630).
-3. **Sign-out depends on the device (decision e, not built).**
+3. **Sign-out depends on the device (decision e, not built; replaced by the amendment
+   "one Sign out" below).**
    - *Shared device* (a till, a cleaner's phone): signing out ends the shared
      account session everywhere on that device, so the next person cannot open any
      Barrels app as the last one.
@@ -340,6 +341,36 @@ Rejected: a longer time without activity (outside AAL2); a PIN for the unlock (a
 secret to keep and to forget, where a passkey already opens with the device's own PIN or
 fingerprint); extending the 12 hours by unlocking (the standard's total limit is
 counted from the full sign-in).
+
+## Amendment, 30 Dec 2026 (one Sign out)
+
+One sign-in opens every app, so one Sign out closes them. It replaces item 3 of the
+amendment on the front door and widens item 7 above to every app.
+
+1. **"Sign out", in any app, means this device.** It ends the account session and every
+   app the person opened in this browser. Their other devices stay signed in. The next
+   person at a shared computer finds nothing open, the account page included.
+2. **"Sign out everywhere"** is a choice of its own, on "Your devices" in the account: it
+   ends every session on every device.
+3. **The API is told that a person pressed it** (`this_device` on
+   `POST /auth/sessions/logout`). An app that lets a session go by itself (a refresh it
+   does not keep, a sign-in that was replaced) does not send it, so nothing else closes.
+4. **How the API knows the browser.** Sessions of one sign-in share its time. A person who
+   signs in again each day in the same browser has older everyday apps open from an
+   earlier sign-in, so each session also has a `browser_id`: a new sign-in gets a new one,
+   the hand-off and a refresh carry it on, and a new sign-in of the same person joins the
+   one it replaces (`next_session_token`). It is a random number on the server: no cookie
+   holds it, and it says nothing about the device. For another person, everything of the
+   replaced sign-in ends.
+5. **Limits.** An everyday app from a sign-in before this release has no `browser_id`; the
+   signed-out page says how to check, and the session ends by its own time. A home-screen
+   app with storage of its own signs in through its own account session, so its Sign out
+   reaches the apps opened there. Without a connection only the app itself is closed, and
+   `prompt=login` still guards the next sign-in on a phone.
+
+Rejected: a sign-out that depends on whose device it is (the person has to know and to
+choose); ending every device from the everyday button (signing out of the computer at
+work also closed the phone).
 
 ## Consequences
 

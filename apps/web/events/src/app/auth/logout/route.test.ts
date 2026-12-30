@@ -33,7 +33,7 @@ function post(
 beforeEach(() => vi.clearAllMocks());
 
 describe("events logout", () => {
-  it("ends this app's session and clears the cookie", async () => {
+  it("signs out of this device and clears the cookie", async () => {
     readSessionCookie.mockResolvedValue("events-session");
     const response = await post();
     expect(logoutSession).toHaveBeenCalledWith({}, "events-session");

@@ -19,7 +19,7 @@ describe("AvatarMenu", () => {
     expect(label).toContain(trigger.textContent?.trim() ?? "");
   });
 
-  it("signs out of every Barrels app, not just this one", async () => {
+  it("signs out of this device, never of the person's other devices", async () => {
     render(
       <AvatarMenu
         account="ann"
@@ -31,7 +31,7 @@ describe("AvatarMenu", () => {
     fireEvent.click(screen.getByRole("button"));
     const item = await screen.findByRole("menuitem", { name: "Sign out" });
     const form = item.closest("form");
-    expect(form?.getAttribute("action")).toBe("/auth/logout-all");
+    expect(form?.getAttribute("action")).toBe("/auth/logout");
     expect(form?.getAttribute("method")).toBe("post");
     // Only for the person this page was drawn for.
     expect(new FormData(form as HTMLFormElement).get("account")).toBe("ann");

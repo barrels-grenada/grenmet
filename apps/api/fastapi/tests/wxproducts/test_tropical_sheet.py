@@ -3,6 +3,8 @@
 import re
 from uuid import uuid4
 
+import pytest
+
 from src.guidance_schemas import GuidanceFact, GuidanceSystem, ProductGuidance
 from src.wxproducts import forecast_pdf, tropical_sheet
 from tests.wxproducts.test_one_page_sheets import printed, sheet_values
@@ -129,3 +131,101 @@ def test_six_systems_stay_on_one_page_with_every_name():
     text = printed(document)
     assert all(item.name in text for item in systems)
     assert "Strong wind from Tuesday." in text
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("Hurricane Sample", "hurricane"),
+        ("Major Hurricane Sample", "hurricane"),
+        ("Tropical Depression Two", "depression"),
+        ("Tropical Storm Sample, formerly Tropical Depression Two", "storm"),
+        ("Tropical Storm Sample (was Hurricane Sample)", "storm"),
+        ("Subtropical Storm Sample", "substorm"),
+        ("Subtropical Depression Two", "subdepression"),
+        ("Remnants of Hurricane Sample", "past"),
+        ("Formerly Hurricane Sample", "past"),
+        ("Ex-Hurricane Sample", "past"),
+        ("Post-Tropical Cyclone Sample", "past"),
+        ("Extratropical Cyclone Sample", "past"),
+        ("Potential Tropical Cyclone Two", "disturbance"),
+        ("Hurricane Sample weakening to a Tropical Storm", "cyclone"),
+        ("Sample", "cyclone"),
+    ],
+)
+def test_the_stage_is_the_one_that_the_system_has_now(name, kind):
+    cyclone = system(name, "tropical_cyclone", *at(20, -60))
+    assert tropical_sheet.kind_of(cyclone) == kind
+    (row,) = tropical_sheet.rows([cyclone])
+    assert bool(row["formed"]) == (kind not in ("past", "disturbance"))
+    assert ("ubtropical" in row["formed"]) == kind.startswith("sub")
+
+
+@pytest.mark.parametrize(
+    ("value", "changes", "said"),
+    [
+        (278, {"description": "west"}, "West"),
+        (285, {"description": "west-northwest"}, "West-northwest"),
+        (355, {"description": "north"}, "North"),
+        # The number was changed and the word stayed.
+        (360, {"description": "west", "edited": True}, "360°"),
+        (360, {"description": "west"}, "360°"),
+        (270, {"description": "and turning slowly"}, "270° and turning slowly"),
+        (None, {"description": "nearly stationary"}, "Nearly stationary"),
+        (None, {"edited": True, "source_text": "WEST"}, ""),
+    ],
+)
+def test_the_direction_never_contradicts_the_arrow(value, changes, said):
+    heading = fact("movement_direction", value, "degrees", **changes)
+    (row,) = tropical_sheet.rows([system("Low", "low_pressure_area", heading)])
+    assert row["movement"] == said
+
+
+def test_a_cleared_value_is_not_given_and_never_the_source_again():
+    cleared = {"edited": True, "source_text": "120 KT"}
+    (row,) = tropical_sheet.rows(
+        [
+            system(
+                "Hurricane Sample",
+                "tropical_cyclone",
+                fact("latitude", None, "degrees_north", **cleared),
+                fact("longitude", -60, "degrees_east"),
+                fact("maximum_wind", None, "kt", **cleared),
+                fact("wave_height", None, "m", **cleared),
+            )
+        ]
+    )
+    assert row["detail"] == "Winds not given"
+    assert row["position"] == "Not given"
+    assert ("wave height", "not given") in row["more"]
+    assert ("longitude", "60° W") in row["more"]
+    assert "120" not in str(row)
+
+
+def test_a_chance_keeps_the_words_typed_beside_its_number():
+    likely = chance(40, 48).model_copy(update={"description": "if it stays offshore"})
+    text = printed(outlook(system("Low", "low_pressure_area", likely)))
+    assert "40% Medium if it stays offshore" in text
+
+
+def test_the_corners_of_an_area_cut_off_by_the_map_stay_in_the_text():
+    def corners(east: float) -> list[GuidanceFact]:
+        return [
+            fact("longitude_west", -40, "degrees_east"),
+            fact("latitude_max", 15, "degrees_north"),
+            fact("longitude_east", east, "degrees_east"),
+            fact("latitude_min", 8, "degrees_north"),
+        ]
+
+    whole, cut = (
+        tropical_sheet.rows([system("Area", "disturbance", *at(11, -27), *corners(e))])
+        for e in (-20, -2)
+    )
+    assert whole[0]["more"] == []
+    assert ("longitude east", "2° W") in cut[0]["more"]
+
+
+def test_a_very_long_row_loses_no_word():
+    words = " ".join(f"w{number:04d}" for number in range(900))
+    text = printed(outlook(STORM.model_copy(update={"local_assessment": words})))
+    assert not set(words.split()) - set(text.split())

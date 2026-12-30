@@ -376,3 +376,40 @@ def test_a_marine_bulletin_prints_tides_and_sun_on_the_12_hour_clock(stored, exp
     context = forecast_pdf.bulletin_context("marine", values, status="", revision="r1")
     cells = {cell["label"]: cell["value"] for cell in context["cells"]}
     assert (cells["High tides"], cells["Sunset"]) == (expected, "5:52 p.m.")
+
+
+@pytest.mark.parametrize("level", ["Green", "Yellow", ""])
+def test_an_all_clear_is_named_at_every_level_and_gives_no_advice(level):
+    # Older issues had other levels, or none.
+    values = sheet_values("flood", long=False, items=[]) | {
+        "level": level,
+        "notice": " All clear",
+        "response": "Move to higher ground.",
+    }
+    text = printed(render("flood", values))
+    assert "all clear" in text.lower()
+    assert "higher ground" not in text
+
+
+@pytest.mark.parametrize("notice", ["Information", "Update", "Watch", "Advisory"])
+def test_every_notice_is_on_the_page(notice):
+    values = sheet_values("flood", long=False, items=[]) | {
+        "level": "Green",
+        "notice": notice,
+    }
+    assert notice.lower() in printed(render("flood", values)).lower()
+
+
+def test_a_note_to_the_author_is_not_a_unit():
+    values = sheet_values("cyclone", long=False, items=[]) | {"wind": "85"}
+    values |= {"movement": "85"}
+    assert "include units" not in printed(render("cyclone", values))
+
+
+def test_many_short_lines_lose_no_word():
+    lines = [f"Line {number:03d}." for number in range(110)]
+    values = sheet_values("flood", long=False, items=[]) | {
+        "response": "\n".join(lines)
+    }
+    text = printed(render("flood", values))
+    assert all(line in text for line in lines)

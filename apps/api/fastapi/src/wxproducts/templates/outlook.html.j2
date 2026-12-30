@@ -1,6 +1,6 @@
 {% extends "weather.html.j2" %}
 {% from "_weather.html.j2" import headline %}
-{% macro bar(percent) %}<div class="bar"><div style="width: {{ percent }}%"></div></div>{% endmacro %}
+{% macro bar(percent) %}<div class="bar"><div style="width: {{ [0, [percent, 100] | min] | max }}%"></div></div>{% endmacro %}
 {% block content %}
 {{ headline(picture("tornado", "Tropical weather symbol", "sky-ink"), period, summary, "", [], "") }}
 {% if map %}
@@ -36,7 +36,7 @@
           <td colspan="2">Not given</td>
           {% else %}
           {% for chance in system.chances %}
-          <td>{% if not chance %}Not given{% elif chance.percent is none %}{{ chance.text }}{% else %}<span class="percent">{{ chance.text }}</span> {{ formation_category(chance.percent) }}{{ bar(chance.percent) }}{% endif %}</td>
+          <td>{% if not chance %}Not given{% elif chance.percent is none %}{{ chance.text }}{% else %}<span class="percent">{{ chance.text }}</span> {{ formation_category(chance.percent) }}{{ bar(chance.percent) }}{% if chance.note %}<span class="minor">{{ chance.note }}</span>{% endif %}{% endif %}</td>
           {% endfor %}
           {% endif %}
           <td>{{ system.effect or "Not given" }}</td>

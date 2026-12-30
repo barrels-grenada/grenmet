@@ -9,6 +9,7 @@ the row are listed under it. Coast: Natural Earth (public domain), rounded to 0.
 import base64
 import json
 import math
+import re
 from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -40,6 +41,10 @@ KINDS = {
     "storm": "Tropical storm",
     "depression": "Tropical depression",
     "cyclone": "Tropical cyclone",
+    "substorm": "Subtropical storm",
+    "subdepression": "Subtropical depression",
+    "subcyclone": "Subtropical cyclone",
+    "past": "Post-tropical or remnants",
     "low": "Low pressure",
     "disturbance": "Disturbance",
     "wave": "Tropical wave",
@@ -48,14 +53,51 @@ KINDS = {
 }
 # The strongest first, like the alerts of the forecasts.
 RANK = {kind: place for place, kind in enumerate(KINDS)}
-CYCLONES = ("hurricane", "storm", "depression", "cyclone")
-# NHC names a cyclone with its stage, which the form does not hold on its own.
-STAGES = (
-    ("depression", "depression"),
-    ("hurricane", "hurricane"),
-    ("tropical storm", "storm"),
-    ("subtropical storm", "storm"),
+CYCLONES = (
+    "hurricane",
+    "storm",
+    "depression",
+    "cyclone",
+    "substorm",
+    "subdepression",
+    "subcyclone",
 )
+# NHC names a cyclone with its stage, which the form does not hold on its own.
+STAGE = re.compile(
+    r"\b(hurricane|(?:sub)?tropical (?:storm|depression|cyclone)|depression)\b"
+)
+STAGES = {
+    "hurricane": "hurricane",
+    "tropical storm": "storm",
+    "tropical depression": "depression",
+    "depression": "depression",
+    "tropical cyclone": "cyclone",
+    "subtropical storm": "substorm",
+    "subtropical depression": "subdepression",
+    "subtropical cyclone": "subcyclone",
+}
+# What a system was says nothing of what it is.
+FORMER = re.compile(r"\b(?:formerly|former|previously|ex|was|downgraded from)\b.*")
+PAST = re.compile(r"\b(?:post-?\s?tropical|extra-?\s?tropical|remnants?|dissipated)\b")
+NOT_YET = re.compile(r"\bpotential (?:sub)?tropical cyclone\b")
+COMPASS = [
+    "north",
+    "north-northeast",
+    "northeast",
+    "east-northeast",
+    "east",
+    "east-southeast",
+    "southeast",
+    "south-southeast",
+    "south",
+    "south-southwest",
+    "southwest",
+    "west-southwest",
+    "west",
+    "west-northwest",
+    "northwest",
+    "north-northwest",
+]
 # The corners of the area where NHC says that a system may form in 7 days.
 AREA = ("longitude_west", "latitude_max", "longitude_east", "latitude_min")
 FEATURES = {
@@ -84,7 +126,16 @@ class Colours(NamedTuple):
 def kind_of(system: GuidanceSystem) -> str:
     name = system.name.lower()
     if system.feature_type == "tropical_cyclone":
-        return next((kind for word, kind in STAGES if word in name), "cyclone")
+        now = FORMER.sub("", name)
+        if PAST.search(now):
+            return "past"
+        if NOT_YET.search(now):
+            return "disturbance"
+        stages = {STAGES[word] for word in STAGE.findall(now)}
+        if not stages and now != name:
+            return "past"
+        # Two stages in one name do not say which one it has.
+        return stages.pop() if len(stages) == 1 else "cyclone"
     if "trough" in name and system.feature_type in ("other", "tropical_wave"):
         return "trough"
     return FEATURES.get(system.feature_type, "other")
@@ -101,7 +152,8 @@ def _amount(number: float, unit: str | None) -> str:
 
 
 def fact_text(fact: GuidanceFact) -> str:
-    """One fact in words: its qualifier, its number or range, and its description."""
+    """One fact in words: its qualifier, its number or range, and its description.
+    Empty when nothing was given or the forecaster cleared it."""
     if fact.value is not None:
         number = _amount(fact.value, fact.unit)
     elif fact.minimum is not None or fact.maximum is not None:
@@ -110,12 +162,14 @@ def fact_text(fact: GuidanceFact) -> str:
             for end in (fact.minimum, fact.maximum)
         ]
         number = " to ".join(ends)
-    elif fact.key == "formation_probability":
+    elif fact.key == "formation_probability" and not fact.edited:
         return fact.source_text or fact.description
     else:
         number = ""
     words = " ".join(filter(None, (fact.qualifier, number, fact.description)))
-    return words if number or fact.description else (fact.source_text or words)
+    if number or fact.description:
+        return words
+    return "" if fact.edited else fact.source_text or words
 
 
 class _Facts:
@@ -144,6 +198,10 @@ def _position(facts: _Facts) -> str:
         south = f", south of {fact_text(limit)}" if limit else ""
         return f"Along {fact_text(axis)}{south}"
     parts = [facts.take("latitude"), facts.take("longitude")]
+    if any(part and not fact_text(part) for part in parts):
+        # Half a position is no position; the other half stays in the list.
+        facts.left += [part for part in parts if part]
+        parts = []
     texts = [fact_text(part) for part in parts if part]
     near = [t.removeprefix("near ") for t in texts]
     text = ", ".join(near)
@@ -153,13 +211,27 @@ def _position(facts: _Facts) -> str:
     return ". ".join(filter(None, [text, *more, fact_text(where) if where else ""]))
 
 
+def _toward(fact: GuidanceFact) -> str:
+    """The direction in words. A compass word says it better than the degrees it was
+    read from, but only while the two agree: the arrow on the map follows the number."""
+    word = fact.description.strip()
+    if fact.value is None or not word:
+        return fact_text(fact)
+    name = re.sub(r"[\s-]+", "", word.lower())
+    points = {point.replace("-", ""): 22.5 * n for n, point in enumerate(COMPASS)}
+    if name not in points:
+        return fact_text(fact)
+    apart = abs((fact.value - points[name] + 180) % 360 - 180)
+    if fact.edited or apart > 22.5:
+        return fact_text(fact.model_copy(update={"description": ""}))
+    return word
+
+
 def _movement(facts: _Facts) -> str:
     direction, speed = facts.take("movement_direction"), facts.take("movement_speed")
-    # A compass word says it better than the degrees it was read from.
-    toward = (direction.description or fact_text(direction)) if direction else ""
+    toward = _toward(direction) if direction else ""
     toward = toward[:1].upper() + toward[1:]
-    if speed:
-        said = fact_text(speed)
+    if speed and (said := fact_text(speed)):
         return f"{toward} at {said}" if toward else f"Moving at {said}"
     return toward
 
@@ -167,6 +239,7 @@ def _movement(facts: _Facts) -> str:
 class Chance(NamedTuple):
     text: str
     percent: float | None
+    note: str = ""
 
 
 def _chance(facts: _Facts, horizon: int) -> Chance | None:
@@ -176,7 +249,7 @@ def _chance(facts: _Facts, horizon: int) -> Chance | None:
     if fact.value is None:
         return Chance(fact_text(fact) or "Not given", None)
     near = f"{fact.qualifier} " if fact.qualifier else ""
-    return Chance(f"{near}{fact.value:g}%", fact.value)
+    return Chance(f"{near}{fact.value:g}%", fact.value, fact.description.strip())
 
 
 def rows(systems: list[GuidanceSystem]) -> list[dict[str, Any]]:
@@ -200,14 +273,15 @@ def rows(systems: list[GuidanceSystem]) -> list[dict[str, Any]]:
         position, movement = _position(facts), _movement(facts)
         wind, pressure = facts.take("maximum_wind"), facts.take("pressure")
         gust = facts.take("gust")
-        detail = [f"Winds {fact_text(wind)}"] if wind else []
-        detail += (
-            [f"gusts {fact_text(gust)}" if wind else f"Gusts {fact_text(gust)}"]
-            if gust
-            else []
-        )
-        detail += [fact_text(pressure)] if pressure else []
-        if spot and "area" in spot:
+        said = [
+            f"{name} {fact_text(fact) or 'not given'}"
+            for name, fact in (("winds", wind), ("gusts", gust))
+            if fact
+        ]
+        if pressure:
+            said.append(fact_text(pressure) or "pressure not given")
+        detail = ", ".join(said)
+        if spot and spot.get("whole"):
             # The map shows it.
             for key in AREA:
                 facts.take(key)
@@ -217,7 +291,7 @@ def rows(systems: list[GuidanceSystem]) -> list[dict[str, Any]]:
                 "number": number,
                 "name": system.name,
                 "kind": kind,
-                "detail": ", ".join(detail),
+                "detail": detail[:1].upper() + detail[1:],
                 "position": position or "Not given",
                 "movement": movement,
                 "formed": f"Already a {KINDS[kind].lower()}"
@@ -234,10 +308,9 @@ def rows(systems: list[GuidanceSystem]) -> list[dict[str, Any]]:
                             if fact.horizon_hours
                             else ""
                         ),
-                        fact_text(fact),
+                        fact_text(fact) or "not given",
                     )
                     for fact in facts.left
-                    if fact_text(fact)
                 ],
                 "spot": spot,
             }
@@ -284,6 +357,10 @@ def _spot(facts: _Facts, kind: str) -> dict[str, Any] | None:
         west, north, east, south = (float(b) for b in box if b is not None)
         if west < east and south < north:
             spot["area"] = (_x(west), _y(north), _x(east), _y(south))
+            # The edge of the map cuts the other ones off; they stay in the text.
+            spot["whole"] = (
+                west >= WEST and east <= EAST and south >= SOUTH and north <= NORTH
+            )
     return spot
 
 
@@ -306,9 +383,9 @@ def _symbol(kind: str, x: float, y: float, c: Colours, r: float = 2.6) -> str:
 
     if kind == "hurricane":
         return cyclone(c.ink)
-    if kind in ("storm", "cyclone"):
+    if kind in ("storm", "cyclone", "substorm", "subcyclone"):
         return cyclone(c.land)
-    if kind == "depression":
+    if kind in ("depression", "subdepression"):
         return ring(0.95)
     if kind == "low":
         letter = f'<path d="M{x - 0.8:.2f} {y - 1.4:.2f}v2.8h1.8" fill="none" '

@@ -673,6 +673,8 @@ BULLETIN_CORE = {
 }
 # Characters of summary, impacts and advice that still fit beside the matrix.
 LONG_BULLETIN = 1700
+# A line break takes the rest of its line, about this many characters.
+LINE = 50
 # A longer area does not fit under the title.
 LONG_AREA = 60
 STRUCTURED_KEY = re.compile(
@@ -693,13 +695,14 @@ def _bulletin_details(kind: str, values: dict[str, str]) -> list[tuple[str, str]
         # A label's unit belongs beside the number, and a note to the author nowhere.
         label, _, unit = rule.label.removesuffix(")").partition(" (")
         number = optional_number(values, rule.key) is not None
+        unit = "" if unit.startswith("include") else unit
         value = f"{value} {unit}" if unit and number else clock(value)
         details.append((label, value))
     return details
 
 
 def _bulletin_facts(
-    kind: str, values: dict[str, str], tiles: list[dict[str, str]]
+    kind: str, values: dict[str, str], tiles: list[dict[str, str]], band: str
 ) -> list[tuple[str, str]]:
     """The Details box: where, until when, for whom, then every other typed value."""
     period = warning_period(values.get("validFrom", ""), values.get("validTo", ""))
@@ -712,8 +715,7 @@ def _bulletin_facts(
             "Sectors",
             ", ".join(sectors[key] for key in parse_sectors(values.get("sectors"))),
         ),
-        # The band above says the other ones.
-        ("Notice", notice if notice == "Information" else ""),
+        ("Notice", "" if notice.lower() in band.lower() else notice),
         *((t["label"], t["value"]) for t in tiles if t["label"] == "Weather type"),
         *_bulletin_details(kind, values),
     ]
@@ -744,17 +746,24 @@ def bulletin_context(
         "impact": values.get("impact") or "",
     }
     weather_sheet.name_alerts([alert])
+    all_clear = values.get("notice", "").strip() == "All clear"
     if advisory_snapshot.is_all_clear(alert):
         alert |= {"card": f"All clear: {name}", "action": ""}
+    elif all_clear:
+        # An older issue at another level: still an alert (owner, 30 October 2026), and
+        # the band says what its notice was.
+        alert["action"] = "Notice: All clear"
     number = values.get("bulletinNumber", "")
-    facts = _bulletin_facts(kind, values, tiles)
+    facts = _bulletin_facts(kind, values, tiles, alert["card"])
+    # Advice under an all clear is what the alert before it said.
+    response = "" if all_clear else values.get("response", "")
     cells = weather_sheet.plain_cells(
         [tile for tile in tiles if tile["label"] != "Weather type"]
     )
-    text = "".join(values.get(key, "") for key in ("synopsis", "impacts", "response"))
+    text = "".join([values.get("synopsis", ""), values.get("impacts", ""), response])
     return {
         "page": "bulletin.html.j2",
-        "title": "Weather Alert",
+        "title": "Hazard Alert" if kind == "tsunami" else "Weather Alert",
         "subtitle": f"Bulletin No. {number}" if number else "",
         "issued": weather_sheet.issued_line(values),
         "valid": weather_sheet.valid_line(values),
@@ -766,12 +775,12 @@ def bulletin_context(
         "hazard_icon": HAZARD_ICONS[kind],
         "synopsis": values.get("synopsis", ""),
         "impacts_text": values.get("impacts", ""),
-        "response": values.get("response", ""),
+        "response": response,
         "facts": facts,
         "cells": cells,
         "row_height": 10.5,
         # Boxes side by side do not break across pages, so long text stands in one column.
-        "long": len(text) > LONG_BULLETIN,
+        "long": len(text) + LINE * text.count("\n") > LONG_BULLETIN,
         "matrix": _matrix([alert]),
         "forecaster": values.get("forecaster", ""),
         "product_code": f"GMS-BUL-{kind.upper()}",

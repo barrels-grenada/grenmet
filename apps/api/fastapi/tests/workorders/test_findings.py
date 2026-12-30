@@ -359,7 +359,7 @@ async def test_a_second_repairer_cannot_solve_before_their_news(
 
     note = {"note": "Dry", "state_key": shown["state_key"]}
     refused = await org.call("POST", f"{path}/solve", note, by=org.plain, status=409)
-    assert "Wait for the latest work order update" in refused["detail"]
+    assert "latest news of its work order" in refused["detail"]
     if cancelled:
         await pair.press("/resume", reason="Recheck the drain")
         finished = await pair.press("/cancel", reason="No further work needed")
@@ -640,6 +640,107 @@ async def test_a_reopened_order_that_is_cancelled_still_bars_who_worked_on_it(
     await switch_work_orders(org, False)
     await org.call("POST", f"{path}/solve", note, by=org.plain, status=403)
     await org.call("POST", f"{path}/solve", note, by=org.viewer)
+
+
+async def _checkers(org: Org) -> None:
+    """``plain`` works and checks; ``viewer`` only checks."""
+    await grant(org.db, org.id, org.plain, "workorders-officer")
+    await grant(org.db, org.id, org.plain, "inspections-supervisor")
+    await grant(org.db, org.id, org.viewer, "inspections-supervisor")
+
+
+async def _step(
+    pair: Pair, order: dict[str, Any], name: str, by: User | None = None, **body: Any
+) -> dict[str, Any]:
+    body = {"version": order["version"], **body}
+    return await pair._ask("POST", f"/{order['id']}/{name}", body, by)
+
+
+async def _done(pair: Pair, by: User | None = None) -> dict[str, Any]:
+    """The open order of the finding, finished by the owner or somebody else."""
+    await pair.drain()
+    (order,) = (await pair._ask("GET", "?status=open"))["data"]
+    for name in ("take", "start", "complete"):
+        order = await _step(pair, order, name, by)
+    await pair.drain()
+    return order
+
+
+async def test_who_finished_an_older_order_last_does_not_check_the_finding(
+    org: Org, pair: Pair
+) -> None:
+    await _checkers(org)
+    path, note = f"/findings/{pair.finding}", {"note": "Dry"}
+    await grant(org.db, org.id, org.inspector, "workorders-manager")
+    old = await _step(pair, await _done(pair), "close", org.inspector)
+    await pair.drain()
+    await org.call("POST", f"{path}/not-solved", {"note": "Still wet"})
+    await org.call("POST", f"{path}/work-order")
+    await _step(pair, await _done(pair), "close", org.inspector)
+    await pair.drain()
+    assert (await org.call("GET", path, by=org.plain))["can_solve"] is True
+
+    old = await _step(pair, old, "reopen")
+    old = await _step(pair, old, "take", org.plain)
+    old = await _step(pair, old, "start", org.plain)
+    old = await _step(pair, old, "complete", org.plain)
+    await pair.drain()
+    refused = await org.call("POST", f"{path}/solve", note, by=org.viewer, status=409)
+    assert "not closed yet" in refused["detail"]
+    await _step(pair, old, "close")
+    await pair.drain()
+
+    assert (await org.call("GET", path, by=org.plain))["can_solve"] is False
+    refused = await org.call("POST", f"{path}/solve", note, by=org.plain, status=403)
+    assert refused["code"] == "repaired_by_you"
+    await org.call("POST", f"{path}/solve", note, by=org.viewer)
+
+
+async def test_work_that_came_back_frees_nobody(org: Org, pair: Pair) -> None:
+    await _checkers(org)
+    path, note = f"/findings/{pair.finding}", {"note": "Dry"}
+    await pair.drain()
+    order = await _step(pair, await pair.order(), "take", org.plain)
+    await _step(pair, order, "cancel", reason="Not needed")
+    await pair.drain()
+    await org.call("POST", f"{path}/work-order")
+    order = await _done(pair)
+    assert (await org.call("GET", path, by=org.plain))["can_solve"] is True
+    order = await _step(pair, order, "resume", reason="Still wet")
+    await _step(pair, order, "cancel", reason="Not needed")
+    await pair.drain()
+
+    assert (await org.call("GET", path, by=org.plain))["can_solve"] is False
+    await org.call("POST", f"{path}/solve", note, by=org.plain, status=403)
+    await org.call("POST", f"{path}/solve", note, status=403)
+    await org.call("POST", f"{path}/solve", note, by=org.viewer)
+
+
+@pytest.mark.parametrize("what", ["time", "tick", "comment"])
+async def test_work_written_on_a_cancelled_order_counts(
+    org: Org, pair: Pair, what: str
+) -> None:
+    await _checkers(org)
+    await pair.drain()
+    await pair.press("", assigned_to=str(org.inspector.id))
+    await pair.press("/details", checks=[{"label": "Drain open"}])
+    order = await pair.press("/start")
+    (check,) = order["checks"]
+    if what == "time":
+        await pair._ask("POST", f"/{order['id']}/lines", {"minutes": 20}, by=org.plain)
+    elif what == "comment":
+        await pair._ask(
+            "POST", f"/{order['id']}/comments", {"text": "Hurry"}, by=org.plain
+        )
+    else:
+        tick = {"done": True, "opening": order["opening"]}
+        await pair._ask(
+            "PATCH", f"/{order['id']}/checks/{check['id']}", tick, by=org.plain
+        )
+    await pair.press("/cancel", reason="Not needed")
+    await pair.drain()
+    read = await org.call("GET", f"/findings/{pair.finding}", by=org.plain)
+    assert read["can_solve"] is (what == "comment")
 
 
 async def test_a_deleted_account_gives_its_order_up(org: Org, pair: Pair) -> None:

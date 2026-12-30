@@ -35,12 +35,13 @@ main.home {
 /* Page name and search, in front of the app pictures. */
 .home-hero {
   position: relative;
+  /* The search results open over the bands. */
+  z-index: 2;
   display: grid;
   gap: 1.5rem;
   align-content: end;
   min-height: 21rem;
   padding-block: var(--barrels-space-3) 1.75rem;
-  isolation: isolate;
 }
 .home-hero h1 {
   max-width: 5em;
@@ -116,7 +117,8 @@ main.home {
   --wait: 0.3s;
   --drift: -5rem;
 }
-.floater:nth-child(n + 5):nth-child(-n + 8) {
+.floater:nth-child(n + 5):nth-child(-n + 8),
+.floater:nth-child(11) {
   display: none;
 }
 .floater:nth-child(9) {
@@ -164,7 +166,7 @@ main.home {
 }
 @keyframes drift {
   to {
-    translate: 0 var(--drift);
+    translate: var(--drive, 0) var(--drift, 0);
   }
 }
 @supports (animation-timeline: scroll()) {
@@ -178,6 +180,71 @@ main.home {
   position: relative;
   width: 100%;
   max-width: 28rem;
+}
+.home-title {
+  position: relative;
+  width: fit-content;
+}
+.title-backdrop,
+.search-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+/* Paler than the rest, so the page name on top keeps at least 4.5:1 over every
+   colour and picture, in both themes. */
+.title-backdrop {
+  opacity: 0.4;
+}
+.title-backdrop .floater:nth-child(1) {
+  --x: -5%;
+  --y: -8%;
+  --size: 5rem;
+  --turn: 8deg;
+  --wait: 0.2s;
+  --drift: 3rem;
+}
+.title-backdrop .floater:nth-child(2) {
+  --x: 32%;
+  --y: 30%;
+  --size: 6rem;
+  --turn: -10deg;
+  --wait: 0.35s;
+  --drift: -4rem;
+}
+.title-backdrop .floater:nth-child(3) {
+  --x: 74%;
+  --y: 0%;
+  --size: 4.5rem;
+  --turn: 12deg;
+  --wait: 0.5s;
+  --drift: 4rem;
+}
+.search-backdrop .floater:nth-child(1) {
+  --x: 74%;
+  --y: -1.625rem;
+  --size: 5.5rem;
+  --turn: 10deg;
+  --wait: 0.3s;
+  --drift: -2.5rem;
+}
+.search-backdrop .floater:nth-child(2) {
+  --x: 7%;
+  --y: -0.5rem;
+  --size: 4.75rem;
+  --turn: -10deg;
+  --wait: 0.45s;
+  --drift: -1rem;
+}
+/* The van drives along behind the field as the page scrolls. */
+.search-backdrop .floater:nth-child(3) {
+  --x: 34%;
+  --y: 0.5rem;
+  --size: 4rem;
+  --turn: -4deg;
+  --wait: 0.6s;
+  --drift: 0rem;
+  --drive: 9rem;
 }
 .store-search input {
   width: 100%;
@@ -193,6 +260,18 @@ main.home {
   background-color: var(--barrels-ground);
   border: thin solid var(--barrels-field-line);
   border-radius: 999px;
+}
+/* Frosted, so the pictures behind it show. The least contrast of the
+   placeholder is then 4.6:1, over black in light. */
+@supports (backdrop-filter: blur(1px)) {
+  .store-search input {
+    background-color: color-mix(
+      in srgb,
+      var(--barrels-ground) 84%,
+      transparent
+    );
+    backdrop-filter: blur(0.375rem);
+  }
 }
 .store-search input::placeholder {
   color: var(--barrels-muted);
@@ -716,7 +795,8 @@ main.home {
     min-height: 23rem;
     padding-block: 1.75rem 2.25rem;
   }
-  .floater:nth-child(n + 5):nth-child(-n + 8) {
+  .floater:nth-child(n + 5):nth-child(-n + 8),
+  .floater:nth-child(11) {
     display: block;
   }
   .floater:nth-child(1) {
@@ -845,6 +925,15 @@ main.home {
   .floater:nth-child(12) {
     --y: 30%;
   }
+  .title-backdrop .floater:nth-child(1) {
+    --size: 7.5rem;
+  }
+  .title-backdrop .floater:nth-child(2) {
+    --size: 9rem;
+  }
+  .title-backdrop .floater:nth-child(3) {
+    --size: 7rem;
+  }
   .band-body {
     --gap: 0.875rem;
   }
@@ -886,10 +975,13 @@ main.home {
     grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
   }
 }
-/* No room beside the page name on the narrowest phones. */
 @media not all and (min-width: 22.5rem) {
-  .floater:nth-child(11) {
+  .title-backdrop .floater:nth-child(3) {
     display: none;
+  }
+  .search-backdrop .floater:nth-child(1) {
+    --y: -0.25rem;
+    --size: 4rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

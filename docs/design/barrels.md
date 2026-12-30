@@ -60,7 +60,9 @@ order:
 
 - **Name and search:** "Apps for Grenada" and one search field, over a
   backdrop of app icons in the band colours (decoration, hidden from screen
-  readers). Results show
+  readers). Some pass behind the name (at 40%) and behind the search field
+  (frosted, 84% of the ground colour), never in front of them, so the text keeps
+  at least 4.5:1. Results show
   under the field while typing, from every tile and every coming-soon app.
 - **Weather warnings:** only while GMS has a warning in force, above the apps,
   with a link to the Alert hub.

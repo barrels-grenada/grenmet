@@ -11,7 +11,9 @@ import {
   loadCatalogue,
   loadSharedHeader,
   renderBackdrop,
+  renderSearchBackdrop,
   renderStore,
+  renderTitleBackdrop,
   SELF_ID,
 } from "./store.build.mjs";
 import { versionAssets } from "./versions.build.mjs";
@@ -80,6 +82,8 @@ partials.store = renderStore(appCatalogue, { notify });
 // apps use. The grid lists the live apps that have an address.
 const { renderSharedHeaderHtml } = await loadSharedHeader();
 partials.backdrop = renderBackdrop();
+partials["title-backdrop"] = renderTitleBackdrop();
+partials["search-backdrop"] = renderSearchBackdrop();
 partials["site-header"] = `<a class="skip-link" href="#main">Skip to content</a>
 ${renderSharedHeaderHtml({
   accountHref: "https://account.barrels.gd",

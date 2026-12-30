@@ -325,8 +325,10 @@ ${text}</a>
 </${element}>`;
 };
 
-const iconHtml = ({ icon, tone }) =>
-  `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
+const iconHtml = ({ icon, tone }) => {
+  if (!ICONS[icon]) throw new Error(`No icon named ${icon}`);
+  return `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
+};
 // The pictures behind the page name, at home in home.css by their order. Each
 // is one of the app pictures; the pills are the bars of the mark.
 const BACKDROP = [
@@ -340,12 +342,30 @@ const BACKDROP = [
   ["book", "deep"],
 ];
 const PILLS = ["deep", "sun", "coral", "sky"];
+// The ones that pass behind the page name, and behind the search field.
+const TITLE_BACKDROP = [
+  ["scan", "sun"],
+  ["clock", "sky"],
+  ["ballot", "coral"],
+];
+const SEARCH_BACKDROP = [
+  ["bag", "coral"],
+  ["people", "deep"],
+  ["van", "sun"],
+];
+const floaters = (pictures) =>
+  pictures
+    .map(
+      ([icon, tone]) =>
+        `<span class="floater">${iconHtml({ icon, tone })}</span>`
+    )
+    .join("");
+export const renderTitleBackdrop = () =>
+  `<div aria-hidden="true" class="title-backdrop">${floaters(TITLE_BACKDROP)}</div>`;
+export const renderSearchBackdrop = () =>
+  `<div aria-hidden="true" class="search-backdrop">${floaters(SEARCH_BACKDROP)}</div>`;
 export const renderBackdrop = () =>
-  `<div aria-hidden="true" class="backdrop">${BACKDROP.map(
-    ([icon, tone]) => `<span class="floater">${iconHtml({ icon, tone })}</span>`
-  ).join(
-    ""
-  )}${PILLS.map((tone) => `<span class="floater"><span class="pill ${tone}"></span></span>`).join("")}</div>`;
+  `<div aria-hidden="true" class="backdrop">${floaters(BACKDROP)}${PILLS.map((tone) => `<span class="floater"><span class="pill ${tone}"></span></span>`).join("")}</div>`;
 const peek = (entries) =>
   `<span aria-hidden="true" class="peek">${entries
     .slice(0, 3)

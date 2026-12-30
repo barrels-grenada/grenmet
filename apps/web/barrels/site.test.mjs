@@ -2682,8 +2682,12 @@ test("header and footer links are 44px targets", () => {
 test("the pictures behind the page name are decoration and stop within five seconds", () => {
   const html = read("index.html");
   assert.ok(html.includes('<div aria-hidden="true" class="backdrop">'));
+  for (const name of ["title-backdrop", "search-backdrop"])
+    assert.ok(html.includes(`<div aria-hidden="true" class="${name}">`), name);
   const css = read("home.css");
   assert.ok(!css.includes("infinite"), "nothing loops");
+  // Its own layer, over the bands: the search results open across them.
+  assert.equal(declarations(cssRules(css), ".home-hero")["z-index"], "2");
   const waits = [...css.matchAll(BACKDROP_WAIT)].map(([, s]) => +s);
   const [, pop, bob, times] = css.match(BACKDROP_MOTION);
   assert.ok(Math.max(...waits) + Number(pop) + bob * times <= 5);

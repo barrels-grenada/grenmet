@@ -19,10 +19,13 @@ data request form (`/climate/data-request`, lead decision on #4067): signed out 
 shows "Sign in to request data", a link to `/auth/start?returnTo=...` that goes
 through the one front door (auth.barrels.gd, ADR-0017, registry key `weather`,
 host-only cookie `WEATHER_SESSION_COOKIE_NAME`, secret `WEATHER_SSO_CLIENT_SECRET`).
-Routes: `src/app/auth/{start,callback,me}`, `src/lib/auth-config.ts`. The form reads
+Routes: `src/app/auth/{start,callback,me,logout}`, `src/lib/auth-config.ts`. The form reads
 `/auth/me` in the browser (the page stays static), locks name and email to the
 account, and `POST /api/data-request` forwards to `POST /contact/me/data-requests`
-with the account's token. Do not add other sign-in entry points without a new owner
+with the account's token. Above the form stands who is signed in, with Sign out
+(`POST /auth/logout`: this device, with all that was opened on it, ADR-0086). A
+sign-in that was not finished lands on the form with `?sign_in=expired`, and the
+sign-in step says so. Do not add other sign-in entry points without a new owner
 decision.
 
 ## Data sources — no database

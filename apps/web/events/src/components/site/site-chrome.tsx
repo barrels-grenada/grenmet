@@ -1,11 +1,12 @@
+import { AccountMenu } from "@barrelsgd/ui/components/account-menu";
 import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { LayoutDashboard, Ticket } from "lucide-react";
 import Link from "next/link";
-import { PersonAvatar } from "@/components/community/person-avatar";
 import { isSignedIn } from "@/data/viewer-profile";
 import type { Profile } from "@/domain/types";
+import { env } from "@/env";
 import { BottomNav, HeaderNav, MobileNav } from "./nav-link";
 
 export function Wordmark() {
@@ -21,7 +22,17 @@ export function Wordmark() {
   );
 }
 
-export function SiteHeader({ viewer }: { viewer: Profile }) {
+/**
+ * The site header. `email` is the signed-in member's, for the shared account menu:
+ * a member's Events profile never carries it.
+ */
+export function SiteHeader({
+  email,
+  viewer,
+}: {
+  email?: string;
+  viewer: Profile;
+}) {
   return (
     <header className="border-border bg-background/90 sticky top-0 z-40 border-b backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -41,9 +52,13 @@ export function SiteHeader({ viewer }: { viewer: Profile }) {
             <span className="md:max-lg:sr-only">For organisers</span>
           </Link>
           {isSignedIn(viewer) ? (
-            <Link aria-label="My plans" className="rounded-full" href="/me">
-              <PersonAvatar name={viewer.name} />
-            </Link>
+            <AccountMenu
+              // The front door sends a signed-in person on to their account.
+              accountUrl={env.AUTH_APP_URL}
+              links={[{ href: "/me", label: "My plans" }]}
+              signOut={{ href: "/auth/logout" }}
+              user={{ email, name: viewer.name }}
+            />
           ) : (
             // A plain link: /sign-in redirects to the Barrels account host, and
             // a Next client fetch of that redirect fails the connect-src check.

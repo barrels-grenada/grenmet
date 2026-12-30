@@ -27,6 +27,12 @@ async function renderSignedIn(other = vi.fn()) {
   await screen.findByLabelText("Name");
 }
 
+async function stubSignOut(answer: Response) {
+  const other = vi.fn().mockResolvedValue(answer);
+  await renderSignedIn(other);
+  return other;
+}
+
 async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Organisation"), "University");
   await user.type(
@@ -63,6 +69,39 @@ describe("DataRequestForm", () => {
     expect(
       await screen.findByRole("link", { name: "Sign in to request data" })
     ).toBeInTheDocument();
+  });
+
+  it("says that a sign-in was not finished", async () => {
+    window.history.replaceState(null, "", "?sign_in=expired");
+    stubFetch({ signedIn: false });
+    render(<DataRequestForm />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The sign-in was not finished"
+    );
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
+  it("signs out, and leaves nothing of the person for the next one", async () => {
+    const user = userEvent.setup();
+    const other = await stubSignOut(Response.json({ ok: true }));
+    expect(screen.getByText("Signed in as Ada Researcher")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(
+      await screen.findByRole("link", { name: "Sign in to request data" })
+    ).toBeInTheDocument();
+    expect(other).toHaveBeenCalledWith("/auth/logout", { method: "POST" });
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+
+  it("says so when the sign-out did not work", async () => {
+    const user = userEvent.setup();
+    await stubSignOut(new Response("no", { status: 500 }));
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You are still signed in"
+    );
+    expect(screen.getByLabelText("Name")).toHaveValue("Ada Researcher");
   });
 
   it("fills name and email from the account and locks them", async () => {

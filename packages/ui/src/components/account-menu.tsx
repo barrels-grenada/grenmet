@@ -30,7 +30,7 @@ export interface AccountMenuUser {
   readonly name?: string | null;
 }
 
-/** Another Barrels app listed under "Your apps". */
+/** A link in the menu: another Barrels app, or a page of this one. */
 export interface AccountMenuApp {
   readonly href: string;
   readonly label: string;
@@ -50,6 +50,8 @@ interface SignedInProps {
   readonly accountUrl: string;
   readonly apps?: readonly AccountMenuApp[];
   readonly className?: string;
+  /** The person's own pages in this app, such as "My plans". */
+  readonly links?: readonly AccountMenuApp[];
   readonly signInHref?: never;
   readonly signOut: AccountMenuSignOut;
   readonly user: AccountMenuUser;
@@ -122,7 +124,7 @@ export function AccountMenu(props: AccountMenuProps) {
     );
   }
 
-  const { accountUrl, apps = [], className, signOut, user } = props;
+  const { accountUrl, apps = [], className, links = [], signOut, user } = props;
   const name = displayName(user);
   const letter = user.initials ?? initial(name);
 
@@ -170,6 +172,15 @@ export function AccountMenu(props: AccountMenuProps) {
         >
           Manage your Barrels account
         </DropdownMenuItem>
+        {links.map((link) => (
+          <DropdownMenuItem
+            className="mt-1 min-h-11"
+            key={link.href}
+            render={<a href={link.href} />}
+          >
+            {link.label}
+          </DropdownMenuItem>
+        ))}
         {apps.length > 0 ? (
           <>
             <DropdownMenuSeparator />

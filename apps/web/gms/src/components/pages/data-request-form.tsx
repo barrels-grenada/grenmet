@@ -47,12 +47,17 @@ interface Account {
 }
 
 /** The sign-in step: a plain link, so it works before the page script runs. */
-function SignInStep() {
+function SignInStep({ notFinished }: { notFinished: boolean }) {
   return (
     <div className="ui-note max-w-2xl space-y-3 border-l-4 px-4 py-4">
       <h3 className="text-gm-heading text-lg font-semibold">
         Sign in to request data
       </h3>
+      {notFinished ? (
+        <p className="text-body-base text-destructive font-medium" role="alert">
+          The sign-in was not finished. Please try again.
+        </p>
+      ) : null}
       <p className="text-body-base text-gm-text-secondary">
         Data requests need a Barrels account, so we can reply to you and keep
         your requests together. Signing in takes a minute, and you come back to
@@ -67,12 +72,66 @@ function SignInStep() {
   );
 }
 
+/** Who the request is from, with the way out for the next person at the computer. */
+function SignedInLine({
+  account,
+  onSignedOut,
+}: {
+  account: Account;
+  onSignedOut: () => void;
+}) {
+  const [state, setState] = useState<"failed" | "idle" | "leaving">("idle");
+
+  async function signOut() {
+    setState("leaving");
+    try {
+      const res = await fetch("/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        throw new Error(`Sign-out answered ${res.status}`);
+      }
+      onSignedOut();
+    } catch (error) {
+      reportError(error, "gms-data-request-sign-out");
+      setState("failed");
+    }
+  }
+
+  return (
+    <div className="mb-5 max-w-2xl space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="text-body-base text-gm-text-secondary min-w-0 break-words">
+          Signed in as {account.name}
+        </p>
+        <Button
+          className="min-h-11"
+          disabled={state === "leaving"}
+          onClick={signOut}
+          type="button"
+          variant="outline"
+        >
+          {state === "leaving" ? "Signing out…" : "Sign out"}
+        </Button>
+      </div>
+      {state === "failed" ? (
+        <p className="text-body-base text-destructive font-medium" role="alert">
+          You are still signed in. Please try to sign out again.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** Reads who is signed in from `/auth/me` (the page itself stays static). */
 export function DataRequestForm() {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
+  const [notFinished, setNotFinished] = useState(false);
 
   useEffect(() => {
     let live = true;
+    // A failed hand-off from the sign-in site lands here with this mark.
+    setNotFinished(
+      new URLSearchParams(window.location.search).get("sign_in") === "expired"
+    );
     fetch("/auth/me", { cache: "no-store" })
       .then((res): Promise<AccountStatus | null> | null =>
         res.ok ? (res.json() as Promise<AccountStatus>) : null
@@ -103,9 +162,20 @@ export function DataRequestForm() {
   }, []);
 
   if (!account) {
-    return <SignInStep />;
+    return <SignInStep notFinished={notFinished} />;
   }
-  return <DataRequestFields account={account} />;
+  return (
+    <>
+      <SignedInLine
+        account={account}
+        onSignedOut={() => {
+          setNotFinished(false);
+          setAccount(null);
+        }}
+      />
+      <DataRequestFields account={account} />
+    </>
+  );
 }
 
 function DataRequestFields({ account }: { account: Account }) {

@@ -13,7 +13,7 @@ sign-in hub every other Barrels app redirects to (ADR-0017). Code context:
 `@barrelsgd/web-auth` signs people in and creates Barrels accounts. Its first screen
 offers an emailed six-digit code and Google. An existing password is available under
 **More ways to sign in → Sign in with a password**. An eligible account with a registered
-passkey can also sign in with it when the browser supports passkeys and the feature is enabled.
+passkey can also sign in with it, from the email box or under **More ways to sign in**, when the browser supports passkeys and the feature is enabled.
 Auth calls FastAPI under `/api/v1/auth/`. Other apps get their own session through `/continue`.
 FastAPI also calls `POST /api/email/render` to render email templates.
 
@@ -25,8 +25,9 @@ FastAPI also calls `POST /api/email/render` to render email templates.
 2. One sign-in opens GMS Admin and every other staff app of this browser for up to 12
    hours, while you worked in one of them in the last hour. After an hour without
    activity the page is locked: unlock it with your passkey or password, and what you
-   typed is still there. If Auth asks you to sign in again, follow that prompt. If it opens the
-   password form and you use emailed codes, choose **Email me a code instead**.
+   typed is still there. If Auth asks you to sign in again, follow that prompt. It starts
+   with your email, as always; if you use a password, choose **More ways to sign in** and
+   **Sign in with a password**.
 3. If prompted to **Set up two-step verification**, choose **Open account security**,
    set up your authenticator, save your recovery codes and sign in again. If asked to
    **Confirm your two-step sign-in**, use **Sign in again** with an authenticator or

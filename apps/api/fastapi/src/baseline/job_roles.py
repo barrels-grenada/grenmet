@@ -114,6 +114,8 @@ class _Lists:
     own: dict[str, list[GradeRoleTemplate]]
     labels: dict[str, str]
     active: set[str]
+    #: Jobs that have or had a list. Unticking the last role is a choice too.
+    chosen: frozenset[str]
     #: Job and role name: what the ready-made list gives for the whole organisation.
     organisation_wide: frozenset[tuple[str, str]]
 
@@ -127,7 +129,7 @@ class _Lists:
     def configured(self, grade_id: str) -> bool:
         """Somebody chose this job's roles. The lowest level of a ladder counts, even
         with no roles of its own: moving down to it takes roles away."""
-        return bool(self.own.get(grade_id)) or any(
+        return grade_id in self.chosen or any(
             line.includes_grade_id == grade_id
             for source, lines in self.own.items()
             if source in self.active
@@ -323,6 +325,13 @@ async def _lists(
         own=own,
         labels=labels,
         active={row.id for row in grades if row.is_active},
+        chosen=frozenset(
+            await session.scalars(
+                select(GradeRoleTemplate.grade_id)
+                .where(GradeRoleTemplate.grade_id.in_(labels))
+                .distinct()
+            )
+        ),
         organisation_wide=frozenset(
             (row.id, line["role"])
             for row in grades
@@ -639,16 +648,29 @@ def _too_wide(assignment: UserRoleAssignment, scope: RoleAssignmentScope) -> boo
     )
 
 
-def _ends_of(replaced: Sequence[UserRoleAssignment]) -> dict[uuid.UUID, datetime]:
+def _ends_of(
+    replaced: Sequence[UserRoleAssignment],
+) -> dict[uuid.UUID, datetime | None]:
     """When the narrower role must end: with the last of the wider ones it replaces, so
-    that access given for a time never becomes permanent. No date when one has none."""
-    ends: dict[uuid.UUID, datetime] = {}
+    that access given for a time never becomes permanent. ``None`` when one has no
+    date; a role that replaces nothing is missing."""
+    ends: dict[uuid.UUID, datetime | None] = {}
     for role_id in {a.role_id for a in replaced}:
         dates = [a.effective_to for a in replaced if a.role_id == role_id]
         known = [date for date in dates if date is not None]
-        if len(known) == len(dates):
-            ends[role_id] = max(known)
+        ends[role_id] = max(known) if len(known) == len(dates) else None
     return ends
+
+
+def _lasts(
+    assignment: UserRoleAssignment, ends: dict[uuid.UUID, datetime | None]
+) -> bool:
+    """Does this live assignment last as long as the wider one that ends now? If not,
+    ending that one would take the role away early."""
+    if assignment.role_id not in ends or assignment.effective_to is None:
+        return True
+    end = ends[assignment.role_id]
+    return end is not None and assignment.effective_to >= end
 
 
 def _covers(
@@ -691,7 +713,7 @@ async def _plan(
     )
     held_membership: set[str] = set()
     live: list[UserRoleAssignment] = []
-    ends: dict[uuid.UUID, datetime] = {}
+    ends: dict[uuid.UUID, datetime | None] = {}
     if user_id is not None:
         person = await session.get(User, user_id)
         if person is None:
@@ -768,7 +790,10 @@ async def _plan(
         )
         for role, scope, line in suggested
         if not any(
-            a.role_id == role.id and _covers(a, scope, job.department.id) for a in live
+            a.role_id == role.id
+            and _covers(a, scope, job.department.id)
+            and _lasts(a, ends)
+            for a in live
         )
     ]
     result.membership_roles = [

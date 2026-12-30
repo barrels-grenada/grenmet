@@ -399,6 +399,9 @@ describe("/continue", () => {
         name: "You don't have access to GMS Admin",
       })
     ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Ask to join" }).getAttribute("href")
+    ).toBe("/organisations/join?app=gaa-admin");
 
     render(await page({ app: "events", state: "short" }));
     expect(

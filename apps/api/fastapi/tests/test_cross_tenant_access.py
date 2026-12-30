@@ -889,6 +889,16 @@ async def organisations_membership(w: World) -> Params:
     return {"membership_id": await _org_member(w)}
 
 
+async def organisations_join_request(w: World) -> Params:
+    response = await w.client.post(
+        f"{API}/organisations/me/join-requests",
+        headers=_headers(w.a, "account"),
+        json={"organisation": "Matrix Club"},
+    )
+    assert response.status_code == 200, response.text
+    return {"request_id": response.json()["id"]}
+
+
 async def organisations_grant(w: World) -> Params:
     membership_id = await _org_member(w)
     response = await w.client.post(
@@ -2469,6 +2479,12 @@ CASES: list[Case] = [
         "/organisations/org/members/{membership_id}/grants",
         organisations_membership,
         {"role_key": "events-door"},
+    ),
+    Case(
+        "DELETE",
+        "/organisations/me/join-requests/{request_id}",
+        organisations_join_request,
+        auth="account",
     ),
     Case(
         "GET",

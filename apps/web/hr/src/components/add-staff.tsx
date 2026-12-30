@@ -89,8 +89,8 @@ export function AddStaff({
           </select>
         </label>
         <p className="text-muted-foreground text-sm">
-          The person gets the staff role and an email. Other roles are granted
-          in GMS Admin for now.
+          A new person gets the staff role and an invitation by email that works
+          for 7 days. Other roles are granted in GMS Admin for now.
         </p>
         <div>
           <Button disabled={pending} type="submit">

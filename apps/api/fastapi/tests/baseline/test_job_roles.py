@@ -1,7 +1,7 @@
 """Roles that a job suggests (ADR-0055): suggested by the grade, given by a person."""
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -929,6 +929,97 @@ async def test_a_narrower_job_offers_to_end_the_wider_role_it_came_with(
     [now] = await _live(db_async, person)
     assert (now.scope, now.department_id) == (RoleAssignmentScope.DEPARTMENT, "fin")
     assert now.effective_to == end  # access for a time stays access for a time
+
+
+@pytest.mark.parametrize(
+    ("narrow_days", "wide_days", "offered", "ends_in"),
+    [
+        (3, [9], True, 9),  # the narrow one would end first
+        (3, [None], True, None),
+        (3, [5, 9], True, 9),  # the last of two wide ones counts
+        (3, [9, None], True, None),
+        (9, [9], False, 9),
+        (12, [5, 9], False, 12),
+        (None, [9], False, None),
+        (-1, [9], True, 9),  # an expired one covers nothing
+        (3, [-1], False, 3),  # an expired wide one is not replaced
+    ],
+)
+async def test_ending_a_wide_role_never_shortens_the_access_of_the_job(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    keeper: Role,
+    narrow_days: int | None,
+    wide_days: list[int | None],
+    offered: bool,
+    ends_in: int | None,
+) -> None:
+    await _save(async_client, admin, CLERK, keeper)
+    person = await _finance_person(db_async, CLERK)
+    line = await db_async.scalar(
+        select(GradeRoleTemplate.id).where(GradeRoleTemplate.grade_id == CLERK)
+    )
+    now = utc_now()
+
+    def until(days: int | None) -> datetime | None:
+        return now + timedelta(days=days) if days is not None else None
+
+    for days, wide in [(narrow_days, False), *((d, True) for d in wide_days)]:
+        db_async.add(
+            UserRoleAssignment(
+                user_id=person.id,
+                role_id=keeper.id,
+                organisation_id="gaa",
+                scope=RoleAssignmentScope.ALL
+                if wide
+                else RoleAssignmentScope.DEPARTMENT,
+                department_id=None if wide else "fin",
+                effective_from=now - timedelta(days=30),
+                effective_to=until(days),
+                grade_template_id=line,
+            )
+        )
+    await db_async.commit()
+
+    plan = await _plan(async_client, admin, CLERK, person)
+
+    assert len(plan["remove"]) == sum(d is None or d > 0 for d in wide_days)
+    assert bool(plan["add"]) is offered
+    response = await _confirm(
+        async_client,
+        admin,
+        person,
+        CLERK,
+        add=tuple(r["role_id"] for r in plan["add"]),
+        remove=tuple(r["assignment_id"] for r in plan["remove"]),
+    )
+    assert response.status_code == 200, response.text
+    live = await _live(db_async, person)
+    assert {a.scope for a in live} == {RoleAssignmentScope.DEPARTMENT}
+    dates = [a.effective_to for a in live]
+    last = None if None in dates else max(d for d in dates if d is not None)
+    assert last == until(ends_in)
+
+
+async def test_a_list_that_was_emptied_still_counts_as_chosen(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    keeper: Role,
+) -> None:
+    await _save(async_client, admin, CLERK, keeper)
+    person = await _finance_person(db_async, CLERK)
+    given = await _confirm(async_client, admin, person, CLERK, add=(keeper.id,))
+    assert given.status_code == 200, given.text
+
+    await _save(async_client, admin, CLERK)
+    plan = await _plan(async_client, admin, CLERK, person)
+
+    assert plan["configured"] is True
+    assert [r["name"] for r in plan["remove"]] == ["stores-keeper"]
+    assert plan["review"] == plan["add"] == []
+    assert len(await _live(db_async, person)) == 1  # nothing ended by itself
 
 
 async def test_the_mark_belongs_to_the_department_and_the_role(

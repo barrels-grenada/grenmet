@@ -1,3 +1,4 @@
+import { HeaderAccount } from "@barrelsgd/ui/components/header-account";
 import { SharedHeader } from "@barrelsgd/ui/components/shared-header";
 import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
 import { cn } from "@barrelsgd/ui/lib/utils";
@@ -6,8 +7,8 @@ import { env, signInUrl } from "@/env";
 
 /**
  * Header, page column and footer of every page. This site is static, so the
- * header cannot know who is signed in: it always offers Sign in and never
- * draws an avatar.
+ * header's corner asks the sign-in site who is here and shows Sign in until it
+ * knows.
  */
 export function LearnShell({
   children,
@@ -25,9 +26,15 @@ export function LearnShell({
   return (
     <>
       <SharedHeader
+        account={
+          <HeaderAccount
+            accountUrl={env.ACCOUNT_APP_URL}
+            authUrl={env.AUTH_APP_URL}
+            signInHref={signInUrl(env, returnPath)}
+          />
+        }
         brand={{ appName: "Learn", kind: "app" }}
         className="border-border border-b"
-        signInHref={signInUrl(env, returnPath)}
       />
       <div
         className={cn(

@@ -2,8 +2,8 @@ import type {
   CapAlertPublic,
   CapDeliveryChannelPublic,
 } from "@barrelsgd/api-client";
-import { grenadaTime } from "@/components/desk/desk-panels";
 import { RetryDeliveryButton } from "@/components/desk/retry-delivery-button";
+import { grenadaTime } from "@/lib/desk/board-time";
 
 type Reach = Pick<
   CapAlertPublic,

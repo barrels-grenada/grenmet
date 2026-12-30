@@ -70,9 +70,11 @@ from src.notifications import notices, outbox_handlers
 from src.notifications.models import EmailSuppression, Notification, OutboundEmail
 from src.organisations.models import (
     Invitation,
+    JoinRequest,
     Membership,
     PlatformOrganisation,
     new_invitation_id,
+    new_join_request_id,
     new_membership_id,
 )
 from src.outbox import Outbox
@@ -529,6 +531,16 @@ async def seed_person(session: AsyncSession) -> Person:
             reason=m.text("superuser_invitation.reason[ended]", limit=500),
             expires_at=now + timedelta(days=1),
             revoked_at=now,
+        )
+    )
+
+    # An organisation the person asked to join, in their own words.
+    session.add(
+        JoinRequest(
+            id=new_join_request_id(),
+            user_id=user_id,
+            organisation_id=org_id,
+            typed_name=m.text("org.join_request.typed_name", limit=120),
         )
     )
 

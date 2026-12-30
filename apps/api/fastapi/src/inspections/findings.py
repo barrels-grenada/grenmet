@@ -222,7 +222,7 @@ async def shown(
         orders_on = await organisations.is_app_enabled(
             session, organisation_id=rows[0].organisation_id, app_key=WORK_ORDERS_APP
         )
-        cancelled = await product_hooks.had_cancelled_work(
+        worked = await product_hooks.did_unnamed_work(
             session,
             rows[0].organisation_id,
             FINDING_KIND,
@@ -236,7 +236,7 @@ async def shown(
                 row.status in UNSOLVED
                 and not (waiting and orders_on)
                 and viewer_id != row.work_order_repaired_by
-                and row.id not in cancelled
+                and row.id not in worked
                 and not (not_done and viewer_id == row.work_order_assigned_to)
             )
             shown_row.can_mark_not_solved = (
@@ -660,7 +660,9 @@ async def _wait_for_the_work(
         ),
     ):
         raise InspectionConflictError(
-            "Wait for the latest work order update, then reload the finding before checking it"
+            "Another work order for this finding is not closed yet, or the latest news of "
+            "its work order is still on its way. Look at its work orders, then reload the "
+            "finding before checking it"
         )
 
 
@@ -678,7 +680,7 @@ async def close(
     if target is FindingStatus.SOLVED:
         await _wait_for_the_work(session, finding, user_id)
         if user_id == finding.work_order_repaired_by or (
-            await product_hooks.had_cancelled_work(
+            await product_hooks.did_unnamed_work(
                 session, organisation_id, FINDING_KIND, [finding.id], user_id
             )
         ):

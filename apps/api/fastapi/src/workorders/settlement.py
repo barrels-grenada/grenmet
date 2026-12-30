@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Collection
 
-from sqlalchemy import cast, exists, or_, select
+from sqlalchemy import ColumnElement, and_, cast, exists, or_, select, union
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -13,7 +13,9 @@ from src.organisations import product_hooks
 
 from .models import (
     WorkOrder,
+    WorkOrderCheck,
     WorkOrderEvent,
+    WorkOrderLine,
     WorkOrderRequest,
     WorkOrderStatus,
     WorkOrderStep,
@@ -119,48 +121,106 @@ async def is_settled(
     return settled is not None and settled <= version < order.version
 
 
-async def had_cancelled(
+def _stands(done: type[WorkOrderEvent]) -> ColumnElement[bool]:
+    """Work was reported done and did not come back."""
+    back = aliased(WorkOrderEvent)
+    return and_(
+        done.what == WorkOrderStep.COMPLETED.value,
+        ~exists().where(
+            back.order_id == done.order_id,
+            back.what == WorkOrderStep.SENT_BACK.value,
+            back.created_at > done.created_at,
+        ),
+    )
+
+
+def _worked_on(user_id: uuid.UUID) -> ColumnElement[bool]:
+    """A comment or a photo is no work: whoever checks may write one too."""
+    step = aliased(WorkOrderEvent)
+    return or_(
+        WorkOrder.assigned_to == user_id,
+        exists().where(
+            step.order_id == WorkOrder.id, step.by == user_id, step.what.in_(_WORKED)
+        ),
+        exists().where(
+            WorkOrderCheck.order_id == WorkOrder.id, WorkOrderCheck.done_by == user_id
+        ),
+        exists().where(
+            WorkOrderLine.order_id == WorkOrder.id,
+            WorkOrderLine.author_id == user_id,
+            or_(WorkOrderLine.minutes.is_not(None), WorkOrderLine.part.is_not(None)),
+        ),
+    )
+
+
+async def unnamed_work(
     session: AsyncSession,
     org: str,
     kind: str,
     sources: Collection[str],
     user_id: uuid.UUID,
 ) -> set[str]:
-    """Sources with a cancelled order that this person had at the end or worked on.
-    Work for the source finished after that counts instead: it names its repairer. An
-    order can be opened again, so this goes by the history, not by when it was made."""
-    worked, ended, finished = (aliased(WorkOrderEvent) for _ in range(3))
-    other = aliased(WorkOrder)
-    found = await session.scalars(
+    """Sources this person worked for, where no later finished work names another.
+
+    That is a cancelled order they had at the end or worked on, or an order they
+    finished after the newest one was: an old order can be opened again, and the source
+    follows only the newest. So this goes by the history, not by when an order was made.
+    A team has no members here, so an order it never started bars nobody."""
+    ended, finished, later = (aliased(WorkOrderEvent) for _ in range(3))
+    other, newer = aliased(WorkOrder), aliased(WorkOrder)
+    here = (
+        WorkOrder.organisation_id == org,
+        WorkOrder.source_kind == kind,
+        WorkOrder.source_id.in_(sources),
+    )
+    newest = (
+        select(newer.id)
+        .where(
+            newer.organisation_id == org,
+            newer.source_kind == kind,
+            newer.source_id == WorkOrder.source_id,
+        )
+        .order_by(newer.created_at.desc(), newer.id.desc())
+        .limit(1)
+        .correlate(WorkOrder)
+        .scalar_subquery()
+    )
+    cancelled = (
         select(WorkOrder.source_id)
         .join(ended, ended.order_id == WorkOrder.id)
         .where(
-            WorkOrder.organisation_id == org,
-            WorkOrder.source_kind == kind,
-            WorkOrder.source_id.in_(sources),
+            *here,
             WorkOrder.status == WorkOrderStatus.CANCELLED.value,
             ended.what == WorkOrderStep.CANCELLED.value,
-            or_(
-                WorkOrder.assigned_to == user_id,
-                exists().where(
-                    worked.order_id == WorkOrder.id,
-                    worked.by == user_id,
-                    worked.what.in_(_WORKED),
-                ),
-            ),
+            _worked_on(user_id),
             ~exists().where(
                 other.organisation_id == org,
                 other.source_kind == kind,
                 other.source_id == WorkOrder.source_id,
-                finished.order_id == other.id,
-                finished.what == WorkOrderStep.COMPLETED.value,
-                finished.created_at > ended.created_at,
+                later.order_id == other.id,
+                _stands(later),
+                later.created_at > ended.created_at,
             ),
         )
     )
+    done = (
+        select(WorkOrder.source_id)
+        .join(finished, finished.order_id == WorkOrder.id)
+        .where(
+            *here,
+            finished.by == user_id,
+            _stands(finished),
+            ~exists().where(
+                later.order_id == newest,
+                _stands(later),
+                later.created_at > finished.created_at,
+            ),
+        )
+    )
+    found = await session.scalars(union(cancelled, done))
     return {source for source in found if source is not None}
 
 
 def register() -> None:
-    product_hooks.register_cancelled_work(had_cancelled)
+    product_hooks.register_unnamed_work(unnamed_work)
     product_hooks.register_order_settlement(is_settled)

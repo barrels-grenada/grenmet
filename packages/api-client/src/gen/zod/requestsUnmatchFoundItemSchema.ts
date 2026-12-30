@@ -80,11 +80,11 @@ export const requestsUnmatchFoundItemErrorSchema = z.union([
 ]);
 
 /**
- * Body
+ * FoundItemUnmatch
  */
-export const requestsUnmatchFoundItemBodySchema = z
-  .union([foundItemUnmatchSchema, z.null().nullable()])
-  .optional();
+export const requestsUnmatchFoundItemBodySchema = foundItemUnmatchSchema
+  .optional()
+  .default({});
 
 export const requestsUnmatchFoundItemPathSchema = z.object({
   item_id: requestsUnmatchFoundItemPathItemIdSchema,

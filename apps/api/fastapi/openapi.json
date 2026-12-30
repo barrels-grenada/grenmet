@@ -145557,15 +145557,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/SeenForm"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
+                "$ref": "#/components/schemas/SeenForm",
+                "default": {}
               }
             }
           }
@@ -147484,15 +147477,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/FoundItemUnmatch"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
+                "$ref": "#/components/schemas/FoundItemUnmatch",
+                "default": {}
               }
             }
           }
@@ -182337,16 +182323,20 @@
       "FoundItemUnmatch": {
         "properties": {
           "matched_request_id": {
-            "type": "string",
-            "maxLength": 40,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Matched Request Id"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "matched_request_id"
-        ],
         "title": "FoundItemUnmatch"
       },
       "FoundItemUpdate": {

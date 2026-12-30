@@ -147,13 +147,25 @@ export function ItemForms({
 }: FormProps & { request?: string }) {
   const can = new Set(item.steps);
   if (can.size === 0) return null;
+  // Matched to another request after the search: its sender is not at the desk.
+  const elsewhere = Boolean(
+    request && item.request_id && item.request_id !== request
+  );
   return (
     <section aria-labelledby="do" className="space-y-3 border-t pt-4">
       <h2 className="text-lg font-semibold" id="do">
         What to do now
       </h2>
       {can.has("match") ? <MatchForm api={api} request={request} /> : null}
-      {can.has("hand_over") ? <HandOverForm api={api} item={item} /> : null}
+      {can.has("hand_over") && !elsewhere ? (
+        <HandOverForm api={api} item={item} />
+      ) : null}
+      {elsewhere ? (
+        <p role="status">
+          This item now belongs to another request than the one you came from.
+          To hand it over, open the request it belongs to first.
+        </p>
+      ) : null}
       {can.has("unmatch") ? (
         <KeptForm action={api}>
           <ShownMatch item={item} />

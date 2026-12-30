@@ -110,6 +110,7 @@ describe("one step on a request", () => {
       .mockResolvedValueOnce(detail({ team: "Terminal desk" }))
       .mockResolvedValueOnce(
         detail({
+          assignee_user_id: OFFICER,
           found_item_ids: ["fnd_a1"],
           history: [line(), line({ action: "assigned" })],
           steps: ["start", "wait"],
@@ -137,10 +138,20 @@ describe("one step on a request", () => {
     expect(calls()).toHaveLength(2);
   });
 
+  it("does not start a request a colleague took over meanwhile", async () => {
+    api.mockResolvedValue(
+      detail({ assignee_user_id: "another", steps: ["start"] })
+    );
+    await change({ change: "take" });
+    expect(calls()).toHaveLength(2);
+  });
+
   it("says so when it was taken but not started", async () => {
     api
       .mockResolvedValueOnce(detail())
-      .mockResolvedValueOnce(detail({ steps: ["start"] }))
+      .mockResolvedValueOnce(
+        detail({ assignee_user_id: OFFICER, steps: ["start"] })
+      )
       .mockRejectedValueOnce(new OpsApiError(502));
     expect(await change({ change: "take" })).toMatchObject({ kind: "partial" });
   });

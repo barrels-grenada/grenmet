@@ -206,10 +206,10 @@ async def unmatch(
     session: AsyncSession,
     context: OrgContext,
     item_id: str,
-    body: FoundItemUnmatch | None,
+    body: FoundItemUnmatch,
 ) -> FoundItem:
     item, _ = await _find_with_request(session, context, item_id)
-    if body is not None:
+    if "matched_request_id" in body.model_fields_set:
         _require_match(item, body.matched_request_id)
     move_found_item(item, FoundItemState.STORED)
     item.request_id = None

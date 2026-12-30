@@ -4,8 +4,5 @@
  */
 
 export type FoundItemUnmatch = {
-  /**
-   * @maxLength 40
-   */
-  matched_request_id: string;
+  matched_request_id?: string | null;
 };

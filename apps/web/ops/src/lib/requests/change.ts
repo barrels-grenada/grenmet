@@ -111,6 +111,8 @@ export async function changeRequest(
     const changed = await change(input, team);
     if (
       input.change === "take" &&
+      // A colleague can take it over before this answer is read.
+      changed.assignee_user_id === input.writer &&
       changed.state === "new" &&
       changed.steps.includes("start")
     ) {

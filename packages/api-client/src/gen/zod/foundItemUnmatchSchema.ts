@@ -12,5 +12,7 @@ export const foundItemUnmatchSchema = z.strictObject({
   /**
    * Matched Request Id
    */
-  matched_request_id: z.string().max(40),
+  matched_request_id: z
+    .union([z.string().max(40), z.null().nullable()])
+    .optional(),
 });

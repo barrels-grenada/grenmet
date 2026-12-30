@@ -17,7 +17,7 @@ import type { SenderRequestDetail } from "../models/SenderRequestDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type RequestsStartRequestOptions = {
-  body?: SeenForm | null;
+  body?: SeenForm;
   path: {
     request_id: string;
   };

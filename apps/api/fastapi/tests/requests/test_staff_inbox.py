@@ -7,12 +7,12 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.notifications.models import Notification, OutboundEmail
-from src.requests.models import SenderRequest
+from src.requests.models import RequestSettings, SenderRequest
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 from tests.requests.support import API, ITEM, PAST, Desk, open_desk
@@ -743,7 +743,11 @@ async def test_of_two_saves_at_once_the_later_one_is_refused(
     again = await async_client.put(url, headers=owner, json={**now, "seen": seen})
     assert again.status_code == 200, again.text
     # The first save of an organisation has nothing stored to compare with.
-    fresh = await open_desk(db_async, async_client, open_kinds=())
+    fresh = await open_desk(db_async, async_client)
+    await db_async.execute(
+        delete(RequestSettings).where(RequestSettings.organisation_id == fresh.org_id)
+    )
+    await db_async.commit()
     headers = fresh.owner_headers
     seen = (await async_client.get(url, headers=headers)).json()
     del seen["can_change"]

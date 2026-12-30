@@ -399,10 +399,9 @@ async def start(
     session: AsyncSession,
     context: OrgContext,
     request_id: str,
-    body: SeenForm | None,
+    body: SeenForm,
 ) -> None:
-    seen = body.seen if body else None
-    request = await _find_as_seen(session, context, request_id, seen)
+    request = await _find_as_seen(session, context, request_id, body.seen)
     if is_closed(request):
         # The same move exists for reopening, which needs another key.
         raise RequestConflictError("A closed request must be reopened first")

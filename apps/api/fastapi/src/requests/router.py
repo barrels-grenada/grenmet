@@ -6,7 +6,7 @@ Routers commit; services flush. The public routes are in ``public_router.py``.
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
 
 from src import idempotency
 from src.auth import privileged_mfa
@@ -51,6 +51,10 @@ from .schemas import (
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 router.include_router(public_router)
+
+#: A page of the version before sends no body: it does not say what it showed.
+_NOTHING_SEEN = SeenForm()
+_NO_MATCH_SEEN = FoundItemUnmatch()
 
 Reader = Annotated[OrgContext, Depends(require_org_permission(service.READ_KEY))]
 Progresser = Annotated[
@@ -210,7 +214,7 @@ async def start_request(
     session: SessionDep,
     context: Progresser,
     request_id: RequestId,
-    body: SeenForm | None = None,
+    body: Annotated[SeenForm, Body()] = _NOTHING_SEEN,
 ) -> SenderRequestDetail:
     await service.start(session, context, request_id, body)
     await session.commit()
@@ -574,7 +578,7 @@ async def unmatch_found_item(
     session: SessionDep,
     context: ItemMatcher,
     item_id: ItemId,
-    body: FoundItemUnmatch | None = None,
+    body: Annotated[FoundItemUnmatch, Body()] = _NO_MATCH_SEEN,
 ) -> FoundItemPublic:
     item = await found_items.unmatch(session, context, item_id, body)
     await session.commit()

@@ -271,8 +271,9 @@ class FoundItemMatch(FormModel):
 
 
 class FoundItemUnmatch(FormModel):
-    #: The request the person saw on the item; another match is then left alone.
-    matched_request_id: str = Field(max_length=40)
+    #: The request the person saw on the item. When it is sent, another match is left
+    #: alone.
+    matched_request_id: str | None = Field(default=None, max_length=40)
 
 
 class FoundItemHandOver(FormModel):

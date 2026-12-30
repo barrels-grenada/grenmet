@@ -307,6 +307,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "sending",
             "settings",
             "summary-subscription",
+            "text",
             "assignment",
             "username",
             "weather",

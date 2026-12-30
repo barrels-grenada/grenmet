@@ -117,7 +117,8 @@ reading of an hour counts until a correction of it is accepted.
 
 The range describes the stronger wind of the day and the nights are calmer, so a
 mean of 24 hours would make a good forecast look too strong. Wind counts on days
-with at least 18 approved hours, direction only above 5 knots. "Variable" and gusts
+with at least 18 approved hours, direction only above 5 knots and when the hours that
+have a direction carry at least half of the day's wind, counted by speed. "Variable" and gusts
 are not scored: a gust that was not keyed is not a day without gusts.
 
 The 08:00 report gives one minimum for 12 hours, so a low between 07:00 and 08:00 counts

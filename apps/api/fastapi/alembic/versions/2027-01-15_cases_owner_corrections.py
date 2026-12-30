@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision = "casesownercorrect20270115"
-down_revision = "jobroles20270116"
+down_revision = "hrtrainingchecks20270115"
 branch_labels = None
 depends_on = None
 

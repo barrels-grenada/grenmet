@@ -252,6 +252,21 @@ DOMAIN = Domain(
             "hr.training_requirements.remove",
             "Stop requiring a training of a department or position",
         ),
+        # The lessons colleagues teach each other (#1890).
+        PermissionDef(
+            "hr.training_course.set",
+            "Set the lessons of a department and the paths of people through them",
+        ),
+        PermissionDef(
+            "hr.training_course.remove", "End a lesson or a path of a department"
+        ),
+        PermissionDef(
+            "hr.training_levels.record",
+            "Record how far somebody came in a lesson, and who may teach it",
+        ),
+        PermissionDef(
+            "hr.training_levels.withdraw", "Withdraw a wrongly recorded lesson level"
+        ),
         # HR — read and sign (#1890)
         PermissionDef(
             "hr.read_sign.publish",

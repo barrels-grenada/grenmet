@@ -651,6 +651,7 @@ export { hrActionLeaveRequest } from "./clients/hrActionLeaveRequest.js";
 export { hrActionShiftSwap } from "./clients/hrActionShiftSwap.js";
 export { hrAddStaffMember } from "./clients/hrAddStaffMember.js";
 export { hrAddTerminalUser } from "./clients/hrAddTerminalUser.js";
+export { hrAnswerTrainingLesson } from "./clients/hrAnswerTrainingLesson.js";
 export { hrApproveClockPunch } from "./clients/hrApproveClockPunch.js";
 export { hrApprovePayPeriod } from "./clients/hrApprovePayPeriod.js";
 export { hrApprovePayPeriodForIssue } from "./clients/hrApprovePayPeriodForIssue.js";
@@ -697,6 +698,9 @@ export { hrCreateTaxTable } from "./clients/hrCreateTaxTable.js";
 export { hrCreateTemplate } from "./clients/hrCreateTemplate.js";
 export { hrCreateTemplateStep } from "./clients/hrCreateTemplateStep.js";
 export { hrCreateTimesheet } from "./clients/hrCreateTimesheet.js";
+export { hrCreateTrainingLesson } from "./clients/hrCreateTrainingLesson.js";
+export { hrCreateTrainingLevel } from "./clients/hrCreateTrainingLevel.js";
+export { hrCreateTrainingPath } from "./clients/hrCreateTrainingPath.js";
 export { hrCreateTrainingRecord } from "./clients/hrCreateTrainingRecord.js";
 export { hrCreateTrainingRequirement } from "./clients/hrCreateTrainingRequirement.js";
 export { hrDeleteAbsenteeReport } from "./clients/hrDeleteAbsenteeReport.js";
@@ -732,6 +736,7 @@ export { hrGetInbox } from "./clients/hrGetInbox.js";
 export { hrGetInstance } from "./clients/hrGetInstance.js";
 export { hrGetJobRoles } from "./clients/hrGetJobRoles.js";
 export { hrGetJobRolesPlan } from "./clients/hrGetJobRolesPlan.js";
+export { hrGetLessonRecord } from "./clients/hrGetLessonRecord.js";
 export { hrGetMyEmployment } from "./clients/hrGetMyEmployment.js";
 export { hrGetMyLeaveRequests } from "./clients/hrGetMyLeaveRequests.js";
 export { hrGetMyOrganisations } from "./clients/hrGetMyOrganisations.js";
@@ -770,8 +775,11 @@ export { hrGetTemplates } from "./clients/hrGetTemplates.js";
 export { hrGetTimesheet } from "./clients/hrGetTimesheet.js";
 export { hrGetTimesheetPrefill } from "./clients/hrGetTimesheetPrefill.js";
 export { hrGetTimesheetSummary } from "./clients/hrGetTimesheetSummary.js";
+export { hrGetTrainingCourse } from "./clients/hrGetTrainingCourse.js";
 export { hrGetTrainingEmployees } from "./clients/hrGetTrainingEmployees.js";
+export { hrGetTrainingLesson } from "./clients/hrGetTrainingLesson.js";
 export { hrGetTrainingMatrix } from "./clients/hrGetTrainingMatrix.js";
+export { hrGetTrainingProgress } from "./clients/hrGetTrainingProgress.js";
 export { hrGetTrainingRecords } from "./clients/hrGetTrainingRecords.js";
 export { hrGetTrainingRequirements } from "./clients/hrGetTrainingRequirements.js";
 export { hrGetWorkflowConfiguration } from "./clients/hrGetWorkflowConfiguration.js";
@@ -813,6 +821,7 @@ export { hrListStatutoryTables } from "./clients/hrListStatutoryTables.js";
 export { hrListTerminalPunches } from "./clients/hrListTerminalPunches.js";
 export { hrListTerminalUsers } from "./clients/hrListTerminalUsers.js";
 export { hrLoadProvisionalHolidays } from "./clients/hrLoadProvisionalHolidays.js";
+export { hrLoadTrainingCourse } from "./clients/hrLoadTrainingCourse.js";
 export { hrOffboardStaff } from "./clients/hrOffboardStaff.js";
 export { hrPatchDocument } from "./clients/hrPatchDocument.js";
 export { hrPreviewAbsenteeReportPdf } from "./clients/hrPreviewAbsenteeReportPdf.js";
@@ -833,6 +842,8 @@ export { hrRefreshPayPeriodTableState } from "./clients/hrRefreshPayPeriodTableS
 export { hrRejectClockPunch } from "./clients/hrRejectClockPunch.js";
 export { hrRemoveHoliday } from "./clients/hrRemoveHoliday.js";
 export { hrRemoveTerminalUser } from "./clients/hrRemoveTerminalUser.js";
+export { hrRemoveTrainingLesson } from "./clients/hrRemoveTrainingLesson.js";
+export { hrRemoveTrainingPath } from "./clients/hrRemoveTrainingPath.js";
 export { hrRemoveTrainingRequirement } from "./clients/hrRemoveTrainingRequirement.js";
 export { hrRenameOrganisation } from "./clients/hrRenameOrganisation.js";
 export { hrReprocessTerminalPunches } from "./clients/hrReprocessTerminalPunches.js";
@@ -873,11 +884,15 @@ export { hrUpdateShiftSwap } from "./clients/hrUpdateShiftSwap.js";
 export { hrUpdateStaffBalance } from "./clients/hrUpdateStaffBalance.js";
 export { hrUpdateStaffSetup } from "./clients/hrUpdateStaffSetup.js";
 export { hrUpdateStatusReport } from "./clients/hrUpdateStatusReport.js";
+export { hrUpdateTrainingLesson } from "./clients/hrUpdateTrainingLesson.js";
+export { hrUpdateTrainingPath } from "./clients/hrUpdateTrainingPath.js";
 export { hrUploadDocument } from "./clients/hrUploadDocument.js";
 export { hrUseJobRolesStarter } from "./clients/hrUseJobRolesStarter.js";
 export { hrValidateCsv } from "./clients/hrValidateCsv.js";
 export { hrValidateGrid } from "./clients/hrValidateGrid.js";
 export { hrWithdrawReadSignDocument } from "./clients/hrWithdrawReadSignDocument.js";
+export { hrWithdrawTrainingLevel } from "./clients/hrWithdrawTrainingLevel.js";
+export { hrWriteTrainingLessonText } from "./clients/hrWriteTrainingLessonText.js";
 export { incidentsCloseIncident } from "./clients/incidentsCloseIncident.js";
 export { incidentsCreateAttachment } from "./clients/incidentsCreateAttachment.js";
 export { incidentsCreateCategory } from "./clients/incidentsCreateCategory.js";
@@ -4903,6 +4918,11 @@ export {
   useHrAddTerminalUser,
 } from "./hooks/useHrAddTerminalUser.js";
 export {
+  hrAnswerTrainingLessonMutationKey,
+  hrAnswerTrainingLessonMutationOptions,
+  useHrAnswerTrainingLesson,
+} from "./hooks/useHrAnswerTrainingLesson.js";
+export {
   hrApproveClockPunchMutationKey,
   hrApproveClockPunchMutationOptions,
   useHrApproveClockPunch,
@@ -5135,6 +5155,21 @@ export {
   useHrCreateTimesheet,
 } from "./hooks/useHrCreateTimesheet.js";
 export {
+  hrCreateTrainingLessonMutationKey,
+  hrCreateTrainingLessonMutationOptions,
+  useHrCreateTrainingLesson,
+} from "./hooks/useHrCreateTrainingLesson.js";
+export {
+  hrCreateTrainingLevelMutationKey,
+  hrCreateTrainingLevelMutationOptions,
+  useHrCreateTrainingLevel,
+} from "./hooks/useHrCreateTrainingLevel.js";
+export {
+  hrCreateTrainingPathMutationKey,
+  hrCreateTrainingPathMutationOptions,
+  useHrCreateTrainingPath,
+} from "./hooks/useHrCreateTrainingPath.js";
+export {
   hrCreateTrainingRecordMutationKey,
   hrCreateTrainingRecordMutationOptions,
   useHrCreateTrainingRecord,
@@ -5331,6 +5366,12 @@ export {
   hrGetJobRolesPlanQueryOptions,
   useHrGetJobRolesPlan,
 } from "./hooks/useHrGetJobRolesPlan.js";
+export type { HrGetLessonRecordQueryKey } from "./hooks/useHrGetLessonRecord.js";
+export {
+  hrGetLessonRecordQueryKey,
+  hrGetLessonRecordQueryOptions,
+  useHrGetLessonRecord,
+} from "./hooks/useHrGetLessonRecord.js";
 export type { HrGetMyEmploymentQueryKey } from "./hooks/useHrGetMyEmployment.js";
 export {
   hrGetMyEmploymentQueryKey,
@@ -5559,18 +5600,36 @@ export {
   hrGetTimesheetSummaryQueryOptions,
   useHrGetTimesheetSummary,
 } from "./hooks/useHrGetTimesheetSummary.js";
+export type { HrGetTrainingCourseQueryKey } from "./hooks/useHrGetTrainingCourse.js";
+export {
+  hrGetTrainingCourseQueryKey,
+  hrGetTrainingCourseQueryOptions,
+  useHrGetTrainingCourse,
+} from "./hooks/useHrGetTrainingCourse.js";
 export type { HrGetTrainingEmployeesQueryKey } from "./hooks/useHrGetTrainingEmployees.js";
 export {
   hrGetTrainingEmployeesQueryKey,
   hrGetTrainingEmployeesQueryOptions,
   useHrGetTrainingEmployees,
 } from "./hooks/useHrGetTrainingEmployees.js";
+export type { HrGetTrainingLessonQueryKey } from "./hooks/useHrGetTrainingLesson.js";
+export {
+  hrGetTrainingLessonQueryKey,
+  hrGetTrainingLessonQueryOptions,
+  useHrGetTrainingLesson,
+} from "./hooks/useHrGetTrainingLesson.js";
 export type { HrGetTrainingMatrixQueryKey } from "./hooks/useHrGetTrainingMatrix.js";
 export {
   hrGetTrainingMatrixQueryKey,
   hrGetTrainingMatrixQueryOptions,
   useHrGetTrainingMatrix,
 } from "./hooks/useHrGetTrainingMatrix.js";
+export type { HrGetTrainingProgressQueryKey } from "./hooks/useHrGetTrainingProgress.js";
+export {
+  hrGetTrainingProgressQueryKey,
+  hrGetTrainingProgressQueryOptions,
+  useHrGetTrainingProgress,
+} from "./hooks/useHrGetTrainingProgress.js";
 export type { HrGetTrainingRecordsQueryKey } from "./hooks/useHrGetTrainingRecords.js";
 export {
   hrGetTrainingRecordsQueryKey,
@@ -5809,6 +5868,11 @@ export {
   useHrLoadProvisionalHolidays,
 } from "./hooks/useHrLoadProvisionalHolidays.js";
 export {
+  hrLoadTrainingCourseMutationKey,
+  hrLoadTrainingCourseMutationOptions,
+  useHrLoadTrainingCourse,
+} from "./hooks/useHrLoadTrainingCourse.js";
+export {
   hrOffboardStaffMutationKey,
   hrOffboardStaffMutationOptions,
   useHrOffboardStaff,
@@ -5911,6 +5975,16 @@ export {
   hrRemoveTerminalUserMutationOptions,
   useHrRemoveTerminalUser,
 } from "./hooks/useHrRemoveTerminalUser.js";
+export {
+  hrRemoveTrainingLessonMutationKey,
+  hrRemoveTrainingLessonMutationOptions,
+  useHrRemoveTrainingLesson,
+} from "./hooks/useHrRemoveTrainingLesson.js";
+export {
+  hrRemoveTrainingPathMutationKey,
+  hrRemoveTrainingPathMutationOptions,
+  useHrRemoveTrainingPath,
+} from "./hooks/useHrRemoveTrainingPath.js";
 export {
   hrRemoveTrainingRequirementMutationKey,
   hrRemoveTrainingRequirementMutationOptions,
@@ -6112,6 +6186,16 @@ export {
   useHrUpdateStatusReport,
 } from "./hooks/useHrUpdateStatusReport.js";
 export {
+  hrUpdateTrainingLessonMutationKey,
+  hrUpdateTrainingLessonMutationOptions,
+  useHrUpdateTrainingLesson,
+} from "./hooks/useHrUpdateTrainingLesson.js";
+export {
+  hrUpdateTrainingPathMutationKey,
+  hrUpdateTrainingPathMutationOptions,
+  useHrUpdateTrainingPath,
+} from "./hooks/useHrUpdateTrainingPath.js";
+export {
   hrUploadDocumentMutationKey,
   hrUploadDocumentMutationOptions,
   useHrUploadDocument,
@@ -6136,6 +6220,16 @@ export {
   hrWithdrawReadSignDocumentMutationOptions,
   useHrWithdrawReadSignDocument,
 } from "./hooks/useHrWithdrawReadSignDocument.js";
+export {
+  hrWithdrawTrainingLevelMutationKey,
+  hrWithdrawTrainingLevelMutationOptions,
+  useHrWithdrawTrainingLevel,
+} from "./hooks/useHrWithdrawTrainingLevel.js";
+export {
+  hrWriteTrainingLessonTextMutationKey,
+  hrWriteTrainingLessonTextMutationOptions,
+  useHrWriteTrainingLessonText,
+} from "./hooks/useHrWriteTrainingLessonText.js";
 export {
   incidentsCloseIncidentMutationKey,
   incidentsCloseIncidentMutationOptions,
@@ -9826,6 +9920,10 @@ export { challengeStatus } from "./models/ChallengeStatus.js";
 export type { ChangedValue } from "./models/ChangedValue.js";
 export type { ChangeIndicator } from "./models/ChangeIndicator.js";
 export { changeIndicator } from "./models/ChangeIndicator.js";
+export type { CheckAnswer } from "./models/CheckAnswer.js";
+export type { CheckAnswersInput } from "./models/CheckAnswersInput.js";
+export type { CheckedAnswer } from "./models/CheckedAnswer.js";
+export type { CheckedAnswers } from "./models/CheckedAnswers.js";
 export type { CheckInCreate } from "./models/CheckInCreate.js";
 export type { CheckInInput } from "./models/CheckInInput.js";
 export type { CheckInPublic } from "./models/CheckInPublic.js";
@@ -9835,6 +9933,8 @@ export type { CheckInView } from "./models/CheckInView.js";
 export type { CheckList } from "./models/CheckList.js";
 export type { CheckoutSessionPublic } from "./models/CheckoutSessionPublic.js";
 export type { CheckPublic } from "./models/CheckPublic.js";
+export type { CheckQuestionPublic } from "./models/CheckQuestionPublic.js";
+export type { CheckResult } from "./models/CheckResult.js";
 export type { CheckSend } from "./models/CheckSend.js";
 export type { Choice } from "./models/Choice.js";
 export type { CleanerArea } from "./models/CleanerArea.js";
@@ -9927,6 +10027,10 @@ export type { CoordinationPage } from "./models/CoordinationPage.js";
 export type { CoordinationPublic } from "./models/CoordinationPublic.js";
 export type { CorrectionCreate } from "./models/CorrectionCreate.js";
 export type { CorrectionPublic } from "./models/CorrectionPublic.js";
+export type { CourseFileInput } from "./models/CourseFileInput.js";
+export type { CourseFileLesson } from "./models/CourseFileLesson.js";
+export type { CourseFileQuestion } from "./models/CourseFileQuestion.js";
+export type { CourseFileReport } from "./models/CourseFileReport.js";
 export type { Criterion } from "./models/Criterion.js";
 export type { CriterionResult } from "./models/CriterionResult.js";
 export type { CriterionResults } from "./models/CriterionResults.js";
@@ -10404,6 +10508,9 @@ export type { LegacyProductWrite } from "./models/LegacyProductWrite.js";
 export type { LegacyProductWritePropertiesActionEnum } from "./models/LegacyProductWritePropertiesActionEnum.js";
 export { legacyProductWritePropertiesActionEnum } from "./models/LegacyProductWritePropertiesActionEnum.js";
 export type { LegacyStoredProduct } from "./models/LegacyStoredProduct.js";
+export type { LessonRecordEntry } from "./models/LessonRecordEntry.js";
+export type { LessonRecordLesson } from "./models/LessonRecordLesson.js";
+export type { LessonRecordPublic } from "./models/LessonRecordPublic.js";
 export type { LinkedCasePublic } from "./models/LinkedCasePublic.js";
 export type { LinkedHazardPublic } from "./models/LinkedHazardPublic.js";
 export type { ListingCard } from "./models/ListingCard.js";
@@ -11743,14 +11850,33 @@ export { trailKind } from "./models/TrailKind.js";
 export type { TrailStatus } from "./models/TrailStatus.js";
 export { trailStatus } from "./models/TrailStatus.js";
 export type { TrainingArchiveInput } from "./models/TrainingArchiveInput.js";
+export type { TrainingCoursePublic } from "./models/TrainingCoursePublic.js";
 export type { TrainingEmployeeList } from "./models/TrainingEmployeeList.js";
 export type { TrainingEmployeePublic } from "./models/TrainingEmployeePublic.js";
+export type { TrainingLessonChange } from "./models/TrainingLessonChange.js";
+export type { TrainingLessonDepartment } from "./models/TrainingLessonDepartment.js";
+export type { TrainingLessonDetail } from "./models/TrainingLessonDetail.js";
+export type { TrainingLessonInput } from "./models/TrainingLessonInput.js";
+export type { TrainingLessonPerson } from "./models/TrainingLessonPerson.js";
+export type { TrainingLessonPublic } from "./models/TrainingLessonPublic.js";
+export type { TrainingLessonTextInput } from "./models/TrainingLessonTextInput.js";
+export type { TrainingLevel } from "./models/TrainingLevel.js";
+export { trainingLevel } from "./models/TrainingLevel.js";
+export type { TrainingLevelInput } from "./models/TrainingLevelInput.js";
+export type { TrainingLevelPublic } from "./models/TrainingLevelPublic.js";
+export type { TrainingLevelWithdrawInput } from "./models/TrainingLevelWithdrawInput.js";
 export type { TrainingMatrixCell } from "./models/TrainingMatrixCell.js";
 export type { TrainingMatrixCourse } from "./models/TrainingMatrixCourse.js";
 export type { TrainingMatrixDepartment } from "./models/TrainingMatrixDepartment.js";
 export type { TrainingMatrixPerson } from "./models/TrainingMatrixPerson.js";
 export type { TrainingMatrixPublic } from "./models/TrainingMatrixPublic.js";
 export type { TrainingMatrixTotals } from "./models/TrainingMatrixTotals.js";
+export type { TrainingPathChange } from "./models/TrainingPathChange.js";
+export type { TrainingPathInput } from "./models/TrainingPathInput.js";
+export type { TrainingPathPublic } from "./models/TrainingPathPublic.js";
+export type { TrainingProgressCell } from "./models/TrainingProgressCell.js";
+export type { TrainingProgressPerson } from "./models/TrainingProgressPerson.js";
+export type { TrainingProgressPublic } from "./models/TrainingProgressPublic.js";
 export type { TrainingRecordInput } from "./models/TrainingRecordInput.js";
 export type { TrainingRecordInputPropertiesResultEnum } from "./models/TrainingRecordInputPropertiesResultEnum.js";
 export { trainingRecordInputPropertiesResultEnum } from "./models/TrainingRecordInputPropertiesResultEnum.js";
@@ -17711,6 +17837,10 @@ export { challengeMetricSchema } from "./zod/challengeMetricSchema.js";
 export { challengeStatusSchema } from "./zod/challengeStatusSchema.js";
 export { changedValueSchema } from "./zod/changedValueSchema.js";
 export { changeIndicatorSchema } from "./zod/changeIndicatorSchema.js";
+export { checkAnswerSchema } from "./zod/checkAnswerSchema.js";
+export { checkAnswersInputSchema } from "./zod/checkAnswersInputSchema.js";
+export { checkedAnswerSchema } from "./zod/checkedAnswerSchema.js";
+export { checkedAnswersSchema } from "./zod/checkedAnswersSchema.js";
 export { checkInCreateSchema } from "./zod/checkInCreateSchema.js";
 export { checkInInputSchema } from "./zod/checkInInputSchema.js";
 export { checkInPublicSchema } from "./zod/checkInPublicSchema.js";
@@ -17720,6 +17850,8 @@ export { checkInViewSchema } from "./zod/checkInViewSchema.js";
 export { checkListSchema } from "./zod/checkListSchema.js";
 export { checkoutSessionPublicSchema } from "./zod/checkoutSessionPublicSchema.js";
 export { checkPublicSchema } from "./zod/checkPublicSchema.js";
+export { checkQuestionPublicSchema } from "./zod/checkQuestionPublicSchema.js";
+export { checkResultSchema } from "./zod/checkResultSchema.js";
 export { checkSendSchema } from "./zod/checkSendSchema.js";
 export { choiceSchema } from "./zod/choiceSchema.js";
 export { cleanerAreaSchema } from "./zod/cleanerAreaSchema.js";
@@ -18395,6 +18527,10 @@ export { coordinationPageSchema } from "./zod/coordinationPageSchema.js";
 export { coordinationPublicSchema } from "./zod/coordinationPublicSchema.js";
 export { correctionCreateSchema } from "./zod/correctionCreateSchema.js";
 export { correctionPublicSchema } from "./zod/correctionPublicSchema.js";
+export { courseFileInputSchema } from "./zod/courseFileInputSchema.js";
+export { courseFileLessonSchema } from "./zod/courseFileLessonSchema.js";
+export { courseFileQuestionSchema } from "./zod/courseFileQuestionSchema.js";
+export { courseFileReportSchema } from "./zod/courseFileReportSchema.js";
 export { criterionResultSchema } from "./zod/criterionResultSchema.js";
 export { criterionResultsSchema } from "./zod/criterionResultsSchema.js";
 export { criterionSchema } from "./zod/criterionSchema.js";
@@ -20974,6 +21110,19 @@ export {
   hrAddTerminalUserStatus422Schema,
 } from "./zod/hrAddTerminalUserSchema.js";
 export {
+  hrAnswerTrainingLessonBodySchema,
+  hrAnswerTrainingLessonErrorSchema,
+  hrAnswerTrainingLessonPathLessonIdSchema,
+  hrAnswerTrainingLessonPathSchema,
+  hrAnswerTrainingLessonResponseSchema,
+  hrAnswerTrainingLessonStatus200Schema,
+  hrAnswerTrainingLessonStatus401Schema,
+  hrAnswerTrainingLessonStatus403Schema,
+  hrAnswerTrainingLessonStatus404Schema,
+  hrAnswerTrainingLessonStatus409Schema,
+  hrAnswerTrainingLessonStatus422Schema,
+} from "./zod/hrAnswerTrainingLessonSchema.js";
+export {
   hrApproveClockPunchBodySchema,
   hrApproveClockPunchErrorSchema,
   hrApproveClockPunchPathPunchIdSchema,
@@ -21514,6 +21663,41 @@ export {
   hrCreateTimesheetStatus422Schema,
 } from "./zod/hrCreateTimesheetSchema.js";
 export {
+  hrCreateTrainingLessonBodySchema,
+  hrCreateTrainingLessonErrorSchema,
+  hrCreateTrainingLessonResponseSchema,
+  hrCreateTrainingLessonStatus201Schema,
+  hrCreateTrainingLessonStatus401Schema,
+  hrCreateTrainingLessonStatus403Schema,
+  hrCreateTrainingLessonStatus404Schema,
+  hrCreateTrainingLessonStatus409Schema,
+  hrCreateTrainingLessonStatus422Schema,
+} from "./zod/hrCreateTrainingLessonSchema.js";
+export {
+  hrCreateTrainingLevelBodySchema,
+  hrCreateTrainingLevelErrorSchema,
+  hrCreateTrainingLevelResponseSchema,
+  hrCreateTrainingLevelStatus201Schema,
+  hrCreateTrainingLevelStatus400Schema,
+  hrCreateTrainingLevelStatus401Schema,
+  hrCreateTrainingLevelStatus403Schema,
+  hrCreateTrainingLevelStatus404Schema,
+  hrCreateTrainingLevelStatus409Schema,
+  hrCreateTrainingLevelStatus422Schema,
+} from "./zod/hrCreateTrainingLevelSchema.js";
+export {
+  hrCreateTrainingPathBodySchema,
+  hrCreateTrainingPathErrorSchema,
+  hrCreateTrainingPathResponseSchema,
+  hrCreateTrainingPathStatus201Schema,
+  hrCreateTrainingPathStatus400Schema,
+  hrCreateTrainingPathStatus401Schema,
+  hrCreateTrainingPathStatus403Schema,
+  hrCreateTrainingPathStatus404Schema,
+  hrCreateTrainingPathStatus409Schema,
+  hrCreateTrainingPathStatus422Schema,
+} from "./zod/hrCreateTrainingPathSchema.js";
+export {
   hrCreateTrainingRecordBodySchema,
   hrCreateTrainingRecordErrorSchema,
   hrCreateTrainingRecordResponseSchema,
@@ -21929,6 +22113,18 @@ export {
   hrGetJobRolesStatus404Schema,
   hrGetJobRolesStatus422Schema,
 } from "./zod/hrGetJobRolesSchema.js";
+export {
+  hrGetLessonRecordErrorSchema,
+  hrGetLessonRecordQueryOrganisationIdSchema,
+  hrGetLessonRecordQuerySchema,
+  hrGetLessonRecordQueryUserIdSchema,
+  hrGetLessonRecordResponseSchema,
+  hrGetLessonRecordStatus200Schema,
+  hrGetLessonRecordStatus401Schema,
+  hrGetLessonRecordStatus403Schema,
+  hrGetLessonRecordStatus404Schema,
+  hrGetLessonRecordStatus422Schema,
+} from "./zod/hrGetLessonRecordSchema.js";
 export {
   hrGetMyEmploymentErrorSchema,
   hrGetMyEmploymentQueryOrganisationIdSchema,
@@ -22374,6 +22570,18 @@ export {
   hrGetTimesheetSummaryStatus422Schema,
 } from "./zod/hrGetTimesheetSummarySchema.js";
 export {
+  hrGetTrainingCourseErrorSchema,
+  hrGetTrainingCourseQueryDepartmentIdSchema,
+  hrGetTrainingCourseQueryOrganisationIdSchema,
+  hrGetTrainingCourseQuerySchema,
+  hrGetTrainingCourseResponseSchema,
+  hrGetTrainingCourseStatus200Schema,
+  hrGetTrainingCourseStatus401Schema,
+  hrGetTrainingCourseStatus403Schema,
+  hrGetTrainingCourseStatus404Schema,
+  hrGetTrainingCourseStatus422Schema,
+} from "./zod/hrGetTrainingCourseSchema.js";
+export {
   hrGetTrainingEmployeesErrorSchema,
   hrGetTrainingEmployeesQueryOrganisationIdSchema,
   hrGetTrainingEmployeesQueryPageSchema,
@@ -22386,6 +22594,19 @@ export {
   hrGetTrainingEmployeesStatus403Schema,
   hrGetTrainingEmployeesStatus422Schema,
 } from "./zod/hrGetTrainingEmployeesSchema.js";
+export {
+  hrGetTrainingLessonErrorSchema,
+  hrGetTrainingLessonPathLessonIdSchema,
+  hrGetTrainingLessonPathSchema,
+  hrGetTrainingLessonQueryOrganisationIdSchema,
+  hrGetTrainingLessonQuerySchema,
+  hrGetTrainingLessonResponseSchema,
+  hrGetTrainingLessonStatus200Schema,
+  hrGetTrainingLessonStatus401Schema,
+  hrGetTrainingLessonStatus403Schema,
+  hrGetTrainingLessonStatus404Schema,
+  hrGetTrainingLessonStatus422Schema,
+} from "./zod/hrGetTrainingLessonSchema.js";
 export {
   hrGetTrainingMatrixErrorSchema,
   hrGetTrainingMatrixQueryDepartmentIdSchema,
@@ -22402,6 +22623,22 @@ export {
   hrGetTrainingMatrixStatus403Schema,
   hrGetTrainingMatrixStatus422Schema,
 } from "./zod/hrGetTrainingMatrixSchema.js";
+export {
+  hrGetTrainingProgressErrorSchema,
+  hrGetTrainingProgressQueryBehindOnlySchema,
+  hrGetTrainingProgressQueryDepartmentIdSchema,
+  hrGetTrainingProgressQueryOrganisationIdSchema,
+  hrGetTrainingProgressQueryOwnOnlySchema,
+  hrGetTrainingProgressQueryPageSchema,
+  hrGetTrainingProgressQuerySchema,
+  hrGetTrainingProgressQuerySizeSchema,
+  hrGetTrainingProgressResponseSchema,
+  hrGetTrainingProgressStatus200Schema,
+  hrGetTrainingProgressStatus401Schema,
+  hrGetTrainingProgressStatus403Schema,
+  hrGetTrainingProgressStatus404Schema,
+  hrGetTrainingProgressStatus422Schema,
+} from "./zod/hrGetTrainingProgressSchema.js";
 export {
   hrGetTrainingRecordsErrorSchema,
   hrGetTrainingRecordsQueryIncludeArchivedSchema,
@@ -22906,6 +23143,17 @@ export {
   hrLoadProvisionalHolidaysStatus403Schema,
   hrLoadProvisionalHolidaysStatus422Schema,
 } from "./zod/hrLoadProvisionalHolidaysSchema.js";
+export {
+  hrLoadTrainingCourseBodySchema,
+  hrLoadTrainingCourseErrorSchema,
+  hrLoadTrainingCourseResponseSchema,
+  hrLoadTrainingCourseStatus200Schema,
+  hrLoadTrainingCourseStatus401Schema,
+  hrLoadTrainingCourseStatus403Schema,
+  hrLoadTrainingCourseStatus404Schema,
+  hrLoadTrainingCourseStatus409Schema,
+  hrLoadTrainingCourseStatus422Schema,
+} from "./zod/hrLoadTrainingCourseSchema.js";
 export { hrMeEmploymentPublicSchema } from "./zod/hrMeEmploymentPublicSchema.js";
 export { hrMeLeaveBalancePublicSchema } from "./zod/hrMeLeaveBalancePublicSchema.js";
 export { hrMeOrganisationPublicSchema } from "./zod/hrMeOrganisationPublicSchema.js";
@@ -23148,6 +23396,28 @@ export {
   hrRemoveTerminalUserStatus404Schema,
   hrRemoveTerminalUserStatus422Schema,
 } from "./zod/hrRemoveTerminalUserSchema.js";
+export {
+  hrRemoveTrainingLessonErrorSchema,
+  hrRemoveTrainingLessonPathLessonIdSchema,
+  hrRemoveTrainingLessonPathSchema,
+  hrRemoveTrainingLessonResponseSchema,
+  hrRemoveTrainingLessonStatus204Schema,
+  hrRemoveTrainingLessonStatus401Schema,
+  hrRemoveTrainingLessonStatus403Schema,
+  hrRemoveTrainingLessonStatus404Schema,
+  hrRemoveTrainingLessonStatus422Schema,
+} from "./zod/hrRemoveTrainingLessonSchema.js";
+export {
+  hrRemoveTrainingPathErrorSchema,
+  hrRemoveTrainingPathPathPathIdSchema,
+  hrRemoveTrainingPathPathSchema,
+  hrRemoveTrainingPathResponseSchema,
+  hrRemoveTrainingPathStatus204Schema,
+  hrRemoveTrainingPathStatus401Schema,
+  hrRemoveTrainingPathStatus403Schema,
+  hrRemoveTrainingPathStatus404Schema,
+  hrRemoveTrainingPathStatus422Schema,
+} from "./zod/hrRemoveTrainingPathSchema.js";
 export {
   hrRemoveTrainingRequirementErrorSchema,
   hrRemoveTrainingRequirementPathRequirementIdSchema,
@@ -23665,6 +23935,33 @@ export {
   hrUpdateStatusReportStatus422Schema,
 } from "./zod/hrUpdateStatusReportSchema.js";
 export {
+  hrUpdateTrainingLessonBodySchema,
+  hrUpdateTrainingLessonErrorSchema,
+  hrUpdateTrainingLessonPathLessonIdSchema,
+  hrUpdateTrainingLessonPathSchema,
+  hrUpdateTrainingLessonResponseSchema,
+  hrUpdateTrainingLessonStatus200Schema,
+  hrUpdateTrainingLessonStatus401Schema,
+  hrUpdateTrainingLessonStatus403Schema,
+  hrUpdateTrainingLessonStatus404Schema,
+  hrUpdateTrainingLessonStatus409Schema,
+  hrUpdateTrainingLessonStatus422Schema,
+} from "./zod/hrUpdateTrainingLessonSchema.js";
+export {
+  hrUpdateTrainingPathBodySchema,
+  hrUpdateTrainingPathErrorSchema,
+  hrUpdateTrainingPathPathPathIdSchema,
+  hrUpdateTrainingPathPathSchema,
+  hrUpdateTrainingPathResponseSchema,
+  hrUpdateTrainingPathStatus200Schema,
+  hrUpdateTrainingPathStatus400Schema,
+  hrUpdateTrainingPathStatus401Schema,
+  hrUpdateTrainingPathStatus403Schema,
+  hrUpdateTrainingPathStatus404Schema,
+  hrUpdateTrainingPathStatus409Schema,
+  hrUpdateTrainingPathStatus422Schema,
+} from "./zod/hrUpdateTrainingPathSchema.js";
+export {
   hrUploadDocumentBodySchema,
   hrUploadDocumentErrorSchema,
   hrUploadDocumentResponseSchema,
@@ -23717,6 +24014,31 @@ export {
   hrWithdrawReadSignDocumentStatus404Schema,
   hrWithdrawReadSignDocumentStatus422Schema,
 } from "./zod/hrWithdrawReadSignDocumentSchema.js";
+export {
+  hrWithdrawTrainingLevelBodySchema,
+  hrWithdrawTrainingLevelErrorSchema,
+  hrWithdrawTrainingLevelPathEntryIdSchema,
+  hrWithdrawTrainingLevelPathSchema,
+  hrWithdrawTrainingLevelResponseSchema,
+  hrWithdrawTrainingLevelStatus200Schema,
+  hrWithdrawTrainingLevelStatus401Schema,
+  hrWithdrawTrainingLevelStatus403Schema,
+  hrWithdrawTrainingLevelStatus404Schema,
+  hrWithdrawTrainingLevelStatus422Schema,
+} from "./zod/hrWithdrawTrainingLevelSchema.js";
+export {
+  hrWriteTrainingLessonTextBodySchema,
+  hrWriteTrainingLessonTextErrorSchema,
+  hrWriteTrainingLessonTextPathLessonIdSchema,
+  hrWriteTrainingLessonTextPathSchema,
+  hrWriteTrainingLessonTextResponseSchema,
+  hrWriteTrainingLessonTextStatus200Schema,
+  hrWriteTrainingLessonTextStatus401Schema,
+  hrWriteTrainingLessonTextStatus403Schema,
+  hrWriteTrainingLessonTextStatus404Schema,
+  hrWriteTrainingLessonTextStatus409Schema,
+  hrWriteTrainingLessonTextStatus422Schema,
+} from "./zod/hrWriteTrainingLessonTextSchema.js";
 export { ibfLevelPublicSchema } from "./zod/ibfLevelPublicSchema.js";
 export { ibfMatrixPublicSchema } from "./zod/ibfMatrixPublicSchema.js";
 export { ibfSuggestionSchema } from "./zod/ibfSuggestionSchema.js";
@@ -25278,6 +25600,9 @@ export { legacyProductPreviewSchema } from "./zod/legacyProductPreviewSchema.js"
 export { legacyProductWritePropertiesActionEnumSchema } from "./zod/legacyProductWritePropertiesActionEnumSchema.js";
 export { legacyProductWriteSchema } from "./zod/legacyProductWriteSchema.js";
 export { legacyStoredProductSchema } from "./zod/legacyStoredProductSchema.js";
+export { lessonRecordEntrySchema } from "./zod/lessonRecordEntrySchema.js";
+export { lessonRecordLessonSchema } from "./zod/lessonRecordLessonSchema.js";
+export { lessonRecordPublicSchema } from "./zod/lessonRecordPublicSchema.js";
 export { linkedCasePublicSchema } from "./zod/linkedCasePublicSchema.js";
 export { linkedHazardPublicSchema } from "./zod/linkedHazardPublicSchema.js";
 export { listingCardListSchema } from "./zod/listingCardListSchema.js";
@@ -31062,14 +31387,32 @@ export { tokenSchema } from "./zod/tokenSchema.js";
 export { trailKindSchema } from "./zod/trailKindSchema.js";
 export { trailStatusSchema } from "./zod/trailStatusSchema.js";
 export { trainingArchiveInputSchema } from "./zod/trainingArchiveInputSchema.js";
+export { trainingCoursePublicSchema } from "./zod/trainingCoursePublicSchema.js";
 export { trainingEmployeeListSchema } from "./zod/trainingEmployeeListSchema.js";
 export { trainingEmployeePublicSchema } from "./zod/trainingEmployeePublicSchema.js";
+export { trainingLessonChangeSchema } from "./zod/trainingLessonChangeSchema.js";
+export { trainingLessonDepartmentSchema } from "./zod/trainingLessonDepartmentSchema.js";
+export { trainingLessonDetailSchema } from "./zod/trainingLessonDetailSchema.js";
+export { trainingLessonInputSchema } from "./zod/trainingLessonInputSchema.js";
+export { trainingLessonPersonSchema } from "./zod/trainingLessonPersonSchema.js";
+export { trainingLessonPublicSchema } from "./zod/trainingLessonPublicSchema.js";
+export { trainingLessonTextInputSchema } from "./zod/trainingLessonTextInputSchema.js";
+export { trainingLevelInputSchema } from "./zod/trainingLevelInputSchema.js";
+export { trainingLevelPublicSchema } from "./zod/trainingLevelPublicSchema.js";
+export { trainingLevelSchema } from "./zod/trainingLevelSchema.js";
+export { trainingLevelWithdrawInputSchema } from "./zod/trainingLevelWithdrawInputSchema.js";
 export { trainingMatrixCellSchema } from "./zod/trainingMatrixCellSchema.js";
 export { trainingMatrixCourseSchema } from "./zod/trainingMatrixCourseSchema.js";
 export { trainingMatrixDepartmentSchema } from "./zod/trainingMatrixDepartmentSchema.js";
 export { trainingMatrixPersonSchema } from "./zod/trainingMatrixPersonSchema.js";
 export { trainingMatrixPublicSchema } from "./zod/trainingMatrixPublicSchema.js";
 export { trainingMatrixTotalsSchema } from "./zod/trainingMatrixTotalsSchema.js";
+export { trainingPathChangeSchema } from "./zod/trainingPathChangeSchema.js";
+export { trainingPathInputSchema } from "./zod/trainingPathInputSchema.js";
+export { trainingPathPublicSchema } from "./zod/trainingPathPublicSchema.js";
+export { trainingProgressCellSchema } from "./zod/trainingProgressCellSchema.js";
+export { trainingProgressPersonSchema } from "./zod/trainingProgressPersonSchema.js";
+export { trainingProgressPublicSchema } from "./zod/trainingProgressPublicSchema.js";
 export { trainingRecordInputPropertiesResultEnumSchema } from "./zod/trainingRecordInputPropertiesResultEnumSchema.js";
 export { trainingRecordInputSchema } from "./zod/trainingRecordInputSchema.js";
 export { trainingRecordListSchema } from "./zod/trainingRecordListSchema.js";

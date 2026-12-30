@@ -123,8 +123,13 @@ class _Day:
 
 
 def _direction(winds: list[tuple[int | None, int]]) -> int | None:
-    """Mean direction weighted by speed, 1 to 360; ``None`` when there is none."""
+    """Mean direction weighted by speed, 1 to 360; ``None`` when there is none.
+
+    The hours with a direction must carry at least half of the day's wind. Counted by
+    speed and not by hours, a calm night costs the day nothing."""
     known = [(math.radians(d), speed) for d, speed in winds if d is not None]
+    if 2 * sum(speed for _, speed in known) < sum(speed for _, speed in winds):
+        return None
     east = sum(speed * math.sin(angle) for angle, speed in known)
     north = sum(speed * math.cos(angle) for angle, speed in known)
     if math.hypot(east, north) < 0.5:  # winds that cancel out

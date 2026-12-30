@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 export const SELECT_CLASS =
-  "border-input bg-background block min-h-11 w-full rounded-md border px-3";
+  "border-input bg-background block min-h-11 w-full rounded-md border px-3 text-base sm:text-sm";
 
 /**
  * What a form acts on. Sent as fields and checked again by the action: a form

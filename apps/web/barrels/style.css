@@ -201,7 +201,7 @@ footer {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--barrels-space-1);
   width: min(21rem, calc(100vw - 2rem));
-  max-height: min(24rem, 70vh);
+  max-height: min(28rem, 70vh);
   padding: var(--barrels-space-2);
   margin: 0;
   overflow-y: auto;

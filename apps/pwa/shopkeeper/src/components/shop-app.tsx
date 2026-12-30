@@ -1,10 +1,24 @@
 "use client";
 
+import type { AppTabs } from "@barrelsgd/pwa-kit/components/app-bar";
+import { AppTop } from "@barrelsgd/pwa-kit/components/app-top";
+import { OfflineNotice } from "@barrelsgd/pwa-kit/components/no-connection";
 import type { CountedWork } from "@barrelsgd/pwa-kit/components/shared-phone";
 import {
   SignOutQuestion,
   StillSignedIn,
 } from "@barrelsgd/pwa-kit/components/shared-phone";
+import {
+  leaveApp,
+  replaceAddress,
+  useBackStep,
+} from "@barrelsgd/pwa-kit/lib/back-step";
+import {
+  deleteDrafts,
+  draftKeys,
+  draftWork,
+  sweepDrafts,
+} from "@barrelsgd/pwa-kit/lib/draft";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   readSignIn,
@@ -55,10 +69,16 @@ type Screen =
   | {
       readonly name: "businesses";
       readonly businesses: BusinessChoice[] | null;
+      /** The business that was open: Back returns to it. */
+      readonly from: BusinessChoice | null;
       readonly problem: Problem | null;
+      /** A try again still opens the business chosen earlier. */
+      readonly resume: boolean;
     }
   | { readonly name: "till"; readonly business: BusinessChoice };
 
+const SETTLE_FIRST =
+  "Settle the sale in progress first (check it on the Sell tab) before switching business or signing out.";
 const NOT_FINISHED_NOTICE = "That sign-in did not finish. Try again.";
 const NOT_CHECKED_NOTICE =
   "No answer, so this phone cannot check who is signed in. Nobody was signed out. Try again when the signal is back.";
@@ -118,6 +138,13 @@ export function ShopApp({
   const [leaving, setLeaving] = useState<SignedIn | null>(null);
   const returnHandled = useRef(false);
   const [notSignedOut, setNotSignedOut] = useState(false);
+  const from = screen.name === "businesses" ? screen.from : null;
+  useBackStep(from !== null, () => {
+    if (from) {
+      setScreen({ name: "till", business: from });
+    }
+  });
+  useBackStep(leaving !== null, () => setLeaving(null));
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -141,6 +168,7 @@ export function ShopApp({
       }
     };
     sweepExpiredAttempts(browserLocalStorage());
+    sweepDrafts(browserLocalStorage(), SHOP_APP);
     document.addEventListener("visibilitychange", sweepOld);
     setSession(next);
     const stopEnded = next.onEnded((reason, by) =>
@@ -163,7 +191,7 @@ export function ShopApp({
       : readSignIn(
           window.location.href,
           attempt ?? NO_STORAGE,
-          (url) => window.history.replaceState(null, "", url),
+          replaceAddress,
           next.hasSession()
         );
     if (returned.kind !== "none") {
@@ -210,7 +238,7 @@ export function ShopApp({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -234,9 +262,14 @@ export function ShopApp({
       return;
     }
     setNotSignedOut(false);
-    const result = await session.signOut(leaving?.id ?? null, () =>
-      deleteRecords(browserLocalStorage(), counted)
-    );
+    const storage = browserLocalStorage();
+    const result = await session.signOut(leaving?.id ?? null, () => {
+      deleteRecords(storage, counted);
+      deleteDrafts(
+        storage,
+        counted.map((work) => work.key)
+      );
+    });
     if (result !== "signed-out") {
       setNotSignedOut(result === "not-checked");
       const person = session.person();
@@ -249,6 +282,10 @@ export function ShopApp({
       }
       return;
     }
+    if (leaving) {
+      // Also a basket filled while the server was asked.
+      deleteDrafts(storage, draftKeys(storage, SHOP_APP, leaving.id));
+    }
     // The signed-in view goes first, so a Back from the next page cannot show it.
     setScreen({ name: "sign-in", notice: null });
     // Online, go on to auth.barrels.gd, which offers to end this browser's Barrels
@@ -256,41 +293,63 @@ export function ShopApp({
     // would still find the account signed in. Offline, the fresh-credential flag
     // set by `signOut` makes the next sign-in ask for one.
     if (navigator.onLine) {
-      navigate(signedOutAddress(env.AUTH_URL));
+      leaveApp(signedOutAddress(env.AUTH_URL), navigate);
     }
   }
 
-  return (
-    <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom)))]">
-      <header className="flex items-center justify-between gap-3">
-        <p className="text-lg font-semibold">Shop Keeper</p>
-        {screen.name === "businesses" || screen.name === "till" ? (
-          <button
-            className="text-pwa-accent min-h-11 font-semibold disabled:opacity-60"
-            disabled={salePending}
-            onClick={() => {
-              const person = session?.person() ?? null;
-              if (recordsOf(person).length > 0) {
-                setLeaving(person);
-              } else {
-                void signOut(person, []);
-              }
-            }}
-            type="button"
-          >
-            Sign out
-          </button>
-        ) : null}
-      </header>
+  const signedIn = screen.name === "businesses" || screen.name === "till";
+  const open = screen.name === "till" ? screen.business : null;
 
-      {notSignedOut ? (
-        <p
-          className="bg-pwa-surface text-pwa-bad rounded-xl p-4 text-lg font-semibold"
-          role="alert"
-        >
-          {NOT_CHECKED_NOTICE}
-        </p>
-      ) : null}
+  /** The top line, and what must be read before anything under it. */
+  function top(tabs: AppTabs<"sell" | "today"> | null) {
+    const person = session?.person() ?? null;
+    return (
+      <AppTop
+        app="Shop Keeper"
+        business={open?.name ?? null}
+        icon="store"
+        notice={notSignedOut ? NOT_CHECKED_NOTICE : null}
+        onSignOut={() => {
+          if (recordsOf(person).length > 0) {
+            setLeaving(person);
+          } else {
+            void signOut(person, []);
+          }
+        }}
+        onSwitch={() => {
+          if (session && open) {
+            void openBusinesses(session, setScreen, false, open);
+          }
+        }}
+        person={signedIn ? { email: person?.email ?? null } : null}
+        question={
+          leaving && !salePending && signedIn ? (
+            <SignOutQuestion
+              onSignOut={async (counted) => {
+                await signOut(leaving, counted);
+                setLeaving(null);
+              }}
+              onStay={() => setLeaving(null)}
+              waitingWords="not confirmed"
+              work={() => recordsOf(leaving)}
+            />
+          ) : null
+        }
+        tabs={tabs}
+        wait={salePending ? SETTLE_FIRST : null}
+      />
+    );
+  }
+
+  return (
+    <main
+      className={`pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom)))] ${
+        screen.name === "till"
+          ? "md:h-dvh md:min-h-0 md:max-w-none md:gap-0 md:overflow-hidden md:p-0"
+          : ""
+      }`}
+    >
+      {screen.name === "till" ? null : top(null)}
 
       {screen.name === "checking" ? (
         <p className="text-pwa-muted text-base" role="status">
@@ -318,6 +377,10 @@ export function ShopApp({
         />
       ) : null}
 
+      {screen.name === "sign-in" ? (
+        <OfflineNotice>Sign-in waits until the signal is back.</OfflineNotice>
+      ) : null}
+
       {screen.name === "sign-in" && session ? (
         <SignInScreen
           notice={screen.notice}
@@ -326,25 +389,14 @@ export function ShopApp({
         />
       ) : null}
 
-      {leaving &&
-      !salePending &&
-      (screen.name === "businesses" || screen.name === "till") ? (
-        <SignOutQuestion
-          onSignOut={async (counted) => {
-            await signOut(leaving, counted);
-            setLeaving(null);
-          }}
-          onStay={() => setLeaving(null)}
-          waitingWords="not confirmed"
-          work={() => recordsOf(leaving)}
-        />
-      ) : null}
-
       {screen.name === "businesses" && session ? (
         <BusinessPicker
           businesses={screen.businesses}
+          kept={hasDrafts(session.person())}
           onPick={pickBusiness}
-          onRetry={() => void openBusinesses(session, setScreen, false)}
+          onRetry={() =>
+            void openBusinesses(session, setScreen, screen.resume, screen.from)
+          }
           problem={screen.problem}
         />
       ) : null}
@@ -354,23 +406,32 @@ export function ShopApp({
           business={screen.business}
           key={screen.business.id}
           onPending={setSalePending}
-          onSwitchBusiness={() =>
-            void openBusinesses(session, setScreen, false)
-          }
           session={session}
+          top={top}
         />
       ) : null}
     </main>
   );
 }
 
-/** The sales and voids a sign-out would delete: none while nobody can be named. */
+/** A basket is kept on this phone, for this person or, while unknown, for anybody. */
+function hasDrafts(person: SignedIn | null): boolean {
+  return draftKeys(browserLocalStorage(), SHOP_APP, person?.id).length > 0;
+}
+
+/**
+ * The sales, voids and baskets a sign-out would delete: none while nobody can be named.
+ */
 function recordsOf(person: SignedIn | null): CountedWork[] {
+  const storage = browserLocalStorage();
   return person
-    ? unsettledRecords(browserLocalStorage(), person.id).map((key) => ({
-        key,
-        name: person.email,
-      }))
+    ? [
+        ...unsettledRecords(storage, person.id).map((key) => ({
+          key,
+          name: person.email,
+        })),
+        ...draftWork(storage, SHOP_APP, person),
+      ]
     : [];
 }
 
@@ -409,9 +470,14 @@ async function showFailedSignIn(
 async function openBusinesses(
   session: ShopSession,
   setScreen: Setter,
-  resume: boolean
+  resume: boolean,
+  from: BusinessChoice | null = null
 ): Promise<void> {
-  setScreen({ name: "businesses", businesses: null, problem: null });
+  const list = { name: "businesses", from, resume } as const;
+  setScreen({ ...list, businesses: null, problem: null });
+  // Not over a business that Back has opened again meanwhile.
+  const answer = (next: Screen) =>
+    setScreen((now) => (now.name === "businesses" ? next : now));
   const before = session.person();
   const outcome = await listBusinesses(session);
   if (!outcome.ok && outcome.problem.kind === "session-ended") {
@@ -422,18 +488,14 @@ async function openBusinesses(
     return; // Too late: that person's screens have closed.
   }
   if (!outcome.ok) {
-    setScreen({
-      name: "businesses",
-      businesses: null,
-      problem: outcome.problem,
-    });
+    answer({ ...list, businesses: null, problem: outcome.problem });
     return;
   }
   const chosen = resume ? session.chosenBusiness() : null;
   const business = outcome.value.find((row) => row.id === chosen);
   if (business) {
-    setScreen({ name: "till", business });
+    answer({ name: "till", business });
     return;
   }
-  setScreen({ name: "businesses", businesses: outcome.value, problem: null });
+  answer({ ...list, businesses: outcome.value, problem: null });
 }

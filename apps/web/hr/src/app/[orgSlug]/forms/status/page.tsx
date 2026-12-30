@@ -44,7 +44,7 @@ export default async function DailyStatusPage({ params, searchParams }: Props) {
   const employment = await loadMyEmployment(accessToken, organisation.id);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

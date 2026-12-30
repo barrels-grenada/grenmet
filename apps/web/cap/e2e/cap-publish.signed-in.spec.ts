@@ -1,7 +1,7 @@
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { newRunId, processEnv } from "../../../../tests/kit";
-import { CAP_ORIGIN, deskContext } from "./desk-session";
+import { deskContext, deskWriteHeaders } from "./desk-session";
 
 // The warning lifecycle in the CAP desk (#4181, ported from the gaa-admin
 // journey removed with #2277): a forecaster saves a draft, approves
@@ -47,8 +47,7 @@ async function withdraw(
     `/desk/api/v1/cap/alerts/${alertId}/cancel`,
     {
       data: { note: "End-to-end journey cleanup" },
-      // The proxy refuses a change that does not come from its own origin.
-      headers: { origin: CAP_ORIGIN },
+      headers: await deskWriteHeaders(context),
     }
   );
   expect(response.status(), "withdrawing the journey's warning").toBe(200);
@@ -91,7 +90,7 @@ test("a warning is drafted, published, updated and cancelled in the desk", {
 
     const now = Date.now();
     const created = await context.request.post("/desk/api/v1/cap/alerts", {
-      headers: { origin: CAP_ORIGIN },
+      headers: await deskWriteHeaders(context),
       data: {
         sender: "cap@example.com",
         sent: new Date(now - 60_000).toISOString(),
@@ -200,7 +199,7 @@ test("a warning is drafted, published, updated and cancelled in the desk", {
           `/desk/api/v1/cap/alerts/${id}/cancel`,
           {
             data: { note: "End-to-end journey cleanup" },
-            headers: { origin: CAP_ORIGIN },
+            headers: await deskWriteHeaders(context),
           }
         );
         expect([200, 409, 422]).toContain(response.status());

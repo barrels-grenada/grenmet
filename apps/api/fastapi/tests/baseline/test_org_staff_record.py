@@ -18,7 +18,7 @@ from src.auth.models import RoleAssignmentScope, User
 from src.auth.permissions import DEFAULT_ROLES
 from src.auth.utils import create_access_token
 from src.hr.models import Grade, Organisation
-from src.staff.models import EmploymentRecord
+from src.staff.models import EmploymentRecord, EmploymentStatus, StaffCredential
 from tests.factories import (
     assign_role,
     make_department,
@@ -112,6 +112,37 @@ async def test_reader_lists_own_organisation_staff_only(
     ids = {row["user_id"] for row in response.json()}
     assert str(own.id) in ids
     assert str(foreign.id) not in ids
+
+
+@pytest.mark.asyncio
+async def test_list_shows_employment_status_even_without_an_employee_number(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    expected = {}
+    for status in (EmploymentStatus.ACTIVE, EmploymentStatus.TERMINATED):
+        person = await make_user(db_async)
+        employment = await make_employee(db_async, user=person, department_id=OWN_DEPT)
+        employment.employee_number = None
+        employment.status = status
+        db_async.add(
+            StaffCredential(
+                user_id=person.id, department_id=OWN_DEPT, grade_id=OWN_GRADE
+            )
+        )
+        expected[str(person.id)] = status.value
+    await db_async.commit()
+    reader = await _reader(db_async)
+
+    response = await async_client.get(
+        f"/api/v1/hr/org/staff?organisation_id={OWN_ORG}", headers=_headers(reader)
+    )
+
+    assert response.status_code == 200
+    rows = {row["user_id"]: row for row in response.json()}
+    for user_id, status in expected.items():
+        assert rows[user_id]["status"] == "draft"
+        assert rows[user_id]["employment_status"] == status
 
 
 @pytest.mark.asyncio

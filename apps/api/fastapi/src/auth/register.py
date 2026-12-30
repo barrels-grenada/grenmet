@@ -23,6 +23,7 @@ DOMAIN = Domain(
         Mount("auth.browser", "src.auth.browser:router"),
         Mount("auth.onboarding", "src.auth.onboarding_router:router"),
         Mount("auth.modern", "src.auth.modern:router"),
+        Mount("auth.session_lock", "src.auth.routers.session_lock:router"),
         Mount("auth.passkeys", "src.auth.passkeys.router:router"),
         Mount("auth.app", "src.auth.app_router:router"),
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
@@ -214,6 +215,11 @@ DOMAIN = Domain(
         PermissionDef(
             "organisations.push_agents.revoke",
             "Revoke an on-site push agent so its device token stops working at once; needs two-step sign-in and a fresh step-up",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "organisations.join_requests.decide",
+            "Answer any person's request to join an organisation in the admin console; needs two-step sign-in and a fresh step-up",
             risk="elevated",
         ),
         PermissionDef(

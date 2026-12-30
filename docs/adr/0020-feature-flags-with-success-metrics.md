@@ -10,6 +10,11 @@ user rules because the social-layer flags (PF10) need them.
 
 Owner decision 2026-10-20: Babydoll's online-booking switch moves from the `BABYDOLL_ONLINE_BOOKING` environment variable to a flag before cutover. Note, 21 Nov 2026 (fact check; the decision is not changed): no longer needed: the Babydoll site became static on 13 Nov 2026 and the `BABYDOLL_ONLINE_BOOKING` switch was removed rather than moved to a flag; bookings run on `bookings.barrels.gd`.
 
+Addition, 24 Dec 2026: a flag that guards unfinished work is declared in code
+(`releases.py`), so it needs no row to be on locally and on staging, and names the issue
+and the day of its removal. Production still needs a row. How to use it:
+[landing switched off](../agents/landing-switched-off.md).
+
 ## Context
 
 Changes reach staging and production as whole releases (`dev → staging → main`).

@@ -1,8 +1,9 @@
 """Window dedupe and snooze on notify()."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import httpx
+import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -478,3 +479,38 @@ async def test_urgent_event_ignores_saved_off_and_keeps_default_roles(
 
     assert setting.enabled
     assert {"cap-admin", "management", "role-nobody-holds"} <= set(setting.roles)
+
+
+@pytest.mark.parametrize("offset_hours", [0, -4])
+async def test_snooze_end_may_carry_an_offset(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    offset_hours: int,
+) -> None:
+    """The snooze form sends its time with a zone, as every browser writes it."""
+    end = datetime.now(timezone(timedelta(hours=offset_hours))) + timedelta(hours=2)
+
+    response = await async_client.post(
+        SNOOZES,
+        json={"event_key": EVENT, "until": end.isoformat()},
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 201, response.text
+    assert _aware(response.json()["until"]) == _aware(end.isoformat()).replace(
+        microsecond=0
+    )
+
+
+async def test_snooze_end_far_away_with_an_offset_is_capped(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    response = await async_client.post(
+        SNOOZES,
+        json={"event_key": EVENT, "until": "9999-12-31T23:00:00-04:00"},
+        headers=superuser_token_headers_async,
+    )
+
+    assert response.status_code == 201, response.text
+    assert _aware(response.json()["until"]).year < 9999

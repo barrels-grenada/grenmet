@@ -13,8 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from src.audit import exports as audit_exports
 from src.auth.browser import BrowserUser
-from src.auth.models import User
-from src.auth.policy import has_permission, require_permission
+from src.auth.policy import require_permission
 from src.dependencies import SessionDep
 from src.eregister.registry import StationNotFoundError
 from src.exceptions import AppException
@@ -57,8 +56,10 @@ from .dependencies import (
     QcLimitsSetter,
     QmsReader,
     RegisterSession,
+    require_register_access,
 )
 from .gmspro_router import router as gmspro_router
+from .old_hours_router import router as old_hours_router
 from .schemas import (
     QC_ELEMENT_PATTERN,
     STATION_ID_PATTERN,
@@ -107,13 +108,10 @@ from .schemas import (
 
 router = APIRouter(prefix="/eregister", tags=["eregister"])
 router.include_router(gmspro_router)
+router.include_router(old_hours_router)
 
-# A saved reading shows on the public weather site once accepted, and an imported
-# one at once (``public.py``), so only register staff may record or read them. QC and senders already work the
-# register, and their roles predate ``eregister.observe``, so they keep access.
 # Far inside PostgreSQL's int64 OFFSET range; larger values reached the database and 500ed.
 MAX_OFFSET = 10_000_000
-REGISTER_ACCESS_KEYS = ("eregister.observe", "eregister.qc", "eregister.send")
 
 REGISTER_RESPONSES = {
     **AUTHENTICATED,
@@ -139,15 +137,6 @@ SYNOP_REFUSED: ResponseMap = {
         "or the request is malformed",
     },
 }
-
-
-def _require_register_access(user: User) -> None:
-    if not any(
-        has_permission(current_user=user, permission_key=key)
-        for key in REGISTER_ACCESS_KEYS
-    ):
-        # None held: logs the denial and raises the standard 403.
-        require_permission(current_user=user, permission_key="eregister.observe")
 
 
 def _read(row: dict[str, Any]) -> RegisterObservationRead:
@@ -208,7 +197,7 @@ async def list_register_observations(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> RegisterObservationList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     states = state.split(",") if state else None
     params = {
@@ -274,7 +263,7 @@ async def validate_synop_observation(
     user: BrowserUser,
     register: PublicRegisterSession,
 ) -> SynopValidationResponse:
-    _require_register_access(user)
+    require_register_access(user)
     # The station's pressure amounts (78958: owner confirmed); none if unknown.
     station = await stations.pressure_for(register, body.workbook.station_id)
     workbook = derive.apply_to_workbook(body.workbook, station)
@@ -342,7 +331,8 @@ async def validate_synop_observation(
         "not what `expect_empty` or `updated_at` says you saw, or that was "
         "rejected since. Requires "
         "`eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP "
-        "shows on the public weather site only once it is accepted."
+        "shows on the public weather site only once it is accepted. A new SYNOP of "
+        "before 2027 that is more than 7 days old is `422`: see `/org/old-hours`."
     ),
     responses={
         **REGISTER_RESPONSES,
@@ -376,7 +366,7 @@ async def create_register_observation(
         ),
     ] = None,
 ) -> RegisterObservationRead:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "no-store"
     # The import mark is the importer's: a person's save is never taken for its row.
     body.body = cl1_import.without_import_mark(body.body)
@@ -387,6 +377,7 @@ async def create_register_observation(
         user=user,
         expect_empty=expect_empty,
         seen_updated_at=updated_at,
+        daily=True,
     )
     if not created:
         response.status_code = 200
@@ -401,7 +392,8 @@ async def create_register_observation(
     description=(
         "Saves a replacement that supersedes the observation (`supersedes_id`); "
         "the old one becomes `superseded` and stays listed. Station, kind and "
-        "time are kept. `409` when the observation is rejected or already "
+        "time are kept. `409` when the observation is an archive record "
+        "(`historical`, see `/org/old-hours/corrections`), rejected or already "
         "superseded, or changed since the `updated_at` you send; `422` when the "
         "replacement SYNOP has errors. The "
         "replacement starts as a draft; saving it holds any queued WIS2 file of the "
@@ -420,7 +412,7 @@ async def create_register_observation(
         404: {"model": ApiError, "description": "Observation not found"},
         409: {
             "model": ApiError,
-            "description": "The observation is rejected, already superseded or changed since it was opened",
+            "description": "The observation is an archive record, rejected, already superseded or changed since it was opened",
         },
         **SYNOP_REFUSED,
     },
@@ -837,7 +829,7 @@ async def list_observation_sends(
     session: SessionDep,
     response: Response,
 ) -> ObservationSendList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     return ObservationSendList(sends=await sends.list_sends(session, observation_id))
 
@@ -869,7 +861,7 @@ async def get_wmo_deliveries(
     station_id: Annotated[SqlText, Query(min_length=1, max_length=64)] = "78958",
     days: Annotated[int, Query(ge=1, le=deliveries.MAX_DAYS)] = deliveries.DEFAULT_DAYS,
 ) -> WmoDeliveries:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     figures = await deliveries.daily_figures(
         session, station_id=station_id.strip(), now=datetime.now(UTC), days=days
@@ -1260,7 +1252,7 @@ async def list_registry_stations(
     response: Response,
     include_inactive: bool = True,
 ) -> StationRecordList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     return StationRecordList(
         stations=await registry.list_stations(
@@ -1321,7 +1313,7 @@ async def get_registry_station(
     session: RegisterSession,
     response: Response,
 ) -> StationRecord:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     found = await registry.get(session, station_id.strip())
     if found is None:
@@ -1386,7 +1378,7 @@ async def get_station_settings(
     session: RegisterSession,
     response: Response,
 ) -> StationSettings:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     found = await stations.get(session, station_id.strip())
     if found is None:
@@ -1652,7 +1644,7 @@ async def list_awc_crosscheck(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> AwcCrosscheckList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     rows, total, failure = await crosscheck.list_results(
         session,

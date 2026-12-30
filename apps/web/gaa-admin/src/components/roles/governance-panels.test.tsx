@@ -329,10 +329,15 @@ describe("Governance panels", () => {
       show(panel);
       fireEvent.click(await screen.findByText(row));
       fireEvent.click(screen.getByRole("button", { name: save }));
-      await screen.findByLabelText("Authenticator code");
+      expect(await screen.findByLabelText("Authenticator code")).toHaveFocus();
       fireEvent.click(
         screen.getByRole("button", { name: "Cancel this change" })
       );
+      // The nearest place that stays: around the save button and its result.
+      expect(document.activeElement).toContainElement(
+        screen.getByRole("button", { name: save })
+      );
+      expect(document.body).not.toHaveFocus();
       await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
       expect(screen.queryByLabelText("Authenticator code")).toBeNull();
       expect(puts).toBe(1);

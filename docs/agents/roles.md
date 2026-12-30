@@ -100,7 +100,9 @@ in [routines.md](routines.md) (`docs/agents/routing.json`).
 
 | Job | Tool | Why |
 | --- | --- | --- |
-| Plan, spec, orchestrate roles, feature implementation | Claude Code | Owns the branch and the role subagents |
+| Plan, spec, orchestrate roles, difficult design | Claude Code | Owns the branch and the role subagents |
+| Well-defined builds and tests (owner, 29 Dec 2026): the issue meets the Definition of Ready and needs no design choice | Codex first; Claude Code when Codex is unavailable or has failed twice on it for different reasons. The same error twice spends the failure budget: stop and ask the owner before any tool tries again | Claude is the scarcer of the two; keep it for work that needs it |
+| Sign-in, permissions, payments, personal data, migrations that change data | Claude Code | A mistake is costly and hard to see in review |
 | Fresh-context review of Claude's diff | Claude `code-reviewer` and `security-reviewer` in a fresh session; Codex read-only as the opposing reviewer | One family shares its blind spots |
 | Fresh-context review of Codex's diff | Claude `code-reviewer` / `security-reviewer` | Same reason, reversed |
 | Unattended routines, every area an agent may take | Claude cloud scheduled tasks (planned, not connected) | The factory's intended home ([routines.md](routines.md)) |

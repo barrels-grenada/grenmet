@@ -12,8 +12,11 @@ describe("desk panels render addresses in their own element (#1365)", () => {
       selector: "span",
     });
     expect(address.parentElement?.textContent).toBe(
-      "meteorology@gaa.gd is signed in but does not hold CAP warning access. Ask a GMS administrator to give you a CAP role."
+      "meteorology@gaa.gd is signed in but does not hold CAP warning access. Ask for it here, and a GMS administrator decides."
     );
+    expect(
+      screen.getByRole("link", { name: "Ask for access" }).getAttribute("href")
+    ).toContain("/organisations/join?app=cap");
   });
 
   it("SavedAlert puts the sender address in its own element", () => {

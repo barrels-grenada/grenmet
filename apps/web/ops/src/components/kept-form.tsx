@@ -1,5 +1,6 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { useEffect, useRef, useState } from "react";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
@@ -40,6 +41,7 @@ const LOOK_FIRST: ReadonlySet<string | undefined> = new Set([
 
 function refused(status: number, answer: Answer | null): Said {
   if (status === 401) {
+    if (checkSignIn()) return { text: "Not saved yet. Send it again." };
     return { text: "Your session ended. Copy your text, then sign in again." };
   }
   const text = answer?.message ?? "That did not go through. Try again.";

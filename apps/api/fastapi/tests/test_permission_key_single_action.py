@@ -91,6 +91,7 @@ POST_VERBS: dict[str, str] = {
     "confirm": "approve",
     "decline": "approve",
     "reject": "approve",
+    "refuse": "approve",  # the other answer to an old hour that waits for approval
     "live-approval": "approve",
     "publish": "publish",
     "issue": "publish",
@@ -112,6 +113,7 @@ POST_VERBS: dict[str, str] = {
     "deactivate": "close",
     "admin-activate": "close",
     "erase": "delete",
+    "removals": "delete",  # take words about a person out of a signed record for good
     "solve": "approve",  # a person's check that a finding is solved
     "not-solved": "approve",  # the same check, with the other answer
     "hand-over": "close",  # give a found item to its owner: final (#1892)
@@ -303,6 +305,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "sending",
             "settings",
             "summary-subscription",
+            "text",
             "assignment",
             "username",
             "weather",
@@ -312,6 +315,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
     **dict.fromkeys(
         (
             "action",
+            "job-roles",
             "paused",
             "state",
             "status",
@@ -334,6 +338,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "damage",
             "entries",
             "exceptions",
+            "fullness",
             "grants",
             "handovers",
             "hazard-classes",
@@ -1197,11 +1202,6 @@ UNCLASSIFIED: dict[Call, str] = {
         "aviationmet.warnings.check",
     ): READ_ONLY,
     (
-        "src/aviationmet/taf_router.py",
-        "next_taf_window",
-        "aviationmet.tafs.read",
-    ): READ_ONLY,
-    (
         "src/baseline/catalogue.py",
         "apply",
         "hr.catalogue.apply",
@@ -1295,7 +1295,12 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/dependencies.py", "get_current_role_assigner", "user.roles.assign"): GUARD,
     ("src/dependencies.py", "get_current_user_manager", "user.manage"): GUARD,
     ("src/dependencies.py", "is_user_manager", "user.manage"): GUARD,
-    ("src/eregister/router.py", "_require_register_access", "eregister.observe"): GUARD,
+    ("src/eregister/dependencies.py", "_register_staff", "eregister.observe"): GUARD,
+    (
+        "src/eregister/dependencies.py",
+        "require_register_access",
+        "eregister.observe",
+    ): GUARD,
     (
         "src/eregister/router.py",
         "correct_register_observation",

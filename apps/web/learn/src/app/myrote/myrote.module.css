@@ -1,0 +1,53 @@
+/* MYROTE is a client's course, so its pages carry the client's own colours,
+   from the pages it had before the move. They stay inside this module: the
+   header and every other page keep the Barrels look. */
+.myrote {
+  --background: #fffaf0;
+  --foreground: #173d3b;
+  --card: #ffffff;
+  --muted: #edf3eb;
+  --muted-foreground: #4c6259;
+  --primary: #1f5f57;
+  --primary-foreground: #fff8ed;
+  --border: #d5e2d8;
+  --input: #6a7c73;
+  --ring: #1f5f57;
+}
+
+.hero {
+  color: #fff8ed;
+  background-color: #173d3b;
+}
+
+.heroText {
+  color: #c5d5cc;
+}
+
+.heroAction {
+  color: #173d3b;
+  background-color: #f2a36d;
+
+  &:hover {
+    background-color: #ffc18d;
+  }
+
+  &:focus-visible {
+    outline: 3px solid #fff8ed;
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .myrote {
+    --background: #0f2423;
+    --foreground: #fff8ed;
+    --card: #173533;
+    --muted: #1d4240;
+    --muted-foreground: #b9cdc3;
+    --primary: #f2a36d;
+    --primary-foreground: #173d3b;
+    --border: #2f5650;
+    --input: #8fb0a4;
+    --ring: #f2a36d;
+  }
+}

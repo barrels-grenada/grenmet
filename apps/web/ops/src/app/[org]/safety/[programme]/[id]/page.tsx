@@ -156,6 +156,7 @@ export default async function SafetyIssuePage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
         menu={{ requests, safety: result.kind === "unavailable" }}
         name={session.name}
@@ -176,6 +177,7 @@ export default async function SafetyIssuePage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       menu={{ requests, safety: true }}
       name={session.name}

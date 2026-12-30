@@ -9,6 +9,9 @@ const getManagedOrganiser = vi.fn();
 const resolveOrgContext = vi.fn();
 const getOrgOrders = vi.fn();
 
+vi.mock("@/env", () => ({
+  env: { AUTH_APP_URL: "https://auth.example" },
+}));
 vi.mock("@/data/events-api", () => ({
   getManagedOrganiser: () => getManagedOrganiser(),
 }));
@@ -110,5 +113,11 @@ describe("Orders page", () => {
     getOrgOrders.mockResolvedValue({ kind: "forbidden" });
     render(await show());
     expect(screen.getByRole("status")).toHaveTextContent("access to orders");
+    expect(
+      screen.getByRole("link", { name: "Ask for access" })
+    ).toHaveAttribute(
+      "href",
+      "https://auth.example/organisations/join?app=events"
+    );
   });
 });

@@ -25,6 +25,19 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 [Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
 
+## MBIA forecast verification
+
+`GET /api/v1/forecast-verification/org/mbia` reads the score rows once for the
+waiting count, daily rows, headline and Measures. Temperature errors use the
+forecast and observation at their stored precision of one decimal place. The
+daily `wind.required_hours` field defaults to 18 and gives the minimum number
+of approved hours needed to score wind. `wind.observed_max_kt` can still show
+the highest available reading when `wind.observed_hours` is below that minimum.
+When `wind.window_complete` is false, the API returns the approved hour count so far.
+Wind speed error and direction result are null until the window closes.
+A weather model (`reference`, `ecmwf_reference`) is compared on the maximum only: its
+`min_abs_error_c` and the minimum fields of its summary are null and `min_compared_days` is 0.
+
 ## Scoped HR account administration
 
 `GET /api/v1/auth/users` calculates rows and counts from the caller's active employer and department `user.manage` assignments; per-ID reads and profile corrections use the same boundary. Global account creation, activation, credentials, app/platform privilege changes and deletion require a superuser. Since #3424 (D2) the account actions have their own keys, copied to every `user.manage` role: `user.accounts.create` (`POST /auth/users` and the account step of `POST /hr/org/staff`), `user.accounts.deactivate` (`is_active: false`), `user.roles.assign` (`/auth/role-assignments` and the delegation ceiling), `user.sign_in_setup.issue` (sign-in setup links) and `hr.departments.manage` (`POST`/`PATCH /hr/departments`); `user.manage` alone keeps listing, reading and name corrections. `POST /api/v1/auth/users` and `PATCH /api/v1/auth/users/{user_id}` never grant superuser status: `is_superuser: true` is refused with 403 (use a superuser invitation). `is_superuser: false` needs a superuser with an authenticator and a two-step sign-in, leaves one audit row, emails the other active superusers, and is refused with 409 when it would leave no active superuser. Deactivating the last active superuser (`is_active: false`) and `DELETE /api/v1/auth/users/{user_id}` are refused with 409 in the same way (#1481). `POST /api/v1/hr/setup/staff/{user_id}/offboard` needs `hr.setup.manage` but, for a superuser target, also a superuser caller with a two-step sign-in (403 otherwise, #1491); its last-superuser 409 uses generic wording, not the auth routes' text. Unplaced and personal accounts are excluded from departmental management.
@@ -505,7 +518,8 @@ member of a non-entitled organisation 403. Organisation owners and admins
 request access with `POST /models/access-requests`; staff with
 `gmsdash.access.review` list them (`GET /models/access-requests`) and decide
 (`POST /models/access-requests/{id}/decision`), which enables the `gmsdash`
-entitlement. `GET /models/organisations` and `GET /models/access` support the
+entitlement; a superuser who approves needs a fresh step-up (403
+`step_up_required`). `GET /models/organisations` and `GET /models/access` support the
 gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
@@ -690,8 +704,8 @@ access policy on every request. Account activation alone grants no authoring acc
 
 | Endpoint                                       | Contract                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/wxproducts/products`              | `{ products: StoredProduct[] }`; all authorized authored product kinds/dates, including drafts and historical products; newest update first with ID tie-break. Optional `kind` and `issue_date` filters (date includes undated drafts), `limit` (1–100, default 100), `offset` (default 0). |
-| `POST /api/v1/wxproducts/products`             | Body: `id`, `expectedRevision`, `kind`, `values`, `action` (`draft`, `publish`, `withdraw`), `changeSummary`, `reviewed`; returns `StoredProduct`                                                                                                                                           |
+| `GET /api/v1/wxproducts/products`              | `{ products: StoredProduct[] }`; all authorized authored product kinds/dates, including drafts and historical products; newest update first with ID tie-break. Optional `kind` and `issue_date` filters (date includes undated drafts; with `include_published_issue_date=true` also products whose published revision has that date), `limit` (1–100, default 100), `offset` (default 0). |
+| `POST /api/v1/wxproducts/products`             | Body: `id`, `expectedRevision`, `kind`, `values`, `action` (`draft`, `publish`, `withdraw`), `changeSummary`, `reviewed`; returns `StoredProduct`, which also gives `publishedIssuedAt`, the issue time of the published revision (null without one)                                                                                                                                           |
 | `GET /api/v1/wxproducts/products/{id}/history` | `{ history: [...] }`; up to 100 newest permitted revisions, exposing action, revision, actor name, note and timestamp, never revision content or actor IDs                                                                                                                                  |
 
 ### Tracked tropical systems (added 24 Oct 2026)
@@ -832,7 +846,7 @@ outliers moved, with no aliases (operation IDs unchanged unless noted):
 | `/auth/modern/security*`                                                    | `/auth/users/me/security*`                                                                     |
 | `GET /2fa/status`, `POST /2fa/{setup,activate,disable}`                     | `GET /auth/users/me/security/2fa`, `POST /auth/users/me/security/2fa/{setup,activate,disable}` |
 
-**Reset and sign in (#3085).** `POST /auth/password/reset/sign-in` (public: the single-use reset link is the proof, 5 a minute) takes `{ token, new_password, totp_code?, client_type?, app_name? }`, saves the password like `POST /auth/password/reset` (every session of the account ends) and answers `{ message, session }` with a new session in the shape of `POST /auth/sessions` (`session` is null for an account still waiting to set a password, which password sign-in refuses). An account with two-step verification must send `totp_code`: without a right one the answer is 400 "Two-factor authentication code required or invalid" and nothing changes, the link stays usable. Additive: `POST /auth/password/reset` is unchanged and returns no session.
+**Reset and sign in (#3085).** `POST /auth/password/reset/sign-in` (public: the single-use reset link is the proof, 5 a minute) takes `{ token, new_password, totp_code?, client_type?, app_name? }`, saves the password like `POST /auth/password/reset` (every session of the account ends) and answers `{ message, session }` with a new session in the shape of `POST /auth/sessions` (`session` is null for an account still waiting to set a password, which password sign-in refuses). An account with two-step verification must send `totp_code`: without a right one the answer is 400 "Two-factor authentication code required or invalid" and nothing changes, the link stays usable. **Deprecated 27 Dec 2026** (ADR-0086, amended the same day): the reset page uses `POST /auth/password/reset`, which ends every session, opens none and answers `{ message, email, password_ready }` (`password_ready` is false for an account still waiting to set a password, which signs in with an emailed code) and clears the sign-in lock of wrong passwords, not the authenticator's; the person then signs in with the new password and any second step, as OWASP advises. Remove the route in the release after the one that ships this.
 
 **Breached passwords (#2422).** These routes answer 400 "This password has appeared in a known data breach. Choose a different password." when the new password is listed in a breach: `POST /auth/users` (admin-created account), `PATCH /auth/users/{user_id}` when the body sends `password`, `PATCH /auth/users/me/password`, `POST /auth/password/reset`, `POST /auth/password/reset/sign-in`, `POST /auth/password/setup/confirm` (sign-in setup and activation links), and the email-verification link that sets a password. Each check runs after the token lookup or the current-password check and before the link is spent or any field changes. Not checked: public sign-up (it takes no password), sign-in (`POST /auth/token` and the other login routes), seeding, and random placeholder passwords. The check sends only the first five hex characters of the password's SHA-1 to the Pwned Passwords range API, fails open after 2 seconds, and is on in production only unless `BREACH_CHECK_ENABLED` says otherwise (`docs/env.md`).
 
@@ -846,7 +860,7 @@ once. GMS Admin (`scope="staff"`): the 409 detail starts "Request access";
 `join: true` records `staff_access_requested_at` and returns 403
 `"Your request is waiting for an administrator to approve it."` until an
 administrator approves. CMS cannot be joined (superuser grant). On
-`POST /auth/account/apps`, `AccountAppPublic` adds `can_join` and `pending`;
+`POST /auth/account/apps`, `AccountAppPublic` adds `can_join`, `pending` and `url` (where the app lives in this environment);
 `POST /auth/account/apps/{app}/join` returns `{joined, pending}`. Email
 verification never gates any of these. `OnboardingStatus` no longer reports an
 `email_verification` blocker. `AccountAppPublic` also carries `connected_at` and
@@ -891,14 +905,15 @@ A later release (#2919) adds a key id, issuer and per-app audience to access tok
 Clients must treat the token as opaque.
 Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
 permission, staff-scope apps, CMS) last 12 hours from sign-in
-with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
+with a 1-hour idle timeout; other sessions last 30 days with a 14-day idle timeout. These
 are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
 shorten the absolute limit, but no registered app sets one (#3757, ADR-0086): every app gets the
 everyday rule (30 days, 14 idle) unless the person is privileged, so clients must not assume
 30 days for every person. Refresh never extends the
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
-`session_idle`, and the session is revoked. The code is on the first refusal only: a repeat
+`session_idle`, and the session is revoked. An idle session of a staff app answers `session_locked`
+instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. `POST /auth/sessions/state` allows 300 requests a minute for each session, `unlock` and `unlock/options` 30 (429 after that). `DELETE /auth/users/me/security/sessions/{session_id}` on a staff app ends the whole sign-in of that browser, on an account session also its staff apps, on any other app that app only. The code of a revoked session is on the first refusal only: a repeat
 exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
 validation (plain 401) before the session check, so clients must not rely on the code being
 present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is
@@ -932,7 +947,11 @@ registration approval) is open to holders of `hr.setup.manage` for the organisat
 they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/hr/org/staff?organisation_id=` and `GET /api/v1/hr/org/staff/{user_id}?organisation_id=` (`hr.staff.read`, #3790) read the staff list and one staff record for hr.barrels.gd under the same per-organisation rule (the list takes `limit`, default 1000, max 2000, and `offset`, ordered by user id; hr.barrels.gd reads every page); a person outside the organisation is a 404. `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
-Superusers keep every organisation. Role bundles
+Superusers keep every organisation. The roles that a job suggests (`/hr/setup/job-roles*` and
+`POST /hr/setup/staff/{user_id}/job-roles`, ADR-0055) are superuser-only, answer 404 until the `job-roles`
+release switch is on, and every write needs a recent step-up. Saving a grade or a list changes nobody's
+access; the confirmation is all or nothing, answers 409 when the job or a role changed since the page was
+read, and refuses the caller's own roles. Role bundles
 (`/hr/setup/roles`) stay superuser-only because they are shared across organisations
 (issue #1080), and changing one needs a recent step-up (#4203); product-access policies need `wxproducts.access.manage` (#3424).
 `POST /auth/token` (machine clients) still requires staff approval.
@@ -1171,6 +1190,12 @@ All routes below need `OrgContext` with at least the `admin` role, and the path
 | `PATCH /organisations/{id}/members/{membership_id}`      | `{role}`                                                                                                                                       |
 | `DELETE /organisations/{id}/members/{membership_id}`     | Sets the membership to `removed`                                                                                                               |
 | `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address; 429 after 5 requests in 10 seconds per account |
+
+Asking to join, and answering: `/organisations/me/join-requests` is the person's own
+list (account or account-app session; the answer is the same whether an organisation
+was found or not), `/organisations/{id}/join-requests` is for its owners and admins,
+and `/organisations/admin/join-requests` for Barrels. Accepting always makes a plain
+`member`. Rules: `docs/api/organisations-reference.md`, Membership and audit.
 
 Admins manage members and admins; only owners invite owners or grant, change or
 remove the owner role. The last active owner cannot be demoted or removed (409).
@@ -1608,11 +1633,15 @@ check is proposed in a GitHub issue.
   `expire_cap_alerts`. `never` and `unknown` are not failures: a fresh environment or a
   Redis flush leaves no time, which is not the same as a broken job. A failed run does not
   refresh the time, so a job that keeps failing still goes stale.
-- `email_outbox`: `pending`, `stale_pending` (due more than `OUTBOX_STALE_MINUTES` ago),
-  and `dead_last_window` (dead in `OUTBOX_DEAD_WINDOW_HOURS`) for `email.send` and
-  `email.deliver` rows.
+- `email_outbox`: `pending` and `stale_pending` count `email.send` and `email.deliver`
+  rows. Overdue means more than `OUTBOX_STALE_MINUTES` past the planned try, so a mail that
+  waits hours for its next try is only pending. `dead_last_window` counts the emails lost in
+  `OUTBOX_DEAD_WINDOW_HOURS`: every try failed, or their useful time ran out; notification
+  emails too. `dead_last_hour` counts those of the last hour and `lost_warnings` those of the
+  window that carried a weather warning. An address the provider refused is not counted.
 - `healthy` is true only when every enabled feed is `fresh`, no alerting job is `stale`,
-  and the email backlog is at or under `OUTBOX_ALERT_THRESHOLD`. `telemetry_available:
+  `stale_pending` is at or under `OUTBOX_ALERT_THRESHOLD`, no warning email was lost, and
+  fewer than 5 emails were lost in an hour and fewer than 10 in the window. `telemetry_available:
   false` means the success times could not be read, so `healthy` is false.
 
 `GET /api/v1/monitoring/admin/freshness/probe` is the token-free uptime check for
@@ -1620,7 +1649,8 @@ Better Stack. It takes `Authorization: Bearer <MONITORING_PROBE_TOKEN>` (a heade
 query string) and answers 200 `{healthy: true, checked_at, failing_checks: []}` when
 `healthy` above is true, or 503 with the same shape and failing check names such as
 `feed:cap_feeds`, `job:enqueue_booking_reminders`, `telemetry`,
-`email_outbox.stale_pending` or `email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
+`email_outbox.stale_pending`, `email_outbox.lost_warnings`, `email_outbox.dead_last_hour`
+or `email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
 and more than 60 calls a minute from one address 429. It carries no counts or recipients.
 
 Success times are written to Redis (`telemetry:v1:<env>:feed-success` for feeds,
@@ -1940,7 +1970,7 @@ worker jobs) and to how they signed in: `actor_session` (`account` or `app`) and
 
 HR `entity_type` values: `employee` (user id; profile, address, employment, approval
 authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
-`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`,
+`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`, `training_lesson`, `training_path`, `training_level_entry`,
 `read_sign_document` (incl. versions and confirmations), `employee_document`,
 `department`, `grade`, `workflow_template` (incl. steps), `calendar_event`,
 `public_holiday`.
@@ -2056,6 +2086,13 @@ route refuses SUBMIT on a returned timesheet instance. `PATCH /hr/leave-requests
 refuses `RETURNED`; returning goes through the workflow action so a reason is
 always recorded. Deleting a returned form stays blocked because approval history
 is retained.
+
+Named co-approvers on a leave request (`co_approver_user_ids` on
+`POST /hr/leave-requests` and `POST /hr/leave-requests/{id}/submit`, so also on
+`preview-pdf`, which accepts `LeaveRequestCreate`) are limited to 10 (`maxItems`,
+422 above it). Submitting with the requester among them is refused with 400,
+whatever the department policy's `allow_self_approval` says. Repeated ids, in any
+letter case, become one co-approver step for every HR form (#2273).
 
 ### Department calendar
 
@@ -2344,7 +2381,7 @@ these anonymous endpoints:
 | Endpoint                                              | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/cap/warnings`                               | Active public messages grouped by hazard, with `activeCount` counting Actual messages only; each carries `status`, `product` (`Outlook`/`Watch`/`Warning`/legacy `Advisory`) and `colour` (`green`/`yellow`/`orange`/`red`), null when not set. Exercise messages remain in groups for labelled drill display but do not set the public status line. `later` names what starts later (`PublicWarningLater`: the same fields with `starts` and `group`), never counted.                                                                                                                                                                              |
-| `GET /api/cap/event-icons`                            | OASIS event term and OCHA Humanitarian Icon of each GMS catalogue event (`event` lower case, `code`, `term`, `icon` as `view_box` plus `shapes` of `path`/`circle`/`rect` with plain attributes, null when the term has no OCHA icon), a `fallback` for free-text events, and the credit (`Source: OCHA`, CC BY 3.0 IGO). While the `cap-oasis-event-terms` flag is off: `enabled: false`, no items. Cached like the other public feeds (`s-maxage=60`).                                                                          |
+| `GET /api/cap/event-icons`                            | OASIS event term and OCHA Humanitarian Icon of each GMS catalogue event (`event` lower case, `code`, `term`, `icon` as `view_box` plus `shapes` of `path`/`circle`/`rect` with plain attributes, null when the term has no OCHA icon), a `fallback` for free-text events, and the credit (`Source: OCHA`, CC BY 3.0 IGO). While the `cap-oasis-event-terms` flag is off: `enabled: false`, no items. Kept eight seconds, and a day during an outage.                                                                          |
 | `GET /api/cap/latest-active`                          | Active published alerts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `GET /api/cap/alerts`                                 | Published, expired, and cancelled alerts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET /api/cap/past`                                   | Expired and cancelled alerts, including naturally expired messages; a replaced message carries `replaced_by_identifier`, and a cancelled message carries `cancellation_reason` when its CAP Cancel includes a note                                                                                                                                                                                                                                                                                                                |
@@ -2358,10 +2395,13 @@ these anonymous endpoints:
 Worker results use the attachment route. Previously stored job URLs are unchanged.
 
 Every successful answer above except `warnings` and the attachment redirect (both
-`no-store`) sends `Cache-Control: public, max-age=0, s-maxage=60, stale-if-error=86400`,
-so Cloudflare may keep it for a minute and serve the last good copy while the origin
-fails (owner decision 2026-11-15, `docs/operations/cloudflare-storm-cache.md`). Errors
-carry no cacheable header.
+`no-store`) sends `Cache-Control: public, max-age=8, must-revalidate, stale-if-error=0`, so Cloudflare may keep
+it for eight seconds and never serves an older one while the origin fails: a reader gets an
+error and must try again
+(`docs/operations/cloudflare-storm-cache.md`). RSS and GeoJSON say when they were written: RSS in
+`description` and `lastBuildDate`, GeoJSON in `generated_at` (UTC). RSS has 200 entries at
+most: the newest 100 warnings and the newest 100 cancellations, so neither takes the other's place. Errors carry no
+cacheable header.
 
 CAP management routes are under `/api/v1/cap` and require authenticated users plus permission checks.
 
@@ -2465,7 +2505,7 @@ Leave balances come only from the append-only `hr.leave_balance_event` ledger, w
 
 ### Employee membership and account security
 
-Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
+Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. Each session carries `current_sign_in` (default false): true for every app of the sign-in that asks, so a page can end the other devices and keep this browser signed in. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
 
 Managed HR workflows must be created through their form submission endpoints. Public generic workflow creation cannot attach a new workflow to a managed HR record. Finalization validates the record's authoritative workflow and department before status or balance changes. The dashboard honours `roster.view` for department data and preserves personal roster access when that permission is absent.
 
@@ -2558,6 +2598,12 @@ organisation. Each person has at most one employment record, so the balances
 belong to this one. An unknown organisation, an organisation with no live
 employment (ended or inactive employment is not live) and no employment at all
 return the same 404.
+
+`GET /api/v1/hr/me/work` (`hrGetMyWork`) returns a list of the caller's own live
+employment as names: `organisation_id`, `organisation_name`, `department_name`,
+`position`, `grade_label` and `supervisor_name` (null when the supervisor is not
+active). It also accepts an account-app session, takes no user or organisation input,
+and returns no dates, leave, pay or contact details. No live employment is an empty list.
 
 Department lists, employee-document lists and document employee choices accept
 `organisation_id`; document uploads accept it as a multipart field. Omitting it is
@@ -2672,6 +2718,22 @@ Certificate files remain in Employee Documents; a record does not grant document
 - `POST /api/v1/hr/training-requirements`: requires `hr.training_requirements.set` for the department (403 otherwise, also for an unknown one). Sending a course already required for the same department and position changes `valid_months` (1 to 120, or null).
 - `DELETE /api/v1/hr/training-requirements/{requirement_id}`: requires `hr.training_requirements.remove`; ends the requirement and keeps the row. 404 outside the scope.
 
+### HR lessons
+
+One department has one course: numbered lessons and paths through them. A path is for everybody in the department or for chosen people. Levels are `seen`, `with_help`, `alone` and `can_teach`; the newest entry (by `taught_on`, then time of recording) that is not withdrawn counts. Separate from training records and required training.
+
+- `GET /api/v1/hr/training-course` (`organisation_id`, optional `department_id`): lessons and paths for whoever works in the department or may read its training. `member_ids` and `people` are empty without `hr.training_course.set`. 403 for another department.
+- `POST /api/v1/hr/training-lessons`, `PUT .../{lesson_id}` and `POST /api/v1/hr/training-paths`, `PUT .../{path_id}`: `hr.training_course.set`. PUT replaces the whole path, and of a lesson everything but its number and its text: a number never changes and an ended lesson keeps it (`next_number` of the course was never used). 400 for a lesson or person outside the department, 409 for a number or name in use. `link_url` and `recording_url` are https only; `has_text` says whether the lesson has a text.
+- `GET /api/v1/hr/training-lessons/{lesson_id}` (`organisation_id`): one lesson with `body`, for whoever works in its department or may read its training; 404 otherwise, also when it belongs to another organisation.
+- `PUT /api/v1/hr/training-lessons/{lesson_id}/text`: `hr.training_course.set`. Replaces `body` (at most 20,000 characters; empty clears it). Plain text with marks for headings, lists, bold and italics, never HTML.
+- `POST /api/v1/hr/training-lessons/{lesson_id}/answers`: for people who work in the lesson's department (403 for other readers). Every question once, with `organisation_id` and the `questions_version` of the lesson that was read, else 409. Keeps how many were right and returns the answers; `GET` of the lesson gives the questions without them. Gives no level. `questions_changed` of a result says whether the questions, options or right answers are no longer the ones answered.
+- `POST /api/v1/hr/training-course/load`: `hr.training_course.set`. Lessons matched by `number`, at most 200, with their questions; what is left out stays. `save` false (the default) only reports; `problems` not empty means that nothing was saved. The number of an ended lesson is a problem, and so is another title for a number unless `new_titles` is true.
+- `DELETE /api/v1/hr/training-lessons/{lesson_id}` and `DELETE /api/v1/hr/training-paths/{path_id}`: `hr.training_course.remove`; ended, never deleted.
+- `GET /api/v1/hr/training-progress` (`organisation_id`, optional `department_id`, `behind_only`, `own_only`, `page`, `size`): people who work in the department now, furthest behind first. `left` counts the lessons not yet `alone` or `can_teach`. Everything with training access, the lessons they can teach for a trainer, otherwise only the caller's row. `may_give` names the levels the caller may record. An explicitly requested department outside the caller’s scope returns 403.
+- `GET /api/v1/hr/training-lesson-record` (`organisation_id`, optional `user_id`, left out the caller): everything recorded about one person's lessons, for an audit. Ended lessons, earlier levels and withdrawn entries (without the reason) are in it. For the person, and for `hr.training.read.department` or `hr.training.manage` in the lesson's department; `covers` names those departments, null means all. One 403 for a person outside the scope and one who does not exist. Somebody who works for another organisation now may still read their own. `can_open_record` in the progress list says who can be opened.
+- `POST /api/v1/hr/training-levels`: `hr.training_levels.record` in the department, or an own level `can_teach` in this lesson while working there; never for oneself (403), and only with the `organisation_id` of the lesson. Only the key gives or replaces `can_teach` and names another `trained_by`. 422 before 1900-01-01. 400 for a future date or a day before the newest entry that counts. An entry about oneself cannot be withdrawn (404).
+- `POST /api/v1/hr/training-levels/{entry_id}/withdraw`: `hr.training_levels.withdraw`, with `organisation_id` and a reason; the entry is kept.
+
 ### HR read and sign
 
 A document has versions; each version has a file, a date to confirm by and an audience (`everyone`, or departments). The audience is compared with live employment on every read. A document outside the caller's reach answers 404.
@@ -2745,7 +2807,7 @@ approval state at submission, while later decisions live in the workflow.
 
 `GET /api/v1/wxwatch/metadata?day=YYYY-MM-DD` accepts the existing bearer token or session cookie and returns `{groups: [{productKey, name, synopticImages}]}`. Each group contains all eight UTC three-hour slots, with null for missing images. Selection floors observations into their three-hour bucket; GOES-19 uses the closest observation to the bucket start, other sources use the latest fetch. Date bounds are inclusive midnight to exclusive next midnight. Responses are private/no-store; missing database configuration returns 503. Raw collector metadata is not exposed.
 
-`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=3600, s-maxage=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
+`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
 
 `GET /api/v1/wxwatch/ready` is an anonymous availability check returning 204 or 503 without image data. FastAPI uses its own `WXWATCH_DATABASE_URL`. Gaa-admin no longer connects directly to this database. FastAPI owns archive writes and migrations through `src/wxwatch/alembic.ini`. Legacy Drizzle history is verified before adoption. The collector has no SQL writer. Existing three-hour selection is retained for compatibility; product identities are source-qualified and each image reports timestamp provenance. Legacy records are explicitly `legacy_unknown`.
 
@@ -3242,6 +3304,11 @@ is pending"): accepting the correction drops the held file (`failed`, "Replaced 
 correction before it was delivered"); rejecting the correction releases it so the
 original reading is retried as before.
 
+`POST /api/v1/eregister/observations` answers 422 (`needs_second_person`) for a new
+SYNOP of before 1 January 2027 00 UTC that is more than 7 days old: such an hour is
+entered as an old hour (`/api/v1/eregister/org/old-hours`). A draft that the register
+has already can still be saved.
+
 `POST .../{id}/bufr-override` (`eregister.bufr.override`, never the observer of the observation or
 of any observation it corrects) records a reviewer
 override of a failed or mismatched BUFR check with a required reason of 10 to 500
@@ -3678,6 +3745,10 @@ domain-level author/reviewer permissions remain separate acceptance gaps.
 
 ### Janitorial portal
 
+The supervisor problem list and responses to taking or sorting a report include
+`handledByMe`. It says whether the requesting account last took the report on.
+`handledBy` remains the display name in the supervisor and cleaner reads.
+
 `janitorial_0002` adds sites (GND, CRU), area codes, space types, APPA target
 levels, contractor staff, building grants, shifts and a `change_events` history
 to the separate janitorial database. It backs the gaa-admin `/janitor` portal and
@@ -3685,6 +3756,13 @@ will back the janitor PWA. Every edit sends `expectedRevision`; a stale revision
 or duplicate is 409, and each accepted write records history in the same
 transaction. Records are deactivated, never deleted. Staff and grant holders are
 Barrels Login users referenced by id; names come from the auth service.
+
+**Recent code:** a superuser who gives or takes away a building, links a
+contractor's organisation, adds a staff member, switches a contractor or staff member
+on or off, moves a staff member to another contractor, or sets a site's client or
+contractors needs a fresh step-up (403 `step_up_required`, ADR-0070 section 3). A
+`janitorial.scope.manage` or `janitorial.staff.manage` holder does not. A new name, role
+or badge number needs none.
 
 **Scope:** role permissions say what a user may do; active building grants say
 where. Superusers and `janitorial.scope.manage` holders act on every building;
@@ -3922,7 +4000,8 @@ system administrators retain full CMS access.
 - `PATCH /api/v1/auth/users/{user_id}` (`authUpdateUser`): `cms_access` needs `cms.access.assign` (elevated: MFA session and a fresh step-up). Deactivation, reactivation, email, password, username and `is_superuser` stay superuser-only. The onboarding and CMS keys are granted to no default role (#3424 slice 2).
 - `POST /api/v1/auth/onboarding/{user_id}/sign-in-setup` (`authIssueSignInSetup`): holder of `user.sign_in_setup.issue` in scope (or a superuser) with an MFA-verified session (`get_current_mfa_sign_in_setup_issuer`, enforced in every environment). A superuser also needs a fresh step-up on the console or GMS portal session (403 `step_up_required`); a delegated holder is not asked. Requires `identity_confirmed: true`; returns the same private-fragment URL shape (`/activate#token=`) and expiry once with `Cache-Control: no-store`. Valid for 24 hours, one use, replaces earlier sign-in links. Body `{identity_confirmed, reason?}`: a reason is required unless the email is unverified or password setup is pending, and must be 3 to 500 characters, or at least 10 when the email is verified (422 otherwise; 400 when identity is not confirmed). It is stored in the audit row as a sensitive field, so readers without `audit.view_sensitive` see it masked. Anyone privileged, holding `user.manage` or a department-manager-or-above role, or holding a permission the caller lacks, is refused (403) unless the caller is a superuser, as is a privileged account without an authenticator. A courtesy notice without the link goes to the address on file on issue and on completion. Out-of-scope and unknown ids return 404; the caller's own account, owners (unless the caller is a superuser), and inactive or ended-employment accounts are refused (403/409); 429 when the per-administrator (20 per hour) or per-account (5 per hour) limit is reached. Counters read the `sign_in_setup`/`issued` audit rows. Never verifies email, changes `email_verification_required`, grants roles or app access, or reveals the password to the administrator.
 - `DELETE /api/v1/auth/onboarding/{user_id}/sign-in-setup` (`authRevokeSignInSetup`): same caller rule; cancels outstanding sign-in setup links (404 outside scope).
-- `POST /api/v1/auth/onboarding/activate` (`authConfirmActivation`): public, rate-limited; takes the one-use token and a 12–128 character password. Accepts both administrator activation links (`staff_activation`, 30 minutes) and sign-in setup links (`sign_in_setup`, 24 hours), dispatching on the challenge purpose. Requires an active eligible target and an issuer who is still an active superuser (activation) or an issuer still holding the scope and eligibility checks (sign-in setup), unchanged email and credentials. Atomically consumes proof, sets password, clears password setup (and, for activation, the email requirement), revokes sessions and outstanding challenges. Sign-in setup confirmation also revokes Google identities, remembered devices and API keys the account created (the squatting-retirement clean-up, #984), and keeps the authenticator and recovery codes. Does not verify email, approve pending staff, grant roles, change CMS access or reset MFA.
+- `POST /api/v1/auth/onboarding/staff-invitation` (`authReadStaffInvitation`): public, 20 a minute, `no-store`; takes the token of the invitation email and returns `organisation_name`, `department_name`, `job`, `invited_by` and `email`. Read-only: it spends nothing and signs nobody in. One 400 for an unknown, ended or withdrawn invitation.
+- `POST /api/v1/auth/onboarding/activate` (`authConfirmActivation`): public, rate-limited; takes the one-use token and a 12–128 character password (at least 15 for a sign-in setup link; a shorter one is a 422 and the link stays usable). Accepts both administrator activation links (`staff_activation`, 30 minutes) and sign-in setup links (`sign_in_setup`, 24 hours), dispatching on the challenge purpose. Requires an active eligible target and an issuer who is still an active superuser (activation) or an issuer still holding the scope and eligibility checks (sign-in setup), unchanged email and credentials. Atomically consumes proof, sets password, clears password setup (and, for activation, the email requirement), revokes sessions and outstanding challenges. Sign-in setup confirmation also revokes Google identities, remembered devices and API keys the account created (the squatting-retirement clean-up, #984), and keeps the authenticator and recovery codes. Does not verify email, approve pending staff, grant roles, change CMS access or reset MFA.
 
 Activation is limited to incomplete or unverified non-superuser accounts. Established verified accounts use the existing recovery process. Issuance, revocation and completion are audited under `account`; links and passwords are excluded from history. No new database migration is required: challenges, account flags and audit storage already exist.
 
@@ -3952,6 +4031,10 @@ accept optional `organisation_id`; legacy omitted context remains superuser-only
 department if employment has not yet been recorded. `StaffInput.organisation_id`
 is optional for compatibility but, when supplied, must match the saved department.
 
+`GET /hr/org/staff` adds optional `employment_status` to each row. Its value is
+null when no employment is recorded. The read still requires organisation-wide
+`hr.staff.read`.
+
 `StaffSetup.version` (optional in the schema, so that a client newer than the API still reads the rows; the server always fills it) is an opaque short hash of the stored state the two HR Setup forms can
 change: of the employment its department, grade, employee number, type, start, continuous
 service, probation and source facts and supervisor, of the credential `mailbox_ready`; not
@@ -3963,6 +4046,20 @@ permission checks (a caller without the right gets 403, never the 409), under th
 person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` counts a grade only
 in its own department: the employment's grade when it belongs to the employment's department,
 else the credential's when it belongs to it, else empty.
+
+`StaffAddInput.organisation_wide_role_ids` (optional, ADR-0055) names the `role_ids` that the
+page showed with `wider_than_department` for the chosen job. A superuser only, with the
+`job-roles` switch on; a role that the ready-made list of that job does not mark is a 409 and
+nothing is written. Left out, each role works in the department, as before.
+
+The job roles plan returns a short `revision`. Confirmation requires it as
+`revision`, and Add Staff accepts it as `suggestions_revision`.
+Add Staff can also send `suggested_role_ids` from among the selected roles.
+Only those IDs record that a role came with the job, and they need the
+revision. A changed review returns 409 before any grant or staff change.
+A save without both adds the person as before. The job list also returns a `revision`
+per job. An optional `revision` on a list save returns 409 if that list
+changed before the save.
 
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning
@@ -4266,6 +4363,12 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+
+## Barrels Parking
+
+See the [Barrels Parking reference](carpark-reference.md) for `/api/v1/carpark`. The public
+route answers `level: null` when no record is younger than two hours: show "not known",
+never the last level.
 
 ## Airport passes (ADR-0067, issue #1888)
 

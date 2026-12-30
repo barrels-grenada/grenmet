@@ -26,6 +26,17 @@ export function pagesInSection<T extends PageDoc>(
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
+/** Pages in the order of the menu; the ones the menu does not name come last. */
+export function inMenuOrder<T extends PageDoc>(
+  pages: T[],
+  menu: readonly { href: string }[]
+): T[] {
+  const place = new Map(menu.map((link, index) => [link.href, index]));
+  const placeOf = (page: T) =>
+    place.get(`/${page.section}/${page.slug}`) ?? menu.length;
+  return [...pages].sort((a, b) => placeOf(a) - placeOf(b));
+}
+
 export function newsByDate<T extends PageDoc>(pages: T[]): T[] {
   return pages
     .filter((p) => p.section === "news" && !p.draft)

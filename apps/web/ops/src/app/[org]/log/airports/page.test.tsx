@@ -23,7 +23,9 @@ vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
-vi.mock("@/lib/safety/load", () => ({ hasSafety: () => false }));
+vi.mock("@/lib/menu", () => ({
+  menuFor: () => Promise.resolve({ requests: false, safety: false }),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({ accessToken: "tok", email: "a@example.com" }),
@@ -77,7 +79,7 @@ describe("the airports of the logs", () => {
     ).toEqual([
       "Airport not named",
       "Maurice Bishop International (TGPY)",
-      "Lauriston (TGPZ)",
+      "Herbert A. Blaize (TGPZ)",
     ]);
     const second = screen.getByLabelText<HTMLSelectElement>(
       "Airport of Night desk"

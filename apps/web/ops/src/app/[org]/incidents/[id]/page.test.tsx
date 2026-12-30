@@ -19,8 +19,9 @@ vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock("@/lib/session", () => ({
-  getSession: () => Promise.resolve({ accessToken: "tok" }),
-  requireSession: () => Promise.resolve({ accessToken: "tok" }),
+  getSession: () => Promise.resolve({ accessToken: "tok", userId: "user-a" }),
+  requireSession: () =>
+    Promise.resolve({ accessToken: "tok", userId: "user-a" }),
 }));
 
 import { POST as action } from "@/app/api/org/[org]/incidents/[id]/action/route";
@@ -137,6 +138,19 @@ async function post(name: string, route: typeof check, code: string) {
 }
 
 describe("the incident page", () => {
+  it.each(["open", "closed"] as const)(
+    "says in every form who opened it (%s)",
+    async (status) => {
+      read.mockReturnValueOnce(Response.json({ ...incident, status }));
+      await show();
+      const forms = [...document.querySelectorAll('form[method="post"]')];
+      expect(forms).toHaveLength(status === "open" ? 4 : 1);
+      for (const form of forms) {
+        expect(form.querySelector('[name="writer"]')).toHaveValue("user-a");
+      }
+    }
+  );
+
   it("offers a safety issue only to a person with the right", async () => {
     const name = "Raise a safety issue from this incident";
     let keys = ["safety.cases.read"];

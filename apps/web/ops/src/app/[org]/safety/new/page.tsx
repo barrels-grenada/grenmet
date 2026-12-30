@@ -208,6 +208,7 @@ export default async function NewSafetyIssuePage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       menu={{ requests, safety: ok !== null || result.kind === "unavailable" }}
       name={session.name}

@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { checkWords } from "@/lib/desk/check-words";
 import type { DeskError } from "@/lib/desk/errors";
-import { describeDeskError } from "@/lib/desk/errors";
+import { describeDeskError, mustKeepPage } from "@/lib/desk/errors";
 
 /** The rules look at the clock (an expiry in the past), so a result gets old. */
 const OLD_AFTER_MS = 10 * 60_000;
@@ -84,8 +84,21 @@ export function useAlertCheck(
 
 /** A check that did not run is not a statement about the warning. */
 function notRun(error: DeskError): DeskError {
+  // The check runs by itself after a step that was done: "Not done" would then be
+  // read as that step.
+  if (mustKeepPage(error))
+    return {
+      ...error,
+      title: error.title.replace("Not done", "The check was not made"),
+    };
   return error.kind === "session"
-    ? error
+    ? {
+        ...error,
+        title: error.title.replace(
+          "so this was not done",
+          "so the check was not made"
+        ),
+      }
     : {
         ...error,
         title:

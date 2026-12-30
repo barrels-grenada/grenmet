@@ -1,10 +1,10 @@
 import {
-  scrubSentryEvent,
   scrubSentryTransaction,
   sentryDataCollection,
   sentryIgnoredSpans,
   sentryTraceLifecycle,
 } from "@barrelsgd/ui/lib/sentry-privacy";
+import { createServerBeforeSend } from "@barrelsgd/ui/lib/sentry-server-limit";
 import { init } from "@sentry/nextjs";
 
 init({
@@ -15,7 +15,7 @@ init({
   traceLifecycle: sentryTraceLifecycle,
   dataCollection: sentryDataCollection,
   ignoreSpans: sentryIgnoredSpans,
-  beforeSend: scrubSentryEvent,
+  beforeSend: createServerBeforeSend((line) => process.stderr.write(line)),
   beforeSendTransaction: scrubSentryTransaction,
   debug: false,
 });

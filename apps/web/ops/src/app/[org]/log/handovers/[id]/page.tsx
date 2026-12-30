@@ -8,6 +8,7 @@ import { notFound, redirect } from "next/navigation";
 import { FlashNotice } from "@/components/flash-notice";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
+import { WriterField, WriterProvider } from "@/components/writer";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
 import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
@@ -174,6 +175,7 @@ function Acknowledgement({
   if (handover.created_by_me) {
     return (
       <form action={`${api}/take-back`} className="space-y-2" method="post">
+        <WriterField />
         <p className="text-muted-foreground text-sm">
           Waiting for the next shift to acknowledge. Someone else has to do it.
           Made a mistake? Withdraw it and make another; it stays on record.
@@ -186,6 +188,7 @@ function Acknowledgement({
   }
   return (
     <form action={`${api}/acknowledge`} className="space-y-2" method="post">
+      <WriterField />
       <p className="text-sm">
         Acknowledging records your name and the time. It cannot be undone.
       </p>
@@ -218,8 +221,7 @@ export default async function HandoverPage({
       ok: "Handover acknowledged.",
       conflict: HANDOVER_CONFLICTS.acknowledge,
     },
-    action: {
-      ok: "Handover withdrawn.",
+    "handover-withdraw": {
       conflict: HANDOVER_CONFLICTS.takeBack,
     },
   });
@@ -227,6 +229,7 @@ export default async function HandoverPage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
         menu={menu}
         name={session.name}
@@ -246,6 +249,7 @@ export default async function HandoverPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       menu={menu}
       name={session.name}
@@ -317,7 +321,9 @@ export default async function HandoverPage({
         title="Closed in this shift"
         total={handover.closed_count}
       />
-      <Acknowledgement api={api} handover={handover} />
+      <WriterProvider id={session.userId}>
+        <Acknowledgement api={api} handover={handover} />
+      </WriterProvider>
     </Shell>
   );
 }

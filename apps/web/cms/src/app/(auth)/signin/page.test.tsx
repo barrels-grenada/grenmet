@@ -21,6 +21,7 @@ describe("CMS sign-in page", () => {
   it("explains an expired sign-in link and offers to try again", async () => {
     const html = await markup("expired");
     expect(html).toContain('role="alert"');
-    expect(html).toContain("That sign-in link expired or was refused.");
+    expect(html).toContain("Sign-in did not finish");
+    expect(html).toContain('href="/auth/start?returnTo=%2Fadmin"');
   });
 });

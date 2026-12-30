@@ -23,6 +23,7 @@ EXPORTED: dict[str, tuple[str, ...]] = {
     "events.announcements": ("body",),
     "events.reports": ("subject_type", "reason"),
     "events.suggestions": PERSON["events.suggestions"],
+    "org.join_request": ("typed_name",),
     "rewards.leaderboard_opt_in": ("display_alias",),
 }
 
@@ -106,6 +107,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
         "inspections",
         "fleet",
         "tenancies",
+        "carpark",
     ),
     "its sales routes": ("commerce.salesbus_route_stop",),
     "its own list of its staff": ("bookings.provider",),

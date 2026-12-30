@@ -36,6 +36,9 @@ describe("redemption confirm form", () => {
       status: "ok",
     });
     render(<RedeemForm organisationId="org_1" />);
+    expect(
+      screen.getByLabelText("Customer's one-time code").closest("form")?.method
+    ).toBe("post");
     type("Customer's one-time code", "AB12CD34");
     fireEvent.click(screen.getByRole("button", { name: "Confirm redemption" }));
     const message = await screen.findByRole("status");

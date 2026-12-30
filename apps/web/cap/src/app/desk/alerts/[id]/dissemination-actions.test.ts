@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { staffGate } from "@/test/desk-gate.fixture";
+import { STAFF_ID, staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ getDeskGate: vi.fn() }));
 const writes = vi.hoisted(() => ({ recordCapDissemination: vi.fn() }));
@@ -52,7 +52,7 @@ beforeEach(() => {
 
 describe("recordDissemination", () => {
   it("records a valid entry with the staff token, the alert id and the validated body", async () => {
-    const result = await recordDissemination(ALERT, entry());
+    const result = await recordDissemination(ALERT, entry(), STAFF_ID);
     expect(result.ok).toBe(true);
     expect(writes.recordCapDissemination).toHaveBeenCalledWith(
       "token-test",
@@ -69,7 +69,8 @@ describe("recordDissemination", () => {
   it("accepts an entry with no recipient and no note, and sends them as null", async () => {
     const result = await recordDissemination(
       ALERT,
-      entry({ note: null, recipient: null })
+      entry({ note: null, recipient: null }),
+      STAFF_ID
     );
     expect(result.ok).toBe(true);
     expect(writes.recordCapDissemination).toHaveBeenCalledWith(
@@ -83,14 +84,14 @@ describe("recordDissemination", () => {
     gate.getDeskGate.mockResolvedValue(
       staffGate({ disseminationRecord: false })
     );
-    const result = await recordDissemination(ALERT, entry());
+    const result = await recordDissemination(ALERT, entry(), STAFF_ID);
     expect(result.ok).toBe(false);
     expect(writes.recordCapDissemination).not.toHaveBeenCalled();
   });
 
   it("refuses a bad alert id before calling FastAPI", async () => {
     for (const id of ["../x", "not-a-uuid", 5, null]) {
-      expect((await recordDissemination(id, entry())).ok).toBe(false);
+      expect((await recordDissemination(id, entry(), STAFF_ID)).ok).toBe(false);
     }
     expect(writes.recordCapDissemination).not.toHaveBeenCalled();
   });
@@ -107,7 +108,9 @@ describe("recordDissemination", () => {
       "phone",
     ];
     for (const input of bad) {
-      expect((await recordDissemination(ALERT, input)).ok).toBe(false);
+      expect((await recordDissemination(ALERT, input, STAFF_ID)).ok).toBe(
+        false
+      );
     }
     expect(writes.recordCapDissemination).not.toHaveBeenCalled();
   });
@@ -123,7 +126,7 @@ describe("recordDissemination", () => {
           { loc: ["body"], msg: text, type: "log_time" },
         ])
       );
-      const result = await recordDissemination(ALERT, entry());
+      const result = await recordDissemination(ALERT, entry(), STAFF_ID);
       expect(result).toEqual({
         error: {
           items: [text],
@@ -139,22 +142,44 @@ describe("recordDissemination", () => {
 
   it("accepts a recipient of 200 characters and a note of 2000, and refuses one character more", async () => {
     expect(
-      (await recordDissemination(ALERT, entry({ recipient: "r".repeat(200) })))
-        .ok
+      (
+        await recordDissemination(
+          ALERT,
+          entry({ recipient: "r".repeat(200) }),
+          STAFF_ID
+        )
+      ).ok
     ).toBe(true);
     expect(
-      (await recordDissemination(ALERT, entry({ note: "n".repeat(2000) }))).ok
+      (
+        await recordDissemination(
+          ALERT,
+          entry({ note: "n".repeat(2000) }),
+          STAFF_ID
+        )
+      ).ok
     ).toBe(true);
     expect(writes.recordCapDissemination).toHaveBeenCalledTimes(2);
 
     vi.clearAllMocks();
     gate.getDeskGate.mockResolvedValue(staffGate());
     expect(
-      (await recordDissemination(ALERT, entry({ recipient: "r".repeat(201) })))
-        .ok
+      (
+        await recordDissemination(
+          ALERT,
+          entry({ recipient: "r".repeat(201) }),
+          STAFF_ID
+        )
+      ).ok
     ).toBe(false);
     expect(
-      (await recordDissemination(ALERT, entry({ note: "n".repeat(2001) }))).ok
+      (
+        await recordDissemination(
+          ALERT,
+          entry({ note: "n".repeat(2001) }),
+          STAFF_ID
+        )
+      ).ok
     ).toBe(false);
     expect(writes.recordCapDissemination).not.toHaveBeenCalled();
   });
@@ -163,7 +188,7 @@ describe("recordDissemination", () => {
     writes.recordCapDissemination.mockRejectedValue(
       new auth.FakeApiError(409, "Already recorded")
     );
-    const result = await recordDissemination(ALERT, entry());
+    const result = await recordDissemination(ALERT, entry(), STAFF_ID);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.status).toBe(409);
@@ -174,7 +199,7 @@ describe("recordDissemination", () => {
   it("reports an unexpected failure and shows a generic error, not the raw cause", async () => {
     const boom = new Error("socket hang up");
     writes.recordCapDissemination.mockRejectedValue(boom);
-    const result = await recordDissemination(ALERT, entry());
+    const result = await recordDissemination(ALERT, entry(), STAFF_ID);
     expect(result.ok).toBe(false);
     expect(report.reportError).toHaveBeenCalledWith(boom, "cap-desk-action");
     if (!result.ok) expect(result.error.title).not.toContain("socket");

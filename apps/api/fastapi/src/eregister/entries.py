@@ -9,8 +9,9 @@ and stays visible).
 """
 
 import logging
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Final, Literal, Protocol
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -21,7 +22,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
-from src.auth.models import User
 from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
 from src.iwxxm import document as iwxxm_document
@@ -159,6 +159,32 @@ def require_valid_synop(
             body, observed_at, station, history, station_id=station_id, stored=stored
         )
     )
+
+
+def _other_station(body: Any, station_id: str) -> list[SynopValidationIssue]:
+    """An error when column 4 names another station than the record is kept for.
+
+    The report is encoded from the workbook and filed under the record's station, so
+    the two must agree. An empty column 4 is left to the other checks.
+    """
+    if not isinstance(body, dict):
+        return []
+    nested = body.get(value_types.WORKBOOK)
+    for values in (body, nested if isinstance(nested, dict) else {}):
+        named = values.get("station_id")
+        if isinstance(named, str) and named.strip() not in ("", station_id):
+            return [
+                SynopValidationIssue(
+                    field="station_id",
+                    code="other_station",
+                    message=(
+                        f"The station number is {named.strip()}, but this observation "
+                        f"is kept for station {station_id}. Correct the station number"
+                    ),
+                    severity="error",
+                )
+            ]
+    return []
 
 
 def refuse_errors(issues: list[SynopValidationIssue]) -> None:
@@ -327,23 +353,52 @@ _UPDATE = text(
 )
 
 
+class Recorder(Protocol):
+    """Who recorded an entry: a signed-in person, or the id kept with an old hour."""
+
+    @property
+    def id(self) -> UUID: ...
+
+
+async def _mark_checked(
+    register: AsyncSession, observation_id: UUID, checked_by: UUID
+) -> dict[str, Any]:
+    result = await register.execute(
+        text(
+            """
+            UPDATE register_observations
+            SET review_outcome = 'reviewed', reviewed_by = :by, reviewed_at = now()
+            WHERE id = :id
+            RETURNING *
+            """
+        ),
+        {"id": str(observation_id), "by": str(checked_by)},
+    )
+    return dict(result.mappings().one())
+
+
 async def create(
     *,
     register: AsyncSession,
     app_session: AsyncSession,
     data: RegisterObservationCreate,
-    user: User,
+    user: Recorder,
     state: Literal["draft", "historical"] = "draft",
     expect_empty: bool = False,
     seen_updated_at: datetime | None = None,
+    checked_by: UUID | None = None,
+    daily: bool = False,
 ) -> tuple[dict[str, Any], bool]:
     """Save an observation. Returns the row and whether it was newly inserted.
 
-    ``state`` is ``draft`` for every API save. Only the archive importer passes
-    ``historical``; it may also refresh its own unsent historical row in place, and
-    may load older years (``observation_date``). ``expect_empty`` and
+    ``state`` is ``draft`` for every save of a new reading. The archive importer and
+    the approval of an old hour (``old_hours``) pass ``historical``, which may be of an
+    older year (``observation_date``); the importer may also refresh its own unsent
+    historical row in place. ``checked_by`` is the second person who approved the
+    entry, kept as its review. ``expect_empty`` and
     ``seen_updated_at`` are what the caller saw of this hour: when it holds anything
-    else by now, or nothing any more, nothing is saved.
+    else by now, or nothing any more, nothing is saved. ``daily`` is a person's own save:
+    a new SYNOP of before the daily register is refused (``observation_date.before_daily``).
     """
     refuse_errors(
         [
@@ -351,6 +406,7 @@ async def create(
                 data.observed_at, now=datetime.now(UTC), archive=state == "historical"
             ),
             *value_types.check(data.body),
+            *_other_station(data.body, data.station_id),
         ]
     )
     station, notes = await _saved_station(register, data.station_id)
@@ -361,7 +417,9 @@ async def create(
         )
     values = data.model_dump()
     values.update(_server_records(notes))
-    values["body"] = derive.apply_to_body(values["body"], station)
+    values["body"] = derive.apply_to_body(
+        values["body"], None if state == "historical" else station
+    )
     existing = await lock_live_row(
         register, data.station_id, data.observed_at, data.kind
     )
@@ -400,6 +458,12 @@ async def create(
             "saving a second one.",
             409,
         )
+    if daily and data.kind == "SYNOP":
+        # Only a new hour: one that the register has already can still be finished.
+        old = observation_date.before_daily(data.observed_at, now=datetime.now(UTC))
+        if old:
+            await register.rollback()
+        refuse_errors(old)
     if seen_updated_at is not None:
         # Rejected since: a save would bring back what somebody has just turned down.
         await register.rollback()
@@ -420,6 +484,8 @@ async def create(
             },
         )
         saved = dict(result.mappings().one())
+        if checked_by is not None:
+            saved = await _mark_checked(register, saved["id"], checked_by)
         await register.commit()
     except IntegrityError as exc:
         await register.rollback()
@@ -429,15 +495,16 @@ async def create(
     return saved, True
 
 
-async def correct(
-    *,
-    register: AsyncSession,
-    observation_id: UUID,
-    data: RegisterObservationCorrection,
-    user: User,
-    seen_updated_at: datetime | None = None,
+ARCHIVE_NEEDS_TWO: Final = (
+    "This is an archive record. Correct it under Old observations, where a second "
+    "person approves the correction."
+)
+
+
+async def lock_correctable(
+    register: AsyncSession, observation_id: UUID, *, seen_updated_at: datetime | None
 ) -> dict[str, Any]:
-    """Save a replacement that supersedes ``observation_id``."""
+    """The observation, locked, when its state and version allow a correction."""
     result = await register.execute(
         text("SELECT * FROM register_observations WHERE id = :id FOR UPDATE"),
         {"id": str(observation_id)},
@@ -457,6 +524,13 @@ async def correct(
         # Release the row lock before the refusal.
         await register.rollback()
         raise
+    return old
+
+
+async def check_replacement(
+    register: AsyncSession, old: Mapping[str, Any], body: dict[str, Any]
+) -> tuple[derive.PressureSettings | None, dict[str, Any] | None]:
+    """Refuse (422) values that may not replace ``old``. As ``_saved_station`` returns."""
     # The replacement keeps the old date, so an impossible one would be saved again.
     # The archive limit: a correct archive record must stay correctable.
     refuse_errors(
@@ -467,24 +541,50 @@ async def correct(
                 archive=True,
                 advice=observation_date.ENTER_AGAIN,
             ),
-            *value_types.check(data.body),
+            *value_types.check(body),
+            *_other_station(body, old["station_id"]),
         ]
     )
     station, notes = await _saved_station(register, old["station_id"])
     if old["kind"] == "SYNOP":
         history = await history_for(register, old["station_id"], old["observed_at"])
         require_valid_synop(
-            data.body,
+            body,
             old["observed_at"],
             station,
             history,
             station_id=old["station_id"],
         )
+    return station, notes
+
+
+async def correct(
+    *,
+    register: AsyncSession,
+    observation_id: UUID,
+    data: RegisterObservationCorrection,
+    user: Recorder,
+    seen_updated_at: datetime | None = None,
+    checked_by: UUID | None = None,
+    new_id: UUID | None = None,
+) -> dict[str, Any]:
+    """Save a replacement that supersedes ``observation_id``.
+
+    An archive record (``historical``) is public at once, so it is only replaced with
+    ``checked_by``, the second person who approved the correction (``old_hours``).
+    """
+    old = await lock_correctable(
+        register, observation_id, seen_updated_at=seen_updated_at
+    )
+    if old["state"] == transitions.HISTORICAL and checked_by is None:
+        await register.rollback()
+        raise AppException(ARCHIVE_NEEDS_TWO, 409)
+    station, notes = await check_replacement(register, old, data.body)
     sent = data.model_fields_set
     values: dict[str, Any] = {
         **data.model_dump(exclude={"reason"}),
         **_server_records(notes),
-        "id": str(uuid4()),
+        "id": str(new_id or uuid4()),
         "station_id": old["station_id"],
         # Left out keeps the value of the replaced entry; an empty one clears it.
         **{
@@ -499,7 +599,10 @@ async def correct(
         # never in the acceptance queue.
         "state": "historical" if old["state"] == "historical" else "draft",
     }
-    values["body"] = derive.apply_to_body(values["body"], station)
+    # The amounts are today's: they say nothing about a barometer of years ago.
+    values["body"] = derive.apply_to_body(
+        values["body"], None if old["state"] == "historical" else station
+    )
     # The old row leaves the live set first so the unique index admits the new one.
     await register.execute(
         text(
@@ -511,6 +614,8 @@ async def correct(
     )
     inserted = await register.execute(_INSERT, {**values, **_json_params(values)})
     saved = dict(inserted.mappings().one())
+    if checked_by is not None:
+        saved = await _mark_checked(register, saved["id"], checked_by)
     await register.commit()
     return saved
 

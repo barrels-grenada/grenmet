@@ -196,6 +196,7 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.transport.register"),
     *_product("src.wxproducts.register"),
     *_product("src.requests.register"),
+    *_product("src.carpark.register"),
 )
 
 if TYPE_CHECKING:
@@ -244,6 +245,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "notifications.notifications",
     "organisations.organisations",
     "organisations.push_agents",
+    "organisations.join_requests",
     "feature_flags.feature_flags",
     "contacts.contacts",
     "hazard_library.profiles",
@@ -290,6 +292,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "events.scan_volunteer",
     "auth.onboarding",
     "auth.modern",
+    "auth.session_lock",
     "auth.passkeys",
     "auth.app",
     "auth.account_apps",
@@ -303,6 +306,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "baseline.governance",
     "hr.workflow_setup",
     "baseline.governance_catalogue",
+    "baseline.job_roles",
     "ticketing.admin",
     "ticketing.scanner",
     "ticketing.org",
@@ -324,10 +328,16 @@ MOUNT_ORDER: tuple[str, ...] = (
     "aviationmet.org",
     "forecast_verification.org",
     "aviationmet.briefing_org",
+    "aviationmet.handover_org",
+    "aviationmet.sent_org",
     "opspicture.org",
     "approvals.org",
     "inspections.org",
     "requests.requests",
+    "carpark.me",
+    "carpark.org",
+    "carpark.public",
+    "carpark.admin",
 )
 
 

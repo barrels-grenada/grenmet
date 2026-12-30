@@ -2,6 +2,8 @@
 // the TypeScript files directly; only the kit files that import nothing at run
 // time are loaded here (totp, accounts, data, storage-state).
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdtemp, readdir } from "node:fs/promises";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
@@ -22,7 +24,7 @@ import {
   declinedConsent,
   sessionStorageState,
 } from "../../tests/kit/storage-state.ts";
-import { claimTotp, totpCode } from "../../tests/kit/totp.ts";
+import { claimFolder, claimTotp, totpCode } from "../../tests/kit/totp.ts";
 
 register(new URL("../../tests/kit/extensionless-hook.mjs", import.meta.url));
 
@@ -377,11 +379,17 @@ const SIGN_IN_API = "http://127.0.0.1:8000/api/v1";
 const SCALAR = "http://127.0.0.1:8000/scalar";
 const ACCOUNT = { email: "tester@example.com", password: "not-a-real-secret" };
 const REFUSED = /Refusing to sign in/u;
+const STILL_LIMITED = /failed with status 429/u;
+const WRONG_PASSWORD = /failed with status 400/u;
 
 function fakeApi({ title, unreachable = false }) {
   const calls = [];
   const fetchImpl = (url, init = {}) => {
-    calls.push({ url: String(url), method: init.method ?? "GET" });
+    calls.push({
+      url: String(url),
+      method: init.method ?? "GET",
+      ...(init.redirect && { redirect: init.redirect }),
+    });
     if (unreachable) {
       return Promise.reject(new TypeError("fetch failed"));
     }
@@ -427,10 +435,137 @@ test("signInViaApi signs in on the journey stack after the marker check", async 
   assert.equal(session.sessionToken, "session-token");
   assert.deepEqual(
     calls.map((call) => call.method),
-    ["GET", "POST"]
+    ["GET", "GET", "POST"]
   );
-  assert.equal(calls[0].url, SCALAR);
-  assert.equal(calls[1].url, `${SIGN_IN_API}/auth/sessions`);
+  assert.equal(calls[1].url, SCALAR);
+  assert.equal(calls[2].url, `${SIGN_IN_API}/auth/sessions`);
+  // A redirect would carry the password to an API nobody checked.
+  assert.equal(calls[2].redirect, "error");
+});
+
+/**
+ * The marker page, then sign-in answers with these statuses in turn (the last
+ * repeats). `titles` are the marker page's titles in turn, `body` goes with a 429.
+ */
+function limitedApi(
+  statuses,
+  { titles = [JOURNEY_TITLE], body = { error: "Rate limit exceeded" } } = {}
+) {
+  let reads = 0;
+  let posts = 0;
+  const waits = [];
+  const fetchImpl = (url) => {
+    if (String(url) === SCALAR) {
+      const title = titles[Math.min(reads, titles.length - 1)];
+      reads += 1;
+      return Promise.resolve(new Response(`<html>${title}</html>`));
+    }
+    const status = statuses[Math.min(posts, statuses.length - 1)];
+    posts += 1;
+    if (status === 429) {
+      return Promise.resolve(Response.json(body, { status }));
+    }
+    return Promise.resolve(
+      Response.json(
+        {
+          session_token: "session-token",
+          session_expires_at: "2027-01-01T00:00:00Z",
+        },
+        { status }
+      )
+    );
+  };
+  const wait = (ms) => {
+    waits.push(ms);
+    return Promise.resolve();
+  };
+  return { fetchImpl, posts: () => posts, wait, waits };
+}
+
+test("signInViaApi waits for its turn when the sign-ins of this minute are used up", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([429, 429, 200]);
+  const session = await signInViaApi(
+    SIGN_IN_API,
+    ACCOUNT,
+    api.fetchImpl,
+    api.wait
+  );
+  assert.equal(session.sessionToken, "session-token");
+  assert.equal(api.posts(), 3);
+  assert.equal(api.waits.length, 2);
+});
+
+test("signInViaApi gives up on a limit that outlasts the minute, and never repeats a refusal", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const limited = limitedApi([429]);
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, limited.fetchImpl, limited.wait),
+    STILL_LIMITED
+  );
+  const waited = limited.waits.reduce((sum, ms) => sum + ms, 0);
+  assert.ok(waited > 60_000 && waited < 90_000);
+  const refused = limitedApi([400]);
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, refused.fetchImpl, refused.wait),
+    WRONG_PASSWORD
+  );
+  assert.equal(refused.posts(), 1);
+  assert.deepEqual(refused.waits, []);
+});
+
+test("signInViaApi sends nothing more when another API answers after the wait", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([429, 200], {
+    titles: [JOURNEY_TITLE, JOURNEY_TITLE, PLAIN_TITLE],
+  });
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, api.fetchImpl, api.wait),
+    REFUSED
+  );
+  assert.equal(api.posts(), 1);
+  assert.equal(api.waits.length, 1);
+});
+
+test("signInViaApi sends nothing when another API answers after the code is claimed", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([200], { titles: [JOURNEY_TITLE, PLAIN_TITLE] });
+  const claimedAtCheck = [];
+  // A new secret each run: a step claimed by an earlier run would mean a wait.
+  const totpSecret = Array.from(
+    randomBytes(16),
+    (byte) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[byte % 32]
+  ).join("");
+  await assert.rejects(
+    signInViaApi(
+      SIGN_IN_API,
+      { ...ACCOUNT, totpSecret },
+      (url) => {
+        claimedAtCheck.push(existsSync(claimFolder(totpSecret)));
+        return api.fetchImpl(url);
+      },
+      api.wait
+    ),
+    REFUSED
+  );
+  assert.equal(api.posts(), 0);
+  // One check before the code is claimed and one after it.
+  assert.deepEqual(claimedAtCheck, [false, true]);
+});
+
+test("signInViaApi does not try a locked account again", async () => {
+  const { signInViaApi } = await import("../../tests/kit/session.ts");
+  const api = limitedApi([429], {
+    body: {
+      detail: "Account temporarily locked due to repeated failed logins",
+    },
+  });
+  await assert.rejects(
+    signInViaApi(SIGN_IN_API, ACCOUNT, api.fetchImpl, api.wait),
+    STILL_LIMITED
+  );
+  assert.equal(api.posts(), 1);
+  assert.deepEqual(api.waits, []);
 });
 
 // isJourneyStack decides every journey skip (#4342): off the stack a journey skips

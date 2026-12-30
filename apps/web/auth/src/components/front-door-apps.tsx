@@ -65,7 +65,7 @@ export const FRONT_DOOR_APPS = {
     listed: true,
   },
   janitor: {
-    colour: "bg-accent text-accent-foreground",
+    colour: "bg-foreground text-background",
     continueAs: true,
     icon: Sparkles,
     label: "Janitor",
@@ -76,6 +76,13 @@ export const FRONT_DOOR_APPS = {
     continueAs: true,
     icon: Bus,
     label: "Bus",
+    listed: false,
+  },
+  carpark: {
+    colour: "bg-info text-info-foreground",
+    continueAs: true,
+    icon: Sparkles,
+    label: "Barrels Parking",
     listed: false,
   },
   ticketing: {
@@ -98,6 +105,20 @@ export function frontDoorKey(requested: string | null): FrontDoorKey | null {
   if (!needle) return null;
   const key = RETIRED_KEYS[needle] ?? needle;
   return Object.hasOwn(FRONT_DOOR_APPS, key) ? (key as FrontDoorKey) : null;
+}
+
+/**
+ * An everyday phone app asks "Continue as <name>" before it opens, so a shared
+ * phone never opens it as the last account by accident (#3755).
+ */
+export function asksContinueAs(request: {
+  app: string;
+  codeChallenge?: string;
+}): boolean {
+  const key = frontDoorKey(request.app);
+  return Boolean(
+    key && FRONT_DOOR_APPS[key].continueAs && request.codeChallenge
+  );
 }
 
 function Tile({
@@ -128,7 +149,7 @@ export function AppIdentity({ appKey }: { readonly appKey: FrontDoorKey }) {
   return (
     <div className="flex items-center gap-3" data-testid="app-identity">
       <Tile className="size-14 rounded-2xl" entry={entry} />
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-body">
         You are signing in to{" "}
         <span className="text-foreground font-medium">{entry.label}</span> with
         your Barrels account.
@@ -148,7 +169,7 @@ export function BarrelsAppsRow({
   );
   return (
     <section aria-label="Barrels apps" className="space-y-3">
-      <p className="text-muted-foreground text-label font-mono tracking-widest uppercase">
+      <p className="text-muted-foreground text-body font-medium">
         One Barrels account for
       </p>
       <ul className="flex flex-wrap gap-4">

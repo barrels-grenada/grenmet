@@ -1,7 +1,7 @@
 import logging
 import uuid
 from collections.abc import Callable, Collection, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import (
@@ -333,6 +333,8 @@ async def update_user(
     return db_user
 
 
+#: How long the last notice to a deleted account is tried.
+ACCOUNT_DELETED_NOTICE_USEFUL = timedelta(hours=1)
 PROFILE_AUDIT_FIELDS = (
     "first_name",
     "middle_name",
@@ -1266,6 +1268,7 @@ async def delete_user(
         await after()
     # Mailing lists and invitations addressed to the person go too (owner
     # decision 29 Nov 2026). Local imports: both modules import auth.
+    from src.organisations import join_requests
     from src.organisations import members as organisation_members
     from src.subscriptions import service as subscription_service
 
@@ -1279,6 +1282,8 @@ async def delete_user(
     await redact_invitation_audit(
         session, invitation_ids=erased_invitations, email=user.email
     )
+    # What the person asked to join goes too: the row holds words they typed.
+    await join_requests.erase_for(session, user_id=user_id)
     await superuser_invitation.erase_open_to(session, email=user.email)
     # The delivery log and queued mail keep the address (#1629). Runs after the lists and
     # invitations, so the mail of one that was erased goes with it, and before
@@ -1301,6 +1306,8 @@ async def delete_user(
         to_email=user.email,
         subject=notice.subject,
         dedupe_key=f"account-deleted:{user_id}",
+        # The queue holds the address until then.
+        useless_after=now + ACCOUNT_DELETED_NOTICE_USEFUL,
         # Without an actor the person deleted their own account.
         kind="requested" if actor is None else "broadcast",
         transactional=True,

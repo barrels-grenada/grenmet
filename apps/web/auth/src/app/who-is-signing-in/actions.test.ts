@@ -64,19 +64,19 @@ import type { PasskeyAssertion } from "@/lib/passkey-types";
 import { continueAsSignedIn, signInAsAnotherPerson } from "./actions";
 
 const STATE = "s".repeat(32);
-const STAFF_APP = `/continue?app=gmsdash&state=${STATE}&continue=1`;
+const STAFF_APP = `/continue?app=gmsdash&state=${STATE}`;
 const PHONE_APP = `/continue?${new URLSearchParams({
   app: "salesbus",
   state: STATE,
   code_challenge: "c".repeat(43),
   code_challenge_method: "S256",
   redirect_uri: "https://salesbus.barrels.gd/",
-  continue: "1",
 })}`;
 const RETURNS = [STAFF_APP, PHONE_APP];
 const NEW_SESSION = {
   session_expires_at: "2030-01-01T00:00:00Z",
   session_token: "bens-session",
+  user: { email: "ben@example.com", full_name: "Ben", id: "ben" },
 };
 const CREDENTIAL = { id: "ben" } as unknown as PasskeyAssertion;
 
@@ -104,7 +104,12 @@ function expectQuestion(url: URL | null, returnTo: string) {
   expect(url?.searchParams.get("returnTo")).toBe(returnTo);
 }
 
-function expectSignInPage(url: URL | null, returnTo: string) {
+function expectSignInPage(
+  url: URL | null,
+  returnTo: string,
+  account: string | null = null
+) {
+  expect(url?.searchParams.get("account")).toBe(account);
   expect(url?.pathname).toBe("/");
   expect(url?.searchParams.has("ask")).toBe(false);
   expect(url?.searchParams.get("returnTo")).toBe(returnTo);
@@ -152,7 +157,8 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
     signedInAs("ann");
     expectSignInPage(
       await destination(askForCode(" ANN@example.com ", returnTo)),
-      returnTo
+      returnTo,
+      "ann"
     );
     expect(authApiFetch).not.toHaveBeenCalled();
   });
@@ -175,7 +181,8 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
         })
       )
     );
-    expect(`${url?.pathname}${url?.search}`).toBe(returnTo);
+    // Signing in is the confirmation, for this account only.
+    expect(`${url?.pathname}${url?.search}`).toBe(`${returnTo}&account=ben`);
   });
 
   it("a password for another address gets the question before it is tried", async () => {
@@ -204,30 +211,69 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
     expect(setCeremonyToken).not.toHaveBeenCalled();
   });
 
-  it("a passkey that is refused gets the question; one that works signs its owner in", async () => {
+  it("a session opened meanwhile gets the question before a code or passkey is used", async () => {
     signedInAs("ann");
+    const withCode = form({
+      ask_when_signed_in: "1",
+      code: "123456",
+      email: "ben@example.com",
+      returnTo,
+    });
+    expectQuestion(
+      await destination(emailCodeAction(initialEmailCodeState, withCode)),
+      returnTo
+    );
+    expect(authApiFetch).not.toHaveBeenCalled();
+    expectQuestion(
+      await destination(
+        finishPasskeySignIn(CREDENTIAL, { askWhenSignedIn: true, returnTo })
+      ),
+      returnTo
+    );
+    expect(takeCeremonyToken).not.toHaveBeenCalled();
+    expect(session.writeSessionCookie).not.toHaveBeenCalled();
+  });
+
+  it("a page that keeps its form uses the code and the passkey on a live session", async () => {
+    signedInAs("ann");
+    authApiFetch.mockResolvedValue(NEW_SESSION);
+    await destination(
+      emailCodeAction(
+        initialEmailCodeState,
+        form({ code: "123456", email: "ben@example.com", returnTo })
+      )
+    );
+    takeCeremonyToken.mockResolvedValue("token");
+    passkey.passkeySignInVerify.mockResolvedValue(NEW_SESSION);
+    await destination(
+      finishPasskeySignIn(CREDENTIAL, { askWhenSignedIn: false, returnTo })
+    );
+    expect(session.writeSessionCookie).toHaveBeenCalledTimes(2);
+  });
+
+  it("a passkey signs its owner in; a refusal gets the question if a session appeared", async () => {
     const page = { askWhenSignedIn: true, returnTo };
-    takeCeremonyToken.mockResolvedValue(null);
+    takeCeremonyToken.mockResolvedValue("token");
+    passkey.passkeySignInVerify.mockResolvedValue(NEW_SESSION);
+    const url = await destination(finishPasskeySignIn(CREDENTIAL, page));
+    expect(`${url?.pathname}${url?.search}`).toBe(`${returnTo}&account=ben`);
+
+    passkey.passkeySignInVerify.mockImplementation(() => {
+      signedInAs("ann");
+      return Promise.reject(new AuthApiError(400, "Refused"));
+    });
     expectQuestion(
       await destination(finishPasskeySignIn(CREDENTIAL, page)),
       returnTo
     );
-
-    takeCeremonyToken.mockResolvedValue("token");
-    passkey.passkeySignInVerify.mockResolvedValue(NEW_SESSION);
-    const url = await destination(finishPasskeySignIn(CREDENTIAL, page));
-    expect(session.writeSessionCookie).toHaveBeenCalledWith(
-      "bens-session",
-      NEW_SESSION.session_expires_at
-    );
-    expect(`${url?.pathname}${url?.search}`).toBe(returnTo);
   });
 
   it("'Continue as' goes on only for the account it named", async () => {
     signedInAs("ann");
     expectSignInPage(
       await destination(continueAsSignedIn(form({ account: "ann", returnTo }))),
-      returnTo
+      returnTo,
+      "ann"
     );
     signedInAs("ben");
     expectQuestion(
@@ -240,7 +286,9 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
     signedInAs("ann");
     session.logoutSession.mockRejectedValue(new Error("already gone"));
     expectSignInPage(
-      await destination(signInAsAnotherPerson(form({ returnTo }))),
+      await destination(
+        signInAsAnotherPerson(form({ account: "ann", returnTo }))
+      ),
       returnTo
     );
     expect(session.logoutSession).toHaveBeenCalledWith("anns-session");
@@ -248,13 +296,27 @@ describe.each(RETURNS)("on the way to %s", (returnTo) => {
   });
 });
 
+it.each(["ann", ""])(
+  "'Use another account' on a question about %j ends nobody else's session",
+  async (account) => {
+    signedInAs("ben");
+    const returnTo = STAFF_APP;
+    expectQuestion(
+      await destination(signInAsAnotherPerson(form({ account, returnTo }))),
+      returnTo
+    );
+    expect(session.logoutSession).not.toHaveBeenCalled();
+    expect(session.clearSessionCookie).not.toHaveBeenCalled();
+  }
+);
+
 it("never returns to an address outside the allowed list", async () => {
   signedInAs("ann");
   const returnTo = "https://evil.example/";
   for (const action of [
     askForCode("ben@example.com", returnTo),
     continueAsSignedIn(form({ account: "ann", returnTo })),
-    signInAsAnotherPerson(form({ returnTo })),
+    signInAsAnotherPerson(form({ account: "ann", returnTo })),
     beginPasskeySignIn({ askWhenSignedIn: true, returnTo }),
   ]) {
     const url = await destination(action);
@@ -297,6 +359,17 @@ describe("when the auth service can't say who is signed in", () => {
     const code = await askForCode("ben@example.com", STAFF_APP);
     expect(code.error).toContain("unavailable");
     expect(startCodeBrowser).not.toHaveBeenCalled();
+    const used = await emailCodeAction(
+      { ...initialEmailCodeState, step: "code" },
+      form({
+        ask_when_signed_in: "1",
+        code: "123456",
+        email: "ben@example.com",
+      })
+    );
+    expect(used).toMatchObject({ step: "code" });
+    expect(used.error).toContain("unavailable");
+    expect(authApiFetch).not.toHaveBeenCalled();
     const password = await signInAction(
       initialSignInState,
       form({
@@ -314,17 +387,13 @@ describe("when the auth service can't say who is signed in", () => {
     expect(setCeremonyToken).not.toHaveBeenCalled();
   });
 
-  it("a refused passkey and an answer both come back to the question", async () => {
-    takeCeremonyToken.mockResolvedValue(null);
-    expectQuestion(
-      await destination(
-        finishPasskeySignIn(CREDENTIAL, {
-          askWhenSignedIn: true,
-          returnTo: STAFF_APP,
-        })
-      ),
-      STAFF_APP
-    );
+  it("a passkey is not used, and an answer comes back to the question", async () => {
+    const result = await finishPasskeySignIn(CREDENTIAL, {
+      askWhenSignedIn: true,
+      returnTo: STAFF_APP,
+    });
+    expect(result.ok).toBe(false);
+    expect(takeCeremonyToken).not.toHaveBeenCalled();
     expectQuestion(
       await destination(
         continueAsSignedIn(form({ account: "ann", returnTo: STAFF_APP }))

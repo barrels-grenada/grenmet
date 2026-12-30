@@ -1,7 +1,9 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { loadSecurity } from "@/app/security/actions";
 import { AccountPage } from "@/components/account-page";
+import { PageAccountField } from "@/components/page-account";
 import { AddressForm } from "@/components/profile-checklist/address-form";
 import { DateOfBirthForm } from "@/components/profile-checklist/date-of-birth-form";
 import { NameForm } from "@/components/profile-checklist/name-form";
@@ -10,6 +12,7 @@ import { PreferredNameForm } from "@/components/profile-checklist/preferred-name
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
 import { getMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus } from "@/lib/account-username-api";
+import { getNewsletter } from "@/lib/newsletter-api";
 import type { OnboardingStep } from "@/lib/onboarding";
 import {
   addressValues,
@@ -55,6 +58,20 @@ async function readUsernameState(accessToken: string) {
   }
 }
 
+/** Offered to a proven address that is not on the list; a failed read offers nothing. */
+async function mayOfferNewsletter(accessToken: string): Promise<boolean> {
+  try {
+    const [security, newsletter] = await Promise.all([
+      loadSecurity(),
+      getNewsletter(accessToken),
+    ]);
+    return security.email_verified && newsletter.status !== "confirmed";
+  } catch (error) {
+    reportError(error, "account-newsletter-read");
+    return false;
+  }
+}
+
 function StepBody({
   address,
   dateOfBirth,
@@ -62,6 +79,7 @@ function StepBody({
   email,
   hasName,
   name,
+  offerNewsletter,
   phone,
   photo,
   preferredName,
@@ -75,6 +93,7 @@ function StepBody({
   readonly email: string;
   readonly hasName: boolean;
   readonly name: string | null;
+  readonly offerNewsletter: boolean;
   readonly phone: string;
   readonly photo: Awaited<ReturnType<typeof readPhoto>>["photo"];
   readonly preferredName: string;
@@ -87,6 +106,7 @@ function StepBody({
       <NameForm
         firstName={hasName ? profileFirst : ""}
         lastName={hasName ? profileLast : ""}
+        offerNewsletter={offerNewsletter}
         onboarding
       />
     );
@@ -162,6 +182,9 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
         email={session.email}
         hasName={!profile.name_is_placeholder}
         name={profile.name_is_placeholder ? null : fullName(profile)}
+        offerNewsletter={
+          step === "name" && (await mayOfferNewsletter(session.accessToken))
+        }
         phone={profile.phone ?? ""}
         photo={photo}
         preferredName={profile.preferred_name ?? ""}
@@ -180,6 +203,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
           </Link>
         ) : null}
         <form action={finishOnboardingAction}>
+          <PageAccountField />
           <Button type="submit" variant={following ? "outline" : "default"}>
             {following ? "Skip setup, go to my account" : "Finish"}
           </Button>

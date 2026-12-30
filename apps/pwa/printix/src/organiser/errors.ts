@@ -327,7 +327,7 @@ export function problemMessage(problem: Problem): string {
     case "authenticator-wrong":
       return "That authenticator code is wrong. Check the 6-digit code in your authenticator app and try again. Codes change every 30 seconds.";
     case "not-set-up":
-      return "This account is not set up for Printix yet. Ask Barrels to give you access.";
+      return "This account is not set up for Printix yet. Ask to join, and your organisation decides.";
     case "no-authenticator":
       return "Add an authenticator at account.barrels.gd/security first, then sign in here again.";
     case "authenticator-session":

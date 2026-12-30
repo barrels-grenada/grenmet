@@ -6,6 +6,7 @@ import type {
   NoticeTargetsPublic,
   OrganisationPublic,
 } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,6 +27,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { STEP_UP_AGAIN_MESSAGE } from "@/components/users/superuser-action-error";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import {
+  beforeWrite,
+  showAccountChange,
+  writeWentThrough,
+} from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { sendNotice } from "./actions";
 import { MESSAGE_LIMIT } from "./notice-limits";
@@ -119,6 +125,7 @@ export function NoticeForm({
   targets: NoticeTargetsPublic;
 }) {
   const id = useId();
+  const user = useSessionUser();
   const groups = [...targets.departments, ...targets.roles];
   const [selection, setSelection] = useState("");
   const target = groups.find((group) => targetKey(group) === selection);
@@ -131,7 +138,8 @@ export function NoticeForm({
   const [reached, setReached] = useState<number | null>(null);
   const resultLine = useRef<HTMLParagraphElement>(null);
   const inFlight = useRef(false);
-  const stepUp = useStepUpRetry();
+  const section = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(section);
   const locked = sending || stepUp.waiting;
   const dirty = reached === null && Boolean(title || message);
 
@@ -152,15 +160,21 @@ export function NoticeForm({
     if (!review || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
+    const sent = beforeWrite();
     try {
-      const result = await sendNotice(organisation.id, {
-        title: title.trim(),
-        message: message.trim(),
-        ...("id" in review
-          ? { department_id: review.id }
-          : { role: review.key }),
-      });
+      const result = await sendNotice(
+        organisation.id,
+        {
+          title: title.trim(),
+          message: message.trim(),
+          ...("id" in review
+            ? { department_id: review.id }
+            : { role: review.key }),
+        },
+        user.id
+      );
       if (result.sent) {
+        writeWentThrough(sent);
         setReached(result.sent.recipients);
       } else if (result.stepUp) {
         if (afterStepUp) setError(STEP_UP_AGAIN_MESSAGE);
@@ -168,6 +182,8 @@ export function NoticeForm({
       } else if (result.uncertain) {
         setUnconfirmed((count) => count + 1);
       } else {
+        if (result.signedIn)
+          showAccountChange(user, result.signedIn, sent.path);
         setError(result.error);
       }
     } catch (cause) {
@@ -213,7 +229,11 @@ export function NoticeForm({
     </>
   );
   const editor = (
-    <div className="bg-card space-y-4 rounded-xl border p-4 text-sm">
+    <div
+      className="bg-card space-y-4 rounded-xl border p-4 text-sm"
+      ref={section}
+      tabIndex={-1}
+    >
       <h2 className="text-lg font-semibold wrap-anywhere">
         {organisation.name}
       </h2>

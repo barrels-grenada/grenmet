@@ -54,6 +54,7 @@ function setState(state: Partial<SignInState> | Record<string, unknown>) {
 const CODE_HREF = "/?returnTo=%2Fdashboard" as Route;
 const BY_SELECTING = /By continuing/u;
 const BY_SELECTING_AGREE = /By continuing, you agree to the/u;
+const CHANGE_EMAIL = /^Change/u;
 const RESEND_BUTTON = /Send a new code/u;
 
 describe("SignInForm (password)", () => {
@@ -69,14 +70,14 @@ describe("SignInForm (password)", () => {
     ).toBeNull();
   });
 
-  it("offers Google before the email form", () => {
+  it("offers Google after the email form, the order of the first screen", () => {
     render(<SignInForm appName={null} codeHref={CODE_HREF} returnTo={null} />);
     const google = screen.getByRole("link", {
       name: "Continue with Google",
     });
     const email = screen.getByLabelText("Email address");
     const controls = Array.from(document.querySelectorAll("a, input"));
-    expect(controls.indexOf(google)).toBeLessThan(controls.indexOf(email));
+    expect(controls.indexOf(email)).toBeLessThan(controls.indexOf(google));
   });
 
   it("links back to the emailed code under the sign-in button", () => {
@@ -136,6 +137,62 @@ describe("SignInForm (password)", () => {
     setState({ next: null });
     render(<SignInForm appName={null} codeHref={CODE_HREF} returnTo={null} />);
     expect(screen.getByLabelText("Password")).not.toHaveFocus();
+  });
+});
+
+describe("what the sign-in forms send about asking who is signing in", () => {
+  beforeEach(() => {
+    setState({});
+    formAction.mockClear();
+  });
+
+  async function sent(container: HTMLElement) {
+    const form = container.querySelector("form") as HTMLFormElement;
+    await act(async () => fireEvent.submit(form));
+    expect(formAction).toHaveBeenCalledTimes(1);
+    return formAction.mock.calls[0]?.[0] as FormData;
+  }
+
+  it.each([
+    [true, undefined],
+    [true, "mfa"],
+    [false, undefined],
+  ])("the password form, asking %s, at step %s", async (ask, next) => {
+    setState({ email: "ann@example.com", ...(next ? { next } : {}) });
+    const { container } = render(
+      <SignInForm
+        appName={null}
+        askWhenSignedIn={ask}
+        codeHref={null}
+        returnTo={null}
+      />
+    );
+    const data = await sent(container);
+    expect(data.get("ask_when_signed_in")).toBe(ask ? "1" : "");
+    expect(data.get("email")).toBe("ann@example.com");
+  });
+
+  it.each([
+    [true, "email"],
+    [true, "code"],
+    [true, "mfa"],
+    [false, "email"],
+  ])("the email code form, asking %s, at step %s", async (ask, step) => {
+    setState({ email: "ann@example.com", step });
+    const { container } = render(
+      <EmailCodeForm askWhenSignedIn={ask} returnTo={null} />
+    );
+    const data = await sent(container);
+    expect(data.get("ask_when_signed_in")).toBe(ask ? "1" : "");
+    expect(data.get("email")).toBe("ann@example.com");
+  });
+
+  it("a request for a new code", () => {
+    setState({ email: "ann@example.com", step: "code" });
+    render(<EmailCodeForm askWhenSignedIn returnTo={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    const data = formAction.mock.calls[0]?.[0] as FormData;
+    expect(data.get("ask_when_signed_in")).toBe("1");
   });
 });
 
@@ -209,11 +266,8 @@ describe("EmailCodeForm (code first)", () => {
     expect(button.previousElementSibling).toBe(
       screen.getByText(BY_SELECTING_AGREE)
     );
-    // The only box is the unticked newsletter choice; continuing is the agreement.
-    const boxes = container.querySelectorAll('input[type="checkbox"]');
-    expect(boxes).toHaveLength(1);
-    expect((boxes[0] as HTMLInputElement).checked).toBe(false);
-    expect(boxes[0]?.getAttribute("name")).toBe("newsletter");
+    // One question here: the newsletter is asked in the account's own set-up.
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it("asks nothing about terms on the code step", () => {
@@ -227,7 +281,7 @@ describe("EmailCodeForm (code first)", () => {
     render(<EmailCodeForm returnTo={null} />);
     const status = screen.getAllByRole("status")[0];
     expect(status).toHaveTextContent(
-      "We sent a 6-digit code to that address. Enter it here, or tap Continue in the email on this device."
+      "It goes on by itself after the last digit. If nothing arrives, look in spam or junk."
     );
     // The address is shown once, as a chip, with a way back.
     expect(screen.getByTestId("account-chip")).toHaveTextContent(
@@ -259,6 +313,23 @@ describe("EmailCodeForm (code first)", () => {
     rerender(<EmailCodeForm returnTo={null} />);
     fireEvent.submit(form);
     expect(formAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("empties the code field after a refused code, ready for the next try", () => {
+    setState({ email: "jane@example.com", step: "code" });
+    const { container, rerender } = render(<EmailCodeForm returnTo={null} />);
+    const field = document.getElementById("code") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "000000" } });
+    fireEvent.submit(container.querySelector("form") as HTMLFormElement);
+    pendingNow.current = true;
+    rerender(<EmailCodeForm returnTo={null} />);
+    pendingNow.current = false;
+    setState({ email: "jane@example.com", error: "Wrong", step: "code" });
+    rerender(<EmailCodeForm returnTo={null} />);
+
+    const empty = document.getElementById("code") as HTMLInputElement;
+    expect(empty).not.toBe(field);
+    expect(empty.value).toBe("");
   });
 
   it("holds 'Send a new code' until the server's cooldown has passed", () => {
@@ -318,7 +389,7 @@ describe("EmailCodeForm (code first)", () => {
 
     // A remount reads the action's initial state, as a fresh page would.
     setState({});
-    fireEvent.click(screen.getByRole("button", { name: "Not you?" }));
+    fireEvent.click(screen.getByRole("button", { name: CHANGE_EMAIL }));
 
     expect(screen.queryByText("Email code")).toBeNull();
     expect(screen.getByLabelText("Email address")).toHaveValue("");
@@ -327,24 +398,75 @@ describe("EmailCodeForm (code first)", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers Open Gmail and Open Outlook beside the code, ", () => {
+  it("offers the inbox of the address beside the code, and none it would have to guess", () => {
     setState({ email: "jane@outlook.com", step: "code" });
+    const known = render(<EmailCodeForm returnTo={null} />);
+    const link = screen.getByRole("link");
+    expect(link).toHaveTextContent("Open Outlook");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link).toHaveAttribute("target", "_blank");
+    known.unmount();
+
+    setState({ email: "jane@work.example", step: "code" });
     render(<EmailCodeForm returnTo={null} />);
-    const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual([
-      "Open Outlook",
-      "Open Gmail",
-    ]);
-    for (const link of links) {
-      expect(link).toHaveAttribute("rel", "noopener noreferrer");
-      expect(link).toHaveAttribute("target", "_blank");
-    }
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  const screenParts = {
+    after: <p>Other apps</p>,
+    identity: <p>Signing in to Bookings</p>,
+    intro: <h1>Sign in or create an account</h1>,
+    options: <a href="/google/start">Continue with Google</a>,
+    passwordHref: "/?method=password" as Route,
+    returnTo: null,
+  };
+
+  it("gives the code a page of its own: no other way in but a password", () => {
+    setState({ email: "jane@example.com", step: "code" });
+    render(<EmailCodeForm {...screenParts} />);
+
+    expect(
+      screen.getAllByRole("heading").map((heading) => heading.textContent)
+    ).toEqual(["Enter your code"]);
+    expect(screen.getByText("Signing in to Bookings")).toBeInTheDocument();
+    expect(screen.queryByText("Other apps")).toBeNull();
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(
+      ["Use a password instead"]
+    );
+  });
+
+  it("shows the whole first screen again after 'Change'", () => {
+    setState({ email: "jane@example.com", step: "code" });
+    render(<EmailCodeForm {...screenParts} />);
+    setState({});
+    fireEvent.click(screen.getByRole("button", { name: CHANGE_EMAIL }));
+
+    expect(
+      screen.getByRole("heading", { name: "Sign in or create an account" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Continue with Google")).toBeInTheDocument();
+    expect(screen.getByText("Other apps")).toBeInTheDocument();
+  });
+
+  it("asks only for the authenticator code when the account needs one", () => {
+    setState({ email: "jane@example.com", step: "mfa" });
+    const { container } = render(<EmailCodeForm {...screenParts} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Enter your authenticator code" })
+    ).toBeInTheDocument();
+    // The email code is still sent with the form, out of sight.
+    expect(container.querySelector("#code")?.closest(".hidden")).not.toBeNull();
+    expect(
+      container.querySelector("#totp_code")?.closest(".hidden")
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: RESEND_BUTTON })).toBeNull();
   });
 
   it("offers the resend and change-email controls only on the code step", () => {
     render(<EmailCodeForm returnTo={null} />);
     expect(screen.queryByRole("button", { name: RESEND_BUTTON })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Not you?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: CHANGE_EMAIL })).toBeNull();
   });
 });
 
@@ -454,11 +576,11 @@ describe("EmailCodeForm resend and focus", () => {
     expect(document.getElementById("code")).not.toHaveFocus();
   });
 
-  it("moves focus to the email field after 'Not you?'", () => {
+  it("moves focus to the email field after 'Change'", () => {
     setState(sentState);
     render(<EmailCodeForm returnTo={null} />);
     setState({});
-    fireEvent.click(screen.getByRole("button", { name: "Not you?" }));
+    fireEvent.click(screen.getByRole("button", { name: CHANGE_EMAIL }));
     expect(screen.getByLabelText("Email address")).toHaveFocus();
   });
 });
@@ -474,27 +596,52 @@ describe("ResetPasswordForm", () => {
       screen.getByRole("button", { name: "Show password" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Set password and sign in" })
+      screen.getByRole("button", { name: "Set new password" })
     ).toBeInTheDocument();
   });
 
-  it("asks for the authenticator code when the account has two-step verification", () => {
-    setState({ next: "mfa" });
+  it("goes on to the sign-in form, with the address filled in", () => {
+    setState({
+      done: {
+        email: "jane@example.com",
+        passwordReady: true,
+        returnTo: "/continue?app=hr",
+      },
+    });
     render(<ResetPasswordForm token="t" />);
-    expect(screen.getByLabelText("Authenticator code")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Verify and sign in" })
-    ).toBeInTheDocument();
-  });
-
-  it("points an account that cannot use a password yet to sign in", () => {
-    setState({ success: true });
-    render(<ResetPasswordForm token="t" />);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/?ask=1"
+    expect(screen.getByRole("status")).toHaveTextContent("Password changed");
+    expect(screen.getByLabelText("Email address")).toHaveValue(
+      "jane@example.com"
+    );
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(document.querySelector('[name="returnTo"]')).toHaveValue(
+      "/continue?app=hr"
     );
   });
+});
+
+it("sends an account that cannot use a password yet to the emailed code", () => {
+  setState({
+    done: { email: "jane@example.com", passwordReady: false, returnTo: null },
+  });
+  render(<ResetPasswordForm token="t" />);
+  expect(screen.queryByLabelText("Password")).toBeNull();
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/?ask=1"
+  );
+});
+
+it("offers both ways when the API does not say whether the password works yet", () => {
+  setState({ done: { email: "", passwordReady: null, returnTo: null } });
+  render(<ResetPasswordForm token="t" />);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "If your new password does not work yet, use a code sent to your email."
+  );
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(
+    screen.getByRole("link", { name: "Email me a code instead" })
+  ).toHaveAttribute("href", "/?ask=1");
 });
 
 describe("password reset requests keep the way back (#3085)", () => {

@@ -13,7 +13,9 @@ vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
-vi.mock("@/lib/safety/load", () => ({ hasSafety: vi.fn() }));
+vi.mock("@/lib/menu", () => ({
+  menuFor: () => Promise.resolve({ requests: false, safety: false }),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({
@@ -115,6 +117,7 @@ describe("the inbox", () => {
     loads.loadInbox.mockResolvedValue({ kind: "no-access" });
     await list();
     expect(screen.getByRole("alert")).toHaveTextContent(NOT_ON);
+    expect(screen.getByRole("link", { name: "Ask for access" })).toBeVisible();
   });
 });
 

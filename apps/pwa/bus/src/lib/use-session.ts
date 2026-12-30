@@ -1,3 +1,4 @@
+import { leaveApp, replaceAddress } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { readSignIn, startSignIn } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useEffect, useRef, useState } from "react";
@@ -103,7 +104,7 @@ export function useSession(navigate: (url: string) => void) {
     const returned = readSignIn(
       window.location.href,
       browserSessionStorage() ?? NO_STORAGE,
-      (url) => window.history.replaceState(null, "", url),
+      replaceAddress,
       next.hasSession()
     );
     if (returned.kind === "code") {
@@ -138,7 +139,7 @@ export function useSession(navigate: (url: string) => void) {
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -173,7 +174,7 @@ export function useSession(navigate: (url: string) => void) {
     // cannot show the last person's name or stop to the next one.
     setGate({ name: "sign-in", notice: null });
     if (navigator.onLine) {
-      navigate(signedOutAddress(env.AUTH_URL));
+      leaveApp(signedOutAddress(env.AUTH_URL), navigate);
     }
   }
 

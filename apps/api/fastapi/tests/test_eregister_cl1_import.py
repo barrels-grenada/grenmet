@@ -16,7 +16,7 @@ import pytest
 
 from scripts import import_cl1_synop
 from src.auth.models import User
-from src.eregister import cl1_import, derive
+from src.eregister import cl1_import, derive, sheet_rows
 from src.eregister.schemas import SynopValidationIssue
 from tests import test_eregister_send
 
@@ -633,33 +633,33 @@ def test_read_sheet_checks_the_header_and_skips_blank_lines() -> None:
     writer.writerow(HEADER)
     writer.writerow(cells())
     writer.writerow([""] * 37)
-    rows = cl1_import.read_sheet("﻿" + buffer.getvalue())
+    rows = sheet_rows.read_sheet("﻿" + buffer.getvalue())
     assert [number for number, _ in rows] == [2]
-    with pytest.raises(cl1_import.Cl1FormatError):
-        cl1_import.read_sheet("name,1,2,3\nA,L,L,L\n")
-    with pytest.raises(cl1_import.Cl1FormatError):
-        cl1_import.read_sheet("")
+    with pytest.raises(sheet_rows.Cl1FormatError):
+        sheet_rows.read_sheet("name,1,2,3\nA,L,L,L\n")
+    with pytest.raises(sheet_rows.Cl1FormatError):
+        sheet_rows.read_sheet("")
 
 
 @pytest.mark.parametrize("width", [2, 14, 36])
 def test_a_row_with_too_few_columns_is_named(width: int) -> None:
     short = as_csv(cells(), cells(c12="x", c13="")[:width])
-    with pytest.raises(cl1_import.Cl1FormatError, match=f"row 3 has {width}"):
-        cl1_import.read_sheet(short)
+    with pytest.raises(sheet_rows.Cl1FormatError, match=f"row 3 has {width}"):
+        sheet_rows.read_sheet(short)
 
 
 def test_values_beyond_the_last_column_are_named() -> None:
     """One comma too many moves every value after it to the next column."""
     blank = [*cells(), "", " "]
-    assert len(cl1_import.read_sheet(as_csv(blank, cells(c3=13)))) == 2
+    assert len(sheet_rows.read_sheet(as_csv(blank, cells(c3=13)))) == 2
     wide = as_csv(cells(), [*cells(c3=13), "", "SMITH"], blank, [*cells(), *"abc"])
-    with pytest.raises(cl1_import.Cl1FormatError) as refused:
-        cl1_import.read_sheet(wide)
+    with pytest.raises(sheet_rows.Cl1FormatError) as refused:
+        sheet_rows.read_sheet(wide)
     why = str(refused.value)
     assert "row 3 in column AM, row 5 in column AL" in why
     assert "SMITH" not in why
-    with pytest.raises(cl1_import.Cl1FormatError, match="column BA and 2 more rows"):
-        cl1_import.read_sheet(as_csv(*[[*cells(), *[""] * 15, "1"]] * 7))
+    with pytest.raises(sheet_rows.Cl1FormatError, match="column BA and 2 more rows"):
+        sheet_rows.read_sheet(as_csv(*[[*cells(), *[""] * 15, "1"]] * 7))
 
 
 def test_a_heading_beyond_the_last_column_refuses_the_file() -> None:
@@ -671,10 +671,10 @@ def test_a_heading_beyond_the_last_column_refuses_the_file() -> None:
         csv.writer(buffer).writerows([header, cells()])
         return buffer.getvalue()
 
-    with pytest.raises(cl1_import.Cl1FormatError, match="row 1 in column AL"):
-        cl1_import.read_sheet(headed([*HEADER[:36], "NEW", *HEADER[36:]]))
+    with pytest.raises(sheet_rows.Cl1FormatError, match="row 1 in column AL"):
+        sheet_rows.read_sheet(headed([*HEADER[:36], "NEW", *HEADER[36:]]))
     # Empty cells after the last heading are left as they are.
-    assert len(cl1_import.read_sheet(headed([*HEADER, "", " "]))) == 1
+    assert len(sheet_rows.read_sheet(headed([*HEADER, "", " "]))) == 1
 
 
 # The last cell of the file starts with a quotation mark, and the rest is missing.

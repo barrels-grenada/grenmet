@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { useEregisterCan } from "./eregister-access";
 import type {
@@ -319,6 +320,7 @@ function DayReview({
   /** The records and versions on screen; the server skips any saved since. */
   seen: { id: string; updated_at: string }[];
 }) {
+  const client = useAccountClient();
   const [outcome, setOutcome] = useState<"reviewed" | "query">("reviewed");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -336,6 +338,7 @@ function DayReview({
         seen,
         station_id: STATION_ID,
       },
+      client,
       throwOnError: false,
     }).catch((caught: unknown) => {
       // Without a connection the call rejects, whatever throwOnError says.
@@ -430,6 +433,13 @@ function DayReview({
     </section>
   );
 }
+
+/** The table has nothing in it to focus: this stop lets the arrow keys scroll it. */
+const SCROLL_AREA = {
+  "aria-label": "Hourly register scroll area",
+  role: "region",
+  tabIndex: 0,
+};
 
 export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
   const router = useRouter();
@@ -724,7 +734,10 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
               No hours match these filters.
             </p>
           ) : (
-            <div className="max-h-[70vh] overflow-auto rounded-lg border">
+            <div
+              className="focus-visible:ring-ring/50 max-h-[70vh] overflow-auto rounded-lg border outline-none focus-visible:ring-3"
+              {...SCROLL_AREA}
+            >
               <table className="text-body-sm w-max border-collapse">
                 <caption className="sr-only">
                   Hourly register for {day ? dayLabel(day) : monthLabel(month)}

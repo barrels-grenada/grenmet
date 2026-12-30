@@ -8,10 +8,12 @@ import {
   primaryButtonClass,
   textLinkClass,
 } from "@/components/form-styles";
-import { accountPageUrl } from "@/lib/account-links";
+import { accountPageUrlFor } from "@/lib/account-links";
+import { accountOfReturn } from "@/lib/return-for-account";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
+import { signedInPerson, whoIsSigningInPath } from "@/lib/signed-in-person";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/terms";
 import { AGREE_PATH, agreeDestinationForSession } from "@/lib/terms-api";
 import { agreeAction } from "./actions";
@@ -45,9 +47,19 @@ export default async function AgreePage({ searchParams }: PageProps) {
     redirect(returnTo ?? "/");
   }
 
+  // Unknown leaves the field empty, which the action answers with the question.
+  const person = await signedInPerson().catch(() => null);
+  const account = accountOfReturn(returnTo);
+  if (person && account && account !== person.id) {
+    redirect(whoIsSigningInPath(returnTo));
+  }
+
   // With no account host configured the link would fall back to auth's own home,
-  // which sends the person straight back here: show no link instead.
-  const deleteHref = accountPageUrl("/delete-account");
+  // which sends the person straight back here: show no link instead. Nor when it is
+  // not known who this is: the link must never open another account's deletion page.
+  const deleteHref = person
+    ? accountPageUrlFor(person.id, "/delete-account")
+    : null;
 
   return (
     <AuthShell>
@@ -58,6 +70,11 @@ export default async function AgreePage({ searchParams }: PageProps) {
         <div className={errorBoxClass} role="alert">
           We couldn’t save that. Try again in a moment.
         </div>
+      ) : null}
+      {person ? (
+        <p className="text-body-sm text-muted-foreground wrap-anywhere">
+          You are signed in as {person.email}.
+        </p>
       ) : null}
       <ul className="text-body-base space-y-2">
         <li>
@@ -84,6 +101,7 @@ export default async function AgreePage({ searchParams }: PageProps) {
         </li>
       </ul>
       <form action={agreeAction} className="space-y-3">
+        <input name="account" type="hidden" value={person?.id ?? ""} />
         <input name="returnTo" type="hidden" value={returnTo ?? ""} />
         <button className={primaryButtonClass} type="submit">
           Agree
@@ -103,6 +121,7 @@ export default async function AgreePage({ searchParams }: PageProps) {
         </p>
       )}
       <form action={signOutAction}>
+        <input name="account" type="hidden" value={person?.id ?? ""} />
         <button className={`${textLinkClass} text-body-sm`} type="submit">
           Sign out instead
         </button>

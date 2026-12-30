@@ -1,4 +1,5 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
+import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 import { PlainPage } from "@/components/plain-page";
@@ -32,18 +33,12 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
   if (first(params.sign_in) !== "expired") redirect(start as Route);
 
   return (
-    <PlainPage className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6 outline-none">
-      <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
-      <p className="text-muted-foreground" role="alert">
-        The sign-in link expired or was refused. This console is for Barrels
-        staff only.
-      </p>
-      <a
-        className="hover:bg-muted w-fit rounded-md border px-3 py-1.5 text-sm"
-        href={start}
-      >
-        Try again
-      </a>
+    <PlainPage className="flex min-h-dvh flex-col justify-center p-6 outline-none">
+      <SignInNotFinished
+        app="Barrels Admin"
+        help="This console is for Barrels staff only."
+        retryHref={start}
+      />
     </PlainPage>
   );
 }

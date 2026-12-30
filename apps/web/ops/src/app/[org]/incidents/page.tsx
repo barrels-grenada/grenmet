@@ -85,6 +85,7 @@ export default async function IncidentsPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       menu={menu}
       name={session.name}

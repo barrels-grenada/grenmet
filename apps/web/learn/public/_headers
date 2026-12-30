@@ -1,0 +1,11 @@
+# Cloudflare Pages response headers (copied to out/ by next build).
+# CSP stays Report-Only. Progress stays in the browser (localStorage).
+# The one outbound request asks the sign-in site who is signed in, for the header.
+# MYROTE videos open on YouTube, never embedded.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://auth.barrels.gd https://auth.staging.barrels.gd; font-src 'self'; connect-src 'self' https://auth.barrels.gd https://auth.staging.barrels.gd; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'

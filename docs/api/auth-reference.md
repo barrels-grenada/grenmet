@@ -87,7 +87,7 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 ### Verification gates, limits, contacts and activation
 
 - Staff-role and owner/admin gates accept admin-activated accounts as verified (ADR-0018, doc).
-- Phone code delivery stays `disabled` in production until a provider is approved. Rate-limited endpoints use `src.rate_limit.limiter`; keep limits on every new unauthenticated route; mail limits key on `rate_limit.mail_limit_address`. The app handoff redeem keys on `rate_limit.handoff_redeem_address` (a valid trusted-web pair names the visitor, so a Cloudflare Worker host does not share one bucket); every other `/auth` route ignores `X-Visitor-IP`.
+- Phone code delivery stays `disabled` in production until a provider is approved. Rate-limited endpoints use `src.rate_limit.limiter`; keep limits on every new unauthenticated route; mail limits key on `rate_limit.mail_limit_address`. The app handoff redeem keys on `rate_limit.handoff_redeem_address` (a valid trusted-web pair names the visitor, so a Cloudflare Worker host does not share one bucket); every other `/auth` limit ignores `X-Visitor-IP`. The address on a session record (`rate_limit.request_ip`, at sign-in and at each token exchange) is the visitor of a valid pair, else the connecting address.
 - Any code path that changes `User.email` or deletes a user calls `contacts.service.unlink_account` through the service (ADR-0058, #1384). Any new path changing `user.email` to a new real address must also call `totp_enrolment.ensure_email_change_allowed` (anonymisation writes a placeholder without it) and re-set `email_verification_required` (detail: `docs/api/auth-decisions.md`).
 - Activation uses hashed, expiring, one-use challenges; audit events carry no secrets (`docs/operations/staff-onboarding.md`). Step-up and passkeys as two-step (`second_factor.py`, `passkeys/two_step.py`; never for superusers): `docs/security.md`. First password: `password_add.py` docstring.
 
@@ -102,6 +102,7 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 
 ### Continue link and newsletter
 
+- **Staff invitation (`staff_invitation.py`):** the first email of Add staff carries a 7-day link that explains and proves nothing: `POST /auth/onboarding/staff-invitation` returns organisation, department, job, who invited and the address, only while the person is still employed there. It is not spent by reading and never signs in. Tests `tests/baseline/test_staff_invitation.py`.
 - **Continue link and newsletter at sign-in (#3976, ADR-0086 amendment):** the code email's link is a second `AuthChallenge` (`code-link`) tied to the code by `link_token_hash`; either spends both; a challenge started with a `browser_nonce` is finished only by that browser (403 `other_device`, nothing spent). `newsletter_opt_in` confirms list `barrels` at verify (`subscriptions.confirm_verified`). `POST /auth/newsletter/subscribe` always answers the same and sends a newsletter confirmation whose link (`/auth/newsletter/confirm`) only confirms the list: never a session, account or Terms. Opt-out never deletes a pending subscription row. Tests `tests/auth/test_code_link_newsletter.py`; detail `docs/api/auth-decisions.md`.
 
 ### Further rules

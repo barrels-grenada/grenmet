@@ -4,8 +4,10 @@ import json
 import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.routing import APIRoute, iter_route_contexts
 
@@ -52,6 +54,34 @@ def _inline_enums(value: Any, location: str = "") -> Iterator[str]:
     elif isinstance(value, list):
         for index, child in enumerate(value):
             yield from _inline_enums(child, f"{location}[{index}]")
+
+
+def test_the_committed_document_matches_the_routes() -> None:
+    """Compares the text, order included, like CI's "API Documentation" job, so a
+    forgotten update shows before the push. The title comes from the environment."""
+    text = (Path(__file__).parents[1] / "openapi.json").read_text(encoding="utf-8")
+    committed = json.loads(text)
+    document = app.openapi()
+    current = {
+        **document,
+        "info": {**document["info"], "title": committed["info"]["title"]},
+    }
+    if json.dumps(current, indent=2) == text:
+        return
+    now = json.loads(json.dumps(current))
+    stale = [
+        name
+        for was, new in (
+            (committed["paths"], now["paths"]),
+            (committed["components"]["schemas"], now["components"]["schemas"]),
+        )
+        for name in sorted({*was, *new})
+        if was.get(name) != new.get(name)
+    ]
+    pytest.fail(
+        "openapi.json is out of date (skill api-change): "
+        f"{stale or 'the order or another part differs'}"
+    )
 
 
 def test_openapi_document_metadata_is_complete() -> None:

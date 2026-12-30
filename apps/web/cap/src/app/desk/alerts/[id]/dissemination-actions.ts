@@ -30,7 +30,8 @@ function refused(msg: string) {
  */
 export async function recordDissemination(
   alertId: unknown,
-  input: unknown
+  input: unknown,
+  account: string | null
 ): Promise<DeskActionResult<CapDisseminationEntryPublic>> {
   const id = parseUuid(alertId);
   const parsed = capDisseminationCreateSchema.safeParse(input);
@@ -40,7 +41,7 @@ export async function recordDissemination(
     );
   }
   return withRefusalTitle(
-    await runDeskAction("disseminationRecord", (token) =>
+    await runDeskAction("disseminationRecord", account, (token) =>
       recordCapDissemination(token, id, parsed.data)
     ),
     "The entry could not be saved."

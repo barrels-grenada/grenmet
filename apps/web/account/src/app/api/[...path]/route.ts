@@ -8,6 +8,11 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
 import { getAuthConfig } from "@/lib/auth-config";
+import {
+  ACCOUNT_CHANGED,
+  accountRefusal,
+  PAGE_ACCOUNT_HEADER,
+} from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
 
@@ -152,9 +157,19 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   }
 
   let accessToken: string;
+  let refusal: string | null = null;
   try {
     const session = await exchangeSessionForAccessToken(config, sessionToken);
     accessToken = session.access_token;
+    // A change, or a download of personal data (a POST), is only for the account of
+    // the page that asks.
+    if (isWriteMethod(request.method)) {
+      refusal = accountRefusal(
+        request.headers.get(PAGE_ACCOUNT_HEADER),
+        session.user.id,
+        "Nothing was done"
+      );
+    }
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {
       const response = NextResponse.json(
@@ -172,6 +187,13 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
           : "Unable to reach the auth service.",
       },
       { status: 503 }
+    );
+  }
+
+  if (refusal) {
+    return NextResponse.json(
+      { code: ACCOUNT_CHANGED, detail: refusal },
+      { headers: { "cache-control": "private, no-store" }, status: 412 }
     );
   }
 

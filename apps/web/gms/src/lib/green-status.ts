@@ -6,7 +6,7 @@ import type { GreenStatus } from "@/lib/cap-alerts";
 import type { GreenAlerts } from "@/lib/green-alerts";
 import { greenAlerts, greenStatus } from "@/lib/green-alerts";
 import { fetchSectorOutlook } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 /**
  * The GMS items in effect, read once per request. It never rejects: if the
@@ -22,7 +22,7 @@ export const fetchGreenAlerts = cache(async (): Promise<GreenAlerts> => {
     ]);
     return greenAlerts(outlook, alerts, new Date());
   } catch (error) {
-    reportError(error, "green-alerts");
+    reportReadError(error, "green-alerts");
     return { status: "unavailable" };
   }
 });
@@ -32,7 +32,7 @@ export const fetchGreenStatus = cache(async (): Promise<GreenStatus> => {
   try {
     return greenStatus(await fetchGreenAlerts());
   } catch (error) {
-    reportError(error, "green-status");
+    reportReadError(error, "green-status");
     return { status: "unavailable" };
   }
 });

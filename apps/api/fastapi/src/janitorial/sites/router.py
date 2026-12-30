@@ -1,13 +1,18 @@
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from src.auth.browser import BrowserUser
 from src.dependencies import SessionDep
-from src.janitorial.dependencies import JanitorialSession
+from src.janitorial.dependencies import JanitorialSession, require_access_step_up
 from src.janitorial.ids import RowId
-from src.janitorial.responses import FORBIDDEN, NOT_FOUND, UNAVAILABLE, WRITE
+from src.janitorial.responses import (
+    ACCESS_WRITE,
+    FORBIDDEN,
+    NOT_FOUND,
+    UNAVAILABLE,
+)
 
 from . import schemas, service
 
@@ -31,8 +36,9 @@ async def get_site_links(
     "/sites/{site_id}/client",
     response_model=schemas.JanitorialSiteLinks,
     summary="Set a site's client organisation",
-    description="Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.",
-    responses=WRITE,
+    description="Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    responses=ACCESS_WRITE,
+    dependencies=[Depends(require_access_step_up)],
 )
 async def set_site_client(
     *,
@@ -49,8 +55,9 @@ async def set_site_client(
     "/sites/{site_id}/contractors/{contractor_id}",
     response_model=schemas.JanitorialSiteLinks,
     summary="Link a contractor to a site it serves",
-    description="Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.",
-    responses=WRITE,
+    description="Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    responses=ACCESS_WRITE,
+    dependencies=[Depends(require_access_step_up)],
 )
 async def set_site_contractor(
     *,

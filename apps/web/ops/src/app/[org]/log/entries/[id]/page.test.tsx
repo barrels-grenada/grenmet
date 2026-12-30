@@ -11,9 +11,12 @@ vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock("@/lib/session", () => ({
-  requireSession: () => Promise.resolve({ accessToken: "tok" }),
+  requireSession: () =>
+    Promise.resolve({ accessToken: "tok", userId: "user-a" }),
 }));
-vi.mock("@/lib/safety/load", () => ({ hasSafety: () => false }));
+vi.mock("@/lib/menu", () => ({
+  menuFor: () => Promise.resolve({ requests: false, safety: false }),
+}));
 vi.mock("@/lib/actions", () => ({ loadLogEntry }));
 vi.mock("@/lib/handover", () => ({ HANDOVER_CONFLICTS: { followUp: "No." } }));
 
@@ -41,4 +44,9 @@ it("closes the open item in the version that was read", async () => {
   const sent = Object.fromEntries(new FormData(button.form ?? undefined));
   expect(followUpFormSchema.parse(sent)).toEqual({ change: "close", version });
   expect(followUpFormSchema.safeParse({ change: "close" }).success).toBe(false);
+  const forms = [...document.querySelectorAll('form[method="post"]')];
+  expect(forms).toHaveLength(2);
+  for (const form of forms) {
+    expect(form.querySelector('[name="writer"]')).toHaveValue("user-a");
+  }
 });

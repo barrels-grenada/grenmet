@@ -1,0 +1,730 @@
+/* The home page (owner's choice of 27 Dec 2026): the three bars of the mark
+   open as bands, and the coming-soon apps are circles you can push. Shop-style
+   consumer family (ADR-0087): motion only answers the visitor. Colours are the
+   --barrels-* tokens of brand.css. */
+body:has(> .home) {
+  padding-inline: max(
+    clamp(1rem, 4vw, 3rem),
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
+}
+main.home {
+  --spring: cubic-bezier(0.2, 1.25, 0.35, 1);
+  padding-block: var(--barrels-space-2) 0;
+}
+.home h1,
+.home h2,
+.home h3 {
+  margin: 0;
+  font-weight: var(--barrels-weight-heading);
+  text-wrap: balance;
+}
+.home p,
+.home ul {
+  padding: 0;
+  margin: 0;
+}
+.home ul {
+  list-style: none;
+}
+.home [hidden] {
+  display: none;
+}
+
+/* Page name and search. */
+.home-hero {
+  display: grid;
+  gap: 1.125rem;
+  padding-block: var(--barrels-space-3) 1.375rem;
+}
+.home-hero h1 {
+  font-size: clamp(2.5rem, 6vw, 5.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.store-search {
+  position: relative;
+  width: 100%;
+  max-width: 28rem;
+}
+.store-search input {
+  width: 100%;
+  min-height: 3.375rem;
+  padding: 0 1.375rem;
+  font: inherit;
+  color: var(--barrels-ink);
+  /* appearance: none stops iOS and desktop browsers from drawing their own
+     white search field, so the brand colours apply in both themes. */
+  -webkit-appearance: none;
+  appearance: none;
+  color-scheme: light dark;
+  background-color: var(--barrels-ground);
+  border: thin solid var(--barrels-field-line);
+  border-radius: 999px;
+}
+.store-search input::placeholder {
+  color: var(--barrels-muted);
+  opacity: 1;
+}
+.store-search input:focus-visible {
+  outline: medium solid var(--barrels-focus);
+  outline-offset: 2px;
+}
+.search-results {
+  position: absolute;
+  inset: 3.75rem 0 auto;
+  z-index: 5;
+  max-height: 22rem;
+  padding: var(--barrels-space-2);
+  overflow-y: auto;
+  background: var(--barrels-ground);
+  border: thin solid var(--barrels-line);
+  border-radius: 1.75rem;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 25%);
+}
+.search-results p {
+  padding: var(--barrels-space-3);
+}
+.search-results a {
+  display: flex;
+  gap: var(--barrels-space-3);
+  min-height: 3.5rem;
+  padding: var(--barrels-space-2);
+  font-weight: var(--barrels-weight-semibold);
+  line-height: 1.25;
+  color: var(--barrels-ink);
+  text-decoration: none;
+  border-radius: 1.25rem;
+}
+.search-results a:hover {
+  background: var(--barrels-mist);
+}
+.search-results a:focus-visible {
+  outline: medium solid var(--barrels-focus);
+  outline-offset: -3px;
+}
+.search-results .icon {
+  border: thin solid var(--barrels-line);
+}
+.search-results small {
+  display: block;
+  font-weight: var(--barrels-weight-regular);
+  color: var(--barrels-muted);
+}
+
+/* A GMS warning in force comes before the apps. */
+.gms-alerts {
+  display: grid;
+  gap: var(--barrels-space-2);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: var(--barrels-space-4);
+  border: medium solid var(--barrels-negative);
+  border-radius: 2rem;
+}
+.gms-alerts h2 {
+  font-size: var(--font-size-heading-sm);
+  line-height: var(--line-height-heading-sm);
+}
+.gms-alerts li {
+  font-weight: var(--barrels-weight-semibold);
+}
+
+/* The bands: the bars of the mark. The open one is the widest. */
+.bands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--barrels-space-3);
+  interpolate-size: allow-keywords;
+}
+.band {
+  --in: 5%;
+  margin-inline: var(--in);
+  overflow: clip;
+  color: var(--band-text);
+  background: var(--band);
+  border-radius: 3.25rem;
+  transition: margin 0.55s var(--spring);
+}
+.band[open] {
+  --in: 0px;
+}
+.band-everyone {
+  --band: var(--barrels-sun);
+  --band-text: var(--barrels-print);
+}
+.band-airport {
+  --band: var(--barrels-deep);
+  --band-text: var(--barrels-paper);
+}
+.band-business {
+  --band: var(--barrels-coral);
+  --band-text: var(--barrels-coral-print);
+}
+.band > summary {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+  min-height: 5.5rem;
+  padding: 0 1.25rem 0 1.75rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 3.25rem;
+}
+.band > summary::-webkit-details-marker {
+  display: none;
+}
+.band > summary:focus-visible {
+  outline: medium solid var(--band-text);
+  outline-offset: -7px;
+}
+.band h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(1.5rem, 4vw, 2.875rem);
+  line-height: 1.05;
+}
+.band h2 small {
+  display: block;
+  margin-top: var(--barrels-space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-body);
+  font-weight: var(--barrels-weight-semibold);
+  line-height: 1.3;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.band[open] h2 small {
+  display: none;
+}
+.peek {
+  display: none;
+  transition:
+    opacity 0.3s,
+    translate 0.5s var(--spring);
+}
+.peek .icon {
+  width: 3.125rem;
+  height: 3.125rem;
+  margin-left: -0.75rem;
+  border: medium solid var(--band);
+  transition: margin 0.4s var(--spring);
+}
+.band > summary:hover .peek .icon {
+  margin-left: -0.25rem;
+}
+.band[open] .peek {
+  opacity: 0;
+  translate: 1.875rem 0;
+}
+.band-sign {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--band-text);
+  border-radius: 50%;
+  transition: rotate 0.5s var(--spring);
+}
+.band-sign::before,
+.band-sign::after {
+  position: absolute;
+  inset: 1.25rem 0.75rem;
+  content: "";
+  background: var(--band);
+  border-radius: 1rem;
+}
+.band-sign::after {
+  rotate: 90deg;
+}
+.band[open] .band-sign {
+  rotate: 180deg;
+}
+.band[open] .band-sign::after {
+  opacity: 0;
+}
+.band::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    content-visibility 0.5s allow-discrete;
+}
+.band[open]::details-content {
+  block-size: auto;
+}
+.band .band-note {
+  grid-column: 1 / -1;
+  max-width: 66ch;
+  padding: 0 var(--barrels-space-4) var(--barrels-space-2);
+  font-weight: var(--barrels-weight-semibold);
+}
+
+/* Tiles: the whole tile is the link. */
+.band-body {
+  --gap: 0.625rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  padding: 0 0.75rem 0.875rem;
+}
+/* The tiles of a row share its width, so a last row is always full, whatever
+   the number of apps. */
+.tiles {
+  --across: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+.tile-item {
+  display: grid;
+}
+.tiles .tile-item {
+  flex: 1 0
+    calc((100% - (var(--across) - 1) * var(--gap)) / var(--across) - 1px);
+  min-width: 0;
+}
+.tiles .is-wide {
+  flex-basis: 100%;
+}
+.home .tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--barrels-space-1);
+  align-items: flex-start;
+  min-height: 10.5rem;
+  padding: 1.125rem;
+  overflow: clip;
+  font-size: var(--font-size-body);
+  line-height: 1.35;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--fill);
+  border-radius: 2.375rem;
+  transition:
+    scale 0.4s var(--spring),
+    border-radius 0.4s var(--spring);
+}
+.home .tile:hover {
+  border-radius: 3.625rem;
+}
+.home .tile:active {
+  scale: 0.95;
+}
+.home .tile:focus-visible {
+  outline: medium solid var(--text);
+  outline-offset: -7px;
+}
+.tile > .glyph {
+  margin-bottom: auto;
+  transition:
+    rotate 0.5s var(--spring),
+    scale 0.5s var(--spring);
+}
+.tile:hover > .glyph {
+  rotate: -9deg;
+  scale: 1.12;
+}
+.tile b {
+  margin-top: var(--barrels-space-3);
+  font-size: 1.3125rem;
+  font-weight: var(--barrels-weight-heading);
+  line-height: 1.1;
+  letter-spacing: var(--barrels-tracking-heading);
+}
+/* The first tile of a band has a picture instead of its icon. */
+.home .is-lead .tile {
+  min-height: 21.5rem;
+  padding: 1.5rem;
+}
+.is-lead .tile > .glyph {
+  display: none;
+}
+.is-lead .tile > :not(.picture) {
+  position: relative;
+  z-index: 1;
+  max-width: 26ch;
+}
+.is-lead .tile b {
+  max-width: 14ch;
+  margin-top: 0;
+  font-size: clamp(1.75rem, 3.4vw, 2.75rem);
+}
+.is-lead .tile > span:not(.picture, .degrees) {
+  font-weight: var(--barrels-weight-semibold);
+}
+/* No sun in the picture when the forecast is not known. */
+[data-forecast="unavailable"] .picture-sun {
+  display: none;
+}
+.degrees {
+  font-size: clamp(4.75rem, 10vw, 7.5rem);
+  font-weight: var(--barrels-weight-heading);
+  line-height: 0.85;
+  letter-spacing: -0.07em;
+}
+.picture {
+  position: absolute;
+  transition: scale 0.5s var(--spring);
+}
+.tile:hover > .picture {
+  scale: 1.04;
+}
+.picture-sun {
+  top: 1.375rem;
+  right: -0.875rem;
+  width: clamp(9.375rem, 17vw, 13.5rem);
+  height: auto;
+  aspect-ratio: 19 / 13;
+}
+.picture-land {
+  inset: auto 0 0;
+  width: 100%;
+  height: 26%;
+}
+.picture-corner {
+  inset: auto 0 0;
+  width: 100%;
+  height: 58%;
+}
+.picture-runway {
+  inset: auto 0 0;
+  height: 17%;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      var(--barrels-paper) 0 54px,
+      var(--barrels-print) 54px 92px
+    )
+    0 50% / 100% 7px no-repeat var(--barrels-print);
+}
+.home .is-wide .tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--barrels-space-4);
+  align-content: center;
+  min-height: 5.25rem;
+}
+.is-wide .tile > .glyph {
+  grid-row: span 2;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+}
+.is-wide .tile b {
+  align-self: end;
+  margin: 0;
+}
+
+/* Coming soon. */
+.soon {
+  display: grid;
+  gap: var(--barrels-space-2);
+  padding-top: clamp(3rem, 7vw, 6rem);
+}
+.soon > h2 {
+  font-size: clamp(1.875rem, 5vw, 3.25rem);
+  line-height: 1.05;
+}
+.soon > p {
+  max-width: 60ch;
+  color: var(--barrels-muted);
+}
+.soon-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--barrels-space-2);
+  padding: 0.75rem;
+  margin-top: var(--barrels-space-3);
+  color: var(--barrels-sky-print);
+  background: var(--barrels-sky);
+  border-radius: 3.25rem;
+}
+.circles {
+  position: relative;
+  height: 25rem;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.circle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 0;
+  color: inherit;
+  text-align: center;
+  background: none;
+  border: 2.5px dashed currentColor;
+  border-radius: 50%;
+}
+.circle:hover {
+  color: inherit;
+  background: none;
+}
+.circle[aria-pressed="true"] {
+  background: var(--barrels-paper);
+}
+.circle:focus-visible {
+  outline: medium solid var(--barrels-sky-print);
+  outline-offset: 2px;
+}
+.circle span {
+  max-width: 6em;
+  font-weight: var(--barrels-weight-heading);
+  line-height: 1.05;
+  letter-spacing: var(--barrels-tracking-heading);
+}
+.circle .glyph {
+  width: 36%;
+  height: auto;
+  aspect-ratio: 1;
+  margin-bottom: 0.35em;
+}
+/* An outline, not a filled icon: the app is not open yet. */
+.soon .glyph * {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+.soon-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--barrels-space-2);
+}
+.soon-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--barrels-space-1) var(--barrels-space-3);
+  align-content: start;
+  padding: 1.125rem;
+  color: var(--barrels-ink);
+  background: var(--barrels-ground);
+  border-radius: 2.5rem;
+}
+.soon-card .glyph {
+  grid-row: span 2;
+  width: 3rem;
+  height: 3rem;
+}
+.soon-card h3 {
+  align-self: end;
+  font-size: 1.375rem;
+  line-height: 1.1;
+}
+.soon-card p {
+  color: var(--barrels-muted);
+}
+.soon-card > .button-link {
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  margin-top: var(--barrels-space-2);
+  color: var(--barrels-ink);
+}
+.has-circles .soon-card:not(.is-chosen) {
+  display: none;
+}
+.soon-toggle {
+  align-items: center;
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0 var(--barrels-space-4);
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  background: none;
+}
+.soon-toggle:hover {
+  color: inherit;
+  text-decoration-thickness: 0.14em;
+  background: none;
+}
+.soon-toggle:focus-visible {
+  outline: medium solid var(--barrels-sky-print);
+  outline-offset: 0;
+}
+/* Notify me (#2495): the inline form of a coming-soon app. */
+.notify-form {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--barrels-space-3);
+  margin-top: var(--barrels-space-2);
+}
+.notify-form .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--barrels-space-2);
+}
+.notify-form .form-status.success,
+.notify-form .form-status.error {
+  color: var(--barrels-ink);
+}
+
+/* Newsletter and the page's own links. */
+.newsletter {
+  display: grid;
+  gap: var(--barrels-space-4);
+  padding: clamp(1.375rem, 4vw, 2.5rem);
+  margin-top: 1.75rem;
+  color: var(--barrels-ink);
+  background: var(--barrels-mist);
+  border-radius: 2.75rem;
+}
+.newsletter h2 {
+  margin-bottom: var(--barrels-space-2);
+  font-size: var(--font-size-heading-base);
+  line-height: var(--line-height-heading-base);
+}
+.newsletter p {
+  color: var(--barrels-muted);
+}
+.newsletter .error,
+.newsletter .form-status {
+  color: var(--barrels-ink);
+}
+.newsletter .form {
+  gap: var(--barrels-space-3);
+  max-width: none;
+}
+.newsletter .form-status:empty {
+  min-height: 0;
+}
+.home-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  padding-block: clamp(2.5rem, 6vw, 5rem) 1.5rem;
+}
+.home-links h2 {
+  font-size: var(--font-size-body-base);
+  letter-spacing: 0;
+}
+.home-links a {
+  min-height: 2.75rem;
+  padding-block: 0;
+  color: var(--barrels-muted);
+  text-decoration: none;
+}
+.home-links a:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 40rem) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+    align-items: end;
+    padding-block: 1.75rem;
+  }
+  .band,
+  .band > summary {
+    border-radius: 3.75rem;
+  }
+  .band > summary {
+    min-height: 6rem;
+    padding: 0 1.625rem 0 2.375rem;
+  }
+  .band h2 small {
+    display: none;
+  }
+  .peek {
+    display: flex;
+  }
+  .band-body {
+    padding: 0 1.125rem 1.25rem;
+  }
+  /* The picture tile stands beside the others, as tall as all their rows. */
+  .band-body:has(> .is-lead) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr);
+  }
+  .home .is-lead .tile {
+    min-height: 26rem;
+  }
+  .picture-sun {
+    top: 48%;
+  }
+  .soon-panel {
+    padding: 1.125rem;
+  }
+  .has-circles {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .has-circles .circles {
+    grid-row: 1 / 3;
+    height: 26rem;
+  }
+  .has-circles .soon-toggle {
+    align-self: end;
+  }
+  .soon-panel:not(.has-circles) .soon-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .newsletter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .home-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .home-hero h1 {
+    font-size: clamp(3.75rem, 5.9vw, 5.25rem);
+  }
+  .band-body {
+    --gap: 0.875rem;
+  }
+  .band-body:has(> .is-lead) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 3.1fr);
+  }
+  .tiles {
+    --across: 3;
+  }
+  .band-airport .tiles {
+    --across: 2;
+  }
+  .home .is-lead .tile {
+    min-height: 24.5rem;
+  }
+  .picture-sun {
+    top: 1.375rem;
+  }
+  .home .tile {
+    padding: 1.375rem;
+    font-size: var(--font-size-body-base);
+  }
+  .tile b {
+    font-size: 1.5rem;
+  }
+  .tile > .glyph {
+    width: 4rem;
+    height: 4rem;
+  }
+  .has-circles {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .soon-panel:not(.has-circles) .soon-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 80rem) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home *,
+  .home ::before,
+  .home ::after,
+  .band::details-content {
+    transition: none !important;
+  }
+}

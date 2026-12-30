@@ -1,4 +1,9 @@
-export const webImages = [
+// Every web app that is or was a container on the server. `hosting: "pages"` marks a
+// static site that Cloudflare Pages serves now (ADR-0073, #2658): no image is built,
+// promoted or deployed for it, but its tests keep their coverage floor (select-images.mjs)
+// and a rollback to a release that still ran its container needs that image
+// (rollback-decision.mjs).
+export const webApps = [
   { app: "auth", image: "web-auth", path: "apps/web/auth", port: 3000 },
   // Listed before the console on purpose: the rolling deploy replaces routed
   // services in this order, so the portal is up before the old web-admin
@@ -23,7 +28,13 @@ export const webImages = [
     path: "apps/web/admin",
     port: 3012,
   },
-  { app: "docs", image: "web-docs", path: "apps/web/docs", port: 3002 },
+  {
+    app: "docs",
+    image: "web-docs",
+    path: "apps/web/docs",
+    port: 3002,
+    hosting: "pages",
+  },
   // Served at weather.barrels.gd, so its public address uses that host.
   {
     app: "gms",
@@ -39,8 +50,20 @@ export const webImages = [
     path: "apps/web/cms",
     target: "migrate",
   },
-  { app: "signal", image: "web-signal", path: "apps/web/signal", port: 3004 },
-  { app: "mbia", image: "web-mbia", path: "apps/web/mbia", port: 3005 },
+  {
+    app: "signal",
+    image: "web-signal",
+    path: "apps/web/signal",
+    port: 3004,
+    hosting: "pages",
+  },
+  {
+    app: "mbia",
+    image: "web-mbia",
+    path: "apps/web/mbia",
+    port: 3005,
+    hosting: "pages",
+  },
   { app: "events", image: "web-events", path: "apps/web/events", port: 3009 },
   { app: "cap", image: "web-cap", path: "apps/web/cap", port: 3010 },
   {
@@ -64,6 +87,8 @@ export const webImages = [
     port: 3018,
   },
 ];
+export const webImages = webApps.filter((app) => app.hosting !== "pages");
+export const pagesSites = webApps.filter((app) => app.hosting === "pages");
 export const weatherImages = [];
 export const releaseScope = {
   web: webImages,

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { AskForAccess } from "@/components/ask-for-access";
 import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import { WriterProvider } from "@/components/writer";
@@ -57,6 +58,7 @@ export async function ReportFrame<T>({
   if (result.kind === "not-found") notFound();
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       menu={menu}
       name={session.name}
@@ -71,11 +73,14 @@ export async function ReportFrame<T>({
           {children(result.data, result.organisationName)}
         </WriterProvider>
       ) : (
-        <p role="alert">
-          {result.kind === "no-access"
-            ? `${what} are not part of your role, or ${module} is not switched on for this organisation. Ask an administrator.`
-            : `${what} could not be loaded. Try again in a moment.`}
-        </p>
+        <div role="alert">
+          <p>
+            {result.kind === "no-access"
+              ? `${what} are not part of your role, or ${module} is not switched on for this organisation.`
+              : `${what} could not be loaded. Try again in a moment.`}
+          </p>
+          {result.kind === "no-access" ? <AskForAccess /> : null}
+        </div>
       )}
     </Shell>
   );

@@ -24,8 +24,7 @@ export const ONCE_REASONS: Record<string, string> = {
 /** Said when a form comes without what the page put in it. */
 export const STALE_FORM = "Reload the page and try again.";
 
-/** Who opened the page (`WriterField`). `handleAction` checks that it is still them, but
- * only when it is there: a form about a person or a decision must not go in without it. */
+/** The account ID from `WriterField`. `handleAction` requires a matching writer on every write. */
 export const writer = z.uuid(STALE_FORM);
 
 export const requestId = z.uuid(STALE_FORM).optional();

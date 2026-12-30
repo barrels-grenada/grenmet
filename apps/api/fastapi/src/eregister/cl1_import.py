@@ -30,8 +30,6 @@ What the sheet holds, and how it maps (verified against the October 2026 sheet):
 """
 
 import calendar
-import csv
-import io
 import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -46,6 +44,13 @@ from pydantic import ValidationError
 from . import derive, observation_date, rules
 from .code_tables import layer_height_metres
 from .schemas import SynopValidationIssue, SynopWorkbook
+from .sheet_rows import (
+    MIN_COLUMNS,
+    NO_RESULT,
+    Cl1FormatError,
+    column_letters,
+    shown,
+)
 
 STATION_ID = "78958"
 IMPORT_NOTE_PREFIX = "Imported from the hourly sheet"
@@ -63,7 +68,6 @@ REPORT_TYPE = "AAXX"
 PRECIP_NOT_REPORTED = (
     "4"  # iR 4: precipitation group omitted (the sheet has no rainfall)
 )
-MIN_COLUMNS = 37
 # Main-hour advice about groups the sheet has no column for, and what each is.
 SHEET_GAPS = {
     "missing_station_pressure": "station pressure",
@@ -73,7 +77,6 @@ SHEET_GAPS = {
     "rainfall_omitted_at_main_hour": "rainfall",
     "missing_24h_rainfall": "24-hour rainfall",
 }
-HEADER_START = ("YEAR", "MONTH", "DAY", "HOUR")
 # Largest gap between the sheet's calculated column and the register formula that is
 # still the same observation: the sheet rounds differently, so a few tenths is normal.
 DEW_POINT_TOLERANCE_C = 0.3
@@ -88,8 +91,6 @@ MAX_REMARK_LENGTH = 4000
 # How far a cell may be from a whole number and still hold one: a formula leaves
 # 140.0000000001. A cell with 10.4 holds no code.
 WHOLE_NUMBER_SLACK = Decimal("0.001")
-NAMED_ROWS = 5  # how many rows a refused file names
-SHOWN_CELL = 40  # how much of a cell a message repeats
 # Dates outside these years are typing errors. The end of the calendar is one of them:
 # its last hours have no time in UTC.
 FIRST_YEAR, LAST_YEAR = 1900, 2100
@@ -128,10 +129,6 @@ HourStatus = Literal["ready", "blocked", "not_observed", "unreadable"]
 not_observed: a row of zeros; unreadable: the row's date cannot be read."""
 
 
-class Cl1FormatError(ValueError):
-    """The file is not the hourly sheet (wrong header or too few columns)."""
-
-
 @dataclass
 class HourReport:
     """One sheet row: what it is, the coded workbook, and every issue found."""
@@ -155,89 +152,6 @@ class HourReport:
         if self.status != "ready" or self.workbook is None or self.observed_at is None:
             return None
         return self.observed_at, self.workbook, self.row
-
-
-def shown(cell: str) -> str:
-    """A cell for a message, cut short when it is far too long for one."""
-    return repr(cell if len(cell) <= SHOWN_CELL else f"{cell[:SHOWN_CELL]}…")
-
-
-def _column_letters(column: int) -> str:
-    """The name of a column in Excel: A to Z, then AA, AB and so on."""
-    letters, left = "", column + 1
-    while left:
-        left, last = divmod(left - 1, 26)
-        letters = chr(ord("A") + last) + letters
-    return letters
-
-
-def _first_beyond(cells: Sequence[str]) -> int | None:
-    """The first column after the last one of the sheet that holds anything."""
-    beyond = (c for c in range(MIN_COLUMNS, len(cells)) if cells[c].strip())
-    return next(beyond, None)
-
-
-def _refuse_rows(problem: str, rows: Sequence[str]) -> None:
-    """Refuse the file and name the first of ``rows``, when there are any."""
-    if not rows:
-        return
-    more = len(rows) - NAMED_ROWS
-    raise Cl1FormatError(
-        f"{problem}: {', '.join(rows[:NAMED_ROWS])}"
-        f"{f' and {more} more rows' if more > 0 else ''}."
-    )
-
-
-def read_sheet(text: str) -> list[tuple[int, list[str]]]:
-    """Data rows as (sheet row number, cells). Row 1 is the header and is checked.
-
-    A file that was cut off, a short row and a value beyond the last column refuse the
-    whole file: any of them can put a value in the wrong place.
-    """
-    rows: list[list[str]] = []
-    # Strict: a file that ends inside a quoted cell is an error, not an empty value.
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")), strict=True)
-    try:
-        while (cells := next(reader, None)) is not None:
-            rows.append(cells)
-    except csv.Error as exc:
-        raise Cl1FormatError(
-            f"Sheet row {len(rows) + 1} cannot be read: {exc}."
-        ) from exc
-    if not rows:
-        raise Cl1FormatError("The file is empty.")
-    header = tuple(
-        cell.strip().upper().split()[0] if cell.strip() else "" for cell in rows[0][:4]
-    )
-    if header != HEADER_START or len(rows[0]) < MIN_COLUMNS:
-        raise Cl1FormatError(
-            "Not the hourly sheet: expected YEAR, MONTH, DAY, HOUR (LST) and "
-            f"{MIN_COLUMNS} columns in the first row."
-        )
-    held = [
-        (number, cells)
-        for number, cells in enumerate(rows[1:], start=2)
-        if any(cell.strip() for cell in cells)
-    ]
-    _refuse_rows(
-        f"Too few columns, {MIN_COLUMNS} expected",
-        [
-            f"row {number} has {len(cells)}"
-            for number, cells in held
-            if len(cells) < MIN_COLUMNS
-        ],
-    )
-    # The column only: what stands there may be a name. The first row counts too: a
-    # column put into the sheet shows there when no row is wider for it.
-    _refuse_rows(
-        f"Values beyond the last column ({_column_letters(MIN_COLUMNS - 1)})",
-        [
-            f"row {number} in column {_column_letters(column)}"
-            for number, cells in [(1, rows[0]), *held]
-            if (column := _first_beyond(cells)) is not None
-        ],
-    )
-    return held
 
 
 def finite_number(cell: str) -> float | None:
@@ -303,6 +217,28 @@ def _problem(issues: list[SynopValidationIssue], name: str, cell: str) -> None:
     )
 
 
+def _without_result(cells: Sequence[str]) -> list[SynopValidationIssue]:
+    """An error when formulas of a row have no stored result: they are not empty."""
+    columns = [
+        column_letters(column)
+        for column, cell in enumerate(cells)
+        if cell.strip() == NO_RESULT
+    ]
+    if not columns:
+        return []
+    return [
+        SynopValidationIssue(
+            field="workbook",
+            code="formula_without_result",
+            message=(
+                f"The formula in column {', '.join(columns)} has no result in the file. "
+                "Open the file in Excel, save it and choose it again."
+            ),
+            severity="error",
+        )
+    ]
+
+
 def _digits(
     cells: Sequence[str],
     column: int,
@@ -351,7 +287,7 @@ def _is_unobserved(cells: Sequence[str]) -> bool:
 def _values_not_saved(cells: Sequence[str]) -> list[SynopValidationIssue]:
     """A warning when an hour that counts as not observed holds other values."""
     held = [
-        _column_letters(column)
+        column_letters(column)
         for column in range(TOTAL_CLOUD, MIN_COLUMNS)
         if not _empty_or_zero(cells[column])
     ]
@@ -573,6 +509,7 @@ def _workbook(
 def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport:
     """One sheet row as a coded workbook (not yet validated by the register's rules)."""
     local = _local_time(cells, zone)
+    without_result = _without_result(cells)
     if local is None:
         earlier = _local_time(cells, zone, _read_by_older_versions)
         return HourReport(
@@ -588,10 +525,13 @@ def convert_row(number: int, cells: Sequence[str], zone: timezone) -> HourReport
                         f"date from {FIRST_YEAR} to {LAST_YEAR}."
                     ),
                     severity="error",
-                )
+                ),
+                *without_result,
             ],
         )
     observed_at = local.astimezone(UTC)
+    if without_result:
+        return HourReport(number, "blocked", local, observed_at, issues=without_result)
     if _is_unobserved(cells):
         return HourReport(
             number,

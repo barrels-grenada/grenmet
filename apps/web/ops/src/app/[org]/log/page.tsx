@@ -92,6 +92,7 @@ export default async function LogPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       menu={menu}
       name={session.name}

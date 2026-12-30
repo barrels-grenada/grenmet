@@ -1,3 +1,4 @@
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { notSentMessage, refuseWhenOffline } from "@barrelsgd/ui/lib/not-sent";
 import {
   MutationCache,
@@ -7,6 +8,13 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
+import { pageAccountReason } from "@/lib/page-account";
+import {
+  beforeWrite,
+  waitAfterRefusal,
+  waitsForItsAccount,
+  writeWentThrough,
+} from "@/lib/page-account-client";
 
 function getErrorDetail(error: unknown): string | null {
   if (!error || typeof error !== "object") return null;
@@ -53,12 +61,26 @@ function isAuthFailure(error: unknown): boolean {
 }
 
 function handleAuthFailure(): void {
+  if (waitsForItsAccount()) return;
+  // A locked page is unlocked where it is, so nothing typed is lost.
+  if (checkSignIn()) return;
   signOut();
 }
+
+const OTHER_ACCOUNT_TOAST = "other-account";
+
+/** Where and when a change was sent; its answer can come on another page. */
+const sent = new WeakMap<object, ReturnType<typeof beforeWrite>>();
 
 const queryCache = new QueryCache({
   onError: (error) => {
     if (isAuthFailure(error)) handleAuthFailure();
+    // Said here for every page; one toast also for many reads.
+    const reason = pageAccountReason(error);
+    if (reason) {
+      waitAfterRefusal();
+      toast.error(reason, { duration: 15_000, id: OTHER_ACCOUNT_TOAST });
+    }
   },
 });
 
@@ -66,13 +88,19 @@ const NOT_SENT_TOAST = "not-sent";
 
 const mutationCache = new MutationCache({
   // Runs before the call of every mutation: what it throws ends the press.
-  onMutate: () => {
+  onMutate: (_variables, mutation) => {
     refuseWhenOffline(onlineManager.isOnline());
+    sent.set(mutation, beforeWrite());
     // This press goes out: "not sent" would be read as said about it.
     toast.dismiss(NOT_SENT_TOAST);
   },
-  onError: (error) => {
+  onSuccess: (_data, _variables, _result, mutation) => {
+    const before = sent.get(mutation);
+    if (before) writeWentThrough(before);
+  },
+  onError: (error, _variables, _result, mutation) => {
     if (isAuthFailure(error)) handleAuthFailure();
+    if (pageAccountReason(error)) waitAfterRefusal(sent.get(mutation)?.path);
     // Said here for every page; one toast also for many presses.
     const words = notSentMessage(error);
     if (words) toast.error(words, { duration: 15_000, id: NOT_SENT_TOAST });
@@ -86,8 +114,12 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: 60 * 1000,
       refetchOnWindowFocus: false,
+      // Nobody asked for it, so it must not count as activity (#2915). A read that was
+      // waiting for the connection still goes on when it returns.
+      refetchOnReconnect: false,
       retry: (failureCount, error) => {
-        if (isAuthFailure(error)) return false;
+        // Neither changes by asking again.
+        if (isAuthFailure(error) || pageAccountReason(error)) return false;
         return failureCount < 1;
       },
     },

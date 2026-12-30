@@ -2,6 +2,7 @@ import { defineCollection, defineConfig } from "@content-collections/core";
 import { compileMDX } from "@content-collections/mdx";
 import remarkGfm from "remark-gfm";
 import { z } from "zod";
+import { rehypeHeadingLevels } from "./src/lib/heading-levels";
 
 const SECTIONS = [
   "travel",
@@ -33,6 +34,7 @@ const pages = defineCollection({
   }),
   transform: async (doc, context) => {
     const body = await compileMDX(context, doc, {
+      rehypePlugins: [rehypeHeadingLevels],
       remarkPlugins: [remarkGfm],
     });
     const slug = doc._meta.path.split(PATH_SEP).at(-1) ?? doc._meta.fileName;

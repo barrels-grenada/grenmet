@@ -1,4 +1,5 @@
 import { BULLETIN_CATEGORIES } from "@barrelsgd/gms/products";
+import { WhileKnown } from "@/components/in-force";
 import { PageHeader } from "@/components/page-header";
 import {
   PublishedProducts,
@@ -18,7 +19,11 @@ export default function BulletinProductsPage() {
         title="GMS alerts"
       />
       <PublishedProducts
-        emptyHeading="No green alert in effect for"
+        emptyHeading={
+          <WhileKnown over="No green alert at the last update for">
+            No green alert in effect for
+          </WhileKnown>
+        }
         emptyNote={WARNINGS_ELSEWHERE}
         kinds={
           Object.keys(

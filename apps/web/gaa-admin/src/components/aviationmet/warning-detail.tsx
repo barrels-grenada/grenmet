@@ -31,12 +31,18 @@ import {
   statusLabel,
   validateCancelReason,
 } from "@/lib/aviationmet/warnings";
+import { useAccountClient } from "@/lib/page-account-client";
 import { useInView } from "./use-in-view";
 import { useSecondPerson } from "./use-second-person";
 
-export function who(id: string | null | undefined, me: string | null): string {
+/** "you", or first and last name. Without a name on record, the start of the id. */
+export function who(
+  id: string | null | undefined,
+  name: string | null | undefined,
+  me: string | null
+): string {
   if (!id) return "";
-  return id === me ? "you" : `user ${id.slice(0, 8)}`;
+  return id === me ? "you" : (name ?? `user ${id.slice(0, 8)}`);
 }
 
 export function timeline(
@@ -46,19 +52,19 @@ export function timeline(
   const rows: { at: string; text: string }[] = [
     {
       at: warning.created_at,
-      text: `Drafted by ${who(warning.drafted_by, me)}`,
+      text: `Drafted by ${who(warning.drafted_by, warning.drafted_by_name, me)}`,
     },
   ];
   if (warning.checked_at) {
     rows.push({
       at: warning.checked_at,
-      text: `Checked by ${who(warning.checked_by, me)}`,
+      text: `Checked by ${who(warning.checked_by, warning.checked_by_name, me)}`,
     });
   }
   if (warning.issued_at) {
     rows.push({
       at: warning.issued_at,
-      text: `Issued by ${who(warning.issued_by, me)}${
+      text: `Issued by ${who(warning.issued_by, warning.issued_by_name, me)}${
         warning.sequence ? `, number ${warning.sequence}` : ""
       }`,
     });
@@ -66,7 +72,7 @@ export function timeline(
   if (warning.cancelled_at) {
     rows.push({
       at: warning.cancelled_at,
-      text: `Cancelled by ${who(warning.cancelled_by, me)}${
+      text: `Cancelled by ${who(warning.cancelled_by, warning.cancelled_by_name, me)}${
         warning.cancel_reason ? `: ${warning.cancel_reason}` : ""
       }`,
     });
@@ -171,8 +177,12 @@ function ReviewControls({
   warning: WarningDetail;
 }) {
   const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
-  const check = useAviationmetCheckWarning();
-  const issue = useAviationmetIssueWarning();
+  const check = useAviationmetCheckWarning({
+    client: { client: useAccountClient() },
+  });
+  const issue = useAviationmetIssueWarning({
+    client: { client: useAccountClient() },
+  });
   const checkState = checkRule(warning, me, now, secondPerson);
   const issueState = issueRule(warning, me, now, secondPerson);
   const path = { warning_id: warning.id };
@@ -224,7 +234,9 @@ function CancelControls({
   options: Options;
   warning: WarningDetail;
 }) {
-  const cancel = useAviationmetCancelWarning();
+  const cancel = useAviationmetCancelWarning({
+    client: { client: useAccountClient() },
+  });
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);

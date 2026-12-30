@@ -14,7 +14,7 @@ const fields = { from: "2026-12-21T06:00", to: "2026-12-21T18:00" };
 
 function form(body: Record<string, string>, origin = ORIGIN) {
   return new Request(`${ORIGIN}/api/org/gaa/log/olg_1/handovers`, {
-    body: new URLSearchParams(body),
+    body: new URLSearchParams({ writer: "user-a", ...body }),
     headers: { host: "ops.barrels.gd", origin },
     method: "POST",
   });
@@ -99,6 +99,17 @@ describe("POST .../log/<logId>/handovers", () => {
     const cookie = response.headers.get("set-cookie") ?? "";
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Path=/gaa/log/handovers");
+  });
+
+  it("keeps no words of somebody else, or of nobody known", async () => {
+    for (const writer of ["user-b", ""]) {
+      const response = await POST(form({ ...fields, note: "Theirs", writer }), {
+        params,
+      });
+      expect(response.status).toBe(303);
+      expect(response.cookies.get("ops_draft0")).toBeUndefined();
+    }
+    expect(handOver).not.toHaveBeenCalled();
   });
 
   it("shows a kept note only to the person who typed it", async () => {

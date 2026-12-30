@@ -213,8 +213,8 @@ and only the reviewed events of `analytics-policy.ts`.
 
 | Site | Consent-gated PostHog |
 | --- | --- |
-| Events discovery, Signal | On after Accept, once the key is deployed: `web-events` and `web-signal` receive both names, and their security policy lists the PostHog ingest hosts in `connect-src`. Both privacy pages name PostHog |
-| Weather, MBIA | Off. They are GAA's and GMS's sites, whose data those clients own (ADR-0033), and their analytics stay separate from Barrels' own (#2672). They wait for the owner's decision on a separate PostHog project and key per client; `web-gms` and `web-mbia` receive no key and the code ignores one if it arrives |
+| Events discovery, Signal | On after Accept, once the key is deployed: `web-events` receives both names, Signal reads them from its Pages build variables, and their security policy lists the PostHog ingest hosts in `connect-src`. Both privacy pages name PostHog |
+| Weather, MBIA | Off. They are GAA's and GMS's sites, whose data those clients own (ADR-0033), and their analytics stay separate from Barrels' own (#2672). They wait for the owner's decision on a separate PostHog project and key per client; `web-gms` and the MBIA build receive no key and the code ignores one if it arrives |
 | Docs, Elections | Off: static exports have no `/runtime-env.js`, so no key reaches them |
 | barrels.gd | Off: the static build has no run-time settings |
 
@@ -292,8 +292,14 @@ counters use status classes and coarse timings, with 14-day expiration and a
 Next.js/PostHog producer was removed: API status totals are the available auth
 aggregate, not a claim of end-to-end workflow completion.
 
-ARQ records four scheduled job completion/failure totals after the operation,
-with atomic Redis deduplication by a hash of the execution ID. A worker heartbeat
+ARQ records completion and failure totals for the job names in
+`operational_metrics.COUNTED_JOBS`. Daily totals expire after 14 days.
+Redis counts the same job, execution and outcome only once within an hour.
+Each marker uses a hash of the job name and execution ID. The one-hour expiry
+limits memory use on the queue server, so a later replay can count again.
+Delivery retries still follow the durable outbox rules.
+
+A worker heartbeat
 means a successful CAP polling run, not startup and not proof that every queued
 business operation succeeded. Individual delivery failures remain in their
 existing durable outboxes/Sentry. Outbox dead letters and backlog are now
@@ -438,6 +444,16 @@ reads a secret of the same name from the `production` environment for its own
 backup run; if that workflow is ever scheduled for production, give it a separate
 Better Stack heartbeat, because two jobs pinging one heartbeat hide each other's
 failures.
+
+### Server errors from the web apps
+
+`src/instrumentation.ts` starts Sentry on each web server and reports errors that
+happen before a page reaches the browser. One server process sends the same fault at
+most 3 times an hour and 10 events an hour in all
+(`packages/ui/src/lib/sentry-server-limit.ts`), so an API outage does not
+quickly use up the monthly allowance. On Workers the limit counts per isolate, so there it
+is no firm cap. The server log names the place of a fault that was not sent. Counts in
+Sentry are a sign of a fault, not its size.
 
 ### Sentry releases, crons and alert rules
 

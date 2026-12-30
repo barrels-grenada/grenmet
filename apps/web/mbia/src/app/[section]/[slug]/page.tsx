@@ -2,12 +2,17 @@ import { allPages } from "content-collections";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CarParkStatus } from "@/components/car-park-status";
 import { MdxContent } from "@/components/mdx-content";
 import { SectionHero } from "@/components/section-hero";
 import { getPage, getSectionPages } from "@/lib/content";
 import { formatDate } from "@/lib/content-utils";
 import type { Section } from "@/lib/nav";
 import { SECTION_LABELS, SECTIONS } from "@/lib/nav";
+
+const RELATED_PAGES = 8;
+/** The one content page with something live on it. */
+const PARKING_PAGE = "travel/parking-at-mbia";
 
 export function generateStaticParams() {
   return allPages
@@ -56,7 +61,7 @@ export default async function ContentPage({
   }
   const related = getSectionPages(section)
     .filter((p) => p.slug !== slug)
-    .slice(0, 4);
+    .slice(0, RELATED_PAGES);
 
   return (
     <>
@@ -66,20 +71,23 @@ export default async function ContentPage({
         eyebrowHref={`/${section}`}
         title={page.title}
       />
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 lg:grid-cols-[1fr_280px] lg:px-8">
-        <article className="prose prose-slate prose-headings:font-display prose-a:text-gaa-sea prose-headings:text-gaa-navy prose-strong:text-gaa-ink max-w-none">
-          <MdxContent code={page.body} />
-        </article>
+      <div className="mx-auto grid max-w-[80rem] gap-12 px-5 py-12 lg:grid-cols-[1fr_20rem] lg:py-20">
+        <div className="min-w-0">
+          {`${section}/${slug}` === PARKING_PAGE && <CarParkStatus />}
+          <article className="prose max-w-[70ch] [&_:is(h2,h3,h4)_strong]:text-inherit">
+            <MdxContent code={page.body} />
+          </article>
+        </div>
         {related.length > 0 && (
           <aside aria-label="Related pages">
-            <p className="text-gaa-muted text-xs font-semibold tracking-[0.2em] uppercase">
+            <h2 className="text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
               More in {SECTION_LABELS[section]}
-            </p>
-            <ul className="border-gaa-rule mt-4 space-y-1 border-l">
+            </h2>
+            <ul className="border-gaa-ink mt-4 gap-x-12 border-t-[3px] sm:grid sm:grid-cols-2 lg:block">
               {related.map((p) => (
-                <li key={p.slug}>
+                <li className="border-gaa-rule border-b-2" key={p.slug}>
                   <Link
-                    className="text-gaa-muted hover:text-gaa-navy block px-4 py-2 text-sm transition-colors"
+                    className="flex min-h-13 items-center py-2 leading-snug font-bold underline-offset-[5px] hover:underline"
                     href={`/${section}/${p.slug}`}
                   >
                     {p.title}
@@ -87,6 +95,12 @@ export default async function ContentPage({
                 </li>
               ))}
             </ul>
+            <Link
+              className="mt-3 inline-flex min-h-11 items-center font-bold underline underline-offset-[5px]"
+              href={`/${section}`}
+            >
+              All of {SECTION_LABELS[section]}
+            </Link>
           </aside>
         )}
       </div>

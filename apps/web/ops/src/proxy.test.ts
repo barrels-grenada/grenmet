@@ -32,6 +32,23 @@ describe("proxy", () => {
     expect(location.searchParams.get("returnTo")).toBe("/gaa");
   });
 
+  it("opens the unlock page, and leaves /unlock to an organisation", () => {
+    const page = proxy(request("/auth/unlock?returnTo=%2Fgaa"));
+    expect(page.headers.get("location")).toBeNull();
+    expect(proxy(request("/unlock")).headers.get("location")).toContain(
+      "/signin?returnTo=%2Funlock"
+    );
+  });
+
+  it("lets the server decide between unlock and sign-in when there is a session", () => {
+    const response = proxy(
+      request("/signin?returnTo=%2Fgaa", "ops_session=abc")
+    );
+    expect(response.headers.get("location")).toContain(
+      "/auth/start?returnTo=%2Fgaa"
+    );
+  });
+
   it("answers 401 to a signed-out poll instead of redirecting it", () => {
     expect(proxy(request("/api/picture/gaa")).status).toBe(401);
   });
@@ -75,6 +92,10 @@ describe("posts without a session cookie", () => {
     ["log/olg_1/airport", "/gaa/log/airports"],
     ["handovers/h_1/acknowledge", "/gaa/log/handovers/h_1"],
     ["handovers/h_1/take-back", "/gaa/log/handovers/h_1"],
+    ["requests/r_1/change", "/gaa/requests/r_1"],
+    ["requests/found-items", "/gaa/requests/found-items"],
+    ["requests/found-items/i_1/change", "/gaa/requests/found-items/i_1"],
+    ["requests/settings", "/gaa/requests/settings"],
   ])("%s", (route, page) => {
     const path = `gaa/${route}`;
 

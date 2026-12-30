@@ -24,9 +24,12 @@ const OUTLOOK_DOMAINS = new Set([
   "msn.com",
 ]);
 
-/** The mail service of the address first, then the other: a work or school
- * address may sit on either, so both are offered. */
-export function mailLinksFor(email: string): readonly MailLink[] {
+const GMAIL_DOMAINS = new Set(["gmail.com", "googlemail.com"]);
+
+/** The inbox of the address, or null: a work or school address does not say
+ * where its mail is, and a wrong button is worse than none. */
+export function mailLinkFor(email: string): MailLink | null {
   const domain = email.split("@").pop()?.toLowerCase() ?? "";
-  return OUTLOOK_DOMAINS.has(domain) ? [OUTLOOK, GMAIL] : [GMAIL, OUTLOOK];
+  if (GMAIL_DOMAINS.has(domain)) return GMAIL;
+  return OUTLOOK_DOMAINS.has(domain) ? OUTLOOK : null;
 }

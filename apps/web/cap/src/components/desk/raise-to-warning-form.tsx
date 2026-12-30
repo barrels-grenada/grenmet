@@ -18,6 +18,7 @@ import {
   WARNING_COLOURS,
 } from "@/lib/desk/escalations";
 import { colourWord } from "@/lib/desk/ibf";
+import { pageAccount } from "@/lib/desk/page-account";
 
 const OPTION =
   "flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md border border-gm-border px-3 py-2 text-center font-semibold text-caption leading-caption has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gm-blue";
@@ -67,12 +68,15 @@ export function RaiseToWarningForm({
     if (!canRaise) return;
     setError(null);
     startTransition(async () => {
-      const outcome = await raiseToWarningAction({
-        awarenessLevel: colour,
-        overrideReason: reason.trim() === "" ? null : reason.trim(),
-        productId,
-        revision,
-      });
+      const outcome = await raiseToWarningAction(
+        {
+          awarenessLevel: colour,
+          overrideReason: reason.trim() === "" ? null : reason.trim(),
+          productId,
+          revision,
+        },
+        pageAccount()
+      );
       if (!outcome.ok) {
         setError(outcome.error);
         return;

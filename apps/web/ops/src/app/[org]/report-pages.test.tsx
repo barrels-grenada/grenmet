@@ -25,6 +25,9 @@ vi.mock("@/components/shell", () => ({
 }));
 const hasSafety = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/safety/load", () => ({ hasSafety }));
+vi.mock("@/lib/actions", () => ({
+  membershipFor: () => Promise.resolve(undefined),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({

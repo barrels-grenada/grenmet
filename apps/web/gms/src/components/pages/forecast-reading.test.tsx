@@ -95,6 +95,17 @@ describe("ForecastReading", () => {
     }
   });
 
+  it("shows no chance of rain for a day where it was not given", () => {
+    const { container } = render(
+      <ForecastReading
+        kind="evening"
+        values={{ day1Date: "2026-12-21", day1RainChance: "Not given" }}
+      />
+    );
+    expect(texts(container, "td").at(-1)).toBe("—");
+    expect(container.textContent).not.toContain("Not given");
+  });
+
   it("leaves out undated days, empty facts and incomplete sections", () => {
     const { container } = render(
       <ForecastReading

@@ -13,8 +13,8 @@ import {
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useId, useRef, useState } from "react";
-import { grenadaTime } from "@/components/desk/desk-panels";
 import { levelWords } from "@/lib/desk/board";
+import { grenadaTime } from "@/lib/desk/board-time";
 import type { PublishStep } from "@/lib/desk/publish-steps";
 
 /** Where the focus goes when a dialog closes. */

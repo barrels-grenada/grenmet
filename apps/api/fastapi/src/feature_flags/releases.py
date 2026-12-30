@@ -1,0 +1,95 @@
+"""Release switches: unfinished work that is already in the code, switched off.
+
+How to use one: ``docs/agents/landing-switched-off.md``. A release switch is a
+feature flag that needs no database row to be on where the work is tried out. It is
+on in ``local``, on staging once ``staging`` is true, and never in production: there
+only a row that the owner creates in admin can switch it on. A row decides wherever
+there is one, so it can also switch the work off on staging.
+
+For a switch that stays (a paid feature, a pilot), use ``keys.py``. Who may use a
+finished product is an entitlement (``src/organisations/entitlements.py``).
+"""
+
+from dataclasses import dataclass
+from datetime import date
+
+from .schemas import Environment
+
+
+@dataclass(frozen=True)
+class ReleaseSwitch:
+    #: Kebab-case, like every flag key. A finished switch's key is never used again:
+    #: its old row in production could switch the new work on.
+    key: str
+    #: The GitHub issue that holds the whole feature and is closed by the removal.
+    issue: int
+    #: The day by which the switch and the code of the old way are gone.
+    remove_by: date
+    #: True once the parts that are in work together on staging.
+    staging: bool = False
+    #: True when all of it happens in the browser, so no route or job has to ask.
+    screen_only: bool = False
+
+    @property
+    def environments(self) -> list[Environment]:
+        return ["local", "staging"] if self.staging else ["local"]
+
+
+#: The eRegister keeps what an observer typed in the browser until it is saved.
+#: Before it is on in production: two tabs may hold the same hour. Removing it in one
+#: must wait for what is typed in the other (`dropSame` in `eregister-typed.ts`).
+EREGISTER_KEEPS_TYPED = ReleaseSwitch(
+    key="eregister-keeps-typed",
+    issue=3041,
+    remove_by=date(2027, 3, 12),
+    staging=True,
+    screen_only=True,
+)
+
+#: Lessons, paths and levels in the HR app.
+TRAINING_COURSE = ReleaseSwitch(
+    key="hr-training-course",
+    issue=1890,
+    remove_by=date(2027, 3, 19),
+    staging=True,
+)
+
+#: The Met Office's shift page, its handover and the record of what was sent (GMS Admin).
+MET_SHIFT_PAGE = ReleaseSwitch(
+    key="met-shift-page",
+    issue=4977,
+    remove_by=date(2027, 3, 19),
+    staging=True,
+)
+
+#: The TAF desk stops a TAF with a coding error, or one before its time, instead of only
+#: saying so.
+MET_TAF_CODE_RULES = ReleaseSwitch(
+    key="met-taf-code-rules",
+    issue=4980,
+    remove_by=date(2027, 3, 19),
+    staging=True,
+)
+
+#: A job suggests roles and a superuser confirms them (ADR-0055). On at staging, so that
+#: the owner can check the list of roles for each job there. Off in production until the
+#: owner has agreed to the lists.
+JOB_ROLES = ReleaseSwitch(
+    key="job-roles",
+    issue=5143,
+    remove_by=date(2027, 3, 26),
+    staging=True,
+)
+
+#: Every switch of this file, one a line. Remove its constant with its line.
+RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
+    EREGISTER_KEEPS_TYPED,
+    TRAINING_COURSE,
+    MET_SHIFT_PAGE,
+    MET_TAF_CODE_RULES,
+    JOB_ROLES,
+)
+
+
+def find(key: str) -> ReleaseSwitch | None:
+    return next((switch for switch in RELEASE_SWITCHES if switch.key == key), None)

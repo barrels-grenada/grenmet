@@ -78,3 +78,36 @@ def staff_added(*, department: str, roles: tuple[str, ...]) -> layout.EmailCard:
         ),
     )
     return layout.with_subject(STAFF_ADDED_SUBJECT, card)
+
+
+def staff_invited(
+    *,
+    organisation: str,
+    department: str,
+    job: str | None,
+    invited_by: str | None,
+    roles: tuple[str, ...],
+    url: str,
+) -> layout.EmailCard:
+    """The first email to a new member of staff. The link explains; it signs nobody in."""
+    subject = f"{invited_by or 'An administrator'} added you to {organisation}"
+    rows = [layout.Row("Department", department)]
+    if job:
+        rows.append(layout.Row("Job", job))
+    if roles:
+        rows.append(layout.Row("Your access", ", ".join(roles)))
+    card = layout.EmailCard(
+        title=subject,
+        paragraphs=("Set up your work account. It takes about a minute.",),
+        rows=tuple(rows),
+        primary=layout.Action("Open invitation", url),
+        quiet=(
+            "The button works for 7 days. After that, sign in with this email address "
+            "and the code we send you."
+        ),
+        footer=(
+            f"You are getting this email because an administrator of {organisation} "
+            "added this address as staff. Did you not expect this? You can ignore it."
+        ),
+    )
+    return layout.with_subject(subject, card)

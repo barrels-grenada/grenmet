@@ -294,7 +294,20 @@ the streak, passport, achievements and cards. A section that cannot be read says
 so in one sentence and the rest of the page still works. "Personal info" holds
 the Details block and, for a person who is not staff, the Staff tools request.
 
+A new member of staff ends here from the invitation: `/welcome/work` ("Choose a quick
+way back in", two choice cards side by side from 768px, "Not now" as a quiet link) and
+`/work?new=1` ("You're set", two cards, one main button for the first app, other apps as
+rows). Both carry "Step n of 4" above the title (`AccountPage` `step`), as the sign-in
+pages before them do.
+
 Organisations (memberships, the invitation page, the organisation rewards admin
 and the venue code) use the same blocks. The venue code page keeps its large QR
 and code for reading across a counter; the rewards admin keeps one section per
 job with its own empty and error state.
+
+"Ask to join" (`/organisations/join`) is where every app sends an account it
+refuses: one field (name or code), one sentence on what the administrator will
+see, one main button. The answer reads the same whether or not the name was
+found. Open requests sit on Organisations: the person's own with Cancel, and for
+owners and admins Decline and Accept side by side (full width on a phone, at the
+row's end from tablet up; 44 px high wherever the screen is touched).

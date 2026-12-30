@@ -66,6 +66,8 @@ from src.notifications.models import (
     NotificationOccurrence,
     OutboundEmail,
 )
+from src.organisations import join_requests
+from src.organisations.models import JoinRequest
 from src.orm import Base
 from src.outbox import Outbox, OutboxStatus
 from src.subscriptions import service as subscription_service
@@ -96,6 +98,7 @@ class PurgeResult:
     username_holds: int = 0
     username_renames: int = 0
     auth_challenges: int = 0
+    join_requests: int = 0
 
     @property
     def total(self) -> int:
@@ -111,6 +114,7 @@ class PurgeResult:
             + self.username_holds
             + self.username_renames
             + self.auth_challenges
+            + self.join_requests
         )
 
 
@@ -241,6 +245,11 @@ async def purge_expired(
         auth_challenges=await _delete_batched(
             session, AuthChallenge, AuthChallenge.expires_at < challenge_cutoff
         ),
+        join_requests=await _delete_batched(
+            session,
+            JoinRequest,
+            JoinRequest.updated_at < now - join_requests.KEEP_FOR,
+        ),
     )
     logger.info(
         "Retention purge finished",
@@ -256,6 +265,7 @@ async def purge_expired(
             "username_holds": result.username_holds,
             "username_renames": result.username_renames,
             "auth_challenges": result.auth_challenges,
+            "join_requests": result.join_requests,
         },
     )
     return result

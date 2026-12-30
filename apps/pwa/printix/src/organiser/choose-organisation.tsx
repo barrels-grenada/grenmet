@@ -1,4 +1,6 @@
 import type { TicketingOrganiserOrganisation } from "@barrelsgd/api-client";
+import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
+import { env } from "@/env";
 import type { Problem } from "@/organiser/errors";
 import { problemMessage } from "@/organiser/errors";
 import { ALERT, BUTTON_PRIMARY, BUTTON_ROW, NOTE } from "@/organiser/styles";
@@ -49,10 +51,17 @@ export function ChooseOrganisation({
   }
   if (organisations.length === 0) {
     return (
-      <p className={NOTE} role="status">
-        Your account has no Printix role yet. Ask Barrels to give you an
-        organiser or gate lead role.
-      </p>
+      <section className="flex flex-col gap-4">
+        <p className={NOTE} role="status">
+          Your account has no Printix role yet. Ask to join, and your
+          organisation decides.
+        </p>
+        <AskToJoin
+          app="ticketing"
+          authUrl={env.VITE_AUTH_URL}
+          className={`${BUTTON_PRIMARY} flex items-center justify-center`}
+        />
+      </section>
     );
   }
   return (

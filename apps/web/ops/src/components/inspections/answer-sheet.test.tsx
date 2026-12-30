@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { unsaved } from "@/lib/unsaved";
 import { AnswerSheet } from "./answer-sheet";
+import { PointForm } from "./point-form";
 
 const post = vi.fn();
 const LIGHTS: Criterion = {
@@ -29,6 +30,8 @@ const PHOTO = "00000000-0000-4000-8000-0000000000bb";
 const HOUR = 3_600_000;
 const COUNT = /1 of 2 points answered/u;
 const NOTE = /^Note/u;
+const SOMEBODY = /^Somebody else gave the answer/u;
+const AT_ONCE = /^What you did at once/u;
 
 function reply(status: number, body: object) {
   post.mockImplementationOnce(() =>
@@ -121,7 +124,46 @@ describe("answering a point", () => {
     expect(post).not.toHaveBeenCalled();
     expect(friction.getByLabelText("How serious")).toBeVisible();
     fireEvent.change(field, { target: { value: "0.6" } });
-    expect(friction.queryByLabelText("How serious")).toBeNull();
+    expect(friction.getByLabelText("How serious")).not.toBeVisible();
+  });
+
+  it("keeps the details of a fault while its number is corrected", async () => {
+    const { friction } = draw();
+    const field = friction.getByRole("spinbutton", { name: "Friction" });
+    fireEvent.change(field, { target: { value: "0.2" } });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    fireEvent.change(friction.getByLabelText("How serious"), {
+      target: { value: "critical" },
+    });
+    fireEvent.change(friction.getByLabelText(AT_ONCE), {
+      target: { value: "Closed the runway" },
+    });
+    // Between two numbers the field is empty or in range for a moment.
+    for (const value of ["", "0.6", "0.3"]) {
+      fireEvent.change(field, { target: { value } });
+    }
+    expect(friction.getByLabelText("How serious")).toBeVisible();
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save the fault" }));
+    await screen.findByText(COUNT);
+    expect(sent(0)).toMatchObject({
+      immediate_action: "Closed the runway",
+      severity: "critical",
+      value: "0.3",
+    });
+  });
+
+  it("sends no details of a fault with a number that is in order", async () => {
+    const { friction } = draw();
+    const field = friction.getByRole("spinbutton", { name: "Friction" });
+    fireEvent.change(field, { target: { value: "0.2" } });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    fireEvent.change(field, { target: { value: "0.6" } });
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await screen.findByText(COUNT);
+    expect(sent(0)).not.toHaveProperty("severity");
+    expect(sent(0)).not.toHaveProperty("immediate_action");
   });
 
   it("sends a photo at once and carries its id with the answer", async () => {
@@ -236,6 +278,94 @@ describe("answering a point", () => {
     const { lights } = draw();
     fireEvent.click(lights.getByRole("button", { name: "Not checked" }));
     expect(lights.getByLabelText("Why")).toBeRequired();
+  });
+});
+
+describe("a note or photo after the answer is saved", () => {
+  async function answered() {
+    const { lights } = draw();
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    await screen.findByText(COUNT);
+    expect(lights.queryByRole("button", { name: "Save" })).toBeNull();
+    return lights;
+  }
+
+  it("can save a note with the same answer", async () => {
+    const lights = await answered();
+    fireEvent.input(lights.getByLabelText(NOTE), {
+      target: { value: "Two are dim" },
+    });
+    expect(unsaved.size).toBe(1);
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(sent(1)).toMatchObject({ answer: "pass", note: "Two are dim" });
+    await waitFor(() => expect(unsaved.size).toBe(0));
+  });
+
+  it("can save a photo with the same answer, and take it off again", async () => {
+    const lights = await answered();
+    reply(201, { id: PHOTO });
+    fireEvent.change(lights.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    await lights.findByRole("img", { name: "Edge lights, photo 1" });
+    expect(unsaved.size).toBe(1);
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    expect(sent(2)).toMatchObject({ answer: "pass", photo_ids: PHOTO });
+    await waitFor(() => expect(unsaved.size).toBe(0));
+    fireEvent.click(
+      lights.getByRole("button", { name: "Take the last photo off" })
+    );
+    expect(unsaved.size).toBe(1);
+    fireEvent.click(lights.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(unsaved.size).toBe(0));
+    expect(lights.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+});
+
+describe("the answer of somebody else", () => {
+  it("does not put their words under another name", () => {
+    render(
+      <PointForm
+        action="/api/org/gaa/inspections/ins_1/answer"
+        criterion={LIGHTS}
+        known={[]}
+        once=""
+        onSaved={vi.fn()}
+        own={false}
+        photos="/api/photos/gaa"
+        place={null}
+        saved={{
+          choice: null,
+          immediate_action: "Switched it off",
+          known_finding_id: null,
+          location: "Light 14",
+          note: "Seen from the car",
+          number: null,
+          photo_ids: [PHOTO],
+          raise_now: false,
+          result: "fail",
+          severity: "high",
+          severity_reason: null,
+          text: null,
+        }}
+        skew={() => 0}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Fault" }));
+    expect(screen.getByLabelText(NOTE)).toHaveValue("");
+    expect(screen.getByLabelText(AT_ONCE)).toHaveValue("");
+    expect(screen.getByDisplayValue("Light 14")).toBeVisible();
+    expect(screen.getByText(SOMEBODY)).toBeVisible();
+    fireEvent.change(screen.getByLabelText(NOTE), {
+      target: { value: "Mine" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByLabelText(NOTE)).toHaveValue("");
   });
 });
 

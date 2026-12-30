@@ -2,6 +2,7 @@
 
 import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { useEffect, useRef, useState } from "react";
+import { useUnsavedText } from "@/components/use-unsent-photo";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
@@ -50,6 +51,9 @@ const STILL_SENDING: Said = {
 };
 const PHOTO_WAITS: Said = {
   text: "A photo on this page did not go out yet, so nothing was sent. Wait for it, send it again or leave it out first.",
+};
+const LEAVING: Said = {
+  text: "This is not saved yet. Save it first, or press the link again to leave without it.",
 };
 const NO_ANSWER: Said = {
   next: "look",
@@ -226,6 +230,9 @@ export function KeptForm({
     setBusy(false);
     setSaid(last || ends ? OTHER_FORM_LAST : OTHER_FORM);
   }
+
+  // A new object each time, so that the focus comes back to the words.
+  useUnsavedText(own, () => setSaid({ ...LEAVING }));
 
   useEffect(() => {
     if (keep && own.current) putBack(own.current, action, keep);

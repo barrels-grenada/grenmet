@@ -23,6 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const STOPPED = /^This is not saved yet/u;
 const NEW_TAB = /in a new tab$/u;
 
 /** Whether the browser would ask before the page is left. */
@@ -344,5 +345,40 @@ describe("KeptForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("is not saved");
     expect(goTo).not.toHaveBeenCalled();
     expect(field.value).toBe("A long day and a night");
+  });
+});
+
+describe("a link on an iPhone, which never asks before a page is left", () => {
+  function pressLink() {
+    const link = document.createElement("a");
+    link.href = "/gaa/work";
+    document.body.append(link);
+    return { link, press: () => fireEvent.click(link) };
+  }
+
+  it("stops once at text that is not saved, and then lets the person go", () => {
+    vi.stubGlobal("navigator", { maxTouchPoints: 5, userAgent: "iPhone" });
+    const field = draw();
+    fireEvent.input(field, { target: { value: "A longer day" } });
+    const { link, press } = pressLink();
+    expect(press()).toBe(false);
+    expect(screen.getByText(STOPPED)).toHaveFocus();
+    expect(press()).toBe(true);
+    // What is typed after that is new.
+    fireEvent.input(field, { target: { value: "The longest day" } });
+    expect(press()).toBe(false);
+    link.remove();
+  });
+
+  it("leaves a link alone when nothing is typed, or the browser asks itself", () => {
+    vi.stubGlobal("navigator", { maxTouchPoints: 5, userAgent: "iPhone" });
+    render(<KeptForm action="/x">{null}</KeptForm>);
+    const { link, press } = pressLink();
+    expect(press()).toBe(true);
+    cleanup();
+    vi.stubGlobal("navigator", { maxTouchPoints: 0, userAgent: "Macintosh" });
+    fireEvent.input(draw(), { target: { value: "A longer day" } });
+    expect(press()).toBe(true);
+    link.remove();
   });
 });

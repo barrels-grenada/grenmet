@@ -2,7 +2,7 @@
 
 import type { Criterion, OpenFinding } from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { BUTTON, FIELD, LINK } from "@/components/controls";
 import { FaultFields } from "@/components/inspections/fault-fields";
 import { Answered } from "@/components/inspections/record";
@@ -211,6 +211,12 @@ function PhotoFirst({ waits }: Readonly<{ waits: boolean }>) {
 const photosOf = (own: boolean, saved: Shown | undefined) =>
   own ? (saved?.photo_ids ?? []) : [];
 
+/** What was saved without the words of somebody else: they would go under a new name. */
+const wordsOf = (own: boolean, saved: Shown | undefined) =>
+  own || !saved
+    ? saved
+    : { ...saved, immediate_action: null, note: null, severity_reason: null };
+
 /** The number or the words that were saved, as the field shows them. */
 function savedValue(saved: Shown | undefined) {
   return String(saved?.number ?? saved?.text ?? "");
@@ -308,11 +314,54 @@ function PlainFault({
           known={known}
           place={place}
           plain
-          saved={saved?.result === "fail" ? saved : undefined}
+          saved={saved}
         />
       </details>
     </noscript>
   );
+}
+
+/**
+ * What a fault needs. It stays while the answer changes, closed and not sent when
+ * that is no fault: a number passes "7" on its way from "75" to "57".
+ */
+function FaultPart({
+  drafting,
+  fault,
+  ...fields
+}: Readonly<{
+  criterion: Criterion;
+  drafting: boolean;
+  fault: boolean;
+  known: OpenFinding[];
+  place: string | null;
+  saved: Shown | undefined;
+}>) {
+  const { criterion } = fields;
+  return (
+    <>
+      {drafting && criterion.kind !== "text" ? (
+        <fieldset
+          className={fault ? "min-w-0 space-y-3" : "hidden"}
+          disabled={!fault}
+          hidden={!fault}
+        >
+          <legend className="sr-only">The fault: {criterion.label}</legend>
+          <FaultFields {...fields} />
+        </fieldset>
+      ) : null}
+      <PlainFault {...fields} />
+    </>
+  );
+}
+
+function OthersWords({ shown }: Readonly<{ shown: boolean }>) {
+  return shown ? (
+    <p className="text-muted-foreground">
+      Somebody else gave the answer above. Their words and photos stay with it;
+      yours go with the new one.
+    </p>
+  ) : null;
 }
 
 /**
@@ -351,7 +400,7 @@ export function PointForm({
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [value, setValue] = useState(savedValue(saved));
-  const [note, setNote] = useState(saved?.note ?? "");
+  const [note, setNote] = useState(wordsOf(own, saved)?.note ?? "");
   const [photos, setPhotos] = useState(photosOf(own, saved));
   /** Saved from this page, so its photos are this person's. */
   const [answeredHere, setAnsweredHere] = useState(false);
@@ -362,6 +411,9 @@ export function PointForm({
   const [notesOpen, setNotesOpen] = useState(false);
   /** Counts up to empty the photo field. */
   const [emptied, setEmptied] = useState(0);
+  const field = useRef<HTMLInputElement>(null);
+  const mine = own || answeredHere;
+  const earlier = wordsOf(mine, saved);
   const send = useSameSend(() => Date.now() + skew());
   const measured = criterion.kind === "number" || criterion.kind === "text";
   const fault = draft !== null && fails(criterion, { answer: draft, value });
@@ -393,12 +445,19 @@ export function PointForm({
     }
   }
 
+  /** Under a saved answer a new note or photo needs its own way to be saved. */
+  function addTo() {
+    if (saved && draft === null) setDraft(answerOf(saved));
+    // Taking a photo off is no typing, so the form does not notice it itself.
+    if (field.current?.form) unsaved.add(field.current.form);
+  }
+
   /** Back to what is saved: nothing of the answer that was given up stays. */
   function cancel() {
     setDraft(null);
     setValue(savedValue(saved));
-    setNote(saved?.note ?? "");
-    setPhotos(photosOf(own || answeredHere, saved));
+    setNote(earlier?.note ?? "");
+    setPhotos(photosOf(mine, saved));
     setUnsent(false);
     setNotesOpen(false);
     setEmptied((times) => times + 1);
@@ -427,7 +486,12 @@ export function PointForm({
         <Answered answer={saved} criterion={criterion} photos={photosAt} />
       ) : null}
       <KeptForm action={action} className="space-y-3" once={once} stay={stay}>
-        <input name="criterion" type="hidden" value={criterion.key} />
+        <input
+          name="criterion"
+          ref={field}
+          type="hidden"
+          value={criterion.key}
+        />
         {measured ? (
           <ValueField
             criterion={criterion}
@@ -443,19 +507,13 @@ export function PointForm({
           disabled={locked}
           drafting={drafting}
         />
-        {fault ? (
-          <FaultFields
-            criterion={criterion}
-            known={known}
-            place={place}
-            saved={saved?.result === "fail" ? saved : undefined}
-          />
-        ) : null}
-        <PlainFault
+        <FaultPart
           criterion={criterion}
+          drafting={drafting}
+          fault={fault}
           known={known}
           place={place}
-          saved={saved}
+          saved={earlier?.result === "fail" ? earlier : undefined}
         />
         <NoteAndPhotos
           asked={{ note: needed, photo: photo && photos.length === 0 }}
@@ -463,9 +521,13 @@ export function PointForm({
           filled={Boolean(note) || photos.length > 0}
           isOpen={notesOpen}
           note={note}
-          onNote={setNote}
+          onNote={(typed) => {
+            setNote(typed);
+            addTo();
+          }}
           onToggle={setNotesOpen}
         >
+          <OthersWords shown={drafting && saved !== undefined && !mine} />
           <PhotoField
             about={criterion.label}
             address={photosAt}
@@ -477,7 +539,10 @@ export function PointForm({
               if (busy) setNotesOpen(true);
               setSending(busy);
             }}
-            onChange={setPhotos}
+            onChange={(ids) => {
+              setPhotos(ids);
+              addTo();
+            }}
             onUnsent={setUnsent}
             product="inspections"
           />

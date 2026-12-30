@@ -445,6 +445,14 @@ backup run; if that workflow is ever scheduled for production, give it a separat
 Better Stack heartbeat, because two jobs pinging one heartbeat hide each other's
 failures.
 
+### Server errors from the web apps
+
+`src/instrumentation.ts` starts Sentry on each web server and reports errors that
+happen before a page reaches the browser. One server process sends the same fault at
+most 3 times an hour and 10 events an hour in all
+(`packages/ui/src/lib/sentry-server-limit.ts`), so an API outage cannot use up the
+monthly allowance. Counts in Sentry are therefore a sign of a fault, not its size.
+
 ### Sentry releases, crons and alert rules
 
 `deploy.yml` marks each successful core deploy in Sentry (release = commit SHA in

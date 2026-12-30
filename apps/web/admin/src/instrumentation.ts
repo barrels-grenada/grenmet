@@ -1,16 +1,19 @@
 import { readPublicEnv } from "@barrelsgd/ui/lib/public-env";
 import type { Instrumentation } from "next";
 
-// Server-side only, and only when a DSN is configured. This app ships no
-// client Sentry SDK on purpose: the public alert pages must stay light on 3G.
-// Errors reach Sentry through `onRequestError` and `reportError`.
+// Sentry is only loaded when a DSN is configured — keeps the SDK out of the
+// dev compile graph entirely when running locally without Sentry.
 const SENTRY_ENABLED = Boolean(readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"));
 
 export async function register() {
   if (!SENTRY_ENABLED) return;
 
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    await import("./sentry.server.config");
+    await import("../sentry.server.config");
+  }
+
+  if (process.env.NEXT_RUNTIME === "edge") {
+    await import("../sentry.edge.config");
   }
 }
 

@@ -22,7 +22,7 @@ export const sentryDataCollection = {
   stackFrameVariables: false,
   frameContextLines: 0,
 };
-interface ErrorEvent {
+export interface ErrorEvent {
   breadcrumbs?: unknown;
   contexts?: unknown;
   exception?: {

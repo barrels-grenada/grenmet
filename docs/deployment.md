@@ -853,7 +853,7 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
 | `barrels-park-staging` | `staging` | `apps/pwa/carpark/out` | `https://api.staging.barrels.gd` | https://park.staging.barrels.gd | Created 27 Dec 2026 behind Cloudflare Access; builds `staging` since 27 Dec 2026. Sign-in needs its address in `BACKEND_CORS_ORIGINS` (`infra/docker/staging.env`) |
-| `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Not created yet; made with the release that opens the app, with its address in `BACKEND_CORS_ORIGINS` of `production.env` |
+| `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Live, 200 (30 Dec 2026); no organisation has the product on production yet |
 
 Bus and Games (`barrels-games`) are in `packages/ui/src/lib/service-catalogue.json`. The probes
 watch them only after `scripts/monitoring/install.sh` has run with this catalogue (a deploy runs it
@@ -1123,7 +1123,7 @@ the end of this section after a host change.
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), both projects live ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging (11 Dec 2026) and production (15 Dec 2026; CSP names https://api.barrels.gd) |
-| Barrels Parking PWA (`apps/pwa/carpark`) | 3039 | https://park.barrels.gd (planned) | https://park.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-park-staging`; `barrels-park`, not created yet; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | Production: 302 to barrels.gd (Cloudflare rule); staging behind Cloudflare Access (27 Dec 2026) |
+| Barrels Parking PWA (`apps/pwa/carpark`) | 3039 | https://park.barrels.gd | https://park.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-park`, `barrels-park-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production (30 Dec 2026); staging behind Cloudflare Access (27 Dec 2026) |
 | Barrels Games (`apps/web/games`) | 3045 | https://games.barrels.gd | https://games.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-games`, `barrels-games-staging`) | 200 on production (27 Dec 2026); staging behind Cloudflare Access |
 | Bishop, staging only, no app in this repository | — | None | https://bishop.staging.barrels.gd | Barrels | Cloudflare, behind Cloudflare Access | Signed out: the Cloudflare Access sign-in (27 Dec 2026) |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
@@ -1208,11 +1208,11 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 67 hosts (27 Dec 2026).** The live rule admits all of them since
-  28 Dec 2026, when `hr.barrels.gd`, `ops.barrels.gd` and `gaa.barrels.gd` opened. Production (31): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 69 hosts (30 Dec 2026).** The live rule admits all of them since
+  30 Dec 2026, when `learn.barrels.gd` and `park.barrels.gd` opened. Production (33): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (36, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`, `learn`, `park`. Staging (36, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `park`, `games`, `learn`, `gaa`, `surface`, `wis2box`,
@@ -1240,7 +1240,10 @@ those files (the test pins the list). Re-run the script only under the condition
   `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.
   Only this host was added, by hand.
 - **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list and in the live rule
-  (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` is not on the list and joins it at its go-live.
+  (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` (`barrels-learn`, builds `main`) joined both on 30 Dec 2026.
+- **Parking (30 Dec 2026).** `park.barrels.gd` (`barrels-park`, builds `main`) is on the list and in the live
+  rule. Visitors get the sign-in page. A release tag without `learn` and `park` on production would
+  remove both from the live rule on `--apply`.
 - **Babydoll (27 Dec 2026).** `babydoll.staging.barrels.gd` is on the staging list and in the
   live rule. Its Pages project `babydoll-site-staging` builds `staging`, behind Cloudflare Access.
   Links to the client's live site on other staging sites come here

@@ -3,15 +3,12 @@ import { getEnv } from "../env";
 import { getAuthConfig } from "./auth-config";
 import { lookForDeletedAccounts } from "./deleted-accounts";
 import { readFastApiIdentity } from "./fastapi-identity";
+import { isFromAnotherSite } from "./request-guards";
+
 export const fastApiStrategy: AuthStrategy = {
   name: "fastapi-session",
   authenticate: async ({ headers, payload }) => {
-    const env = getEnv();
-    const origin = headers.get("origin");
-    if (
-      (origin && origin !== new URL(env.CMS_URL).origin) ||
-      headers.get("sec-fetch-site") === "cross-site"
-    )
+    if (isFromAnotherSite(headers, new URL(getEnv().CMS_URL).origin))
       return { user: null };
     const identity = await readFastApiIdentity(headers, getAuthConfig());
     if (!identity) return { user: null };

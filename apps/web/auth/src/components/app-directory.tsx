@@ -55,7 +55,7 @@ export const APP_GROUPS: readonly AppGroup[] = [
         name: "Weather",
         description: "Forecasts, warnings and news",
         monogram: "Wx",
-        aliases: ["weather", "gms-cms", "cms"],
+        aliases: ["weather"],
       },
       {
         id: "docs",

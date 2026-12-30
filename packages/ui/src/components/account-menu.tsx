@@ -16,6 +16,7 @@ import {
 } from "@barrelsgd/ui/components/ui/dropdown-menu";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { LogOut, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 
 /** The signed-in person, as the calling app read it from its own session. */
 export interface AccountMenuUser {
@@ -51,8 +52,11 @@ export type AccountMenuSignOut =
   | { readonly action: (formData: FormData) => void | Promise<void> };
 
 interface SignedInProps {
-  readonly accountUrl: string;
+  /** Left out in the account app itself. */
+  readonly accountUrl?: string;
   readonly apps?: readonly AccountMenuApp[];
+  /** What this app adds above "Sign out", such as the theme choice. */
+  readonly children?: ReactNode;
   readonly className?: string;
   /** The person's own pages in this app, such as "My plans". */
   readonly links?: readonly AccountMenuApp[];
@@ -85,12 +89,20 @@ function initial(label: string): string {
   return first ? first.toLocaleUpperCase() : "?";
 }
 
+function SignOutLabel() {
+  return (
+    <>
+      <LogOut aria-hidden="true" />
+      Sign out
+    </>
+  );
+}
+
 function SignOutItem({ signOut }: { readonly signOut: AccountMenuSignOut }) {
   if ("page" in signOut) {
     return (
       <DropdownMenuItem className="min-h-11" render={<a href={signOut.page} />}>
-        <LogOut aria-hidden="true" />
-        Sign out
+        <SignOutLabel />
       </DropdownMenuItem>
     );
   }
@@ -110,8 +122,7 @@ function SignOutItem({ signOut }: { readonly signOut: AccountMenuSignOut }) {
         }
         render={<button type="button" />}
       >
-        <LogOut aria-hidden="true" />
-        Sign out
+        <SignOutLabel />
       </DropdownMenuItem>
     </form>
   );
@@ -133,14 +144,27 @@ export function AccountMenu(props: AccountMenuProps) {
     );
   }
 
-  const { accountUrl, apps = [], className, links = [], signOut, user } = props;
+  const {
+    accountUrl,
+    apps = [],
+    children,
+    className,
+    links = [],
+    signOut,
+    user,
+  } = props;
   const name = displayName(user);
   const letter = user.initials ?? initial(name);
+  // The visible initials are part of the name, so voice control finds the menu
+  // (WCAG 2.5.3, #2633).
+  const spoken = name.toLowerCase().startsWith(letter.toLowerCase())
+    ? name
+    : `${letter} ${name}`;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Account menu for ${name}`}
+        aria-label={`Account menu for ${spoken}`}
         className={cn(TRIGGER_CLASS, className)}
         render={<button type="button" />}
       >
@@ -175,12 +199,14 @@ export function AccountMenu(props: AccountMenuProps) {
             </p>
           ) : null}
         </div>
-        <DropdownMenuItem
-          className="bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground mt-1 min-h-11 justify-center font-semibold"
-          render={<a href={accountUrl} />}
-        >
-          Manage your Barrels account
-        </DropdownMenuItem>
+        {accountUrl ? (
+          <DropdownMenuItem
+            className="bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground mt-1 min-h-11 justify-center font-semibold"
+            render={<a href={accountUrl} />}
+          >
+            Manage your Barrels account
+          </DropdownMenuItem>
+        ) : null}
         {links.map((link) => (
           <DropdownMenuItem
             className="mt-1 min-h-11"
@@ -207,6 +233,7 @@ export function AccountMenu(props: AccountMenuProps) {
             </DropdownMenuGroup>
           </>
         ) : null}
+        {children}
         <DropdownMenuSeparator />
         <SignOutItem signOut={signOut} />
       </DropdownMenuContent>

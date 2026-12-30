@@ -57,7 +57,7 @@ export const SIGN_IN_PREFIX = /^sign in/iu;
 export const SIGN_IN_OR_CREATE = /^sign in or create an account/iu;
 export const HR_SIGN_IN = /^sign in or create an account for barrels hr$/iu;
 export const NOBODY_SIGNED_IN = /^you.re signed out$/iu;
-export const ACCOUNT_MENU = /your account menu$/iu;
+export const ACCOUNT_MENU = /^account menu for /iu;
 export const SIGN_OUT_ITEM = /^sign out$/iu;
 
 // The error page a failing page shows: the account, admin and gmsdash route
@@ -125,7 +125,7 @@ export const CANCELLED_MESSAGE = "Cancelled. A CAP Cancel message";
 // Headings of the other sites (tests/staging/sites.ts).
 export const DOCS_HOME = /barrels documentation/iu;
 export const DOCS_SEARCH = /search the documentation/iu;
-export const CMS_SIGN_IN = /sign in with your barrels account/iu;
+export const SIGN_IN_NOT_FINISHED = /^sign-in did not finish$/iu;
 export const MBIA_HOME = /flying out or flying in/iu;
 export const MBIA_CONTACT = /contact us/iu;
 export const SIGNAL_HOME = /daily signal|the latest from signal/iu;
@@ -148,7 +148,7 @@ const AUTH_SIGNED_OUT = "apps/web/auth/src/app/signed-out/page.tsx";
 const AUTH_SIGN_IN_FORM = "apps/web/auth/src/components/SignInForm.tsx";
 const AUTH_EMAIL_FORM = "apps/web/auth/src/components/EmailCodeForm.tsx";
 const AUTH_OPTIONS = "apps/web/auth/src/components/sign-in-options.tsx";
-const AVATAR_MENU = "apps/web/account/src/components/avatar-menu.tsx";
+const AVATAR_MENU = "packages/ui/src/components/account-menu.tsx";
 const ACCOUNT_PROFILE = "apps/web/account/src/app/profile/page.tsx";
 const ACCOUNT_SECURITY = "apps/web/account/src/app/security/page.tsx";
 const SKY_HERO = "apps/web/gms/src/components/home/sky-hero.tsx";
@@ -262,7 +262,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "ACCOUNT_MENU",
     pattern: ACCOUNT_MENU,
-    sources: [at(AVATAR_MENU, `\`${hole("initials")}, your account menu\``)],
+    sources: [at(AVATAR_MENU, `\`Account menu for ${hole("spoken")}\``)],
   },
   {
     name: "SIGN_OUT_ITEM",
@@ -544,12 +544,12 @@ export const APP_WORDS: AppWord[] = [
     ],
   },
   {
-    name: "CMS_SIGN_IN",
-    pattern: CMS_SIGN_IN,
+    name: "SIGN_IN_NOT_FINISHED",
+    pattern: SIGN_IN_NOT_FINISHED,
     sources: [
       at(
-        "apps/web/cms/src/app/(auth)/signin/page.tsx",
-        "<h1>Sign in with your Barrels account</h1>"
+        "packages/ui/src/components/sign-in-not-finished.tsx",
+        'text-balance"> Sign-in did not finish <'
       ),
     ],
   },

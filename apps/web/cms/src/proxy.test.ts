@@ -14,18 +14,19 @@ function request(path: string, cookie?: string): NextRequest {
 }
 
 describe("proxy (signed-out editor visits)", () => {
-  it("redirects a signed-out visit to /admin to sign-in before the editor renders", () => {
+  it("sends a signed-out visit to /admin on to sign-in before the editor renders", () => {
     const response = proxy(request("/admin"));
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
-      "https://cms.barrels.test/signin"
+      "https://cms.barrels.test/auth/start?returnTo=%2Fadmin"
     );
   });
 
-  it("redirects deeper editor paths the same way", () => {
-    const response = proxy(request("/admin/collections/stories"));
-    expect(response.headers.get("location")).toBe(
-      "https://cms.barrels.test/signin"
+  it("comes back to the page and filter the person asked for", () => {
+    const response = proxy(request("/admin/collections/stories?page=2"));
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.searchParams.get("returnTo")).toBe(
+      "/admin/collections/stories?page=2"
     );
   });
 

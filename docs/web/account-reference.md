@@ -116,7 +116,7 @@ src/app/
 
 ## Header
 
-`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, `AvatarMenu`); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
+`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, and `AvatarMenu`, which is the shared `AccountMenu` with the theme choice); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
 
 ## Finish your profile
 

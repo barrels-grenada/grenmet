@@ -149,7 +149,9 @@ def conditions(kind: str, tiles: list[dict[str, str]]) -> list[dict[str, str]]:
         add("ship", swell[0]["value"], f"Swell, {more}" if more else "Swell")
     for icon, name in (("tide-high", "High tide"), ("tide-low", "Low tide")):
         found = by.get(name, []) + by.get(f"{name}s", [])
-        heights = [tile["more"].removesuffix(" ft") for tile in found if tile["more"]]
+        # A height without its tide could be read for the other one.
+        complete = bool(found) and all(tile["more"] for tile in found)
+        heights = [tile["more"].removesuffix(" ft") for tile in found if complete]
         add(
             icon,
             ", ".join(clock(tile["value"]) for tile in found),
@@ -173,20 +175,32 @@ def _said_after(title: str) -> str:
     return title[:1].lower() + title[1:] if title[1:2].islower() else title
 
 
+# The words an alert may call itself. Anything else, a GMS bulletin too, is an "alert".
+PRODUCT_WORDS = ("outlook", "watch", "warning", "advisory")
+
+
+def _word(item: dict[str, Any]) -> str:
+    """The alert's own word. Never "warning" unless it is one."""
+    for key in ("product", "noticeType"):
+        word = str(item.get(key) or "").strip().lower()
+        if word in PRODUCT_WORDS:
+            return word
+    return "alert"
+
+
 def name_alerts(items: list[dict[str, Any]]) -> None:
     """The words of each alert's card, tag and legend."""
     for item in items:
         level, title = str(item.get("colour", "")), str(item.get("title", "")).strip()
         name = LEVEL_NAMES.get(level, "")
-        # Green is the word "alert", every stronger level the word "warning"; an
-        # official title that says it already ("Hurricane Warning") is not told twice.
-        kind = "alert" if level in ("", "green") else "warning"
-        said = title.lower().endswith((" warning", " alert", " watch", " advisory"))
+        # An official title that says its word already ("Hurricane Warning") is not
+        # told twice; one that says another word keeps both.
+        kind = _word(item)
+        said = title.lower().endswith(f" {kind}")
         inside = title if said else _said_after(title)
         lead = " ".join(filter(None, (name, "" if said and name else kind)))
         item["card"] = f"{lead[:1].upper()}{lead[1:]}: {title}"
         item["tag"] = f"{lead[:1].upper()}{lead[1:]}: {inside}"
-        item["day_tag"] = f"{name or 'Alert'}: {inside}"
         item["action"] = ACTIONS.get(level, "Level not given")
         likelihood, impact = item.get("likelihood"), item.get("impact")
         item["rating"] = (
@@ -212,7 +226,11 @@ def _touches(item: dict[str, Any], day: str) -> bool:
 def day_columns(
     days: list[dict[str, Any]], alerts: list[dict[str, Any]], *, all_known: bool
 ) -> list[dict[str, Any]]:
-    """The next four days. A day says "No alert" only when every alert was read."""
+    """The next four days, each with the alerts known to touch it.
+
+    A day never says that it has none: the snapshot leaves out a bulletin that is
+    published already and starts later. `more_online` sends the reader to weather.gd.
+    """
     columns = []
     for day in days:
         by = _by_label(day["tiles"])
@@ -222,9 +240,13 @@ def day_columns(
         wind, gusts = _wind(by)
         sea = [value.get("Sea state", "").lower(), value.get("Wave height", "")]
         sun = [clock(value[k]) for k in ("Sunrise", "Sunset") if k in value]
-        temperatures = [
-            value[k].replace("°C", "°") for k in ("Max temp", "Min temp") if k in value
-        ]
+        high, low = (
+            value.get(k, "").replace("°C", "°") for k in ("Max temp", "Min temp")
+        )
+        temperatures = f"{high} / {low}"
+        if not (high and low):
+            temperatures = f"Highest {high}" if high else f"Lowest {low}" if low else ""
+        touching = [a for a in alerts if _touches(a, day.get("date", ""))]
         lines = [
             ("Chance of rain", value.get("Chance of rain", "").lower()),
             ("Wind", ", gusts ".join(filter(None, (wind, gusts)))),
@@ -236,11 +258,11 @@ def day_columns(
             {
                 "label": day["label"],
                 "icon": weather_icon or day.get("icon", ""),
-                "temperatures": " / ".join(temperatures),
+                "temperatures": temperatures,
                 "weather": weather,
                 "lines": [(name, text) for name, text in lines if text],
-                "alerts": [a for a in alerts if _touches(a, day.get("date", ""))],
-                "no_alert": all_known and bool(day.get("date")),
+                "alerts": touching,
+                "more_online": not touching or not all_known,
             }
         )
     given = any(c["weather"] or c["temperatures"] or c["lines"] for c in columns)

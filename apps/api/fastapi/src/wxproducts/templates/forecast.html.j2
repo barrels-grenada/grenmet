@@ -3,6 +3,8 @@
 {% block content %}
 {% set total = advisories | length %}
 {% set several = total > 1 %}
+{# With no alert known for any day, one line in the heading says it for all four. #}
+{% set days_named = days | selectattr("alerts") | list | length %}
 {% set missing = unread(captured, complete, not_known) | trim %}
 {# With the longest texts, four days leave no room for the word of the day on page 1. #}
 {% set word_on_two = dense and days and several %}
@@ -17,13 +19,15 @@
 
   {% if days %}
   <section>
-    <div class="head"><h2>Next four days</h2>{% if several %}<span>Numbers match the alerts {{ "below" if first else "on page 2" }}</span>{% endif %}</div>
+    <div class="head"><h2>Next four days</h2><span>{% if not days_named %}Alerts for these days: weather.gd{% elif several %}Numbers match the alerts {{ "below" if first else "on page 2" }}{% endif %}</span></div>
     <table class="days">
       <thead><tr>{% for day in days %}<th scope="col">{{ day.label }}</th>{% endfor %}</tr></thead>
       <tbody>
         <tr>{% for day in days %}<td>{% if day.icon %}{{ sky_picture(day.icon, "Weather symbol") }}{% endif %}<b class="degrees">{{ day.temperatures or "—" }}</b></td>{% endfor %}</tr>
         <tr>{% for day in days %}<td>{% if day.weather %}<b>{{ day.weather }}</b>{% endif %}{% for name, text in day.lines %}<p>{{ name }}: {{ text }}</p>{% endfor %}</td>{% endfor %}</tr>
-        <tr>{% for day in days %}<td class="day-alerts">{% for item in day.alerts %}<p class="day-tag risk-{{ item.colour or 'grey' }}">{{ number(item, several) }}{{ item.day_tag }}</p>{% else %}{{ "No alert" if day.no_alert else "See weather.gd" }}{% endfor %}</td>{% endfor %}</tr>
+        {% if days_named %}
+        <tr>{% for day in days %}<td class="day-alerts">{% for item in day.alerts %}<p class="day-tag risk-{{ item.colour or 'grey' }}">{{ number(item, several) }}{{ item.tag }}</p>{% endfor %}{% if day.more_online %}<p>See weather.gd</p>{% endif %}</td>{% endfor %}</tr>
+        {% endif %}
       </tbody>
     </table>
   </section>

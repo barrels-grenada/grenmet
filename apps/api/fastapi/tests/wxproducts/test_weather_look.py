@@ -101,16 +101,41 @@ def named(**changes: str) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("colour", "card", "action"),
     [
-        ("green", "Green alert: Rough seas", "Low impact"),
+        ("green", "Green warning: Rough seas", "Low impact"),
         ("yellow", "Yellow warning: Rough seas", "Be aware"),
         ("orange", "Orange warning: Rough seas", "Be prepared"),
         ("red", "Red warning: Rough seas", "Take action now"),
-        ("", "Alert: Rough seas", "Level not given"),
+        ("", "Warning: Rough seas", "Level not given"),
     ],
 )
 def test_an_alert_is_named_by_its_level(colour, card, action):
     item = named(colour=colour)
     assert (item["card"], item["action"]) == (card, action)
+
+
+@pytest.mark.parametrize(
+    ("product", "notice", "card"),
+    [
+        ("Watch", "", "Yellow watch: Rough seas"),
+        ("Warning", "", "Yellow warning: Rough seas"),
+        ("Advisory", "", "Yellow advisory: Rough seas"),
+        ("Outlook", "", "Yellow outlook: Rough seas"),
+        ("Bulletin", "Advisory", "Yellow advisory: Rough seas"),
+        ("Bulletin", "Information", "Yellow alert: Rough seas"),
+        ("Alert", "", "Yellow alert: Rough seas"),
+        ("", "", "Yellow alert: Rough seas"),
+    ],
+)
+def test_an_alert_keeps_the_word_it_was_issued_with(product, notice, card):
+    item = named(product=product, noticeType=notice)
+    assert item["card"] == card
+    assert item["tag"].startswith(card.partition(":")[0])
+
+
+def test_a_title_with_another_word_does_not_hide_the_alerts_own():
+    item: dict[str, Any] = alert("Hurricane Warning", product="Watch")
+    weather_sheet.name_alerts([item])
+    assert item["card"] == "Yellow watch: Hurricane Warning"
 
 
 def test_a_rating_is_said_only_as_far_as_it_was_given():
@@ -141,9 +166,10 @@ def evening(items: list[dict[str, str]], **changes: Any) -> dict[str, str]:
 
 
 def day_alerts(values: dict[str, str]) -> list[tuple[list[int], bool]]:
+    """Each day's alert numbers, and whether it sends the reader to weather.gd."""
     context = forecast_pdf.forecast_context("evening", values, status="", revision="r")
     return [
-        ([a["number"] for a in d["alerts"]], d["no_alert"]) for d in context["days"]
+        ([a["number"] for a in d["alerts"]], d["more_online"]) for d in context["days"]
     ]
 
 
@@ -162,13 +188,58 @@ def test_each_day_of_the_evening_names_only_its_own_alerts():
     ]
 
 
+def test_a_coming_day_never_says_that_it_has_no_alert():
+    """A bulletin that starts tomorrow is not in tonight's snapshot."""
+    quiet = printed(render("evening", evening([])))
+    assert quiet.count("Alerts for these days: weather.gd") == 1
+    tomorrow = alert("Wind", validFrom="2026-09-25T06:00", validTo="2026-09-25T20:00")
+    values = evening([tomorrow])
+    assert day_alerts(values) == [([1], False), *[([], True)] * 3]
+    named_day = printed(render("evening", values))
+    assert named_day.count("See weather.gd") == 3
+    for text in (quiet, named_day):
+        assert "No alert" not in text.replace("No alert in force", "")
+
+
 @pytest.mark.parametrize("change", [{"complete": False}, {"omitted": 2}])
-def test_a_day_says_no_alert_only_when_every_alert_was_read(change):
-    assert day_alerts(evening([]))[0] == ([], True)
-    assert day_alerts(evening([], **change))[0] == ([], False)
-    text = printed(render("evening", evening([], **change)))
-    assert "No alert" not in text
-    assert text.count("See weather.gd") == 4
+def test_a_day_with_an_alert_says_when_there_may_be_more(change):
+    tomorrow = alert("Wind", validFrom="2026-09-25T06:00", validTo="2026-09-25T20:00")
+    values = evening([tomorrow], **change)
+    assert day_alerts(values)[0] == ([1], True)
+    assert printed(render("evening", values)).count("See weather.gd") >= 4
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        ({"day1Max": "30", "day1Min": "25"}, "30° / 25°"),
+        ({"day1Max": "30", "day1Min": ""}, "Highest 30°"),
+        ({"day1Max": "", "day1Min": "25"}, "Lowest 25°"),
+    ],
+)
+def test_one_temperature_alone_says_which_it_is(day, expected):
+    context = forecast_pdf.forecast_context(
+        "evening", evening([]) | day, status="", revision="r"
+    )
+    assert context["days"][0]["temperatures"] == expected
+
+
+@pytest.mark.parametrize(
+    ("second", "label"),
+    [({"tide2Height": "0.6"}, "High tide, 1.3 and 2 ft"), ({}, "High tide")],
+)
+def test_tide_heights_are_given_for_every_tide_or_none(second, label):
+    tides = {
+        "tide1Type": "High",
+        "tide1Time": "04:10",
+        "tide1Height": "0.4",
+        "tide2Type": "High",
+        "tide2Time": "16:35",
+    }
+    context = forecast_pdf.forecast_context(
+        "morning", tides | second, status="", revision="r"
+    )
+    assert [c["label"] for c in context["cells"]] == [label]
 
 
 def test_a_day_keeps_its_gusts_and_sun_times():

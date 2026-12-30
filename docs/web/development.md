@@ -93,7 +93,8 @@ variables only through the app's typed `src/env.ts`. The full reference is
   `apps/web/gaa-admin/src/test/nth.ts`. See `docs/adr/0019-workspace-toolchain-baseline.md`.
 - **Sentry** is wired through `src/instrumentation.ts` and, at the app root,
   `instrumentation-client.ts` in every Next.js app except `ops` and the static
-  `babydoll`, `barrels`, `commit`, `gaa`, `games` and `learn` sites. Do not remove these files.
+  `babydoll`, `barrels`, `commit`, `gaa`, `games` and `learn` sites. The static
+  `docs`, `mbia` and `signal` have only the browser file. Do not remove these files.
   The server file must sit next to `src/app`, or the deployed server never starts Sentry.
   In auth the browser SDK loads after the page is usable (#2718): browser code
   calls `captureClientException` from `src/lib/client-error-monitor.ts` (built

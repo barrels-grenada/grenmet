@@ -5,29 +5,35 @@ const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_FAULT = 3;
 const MAX_TOTAL = 10;
 
-/** The same error from the same line is one fault, whatever page it was on. */
+/**
+ * The same error type from the same line is one fault. The message is left out:
+ * it can differ per request, and such requests would use up the hour.
+ */
 function faultKey(event: ErrorEvent): string {
   const exception = event.exception?.values?.at(-1);
-  const frame = exception?.stacktrace?.frames?.at(-1);
-  return [
-    exception?.type,
-    exception?.value,
-    frame?.filename,
-    frame?.lineno,
-    frame?.colno,
-  ].join("|");
+  const frames = exception?.stacktrace?.frames;
+  // A failed fetch always ends inside Node.js; the caller in our code tells which.
+  const frame = frames?.findLast((item) => item.in_app) ?? frames?.at(-1);
+  return [exception?.type, frame?.filename, frame?.lineno, frame?.colno].join(
+    "|"
+  );
 }
 
 /**
  * `beforeSend` for a server: removes private data, then limits what one process
  * sends per hour. With the API down, every page view fails several times; without
  * a limit one busy hour uses up the month's Sentry allowance and later faults
- * are lost.
+ * are lost. `log` gets the place of a fault that was not sent; the edge runtime
+ * has no server log to write to and passes none.
  */
-export function createServerBeforeSend(now: () => number = Date.now) {
+export function createServerBeforeSend(
+  log?: (line: string) => void,
+  now: () => number = Date.now
+) {
   let windowStart = now();
   let total = 0;
   const perFault = new Map<string, number>();
+  const reported = new Set<string>();
 
   return <T extends ErrorEvent>(event: T): T | null => {
     const scrubbed = scrubSentryEvent(event);
@@ -35,10 +41,18 @@ export function createServerBeforeSend(now: () => number = Date.now) {
       windowStart = now();
       total = 0;
       perFault.clear();
+      reported.clear();
     }
     const key = faultKey(scrubbed);
     const seen = perFault.get(key) ?? 0;
-    if (total >= MAX_TOTAL || seen >= MAX_PER_FAULT) return null;
+    if (total >= MAX_TOTAL || seen >= MAX_PER_FAULT) {
+      // One line per fault and hour; the place in the code, never the message.
+      if (!reported.has(key)) {
+        reported.add(key);
+        log?.(`Sentry limit reached, not sending: ${key}\n`);
+      }
+      return null;
+    }
     total += 1;
     perFault.set(key, seen + 1);
     return scrubbed;

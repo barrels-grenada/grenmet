@@ -15,7 +15,7 @@ init({
   traceLifecycle: sentryTraceLifecycle,
   dataCollection: sentryDataCollection,
   ignoreSpans: sentryIgnoredSpans,
-  beforeSend: createServerBeforeSend(),
+  beforeSend: createServerBeforeSend((line) => process.stderr.write(line)),
   beforeSendTransaction: scrubSentryTransaction,
   debug: false,
 });

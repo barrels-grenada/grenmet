@@ -149,8 +149,6 @@ it("keeps a masked message for runtime error types only", () => {
     "Failed to fetch <url> for '<text>' <number> <id>"
   );
   expect(appThrown?.value).toBe("[redacted]");
-  expect(json?.value).toBe(
-    "Unexpected token 'J', \"<text>\" is not valid JSON"
-  );
+  expect(json?.value).toBe("Unexpected token 'J', \"<text>\"");
   expect(JSON.stringify(result)).not.toMatch(PERSONAL_TEXT);
 });

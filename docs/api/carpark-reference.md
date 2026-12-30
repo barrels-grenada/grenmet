@@ -33,11 +33,12 @@ sign-in; each change asks for a fresh code and a reason, which goes in the histo
   sign-in role.
 - The new level replaces every parking role the person had, the one for giving access
   (`carpark-team`) included; the list says who holds that one. A lower level, or the end of
-  `carpark-team`, also ends the parking roles this person gave to others.
+  `carpark-team`, also ends the parking roles this person gave to others, and the sign-in
+  role of those among them who have no Parking left.
 - Somebody new needs a Barrels account with a verified email address, or one that an
   administrator activated. They join as an ordinary member.
 - Giving access is a 409 while the organisation is suspended or has no Parking. Taking it
-  away always works.
+  away always works, from an inactive account too.
 
 ## Levels
 

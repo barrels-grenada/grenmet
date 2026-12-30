@@ -10,9 +10,9 @@ Same rules as Ticketing's onboarding (ADR-0060):
 * Owners and admins hold every parking key through their role, so they take no grant;
   they only get the sign-in role.
 * The new level replaces every parking role of theirs, ``carpark-team`` too. Less access,
-  or the end of ``carpark-team``, also ends the parking roles this person gave to others.
-  ``carpark-member`` goes when no organisation gives the
-  person parking access any more.
+  or the end of ``carpark-team``, also ends the parking roles this person gave to others,
+  and the sign-in role of those who have no parking access left.
+* ``carpark-member`` goes when no organisation gives the person parking access any more.
 
 Functions flush; the router commits.
 """
@@ -160,7 +160,7 @@ async def set_access(
     if membership is None:
         raise MembershipNotFoundError()
     user = await session.get(User, membership.user_id)
-    if user is None or not user.is_active:
+    if user is None or (gives and not user.is_active):
         raise CarparkConflictError("Inactive accounts cannot be given access")
     if gives:
         await require_verified_or_admin_activated(
@@ -175,12 +175,14 @@ async def set_access(
     before, gave_roles = (
         await access_of_members(session, organisation_id, [membership.id])
     )[membership.id]
+    others: list[User] = []
     if not power:
         # The clean-up below must not reach their own role, so that one is made new.
         keeps = gives and access is before and not gave_roles
         await _swap(session, membership, access, keeps=keeps)
         less = _LEVELS.index(access) < _LEVELS.index(before)
         if less or gave_roles or not gives:
+            had = await _role_holders(session, organisation_id)
             await grants.end_issued_transitively(
                 session,
                 organisation_id=organisation_id,
@@ -190,6 +192,10 @@ async def set_access(
                 root=membership.id,
                 products=[APP_KEY],
             )
+            lost = had - await _role_holders(session, organisation_id) - {user.id}
+            others = await _users(session, lost)
+    for other in others:
+        await _sync_sign_in(session, other, gives=False)
     sign_in_changed = await _sync_sign_in(session, user, gives=gives)
     now = before if power else access
     await audit_service.record_change(
@@ -247,6 +253,28 @@ async def _swap(
             )
         )
         await session.flush()
+
+
+async def _role_holders(session: AsyncSession, organisation_id: str) -> set[uuid.UUID]:
+    """The accounts that hold a parking role in the organisation."""
+    held = await session.scalars(
+        select(Membership.user_id)
+        .join(MembershipGrant, MembershipGrant.membership_id == Membership.id)
+        .where(
+            Membership.organisation_id == organisation_id,
+            MembershipGrant.revoked_at.is_(None),
+            _PARKING_ROLES,
+        )
+    )
+    return set(held)
+
+
+async def _users(session: AsyncSession, ids: Collection[uuid.UUID]) -> list[User]:
+    """In the order of their ids, so that two changes lock them in the same order."""
+    if not ids:
+        return []
+    rows = await session.scalars(select(User).where(User.id.in_(ids)).order_by(User.id))
+    return list(rows)
 
 
 async def _has_access_anywhere(session: AsyncSession, user_id: uuid.UUID) -> bool:

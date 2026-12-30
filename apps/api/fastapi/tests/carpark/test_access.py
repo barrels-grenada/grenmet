@@ -278,6 +278,59 @@ async def test_the_same_level_stays_when_somebody_they_gave_access_gave_it(
     assert await _roles(db_async, lot, taker) == set()
 
 
+@pytest.mark.parametrize("elsewhere", [False, True])
+async def test_who_loses_access_with_the_giver_loses_the_sign_in_too(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    lot: Lot,
+    elsewhere: bool,
+) -> None:
+    giver, taker = lot.users["manager"], lot.users["attendant"]
+    await _set(async_client, admin, db_async, lot, taker, "attendant")
+    if elsewhere:
+        other = await make_lot(db_async, f"other-{uuid.uuid4().hex[:8]}")
+        await _add(async_client, admin, other, user_id=str(taker.id))
+    await _set(async_client, admin, db_async, lot, taker, "manager")
+    given = await db_async.scalar(
+        select(MembershipGrant).where(
+            MembershipGrant.membership_id == await _membership(db_async, lot, taker),
+            MembershipGrant.revoked_at.is_(None),
+        )
+    )
+    assert given is not None
+    given.granted_by = giver.id
+    await db_async.commit()
+    assert await _may_sign_in(db_async, taker)
+
+    response = await _set(async_client, admin, db_async, lot, giver, "none")
+
+    assert response.status_code == 200, response.text
+    assert await _roles(db_async, lot, taker) == set()
+    assert await _may_sign_in(db_async, taker) is elsewhere
+
+
+async def test_access_can_be_taken_from_an_inactive_account_but_not_given(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    lot: Lot,
+) -> None:
+    person = lot.users["member"]
+    await _set(async_client, admin, db_async, lot, person, "manager")
+    person.is_active = False
+    db_async.add(person)
+    await db_async.commit()
+
+    given = await _set(async_client, admin, db_async, lot, person, "attendant")
+    taken = await _set(async_client, admin, db_async, lot, person, "none")
+
+    assert given.status_code == 409
+    assert taken.status_code == 200, taken.text
+    assert await _roles(db_async, lot, person) == set()
+    assert not await _may_sign_in(db_async, person)
+
+
 @pytest.mark.parametrize("why", ["lapsed", "granter left"])
 async def test_a_role_that_gives_nothing_shows_as_none_and_can_be_given_again(
     async_client: httpx.AsyncClient,

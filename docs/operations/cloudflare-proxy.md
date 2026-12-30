@@ -35,7 +35,7 @@ behaviour. Anything other than `true`/`false` stops the deploy.
 | --- | --- | --- |
 | Traefik forwarded headers (`websecure`) | `insecure=false`: trusted from nobody (Traefik's own default) | `trustedIPs=` the vendored Cloudflare ranges |
 | Traefik per-client cap of 100 requests in flight | Keyed on the connecting address (`depth=0`) | Keyed on the address Cloudflare appended (`depth=1`) |
-| `VISITOR_IP_PROXY_HOPS` (API, web-events, web-gms, web-mbia, web-bookings) | `1` | `2` |
+| `VISITOR_IP_PROXY_HOPS` (API, web-events, web-gms, web-bookings) | `1` | `2` |
 | Let's Encrypt challenge | TLS challenge on 443 (today) | HTTP challenge on 80 (Cloudflare ends TLS in front of the droplet, so the TLS challenge cannot reach Traefik) |
 | Origin gate (`origin-gate` router, top priority) | Rule `ClientIP(255.255.255.255/32)`: matches nothing | 403 for a connection from a Cloudflare range without `X-Barrels-Origin: <CLOUDFLARE_ORIGIN_SECRET>` (or `_PREVIOUS`); a deploy with the switch on and no secret stops before anything changes |
 | `X-Barrels-Origin` request header | Removed before any app sees it | Removed before any app sees it |
@@ -300,7 +300,7 @@ switch on until the last record is orange.
    # --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
    docker inspect "$P-proxy-1" --format '{{index .Config.Labels "traefik.http.routers.origin-gate-staging.rule"}}' | cut -c1-60
    # (ClientIP(`103.21.244.0/22`) || ...   (production label: origin-gate.rule)
-   for c in api web-events web-gms web-mbia web-bookings; do
+   for c in api web-events web-gms web-bookings; do
      docker inspect "$P-$c-1" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep VISITOR_IP_PROXY_HOPS
    done   # each: VISITOR_IP_PROXY_HOPS=2
    ```

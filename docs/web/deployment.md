@@ -21,10 +21,7 @@ The image build publishes these under `ghcr.io/barrels-grenada/` (`GHCR_OWNER` i
 | Barrels admin | `barrelsgd-web-admin` |
 | CMS (Payload) | `barrelsgd-web-cms` |
 | CMS migrations | `barrelsgd-web-cms-migrate` |
-| Docs | `barrelsgd-web-docs` |
 | Weather (gms) | `barrelsgd-web-gms` |
-| Signal | `barrelsgd-web-signal` |
-| MBIA | `barrelsgd-web-mbia` |
 | Events | `barrelsgd-web-events` |
 | CAP alert hub | `barrelsgd-web-cap` |
 | GMS Pro | `barrelsgd-web-gmsdash` |

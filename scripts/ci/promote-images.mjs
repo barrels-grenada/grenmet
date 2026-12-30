@@ -15,7 +15,9 @@
 //   promote-images.mjs verified-legacy   transition only: the old tag, right after the deploy
 //   promote-images.mjs list-legacy-verified  read-only: old tags on trees never released
 //   promote-images.mjs publish-release   production: move latest and the release tag
-import { execFileSync } from "node:child_process";
+//   promote-images.mjs retag <repo> <digest> <tag...>  one image; the commands above start it
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -173,6 +175,48 @@ export function retag(
   }
 }
 
+/** Images retagged at the same time. Each one waits on the registry, not the CPU. */
+export const RETAG_PARALLEL = 5;
+
+/** Runs `retag` for one image in its own process, writing to this job's log. */
+async function retagProcess({ repo, digest, tags }) {
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "retag", repo, digest, ...tags],
+    { stdio: ["ignore", "inherit", "inherit"] }
+  );
+  const [code, signal] = await once(child, "exit");
+  if (code !== 0)
+    throw new Error(
+      `Retagging ${repo}@${digest} failed (${signal ?? `exit ${code}`})`
+    );
+}
+
+/**
+ * Retags `jobs` ({ repo, digest, tags }) a few at a time. Callers finish every
+ * check first and only collect jobs, so nothing is tagged before all images
+ * passed. After a failure no new image starts, the ones already running
+ * finish, and the whole step fails; a re-run repeats the same tags safely.
+ */
+export async function retagAll(
+  jobs,
+  { start = retagProcess, parallel = RETAG_PARALLEL } = {}
+) {
+  const waiting = [...jobs];
+  const failures = [];
+  const worker = async () => {
+    while (waiting.length && !failures.length) {
+      try {
+        await start(waiting.shift());
+      } catch (error) {
+        failures.push(error.message);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: parallel }, worker));
+  if (failures.length) throw new Error(failures.join("; "));
+}
+
 /** dev: images the change touches, or that the previous tree lacks, get built. */
 export function plan({ event, git, docker, owner, repository }) {
   const tree = treeOf(event.after, git);
@@ -246,6 +290,10 @@ function refuseMovedStagingTags(digests, sha, docker) {
 const STAGING_HISTORY_DEPTH = "500";
 // gh pages internally up to this many runs, newest created first.
 const SMOKE_RUNS_LIMIT = "500";
+// Builds one promotion may start for its commit before it gives up early.
+const MAX_DEV_BUILDS = 3;
+// More merges than this between a commit and its promotion are not expected.
+const BUILDS_LISTED = "100";
 // staging-smoke.yml names each run for the staging commit it tested. The run's
 // own headSha/headBranch are main's (it is a workflow_run run), so the title is
 // the only link; a run without the commit in its title never counts.
@@ -334,7 +382,111 @@ export function assertNewestSmokeGreen({ target, tree, git, gh }) {
     );
 }
 
-/** staging | production: verified digests for this commit's tree, retagged. */
+/** True while a Dev Images run for this commit is waiting or running. */
+function devBuildRunning(source, gh) {
+  const running = gh([
+    "run",
+    "list",
+    "--workflow",
+    "dev-images.yml",
+    "--limit",
+    BUILDS_LISTED,
+    "--json",
+    "headSha,status,displayTitle",
+    "--jq",
+    // A push run has the commit as headSha; a dispatched run carries it in
+    // its run-name (dev-images.yml), as its own headSha is the dev head.
+    `[.[] | select((.headSha == "${source}" or (.displayTitle | contains("${source}"))) and .status != "completed")] | length`,
+  ]).trim();
+  return running !== "0";
+}
+
+/**
+ * How the newest Dev Images run for this commit ended, "" when none is listed or
+ * GitHub cannot say.
+ */
+function lastBuildEnded(source, gh) {
+  try {
+    return gh([
+      "run",
+      "list",
+      "--workflow",
+      "dev-images.yml",
+      "--limit",
+      BUILDS_LISTED,
+      "--json",
+      "headSha,conclusion,displayTitle",
+      "--jq",
+      `[.[] | select(.headSha == "${source}" or (.displayTitle | contains("${source}")))][0].conclusion // ""`,
+    ]).trim();
+  } catch {
+    return "";
+  }
+}
+
+/** The same question while waiting: one failed read must not end the wait. */
+function stillBuilding(source, gh) {
+  try {
+    return devBuildRunning(source, gh);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Starts the dev build when none is running and waits for its images. GitHub
+ * keeps one waiting run per concurrency group, so a build that waits here can
+ * still be dropped by the next merge into dev: look again after every pause.
+ */
+function waitForDevImages(options) {
+  const { deadline, gh, now, resolve, sleep, source, tree } = options;
+  let state = options.missing;
+  let started = 0;
+  let idle = 0;
+  const startBuild = () => {
+    console.log(
+      `No dev image build is running for ${source}; dispatching one.`
+    );
+    gh([
+      "workflow",
+      "run",
+      "dev-images.yml",
+      "--ref",
+      "dev",
+      "-f",
+      `sha=${source}`,
+    ]);
+    started += 1;
+    idle = 0;
+  };
+  if (!devBuildRunning(source, gh)) startBuild();
+  while (state.absent.length && now() < deadline) {
+    console.log(
+      `Waiting for ${state.absent.length} dev image(s) of tree ${tree}...`
+    );
+    sleep();
+    state = resolve();
+    idle = stillBuilding(source, gh) ? 0 : idle + 1;
+    // Twice in a row, so a build that just finished, or was just dispatched
+    // and is not listed yet, does not get a second one.
+    if (state.absent.length && idle >= 2) {
+      if (started >= MAX_DEV_BUILDS) break;
+      // Only a dropped build is worth another one: the same commit fails again.
+      const ended = lastBuildEnded(source, gh);
+      if (ended && ended !== "cancelled") {
+        console.log(`The dev image build for ${source} ended with ${ended}.`);
+        break;
+      }
+      startBuild();
+    }
+  }
+  return state;
+}
+
+/**
+ * staging | production: verified digests for this commit's tree, retagged.
+ * `write` gets each tag write, only after every check on every image passed.
+ */
 export function promote({
   target,
   sha,
@@ -348,6 +500,7 @@ export function promote({
   waitSeconds = 0,
   sleep = () => undefined,
   now = () => Date.now(),
+  write = ({ repo, digest, tags }) => retag(repo, digest, tags, docker),
 }) {
   if (target !== "staging" && target !== "production")
     throw new Error("Target must be staging or production");
@@ -383,40 +536,16 @@ export function promote({
     ));
   if (missing.length && target === "staging") {
     // The dev build for this commit never ran or was dropped: start it, wait.
-    const running = gh([
-      "run",
-      "list",
-      "--workflow",
-      "dev-images.yml",
-      "--json",
-      "headSha,status,displayTitle",
-      "--jq",
-      // A push run has the commit as headSha; a dispatched run carries it in
-      // its run-name (dev-images.yml), as its own headSha is the dev head.
-      `[.[] | select((.headSha == "${source}" or (.displayTitle | contains("${source}"))) and .status != "completed")] | length`,
-    ]).trim();
-    if (running === "0") {
-      console.log(
-        `No dev image build is running for ${source}; dispatching one.`
-      );
-      gh([
-        "workflow",
-        "run",
-        "dev-images.yml",
-        "--ref",
-        "dev",
-        "-f",
-        `sha=${source}`,
-      ]);
-    }
-    const deadline = now() + waitSeconds * 1000;
-    while (missing.length && now() < deadline) {
-      console.log(
-        `Waiting for ${missing.length} dev image(s) of tree ${tree}...`
-      );
-      sleep();
-      ({ found: digests, absent: missing } = resolve());
-    }
+    ({ found: digests, absent: missing } = waitForDevImages({
+      deadline: now() + waitSeconds * 1000,
+      gh,
+      missing: { found: digests, absent: missing },
+      now,
+      resolve,
+      sleep,
+      source,
+      tree,
+    }));
   }
   if (missing.length)
     throw new Error(
@@ -434,7 +563,7 @@ export function promote({
       docker
     );
   if (target === "staging") refuseMovedStagingTags(digests, sha, docker);
-  for (const { repo, digest } of digests) retag(repo, digest, tags, docker);
+  for (const { repo, digest } of digests) write({ repo, digest, tags });
   return { tree, source, digests };
 }
 
@@ -445,7 +574,14 @@ export function promote({
  * reads the digests back from the `staging-sha-<sha>` tags the staging
  * promotion wrote instead of taking them from the pipeline run.
  */
-export function verifyStaging({ sha, tree, docker, owner, repository }) {
+export function verifyStaging({
+  sha,
+  tree,
+  docker,
+  owner,
+  repository,
+  write = ({ repo, digest, tags }) => retag(repo, digest, tags, docker),
+}) {
   if (!COMMIT.test(sha ?? "")) throw new Error("STAGING_SHA is required");
   if (!TREE.test(tree ?? "")) throw new Error("TREE is required");
   const digests = [];
@@ -460,7 +596,7 @@ export function verifyStaging({ sha, tree, docker, owner, repository }) {
       `Staging never promoted commit ${sha}; nothing to verify: ${absent.join(", ")}`
     );
   for (const { repo, digest } of digests)
-    retag(repo, digest, [`${VERIFIED_PREFIX}${tree}`], docker);
+    write({ repo, digest, tags: [`${VERIFIED_PREFIX}${tree}`] });
   return digests;
 }
 
@@ -573,6 +709,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     owner: env.GITHUB_REPOSITORY_OWNER,
     repository: env.GITHUB_REPOSITORY,
   };
+  // The tag writes of promote and verified: collected while they check, then
+  // run together (retagAll).
+  const jobs = [];
+  const write = (job) => jobs.push(job);
+  const tagEach = (digests, tags) =>
+    retagAll(digests.map(({ repo, digest }) => ({ repo, digest, tags })));
   try {
     if (command === "plan") {
       const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"));
@@ -592,8 +734,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         `Dev images for tree ${result.tree}: build ${[result.api ? "api" : "", ...result.web.map((image) => image.image)].filter(Boolean).join(", ") || "none"}; reuse ${result.reuse.map((entry) => entry.key).join(", ") || "none"}.`
       );
     } else if (command === "reuse") {
-      for (const { repo, digest } of parseDigests(env.REUSE_DIGESTS ?? ""))
-        retag(repo, digest, [`tree-${env.TREE}`], context.docker);
+      await tagEach(parseDigests(env.REUSE_DIGESTS ?? ""), [
+        `tree-${env.TREE}`,
+      ]);
+    } else if (command === "retag") {
+      const [repo, digest, ...tags] = process.argv.slice(3);
+      if (!(repo && DIGEST.test(digest ?? "") && tags.length))
+        throw new Error(
+          "Usage: promote-images.mjs retag <repo> <digest> <tag...>"
+        );
+      retag(repo, digest, tags, context.docker);
     } else if (command === "promote") {
       const result = promote({
         ...context,
@@ -612,7 +762,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
               ) /* 45 min for a dispatched dev build */
             : 0,
         sleep: () => execFileSync("sleep", ["30"]),
+        write,
       });
+      await retagAll(jobs);
       output({
         tree: result.tree,
         source: result.source,
@@ -627,7 +779,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         ...context,
         sha: env.STAGING_SHA,
         tree: env.TREE,
+        write,
       });
+      await retagAll(jobs);
       summary(
         `Staging-verified tree ${env.TREE} (staging commit ${env.STAGING_SHA}):\n\n${result.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
       );
@@ -636,10 +790,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       // job, which tags the digests right after the deploy.
       if (!LEGACY_VERIFIED_TAG) throw new Error("The legacy tag is retired");
       if (!TREE.test(env.TREE ?? "")) throw new Error("TREE is required");
-      for (const { repo, digest } of parseDigests(
-        env.DEPLOY_IMAGE_DIGESTS ?? ""
-      ))
-        retag(repo, digest, [`${LEGACY_PREFIX}${env.TREE}`], context.docker);
+      await tagEach(parseDigests(env.DEPLOY_IMAGE_DIGESTS ?? ""), [
+        `${LEGACY_PREFIX}${env.TREE}`,
+      ]);
     } else if (command === "list-legacy-verified") {
       // Read-only: needs a token that can read packages (the owner's gh login).
       for (const { repo } of imageRepositories(
@@ -663,13 +816,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }
     } else if (command === "publish-release") {
       if (!env.RELEASE_TAG) throw new Error("RELEASE_TAG is required");
-      for (const { repo, digest } of parseDigests(
-        env.DEPLOY_IMAGE_DIGESTS ?? ""
-      ))
-        retag(repo, digest, ["latest", env.RELEASE_TAG], context.docker);
+      await tagEach(parseDigests(env.DEPLOY_IMAGE_DIGESTS ?? ""), [
+        "latest",
+        env.RELEASE_TAG,
+      ]);
     } else {
       throw new Error(
-        "Usage: promote-images.mjs plan|reuse|promote <target>|verified|publish-release"
+        "Usage: promote-images.mjs plan|reuse|promote <target>|verified|publish-release|retag"
       );
     }
   } catch (error) {

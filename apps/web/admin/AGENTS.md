@@ -8,7 +8,7 @@ This file holds the rules in short form. How each console section works (organis
 
 - **Barrels staff only.** No GMS or GAA business modules here, and it never merges with the client portal (`apps/web/gaa-admin`). Do not import `gaa-admin` code or `@barrelsgd/gms`.
 - Backend logic stays in FastAPI. This app validates, proxies and renders; it has no database access and no business rules. Never fake data.
-- **Step-up (ADR-0070 access rule):** Entitlement, suspend, verify, member and Printix access writes and moderation approve need step-up: a 403 `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`, which offers the authenticator code and "Use your passkey" (a passkey step-up of non-superuser staff: `startPasskeyStepUpAction` asks the API for a request and sends the person to the auth site's `/step-up`; `PasskeyStepUpReturn` on Overview redeems it once on return, #3095). Disclosures are native `<details>`; no client state.
+- **Step-up (ADR-0070 access rule):** Entitlement, suspend, verify, member, Printix access and Parking access writes and moderation approve need step-up: a 403 `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`, which offers the authenticator code and "Use your passkey" (a passkey step-up of non-superuser staff: `startPasskeyStepUpAction` asks the API for a request and sends the person to the auth site's `/step-up`; `PasskeyStepUpReturn` on Overview redeems it once on return, #3095). Disclosures are native `<details>`; no client state.
 - **Moderation:** Approve and Reject are server actions in `moderation/actions.ts` that re-check the staff gate. Decisions need an MFA superuser: a superuser without MFA can read and gets the `mfa` guidance on a decision. A moderator who is not a superuser never reaches these pages (the staff gate is superuser-only, ADR-0039); FastAPI re-checks every call. API 409 maps to `suspended` when the detail says so, else `already-decided` (decisions are transitions, never retried). Unexpected failures call `reportError(error, "admin-moderation")`.
 - **Plain forms, fixed notices:** server actions validate with `src/lib/*-form.ts`, proxy to FastAPI and redirect with a fixed `?notice=` code.
 - **Sites:** The Turnstile secret is write-only: the form never has a value for it, an empty field means "keep", "Clear secret" sends `null`, and it never enters a redirect or report. A 503 means secret storage (`ORG_SECRET_ENCRYPTION_KEYS`) is not configured and shows an operator message.
@@ -36,7 +36,7 @@ This file holds the rules in short form. How each console section works (organis
 
 | Area | Reference section |
 | --- | --- |
-| Organisations, entitlements, members, Printix access, sites, API keys | Boundary (Organisation management; Printix access; Sites; API keys) |
+| Organisations, entitlements, members, Printix access, Parking access, sites, API keys | Boundary (Organisation management; Printix access; Parking access; Sites; API keys) |
 | `/moderation` | Boundary (Moderation) |
 | `/bookings/listings` | Boundary (Bookings listings) |
 | `/invoices`, `/receivables`, `/customers`, `/payments` | Boundary (Invoicing; Payments) |

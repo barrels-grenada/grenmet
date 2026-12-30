@@ -148555,6 +148555,315 @@
           }
         }
       }
+    },
+    "/api/v1/carpark/admin/organisations/{organisation_id}/members": {
+      "get": {
+        "tags": [
+          "carpark-admin"
+        ],
+        "summary": "List an organisation's members with their Parking access",
+        "description": "Active members of any organisation: what each may do in Barrels Parking and whether their account can sign in to it now. Superusers with two-step sign-in.",
+        "operationId": "carparkListParkingAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkMemberAccessPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "carpark-admin"
+        ],
+        "summary": "Add a person to an organisation with Parking access (audited)",
+        "description": "Adds an existing account (by user id or email) as a plain member and gives it attendant or manager and the sign-in role, or does nothing at all. 404 for an email without an account; 409 when already a member (use the access route), or when the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).",
+        "operationId": "carparkAddParkingMember",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarparkMemberAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkMemberAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpark/admin/organisations/{organisation_id}/members/{membership_id}/access": {
+      "put": {
+        "tags": [
+          "carpark-admin"
+        ],
+        "summary": "Set a member's Parking access (audited)",
+        "description": "Sets it to none, attendant or manager, in place of every parking role they had, and gives or takes the sign-in role with it. Less access, or no longer giving access, also ends the parking roles this person gave to others. Owners and admins can do everything in Parking already: for them attendant or manager only gives the sign-in role, and none is a 409. Giving access is a 409 too while the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).",
+        "operationId": "carparkSetParkingAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "membership_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Membership Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarparkMemberAccessUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkMemberAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -169046,6 +169355,15 @@
         "type": "object",
         "title": "Captions"
       },
+      "CarparkAccess": {
+        "type": "string",
+        "enum": [
+          "none",
+          "attendant",
+          "manager"
+        ],
+        "title": "CarparkAccess"
+      },
       "CarparkFullness": {
         "type": "string",
         "enum": [
@@ -169122,6 +169440,152 @@
           "place"
         ],
         "title": "CarparkInput"
+      },
+      "CarparkMemberAccess": {
+        "properties": {
+          "membership_id": {
+            "type": "string",
+            "title": "Membership Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MembershipRole"
+          },
+          "access": {
+            "$ref": "#/components/schemas/CarparkAccess",
+            "description": "What the member's own parking role gives. See `full_access`."
+          },
+          "full_access": {
+            "type": "boolean",
+            "title": "Full Access",
+            "description": "An owner or admin: everything, without a parking role."
+          },
+          "can_give_access": {
+            "type": "boolean",
+            "title": "Can Give Access",
+            "description": "May give parking roles to others. A new level ends it, except for an owner or admin."
+          },
+          "can_sign_in": {
+            "type": "boolean",
+            "title": "Can Sign In",
+            "description": "The account may sign in to the Barrels Parking app now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "membership_id",
+          "email",
+          "full_name",
+          "role",
+          "access",
+          "full_access",
+          "can_give_access",
+          "can_sign_in"
+        ],
+        "title": "CarparkMemberAccess",
+        "description": "One member of an organisation and what they may do in Barrels Parking."
+      },
+      "CarparkMemberAccessPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CarparkMemberAccess"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "CarparkMemberAccessPage"
+      },
+      "CarparkMemberAccessUpdate": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/CarparkAccess"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access",
+          "reason"
+        ],
+        "title": "CarparkMemberAccessUpdate"
+      },
+      "CarparkMemberAdd": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "access": {
+            "$ref": "#/components/schemas/CarparkMemberAddPropertiesAccessEnum"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access",
+          "reason"
+        ],
+        "title": "CarparkMemberAdd",
+        "description": "An existing account, by its id or its email address."
       },
       "CarparkMyOrganisation": {
         "properties": {
@@ -256624,6 +257088,13 @@
         "enum": [
           "reviewed",
           "changes_requested"
+        ]
+      },
+      "CarparkMemberAddPropertiesAccessEnum": {
+        "type": "string",
+        "enum": [
+          "attendant",
+          "manager"
         ]
       },
       "CleanerProblemPropertiesCategoryEnum": {

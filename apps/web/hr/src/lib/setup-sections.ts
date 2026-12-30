@@ -54,6 +54,19 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
         nativePath: "staff",
       },
       {
+        description: "Who reports to whom, and who has no supervisor yet.",
+        id: "chart",
+        label: "Organisation chart",
+        nativePath: "staff/chart",
+      },
+      {
+        description:
+          "People with an account that no organisation has put on its staff yet.",
+        id: "waiting",
+        label: "Accounts without an employer",
+        nativePath: "staff/waiting",
+      },
+      {
         description:
           "Service and probation dates, employee numbers and opening leave balances.",
         id: "baseline",

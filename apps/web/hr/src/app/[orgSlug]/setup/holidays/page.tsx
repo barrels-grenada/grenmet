@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 interface HolidaysProps {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ year?: string }>;
+  searchParams: Promise<{ removed?: string; year?: string }>;
 }
 
 function pickYear(raw: string | undefined): number {
@@ -34,7 +34,8 @@ export default async function SetupHolidaysPage({
   searchParams,
 }: HolidaysProps) {
   const { orgSlug } = await params;
-  const year = pickYear((await searchParams).year);
+  const query = await searchParams;
+  const year = pickYear(query.year);
   const gate = await openMyScreen(orgSlug, "setup/holidays");
   if (!gate.ready) {
     return gate.page;
@@ -61,6 +62,7 @@ export default async function SetupHolidaysPage({
         </span>
         <BackLink href={`${base}?year=${year + 1}`}>{year + 1}</BackLink>
       </nav>
+      {query.removed === "1" ? <p role="status">Holiday removed.</p> : null}
       {load.ok ? (
         <>
           <SharedCatalogueNote

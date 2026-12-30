@@ -5,6 +5,7 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
@@ -38,11 +39,17 @@ export default async function SetupPage({ params }: SetupProps) {
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const [departments, grades, staff, jobRoles] = await Promise.all([
+  const [departments, grades, staff, jobRoles, access] = await Promise.all([
     loadSetupDepartments(accessToken, organisation.id),
     loadOrganisationGrades(accessToken, organisation.id),
     loadOrganisationStaff(accessToken, organisation.id),
     jobRolesOffered(accessToken),
+    loadMyPermissionKeys(accessToken),
+  ]);
+  const hidden = new Set([
+    ...(jobRoles ? [] : ["job-roles"]),
+    // They belong to no organisation, so only a superuser may see them.
+    ...(access.ok && access.superuser ? [] : ["waiting"]),
   ]);
 
   if (!departments.ok && departments.reason === "not-found") {
@@ -107,7 +114,7 @@ export default async function SetupPage({ params }: SetupProps) {
           </h2>
           <ul className="space-y-4">
             {group.sections
-              .filter((section) => jobRoles || section.id !== "job-roles")
+              .filter((section) => !hidden.has(section.id))
               .map((section) => (
                 <li className="space-y-1" key={section.id}>
                   <SectionLink orgSlug={organisation.slug} section={section} />

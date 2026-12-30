@@ -1,9 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createHoliday, updateHoliday } from "@/lib/hr-setup-holidays";
+import { redirect } from "next/navigation";
+import {
+  createHoliday,
+  removeHoliday,
+  updateHoliday,
+} from "@/lib/hr-setup-holidays";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { openAction, refused } from "@/lib/organisation-action";
 import { requirePageSession } from "@/lib/page-session";
 import { parseHolidayForm } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
@@ -48,4 +54,34 @@ export async function saveHolidayAction(
   }
   revalidatePath(`/${orgSlug}/setup/holidays`);
   return { status: "done", message: `${outcome.value.name} saved.` };
+}
+
+/**
+ * Remove a public holiday for every organisation (`roster.holidays.remove`, checked by the
+ * API), and go back to the list of its year.
+ */
+export async function removeHolidayAction(
+  orgSlug: string,
+  holidayId: string,
+  _previous: SetupFormState,
+  data: FormData
+): Promise<SetupFormState> {
+  const opened = await openAction(orgSlug, "setup/holidays", data, NO_ACCESS);
+  if (!opened.ok) {
+    return opened.state;
+  }
+  if (data.get("sure") !== "on") {
+    return refused("Tick the box first. Nothing has changed.");
+  }
+  const outcome = await removeHoliday(opened.accessToken, holidayId);
+  if (!outcome.ok) {
+    return refused(writeFailureMessage(outcome, "holiday"));
+  }
+  revalidatePath(`/${orgSlug}/setup/holidays`);
+  const year = data.get("year");
+  const query = new URLSearchParams({
+    removed: "1",
+    ...(typeof year === "string" && year ? { year } : {}),
+  });
+  redirect(`/${opened.organisation.slug}/setup/holidays?${query}`);
 }

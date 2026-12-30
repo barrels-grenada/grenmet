@@ -4,12 +4,20 @@ import type { PublicHolidayPublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
-import { saveHolidayAction } from "@/app/[orgSlug]/setup/holidays/actions";
+import {
+  removeHolidayAction,
+  saveHolidayAction,
+} from "@/app/[orgSlug]/setup/holidays/actions";
 import { AccountForm } from "@/components/account-form";
-import { CheckboxField, SetupMessage } from "@/components/setup-field";
+import {
+  CheckboxField,
+  HiddenFields,
+  SetupMessage,
+} from "@/components/setup-field";
 import { HOLIDAY_NAME_MAX } from "@/lib/setup-form-parse";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 /** Add or edit a public holiday: a plain form with a server action. */
 export function HolidayForm({
@@ -72,5 +80,39 @@ export function HolidayForm({
       </div>
       <SetupMessage state={state} />
     </AccountForm>
+  );
+}
+
+/** Removes a holiday that is wrong, for every organisation. */
+export function RemoveHolidayForm({
+  holiday,
+  orgSlug,
+}: {
+  holiday: PublicHolidayPublic;
+  orgSlug: string;
+}) {
+  const id = useId();
+  const { form, pending, state } = useKeptForm<SetupFormState>(
+    removeHolidayAction.bind(null, orgSlug, holiday.id),
+    SETUP_FORM_IDLE
+  );
+  return (
+    <section aria-labelledby={`${id}-title`} className="space-y-3">
+      <h2 className="text-lg font-semibold" id={`${id}-title`}>
+        Remove this holiday
+      </h2>
+      <AccountForm {...form} className="grid max-w-md gap-3" state={state}>
+        <HiddenFields values={{ year: holiday.holiday_date.slice(0, 4) }} />
+        <CheckboxField id={`${id}-sure`} name="sure">
+          Yes, remove {holiday.name} for every organisation
+        </CheckboxField>
+        <div>
+          <Button className="min-h-11" type="submit" variant="destructive">
+            {pending ? "Removing…" : "Remove holiday"}
+          </Button>
+        </div>
+        <SetupMessage state={state} />
+      </AccountForm>
+    </section>
   );
 }

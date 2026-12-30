@@ -50,6 +50,16 @@
     min-height: 2.75rem;
   }
 
+  /* The week roster: days wide enough for a name beside that button, and the whole name. */
+  [data-service] [data-slot="table"]:has(td [data-slot="badge"] button) {
+    min-width: 84rem;
+  }
+
+  [data-service] td [data-slot="badge"]:has(> button) .truncate {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   [data-service] td a:not([data-slot]) {
     display: inline-flex;
     align-items: center;

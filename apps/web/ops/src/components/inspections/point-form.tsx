@@ -493,7 +493,14 @@ export function PointForm({
       setNotesOpen(false);
       setAnsweredHere(true);
       const form = answerSchema.safeParse(Object.fromEntries(data));
-      if (form.success) onSaved(answerShown(criterion, form.data));
+      if (form.success) {
+        const shown = answerShown(criterion, form.data);
+        // A reading that was given up must not come back with the next note.
+        setValue((now) =>
+          now === (data.get("value") ?? "") ? savedValue(shown) : now
+        );
+        onSaved(shown);
+      }
       return "Saved.";
     },
   };

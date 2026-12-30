@@ -419,6 +419,124 @@ describe("a reading for a point that was not checked", () => {
   });
 });
 
+type Act = "note" | "photo" | "reading" | "status";
+const ACTS: Act[] = ["note", "photo", "reading", "status"];
+
+/** Every order of every choice of these: 64 of four. */
+function orders(acts: Act[]): Act[][] {
+  return acts.flatMap((act) => [
+    [act],
+    ...orders(acts.filter((other) => other !== act)).map((rest) => [
+      act,
+      ...rest,
+    ]),
+  ]);
+}
+
+/** One number point, and what it must send next by what was done last. */
+function drawPoint() {
+  const { friction } = draw();
+  const now = { answer: "", note: "", photos: [] as string[], value: "" };
+  let photos = 0;
+  const answers: Record<string, unknown>[] = [];
+  post.mockImplementation((address: string, { body }: { body: string }) => {
+    if (!address.startsWith("/api/photos/")) {
+      answers.push(JSON.parse(body));
+      return Promise.resolve(Response.json({ kind: "ok" }, { status: 201 }));
+    }
+    photos += 1;
+    const id = PHOTO.slice(0, -1) + photos;
+    now.photos.push(id);
+    return Promise.resolve(Response.json({ id }, { status: 201 }));
+  });
+  const type = (field: HTMLElement, value: string) =>
+    fireEvent.input(field, { target: { value } });
+  const field = () => friction.getByRole<HTMLInputElement>("spinbutton");
+  const act = {
+    note(words = "A note") {
+      type(friction.getByLabelText(NOTE_OR_WHY), words);
+      now.note = words;
+    },
+    async photo() {
+      fireEvent.change(friction.getByLabelText("Add a photo"), {
+        target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+      });
+      const name = `Friction, photo ${now.photos.length + 1}`;
+      // The saved answer above the form shows its own photos.
+      await waitFor(() =>
+        expect(friction.getAllByRole("img", { name })).toHaveLength(1)
+      );
+    },
+    reading(value = "0.2") {
+      type(field(), value);
+      now.answer = "value";
+      now.value = value;
+    },
+    status() {
+      fireEvent.click(friction.getByRole("button", { name: "Not checked" }));
+      now.answer = "not_checked";
+      if (!now.note) act.note("Too wet");
+    },
+  };
+  /** As Enter does it: the first button that sends, again when it asks for more. */
+  async function save(what: string) {
+    const before = answers.length;
+    for (let press = 0; press < 2 && answers.length === before; press += 1) {
+      const [first] = friction
+        .getAllByRole<HTMLButtonElement>("button")
+        .filter((button) => button.type === "submit");
+      fireEvent.click(first as HTMLButtonElement);
+    }
+    await waitFor(() => expect(answers, what).toHaveLength(before + 1));
+    await waitFor(() => expect(unsaved.size, what).toBe(0));
+    expect(answers.at(-1), what).toMatchObject({
+      answer: now.answer,
+      note: now.note,
+      photo_ids: now.photos.join(","),
+      ...(now.answer === "value" ? { value: now.value } : {}),
+    });
+    const left = now.answer === "value" ? now.value : "";
+    expect(field().value, what).toBe(left);
+  }
+  return { act, save };
+}
+
+describe("a number point, in every order of its parts", () => {
+  it.each([
+    ["nothing saved", null],
+    ["a reading saved", "reading"],
+    ["'Not checked' saved", "status"],
+    ["a reading saved, then 'Not checked'", "both"],
+  ])(
+    "saves what was done last: %s",
+    async (_, start) => {
+      for (const order of orders(ACTS)) {
+        const answers = order.includes("reading") || order.includes("status");
+        if (start === null && !answers) continue;
+        const what = `${start}: ${order.join(", ")}`;
+        const { act, save } = drawPoint();
+        if (start === "reading" || start === "both") {
+          act.reading("0.6");
+          await save(`${what} (start)`);
+        }
+        if (start === "status" || start === "both") {
+          act.status();
+          await save(`${what} (start)`);
+        }
+        for (const step of order) await act[step]();
+        await save(what);
+        // Nothing of what was given up comes back with a later note or photo.
+        act.note("Another note");
+        await save(`${what} (note after)`);
+        await act.photo();
+        await save(`${what} (photo after)`);
+        cleanup();
+      }
+    },
+    60_000
+  );
+});
+
 describe("the answer of somebody else", () => {
   it("does not send their text as one's own", () => {
     render(

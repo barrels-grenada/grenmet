@@ -33,7 +33,7 @@ export type JobRole = {
    */
   high_risk_permissions?: string[];
   /**
-   * @description Show apart and never tick in advance. Always true for a high-risk role.
+   * @description Show apart and never tick in advance, unless the role takes the place of a wider one in `remove`. Always true for a high-risk role.
    */
   ask_first: boolean;
   /**
@@ -44,4 +44,8 @@ export type JobRole = {
    * @description Roles of the same list that already allow all of this. With one of them this role adds nothing.
    */
   covered_by?: string[];
+  /**
+   * @description When the role ends by itself. A suggested role has it when it replaces a wider one that was given until then, and is given until then too.
+   */
+  ends_at?: string | null;
 };

@@ -13,6 +13,7 @@ import logging
 import uuid
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import TypedDict
 
@@ -638,6 +639,18 @@ def _too_wide(assignment: UserRoleAssignment, scope: RoleAssignmentScope) -> boo
     )
 
 
+def _ends_of(replaced: Sequence[UserRoleAssignment]) -> dict[uuid.UUID, datetime]:
+    """When the narrower role must end: with the last of the wider ones it replaces, so
+    that access given for a time never becomes permanent. No date when one has none."""
+    ends: dict[uuid.UUID, datetime] = {}
+    for role_id in {a.role_id for a in replaced}:
+        dates = [a.effective_to for a in replaced if a.role_id == role_id]
+        known = [date for date in dates if date is not None]
+        if len(known) == len(dates):
+            ends[role_id] = max(known)
+    return ends
+
+
 def _covers(
     assignment: UserRoleAssignment, scope: RoleAssignmentScope, department_id: str
 ) -> bool:
@@ -678,6 +691,7 @@ async def _plan(
     )
     held_membership: set[str] = set()
     live: list[UserRoleAssignment] = []
+    ends: dict[uuid.UUID, datetime] = {}
     if user_id is not None:
         person = await session.get(User, user_id)
         if person is None:
@@ -710,25 +724,31 @@ async def _plan(
                 ask_first=ask.get(assignment.role_id, False),
                 bounded=held_bounded,
             )
-            return HeldRole(assignment_id=assignment.id, **shown.model_dump())
+            return HeldRole(
+                assignment_id=assignment.id,
+                **shown.model_copy(
+                    update={"ends_at": assignment.effective_to}
+                ).model_dump(),
+            )
 
         if employment.department_id != job.department.id:
             # Saving the move ends every role but the ordinary staff one.
             result.ends_with_move = [held(a) for a in live]
             live = []
         in_list = {role.id: scope for role, scope, _ in suggested}
-        ending: set[uuid.UUID] = set()
+        ending: list[UserRoleAssignment] = []
         for assignment in sorted(live, key=lambda a: a.id):
             wanted = in_list.get(assignment.role_id)
             if wanted is not None and not _too_wide(assignment, wanted):
                 result.keep.append(held(assignment))
             elif result.configured and assignment.grade_template_id is not None:
                 result.remove.append(held(assignment))
-                ending.add(assignment.id)
+                ending.append(assignment)
             else:
                 result.review.append(held(assignment))
         # A role that ends no longer covers the narrower one this job gives instead.
-        live = [a for a in live if a.id not in ending]
+        live = [a for a in live if a not in ending]
+        ends = _ends_of([a for a in ending if a.role_id in in_list])
         held_membership = await grants.held_role_keys(
             session, organisation_id=job.department.organisation_id, user_id=user_id
         )
@@ -740,7 +760,12 @@ async def _plan(
             ask_first=line.ask_first,
             bounded=job.workflow_role_ids,
             from_job=job.lists.source(line, grade_id),
-        ).model_copy(update={"covered_by": _covered_by(role, scope, reached)})
+        ).model_copy(
+            update={
+                "covered_by": _covered_by(role, scope, reached),
+                "ends_at": ends.get(role.id),
+            }
+        )
         for role, scope, line in suggested
         if not any(
             a.role_id == role.id and _covers(a, scope, job.department.id) for a in live
@@ -882,6 +907,7 @@ async def confirm(
                 if scope == RoleAssignmentScope.DEPARTMENT
                 else None,
                 organisation_id=employment.organisation_id,
+                effective_to=role.ends_at,
             ),
             current_user=actor,
             commit=False,

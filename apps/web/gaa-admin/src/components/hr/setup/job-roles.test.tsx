@@ -40,6 +40,9 @@ const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const PERSON = id(99);
 const HIGH_RISK = /High risk: Approve an alert/u;
+const ENDS = "2027-01-06T00:00:00Z";
+const NARROW_UNTIL =
+  /This department only.*Ends on 5 January 2027 at 8:00\sp\.?m/iu;
 const PREVIEW = /This is a preview/u;
 const COVERED = /Adds nothing for someone with approver/u;
 const WHOLE = /The whole organisation, not only this department/u;
@@ -333,6 +336,22 @@ it("clears the ticks for the next person after a save", async () => {
   expect(screen.getByRole("checkbox", { name: "other" })).not.toBeChecked();
 });
 
+it("clears the email after a save, so that nothing is given twice", async () => {
+  plans.set("SENIOR", plan("SENIOR", { add: [writer] }));
+  show(<AddStaffForm checkIn="Users" grades={grades} organisationId="gaa" />);
+  const email = screen.getByLabelText("Email address");
+  fireEvent.change(email, { target: { value: "typed@example.com" } });
+  choose("SENIOR");
+  await suggestions();
+  fireEvent.click(screen.getByRole("checkbox", { name: "writer" }));
+  save();
+  expect(
+    await screen.findByText("Done. typed@example.com: Added.")
+  ).toBeInTheDocument();
+  expect(email).toHaveValue("");
+  expect(email).toBeInvalid();
+});
+
 it("drops the ticks of the last job when another one is chosen", async () => {
   plans.set("SENIOR", plan("SENIOR", { add: [writer, approver] }));
   plans.set("JUNIOR", plan("JUNIOR", { add: [junior] }));
@@ -441,12 +460,13 @@ it("offers the narrower role in place of the wider one of an earlier job", async
   plans.set("SENIOR", {
     ...change,
     // Even a role that is otherwise never ticked: the change only takes access away.
-    add: [{ ...writer, ask_first: true, high_risk: true }],
+    add: [{ ...writer, ask_first: true, high_risk: true, ends_at: ENDS }],
     remove: [
       {
         ...held(1, "writer"),
         reach: "organisation",
         wider_than_department: true,
+        ends_at: ENDS,
       },
     ],
   });
@@ -455,7 +475,7 @@ it("offers the narrower role in place of the wider one of an earlier job", async
   expect(old).toHaveTextContent("The whole organisation");
   expect(
     screen.getByRole("group", { name: "Suggested for this job" })
-  ).toHaveTextContent("This department only");
+  ).toHaveTextContent(NARROW_UNTIL);
   fireEvent.click(
     screen.getByRole("button", { name: "Give 1 role and take away 1 role" })
   );

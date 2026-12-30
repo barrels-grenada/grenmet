@@ -45,7 +45,7 @@ export const jobRoleSchema = z.object({
   high_risk_permissions: z.array(z.string()).optional(),
   /**
    * Ask First
-   * Show apart and never tick in advance. Always true for a high-risk role.
+   * Show apart and never tick in advance, unless the role takes the place of a wider one in `remove`. Always true for a high-risk role.
    */
   ask_first: z.boolean(),
   /**
@@ -58,4 +58,9 @@ export const jobRoleSchema = z.object({
    * Roles of the same list that already allow all of this. With one of them this role adds nothing.
    */
   covered_by: z.array(z.string()).optional(),
+  /**
+   * Ends At
+   * When the role ends by itself. A suggested role has it when it replaces a wider one that was given until then, and is given until then too.
+   */
+  ends_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

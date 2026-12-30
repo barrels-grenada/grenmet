@@ -236,7 +236,7 @@ each level has what the level below has, plus its own.
    far each role reaches. This replaces "never organisation-wide" in decision 1.
 4. **High risk is never ticked.** A role with an elevated, privileged or undeclared key is
    shown under "Decide separately", with what it allows. A list can ask the same for an
-   ordinary role (`ask_first`).
+   ordinary role (`ask_first`). The one exception is decision 9.
 5. **Some roles are never suggested:** the Barrels console, the audit trail, restricted HR
    records, and member roles for anonymous reports or the export of one person's data.
 6. **Member roles are named, not given.** Roles of `org.membership_grant` (TAFs, passes,
@@ -251,7 +251,8 @@ each level has what the level below has, plus its own.
 9. **A narrower job narrows.** When an assignment that came with a job works for the whole
    organisation and the new job gives that role in its department only, the wide one is
    proposed for removal and the narrow one is offered in its place, both ticked, also when
-   the role is high risk: the change only takes access away. One given by hand is only named.
+   the role is high risk: the change only takes access away. If the wide one had an
+   end date, the narrow one gets the same date, and the screen shows it. One given by hand is only named.
    Nothing ends before a person confirms it (owner answer 2 of 3 November).
 
 ### Where a ladder does not fit
@@ -280,7 +281,8 @@ storekeeper is the exception: stock serves every department, and the stock route
 organisation-wide grant. A line of `gaa-job-roles.json` can therefore say
 `organisation_wide`. It counts only for that role of that job, also
 when a job above it in the ladder includes that job (the stores supervisors); no
-screen and no request can set it, and a list typed by hand never has it. Such a role is
+screen and no request can set it. It holds for that role of that job whether the list was
+filled by the button or by hand. Such a role is
 never ticked in advance and says "The whole organisation, not only this department".
 **Add staff** gives it that way only to a superuser who sends back that it was shown;
 otherwise it works in the department, as before. The setup history names it.

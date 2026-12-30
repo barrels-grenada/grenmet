@@ -15,6 +15,17 @@ const REACH: Record<JobRole["reach"], string> = {
     "The whole organisation, because this role cannot be limited to a department",
 };
 
+const day = (moment: string) =>
+  new Date(moment).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "America/Grenada",
+  });
+
 /** What a role allows, how far it works and what to think about before giving it. */
 export function JobRoleFacts({ role }: { role: HeldRole | JobRole }) {
   const risks = role.high_risk_permissions ?? [];
@@ -32,6 +43,9 @@ export function JobRoleFacts({ role }: { role: HeldRole | JobRole }) {
         )}
         .{role.from_job ? ` Comes from ${role.from_job}.` : ""}
       </span>
+      {role.ends_at && (
+        <span className="block">Ends on {day(role.ends_at)}.</span>
+      )}
       {covered.length > 0 && (
         <span className="text-muted-foreground block">
           Adds nothing for someone with {covered.join(" or ")}.

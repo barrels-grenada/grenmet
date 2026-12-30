@@ -879,6 +879,7 @@ async def test_only_the_marked_job_gives_a_department_role_everywhere(
     assert given.department_id == (None if wide else "fin")
 
 
+@pytest.mark.parametrize("days", [None, 9])
 @pytest.mark.parametrize("by_hand", [False, True])
 async def test_a_narrower_job_offers_to_end_the_wider_role_it_came_with(
     async_client: httpx.AsyncClient,
@@ -886,6 +887,7 @@ async def test_a_narrower_job_offers_to_end_the_wider_role_it_came_with(
     admin: dict[str, str],
     keeper: Role,
     by_hand: bool,
+    days: int | None,
 ) -> None:
     await _save(async_client, admin, KEEPER, keeper)
     await _save(async_client, admin, CLERK, keeper)
@@ -895,6 +897,8 @@ async def test_a_narrower_job_offers_to_end_the_wider_role_it_came_with(
     [wide] = await _live(db_async, person)
     if by_hand:
         wide.grade_template_id = None
+    end = utc_now() + timedelta(days=days) if days else None
+    wide.effective_to = end
     record = await db_async.scalar(
         select(EmploymentRecord).where(EmploymentRecord.user_id == person.id)
     )
@@ -911,6 +915,8 @@ async def test_a_narrower_job_offers_to_end_the_wider_role_it_came_with(
         return
     [old], [new] = plan["remove"], plan["add"]
     assert (old["reach"], new["reach"]) == ("organisation", "department")
+    assert old["ends_at"] == new["ends_at"]
+    assert (new["ends_at"] is None) is (end is None)
     moved = await _confirm(
         async_client,
         admin,
@@ -922,6 +928,7 @@ async def test_a_narrower_job_offers_to_end_the_wider_role_it_came_with(
     assert moved.status_code == 200, moved.text
     [now] = await _live(db_async, person)
     assert (now.scope, now.department_id) == (RoleAssignmentScope.DEPARTMENT, "fin")
+    assert now.effective_to == end  # access for a time stays access for a time
 
 
 async def test_the_mark_belongs_to_the_department_and_the_role(

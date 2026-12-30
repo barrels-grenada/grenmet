@@ -180413,7 +180413,7 @@
           "ask_first": {
             "type": "boolean",
             "title": "Ask First",
-            "description": "Show apart and never tick in advance. Always true for a high-risk role."
+            "description": "Show apart and never tick in advance, unless the role takes the place of a wider one in `remove`. Always true for a high-risk role."
           },
           "from_job": {
             "anyOf": [
@@ -180434,6 +180434,19 @@
             "type": "array",
             "title": "Covered By",
             "description": "Roles of the same list that already allow all of this. With one of them this role adds nothing."
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At",
+            "description": "When the role ends by itself. A suggested role has it when it replaces a wider one that was given until then, and is given until then too."
           },
           "assignment_id": {
             "type": "string",
@@ -186958,7 +186971,7 @@
           "ask_first": {
             "type": "boolean",
             "title": "Ask First",
-            "description": "Show apart and never tick in advance. Always true for a high-risk role."
+            "description": "Show apart and never tick in advance, unless the role takes the place of a wider one in `remove`. Always true for a high-risk role."
           },
           "from_job": {
             "anyOf": [
@@ -186979,6 +186992,19 @@
             "type": "array",
             "title": "Covered By",
             "description": "Roles of the same list that already allow all of this. With one of them this role adds nothing."
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At",
+            "description": "When the role ends by itself. A suggested role has it when it replaces a wider one that was given until then, and is given until then too."
           }
         },
         "type": "object",

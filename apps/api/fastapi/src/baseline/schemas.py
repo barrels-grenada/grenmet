@@ -274,7 +274,7 @@ class JobRole(BaseModel):
         default_factory=list, description="What those permissions allow, in words."
     )
     ask_first: bool = Field(
-        description="Show apart and never tick in advance. Always true for a high-risk role."
+        description="Show apart and never tick in advance, unless the role takes the place of a wider one in `remove`. Always true for a high-risk role."
     )
     from_job: str | None = Field(
         default=None,
@@ -283,6 +283,10 @@ class JobRole(BaseModel):
     covered_by: list[str] = Field(
         default_factory=list,
         description="Roles of the same list that already allow all of this. With one of them this role adds nothing.",
+    )
+    ends_at: UtcDateTime | None = Field(
+        default=None,
+        description="When the role ends by itself. A suggested role has it when it replaces a wider one that was given until then, and is given until then too.",
     )
 
 

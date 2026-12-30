@@ -170,6 +170,7 @@ export function AddStaffForm({
   const [failed, setFailed] = useState(false);
   const grade = active.find((item) => item.id === gradeId);
   const section = useRef<HTMLDivElement>(null);
+  const emailField = useRef<HTMLInputElement>(null);
   const stepUp = useStepUpRetry(section);
 
   function fail(text: string, whom: string) {
@@ -211,8 +212,11 @@ export function AddStaffForm({
     try {
       const result = await addStaff(body);
       if (stepUp.isGone()) toast.success(`${body.email}: ${result.message}`);
-      else setMessage(result.message);
-      // The ticks were for this person, not for the next one.
+      else if (jobRoles && emailField.current) {
+        // The email and the ticks were for this person, not for the next one.
+        emailField.current.value = "";
+        setMessage(`${body.email}: ${result.message}`);
+      } else setMessage(result.message);
       reviewAgain();
       onDone?.(result);
     } catch (error) {
@@ -308,6 +312,7 @@ export function AddStaffForm({
                 autoComplete="off"
                 id={`${fieldId}-email`}
                 name="email"
+                ref={emailField}
                 required
                 type="email"
               />

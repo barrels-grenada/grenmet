@@ -69,6 +69,7 @@ const page = (notice: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   gate.requireGate.mockResolvedValue({ status: "staff", accessToken: "tok" });
+  api.addParkingMember.mockResolvedValue({ can_sign_in: true });
 });
 
 describe("parking actions", () => {
@@ -85,6 +86,18 @@ describe("parking actions", () => {
       access: "manager",
       reason: REASON,
     });
+  });
+
+  it("does not promise a sign-in that the account does not have", async () => {
+    api.addParkingMember.mockResolvedValue({ can_sign_in: false });
+    expect(await add()).toBe(page("parking-added-no-sign-in"));
+  });
+
+  it("comes back to the page of the list the member is on", async () => {
+    const third = "&parking_page=3#parking-heading";
+    expect(await change({ parking_page: "3" })).toContain(third);
+    expect(await change({ parking_page: "3", access: "x" })).toContain(third);
+    expect(await change({ parking_page: "-1" })).toBe(page("parking-changed"));
   });
 
   it("changes what a member may do", async () => {

@@ -5,9 +5,10 @@ import {
 } from "@/app/(console)/organisations/parking-actions";
 import type { ParkingAccess } from "@/lib/parking-form";
 import { PARKING_ACCESS_LABELS } from "@/lib/parking-form";
+import { ConsolePager } from "./console-pager";
+import { ParkingSubmit } from "./parking-submit";
 
 const FIELD = "min-h-11 w-full rounded-md border bg-background px-2.5 py-1.5";
-const BUTTON = "min-h-11 rounded-md border px-3 py-1.5 text-sm hover:bg-muted";
 
 function Reason() {
   return (
@@ -49,9 +50,11 @@ function AccessSelect({
 function Member({
   member,
   organisationId,
+  page,
 }: {
   member: CarparkMemberAccess;
   organisationId: string;
+  page: number;
 }) {
   const now = member.full_access
     ? "Can do everything (owner or admin)"
@@ -63,6 +66,12 @@ function Member({
       <p>
         {now}. {member.can_sign_in ? "Can sign in." : "Cannot sign in."}
       </p>
+      {member.can_give_access && !member.full_access ? (
+        <p>
+          Can also give parking access to others. Saving any level here ends
+          that, and the access they gave.
+        </p>
+      ) : null}
       {member.full_access && member.can_sign_in ? null : (
         <details>
           <summary className="flex min-h-11 cursor-pointer items-center underline">
@@ -75,6 +84,7 @@ function Member({
               type="hidden"
               value={organisationId}
             />
+            <input name="parking_page" type="hidden" value={page} />
             <input
               name="membership_id"
               type="hidden"
@@ -90,10 +100,10 @@ function Member({
             )}
             <Reason />
             <div>
-              <button className={BUTTON} type="submit">
+              <ParkingSubmit>
                 {member.full_access ? "Allow sign-in" : "Save access"}
                 <span className="sr-only"> for {member.full_name}</span>
-              </button>
+              </ParkingSubmit>
             </div>
           </form>
         </details>
@@ -102,18 +112,25 @@ function Member({
   );
 }
 
-/** Who may use Barrels Parking in one organisation. Plain forms, no client state. */
+/** Who may use Barrels Parking in one organisation, a page at a time. */
 export function ParkingAccessPanel({
   count,
   notice,
   organisationId,
+  page,
+  pageSize,
   rows,
 }: {
   count: number;
   notice?: { text: string; tone: string };
   organisationId: string;
+  page: number;
+  pageSize: number;
   rows: CarparkMemberAccess[];
 }) {
+  const lastPage = Math.max(1, Math.ceil(count / pageSize));
+  const href = (target: number) =>
+    `/organisations/${encodeURIComponent(organisationId)}?parking_page=${target}#parking-heading`;
   return (
     <section aria-labelledby="parking-heading" className="space-y-3">
       <h2 className="font-medium" id="parking-heading">
@@ -134,7 +151,9 @@ export function ParkingAccessPanel({
         </p>
       ) : null}
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No active members.</p>
+        <p className="text-muted-foreground text-sm">
+          {count > 0 ? "No members on this page." : "No active members."}
+        </p>
       ) : (
         <ul className="grid gap-2">
           {rows.map((row) => (
@@ -142,14 +161,22 @@ export function ParkingAccessPanel({
               key={row.membership_id}
               member={row}
               organisationId={organisationId}
+              page={page}
             />
           ))}
         </ul>
       )}
-      {count > rows.length ? (
-        <p className="text-muted-foreground text-sm">
-          Showing the first {rows.length} members.
-        </p>
+      {lastPage > 1 ? (
+        <ConsolePager
+          count={count}
+          label="Parking members pages"
+          lastPage={lastPage}
+          nextHref={page < lastPage ? href(page + 1) : undefined}
+          page={page}
+          previousHref={
+            page > 1 ? href(Math.min(page - 1, lastPage)) : undefined
+          }
+        />
       ) : null}
       <form
         action={addParkingMemberAction}
@@ -171,9 +198,7 @@ export function ParkingAccessPanel({
         <AccessSelect current="attendant" options={["attendant", "manager"]} />
         <Reason />
         <div>
-          <button className={BUTTON} type="submit">
-            Add to Parking
-          </button>
+          <ParkingSubmit>Add to Parking</ParkingSubmit>
         </div>
       </form>
     </section>

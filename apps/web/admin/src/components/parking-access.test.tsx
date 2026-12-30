@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ listParkingAccess: vi.fn() }));
-vi.mock("@/lib/api", () => api);
+vi.mock("@/lib/api", () => ({ ...api, MEMBERS_PAGE_SIZE: 50 }));
 vi.mock("@/app/(console)/organisations/parking-actions", () => {
   const action = () => Promise.resolve(undefined as never);
   return { addParkingMemberAction: action, setParkingAccessAction: action };
@@ -13,6 +13,7 @@ const { ParkingAccessSection } = await import("./parking-section");
 
 const ann: CarparkMemberAccess = {
   access: "attendant",
+  can_give_access: false,
   can_sign_in: true,
   email: "ann@example.gd",
   full_access: false,
@@ -33,7 +34,7 @@ const bo: CarparkMemberAccess = {
 
 async function show(
   rows: CarparkMemberAccess[],
-  { count = rows.length, enabled = true, notice = "" } = {}
+  { count = rows.length, enabled = true, notice = "", page = "1" } = {}
 ) {
   api.listParkingAccess.mockResolvedValue({ data: rows, count });
   render(
@@ -42,6 +43,7 @@ async function show(
       apps: [{ app_key: "carpark", enabled }],
       noticeCode: notice,
       organisationId: "org_1",
+      rawPage: page,
     })
   );
 }
@@ -92,9 +94,30 @@ describe("Parking access on the organisation page", () => {
     expect(add.getByLabelText("Reason (10 to 500 characters)")).toBeRequired();
   });
 
-  it("says how a change ended and when the list is cut", async () => {
-    await show([ann], { count: 60, notice: "parking-off" });
+  it("says who can give access to others, before a change ends it", async () => {
+    await show([ann, { ...ann, can_give_access: true, full_name: "Di Paul" }]);
+    expect(item("Di Paul")).toHaveTextContent("Can also give parking access");
+    expect(item("Ann Lee")).not.toHaveTextContent("Can also give");
+  });
+
+  it("says how a change ended", async () => {
+    await show([ann], { notice: "parking-off" });
     expect(screen.getByRole("alert")).toHaveTextContent("not turned on");
-    expect(screen.getByText("Showing the first 1 members.")).toBeVisible();
+    expect(screen.queryByText("1 total, page 1 of 1")).toBeNull();
+  });
+
+  it("reaches every member of a large organisation", async () => {
+    await show([ann], { count: 120, page: "2" });
+    expect(api.listParkingAccess).toHaveBeenLastCalledWith("tok", "org_1", 2);
+    expect(screen.getByText("120 total, page 2 of 3")).toBeVisible();
+    const href = (name: string) =>
+      screen.getByRole("link", { name }).getAttribute("href");
+    expect(href("Go to previous page")).toContain(
+      "parking_page=1#parking-heading"
+    );
+    expect(href("Go to next page")).toContain("parking_page=3#parking-heading");
+    expect(item("Ann Lee").querySelector("[name=parking_page]")).toHaveValue(
+      "2"
+    );
   });
 });

@@ -30,6 +30,7 @@ def _shown(
     level: access.CarparkAccess,
     *,
     can_sign_in: bool,
+    gives_roles: bool = False,
 ) -> schemas.CarparkMemberAccess:
     return schemas.CarparkMemberAccess(
         membership_id=membership.id,
@@ -38,6 +39,7 @@ def _shown(
         role=MembershipRole(membership.role),
         access=level,
         full_access=membership.role in access.POWER_ROLES,
+        can_give_access=gives_roles or membership.role in access.POWER_ROLES,
         can_sign_in=can_sign_in,
     )
 
@@ -70,7 +72,16 @@ async def list_parking_access(
     )
     ready = await access.can_sign_in(session, [u for _, u in rows])
     return schemas.CarparkMemberAccessPage(
-        data=[_shown(m, u, levels[m.id], can_sign_in=u.id in ready) for m, u in rows],
+        data=[
+            _shown(
+                m,
+                u,
+                levels[m.id].access,
+                can_sign_in=u.id in ready,
+                gives_roles=levels[m.id].gives_roles,
+            )
+            for m, u in rows
+        ],
         count=total,
         page=pagination.page,
         size=pagination.size,
@@ -82,9 +93,9 @@ async def list_parking_access(
     response_model=schemas.CarparkMemberAccess,
     summary="Set a member's Parking access (audited)",
     description=(
-        "Sets it to none, attendant or manager, in place of the one they had, and gives "
-        "or takes the sign-in role with it. Less access also ends the parking roles this "
-        "person gave to others. Owners and admins can do everything in Parking already: "
+        "Sets it to none, attendant or manager, in place of every parking role they had, "
+        "and gives or takes the sign-in role with it. Less access, or no longer giving "
+        "access, also ends the parking roles this person gave to others. Owners and admins can do everything in Parking already: "
         "for them attendant or manager only gives the sign-in role, and none is a 409. "
         "Giving access is a 409 too while the organisation is suspended or has no "
         "Parking. The reason is recorded. Needs a fresh step-up (403 "

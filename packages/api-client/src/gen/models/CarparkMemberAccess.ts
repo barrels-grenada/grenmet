@@ -23,6 +23,10 @@ export type CarparkMemberAccess = {
    */
   full_access: boolean;
   /**
+   * @description May give parking roles to others. A new level ends it, except for an owner or admin.
+   */
+  can_give_access: boolean;
+  /**
    * @description The account may sign in to the Barrels Parking app now.
    */
   can_sign_in: boolean;

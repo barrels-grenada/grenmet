@@ -148016,7 +148016,7 @@
           "carpark-admin"
         ],
         "summary": "Set a member's Parking access (audited)",
-        "description": "Sets it to none, attendant or manager, in place of the one they had, and gives or takes the sign-in role with it. Less access also ends the parking roles this person gave to others. Owners and admins can do everything in Parking already: for them attendant or manager only gives the sign-in role, and none is a 409. Giving access is a 409 too while the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).",
+        "description": "Sets it to none, attendant or manager, in place of every parking role they had, and gives or takes the sign-in role with it. Less access, or no longer giving access, also ends the parking roles this person gave to others. Owners and admins can do everything in Parking already: for them attendant or manager only gives the sign-in role, and none is a 409. Giving access is a 409 too while the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "carparkSetParkingAccess",
         "security": [
           {
@@ -168714,6 +168714,11 @@
             "title": "Full Access",
             "description": "An owner or admin: everything, without a parking role."
           },
+          "can_give_access": {
+            "type": "boolean",
+            "title": "Can Give Access",
+            "description": "May give parking roles to others. A new level ends it, except for an owner or admin."
+          },
           "can_sign_in": {
             "type": "boolean",
             "title": "Can Sign In",
@@ -168728,6 +168733,7 @@
           "role",
           "access",
           "full_access",
+          "can_give_access",
           "can_sign_in"
         ],
         "title": "CarparkMemberAccess",

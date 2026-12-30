@@ -64,7 +64,7 @@ export function carparkSetParkingAccessMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/carpark/admin/organisations/{organisation_id}/members/{membership_id}/access`
- * @description Sets it to none, attendant or manager, in place of the one they had, and gives or takes the sign-in role with it. Less access also ends the parking roles this person gave to others. Owners and admins can do everything in Parking already: for them attendant or manager only gives the sign-in role, and none is a 409. Giving access is a 409 too while the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).
+ * @description Sets it to none, attendant or manager, in place of every parking role they had, and gives or takes the sign-in role with it. Less access, or no longer giving access, also ends the parking roles this person gave to others. Owners and admins can do everything in Parking already: for them attendant or manager only gives the sign-in role, and none is a 409. Giving access is a 409 too while the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).
  * @summary Set a member's Parking access (audited)
  */
 export function useCarparkSetParkingAccess<TContext>(

@@ -41,7 +41,8 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   `docs/operations/printix-onboarding.md`.
 - **Parking access.** When the organisation has `carpark` on, the detail page shows
   "Parking access" (`components/parking-access.tsx`): each member's level (none, attendant,
-  manager), sign-in state, a save form and "Add a person to Parking". Server actions in
+  manager), who can give access to others, sign-in state, a save form and "Add a person to
+  Parking", 50 members a page (`?parking_page=`). Server actions in
   `organisations/parking-actions.ts` proxy `/carpark/admin/organisations/...`
   (`lib/parking-form.ts` for validation and notice codes). Rules:
   `docs/api/carpark-reference.md`, "Giving people access".

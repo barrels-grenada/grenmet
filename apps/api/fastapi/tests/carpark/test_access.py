@@ -216,6 +216,41 @@ async def test_less_access_ends_what_the_person_gave_to_others(
     assert bool(await _roles(db_async, lot, taker)) is stays
 
 
+@pytest.mark.parametrize("also", ["carpark-manager", None])
+@pytest.mark.parametrize("level", ["none", "attendant", "manager"])
+async def test_who_may_give_access_is_shown_and_ends_with_any_new_level(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    lot: Lot,
+    level: str,
+    also: str | None,
+) -> None:
+    giver, taker = lot.users["manager" if also else "member"], lot.users["attendant"]
+    await grant(db_async, lot.org_id, giver, "carpark-team")
+    given = await db_async.scalar(
+        select(MembershipGrant).where(
+            MembershipGrant.membership_id == await _membership(db_async, lot, taker)
+        )
+    )
+    assert given is not None
+    given.granted_by = giver.id
+    await db_async.commit()
+    listed = await async_client.get(f"{BASE}/{lot.org_id}/members", headers=admin)
+    shown = {m["email"]: m for m in listed.json()["data"]}[giver.email]
+    assert shown["can_give_access"] is True
+    assert shown["access"] == ("manager" if also else "none")
+
+    response = await _set(async_client, admin, db_async, lot, giver, level)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["can_give_access"] is False
+    assert await _roles(db_async, lot, giver) == (
+        set() if level == "none" else {f"carpark-{level}"}
+    )
+    assert await _roles(db_async, lot, taker) == set()
+
+
 @pytest.mark.parametrize("why", ["lapsed", "granter left"])
 async def test_a_role_that_gives_nothing_shows_as_none_and_can_be_given_again(
     async_client: httpx.AsyncClient,

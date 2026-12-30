@@ -322,12 +322,13 @@ export function addPrintixMember(
 /** Superuser-only: any organisation's members with what they may do in Parking. */
 export async function listParkingAccess(
   accessToken: string,
-  organisationId: string
+  organisationId: string,
+  page: number
 ) {
   const answer = await carparkListParkingAccess({
     client: await requestApiClient(getAuthConfig(), { accessToken }),
     path: { organisation_id: organisationId },
-    query: { size: MEMBERS_PAGE_SIZE },
+    query: { page, size: MEMBERS_PAGE_SIZE },
   }).unwrap();
   return carparkMemberAccessPageSchema.parse(answer);
 }

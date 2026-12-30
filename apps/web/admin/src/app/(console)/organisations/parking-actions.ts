@@ -11,6 +11,7 @@ import {
   parkingNoticeForError,
   parseParkingAccess,
   parseParkingAdd,
+  parseParkingPage,
 } from "@/lib/parking-form";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
@@ -32,20 +33,22 @@ async function target(
 
 function finish(
   path: `/organisations/${string}`,
-  notice: ParkingNoticeCode
+  notice: ParkingNoticeCode,
+  page = 1
 ): never {
   revalidatePath(path);
-  redirect(`${path}?notice=${notice}#parking-heading`);
+  const list = page > 1 ? `&parking_page=${page}` : "";
+  redirect(`${path}?notice=${notice}${list}#parking-heading`);
 }
 
 async function perform(
   path: `/organisations/${string}`,
-  success: ParkingNoticeCode,
-  run: () => Promise<unknown>
+  run: () => Promise<ParkingNoticeCode>,
+  page?: number
 ): Promise<never> {
-  let notice = success;
+  let notice: ParkingNoticeCode;
   try {
-    await run();
+    notice = await run();
   } catch (error) {
     // ADR-0070: the page shows the code form at the top; no anchor.
     if (stepUpRequired(error)) redirect(`${path}?notice=${STEP_UP_NOTICE}`);
@@ -55,7 +58,7 @@ async function perform(
     if (!expected) reportError(error, "admin-parking");
     notice = expected ?? "parking-failed";
   }
-  return finish(path, notice);
+  return finish(path, notice, page);
 }
 
 export async function addParkingMemberAction(
@@ -64,21 +67,30 @@ export async function addParkingMemberAction(
   const { id, path, token } = await target(formData);
   const parsed = parseParkingAdd(formData);
   if (!parsed.ok) return finish(path, "parking-invalid");
-  return await perform(path, "parking-added", () =>
-    addParkingMember(token, id, parsed.value)
-  );
+  return await perform(path, async () => {
+    const added = await addParkingMember(token, id, parsed.value);
+    return added.can_sign_in ? "parking-added" : "parking-added-no-sign-in";
+  });
 }
 
 export async function setParkingAccessAction(
   formData: FormData
 ): Promise<never> {
   const { id, path, token } = await target(formData);
+  const page = parseParkingPage(formData.get("parking_page"));
   const membershipId = parseMembershipId(
     String(formData.get("membership_id") ?? "")
   );
   const parsed = parseParkingAccess(formData);
-  if (!(membershipId && parsed.ok)) return finish(path, "parking-invalid");
-  return await perform(path, "parking-changed", () =>
-    setParkingAccess(token, id, membershipId, parsed.value)
+  if (!(membershipId && parsed.ok)) {
+    return finish(path, "parking-invalid", page);
+  }
+  return await perform(
+    path,
+    async () => {
+      await setParkingAccess(token, id, membershipId, parsed.value);
+      return "parking-changed";
+    },
+    page
   );
 }

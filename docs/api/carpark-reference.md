@@ -31,8 +31,9 @@ sign-in; each change asks for a fresh code and a reason, which goes in the histo
   end with it.
 - Owners and admins can do everything in Parking through their own role. They only need the
   sign-in role.
-- The new level replaces every parking role the person had. A lower level also ends the
-  parking roles this person gave to others.
+- The new level replaces every parking role the person had, the one for giving access
+  (`carpark-team`) included; the list says who holds that one. A lower level, or the end of
+  `carpark-team`, also ends the parking roles this person gave to others.
 - Somebody new needs a Barrels account with a verified email address, or one that an
   administrator activated. They join as an ordinary member.
 - Giving access is a 409 while the organisation is suspended or has no Parking. Taking it
@@ -57,7 +58,7 @@ records again: an old level must not stand under a new name. The records stay.
 | `POST /org/car-parks` | `carpark.car_parks.create` | 201; 409 when the name is taken or 50 car parks exist |
 | `PUT /org/car-parks/{car_park_id}` | `carpark.car_parks.update` | replaces the details; 409 when `revision` is not the current one or the name is taken |
 | `POST /org/car-parks/{car_park_id}/fullness` | `carpark.fullness.record` | 201, the car park with the new record; 409 when it is not in use or `revision` is not the current one; 30 a minute per account, over all car parks |
-| `GET /admin/organisations/{organisation_id}/members` | superuser with two-step sign-in | the active members with `access`, `full_access` and `can_sign_in`; 30 a minute |
+| `GET /admin/organisations/{organisation_id}/members` | superuser with two-step sign-in | the active members with `access`, `full_access`, `can_give_access` and `can_sign_in`; 30 a minute |
 | `PUT /admin/organisations/{organisation_id}/members/{membership_id}/access` | the same, and a fresh step-up | the member with the new level; 30 a minute |
 | `POST /admin/organisations/{organisation_id}/members` | the same, and a fresh step-up | 201, the new member; 404 for an email without an account, 409 for a member; 30 a minute |
 | `GET /public/{site_key}/car-parks` | none, 300 a minute per address, over all site keys | `name`, `place`, `space_count`, `level`, `recorded_at` of each public car park in use |

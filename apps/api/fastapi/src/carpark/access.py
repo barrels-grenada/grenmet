@@ -9,8 +9,9 @@ Same rules as Ticketing's onboarding (ADR-0060):
   (``grants._granter_is_active``). The history still names the administrator.
 * Owners and admins hold every parking key through their role, so they take no grant;
   they only get the sign-in role.
-* Less access also ends the parking roles this person gave to others, and ``none`` ends
-  every parking role of theirs. ``carpark-member`` goes when no organisation gives the
+* The new level replaces every parking role of theirs, ``carpark-team`` too. Less access,
+  or the end of ``carpark-team``, also ends the parking roles this person gave to others.
+  ``carpark-member`` goes when no organisation gives the
   person parking access any more.
 
 Functions flush; the router commits.
@@ -19,6 +20,7 @@ Functions flush; the router commits.
 import uuid
 from collections.abc import Collection
 from enum import StrEnum
+from typing import NamedTuple
 
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +49,7 @@ from .exceptions import CarparkConflictError
 
 APP_KEY = "carpark"
 APP_ROLE = "carpark-member"
+TEAM_ROLE = "carpark-team"
 POWER_ROLES = (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
 
 
@@ -54,6 +57,14 @@ class CarparkAccess(StrEnum):
     NONE = "none"
     ATTENDANT = "attendant"
     MANAGER = "manager"
+
+
+class Held(NamedTuple):
+    """What a member's own live parking roles give."""
+
+    access: CarparkAccess
+    #: ``carpark-team``: may give parking roles to others.
+    gives_roles: bool
 
 
 #: From more to less: the first one held counts.
@@ -90,7 +101,7 @@ async def _require_open(session: AsyncSession, organisation_id: str) -> None:
 
 async def access_of_members(
     session: AsyncSession, organisation_id: str, membership_ids: Collection[str]
-) -> dict[str, CarparkAccess]:
+) -> dict[str, Held]:
     """What each member's own roles give now. A role whose granter left gives nothing."""
     held = await grants.list_grants_for_memberships(
         session,
@@ -103,16 +114,19 @@ async def access_of_members(
         organisation_id=organisation_id,
         grant_ids=[grant.id for rows in held.values() for grant in rows],
     )
-    return {
-        membership_id: next(
-            (
-                access
-                for access, role_key in _ROLE_OF.items()
-                if any(g.role_key == role_key and g.id not in dead for g in rows)
-            ),
-            CarparkAccess.NONE,
-        )
+    live = {
+        membership_id: {g.role_key for g in rows if g.id not in dead}
         for membership_id, rows in held.items()
+    }
+    return {
+        membership_id: Held(
+            access=next(
+                (access for access, key in _ROLE_OF.items() if key in roles),
+                CarparkAccess.NONE,
+            ),
+            gives_roles=TEAM_ROLE in roles,
+        )
+        for membership_id, roles in live.items()
     }
 
 
@@ -158,12 +172,13 @@ async def set_access(
             "Owners and admins can do everything in Parking through their role. "
             "Change their role to take it away."
         )
-    before = (await access_of_members(session, organisation_id, [membership.id]))[
-        membership.id
-    ]
+    before, gave_roles = (
+        await access_of_members(session, organisation_id, [membership.id])
+    )[membership.id]
     if not power:
         await _swap(session, membership, before, access)
-        if _LEVELS.index(access) < _LEVELS.index(before):
+        less = _LEVELS.index(access) < _LEVELS.index(before)
+        if less or gave_roles or not gives:
             await grants.end_issued_transitively(
                 session,
                 organisation_id=organisation_id,
@@ -201,27 +216,23 @@ async def _swap(
     access: CarparkAccess,
 ) -> None:
     """Leave the member exactly the role of ``access``. Runs under the roster lock."""
-    if access is before and access is not CarparkAccess.NONE:
-        return
     now = utc_now()
-    ends = (
-        _PARKING_ROLES
-        if access is CarparkAccess.NONE
-        else MembershipGrant.role_key.in_(_ROLE_OF.values())
-    )
+    keeps = access is before and access is not CarparkAccess.NONE
     held = await session.scalars(
         select(MembershipGrant).where(
             MembershipGrant.membership_id == membership.id,
             MembershipGrant.revoked_at.is_(None),
-            ends,
+            _PARKING_ROLES,
         )
     )
     for grant in held.all():
+        if keeps and grant.role_key == _ROLE_OF[access]:
+            continue
         # A lapsed one still holds the unique slot; it ended at its own time.
         lapsed = grant.expires_at is not None and grant.expires_at <= now
         grant.revoked_at = grant.expires_at if lapsed else now
     await session.flush()
-    if access is not CarparkAccess.NONE:
+    if access is not CarparkAccess.NONE and not keeps:
         session.add(
             MembershipGrant(
                 id=new_grant_id(),

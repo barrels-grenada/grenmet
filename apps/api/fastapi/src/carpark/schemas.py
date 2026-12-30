@@ -116,6 +116,10 @@ class CarparkMemberAccess(BaseModel):
     full_access: bool = Field(
         description="An owner or admin: everything, without a parking role."
     )
+    can_give_access: bool = Field(
+        description="May give parking roles to others. A new level ends it, except for "
+        "an owner or admin."
+    )
     can_sign_in: bool = Field(
         description="The account may sign in to the Barrels Parking app now."
     )

@@ -47,10 +47,21 @@ export function parseParkingAdd(
   return result.success ? { ok: true, value: result.data } : { ok: false };
 }
 
+const PAGE = /^[1-9]\d{0,3}$/u;
+
+/** The page of the members list in the address or a form; the first if unclear. */
+export function parseParkingPage(value: unknown): number {
+  return typeof value === "string" && PAGE.test(value) ? Number(value) : 1;
+}
+
 const PARKING_NOTICES = {
   "parking-added": {
     tone: "ok",
     text: "Person added. They can now sign in to the Parking app. The change was recorded.",
+  },
+  "parking-added-no-sign-in": {
+    tone: "ok",
+    text: "Person added, but their account cannot sign in to the Parking app yet. Check the account under People. The change was recorded.",
   },
   "parking-changed": {
     tone: "ok",

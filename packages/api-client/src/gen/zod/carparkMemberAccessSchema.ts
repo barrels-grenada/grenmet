@@ -39,6 +39,11 @@ export const carparkMemberAccessSchema = z.object({
    */
   full_access: z.boolean(),
   /**
+   * Can Give Access
+   * May give parking roles to others. A new level ends it, except for an owner or admin.
+   */
+  can_give_access: z.boolean(),
+  /**
    * Can Sign In
    * The account may sign in to the Barrels Parking app now.
    */

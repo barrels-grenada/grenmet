@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.exceptions import AppValidationError, NotFoundError
-from src.janitorial import access, history
+from src.janitorial import access, history, staff_scope
 from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
     Area,
@@ -118,6 +118,8 @@ async def board(
         .where(ShiftPattern.site_id == target.id)
         .order_by(ShiftPattern.sort_order, ShiftPattern.starts_at, ShiftPattern.id)
     )
+    sites = await access.site_scope(session, user)
+    own_site = sites is None or target.id in sites
     zones = list(
         await session.scalars(
             select(Zone).where(Zone.site_id == target.id).order_by(Zone.name)
@@ -156,7 +158,7 @@ async def board(
         .order_by(ShiftAssignment.work_date, ShiftAssignment.shift_pattern_id)
     )
     return schemas.JanitorialShiftBoard(
-        patterns=[_pattern(pattern) for pattern in patterns],
+        patterns=[_pattern(pattern) for pattern in patterns] if own_site else [],
         zones=[_zone(zone, members[zone.id]) for zone in zones],
         assignments=[_assignment(row) for row in assignments],
     )
@@ -171,6 +173,7 @@ async def create_pattern(
     access.require_shifts(user)
     if await session.get(Site, payload.siteId) is None:
         raise NotFoundError("Site not found")
+    await access.require_site(session, user, payload.siteId)
     sort_order = await session.scalar(
         select(func.coalesce(func.max(ShiftPattern.sort_order), -1)).where(
             ShiftPattern.site_id == payload.siteId
@@ -210,6 +213,7 @@ async def update_pattern(
     pattern = await session.get(ShiftPattern, pattern_id, with_for_update=True)
     if pattern is None:
         raise NotFoundError("Shift not found")
+    await access.require_site(session, user, pattern.site_id)
     history.check_revision(pattern, payload.expectedRevision)
     starts_at, ends_at = _parse_clock(payload.startsAt), _parse_clock(payload.endsAt)
     if starts_at == ends_at:
@@ -277,6 +281,7 @@ async def create_zone(
     access.require_shifts(user)
     if await session.get(Site, payload.siteId) is None:
         raise NotFoundError("Site not found")
+    await access.require_site(session, user, payload.siteId)
     area_ids = set(payload.areaIds)
     await _check_zone_areas(session, user, payload.siteId, area_ids)
     zone = Zone(site_id=payload.siteId, name=payload.name)
@@ -357,7 +362,11 @@ async def create_assignment(
     access.require_shifts(user)
     await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)
     member = await session.get(Staff, payload.staffId)
-    if member is None or not member.active:
+    if (
+        member is None
+        or not member.active
+        or not await staff_scope.may_roster(session, user, member)
+    ):
         raise NotFoundError("Staff member not found")
     row = ShiftAssignment(
         work_date=payload.workDate,
@@ -418,6 +427,9 @@ async def update_assignment(
         session, row.id
     ):
         raise JanitorialConflict(WORK_BEGUN)
+    if payload.zoneId != row.zone_id:
+        # Also for a cancelled shift, which skips the check below.
+        await access.require_zone(session, user, payload.zoneId)
     if payload.status == "scheduled":
         await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)
     changes = history.apply(

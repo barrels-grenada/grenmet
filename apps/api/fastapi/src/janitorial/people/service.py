@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import service as auth_service
 from src.auth.models import User
 from src.exceptions import AppValidationError, NotFoundError
-from src.janitorial import access, history
+from src.janitorial import access, history, staff_scope
 from src.janitorial.dependencies import AccessCheck
 from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
@@ -132,15 +132,23 @@ async def staff_list(
     session: AsyncSession, main: AsyncSession, user: User
 ) -> schemas.JanitorialStaffList:
     access.require_view(user)
-    contractors = list(
-        await session.scalars(select(Contractor).order_by(Contractor.name))
-    )
-    members = list(await session.scalars(select(Staff)))
+    condition = await staff_scope.visible(session, user)
+    query, companies = select(Staff), select(Contractor).order_by(Contractor.name)
+    if condition is not None:
+        query = query.where(condition)
+        companies = companies.where(
+            Contractor.id.in_(select(Staff.contractor_id).where(condition))
+        )
+    contractors = list(await session.scalars(companies))
+    members = list(await session.scalars(query))
     users = await auth_service.get_users_by_ids(
         session=main, user_ids=[member.user_id for member in members]
     )
     rows = [_staff(member, users.get(member.user_id)) for member in members]
     rows.sort(key=lambda row: (not row.active, (row.name or row.email or "").lower()))
+    if condition is not None:
+        # The boards need a name only; the rest is for who manages staff.
+        rows = [row.model_copy(update={"email": None, "badgeNo": None}) for row in rows]
     return schemas.JanitorialStaffList(
         contractors=await _present(session, main, user, contractors), staff=rows
     )

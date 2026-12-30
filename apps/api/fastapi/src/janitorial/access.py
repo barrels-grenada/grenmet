@@ -11,12 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import has_permission, require_permission
-from src.exceptions import AuthorizationError
+from src.exceptions import AuthorizationError, NotFoundError
 
-from .models import Area, BuildingGrant, ZoneArea
+from .models import Area, Building, BuildingGrant, Zone, ZoneArea
 from .schemas import JanitorialAccess
 
 OUT_OF_SCOPE = "You do not have access to this building"
+SITE_OUT_OF_SCOPE = "You do not have access to this site"
 
 
 def all_buildings(user: User) -> bool:
@@ -35,6 +36,18 @@ async def building_scope(session: AsyncSession, user: User) -> set[int] | None:
         )
     )
     return set(rows)
+
+
+async def site_scope(session: AsyncSession, user: User) -> set[int] | None:
+    """Sites with a building the user may act on; ``None`` means every site."""
+    scope = await building_scope(session, user)
+    if scope is None:
+        return None
+    return set(
+        await session.scalars(
+            select(Building.site_id).where(Building.id.in_(scope)).distinct()
+        )
+    )
 
 
 async def access(session: AsyncSession, user: User) -> JanitorialAccess:
@@ -89,6 +102,13 @@ async def require_building(session: AsyncSession, user: User, building_id: int) 
         raise AuthorizationError(OUT_OF_SCOPE)
 
 
+async def require_site(session: AsyncSession, user: User, site_id: int) -> None:
+    """For what belongs to a whole site, such as its shift times."""
+    scope = await site_scope(session, user)
+    if scope is not None and site_id not in scope:
+        raise AuthorizationError(SITE_OUT_OF_SCOPE)
+
+
 async def require_areas(session: AsyncSession, user: User, area_ids: set[int]) -> None:
     """Every area must sit in a building the user may act on."""
     scope = await building_scope(session, user)
@@ -109,4 +129,11 @@ async def require_zone(session: AsyncSession, user: User, zone_id: int) -> None:
             select(ZoneArea.area_id).where(ZoneArea.zone_id == zone_id)
         )
     )
-    await require_areas(session, user, area_ids)
+    if area_ids:
+        await require_areas(session, user, area_ids)
+        return
+    # A zone without areas is in no building yet, so its site decides.
+    zone = await session.get(Zone, zone_id)
+    if zone is None:
+        raise NotFoundError("Zone not found")
+    await require_site(session, user, zone.site_id)

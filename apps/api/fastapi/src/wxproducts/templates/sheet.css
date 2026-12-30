@@ -31,7 +31,8 @@ section { margin-bottom: 3.2mm; }
 .bar { display: flex; justify-content: space-between; padding: 1.8mm 12mm; background: var(--gm-navy); color: var(--gm-text-inverse); font-size: 7.5pt; }
 .pageno::after { content: counter(page) " of " counter(pages); }
 .band { display: flex; justify-content: space-between; align-items: center; min-height: 24mm; padding: 0 12mm; background: var(--gm-navy); color: var(--gm-text-inverse); }
-.logo { height: 12.5mm; }
+/* crisp-edges: PDF/A forbids the smoothing flag that WeasyPrint sets otherwise. */
+.logo { height: 12.5mm; image-rendering: crisp-edges; }
 .band-text { text-align: right; }
 .band h1 { font-size: 18pt; line-height: 1.15; }
 .subtitle { font-size: 9pt; color: var(--gm-cloud); }

@@ -2,7 +2,7 @@
 
 import type { StaffInvitationPublic } from "@barrelsgd/api-client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthColumns, AuthHeading } from "@/components/auth-columns";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
 import {
@@ -111,30 +111,46 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
 
 const KEPT_TOKEN = "staff-invitation";
 
+function isReload(): boolean {
+  const [entry] = window.performance.getEntriesByType("navigation");
+  return (entry as PerformanceNavigationTiming | undefined)?.type === "reload";
+}
+
 /**
- * The token of the link. It moves from the address to this tab's own storage, so that
- * a reload still works while the address and the history of a shared browser do not
- * keep the invitation. Where storage is refused it stays in the address.
+ * The token of the link, or after a reload the one kept in this tab. Whoever opens the
+ * page again later in the same tab, without a link, does not see this person's
+ * invitation.
  */
-function takeToken(): string {
+function openedToken(): string {
   const given = new URLSearchParams(window.location.hash.slice(1)).get("token");
+  if (given) return given;
   try {
-    if (!given) return window.sessionStorage.getItem(KEPT_TOKEN) ?? "";
-    window.sessionStorage.setItem(KEPT_TOKEN, given);
+    return (isReload() && window.sessionStorage.getItem(KEPT_TOKEN)) || "";
   } catch {
-    return given ?? "";
+    return "";
   }
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${window.location.pathname}${window.location.search}`
-  );
-  return given;
+}
+
+/** Keeps the token for a reload. False where the browser refuses storage. */
+function keepToken(token: string): boolean {
+  try {
+    window.sessionStorage.setItem(KEPT_TOKEN, token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function forgetToken() {
+  try {
+    window.sessionStorage.removeItem(KEPT_TOKEN);
+  } catch {
+    // Storage is refused, so nothing was kept.
+  }
 }
 
 /** Reads the invitation that this page was opened with. */
-function openInvitation(): Promise<InvitationRead> {
-  const token = takeToken();
+function readInvitation(token: string): Promise<InvitationRead> {
   return readInvitationAction(token).catch(
     (): InvitationRead => ({ status: "unavailable" })
   );
@@ -142,21 +158,38 @@ function openInvitation(): Promise<InvitationRead> {
 
 /**
  * Steps 1 and 2 of 4 for a new member of staff: who invited them and what that
- * means, then the emailed code. A reload shows the same page (`takeToken`); the token
+ * means, then the emailed code. A reload shows the same page (`openedToken`); the token
  * signs nobody in (`staff_invitation.py`).
  */
 export function Invited() {
+  // Read once: React may run the effect again, after the token left the address.
+  const opened = useRef<string | null>(null);
+  const [kept, setKept] = useState(false);
   const [read, setRead] = useState<InvitationRead | null>(null);
 
   useEffect(() => {
     let current = true;
-    openInvitation().then((result) => {
+    opened.current ??= openedToken();
+    const token = opened.current;
+    if (token) setKept(keepToken(token));
+    else forgetToken();
+    readInvitation(token).then((result) => {
       if (current) setRead(result);
     });
     return () => {
       current = false;
+      forgetToken();
     };
   }, []);
+
+  // The clean address must reach the router too, or its next update writes the token
+  // back. The router listens to `replaceState` only from its own first effect, which
+  // runs after this page's, and only to a state that is not its own: so a render
+  // later, and with null. Without storage it stays, so that a reload still works.
+  useEffect(() => {
+    const { hash, pathname, search } = window.location;
+    if (kept && hash) window.history.replaceState(null, "", pathname + search);
+  }, [kept]);
 
   if (read === null) {
     return (
@@ -171,7 +204,7 @@ export function Invited() {
       <Unavailable
         onRetry={() => {
           setRead(null);
-          openInvitation().then(setRead);
+          readInvitation(opened.current ?? "").then(setRead);
         }}
       />
     );

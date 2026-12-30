@@ -230,7 +230,6 @@ const keptNote = (checklist: TemplateDetail, description: string) =>
 
 /** FastAPI's words when the draft is not the one that was read (`service.py`). */
 const RACED = "Somebody else saved this checklist since you opened it";
-const TRIES = 2;
 
 const REFUSALS: Record<Refused | "raced", ActionResult> = {
   changed: { kind: "conflict", message: CHECKLIST_CONFLICT },
@@ -279,11 +278,8 @@ function draftChange(
   }
   return (token: string, slug: string, id: string): Promise<ActionResult> =>
     write(token, slug, CHECKLIST_CONFLICT, async (orgId) => {
-      let outcome = await once(token, orgId, id);
-      // Two people can save different points at the same moment: read again.
-      for (let again = 0; outcome === "raced" && again < TRIES; again += 1) {
-        outcome = await once(token, orgId, id);
-      }
+      // A save that was refused is never sent again here: the person decides.
+      const outcome = await once(token, orgId, id);
       if (outcome !== "saved") return REFUSALS[outcome];
       return {
         kind: "ok",

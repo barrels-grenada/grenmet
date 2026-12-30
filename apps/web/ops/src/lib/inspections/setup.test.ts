@@ -218,7 +218,7 @@ describe("changing a checklist", () => {
     ]);
   });
 
-  it("reads again when somebody saved another part in between", async () => {
+  it("saves once, and leaves a second try to the person", async () => {
     const other = { ...part, key: "two", title: "Other" };
     let first = true;
     request.mockImplementation(({ method }) => {
@@ -233,25 +233,17 @@ describe("changing a checklist", () => {
         "Somebody else saved this checklist since you opened it"
       );
     });
+    await expect(rename(print("One"))).resolves.toEqual({
+      kind: "conflict",
+      message: CHECKLIST_CONFLICT,
+    });
+    expect(written()).toHaveLength(1);
+    // Sent again by the person: the other part stays.
     await expect(rename(print("One"))).resolves.toMatchObject({ kind: "ok" });
     expect(written()[1].body).toEqual({
       based_on: { revision: 1, version: 4 },
       sections: [{ ...part, title: "Two" }, other],
     });
-  });
-
-  it("stops, and says so, when it keeps losing the race", async () => {
-    request.mockImplementation(({ method }) => {
-      if (method !== "PUT") return now;
-      throw new OpsApiError(
-        409,
-        "Somebody else saved this checklist since you opened it"
-      );
-    });
-    await expect(rename(print("One"))).resolves.toMatchObject({
-      kind: "conflict",
-    });
-    expect(written()).toHaveLength(3);
   });
 
   it("writes nothing over a change of somebody else", async () => {

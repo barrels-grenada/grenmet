@@ -87,4 +87,19 @@ describe("createServerBeforeSend", () => {
       "Sentry limit reached, not sending: Error|page.js|7|\n"
     );
   });
+
+  it("counts messages of several lines by type and never logs their text", () => {
+    const log = vi.fn();
+    const send = createServerBeforeSend(log, () => 0);
+    const sent = Array.from({ length: 200 }, (_, i) => {
+      const event = fault(1, `x\n at /J${i}:1:1`);
+      for (const value of event.exception.values)
+        value.stacktrace.frames.push({ filename: `/J${i}`, lineno: 1 });
+      return send(event);
+    });
+    expect(sent.filter((event) => event !== null)).toHaveLength(3);
+    expect(log.mock.calls).toEqual([
+      ["Sentry limit reached, not sending: Error\n"],
+    ]);
+  });
 });

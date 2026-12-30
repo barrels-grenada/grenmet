@@ -8,11 +8,12 @@ const FLUSH_TIMEOUT_MS = 2000;
  * sent and drop Sentry events still queued. Ask the platform to keep it alive
  * until they are sent. Without a Worker context (local Next.js) it does nothing.
  */
-export async function flushSentryAfterResponse(): Promise<void> {
-  try {
-    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
-    getCloudflareContext().ctx.waitUntil(flush(FLUSH_TIMEOUT_MS));
-  } catch {
-    // No request context to extend; the event is best effort.
-  }
+export function flushSentryAfterResponse(): void {
+  import("@opennextjs/cloudflare")
+    .then(({ getCloudflareContext }) => {
+      getCloudflareContext().ctx.waitUntil(flush(FLUSH_TIMEOUT_MS));
+    })
+    .catch(() => {
+      // No request context to extend; the event is best effort.
+    });
 }

@@ -11,9 +11,9 @@ export async function register() {
   }
 }
 
-export async function onRequestError(
+export function onRequestError(
   ...args: Parameters<typeof captureRequestError>
-): Promise<void> {
+): void {
   captureRequestError(...args);
-  await flushSentryAfterResponse();
+  flushSentryAfterResponse();
 }

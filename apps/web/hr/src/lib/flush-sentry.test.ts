@@ -15,7 +15,8 @@ describe("flushSentryAfterResponse", () => {
   it("keeps the Worker alive until queued events are sent", async () => {
     const waitUntil = vi.fn();
     context.mockReturnValue({ ctx: { waitUntil } });
-    await flushSentryAfterResponse();
+    flushSentryAfterResponse();
+    await vi.waitFor(() => expect(waitUntil).toHaveBeenCalled());
     expect(flush).toHaveBeenCalledWith(2000);
     expect(waitUntil).toHaveBeenCalledWith(flush.mock.results[0]?.value);
   });
@@ -24,7 +25,8 @@ describe("flushSentryAfterResponse", () => {
     context.mockImplementation(() => {
       throw new Error("no context");
     });
-    await expect(flushSentryAfterResponse()).resolves.toBeUndefined();
+    flushSentryAfterResponse();
+    await vi.waitFor(() => expect(context).toHaveBeenCalled());
     expect(flush).not.toHaveBeenCalled();
   });
 });

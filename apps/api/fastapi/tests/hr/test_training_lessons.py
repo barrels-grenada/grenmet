@@ -16,6 +16,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import registry
 from src.audit.models import AuditEntry
 from src.auth.models import (
     Permission,
@@ -547,10 +548,33 @@ def test_the_next_number_was_never_used(used: set[int], free: int | None) -> Non
 
 
 @pytest.mark.parametrize(
-    "link", ["http://lessons.example.org/1", "javascript:alert(1)", "lessons"]
+    "link",
+    [
+        "http://lessons.example.org/1",
+        "javascript:alert(1)",
+        "lessons",
+        # Reads as the first site and opens the second.
+        "https://hr.example.org@other.example/",
+        "https://name:word@other.example/1",
+        "https://hr.example.org\\@other.example/",
+    ],
 )
-async def test_a_link_is_https(office: Office, link: str) -> None:
+async def test_a_link_is_https_and_shows_where_it_goes(
+    office: Office, link: str
+) -> None:
     await office.lesson(link_url=link, expect=422)
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://lessons.example.org",
+        "https://lessons.example.org:8443/a/b?c=d#e",
+        "https://example.org/@channel/video?to=a@example.org",
+    ],
+)
+async def test_an_ordinary_https_link_is_kept(office: Office, link: str) -> None:
+    assert (await office.lesson(link_url=link))["link_url"] == link
 
 
 async def test_a_lesson_text_is_read_in_the_department_and_written_with_the_key(
@@ -1037,6 +1061,139 @@ async def test_every_route_is_off_in_production(
             )
             assert off.status_code == 404, (method, path)
             assert off.json()["detail"] == "Not found", (method, path)
+
+
+@pytest.mark.parametrize("what", ["lesson", "text", "level"])
+async def test_a_change_rechecks_the_key_after_waiting_for_the_row(
+    office: Office, db_async: AsyncSession, what: str
+) -> None:
+    lesson = await office.lesson()
+    entry = await office.level(office.manager, office.learner, lesson["id"], "seen")
+    editor = await make_user(db_async, superuser=True)
+    model, row_id = (
+        (TrainingLevelEntry, entry["id"])
+        if what == "level"
+        else (TrainingLesson, lesson["id"])
+    )
+    await db_async.execute(
+        select(model).where(model.id == uuid.UUID(row_id)).with_for_update()
+    )
+    await db_async.execute(
+        update(User).where(User.id == editor.id).values(is_superuser=False)
+    )
+    url = f"/training-lessons/{lesson['id']}"
+    method, path, data = {
+        "lesson": ("PUT", url, {"title": "Taken over"}),
+        "text": ("PUT", f"{url}/text", {"body": "Taken over"}),
+        "level": (
+            "POST",
+            f"/training-levels/{entry['id']}/withdraw",
+            {**ORG, "reason": "Taken over"},
+        ),
+    }[what]
+    if what != "level":
+        data = {**data, "updated_at": lesson["updated_at"]}
+    async with asyncio.TaskGroup() as tasks:
+        tasks.create_task(office.send(method, path, editor, 404, json=data))
+        try:
+            await wait_until_blocked()
+        finally:
+            await db_async.commit()
+    shown = await office.send("GET", url, office.manager, 200, params=ORG)
+    assert (shown["title"], shown["body"]) == (lesson["title"], None)
+
+
+async def test_nobody_renames_a_lesson_in_which_they_have_a_level(
+    office: Office, db_async: AsyncSession, assigned_editor: User
+) -> None:
+    lesson = await office.lesson(minutes=5)
+    url = f"/training-lessons/{lesson['id']}"
+    await make_employee(
+        db_async, user=assigned_editor, department_id=office.department.id
+    )
+    await db_async.commit()
+    entry = await office.level(office.manager, assigned_editor, lesson["id"], "alone")
+
+    async def change(by: User, expect: int, **data: Any) -> Any:
+        return await office.send("PUT", url, by, expect, json=data)
+
+    version = lesson["updated_at"]
+    refusal = await change(
+        assigned_editor, 403, title="Something harder", updated_at=version
+    )
+    assert refusal["detail"] == lessons.OWN_LEVEL_TITLE
+    # The rest of the lesson is theirs to change, and the title is a colleague's.
+    kept = await change(
+        assigned_editor, 200, title=lesson["title"], minutes=9, updated_at=version
+    )
+    renamed = await change(
+        office.manager, 200, title="Clearer", updated_at=kept["updated_at"]
+    )
+    await office.send(
+        "POST",
+        f"/training-levels/{entry['id']}/withdraw",
+        office.manager,
+        200,
+        json={**ORG, "reason": "Wrong person"},
+    )
+    await change(
+        assigned_editor, 200, title="Clearer still", updated_at=renamed["updated_at"]
+    )
+
+
+async def test_the_history_of_a_level_keeps_no_reason_and_masks_the_level(
+    office: Office, db_async: AsyncSession
+) -> None:
+    lesson = (await office.lesson())["id"]
+    entry = await office.level(office.manager, office.learner, lesson, "seen")
+    await office.send(
+        "POST",
+        f"/training-levels/{entry['id']}/withdraw",
+        office.manager,
+        200,
+        json={**ORG, "reason": "Made-up words about a person"},
+    )
+    changes = [
+        item
+        for kept in await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.entity_type == "training_level_entry",
+                AuditEntry.entity_id == entry["id"],
+            )
+        )
+        for item in kept.changes
+    ]
+    by_field = {item["field"]: item for item in changes}
+    assert by_field["withdraw_reason"]["new"] == "[redacted]"
+    assert by_field["level"]["sensitive"] is True
+    assert "Made-up words" not in str(changes)
+
+
+@pytest.mark.parametrize(
+    "key", ["hr.training.read.department", "hr.training.manage", None]
+)
+async def test_either_training_key_opens_the_history_of_a_lesson_and_a_path(
+    office: Office, db_async: AsyncSession, key: str | None
+) -> None:
+    lesson = (await office.lesson())["id"]
+    path = (await office.path())["id"]
+    reader = await make_user(db_async)
+    if key:
+        role, _ = await make_role_with_permission(db_async, key)
+        await assign_role(
+            db_async,
+            user=reader,
+            role=role,
+            scope=RoleAssignmentScope.DEPARTMENT,
+            department_id=office.department.id,
+        )
+    for entity_type, entity_id in (
+        ("training_lesson", lesson),
+        ("training_path", path),
+    ):
+        check = registry.read_check(entity_type)
+        assert check is not None
+        assert await check(db_async, reader, entity_id) is bool(key)
 
 
 async def test_stale_lesson_and_text_edits_keep_the_newer_text(

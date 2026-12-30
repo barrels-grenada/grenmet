@@ -287,16 +287,16 @@ async def withdraw_level(
             .with_for_update(of=TrainingLevelEntry)
         )
     ).one_or_none()
+    refused = NotFoundError("Lesson level not found")
+    if row is None:
+        raise refused
+    # The key can have been taken away while this waited for the row.
+    actor = await lessons.reload_actor(session, actor, refused)
     # Nobody withdraws an entry about themselves: an earlier "can teach" could count again.
-    if (
-        row is None
-        or row[0].user_id == actor.id
-        or row[1]
-        not in await permitted_departments(
-            session, actor, row[0].organisation_id, LEVEL_WITHDRAW_KEY
-        )
+    if row[0].user_id == actor.id or row[1] not in await permitted_departments(
+        session, actor, row[0].organisation_id, LEVEL_WITHDRAW_KEY
     ):
-        raise NotFoundError("Lesson level not found")
+        raise refused
     entry = row[0]
     if entry.withdrawn_at is None:
         entry.withdrawn_at = utc_now()

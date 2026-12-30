@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-30
 
 Record a course name and provider, training end date, result,
 optional certificate expiry and notes against an employee. HR adds records;
@@ -94,6 +94,9 @@ only through lesson levels or check results.
   colleagues in a text, because it is not cleared when somebody leaves. A **path** is a list of lessons in order, for everybody in the department or for
   chosen people. HR or the manager sets both. If somebody else saves first, the page
   keeps what you typed and asks you to refresh before trying again.
+- Nobody gives a new **title** to a lesson in which they have a level themselves, in the app
+  or with a file: a lesson record names a lesson as it is called now. A withdrawn level does
+  not count. Somebody else who sets the lessons can do it.
 - The **number** of a lesson never changes, and an ended lesson keeps it: a course file
   finds a lesson by its number. When the file has another title for that number, nothing
   is loaded until somebody ticks that new titles are allowed: it can be another lesson.
@@ -120,7 +123,10 @@ only through lesson levels or check results.
 - Each entry keeps the day, who taught and who recorded it. A wrong one is withdrawn
   with a reason and kept, never by the person it is about. A withdrawn entry stops
   counting. If there is no earlier entry that still counts, no level is shown.
-- The change history names who was put on or taken off a path, and who did it.
+- The change history names who was put on or taken off a path, and who did it. It keeps
+  that a level was withdrawn, not the reason. It also keeps every time somebody answered
+  the questions of a lesson. The levels and the number of right answers are masked for
+  readers without `audit.view_sensitive`.
 - **Who sees it:** everybody their own lessons; a trainer the colleagues who need the
   lessons they teach; HR, managers and supervisors the whole department, furthest behind
   first. My training also links to lessons in the person's department that are outside

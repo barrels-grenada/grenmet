@@ -148,6 +148,20 @@ async def load(
             and (lesson := by_number.get(item.number))
             and lesson.title != item.title
         ]
+    retitled = {
+        lesson.id: lesson.number
+        for item in payload.lessons
+        if not item.draft
+        and (lesson := by_number.get(item.number))
+        and lesson.title != item.title
+    }
+    report.problems += [
+        f"Lesson {number}: {lessons.OWN_LEVEL_TITLE}."
+        for number in sorted(
+            retitled[lesson_id]
+            for lesson_id in await lessons.has_level_in(session, actor.id, retitled)
+        )
+    ]
     if not report.problems:
         report.checked = _checked(payload, course.lessons)
     if payload.save and (report.checked is None or payload.checked != report.checked):

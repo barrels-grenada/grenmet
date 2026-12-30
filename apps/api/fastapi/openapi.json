@@ -173998,7 +173998,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -174011,7 +174011,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244222,7 +244222,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244236,7 +244236,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244302,7 +244302,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244316,7 +244316,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244439,7 +244439,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244453,7 +244453,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244536,7 +244536,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"
@@ -244550,7 +244550,7 @@
               {
                 "type": "string",
                 "maxLength": 2000,
-                "pattern": "^https://[^\\s/.]+\\.\\S+$"
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
               },
               {
                 "type": "null"

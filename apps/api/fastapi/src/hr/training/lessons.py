@@ -44,6 +44,7 @@ from .lesson_schemas import (
 )
 from .models import (
     TrainingLesson,
+    TrainingLevelEntry,
     TrainingPath,
     TrainingPathLesson,
     TrainingPathMember,
@@ -270,7 +271,7 @@ async def organisation_to_set(
     return access.organisation_id
 
 
-async def _reload_course_actor(
+async def reload_actor(
     session: AsyncSession, actor: User, refused: AppException
 ) -> User:
     # Effective roles can already be cached, including roles held only by assignment.
@@ -290,7 +291,7 @@ async def lock_course_to_set(
         session, actor, organisation_id, department_id
     )
     await lock_course(session, department_id)
-    editor = await _reload_course_actor(
+    editor = await reload_actor(
         session,
         actor,
         AppException("You cannot change the lessons of this department", 403),
@@ -337,8 +338,9 @@ async def _locked[Row: TrainingLesson | TrainingPath](
     row = await session.scalar(
         query.with_for_update().execution_options(populate_existing=True)
     )
-    if hold_course and row is not None:
-        actor = await _reload_course_actor(session, actor, refused)
+    if row is not None:
+        # The key can have been taken away while this waited for the row.
+        actor = await reload_actor(session, actor, refused)
     if row is None or row.department_id not in await permitted_departments(
         session, actor, row.organisation_id, key
     ):
@@ -368,6 +370,28 @@ NUMBER_TAKEN = (
 NAME_TAKEN = "Another path of this department has this name"
 
 
+#: A lesson record names a lesson as it is called now, so a new title changes what
+#: everybody with a level in it can do on paper.
+OWN_LEVEL_TITLE = (
+    "You have a level in this lesson, so somebody else must change its title"
+)
+
+
+async def has_level_in(
+    session: AsyncSession, user_id: uuid.UUID, lesson_ids: Iterable[uuid.UUID]
+) -> set[uuid.UUID]:
+    """The lessons in which somebody has a level that is not withdrawn."""
+    return set(
+        await session.scalars(
+            select(TrainingLevelEntry.lesson_id).where(
+                TrainingLevelEntry.user_id == user_id,
+                TrainingLevelEntry.lesson_id.in_(lesson_ids),
+                TrainingLevelEntry.withdrawn_at.is_(None),
+            )
+        )
+    )
+
+
 async def add_lesson(
     *, session: AsyncSession, actor: User, payload: TrainingLessonInput
 ) -> TrainingLessonPublic:
@@ -394,6 +418,10 @@ async def change_lesson(
 ) -> TrainingLessonPublic:
     lesson = await _locked(session, actor, TrainingLesson, lesson_id, COURSE_SET_KEY)
     _check_version(lesson, payload.updated_at)
+    if payload.title != lesson.title and await has_level_in(
+        session, actor.id, {lesson.id}
+    ):
+        raise AppException(OWN_LEVEL_TITLE, 403)
     for name, value in payload.model_dump(exclude={"updated_at"}).items():
         setattr(lesson, name, value)
     lesson.updated_at = next_version(lesson.updated_at)

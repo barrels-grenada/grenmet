@@ -27,10 +27,13 @@ Reason = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)
 ]
 LessonText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20_000)]
+# No "name@" before the host: such an address looks like one site and opens another.
 HttpsLink = Annotated[
     str,
     StringConstraints(
-        strip_whitespace=True, max_length=2000, pattern=r"^https://[^\s/.]+\.\S+$"
+        strip_whitespace=True,
+        max_length=2000,
+        pattern=r"^https://[^\s/?#@\\.]+\.[^\s/?#@\\]+([/?#]\S*)?$",
     ),
 ]
 

@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import registry
 from src.audit.models import AuditEntry
 from src.auth.models import User, UserRoleAssignment
 from src.hr.training import lessons
@@ -243,6 +244,42 @@ async def test_a_result_reaches_the_trainer_but_gives_no_level(office: Office) -
     assert (seen["check"]["correct"], seen["level"]) == (2, None)
 
 
+async def test_the_history_keeps_each_answered_round_for_the_person_and_readers(
+    office: Office, db_async: AsyncSession
+) -> None:
+    await load(office, FILE)
+    [lesson] = (await course(office))["lessons"]
+    await answer(office, lesson, 1, 1)
+    await answer(office, lesson, 0, 1)
+    rounds = list(
+        await db_async.scalars(
+            select(TrainingCheckResult).order_by(TrainingCheckResult.taken_at)
+        )
+    )
+    entries = {
+        entry.entity_id: entry
+        for entry in await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.entity_type == "training_check_result")
+        )
+    }
+    assert set(entries) == {str(item.id) for item in rounds}
+    check = registry.read_check("training_check_result")
+    assert check is not None
+    for item, correct in zip(rounds, (2, 1), strict=True):
+        entry = entries[str(item.id)]
+        assert (entry.action, entry.actor_user_id) == ("create", office.learner.id)
+        fields = {change["field"]: change for change in entry.changes}
+        assert fields["correct"]["new"] == correct
+        assert fields["correct"]["sensitive"] is True
+        assert "questions_version" not in fields
+        for reader, may in (
+            (office.learner, True),
+            (office.manager, True),
+            (office.colleague, False),
+        ):
+            assert await check(db_async, reader, str(item.id)) is may
+
+
 async def test_a_result_says_when_the_questions_changed_since(office: Office) -> None:
     await load(office, FILE)
     [lesson] = (await course(office))["lessons"]
@@ -312,6 +349,21 @@ async def test_a_file_takes_another_title_only_when_told_to(office: Office) -> N
     assert (await load(office, {**FILE, "new_titles": True}))["saved"] is True
     [lesson] = (await course(office))["lessons"]
     assert (lesson["id"], lesson["title"]) == (kept["id"], "Made-up one")
+
+
+async def test_a_file_does_not_rename_a_lesson_in_which_its_loader_has_a_level(
+    office: Office, assigned_editor: User
+) -> None:
+    kept = await office.lesson(1, title="Another lesson")
+    await office.level(assigned_editor, office.manager, kept["id"], "alone")
+    report = await load(office, {**FILE, "new_titles": True}, save=False)
+    assert (report["checked"], report["problems"]) == (
+        None,
+        [f"Lesson 1: {lessons.OWN_LEVEL_TITLE}."],
+    )
+    same = copy.deepcopy(FILE)
+    same["lessons"][0]["title"] = "Another lesson"
+    assert (await load(office, same))["saved"] is True
 
 
 async def test_a_problem_later_in_the_file_saves_nothing_before_it(

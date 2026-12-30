@@ -391,6 +391,13 @@ ROUTES = [
     ("PATCH", f"/api/v1/auth/roles/{ID}", {}),
     ("DELETE", f"/api/v1/auth/roles/{ID}", None),
     ("PUT", f"/api/v1/hr/setup/roles/{ID}", {"permission_keys": []}),
+    ("PUT", "/api/v1/hr/setup/job-roles/missing", {}),
+    ("POST", "/api/v1/hr/setup/job-roles/starter", {"department_id": "missing"}),
+    (
+        "POST",
+        f"/api/v1/hr/setup/staff/{ID}/job-roles",
+        {"grade_id": "missing", "revision": "none"},
+    ),
     (
         "PATCH",
         f"/api/v1/auth/admin/people/{ID}/username",
@@ -894,6 +901,9 @@ ADR_SECTION_3_REQUIRED = [
     ("PATCH", "/api/v1/auth/roles/{}"),
     ("DELETE", "/api/v1/auth/roles/{}"),
     ("PUT", "/api/v1/hr/setup/roles/{}"),
+    ("PUT", "/api/v1/hr/setup/job-roles/{}"),
+    ("POST", "/api/v1/hr/setup/job-roles/starter"),
+    ("POST", "/api/v1/hr/setup/staff/{}/job-roles"),
     ("POST", "/api/v1/auth/role-assignments"),
     ("PATCH", "/api/v1/auth/role-assignments/{}"),
     ("DELETE", "/api/v1/auth/role-assignments/{}"),
@@ -1470,6 +1480,10 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
         "/api/v1/hr/setup/staff/{}/offboard",
     ): "offboarding removes access; a superuser target also needs a two-step superuser (#1491)",
     ("PUT", "/api/v1/hr/setup/grades/{}"): "grade configuration; no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/job-import",
+    ): "adds missing jobs (grades) of the airport structure, as creating a grade by hand does; no person, role or access. Choosing or confirming the roles of a job is gated",
     (
         "PUT",
         "/api/v1/hr/setup/policies/{}",

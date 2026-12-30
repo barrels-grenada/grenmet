@@ -947,7 +947,11 @@ registration approval) is open to holders of `hr.setup.manage` for the organisat
 they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/hr/org/staff?organisation_id=` and `GET /api/v1/hr/org/staff/{user_id}?organisation_id=` (`hr.staff.read`, #3790) read the staff list and one staff record for hr.barrels.gd under the same per-organisation rule (the list takes `limit`, default 1000, max 2000, and `offset`, ordered by user id; hr.barrels.gd reads every page); a person outside the organisation is a 404. `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
-Superusers keep every organisation. Role bundles
+Superusers keep every organisation. The roles that a job suggests (`/hr/setup/job-roles*` and
+`POST /hr/setup/staff/{user_id}/job-roles`, ADR-0055) are superuser-only, answer 404 until the `job-roles`
+release switch is on, and every write needs a recent step-up. Saving a grade or a list changes nobody's
+access; the confirmation is all or nothing, answers 409 when the job or a role changed since the page was
+read, and refuses the caller's own roles. Role bundles
 (`/hr/setup/roles`) stay superuser-only because they are shared across organisations
 (issue #1080), and changing one needs a recent step-up (#4203); product-access policies need `wxproducts.access.manage` (#3424).
 `POST /auth/token` (machine clients) still requires staff approval.
@@ -4008,6 +4012,20 @@ permission checks (a caller without the right gets 403, never the 409), under th
 person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` counts a grade only
 in its own department: the employment's grade when it belongs to the employment's department,
 else the credential's when it belongs to it, else empty.
+
+`StaffAddInput.organisation_wide_role_ids` (optional, ADR-0055) names the `role_ids` that the
+page showed with `wider_than_department` for the chosen job. A superuser only, with the
+`job-roles` switch on; a role that the ready-made list of that job does not mark is a 409 and
+nothing is written. Left out, each role works in the department, as before.
+
+The job roles plan returns a short `revision`. Confirmation requires it as
+`revision`, and Add Staff accepts it as `suggestions_revision`.
+Add Staff can also send `suggested_role_ids` from among the selected roles.
+Only those IDs record that a role came with the job, and they need the
+revision. A changed review returns 409 before any grant or staff change.
+A save without both adds the person as before. The job list also returns a `revision`
+per job. An optional `revision` on a list save returns 409 if that list
+changed before the save.
 
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning

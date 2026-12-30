@@ -3479,6 +3479,11 @@ export {
   useHrComputePayPeriod,
 } from "./useHrComputePayPeriod.js";
 export {
+  hrConfirmJobRolesMutationKey,
+  hrConfirmJobRolesMutationOptions,
+  useHrConfirmJobRoles,
+} from "./useHrConfirmJobRoles.js";
+export {
   hrConfirmMyDeductionMutationKey,
   hrConfirmMyDeductionMutationOptions,
   useHrConfirmMyDeduction,
@@ -3818,6 +3823,18 @@ export {
   hrGetInstanceQueryOptions,
   useHrGetInstance,
 } from "./useHrGetInstance.js";
+export type { HrGetJobRolesQueryKey } from "./useHrGetJobRoles.js";
+export {
+  hrGetJobRolesQueryKey,
+  hrGetJobRolesQueryOptions,
+  useHrGetJobRoles,
+} from "./useHrGetJobRoles.js";
+export type { HrGetJobRolesPlanQueryKey } from "./useHrGetJobRolesPlan.js";
+export {
+  hrGetJobRolesPlanQueryKey,
+  hrGetJobRolesPlanQueryOptions,
+  useHrGetJobRolesPlan,
+} from "./useHrGetJobRolesPlan.js";
 export type { HrGetMyEmploymentQueryKey } from "./useHrGetMyEmployment.js";
 export {
   hrGetMyEmploymentQueryKey,
@@ -4098,6 +4115,11 @@ export {
   useHrImportGrid,
 } from "./useHrImportGrid.js";
 export {
+  hrImportJobsMutationKey,
+  hrImportJobsMutationOptions,
+  useHrImportJobs,
+} from "./useHrImportJobs.js";
+export {
   hrImportOrganisationMutationKey,
   hrImportOrganisationMutationOptions,
   useHrImportOrganisation,
@@ -4311,6 +4333,12 @@ export {
   hrPreviewCatalogueQueryOptions,
   useHrPreviewCatalogue,
 } from "./useHrPreviewCatalogue.js";
+export type { HrPreviewJobImportQueryKey } from "./useHrPreviewJobImport.js";
+export {
+  hrPreviewJobImportQueryKey,
+  hrPreviewJobImportQueryOptions,
+  useHrPreviewJobImport,
+} from "./useHrPreviewJobImport.js";
 export {
   hrPreviewLeaveRequestPdfMutationKey,
   hrPreviewLeaveRequestPdfMutationOptions,
@@ -4417,6 +4445,11 @@ export {
   hrSaveAttendanceMutationOptions,
   useHrSaveAttendance,
 } from "./useHrSaveAttendance.js";
+export {
+  hrSaveJobRolesMutationKey,
+  hrSaveJobRolesMutationOptions,
+  useHrSaveJobRoles,
+} from "./useHrSaveJobRoles.js";
 export {
   hrSaveMySignatureMutationKey,
   hrSaveMySignatureMutationOptions,
@@ -4587,6 +4620,11 @@ export {
   hrUploadDocumentMutationOptions,
   useHrUploadDocument,
 } from "./useHrUploadDocument.js";
+export {
+  hrUseJobRolesStarterMutationKey,
+  hrUseJobRolesStarterMutationOptions,
+  useHrUseJobRolesStarter,
+} from "./useHrUseJobRolesStarter.js";
 export {
   hrValidateCsvMutationKey,
   hrValidateCsvMutationOptions,

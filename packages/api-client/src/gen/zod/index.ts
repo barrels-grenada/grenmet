@@ -8832,6 +8832,7 @@ export { hazardRiskInputSchema } from "./hazardRiskInputSchema.js";
 export { hazardStatusReasonSchema } from "./hazardStatusReasonSchema.js";
 export { hazardStatusSchema } from "./hazardStatusSchema.js";
 export { hazardUpdateSchema } from "./hazardUpdateSchema.js";
+export { heldRoleSchema } from "./heldRoleSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -9055,6 +9056,20 @@ export {
   hrComputePayPeriodStatus409Schema,
   hrComputePayPeriodStatus422Schema,
 } from "./hrComputePayPeriodSchema.js";
+export {
+  hrConfirmJobRolesBodySchema,
+  hrConfirmJobRolesErrorSchema,
+  hrConfirmJobRolesPathSchema,
+  hrConfirmJobRolesPathUserIdSchema,
+  hrConfirmJobRolesResponseSchema,
+  hrConfirmJobRolesStatus200Schema,
+  hrConfirmJobRolesStatus400Schema,
+  hrConfirmJobRolesStatus401Schema,
+  hrConfirmJobRolesStatus403Schema,
+  hrConfirmJobRolesStatus404Schema,
+  hrConfirmJobRolesStatus409Schema,
+  hrConfirmJobRolesStatus422Schema,
+} from "./hrConfirmJobRolesSchema.js";
 export {
   hrConfirmMyDeductionErrorSchema,
   hrConfirmMyDeductionPathDeductionIdSchema,
@@ -9801,6 +9816,30 @@ export {
   hrGetInstanceStatus422Schema,
 } from "./hrGetInstanceSchema.js";
 export {
+  hrGetJobRolesPlanErrorSchema,
+  hrGetJobRolesPlanQueryGradeIdSchema,
+  hrGetJobRolesPlanQuerySchema,
+  hrGetJobRolesPlanQueryUserIdSchema,
+  hrGetJobRolesPlanResponseSchema,
+  hrGetJobRolesPlanStatus200Schema,
+  hrGetJobRolesPlanStatus400Schema,
+  hrGetJobRolesPlanStatus401Schema,
+  hrGetJobRolesPlanStatus403Schema,
+  hrGetJobRolesPlanStatus404Schema,
+  hrGetJobRolesPlanStatus422Schema,
+} from "./hrGetJobRolesPlanSchema.js";
+export {
+  hrGetJobRolesErrorSchema,
+  hrGetJobRolesQueryOrganisationIdSchema,
+  hrGetJobRolesQuerySchema,
+  hrGetJobRolesResponseSchema,
+  hrGetJobRolesStatus200Schema,
+  hrGetJobRolesStatus401Schema,
+  hrGetJobRolesStatus403Schema,
+  hrGetJobRolesStatus404Schema,
+  hrGetJobRolesStatus422Schema,
+} from "./hrGetJobRolesSchema.js";
+export {
   hrGetMyEmploymentErrorSchema,
   hrGetMyEmploymentQueryOrganisationIdSchema,
   hrGetMyEmploymentQuerySchema,
@@ -10356,6 +10395,18 @@ export {
   hrImportGridStatus422Schema,
 } from "./hrImportGridSchema.js";
 export {
+  hrImportJobsBodySchema,
+  hrImportJobsErrorSchema,
+  hrImportJobsResponseSchema,
+  hrImportJobsStatus200Schema,
+  hrImportJobsStatus400Schema,
+  hrImportJobsStatus401Schema,
+  hrImportJobsStatus403Schema,
+  hrImportJobsStatus404Schema,
+  hrImportJobsStatus409Schema,
+  hrImportJobsStatus422Schema,
+} from "./hrImportJobsSchema.js";
+export {
   hrImportOrganisationErrorSchema,
   hrImportOrganisationResponseSchema,
   hrImportOrganisationStatus200Schema,
@@ -10819,6 +10870,18 @@ export {
   hrPreviewCatalogueStatus422Schema,
 } from "./hrPreviewCatalogueSchema.js";
 export {
+  hrPreviewJobImportErrorSchema,
+  hrPreviewJobImportQueryOrganisationIdSchema,
+  hrPreviewJobImportQuerySchema,
+  hrPreviewJobImportResponseSchema,
+  hrPreviewJobImportStatus200Schema,
+  hrPreviewJobImportStatus401Schema,
+  hrPreviewJobImportStatus403Schema,
+  hrPreviewJobImportStatus404Schema,
+  hrPreviewJobImportStatus409Schema,
+  hrPreviewJobImportStatus422Schema,
+} from "./hrPreviewJobImportSchema.js";
+export {
   hrPreviewLeaveRequestPdfBodySchema,
   hrPreviewLeaveRequestPdfErrorSchema,
   hrPreviewLeaveRequestPdfResponseSchema,
@@ -11066,6 +11129,20 @@ export {
   hrSaveAttendanceStatus409Schema,
   hrSaveAttendanceStatus422Schema,
 } from "./hrSaveAttendanceSchema.js";
+export {
+  hrSaveJobRolesBodySchema,
+  hrSaveJobRolesErrorSchema,
+  hrSaveJobRolesPathGradeIdSchema,
+  hrSaveJobRolesPathSchema,
+  hrSaveJobRolesResponseSchema,
+  hrSaveJobRolesStatus200Schema,
+  hrSaveJobRolesStatus400Schema,
+  hrSaveJobRolesStatus401Schema,
+  hrSaveJobRolesStatus403Schema,
+  hrSaveJobRolesStatus404Schema,
+  hrSaveJobRolesStatus409Schema,
+  hrSaveJobRolesStatus422Schema,
+} from "./hrSaveJobRolesSchema.js";
 export {
   hrSaveMySignatureBodySchema,
   hrSaveMySignatureErrorSchema,
@@ -11508,6 +11585,17 @@ export {
   hrUploadDocumentStatus422Schema,
   hrUploadDocumentStatus503Schema,
 } from "./hrUploadDocumentSchema.js";
+export {
+  hrUseJobRolesStarterBodySchema,
+  hrUseJobRolesStarterErrorSchema,
+  hrUseJobRolesStarterResponseSchema,
+  hrUseJobRolesStarterStatus200Schema,
+  hrUseJobRolesStarterStatus401Schema,
+  hrUseJobRolesStarterStatus403Schema,
+  hrUseJobRolesStarterStatus404Schema,
+  hrUseJobRolesStarterStatus409Schema,
+  hrUseJobRolesStarterStatus422Schema,
+} from "./hrUseJobRolesStarterSchema.js";
 export {
   hrValidateCsvBodySchema,
   hrValidateCsvErrorSchema,
@@ -13017,6 +13105,21 @@ export {
 } from "./janitorialVisitPhotoLinkSchema.js";
 export { janitorialZoneSchema } from "./janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./jobFreshnessSchema.js";
+export { jobImportApplySchema } from "./jobImportApplySchema.js";
+export { jobImportDepartmentSchema } from "./jobImportDepartmentSchema.js";
+export { jobImportJobSchema } from "./jobImportJobSchema.js";
+export { jobImportPreviewSchema } from "./jobImportPreviewSchema.js";
+export { jobMembershipRoleSchema } from "./jobMembershipRoleSchema.js";
+export { jobRoleLineSchema } from "./jobRoleLineSchema.js";
+export { jobRoleSchema } from "./jobRoleSchema.js";
+export { jobRolesBlockSchema } from "./jobRolesBlockSchema.js";
+export { jobRolesConfirmedSchema } from "./jobRolesConfirmedSchema.js";
+export { jobRolesConfirmSchema } from "./jobRolesConfirmSchema.js";
+export { jobRolesInputSchema } from "./jobRolesInputSchema.js";
+export { jobRolesListSchema } from "./jobRolesListSchema.js";
+export { jobRolesPlanSchema } from "./jobRolesPlanSchema.js";
+export { jobRolesPublicSchema } from "./jobRolesPublicSchema.js";
+export { jobRolesStarterSchema } from "./jobRolesStarterSchema.js";
 export { jsonValueSchema } from "./jsonValueSchema.js";
 export { keyChangeSchema } from "./keyChangeSchema.js";
 export { keyCreateSchema } from "./keyCreateSchema.js";
@@ -16808,6 +16911,7 @@ export { roleConfigurationSchema } from "./roleConfigurationSchema.js";
 export { roleCreateSchema } from "./roleCreateSchema.js";
 export { rolePermissionsInputSchema } from "./rolePermissionsInputSchema.js";
 export { rolePublicSchema } from "./rolePublicSchema.js";
+export { roleReachSchema } from "./roleReachSchema.js";
 export { rolesPublicSchema } from "./rolesPublicSchema.js";
 export { roleUpdateSchema } from "./roleUpdateSchema.js";
 export { rosterAssignmentBulkCreateSchema } from "./rosterAssignmentBulkCreateSchema.js";
@@ -19244,6 +19348,7 @@ export { twoFactorDisableRequestSchema } from "./twoFactorDisableRequestSchema.j
 export { twoFactorSetupResponseSchema } from "./twoFactorSetupResponseSchema.js";
 export { twoFactorStatusPublicSchema } from "./twoFactorStatusPublicSchema.js";
 export { twoStepPassedSchema } from "./twoStepPassedSchema.js";
+export { typedJobSchema } from "./typedJobSchema.js";
 export { unitSpecSchema } from "./unitSpecSchema.js";
 export { unreachableRecipientPublicSchema } from "./unreachableRecipientPublicSchema.js";
 export { unreadCountPublicSchema } from "./unreadCountPublicSchema.js";

@@ -387,6 +387,7 @@ async def create(
     expect_empty: bool = False,
     seen_updated_at: datetime | None = None,
     checked_by: UUID | None = None,
+    daily: bool = False,
 ) -> tuple[dict[str, Any], bool]:
     """Save an observation. Returns the row and whether it was newly inserted.
 
@@ -396,7 +397,8 @@ async def create(
     historical row in place. ``checked_by`` is the second person who approved the
     entry, kept as its review. ``expect_empty`` and
     ``seen_updated_at`` are what the caller saw of this hour: when it holds anything
-    else by now, or nothing any more, nothing is saved.
+    else by now, or nothing any more, nothing is saved. ``daily`` is a person's own save:
+    a new SYNOP of before the daily register is refused (``observation_date.before_daily``).
     """
     refuse_errors(
         [
@@ -456,6 +458,12 @@ async def create(
             "saving a second one.",
             409,
         )
+    if daily and data.kind == "SYNOP":
+        # Only a new hour: one that the register has already can still be finished.
+        old = observation_date.before_daily(data.observed_at, now=datetime.now(UTC))
+        if old:
+            await register.rollback()
+        refuse_errors(old)
     if seen_updated_at is not None:
         # Rejected since: a save would bring back what somebody has just turned down.
         await register.rollback()

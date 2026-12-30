@@ -24,6 +24,12 @@ EARLIEST_ENTRY: Final = datetime(2000, 1, 1, tzinfo=UTC)
 #: An archive load (``historical``). The airport where 78958 stands opened in October
 #: 1984; the station's first day of record is not confirmed, so the whole year passes.
 EARLIEST_ARCHIVE: Final = datetime(1984, 1, 1, tzinfo=UTC)
+#: The first hour of the daily register (owner, 30 December 2026). A person enters an
+#: older one through the old hours, where a second person approves it.
+DAILY_FROM: Final = datetime(2027, 1, 1, tzinfo=UTC)
+#: From this age on an hour can be an old hour (``old_hours``). A younger one from before
+#: ``DAILY_FROM`` still goes in the daily register, or it could go nowhere.
+OLD_AFTER: Final = timedelta(days=7)
 #: For the form and for a sheet, where the year is typed.
 CHECK_DATE: Final = (
     "Check the year, month, day and hour. The entry form takes the month and year from "
@@ -62,6 +68,24 @@ def long_past(observed_at: datetime, *, now: datetime) -> list[SynopValidationIs
         _late(
             f"This hour is {days} ago: {_utc_text(observed_at)}. If you are not entering "
             "a missed hour, check the day and the hour."
+        )
+    ]
+
+
+def before_daily(observed_at: datetime, *, now: datetime) -> list[SynopValidationIssue]:
+    """An error for a new hour that only two people may add (``old_hours``)."""
+    if observed_at >= DAILY_FROM or observed_at > now - OLD_AFTER:
+        return []
+    return [
+        SynopValidationIssue(
+            field="day",
+            code="needs_second_person",
+            message=(
+                f"The daily register starts on {DAILY_FROM:%-d %B %Y}. Enter the hour "
+                f"{_utc_text(observed_at)} under Old observations, where a second "
+                "person approves it."
+            ),
+            severity="error",
         )
     ]
 

@@ -25,7 +25,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
-from src.eregister import cl1_import, old_hours, sheet_file, sheet_process, sheet_rows
+from src.eregister import (
+    cl1_import,
+    observation_date,
+    old_hours,
+    sheet_file,
+    sheet_process,
+    sheet_rows,
+)
 from src.eregister.models import ERegisterSend
 from src.eregister.sheet_rows import Cl1FormatError
 from src.main import app
@@ -660,6 +667,66 @@ async def test_an_hour_is_taken_back_by_its_person_or_refused_with_the_key(
     refuse = f"{URL}/{hour['id']}/refuse"
     assert (await client.post(refuse, json={"reason": "wrong"})).status_code == 204
     assert (await enter(client)).status_code == 204
+
+
+# --- the daily register takes no old hours -------------------------------------------
+
+
+@pytest.mark.real_daily_start
+async def test_an_old_hour_cannot_go_in_the_daily_register(
+    send_client: Client,
+) -> None:
+    client, _ = send_client
+    record = {"station_id": "78958", "body": FULL_ROW}
+    for at in (send_tests.OBSERVED, send_tests.OBSERVED + timedelta(minutes=30)):
+        sent = {**record, "kind": "SYNOP", "observed_at": at.isoformat()}
+        refused = await client.post(OBS_URL, json=sent)
+        assert refused.status_code == 422, refused.text
+        (issue,) = refused.json()["detail"]["issues"]
+        assert issue["code"] == "needs_second_person"
+        assert "Old observations" in issue["message"]
+    assert await register_rows("SELECT 1 FROM register_observations") == []
+
+
+@pytest.mark.real_daily_start
+async def test_a_draft_that_the_register_has_can_still_be_finished(
+    send_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = send_client
+    with monkeypatch.context() as before:
+        before.setattr(observation_date, "DAILY_FROM", observation_date.EARLIEST_ENTRY)
+        draft = await save(client)
+    again = await client.post(
+        OBS_URL,
+        json={
+            "station_id": "78958",
+            "kind": "SYNOP",
+            "observed_at": send_tests.OBSERVED.isoformat(),
+            "body": {**FULL_ROW, "wind_speed": "20"},
+        },
+    )
+    assert (again.status_code, again.json()["id"]) == (200, draft)
+
+
+@pytest.mark.parametrize(
+    ("at", "now", "refused"),
+    [
+        ((2026, 12, 31, 23), (2027, 1, 8), True),
+        ((2027, 1, 1, 0), (2027, 3, 1), False),  # entered late, but a daily hour
+        ((2026, 12, 25, 1), (2027, 1, 1), False),  # too young for the old hours
+        ((2026, 12, 25, 0), (2027, 1, 1), True),
+    ],
+)
+@pytest.mark.real_daily_start
+def test_every_hour_has_one_place(
+    at: tuple[int, int, int, int], now: tuple[int, int, int], refused: bool
+) -> None:
+    year, month, day, hour = at
+    observed, today = (
+        datetime(year, month, day, hour, tzinfo=UTC),
+        datetime(*now, tzinfo=UTC),
+    )
+    assert bool(observation_date.before_daily(observed, now=today)) is refused
 
 
 # --- a correction of an archive record ----------------------------------------------

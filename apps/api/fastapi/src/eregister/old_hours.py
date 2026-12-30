@@ -37,7 +37,6 @@ from . import (
     gate,
     observation_date,
     qc,
-    recover,
     sheet_file,
     sheet_process,
     transitions,
@@ -72,7 +71,7 @@ AUDIT_ENTITY: Final = "eregister_old_hours"
 STATION_ID: Final = cl1_import.STATION_ID
 #: A younger hour is a missed hour: it belongs in the daily register, from where it can
 #: still go out. The same limit as for the recovery of a missing hour.
-MIN_AGE: Final = recover.MAX_AGE
+MIN_AGE: Final = observation_date.OLD_AFTER
 TYPED_NOTE: Final = "Old observation typed from the paper register."
 SOURCE: Final = "eregister-old-hour"
 

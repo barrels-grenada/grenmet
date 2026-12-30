@@ -331,7 +331,8 @@ async def validate_synop_observation(
         "not what `expect_empty` or `updated_at` says you saw, or that was "
         "rejected since. Requires "
         "`eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP "
-        "shows on the public weather site only once it is accepted."
+        "shows on the public weather site only once it is accepted. A new SYNOP of "
+        "before 2027 that is more than 7 days old is `422`: see `/org/old-hours`."
     ),
     responses={
         **REGISTER_RESPONSES,
@@ -376,6 +377,7 @@ async def create_register_observation(
         user=user,
         expect_empty=expect_empty,
         seen_updated_at=updated_at,
+        daily=True,
     )
     if not created:
         response.status_code = 200

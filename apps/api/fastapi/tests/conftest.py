@@ -785,6 +785,20 @@ _DB_RESET_ALLOWLIST = load_allowlist()
 
 
 @pytest.fixture(autouse=True)
+def _early_daily_register(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Most register tests save made-up hours of March 2026 in one step, from before the
+    daily register starts. A test of that start carries ``@pytest.mark.real_daily_start``
+    (``tests/test_eregister_old_hours.py``)."""
+    if request.node.get_closest_marker("real_daily_start"):
+        return
+    from src.eregister import observation_date
+
+    monkeypatch.setattr(observation_date, "DAILY_FROM", observation_date.EARLIEST_ENTRY)
+
+
+@pytest.fixture(autouse=True)
 def _require_db_reset(request: pytest.FixtureRequest) -> None:
     """Fail a test that uses ``async_client`` without ``db_async`` (#2602).
 

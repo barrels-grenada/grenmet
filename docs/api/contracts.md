@@ -25,6 +25,19 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 [Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
 
+## MBIA forecast verification
+
+`GET /api/v1/forecast-verification/org/mbia` reads the score rows once for the
+waiting count, daily rows, headline and Measures. Temperature errors use the
+forecast and observation at their stored precision of one decimal place. The
+daily `wind.required_hours` field defaults to 18 and gives the minimum number
+of approved hours needed to score wind. `wind.observed_max_kt` can still show
+the highest available reading when `wind.observed_hours` is below that minimum.
+When `wind.window_complete` is false, the API returns the approved hour count so far.
+Wind speed error and direction result are null until the window closes.
+A weather model (`reference`, `ecmwf_reference`) is compared on the maximum only: its
+`min_abs_error_c` and the minimum fields of its summary are null and `min_compared_days` is 0.
+
 ## Scoped HR account administration
 
 `GET /api/v1/auth/users` calculates rows and counts from the caller's active employer and department `user.manage` assignments; per-ID reads and profile corrections use the same boundary. Global account creation, activation, credentials, app/platform privilege changes and deletion require a superuser. Since #3424 (D2) the account actions have their own keys, copied to every `user.manage` role: `user.accounts.create` (`POST /auth/users` and the account step of `POST /hr/org/staff`), `user.accounts.deactivate` (`is_active: false`), `user.roles.assign` (`/auth/role-assignments` and the delegation ceiling), `user.sign_in_setup.issue` (sign-in setup links) and `hr.departments.manage` (`POST`/`PATCH /hr/departments`); `user.manage` alone keeps listing, reading and name corrections. `POST /api/v1/auth/users` and `PATCH /api/v1/auth/users/{user_id}` never grant superuser status: `is_superuser: true` is refused with 403 (use a superuser invitation). `is_superuser: false` needs a superuser with an authenticator and a two-step sign-in, leaves one audit row, emails the other active superusers, and is refused with 409 when it would leave no active superuser. Deactivating the last active superuser (`is_active: false`) and `DELETE /api/v1/auth/users/{user_id}` are refused with 409 in the same way (#1481). `POST /api/v1/hr/setup/staff/{user_id}/offboard` needs `hr.setup.manage` but, for a superuser target, also a superuser caller with a two-step sign-in (403 otherwise, #1491); its last-superuser 409 uses generic wording, not the auth routes' text. Unplaced and personal accounts are excluded from departmental management.

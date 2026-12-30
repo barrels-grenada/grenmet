@@ -1,26 +1,119 @@
-// The shared header's app grid is a native <details>, so it opens and closes
-// with no script. This adds what a details lacks: Escape, a click outside and
-// focus moving out of the panel close it, and Escape returns focus to the
-// button. Progressive enhancement.
-for (const grid of document.querySelectorAll(".shared-header-grid")) {
+import { readHeaderPerson, signOutPage, wasSignedIn } from "./header-person.js";
+
+// The shared header's panels (the app grid and the account menu) are native
+// <details>, so they open and close with no script. This adds what a details
+// lacks: Escape, a click outside and focus moving out of the panel close it, and
+// Escape returns focus to the button. Progressive enhancement.
+function closesByItself(panel) {
   document.addEventListener("click", (event) => {
-    if (grid.open && !grid.contains(event.target)) {
-      grid.open = false;
+    if (panel.open && !panel.contains(event.target)) {
+      panel.open = false;
     }
   });
-  grid.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && grid.open) {
-      grid.open = false;
-      grid.querySelector("summary")?.focus();
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && panel.open) {
+      panel.open = false;
+      panel.querySelector("summary")?.focus();
     }
   });
-  // Tabbing past the last link: focus lands outside the grid, so close it.
+  // Tabbing past the last link: focus lands outside the panel, so close it.
   // A null relatedTarget (window blur, a click on blank page) is left to the
   // outside-click handler.
-  grid.addEventListener("focusout", (event) => {
+  panel.addEventListener("focusout", (event) => {
     const next = event.relatedTarget;
-    if (grid.open && next instanceof Node && !grid.contains(next)) {
-      grid.open = false;
+    if (panel.open && next instanceof Node && !panel.contains(next)) {
+      panel.open = false;
+    }
+  });
+}
+
+const grid = document.querySelector(".shared-header-grid");
+if (grid) {
+  closesByItself(grid);
+}
+// A button elsewhere on the page can open the app grid: <button data-open-apps>.
+for (const opener of document.querySelectorAll("[data-open-apps]")) {
+  opener.addEventListener("click", (event) => {
+    if (!grid) {
+      return;
+    }
+    // Not the outside click that closes the grid.
+    event.stopPropagation();
+    grid.open = true;
+    grid.scrollIntoView({ block: "nearest" });
+    grid.querySelector("summary")?.focus();
+  });
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+function link(href, text, className = "") {
+  const node = element("a", className, text);
+  node.href = href;
+  return node;
+}
+
+/** The round button and its menu, with the same words as the apps' AccountMenu. */
+function accountMenu(person, { account, auth }) {
+  const menu = element("details", "shared-header-account");
+  const button = element("summary", "");
+  button.setAttribute("aria-label", `Account menu for ${person.name}`);
+  const face = element("span", "shared-header-face", person.initials);
+  if (person.photoUrl) {
+    const photo = element("img", "shared-header-photo");
+    photo.alt = "";
+    // The initials stay underneath until the photo is there, and if it fails.
+    photo.addEventListener("load", () => face.replaceChildren(photo));
+    photo.src = person.photoUrl;
+  }
+  button.append(face);
+  const panel = element("div", "shared-header-menu");
+  panel.append(
+    element("p", "shared-header-person", person.name),
+    link(account, "Manage your Barrels account", "shared-header-manage"),
+    link(signOutPage(auth, location.href), "Sign out")
+  );
+  menu.append(button, panel);
+  closesByItself(menu);
+  return menu;
+}
+
+// Built signed out. The sign-in site says who is here; until then, or when it
+// does not answer, Sign in stays.
+const signIn = document.querySelector(".shared-header-signin");
+if (signIn?.dataset.account) {
+  const address = new URL(signIn.href);
+  const { account } = signIn.dataset;
+  // Back to the page the visitor was on, not always the homepage.
+  address.searchParams.set("returnTo", location.origin + location.pathname);
+  signIn.href = address.href;
+
+  let shown = signIn;
+  const show = (next) => {
+    shown.replaceWith(next);
+    shown = next;
+  };
+  const ask = async () => {
+    const person = await readHeaderPerson(address.origin);
+    show(
+      person ? accountMenu(person, { account, auth: address.origin }) : signIn
+    );
+  };
+  if (wasSignedIn()) {
+    show(element("span", "shared-header-face shared-header-waiting"));
+  }
+  ask();
+  // The Back button can restore a page from before a sign-out.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      ask();
     }
   });
 }

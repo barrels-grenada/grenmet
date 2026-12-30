@@ -100,6 +100,10 @@ const WHITESPACE_RUN = /\s+/gu;
 const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
 const TRAILING_SLASH = /\/$/u;
 
+const HEADER_APPS = /<ul class="shared-header-grid-list">([\s\S]*?)<\/ul>/u;
+const HEADER_APP_PICTURE =
+  /<span aria-hidden="true" class="icon [a-z]+"><svg [\s\S]+<\/svg><\/span><span>[^<]+<\/span><\/a>$/u;
+
 const PAGES = [
   "index.html",
   "services/index.html",
@@ -1169,7 +1173,11 @@ test("the home page has a name, a search, three bands and Coming soon", () => {
   const html = read("index.html");
   assert.ok(html.includes("<h1>Apps made in Grenada</h1>"));
   assert.ok(html.includes('id="store-search-input"'), "search entry");
-  assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
+  assert.ok(
+    html.includes(
+      'href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in'
+    )
+  );
   const bands = html.match(BAND) ?? [];
   assert.equal(bands.length, 3);
   for (const [index, { title }] of AREAS.entries())
@@ -1295,7 +1303,7 @@ test("a catalogue with nothing coming soon has no Coming soon section", () => {
 });
 
 test("every entry has an icon that exists, a tone with colours, and a line", () => {
-  const css = read("home.css");
+  const css = read("style.css");
   for (const entry of AREAS.flatMap((area) => area.entries)) {
     const label = entry.name ?? entry.app;
     assert.ok(ICONS[entry.icon], `${label} icon`);
@@ -2142,9 +2150,13 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
       header.includes('class="shared-header-grid"'),
       `${page} shared header app grid`
     );
+    const apps = header.match(HEADER_APPS)[1].split("</li>").slice(0, -1);
+    assert.ok(apps.length > 0, `${page} apps in the grid`);
+    for (const app of apps)
+      assert.match(app, HEADER_APP_PICTURE, `${page} each app has a picture`);
     assert.ok(
       header.includes(
-        '<a class="shared-header-signin" href="https://account.barrels.gd">Sign in</a>'
+        '<a class="shared-header-signin" data-account="https://account.barrels.gd" href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in</a>'
       ),
       `${page} shared header Sign in`
     );

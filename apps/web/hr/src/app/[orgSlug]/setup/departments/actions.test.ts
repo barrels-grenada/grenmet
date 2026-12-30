@@ -37,7 +37,7 @@ function form(values: Record<string, string>) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadSetupDepartments).mockResolvedValue({
-    departments: [{ id: "gms" }, { id: "ops" }] as never,
+    departments: [{ id: "gms" }, { id: "ops", name: "Ops" }] as never,
     ok: true,
   });
   vi.mocked(renameDepartment).mockResolvedValue({
@@ -55,14 +55,15 @@ it("renames a department of this organisation only", async () => {
     await renameDepartmentAction(
       "gaa",
       SETUP_FORM_IDLE,
-      form({ department: "ops", name: " Operations " })
+      form({ department: "ops", name: " Operations ", shown_name: "Ops" })
     )
   ).toEqual({ message: "Saved as Operations.", status: "done" });
   expect(renameDepartment).toHaveBeenCalledWith("tok-1", "ops", "Operations");
   for (const values of [
-    { department: "foreign", name: "Mine" },
-    { department: "ops", name: " " },
-    { department: "ops", name: "x".repeat(256) },
+    { department: "foreign", name: "Mine", shown_name: "Mine" },
+    { department: "ops", name: " ", shown_name: "Ops" },
+    { department: "ops", name: "x".repeat(256), shown_name: "Ops" },
+    { department: "ops", name: "New", shown_name: "Older name" },
   ]) {
     const state = await renameDepartmentAction(
       "gaa",

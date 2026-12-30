@@ -42,6 +42,11 @@ export async function addWaitingAction(
     // The list isn't read again here: this answer stands beside the account that would go.
     return refused("This account is not waiting any more.");
   }
+  if (formText(data, "version") !== (account.version ?? "")) {
+    return refused(
+      "This account has changed since the page was opened. Load the page again, then try again."
+    );
+  }
   const gradeId = formText(data, "grade");
   const grade = grades.grades.find(
     (item) => item.id === gradeId && item.is_active
@@ -53,15 +58,16 @@ export async function addWaitingAction(
     departmentId: grade.department_id,
     email: account.email,
     expectedUserId: account.user_id,
-    expectedVersion: formText(data, "version") || undefined,
+    expectedVersion: account.version ?? undefined,
     firstName: "",
     gradeId: grade.id,
     lastName: "",
     organisationId: organisation.id,
   });
-  revalidatePath(`/${orgSlug}/staff`, "layout");
   if (!outcome.ok) {
+    // Here too: reading the list again could take the account and this answer away.
     return refused(writeFailureMessage(outcome, "account"));
   }
+  revalidatePath(`/${orgSlug}/staff`, "layout");
   redirect(`/${organisation.slug}/staff/${account.user_id}`);
 }

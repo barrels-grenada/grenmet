@@ -22,7 +22,7 @@ import {
   MembershipRoleList,
 } from "@/components/job-role-fields";
 import { SetupMessage } from "@/components/setup-field";
-import { alwaysAsked } from "@/lib/job-roles-form";
+import { alwaysAsked, askedValue } from "@/lib/job-roles-form";
 import type { JobRolesState } from "@/lib/job-roles-state";
 import { JOB_ROLES_IDLE } from "@/lib/job-roles-state";
 import { useKeptForm } from "@/lib/use-kept-form";
@@ -283,6 +283,7 @@ export function JobImportForm({
                 type="checkbox"
                 value={job.code}
               />
+              <input name="asked" type="hidden" value={askedValue(job)} />
               <span className="min-w-0 wrap-anywhere">
                 {job.label}{" "}
                 <span className="text-muted-foreground">({job.code})</span>

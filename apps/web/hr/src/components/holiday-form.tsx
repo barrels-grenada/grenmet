@@ -102,7 +102,12 @@ export function RemoveHolidayForm({
         Remove this holiday
       </h2>
       <AccountForm {...form} className="grid max-w-md gap-3" state={state}>
-        <HiddenFields values={{ year: holiday.holiday_date.slice(0, 4) }} />
+        <HiddenFields
+          values={{
+            shown_date: holiday.holiday_date,
+            shown_name: holiday.name,
+          }}
+        />
         <CheckboxField id={`${id}-sure`} name="sure">
           Yes, remove {holiday.name} for every organisation
         </CheckboxField>

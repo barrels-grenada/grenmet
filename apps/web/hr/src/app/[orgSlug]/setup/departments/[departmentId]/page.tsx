@@ -64,6 +64,12 @@ export default async function SetupDepartmentPage({ params }: DepartmentProps) {
           orgSlug={organisation.slug}
         />
       ) : null}
+      {standard && !standard.ok && standard.reason === "unavailable" ? (
+        <p className="text-muted-foreground" role="alert">
+          We could not check the ready-made setup just now. Refresh the page to
+          try again.
+        </p>
+      ) : null}
       {standard?.ok ? (
         <StandardSetupForm
           missing={countMissing(standard.value)}

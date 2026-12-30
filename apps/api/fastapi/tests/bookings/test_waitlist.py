@@ -51,6 +51,7 @@ from tests.bookings.test_public_bookings import (
     _studio,
 )
 from tests.email_payload import payload_html
+from tests.events.test_paid_orders import sent_emails  # noqa: F401  (fixture)
 from tests.factories import make_user
 from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for
@@ -400,6 +401,32 @@ async def test_a_failed_turnstile_check_joins_nothing(
 
 
 # --- notices when time frees up -------------------------------------------------------
+
+
+@pytest.mark.usefixtures("code_store", "production_delivery")
+async def test_a_queued_notice_is_not_sent_after_the_entry_expires(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    sent_emails: list[dict[str, Any]],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("late-notice")
+    assert (await _join(db_async, async_client, studio, email)).status_code == 201
+    await _open_day(db_async, async_client, studio)
+    await _drain_slots(db_async)
+    [notice] = await _notices(db_async, studio)
+    subject = notice.payload["subject"]
+    [entry] = await _entries(db_async, studio)
+    assert entry.status == WaitlistStatus.ACTIVE.value
+    expires = entry.expires_at
+    monkeypatch.setattr(waitlist, "utc_now", lambda: expires)
+
+    await outbox.drain(db_async, only_topics=[EMAIL_SEND])
+
+    assert not any(mail["subject"] == subject for mail in sent_emails)
+    assert await _notices(db_async, studio) == []
 
 
 @pytest.mark.usefixtures("code_store")

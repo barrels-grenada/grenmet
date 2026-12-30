@@ -24,7 +24,11 @@ import type { FormEvent, SetStateAction } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
-import { useAccountChange, useAccountClient } from "@/lib/page-account-client";
+import {
+  checkIfRefused,
+  useAccountChange,
+  useAccountClient,
+} from "@/lib/page-account-client";
 import { useEregisterCan, useRegisterAccess } from "./eregister-access";
 import type { StationSettings } from "./eregister-derived";
 import { withDerived } from "./eregister-derived";
@@ -135,6 +139,7 @@ async function hourHolder(observedAt: string) {
     signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
     throwOnError: false,
   });
+  checkIfRefused(result.response);
   if (!result.data) throw new Error("The register did not say who holds it");
   return result.data.observations.find(holdsHour);
 }
@@ -1202,6 +1207,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
         throwOnError: false,
       });
+      checkIfRefused(holders.response);
       held = holders.data?.observations.find((item) => item.id === pending.id);
     } catch {
       held = undefined;

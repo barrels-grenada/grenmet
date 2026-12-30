@@ -71,14 +71,20 @@ const NO_SESSION = new Set([401, 422]);
 
 /**
  * The id of the account that a session belongs to; null when it has ended.
- * Throws when the auth service can't say.
+ * Throws when the auth service can't say. With `background` the look-up does not
+ * count as activity of that account.
  */
 export async function sessionAccountId(
   config: AuthConfig,
-  sessionToken: string
+  sessionToken: string,
+  options: { background?: boolean } = {}
 ): Promise<string | null> {
   try {
-    const { user } = await exchangeSessionForAccessToken(config, sessionToken);
+    const { user } = await exchangeSessionForAccessToken(
+      config,
+      sessionToken,
+      options
+    );
     return user.id;
   } catch (error) {
     if (isAuthApiError(error) && NO_SESSION.has(error.status)) return null;

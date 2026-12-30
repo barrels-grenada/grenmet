@@ -117,6 +117,9 @@ describe("keepAppSession", () => {
       .spyOn(globalThis, "fetch")
       .mockImplementation(async () => Response.json(sessionResponse()));
     expect(await visit({ account: OTHER }, "open")).toBeNull();
+    // Comparing is no activity of the other account.
+    const sent = new Headers(api.mock.calls[0]?.[1]?.headers);
+    expect(sent.get("x-background-request")).toBe("1");
     expect(await visit({ account: PERSON })).toBeNull();
     expect(await visit({}, "open")).toBeNull();
     api.mockImplementation(async () =>

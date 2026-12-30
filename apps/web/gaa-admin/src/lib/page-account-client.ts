@@ -1,5 +1,6 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { BrowserSession } from "@barrelsgd/api-client";
 import { createClient } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
@@ -66,6 +67,14 @@ export const beforeWrite = (): SentWrite => ({
 /** The write went through: the page waits no longer, unless that began after it. */
 export function writeWentThrough(sent: SentWrite) {
   if (sent.waits === waits) waitForAccount(false);
+}
+
+/**
+ * For a call outside React Query: when it was refused because the sign-in is locked or
+ * over, the page is covered now and not at its next check. What was typed stays.
+ */
+export function checkIfRefused(answer: { status: number } | undefined) {
+  if (answer?.status === 401 && !waitsForItsAccount()) checkSignIn();
 }
 
 export const closeAccountChange = () => setChange(null);
@@ -170,6 +179,7 @@ export function accountClient(user: SessionUserPublic) {
   client.interceptors.response.use((answer, call) => {
     const sent = call && writes.get(call);
     if (answer.response.ok && sent) writeWentThrough(sent);
+    checkIfRefused(answer.response);
     if (
       answer.response.status === PAGE_ACCOUNT_STATUS &&
       isAccountChanged(answer.data)

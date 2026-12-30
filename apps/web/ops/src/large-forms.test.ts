@@ -1,0 +1,104 @@
+import { expect, it, vi } from "vitest";
+
+const finish = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ kind: "ok", message: "Finished." })
+);
+
+vi.mock("@/lib/session", () => ({
+  getSession: () => Promise.resolve({ accessToken: "tok", userId: "u-me" }),
+}));
+vi.mock("@/lib/inspections/data", () => ({ finishInspection: finish }));
+
+import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { POST as finishPost } from "./app/api/org/[org]/inspections/[id]/finish/route";
+
+import {
+  largeFormBodyLimit,
+  PROXY_BODY_LIMIT_BYTES,
+} from "./lib/proxy-body-limit";
+import { config } from "./proxy";
+
+const FINISH = "/api/org/gaa/inspections/ins_0123456789abcdef/finish";
+
+async function route(request: Request) {
+  const { pathname } = new URL(request.url);
+  if (pathname === FINISH) {
+    return finishPost(request, {
+      params: Promise.resolve({ id: "ins_0123456789abcdef", org: "gaa" }),
+    });
+  }
+  await request.text();
+  return Response.json({ reached: true });
+}
+
+function post(path: string, fields: Record<string, string>, json: boolean) {
+  const request = new Request(`https://ops.test${path}`, {
+    body: json ? JSON.stringify(fields) : new URLSearchParams(fields),
+    headers: {
+      ...(json ? { "content-type": "application/json" } : {}),
+      host: "ops.test",
+      origin: "https://ops.test",
+      "x-forwarded-proto": "https",
+    },
+    method: "POST",
+  });
+  return withRequestBodyLimit(
+    route,
+    largeFormBodyLimit(request) ?? PROXY_BODY_LIMIT_BYTES
+  )(request, {}, {});
+}
+
+it.each([
+  [1800, true],
+  [3000, false],
+] as const)(
+  "signs an inspection with %i saved answer keys",
+  async (count, json) => {
+    const keys = Array.from({ length: count }, (_, i) =>
+      count === 1800
+        ? `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+        : `${"界".repeat(96)}${String(i).padStart(4, "0")}`
+    );
+    expect(
+      (
+        await post(
+          FINISH,
+          {
+            answer_keys: JSON.stringify(keys),
+            signature_name: "Example Person",
+            writer: "u-me",
+          },
+          json
+        )
+      ).status
+    ).toBe(json ? 201 : 303);
+    expect(finish).toHaveBeenLastCalledWith(
+      "tok",
+      "gaa",
+      "ins_0123456789abcdef",
+      {
+        answer_keys: keys,
+        signature_name: "Example Person",
+      }
+    );
+  }
+);
+
+it("keeps the normal cap on a nearby route", async () => {
+  const response = await post(
+    FINISH.replace("/finish", "/pause"),
+    {
+      extra: "a".repeat(70 * 1024),
+    },
+    true
+  );
+  expect(response.status).toBe(413);
+});
+
+it("keeps the Next proxy on nearby routes and off the finish form", () => {
+  expect(unstable_doesMiddlewareMatch({ config, url: FINISH })).toBe(false);
+  expect(unstable_doesMiddlewareMatch({ config, url: `${FINISH}-extra` })).toBe(
+    true
+  );
+});

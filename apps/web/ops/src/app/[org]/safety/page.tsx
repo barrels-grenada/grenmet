@@ -74,7 +74,7 @@ function Filters({
     <form
       action={base}
       aria-label="Filter the issues"
-      className="grid grid-cols-1 items-end gap-3 sm:flex sm:flex-wrap"
+      className="grid grid-cols-1 items-end gap-3 max-lg:**:data-[slot=native-select]:text-base sm:flex sm:flex-wrap"
       method="get"
     >
       {programmes.length > 1 ? (
@@ -131,7 +131,7 @@ function IssueRow({
     <li className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_10rem_10rem_11rem] xl:items-start">
       <div className="min-w-0 sm:col-span-3 xl:col-span-1">
         <a
-          className={`${LINK} wrap-anywhere`}
+          className={`${LINK} wrap-anywhere max-lg:min-h-11 max-lg:content-center`}
           href={`${base}/${encodeURIComponent(issue.id)}`}
         >
           {issue.title}

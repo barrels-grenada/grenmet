@@ -49,10 +49,12 @@ Reviews, the merge gate, landing and the alert belong to the lead.
    long text written to a file first (no heredocs, no long inline `--body`):
    1. If the role that built the change already opened the PR, use that one and
       go to 2; never open a second. Otherwise write the step 7 recap to a file
-      with a `## Test plan` section, and open the PR into `dev` with `node scripts/agents/pr-open.mjs --title "<title>"
+      with a `## Test plan` section and a `## Decisions not in the ask` section
+      (each choice of taste or design the task did not settle, on one line: what,
+      the other options, why this one; or `None`), and open the PR into `dev` with `node scripts/agents/pr-open.mjs --title "<title>"
       --body-file <file>` (`--author codex` for Codex; extra `--label <name>`).
       It sets the computed `risk:*` label, adds `Author:` and the footer, refuses
-      an empty test plan and runs `gh pr ready`; `--dry-run` previews. After a dev
+      an empty test plan or decisions section and runs `gh pr ready`; `--dry-run` previews. After a dev
       merge, `pr-open.mjs --update <num>` fixes a stale risk label. Never use a
       bare `gh pr create` (cloud: the `gh api` forms below). A default can open the
       PR as a draft, and a draft can never be merged; `gh pr ready <num>` clears it
@@ -135,6 +137,7 @@ Reviews, the merge gate, landing and the alert belong to the lead.
 7. End with a recap for the user (and the staging PR body when you promote):
    - **Changed:** one line per commit.
    - **Gates:** each check run and its result.
+   - **Decisions not in the ask:** as in the PR body, or `None`.
    - **Landed:** `merged into dev` with the sha, or `PR #<num> open, not merged`
      and the blocker verbatim. An open PR is never left unsaid.
    - **Outcome:** `success`, `flawed` (shipped but needed rework or left known gaps),

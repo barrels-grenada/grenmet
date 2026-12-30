@@ -62,7 +62,14 @@ from .payroll.models import (
 from .read_sign.models import ReadSignDocument, ReadSignVersion
 from .roster.models import PublicHoliday, RosterPeriod, RosterRuleSet
 from .timesheet.models import DepartmentPolicy, Timesheet, TimesheetEntry
-from .training.models import TrainingRecord, TrainingRequirement
+from .training.models import (
+    TrainingCheckResult,
+    TrainingLesson,
+    TrainingLevelEntry,
+    TrainingPath,
+    TrainingRecord,
+    TrainingRequirement,
+)
 from .workflow.models import (
     WorkflowInstance,
     WorkflowStepInstance,
@@ -212,7 +219,7 @@ def _permission(key: str) -> registry.ReadCheck:
 
 
 def _department_permission(
-    model: type[Base], key: str, *, uuid_id: bool = False
+    model: type[Base], *keys: str, uuid_id: bool = False
 ) -> registry.ReadCheck:
     async def check(session: AsyncSession, actor: User, entity_id: str) -> bool:
         record_id = parse_uuid(entity_id) if uuid_id else entity_id
@@ -227,10 +234,48 @@ def _department_permission(
         department = await session.get(Department, department_id)
         if department is None:
             return False
-        permitted = await permitted_departments(
-            session, actor, department.organisation_id, key
+        return any(
+            [
+                department_id
+                in await permitted_departments(
+                    session, actor, department.organisation_id, key
+                )
+                for key in keys
+            ]
         )
-        return department_id in permitted
+
+    return check
+
+
+#: Either one lets its holder read a department's training.
+_TRAINING_READ_KEYS = ("hr.training.read.department", "hr.training.manage")
+
+
+def _training_entry(
+    model: type[TrainingLevelEntry] | type[TrainingCheckResult],
+) -> registry.ReadCheck:
+    """The person, and who may read the training of the lesson's department. Where the
+    person works now does not matter: the entry stays with the lesson."""
+
+    async def check(session: AsyncSession, actor: User, entity_id: str) -> bool:
+        entry_id = parse_uuid(entity_id)
+        entry: TrainingLevelEntry | TrainingCheckResult | None = (
+            await session.get(model, entry_id) if entry_id else None
+        )
+        if entry is None:
+            return False
+        if entry.user_id == actor.id:
+            return True
+        lesson = await session.get_one(TrainingLesson, entry.lesson_id)
+        return any(
+            [
+                lesson.department_id
+                in await permitted_departments(
+                    session, actor, lesson.organisation_id, key
+                )
+                for key in _TRAINING_READ_KEYS
+            ]
+        )
 
     return check
 
@@ -584,6 +629,55 @@ def register() -> None:
         record_type="training_requirement",
         label="Required training",
         exclude=("position_key", "course_key"),
+    )
+
+    registry.register_entity(
+        "training_lesson",
+        _department_permission(TrainingLesson, *_TRAINING_READ_KEYS, uuid_id=True),
+    )
+    # The questions hold their right answers, which nobody reads before answering.
+    registry.track(
+        TrainingLesson,
+        record_type="training_lesson",
+        label="Lesson",
+        exclude=("questions",),
+    )
+    registry.register_entity(
+        "training_path",
+        _department_permission(TrainingPath, *_TRAINING_READ_KEYS, uuid_id=True),
+    )
+    # TrainingPathMember is not tracked: its rows are replaced as a whole, so
+    # ``lessons._fill_path`` writes who was put on or taken off into the history of
+    # the path, for the same readers.
+    registry.track(
+        TrainingPath,
+        record_type="training_path",
+        label="Lesson path",
+        exclude=("name_key",),
+    )
+    registry.register_entity(
+        "training_level_entry",
+        _training_entry(TrainingLevelEntry),
+    )
+    registry.track(
+        TrainingLevelEntry,
+        record_type="training_level_entry",
+        label="Lesson level",
+        # How far somebody came is masked for who only reads the audit trail. The
+        # reason is free text about a person and must not outlive the account.
+        sensitive=("level", "withdraw_reason"),
+        without_values=("withdraw_reason",),
+    )
+    registry.register_entity(
+        "training_check_result", _training_entry(TrainingCheckResult)
+    )
+    registry.track(
+        TrainingCheckResult,
+        record_type="training_check_result",
+        label="Lesson questions answered",
+        exclude=("questions_version",),
+        # How well somebody answered is masked like the level.
+        sensitive=("correct",),
     )
 
     registry.register_entity("read_sign_document", _read_sign_document)

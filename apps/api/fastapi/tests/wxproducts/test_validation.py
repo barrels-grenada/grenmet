@@ -76,6 +76,19 @@ def test_drafts_can_be_incomplete_but_not_invalid() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("value", "kept"),
+    [("50", True), ("-10", True), ("50.1", False), ("-11", False), ("2600", False)],
+)
+def test_a_published_temperature_is_within_the_range(value: str, kept: bool) -> None:
+    values = complete("evening") | {"day2Max": "", "day2Min": value}
+    found = validation.validate(body("evening", values=values), now=NOW)
+    refused = "Day 2: Minimum temperature (°C): enter -10 to 50"
+    assert (refused in found) is not kept
+    draft = body("evening", action="draft", values={"day2Min": value})
+    assert validation.validate(draft, now=NOW) == []
+
+
 @pytest.mark.parametrize("kind", ["morning", "midday"])
 def test_day_forecasts_need_todays_maximum(kind: ProductKind) -> None:
     # The GMS sheet prints "Today's Max | Tonight's Min" for both issues.

@@ -2,7 +2,7 @@
 
 import type { StaffInvitationPublic } from "@barrelsgd/api-client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthColumns, AuthHeading } from "@/components/auth-columns";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
 import {
@@ -87,6 +87,27 @@ function Ended() {
   );
 }
 
+/** Opened again without the link: the invitation may well be good still. */
+function NoLink() {
+  return (
+    <AuthColumns
+      intro={
+        <AuthHeading title="Open the link in your email again">
+          This page needs the link of your invitation. If you signed in already,
+          you do not need it any more.
+        </AuthHeading>
+      }
+    >
+      <Link
+        className={primaryButtonClass}
+        href={signInPath("/", { ask: true, returnTo: INVITED_START })}
+      >
+        Sign in
+      </Link>
+    </AuthColumns>
+  );
+}
+
 function Unavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <AuthColumns
@@ -109,10 +130,48 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Reads the invitation that the address of this page carries. */
-function openInvitation(): Promise<InvitationRead> {
-  const token =
-    new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+const KEPT_TOKEN = "staff-invitation";
+
+function isReload(): boolean {
+  const [entry] = window.performance.getEntriesByType("navigation");
+  return (entry as PerformanceNavigationTiming | undefined)?.type === "reload";
+}
+
+/**
+ * The token of the link, or after a reload the one kept in this tab. Whoever opens the
+ * page again later in the same tab, without a link, does not see this person's
+ * invitation.
+ */
+function openedToken(): string {
+  const given = new URLSearchParams(window.location.hash.slice(1)).get("token");
+  if (given) return given;
+  try {
+    return (isReload() && window.sessionStorage.getItem(KEPT_TOKEN)) || "";
+  } catch {
+    return "";
+  }
+}
+
+/** Keeps the token for a reload. False where the browser refuses storage. */
+function keepToken(token: string): boolean {
+  try {
+    window.sessionStorage.setItem(KEPT_TOKEN, token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function forgetToken() {
+  try {
+    window.sessionStorage.removeItem(KEPT_TOKEN);
+  } catch {
+    // Storage is refused, so nothing was kept.
+  }
+}
+
+/** Reads the invitation that this page was opened with. */
+function readInvitation(token: string): Promise<InvitationRead> {
   return readInvitationAction(token).catch(
     (): InvitationRead => ({ status: "unavailable" })
   );
@@ -120,21 +179,42 @@ function openInvitation(): Promise<InvitationRead> {
 
 /**
  * Steps 1 and 2 of 4 for a new member of staff: who invited them and what that
- * means, then the emailed code. The token stays in the address, so a reload shows
- * the same page; it signs nobody in (`staff_invitation.py`).
+ * means, then the emailed code. A reload shows the same page (`openedToken`); the token
+ * signs nobody in (`staff_invitation.py`).
  */
 export function Invited() {
-  const [read, setRead] = useState<InvitationRead | null>(null);
+  // Read once: React may run the effect again, after the token left the address.
+  const opened = useRef<string | null>(null);
+  const [kept, setKept] = useState(false);
+  const [read, setRead] = useState<InvitationRead | "no-link" | null>(null);
 
   useEffect(() => {
     let current = true;
-    openInvitation().then((result) => {
+    opened.current ??= openedToken();
+    const token = opened.current;
+    if (!token) {
+      forgetToken();
+      setRead("no-link");
+      return;
+    }
+    setKept(keepToken(token));
+    readInvitation(token).then((result) => {
       if (current) setRead(result);
     });
     return () => {
       current = false;
+      forgetToken();
     };
   }, []);
+
+  // The clean address must reach the router too, or its next update writes the token
+  // back. The router listens to `replaceState` only from its own first effect, which
+  // runs after this page's, and only to a state that is not its own: so a render
+  // later, and with null. Without storage it stays, so that a reload still works.
+  useEffect(() => {
+    const { hash, pathname, search } = window.location;
+    if (kept && hash) window.history.replaceState(null, "", pathname + search);
+  }, [kept]);
 
   if (read === null) {
     return (
@@ -143,13 +223,14 @@ export function Invited() {
       </p>
     );
   }
+  if (read === "no-link") return <NoLink />;
   if (read.status === "ended") return <Ended />;
   if (read.status === "unavailable") {
     return (
       <Unavailable
         onRetry={() => {
           setRead(null);
-          openInvitation().then(setRead);
+          readInvitation(opened.current ?? "").then(setRead);
         }}
       />
     );

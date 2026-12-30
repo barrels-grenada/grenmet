@@ -81,7 +81,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3036 | `@barrelsgd/web-automotive` (`automotive.barrels.gd`) | Reserved (sector product, not built) |
 | 3037 | `@barrelsgd/web-delivery` (`delivery.barrels.gd`) | Reserved (sector product, not built) |
 | 3038 | `@barrelsgd/web-bus` (`bus.barrels.gd`) | Reserved (sector product, not built); ADR-0079 gives the host to the Bus PWA (3062) |
-| 3039 | `@barrelsgd/pwa-carpark` (Barrels Parking PWA, `apps/pwa/carpark`) | On staging at `park.staging.barrels.gd` (`barrels-park-staging`); not live |
+| 3039 | `@barrelsgd/pwa-carpark` (Barrels Parking PWA, `apps/pwa/carpark`) | Live at `park.barrels.gd` (`barrels-park`, 30 Dec 2026); staging is `park.staging.barrels.gd` (`barrels-park-staging`) |
 | 3040 | `@barrelsgd/web-taxi` (`taxi.barrels.gd`) | Reserved (sector product, not built) |
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
@@ -136,10 +136,7 @@ entry there or its image build fails.
 | auth (Barrels ID) | `localhost:3000` | 3000 | `auth.staging.barrels.gd` | `auth.barrels.gd` | `/` |
 | admin (Barrels staff / superuser console) | `localhost:3012` | 3012 | `admin.staging.barrels.gd` | `admin.barrels.gd` | `/api/health` |
 | gaa-admin (GMS Admin, Met office) | `localhost:3001` | 3001 | `gms.staging.barrels.gd` | `gms.barrels.gd` | `/` (redirects to sign-in) |
-| docs (on Pages; container is the way back only) | `localhost:3002` | 3002 | `docs.staging.barrels.gd` | `docs.barrels.gd` | `/` |
 | gms (public weather site) | `localhost:3003` | 3003 | `weather.staging.barrels.gd` | `weather.barrels.gd` | `/` |
-| signal (on Pages; container is the way back only) | `localhost:3004` | 3004 | `signal.staging.barrels.gd` | `signal.barrels.gd` | `/` |
-| mbia (on Pages; container is the way back only) | `localhost:3005` | 3005 | `mbia.staging.barrels.gd` | `mbia.barrels.gd` | `/` |
 | cms (Payload) | `localhost:3006` | 3006 | `cms.staging.barrels.gd` | `cms.barrels.gd` | `/admin` |
 | events | `localhost:3009` | 3009 | `events.staging.barrels.gd` | `events.barrels.gd` | `/` |
 | cap (public CAP alert hub) | `localhost:3010` | 3010 | `cap.staging.barrels.gd` | `cap.barrels.gd` | `/api/health` |
@@ -194,7 +191,7 @@ Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging proj
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project | `babydoll.staging.barrels.gd` (`babydoll-site-staging`) |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` | `commit.staging.barrels.gd` (`commit-site-staging`) |
 | games (`apps/web/games`, dev port 3045, Barrels Games, Barrels Bingo first, #4336) | `games.barrels.gd` (Pages project `barrels-games`, live 27 Dec 2026) | `games.staging.barrels.gd` (`barrels-games-staging`, behind Cloudflare Access) |
-| learn (`apps/web/learn`, dev port 3046, Barrels Learn: Math Lab, Civic Quest, IT Lab and MYROTE) | `learn.barrels.gd` (planned; no Pages project or DNS yet) | `learn.staging.barrels.gd` (`barrels-learn-staging`) |
+| learn (`apps/web/learn`, dev port 3046, Barrels Learn: Math Lab, Civic Quest, IT Lab and MYROTE) | `learn.barrels.gd` (`barrels-learn`, live 30 Dec 2026) | `learn.staging.barrels.gd` (`barrels-learn-staging`) |
 | docs (`apps/web/docs`, dev port 3002) | `docs.barrels.gd` (Pages project `barrels-docs`, live 28 Dec 2026; `docs/operations/pages-cutover.md`) | `docs.staging.barrels.gd` (`barrels-docs-staging`) |
 | signal (`apps/web/signal`, dev port 3004) | `signal.barrels.gd` (`barrels-signal`, live 27 Dec 2026) | `signal.staging.barrels.gd` (`barrels-signal-staging`) |
 | mbia (`apps/web/mbia`, dev port 3005) | `mbia.barrels.gd` (`barrels-mbia`, live 27 Dec 2026) | `mbia.staging.barrels.gd` (`barrels-mbia-staging`) |
@@ -219,7 +216,7 @@ the Status says so.
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
 | `bus.barrels.gd` | Bus PWA (3062, `bus.barrels.gd/<org>`, ADR-0079); was the Mobility sector product (3038) | 3062 | Live on Cloudflare Pages: staging (`bus.staging.barrels.gd`) since 24 Dec 2026, production since 27 Dec 2026 |
-| `park.barrels.gd` | `@barrelsgd/pwa-carpark` (Barrels Parking) | 3039 | On staging (`park.staging.barrels.gd`), not live; how full car parks are, no payment |
+| `park.barrels.gd` | `@barrelsgd/pwa-carpark` (Barrels Parking) | 3039 | Live since 30 Dec 2026 (staging: `park.staging.barrels.gd`); how full car parks are, no payment |
 | `taxi.barrels.gd` | Sector product (Mobility cluster) | 3040 | Reserved; building is gated on validated demand |
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
@@ -265,8 +262,8 @@ the Status says so.
 - **Sign-in return hosts:** exact registry origins only; the app is passed
   explicitly, not guessed from the hostname label. Built (P1): the auth app
   (`apps/web/auth/src/lib/return-to.ts`) ignores `.`-prefixed and wildcard
-  entries. Compose gives `web-auth` exact `https://` origins; `web-docs` and
-  `web-gms` still pass the ignored `.${BASE_DOMAIN}`, so for them only the
+  entries. Compose gives `web-auth` exact `https://` origins; `web-gms` still
+  passes the ignored `.${BASE_DOMAIN}`, so for it only the
   configured `*_APP_URL` origins count (see `docs/env.md`).
 - **Second registrable domain:** required before any of uploads served from a
   Barrels hostname, tenants authoring HTML/themes/scripts, a client gaining DNS
@@ -437,5 +434,5 @@ These live in `.env.local` / `.env.local.example` and reference `localhost:<port
 
 In staging/production these use real `*.barrels.gd` hosts, not localhost ports.
 Compose gives `web-auth` exact origins (ADR-0043); the `.${BASE_DOMAIN}` suffix
-that `web-docs` and `web-gms` still pass is ignored by the code. The full list is
+that `web-gms` still passes is ignored by the code. The full list is
 in [env.md](env.md) (section "`AUTH_ALLOWED_RETURN_HOSTS` — how it works").

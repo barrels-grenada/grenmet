@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const readInvitationAction = vi.hoisted(() => vi.fn());
@@ -21,10 +23,12 @@ const INVITATION = {
 const STILL_GOOD = /still good/u;
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", `/invited#token=${TOKEN}`);
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -51,6 +55,76 @@ it("says who invited the person, where, as what and what they will see", async (
   expect(container.querySelector('input[name="email"]')).toHaveValue(
     "kim@example.com"
   );
+});
+
+/** How the browser says this page was opened. */
+function openedBy(type: "navigate" | "reload") {
+  vi.spyOn(window.performance, "getEntriesByType").mockReturnValue([
+    { type } as PerformanceNavigationTiming,
+  ]);
+}
+
+it("takes the token out of the address, with a state the router listens to", async () => {
+  readInvitationAction.mockResolvedValue({
+    invitation: INVITATION,
+    status: "ok",
+  });
+  const replaceState = vi.spyOn(window.history, "replaceState");
+  render(<Invited />);
+  await screen.findByRole("heading", { name: "Harbour Hotel invited you" });
+  expect(window.location.href).not.toContain(TOKEN);
+  expect(replaceState).toHaveBeenCalledExactlyOnceWith(null, "", "/invited");
+});
+
+it("still opens after a reload", async () => {
+  readInvitationAction.mockResolvedValue({
+    invitation: INVITATION,
+    status: "ok",
+  });
+  window.history.replaceState(null, "", "/invited");
+  window.sessionStorage.setItem("staff-invitation", TOKEN);
+  openedBy("reload");
+  // Development runs every effect twice; the second one must not lose the token.
+  render(
+    <StrictMode>
+      <Invited />
+    </StrictMode>
+  );
+  await screen.findByRole("heading", { name: "Harbour Hotel invited you" });
+  expect(readInvitationAction).toHaveBeenLastCalledWith(TOKEN);
+  expect(window.sessionStorage.getItem("staff-invitation")).toBe(TOKEN);
+});
+
+it("asks for the link when the page is opened again without it", async () => {
+  window.history.replaceState(null, "", "/invited");
+  window.sessionStorage.setItem("staff-invitation", TOKEN);
+  openedBy("navigate");
+  render(<Invited />);
+  await screen.findByRole("heading", {
+    name: "Open the link in your email again",
+  });
+  expect(readInvitationAction).not.toHaveBeenCalled();
+  expect(window.sessionStorage.getItem("staff-invitation")).toBeNull();
+});
+
+it("forgets the invitation when the person goes to another page", async () => {
+  readInvitationAction.mockResolvedValue({
+    invitation: INVITATION,
+    status: "ok",
+  });
+  const page = render(<Invited />);
+  await screen.findByRole("heading", { name: "Harbour Hotel invited you" });
+  expect(window.sessionStorage.getItem("staff-invitation")).toBe(TOKEN);
+  page.unmount();
+  expect(window.sessionStorage.getItem("staff-invitation")).toBeNull();
+});
+
+it("opens the newest link, not the one kept in the tab", async () => {
+  readInvitationAction.mockResolvedValue({ status: "ended" });
+  window.sessionStorage.setItem("staff-invitation", "o".repeat(64));
+  render(<Invited />);
+  await screen.findByRole("heading", { name: "This invitation has ended" });
+  expect(readInvitationAction).toHaveBeenCalledWith(TOKEN);
 });
 
 it("sends the code to the invited address and goes on to step 2", async () => {
@@ -110,4 +184,5 @@ it("does not call a failed read an ended invitation, and tries again", async () 
   expect(
     await screen.findByRole("heading", { name: "Harbour Hotel invited you" })
   ).toBeInTheDocument();
+  expect(readInvitationAction).toHaveBeenLastCalledWith(TOKEN);
 });

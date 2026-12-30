@@ -34,6 +34,7 @@ import { startOrganisation } from "@/lib/start-organisation";
 import { ReportCheckLine } from "./report-check";
 import { ON_RETURN, TafPanel } from "./taf-detail";
 import { TafForm } from "./taf-form";
+import { TafIssueTimeSetting } from "./taf-issue-time";
 
 const PAGE_SIZE = 50;
 const TICK_MS = 30_000;
@@ -309,11 +310,13 @@ function ReadingNote({
 
 /** An AMD is edited against the TAF it amends, so its end is held fixed. */
 function DraftEditor({
+  codeRules,
   done,
   now,
   organisationId,
   taf,
 }: {
+  codeRules: boolean;
   done: () => void;
   now: () => Date;
   organisationId: string;
@@ -336,6 +339,7 @@ function DraftEditor({
   }
   return (
     <TafForm
+      codeRules={codeRules}
       draft={taf}
       mode={
         original.data
@@ -354,6 +358,7 @@ interface DeskProps {
   access: TafAccess;
   accessFailed: boolean;
   identityFailed: boolean;
+  issueTimeSetting: boolean;
   me: string | null;
   memberships: { organisation: { id: string; name: string } }[];
   now: Date;
@@ -401,10 +406,13 @@ function Header({
 function NextWindow({ organisationId }: { organisationId: string }) {
   const next = useNextWindow(organisationId);
   if (!next.data) return null;
+  const { issue_at: due, issue_from: opens } = next.data;
   return (
     <p className="text-sm">
-      Next routine TAF: issue by {formatDesk(next.data.issue_at)}, valid{" "}
-      {formatDesk(next.data.valid_from)} to {formatDesk(next.data.valid_to)}.
+      Next routine TAF: issue{" "}
+      {opens && opens < due ? `from ${formatDesk(opens)} and ` : ""}by{" "}
+      {formatDesk(due)}, valid {formatDesk(next.data.valid_from)} to{" "}
+      {formatDesk(next.data.valid_to)}.
     </p>
   );
 }
@@ -413,6 +421,7 @@ function Desk({
   access,
   accessFailed,
   identityFailed,
+  issueTimeSetting,
   me,
   memberships,
   now,
@@ -474,7 +483,19 @@ function Desk({
           </Button>
         ) : null}
       </Header>
-      <NextWindow organisationId={organisationId} />
+      <div className="space-y-2">
+        <NextWindow organisationId={organisationId} />
+        {issueTimeSetting ? (
+          <TafIssueTimeSetting
+            canManage={access.canManage}
+            onChanged={() => {
+              refetchAll();
+              next.refetch();
+            }}
+            organisationId={organisationId}
+          />
+        ) : null}
+      </div>
 
       {accessFailed ? (
         <div className="flex flex-wrap items-center gap-2" role="alert">
@@ -507,6 +528,7 @@ function Desk({
 
       {drafting ? (
         <TafForm
+          codeRules={issueTimeSetting}
           mode={{ kind: "new" }}
           now={() => new Date()}
           onCancel={() => setDrafting(false)}
@@ -575,6 +597,7 @@ function Desk({
             readAgain={read.readAgain}
             renderEditor={(taf, done) => (
               <DraftEditor
+                codeRules={issueTimeSetting}
                 done={done}
                 now={() => new Date()}
                 organisationId={organisationId}
@@ -589,7 +612,12 @@ function Desk({
   );
 }
 
-export function TafDesk() {
+export function TafDesk({
+  issueTimeSetting = false,
+}: {
+  /** Whether the office can choose when its TAFs go out. */
+  issueTimeSetting?: boolean;
+}) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -645,6 +673,7 @@ export function TafDesk() {
       access={tafAccess(effective.data?.permission_keys)}
       accessFailed={effective.isError && !effective.data}
       identityFailed={identity.isError && !identity.data}
+      issueTimeSetting={issueTimeSetting}
       key={organisationId}
       me={identity.data?.id ?? null}
       memberships={memberships}

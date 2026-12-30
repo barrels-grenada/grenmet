@@ -6,8 +6,10 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/form-styles";
+import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
+import type { SignedInPerson } from "@/lib/signed-in-person";
 import { signedInPerson } from "@/lib/signed-in-person";
 
 export const metadata: Metadata = { title: "Sign out — Barrels account" };
@@ -17,8 +19,9 @@ function MayBeLocked({ back }: { back: string | null }) {
   return (
     <AuthShell>
       <AuthHeading title="Sign out on this browser?">
-        A sign-in on this browser may be locked, not ended. Sign out, so that
-        nobody can unlock it here. Your other devices stay signed in.
+        We could not see who is signed in here. A sign-in on this browser may be
+        locked, not ended. Sign out, so that nobody can use it here. Your other
+        devices stay signed in.
       </AuthHeading>
       <div className="grid gap-3">
         <form action={signOutThisDeviceAction}>
@@ -45,7 +48,13 @@ export default async function SignOutPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const back = getSafeReturnTo(readQueryParam((await searchParams).returnTo));
-  const person = await signedInPerson();
+  let person: SignedInPerson | null = null;
+  try {
+    person = await signedInPerson();
+  } catch (error) {
+    // Nobody can say who is signed in, and a sign-out is never refused for that.
+    reportError(error, "auth-session");
+  }
   if (!person) {
     // A work session past its hour is locked, not ended: it answers like nobody,
     // and an unlock brings it back. Whose it is cannot be read, so the form names

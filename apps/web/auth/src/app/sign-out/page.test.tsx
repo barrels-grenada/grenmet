@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const signedInPerson = vi.hoisted(() => vi.fn());
 const readSessionCookie = vi.hoisted(() => vi.fn());
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("@/lib/session", () => ({ readSessionCookie }));
 vi.mock("@/lib/signed-in-person", () => ({ signedInPerson }));
 vi.mock("@/app/actions", () => ({ signOutThisDeviceAction: vi.fn() }));
@@ -58,6 +60,17 @@ it("has nothing to ask when nobody is signed in", async () => {
   signedInPerson.mockResolvedValue(null);
   readSessionCookie.mockResolvedValue(null);
   await expect(open()).rejects.toThrow("redirect /signed-out");
+});
+
+it("still signs this browser out while the sign-in service is down", async () => {
+  const outage = new Error("sign-in service is down");
+  signedInPerson.mockRejectedValue(outage);
+  const { container } = render(await open("https://barrels.gd/"));
+  expect(
+    screen.getByRole("button", { name: "Sign out on this browser" })
+  ).toBeTruthy();
+  expect(container.querySelector('input[name="account"]')).toBeNull();
+  expect(reportError).toHaveBeenCalledWith(outage, "auth-session");
 });
 
 it("offers to end a locked sign-in, which answers like nobody", async () => {

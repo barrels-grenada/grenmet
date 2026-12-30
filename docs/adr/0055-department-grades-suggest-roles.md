@@ -2,9 +2,12 @@
 
 ## Status
 
-Proposed — 2026-11-03 (owner answered four design questions the same day; see below). Partly supersedes ADR-0018 (the sentences quoted below)
+Proposed — 2026-11-03 (owner answered four design questions the same day; see below).
+Slices 2 to 4 are built behind the `job-roles` release switch, on in local
+development and at staging and off in production, with the changes under [Amendment of 27 December
+2026](#amendment-of-27-december-2026). Where the two differ, the amendment counts. Partly supersedes ADR-0018 (the sentences quoted below)
 and the matching lines in three operations and HR documents. Owner direction of
-3 November 2026. Nothing here is built; the sentences below stay in force until
+3 November 2026. The sentences below stay in force until
 the owner accepts this record. Amended by
 [ADR-0080](0080-barrels-access-model.md): a grade suggests organisation roles
 built from templates.
@@ -217,6 +220,100 @@ Choose B. Suggestions are worked out when they are read, not stored.
 - The ADR index, and the `AGENTS.md` files for auth, baseline and hr. The
   docstring in `src/auth/delegation.py:1` ("never derive from titles") changes
   to "never derive automatically from grades".
+
+## Amendment of 27 December 2026
+
+The owner asked for roles that follow the jobs of the whole organisation, as a ladder:
+each level has what the level below has, plus its own.
+
+1. **A job is a grade.** Nothing else is read: not the free-text title, not the chart.
+   A job whose last role was unticked still counts as chosen: it proposes to end what it gave.
+2. **A job can include other jobs of its department** (`includes_grade_id`). The included
+   lists are read each time, so a change at one level carries upwards, as a suggestion
+   only. A loop, the job itself and a job of another department are refused. When two
+   levels name the same role, the nearest level decides whether it is ticked.
+3. **Scope is worked out, not stored.** Since #4255 some roles work only organisation-wide.
+   `baseline/role_scope.py` decides the scope, for Add staff too, and the screen says how
+   far each role reaches. This replaces "never organisation-wide" in decision 1.
+4. **High risk is never ticked.** A role with an elevated, privileged or undeclared key is
+   shown under "Decide separately", with what it allows. A list can ask the same for an
+   ordinary role (`ask_first`). The one exception is decision 9.
+5. **Some roles are never suggested:** the Barrels console, the audit trail, restricted HR
+   records, and member roles for anonymous reports or the export of one person's data.
+6. **Member roles are named, not given.** Roles of `org.membership_grant` (TAFs, passes,
+   incidents) have their own granting rules: some need an owner with two-step sign-in, and
+   a grant ends with its granter's access. The list names them and the screen says where
+   they are given.
+7. **No place limit.** No assignment has a place, so no role can be limited to one airport.
+   The screen says so. A field that nothing enforces would be worse than none.
+8. **The ladder does not replace a second person.** Rules that compare people (who wrote,
+   who approves) stay with each product and are checked on the record.
+
+9. **A narrower job narrows.** When an assignment that came with a job works for the whole
+   organisation and the new job gives that role in its department only, the wide one is
+   proposed for removal and the narrow one is offered in its place, both ticked, also when
+   the role is high risk: the change only takes access away. If the wide one had an
+   end date, the narrow one gets the same date, and the screen shows it. One given by hand is only named.
+   A narrow one that the person already has does not replace a wide one that lasts longer:
+   the job then offers it again until the later date, so confirming never ends access early.
+   Nothing ends before a person confirms it (owner answer 2 of 3 November).
+
+### Where a ladder does not fit
+
+`gaa-job-roles.json` leaves these out. They keep a list by duty, or no list:
+
+| Jobs | Why | Proposal |
+| --- | --- | --- |
+| Nurses | Health details must not pass up to a manager | Own list, included by nobody |
+| Duty Manager, customer service, operations assistants | Different work side by side, not levels | One list each by duty |
+| Car park attendants | The department is not settled | Own list; it moves with the grade |
+| Lauriston (Carriacou) | Many trades at one place, few levels | By duty; the officer in charge gets overview roles. Needs the place limit first |
+| Stores and accounts | Who orders, approves, keeps stock and pays must stay apart | Two ladders that do not meet in the manager |
+| Tenancies | Who drafts one and who starts it are two people | Two lists beside each other; the department manager only reads |
+| Pass cards | Who approves an application and who issues the card are two people | The Security managers do not include the pass control officer |
+| Human resources | Private records | By name; no ladder |
+| Information systems | Access to systems is a duty, not a level | By name |
+| Administrative assistants, drivers, attendants | They support every level | Own list, included by nobody |
+| Designated examiner, planner, technical officer | A special duty beside the ladder | Own list |
+| General office and directors | Oversight across departments | Read-only overview roles, by name |
+
+### A role for the whole organisation
+
+A role that can be limited to a department is suggested for that department. The
+storekeeper is the exception: stock serves every department, and the stock routes need an
+organisation-wide grant. A line of `gaa-job-roles.json` can therefore say
+`organisation_wide`. It counts only for that role of that job, also
+when a job above it in the ladder includes that job (the stores supervisors); no
+screen and no request can set it. It holds for that role of that job whether the list was
+filled by the button or by hand. Such a role is
+never ticked in advance and says "The whole organisation, not only this department".
+**Add staff** gives it that way only to a superuser who sends back that it was shown;
+otherwise it works in the department, as before. The setup history names it.
+
+### Jobs from the airport structure
+
+A ready-made list can only fill jobs that exist, and only the Met Office had an import.
+`GET /hr/setup/job-import` compares each department with `gaa-organisation.json`;
+`POST` adds the chosen jobs of one department, all or none, with a setup history row.
+It adds only what is missing. It never edits, activates or removes a job, and makes no
+department, person or role. A typed job under another code whose code or name is much
+alike is shown as a question and starts unticked. The likeness is a heuristic, so the
+person decides. Post counts are not in the answer. The Met Office keeps its own import,
+because its ids are fixed.
+
+### Not built: supervised recording for cadets
+
+The owner wants cadets to record observations while supervised, once a senior approves
+each entry. The register cannot mark an entry as supervised yet. A cadet's list therefore stays empty. Needed first: a key to record only
+as a draft, the cadet and the supervisor stored on the entry, acceptance refused for the
+one who recorded it, and no sending before that. It is a separate change to the register.
+
+### Not built: other parts
+
+- Giving member roles from this screen, also to many people at once.
+- A place on an assignment.
+- Pending removals in the Users list and in Access reviews.
+- A list for HR administrators to see.
 
 ## Consequences
 

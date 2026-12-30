@@ -405,6 +405,7 @@ function land(argv, scenario = {}) {
   const cleanups = [];
   const mergeChecks = [];
   const exitCode = run(argv, {
+    ejection: scenario.ejected ? () => scenario.ejected : undefined,
     find: scenario.find,
     mergeCheck: (report, options) => {
       mergeChecks.push([report.head, options.number]);
@@ -420,6 +421,7 @@ function land(argv, scenario = {}) {
       return `worktree cleanup: kept, test ${number}`;
     },
     gh,
+    lastWord: scenario.lastWord,
     log: (text) => out.push(text),
     wait: () => waits.push(1),
   });
@@ -723,6 +725,26 @@ test("--merge refuses while a required check has not passed on the head, and mer
   assert.match(missing.text, RE_NOT_STARTED);
 });
 
+test("--merge refuses when a check starts again during the last word", () => {
+  const names = requiredCheckNames();
+  let again = false;
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    headChecks: () =>
+      names.map((name, id) =>
+        again && id === 0
+          ? { ...passRun(name, 99), conclusion: null, status: "in_progress" }
+          : passRun(name, id + 1)
+      ),
+    lastWord: () => {
+      again = true;
+      return "";
+    },
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, RE_CHECKS_NOT_PASSED);
+  assert.deepEqual(merges, []);
+});
+
 test("--merge cleans the merged worktree only after MERGED, and a throw keeps the exit", () => {
   const done = land(["7", "--merge"]);
   assert.deepEqual(done.cleanups, [7]);
@@ -756,6 +778,16 @@ test("--merge reports QUEUED (exit 4) while the queue still holds the PR", () =>
   });
   assert.equal(exitCode, EXIT.WAIT);
   assert.match(text, QUEUED_STILL);
+});
+
+test("--no-wait stops as soon as the PR is in the queue", () => {
+  const queue = { forever: true, polls: 0 };
+  const waited = land(["7", "--merge"], { queue });
+  const short = land(["7", "--merge", "--no-wait"], { queue });
+  assert.equal(short.exitCode, EXIT.WAIT);
+  assert.match(short.text, QUEUED_IN);
+  assert.equal(short.merges.length, 1);
+  assert.ok(short.waits.length < waited.waits.length);
 });
 
 test("--merge reports a PR the queue dropped as not merged", () => {
@@ -1695,6 +1727,18 @@ test("EJECTED: the newest queue event is a removal; the failed run and jobs are 
   assert.equal(result.mergeChecks.length, 0);
 });
 
+test("RETRY: a head that only a network fault put out of the queue is merged again", () => {
+  const retry = land(["7", "--merge"], {
+    ejected: { at: "2026-12-18T09:05:00Z", jobs: [], retry: true, run: null },
+  });
+  assert.equal(retry.merges.length, 1);
+  assert.ok(retry.text.includes("RETRY: removed from the merge queue"));
+  const kept = land(["7", "--merge"], {
+    ejected: { at: "2026-12-18T09:05:00Z", jobs: [], retry: false, run: null },
+  });
+  assert.equal(kept.merges.length, 0);
+});
+
 test("a removal followed by a new queue entry or a new commit is not EJECTED", () => {
   for (const timeline of [
     [REMOVED("2026-12-18T09:05:00Z"), ADDED("2026-12-18T09:30:00Z")],
@@ -1709,9 +1753,12 @@ test("a removal followed by a new queue entry or a new commit is not EJECTED", (
   }
 });
 
-test("an unreadable timeline does not invent an ejection", () => {
-  const result = land(["7"], { timelineFails: true });
+test("an unreadable timeline is no ejection, and nothing is queued on a guess", () => {
+  const result = land(["7", "--merge"], { ejected: { unread: true } });
   assert.ok(!result.text.includes("EJECTED"));
+  assert.equal(result.exitCode, 1);
+  assert.ok(result.text.includes("BLOCKED: GitHub did not say whether"));
+  assert.equal(result.merges.length, 0);
 });
 
 // A fake gh on PATH that says which token it got; no real key is read.

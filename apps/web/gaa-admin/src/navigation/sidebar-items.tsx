@@ -9,6 +9,7 @@ import {
 } from "@barrelsgd/admin-kit/lib/navigation";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BookOpen,
   Bus,
   Calculator,
@@ -53,6 +54,14 @@ const allSidebarItems: AdminNavGroup[] = [
     id: "group-1",
     items: [
       { id: "home", title: "Home", url: "/", icon: <House /> },
+      {
+        // Written and taken over at every change of shift in the Met Office.
+        id: "shift-handover",
+        releaseSwitch: "met-shift-page",
+        title: "Shift handover",
+        url: "/handover",
+        icon: <ArrowLeftRight />,
+      },
       {
         // Daily staff things only; the full HR parent item below stays hidden.
         id: "human-resources",

@@ -97,9 +97,19 @@ export const warningDetailSchema = z.object({
    */
   drafted_by: z.uuid(),
   /**
+   * Drafted By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  drafted_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
    * Checked By
    */
   checked_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Checked By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  checked_by_name: z.union([z.string(), z.null().nullable()]),
   /**
    * Checked At
    */
@@ -109,6 +119,11 @@ export const warningDetailSchema = z.object({
    */
   issued_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Issued By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  issued_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
    * Issued At
    */
   issued_at: z.union([z.iso.datetime(), z.null().nullable()]),
@@ -116,6 +131,11 @@ export const warningDetailSchema = z.object({
    * Cancelled By
    */
   cancelled_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Cancelled By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  cancelled_by_name: z.union([z.string(), z.null().nullable()]),
   /**
    * Cancelled At
    */

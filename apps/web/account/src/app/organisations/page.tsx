@@ -11,6 +11,7 @@ import {
 import { listMyOrganisations } from "@/lib/account-organisations";
 import { listJoinRequestsTo, listMyJoinRequests } from "@/lib/join-requests";
 import { canManageRewards } from "@/lib/org-rewards";
+import { OTHER_ACCOUNT, OTHER_ACCOUNT_NOTICE } from "@/lib/page-account";
 import { readQueryParam } from "@/lib/query-param";
 import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
@@ -20,6 +21,7 @@ export const metadata: Metadata = { title: "Organisations — Barrels" };
 export const dynamic = "force-dynamic";
 
 const NOTICES: Record<string, string> = {
+  [OTHER_ACCOUNT]: OTHER_ACCOUNT_NOTICE,
   answered: "That request was already answered or cancelled.",
   failed: "That didn't work. Try again.",
   joined: "You joined the organisation.",

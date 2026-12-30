@@ -140,8 +140,7 @@ async def _is_member(
     return found is not None
 
 
-async def _who_answers(session: AsyncSession, organisation_id: str) -> list[User]:
-    """The active owners and admins; without any, Barrels' own administrators."""
+async def _managers(session: AsyncSession, organisation_id: str) -> list[User]:
     managers = await session.scalars(
         select(User)
         .join(Membership, Membership.user_id == User.id)
@@ -156,8 +155,10 @@ async def _who_answers(session: AsyncSession, organisation_id: str) -> list[User
         .order_by(Membership.created_at, Membership.id)
         .limit(MAX_RECIPIENTS)
     )
-    if found := list(managers.all()):
-        return found
+    return list(managers.all())
+
+
+async def _superusers(session: AsyncSession) -> list[User]:
     superusers = await session.scalars(
         select(User)
         .where(User.is_superuser.is_(True), User.is_active.is_(True))
@@ -196,14 +197,25 @@ async def _tell_the_people_who_answer(
     organisation: PlatformOrganisation,
     app: str | None,
 ) -> None:
+    """The active owners and admins; without any, Barrels' own administrators. Those
+    are not members, so they answer in Barrels Admin and not in the account app."""
+    people = await _managers(session, organisation.id)
+    by_barrels = not people
+    if by_barrels:
+        people = await _superusers(session)
+        admin_url = auth_settings.BARRELS_ADMIN_APP_URL.rstrip("/")
+        url = f"{admin_url}/organisations"
+    else:
+        url = _account_url("/organisations")
     card = join_emails.asked(
         person=user.full_name or user.email,
         email=user.email,
         organisation=organisation.name,
         app_label=app_label(app),
-        url=_account_url("/organisations"),
+        url=url,
+        by_barrels=by_barrels,
     )
-    for person in await _who_answers(session, organisation.id):
+    for person in people:
         # They did not ask for it, so outside production it follows the test list.
         _send(session, person, card, organisation.id, kind="broadcast")
 
@@ -212,18 +224,37 @@ async def _may_send(
     session: AsyncSession, user: User, organisation: PlatformOrganisation
 ) -> bool:
     """Whether a new request may send an email: not when this person asked lately, and
-    not when many people asked today. Counted before the new request is added."""
+    not when enough of these emails went out today. Counted before the new request is
+    added. Only emails count, not requests: one that sent nothing must not use up what
+    is left for others.
+
+    Requests to one organisation wait here for each other until the transaction ends,
+    so two at the same moment cannot both take the last email of the day. The caller
+    holds the account lock, and nobody takes one after this."""
     now = utc_now()
-    asked = select(func.count()).where(JoinRequest.organisation_id == organisation.id)
     lately = await session.scalar(
-        asked.where(
-            JoinRequest.user_id == user.id, JoinRequest.created_at > now - QUIET_FOR
+        select(func.count()).where(
+            JoinRequest.organisation_id == organisation.id,
+            JoinRequest.user_id == user.id,
+            JoinRequest.created_at > now - QUIET_FOR,
         )
     )
-    today = await session.scalar(
-        asked.where(JoinRequest.created_at > now - timedelta(days=1))
+    if lately:
+        return False
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"org-join-emails:{organisation.id}", 0)
+            )
+        )
     )
-    return not lately and (today or 0) < MAX_MAILS_A_DAY
+    today = await notification_service.emails_queued(
+        session=session,
+        organisation_id=organisation.id,
+        subject=join_emails.asked_subject(organisation.name),
+        since=now - timedelta(days=1),
+    )
+    return today < MAX_MAILS_A_DAY
 
 
 async def ask(
@@ -231,9 +262,9 @@ async def ask(
 ) -> JoinRequest:
     user = await grants.lock_user(session, user.id)
     await require_verified_or_admin_activated(session, user, "ask to join")
-    now = utc_now()
+    # The nightly purge does this too (``src/worker/retention.py``).
     await session.execute(
-        delete(JoinRequest).where(JoinRequest.updated_at < now - KEEP_FOR)
+        delete(JoinRequest).where(JoinRequest.updated_at < utc_now() - KEEP_FOR)
     )
     found_app = apps.find_app(app)
     app_key = found_app.key if found_app else None
@@ -395,22 +426,23 @@ async def _close(
         row.decided_by_user_id = actor.id
         row.decided_at = now
     audit_service.set_actor(session, actor.id)
-    if request.organisation_id is not None:
-        # Ids only: the words the person typed never enter the history.
-        await audit_service.record_change(
-            session,
-            entity_type="platform_organisation",
-            entity_id=request.organisation_id,
-            record_type=RECORD_TYPE,
-            record_id=request.id,
-            action=move,
-            changes={
-                "status": (_PENDING, request.status),
-                "target_user_id": (None, str(request.user_id)),
-                "app": (None, request.app_key),
-            },
-            organisation_id=request.organisation_id,
-        )
+    # Ids only: the words the person typed never enter the history. A request that
+    # matched nothing is its own subject, which only the audit trail of Barrels shows.
+    matched = request.organisation_id is not None
+    await audit_service.record_change(
+        session,
+        entity_type="platform_organisation" if matched else RECORD_TYPE,
+        entity_id=request.organisation_id or request.id,
+        record_type=RECORD_TYPE,
+        record_id=request.id,
+        action=move,
+        changes={
+            "status": (_PENDING, request.status),
+            "target_user_id": (None, str(request.user_id)),
+            "app": (None, request.app_key),
+        },
+        organisation_id=request.organisation_id,
+    )
     await session.flush()
     return request
 

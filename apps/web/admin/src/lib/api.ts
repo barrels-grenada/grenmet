@@ -1,5 +1,7 @@
 import "server-only";
 import type {
+  CarparkMemberAccessUpdate,
+  CarparkMemberAdd,
   PlatformMemberAdd,
   PlatformMemberRemove,
   PlatformMemberRoleUpdate,
@@ -11,6 +13,11 @@ import type {
 import {
   apiKeyListPublicSchema,
   apiKeyPublicSchema,
+  carparkAddParkingMember,
+  carparkListParkingAccess,
+  carparkMemberAccessPageSchema,
+  carparkMemberAccessSchema,
+  carparkSetParkingAccess,
   memberListPublicSchema,
   memberPublicSchema,
   organisationAdminDetailSchema,
@@ -335,4 +342,47 @@ export function addPrintixMember(
     ticketingMemberAccessSchema,
     { accessToken, method: "POST", body }
   );
+}
+
+/** Superuser-only: any organisation's members with what they may do in Parking. */
+export async function listParkingAccess(
+  accessToken: string,
+  organisationId: string,
+  page: number
+) {
+  const answer = await carparkListParkingAccess({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { organisation_id: organisationId },
+    query: { page, size: MEMBERS_PAGE_SIZE },
+  }).unwrap();
+  return carparkMemberAccessPageSchema.parse(answer);
+}
+
+/** Superuser-only, recorded in the organisation's history. */
+export async function setParkingAccess(
+  accessToken: string,
+  organisationId: string,
+  membershipId: string,
+  body: CarparkMemberAccessUpdate
+) {
+  const answer = await carparkSetParkingAccess({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { organisation_id: organisationId, membership_id: membershipId },
+    body,
+  }).unwrap();
+  return carparkMemberAccessSchema.parse(answer);
+}
+
+/** Superuser-only, recorded in the organisation's history. */
+export async function addParkingMember(
+  accessToken: string,
+  organisationId: string,
+  body: CarparkMemberAdd
+) {
+  const answer = await carparkAddParkingMember({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { organisation_id: organisationId },
+    body,
+  }).unwrap();
+  return carparkMemberAccessSchema.parse(answer);
 }

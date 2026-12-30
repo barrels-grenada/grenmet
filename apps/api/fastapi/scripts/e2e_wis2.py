@@ -184,7 +184,8 @@ def reset() -> None:
         autocommit=True,
     ) as connection:
         connection.execute(
-            "TRUNCATE public.register_observations, observations.publish_gate,"
+            "TRUNCATE public.register_observations, public.old_hours,"
+            " observations.publish_gate,"
             " observations.publish_gate_decisions CASCADE"
         )
     with psycopg.connect(

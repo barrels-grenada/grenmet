@@ -5,6 +5,12 @@
     "build": {
       "env": ["LEARN_SITE_URL"],
       "outputs": [".next/**", "!.next/cache/**", "out/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ops/csp-report-headers.mjs"
+      ]
     }
   }
 }

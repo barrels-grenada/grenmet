@@ -306,6 +306,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "baseline.governance",
     "hr.workflow_setup",
     "baseline.governance_catalogue",
+    "baseline.job_roles",
     "ticketing.admin",
     "ticketing.scanner",
     "ticketing.org",
@@ -327,6 +328,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "aviationmet.org",
     "forecast_verification.org",
     "aviationmet.briefing_org",
+    "aviationmet.handover_org",
+    "aviationmet.sent_org",
     "opspicture.org",
     "approvals.org",
     "inspections.org",
@@ -334,6 +337,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "carpark.me",
     "carpark.org",
     "carpark.public",
+    "carpark.admin",
 )
 
 

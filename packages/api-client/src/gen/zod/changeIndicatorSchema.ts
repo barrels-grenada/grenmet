@@ -14,4 +14,6 @@ export const changeIndicatorSchema = z.enum([
   "FM",
   "PROB30",
   "PROB40",
+  "PROB30 TEMPO",
+  "PROB40 TEMPO",
 ]);

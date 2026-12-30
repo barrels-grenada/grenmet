@@ -1220,3 +1220,21 @@ async def list_grants(
         .order_by(MembershipGrant.granted_at, MembershipGrant.id)
     )
     return list(rows.all())
+
+
+async def held_role_keys(
+    session: AsyncSession, *, organisation_id: str, user_id: uuid.UUID
+) -> set[str]:
+    """The roles this person's live grants give in the organisation now. Read-only."""
+    rows = await session.scalars(
+        select(MembershipGrant.role_key)
+        .join(Membership, Membership.id == MembershipGrant.membership_id)
+        .where(
+            MembershipGrant.organisation_id == organisation_id,
+            Membership.user_id == user_id,
+            Membership.status == MembershipStatus.ACTIVE.value,
+            *_live(utc_now()),
+            _granter_is_active(organisation_id),
+        )
+    )
+    return set(rows)

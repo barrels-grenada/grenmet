@@ -24,6 +24,14 @@ export const wxproductsLoadProductsQueryIssueDateSchema = z
   .optional();
 
 /**
+ * Include Published Issue Date
+ */
+export const wxproductsLoadProductsQueryIncludePublishedIssueDateSchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
  * Limit
  */
 export const wxproductsLoadProductsQueryLimitSchema = z
@@ -83,6 +91,8 @@ export const wxproductsLoadProductsErrorSchema = z.union([
 export const wxproductsLoadProductsQuerySchema = z.object({
   kind: wxproductsLoadProductsQueryKindSchema,
   issue_date: wxproductsLoadProductsQueryIssueDateSchema,
+  include_published_issue_date:
+    wxproductsLoadProductsQueryIncludePublishedIssueDateSchema,
   limit: wxproductsLoadProductsQueryLimitSchema,
   offset: wxproductsLoadProductsQueryOffsetSchema,
 });

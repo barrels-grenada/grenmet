@@ -25,6 +25,19 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 [Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
 
+## MBIA forecast verification
+
+`GET /api/v1/forecast-verification/org/mbia` reads the score rows once for the
+waiting count, daily rows, headline and Measures. Temperature errors use the
+forecast and observation at their stored precision of one decimal place. The
+daily `wind.required_hours` field defaults to 18 and gives the minimum number
+of approved hours needed to score wind. `wind.observed_max_kt` can still show
+the highest available reading when `wind.observed_hours` is below that minimum.
+When `wind.window_complete` is false, the API returns the approved hour count so far.
+Wind speed error and direction result are null until the window closes.
+A weather model (`reference`, `ecmwf_reference`) is compared on the maximum only: its
+`min_abs_error_c` and the minimum fields of its summary are null and `min_compared_days` is 0.
+
 ## Scoped HR account administration
 
 `GET /api/v1/auth/users` calculates rows and counts from the caller's active employer and department `user.manage` assignments; per-ID reads and profile corrections use the same boundary. Global account creation, activation, credentials, app/platform privilege changes and deletion require a superuser. Since #3424 (D2) the account actions have their own keys, copied to every `user.manage` role: `user.accounts.create` (`POST /auth/users` and the account step of `POST /hr/org/staff`), `user.accounts.deactivate` (`is_active: false`), `user.roles.assign` (`/auth/role-assignments` and the delegation ceiling), `user.sign_in_setup.issue` (sign-in setup links) and `hr.departments.manage` (`POST`/`PATCH /hr/departments`); `user.manage` alone keeps listing, reading and name corrections. `POST /api/v1/auth/users` and `PATCH /api/v1/auth/users/{user_id}` never grant superuser status: `is_superuser: true` is refused with 403 (use a superuser invitation). `is_superuser: false` needs a superuser with an authenticator and a two-step sign-in, leaves one audit row, emails the other active superusers, and is refused with 409 when it would leave no active superuser. Deactivating the last active superuser (`is_active: false`) and `DELETE /api/v1/auth/users/{user_id}` are refused with 409 in the same way (#1481). `POST /api/v1/hr/setup/staff/{user_id}/offboard` needs `hr.setup.manage` but, for a superuser target, also a superuser caller with a two-step sign-in (403 otherwise, #1491); its last-superuser 409 uses generic wording, not the auth routes' text. Unplaced and personal accounts are excluded from departmental management.
@@ -691,8 +704,8 @@ access policy on every request. Account activation alone grants no authoring acc
 
 | Endpoint                                       | Contract                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/wxproducts/products`              | `{ products: StoredProduct[] }`; all authorized authored product kinds/dates, including drafts and historical products; newest update first with ID tie-break. Optional `kind` and `issue_date` filters (date includes undated drafts), `limit` (1–100, default 100), `offset` (default 0). |
-| `POST /api/v1/wxproducts/products`             | Body: `id`, `expectedRevision`, `kind`, `values`, `action` (`draft`, `publish`, `withdraw`), `changeSummary`, `reviewed`; returns `StoredProduct`                                                                                                                                           |
+| `GET /api/v1/wxproducts/products`              | `{ products: StoredProduct[] }`; all authorized authored product kinds/dates, including drafts and historical products; newest update first with ID tie-break. Optional `kind` and `issue_date` filters (date includes undated drafts; with `include_published_issue_date=true` also products whose published revision has that date), `limit` (1–100, default 100), `offset` (default 0). |
+| `POST /api/v1/wxproducts/products`             | Body: `id`, `expectedRevision`, `kind`, `values`, `action` (`draft`, `publish`, `withdraw`), `changeSummary`, `reviewed`; returns `StoredProduct`, which also gives `publishedIssuedAt`, the issue time of the published revision (null without one)                                                                                                                                           |
 | `GET /api/v1/wxproducts/products/{id}/history` | `{ history: [...] }`; up to 100 newest permitted revisions, exposing action, revision, actor name, note and timestamp, never revision content or actor IDs                                                                                                                                  |
 
 ### Tracked tropical systems (added 24 Oct 2026)
@@ -934,7 +947,11 @@ registration approval) is open to holders of `hr.setup.manage` for the organisat
 they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/hr/org/staff?organisation_id=` and `GET /api/v1/hr/org/staff/{user_id}?organisation_id=` (`hr.staff.read`, #3790) read the staff list and one staff record for hr.barrels.gd under the same per-organisation rule (the list takes `limit`, default 1000, max 2000, and `offset`, ordered by user id; hr.barrels.gd reads every page); a person outside the organisation is a 404. `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
-Superusers keep every organisation. Role bundles
+Superusers keep every organisation. The roles that a job suggests (`/hr/setup/job-roles*` and
+`POST /hr/setup/staff/{user_id}/job-roles`, ADR-0055) are superuser-only, answer 404 until the `job-roles`
+release switch is on, and every write needs a recent step-up. Saving a grade or a list changes nobody's
+access; the confirmation is all or nothing, answers 409 when the job or a role changed since the page was
+read, and refuses the caller's own roles. Role bundles
 (`/hr/setup/roles`) stay superuser-only because they are shared across organisations
 (issue #1080), and changing one needs a recent step-up (#4203); product-access policies need `wxproducts.access.manage` (#3424).
 `POST /auth/token` (machine clients) still requires staff approval.
@@ -1953,7 +1970,7 @@ worker jobs) and to how they signed in: `actor_session` (`account` or `app`) and
 
 HR `entity_type` values: `employee` (user id; profile, address, employment, approval
 authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
-`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`,
+`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`, `training_lesson`, `training_path`, `training_level_entry`,
 `read_sign_document` (incl. versions and confirmations), `employee_document`,
 `department`, `grade`, `workflow_template` (incl. steps), `calendar_event`,
 `public_holiday`.
@@ -2364,7 +2381,7 @@ these anonymous endpoints:
 | Endpoint                                              | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/cap/warnings`                               | Active public messages grouped by hazard, with `activeCount` counting Actual messages only; each carries `status`, `product` (`Outlook`/`Watch`/`Warning`/legacy `Advisory`) and `colour` (`green`/`yellow`/`orange`/`red`), null when not set. Exercise messages remain in groups for labelled drill display but do not set the public status line. `later` names what starts later (`PublicWarningLater`: the same fields with `starts` and `group`), never counted.                                                                                                                                                                              |
-| `GET /api/cap/event-icons`                            | OASIS event term and OCHA Humanitarian Icon of each GMS catalogue event (`event` lower case, `code`, `term`, `icon` as `view_box` plus `shapes` of `path`/`circle`/`rect` with plain attributes, null when the term has no OCHA icon), a `fallback` for free-text events, and the credit (`Source: OCHA`, CC BY 3.0 IGO). While the `cap-oasis-event-terms` flag is off: `enabled: false`, no items. Cached like the other public feeds (`s-maxage=60`).                                                                          |
+| `GET /api/cap/event-icons`                            | OASIS event term and OCHA Humanitarian Icon of each GMS catalogue event (`event` lower case, `code`, `term`, `icon` as `view_box` plus `shapes` of `path`/`circle`/`rect` with plain attributes, null when the term has no OCHA icon), a `fallback` for free-text events, and the credit (`Source: OCHA`, CC BY 3.0 IGO). While the `cap-oasis-event-terms` flag is off: `enabled: false`, no items. Kept eight seconds, and a day during an outage.                                                                          |
 | `GET /api/cap/latest-active`                          | Active published alerts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `GET /api/cap/alerts`                                 | Published, expired, and cancelled alerts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `GET /api/cap/past`                                   | Expired and cancelled alerts, including naturally expired messages; a replaced message carries `replaced_by_identifier`, and a cancelled message carries `cancellation_reason` when its CAP Cancel includes a note                                                                                                                                                                                                                                                                                                                |
@@ -2378,10 +2395,13 @@ these anonymous endpoints:
 Worker results use the attachment route. Previously stored job URLs are unchanged.
 
 Every successful answer above except `warnings` and the attachment redirect (both
-`no-store`) sends `Cache-Control: public, max-age=0, s-maxage=60, stale-if-error=86400`,
-so Cloudflare may keep it for a minute and serve the last good copy while the origin
-fails (owner decision 2026-11-15, `docs/operations/cloudflare-storm-cache.md`). Errors
-carry no cacheable header.
+`no-store`) sends `Cache-Control: public, max-age=8, must-revalidate, stale-if-error=0`, so Cloudflare may keep
+it for eight seconds and never serves an older one while the origin fails: a reader gets an
+error and must try again
+(`docs/operations/cloudflare-storm-cache.md`). RSS and GeoJSON say when they were written: RSS in
+`description` and `lastBuildDate`, GeoJSON in `generated_at` (UTC). RSS has 200 entries at
+most: the newest 100 warnings and the newest 100 cancellations, so neither takes the other's place. Errors carry no
+cacheable header.
 
 CAP management routes are under `/api/v1/cap` and require authenticated users plus permission checks.
 
@@ -2698,6 +2718,22 @@ Certificate files remain in Employee Documents; a record does not grant document
 - `POST /api/v1/hr/training-requirements`: requires `hr.training_requirements.set` for the department (403 otherwise, also for an unknown one). Sending a course already required for the same department and position changes `valid_months` (1 to 120, or null).
 - `DELETE /api/v1/hr/training-requirements/{requirement_id}`: requires `hr.training_requirements.remove`; ends the requirement and keeps the row. 404 outside the scope.
 
+### HR lessons
+
+One department has one course: numbered lessons and paths through them. A path is for everybody in the department or for chosen people. Levels are `seen`, `with_help`, `alone` and `can_teach`; the newest entry (by `taught_on`, then time of recording) that is not withdrawn counts. Separate from training records and required training.
+
+- `GET /api/v1/hr/training-course` (`organisation_id`, optional `department_id`): lessons and paths for whoever works in the department or may read its training. `member_ids` and `people` are empty without `hr.training_course.set`. 403 for another department.
+- `POST /api/v1/hr/training-lessons`, `PUT .../{lesson_id}` and `POST /api/v1/hr/training-paths`, `PUT .../{path_id}`: `hr.training_course.set`. PUT replaces the whole path, and of a lesson everything but its number and its text: a number never changes and an ended lesson keeps it (`next_number` of the course was never used). 400 for a lesson or person outside the department, 409 for a number or name in use. `link_url` and `recording_url` are https only; `has_text` says whether the lesson has a text.
+- `GET /api/v1/hr/training-lessons/{lesson_id}` (`organisation_id`): one lesson with `body`, for whoever works in its department or may read its training; 404 otherwise, also when it belongs to another organisation.
+- `PUT /api/v1/hr/training-lessons/{lesson_id}/text`: `hr.training_course.set`. Replaces `body` (at most 20,000 characters; empty clears it). Plain text with marks for headings, lists, bold and italics, never HTML.
+- `POST /api/v1/hr/training-lessons/{lesson_id}/answers`: for people who work in the lesson's department (403 for other readers). Every question once, with `organisation_id` and the `questions_version` of the lesson that was read, else 409. Keeps how many were right and returns the answers; `GET` of the lesson gives the questions without them. Gives no level. `questions_changed` of a result says whether the questions, options or right answers are no longer the ones answered.
+- `POST /api/v1/hr/training-course/load`: `hr.training_course.set`. Lessons matched by `number`, at most 200, with their questions; what is left out stays. `save` false (the default) only reports; `problems` not empty means that nothing was saved. The number of an ended lesson is a problem, and so is another title for a number unless `new_titles` is true.
+- `DELETE /api/v1/hr/training-lessons/{lesson_id}` and `DELETE /api/v1/hr/training-paths/{path_id}`: `hr.training_course.remove`; ended, never deleted.
+- `GET /api/v1/hr/training-progress` (`organisation_id`, optional `department_id`, `behind_only`, `own_only`, `page`, `size`): people who work in the department now, furthest behind first. `left` counts the lessons not yet `alone` or `can_teach`. Everything with training access, the lessons they can teach for a trainer, otherwise only the caller's row. `may_give` names the levels the caller may record. An explicitly requested department outside the caller’s scope returns 403.
+- `GET /api/v1/hr/training-lesson-record` (`organisation_id`, optional `user_id`, left out the caller): everything recorded about one person's lessons, for an audit. Ended lessons, earlier levels and withdrawn entries (without the reason) are in it. For the person, and for `hr.training.read.department` or `hr.training.manage` in the lesson's department; `covers` names those departments, null means all. One 403 for a person outside the scope and one who does not exist. Somebody who works for another organisation now may still read their own. `can_open_record` in the progress list says who can be opened.
+- `POST /api/v1/hr/training-levels`: `hr.training_levels.record` in the department, or an own level `can_teach` in this lesson while working there; never for oneself (403), and only with the `organisation_id` of the lesson. Only the key gives or replaces `can_teach` and names another `trained_by`. 422 before 1900-01-01. 400 for a future date or a day before the newest entry that counts. An entry about oneself cannot be withdrawn (404).
+- `POST /api/v1/hr/training-levels/{entry_id}/withdraw`: `hr.training_levels.withdraw`, with `organisation_id` and a reason; the entry is kept.
+
 ### HR read and sign
 
 A document has versions; each version has a file, a date to confirm by and an audience (`everyone`, or departments). The audience is compared with live employment on every read. A document outside the caller's reach answers 404.
@@ -2771,7 +2807,7 @@ approval state at submission, while later decisions live in the workflow.
 
 `GET /api/v1/wxwatch/metadata?day=YYYY-MM-DD` accepts the existing bearer token or session cookie and returns `{groups: [{productKey, name, synopticImages}]}`. Each group contains all eight UTC three-hour slots, with null for missing images. Selection floors observations into their three-hour bucket; GOES-19 uses the closest observation to the bucket start, other sources use the latest fetch. Date bounds are inclusive midnight to exclusive next midnight. Responses are private/no-store; missing database configuration returns 503. Raw collector metadata is not exposed.
 
-`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=3600, s-maxage=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
+`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
 
 `GET /api/v1/wxwatch/ready` is an anonymous availability check returning 204 or 503 without image data. FastAPI uses its own `WXWATCH_DATABASE_URL`. Gaa-admin no longer connects directly to this database. FastAPI owns archive writes and migrations through `src/wxwatch/alembic.ini`. Legacy Drizzle history is verified before adoption. The collector has no SQL writer. Existing three-hour selection is retained for compatibility; product identities are source-qualified and each image reports timestamp provenance. Legacy records are explicitly `legacy_unknown`.
 
@@ -3267,6 +3303,11 @@ the replaced observation (status stays `queued`, `last_error` "Held while a corr
 is pending"): accepting the correction drops the held file (`failed`, "Replaced by a
 correction before it was delivered"); rejecting the correction releases it so the
 original reading is retried as before.
+
+`POST /api/v1/eregister/observations` answers 422 (`needs_second_person`) for a new
+SYNOP of before 1 January 2027 00 UTC that is more than 7 days old: such an hour is
+entered as an old hour (`/api/v1/eregister/org/old-hours`). A draft that the register
+has already can still be saved.
 
 `POST .../{id}/bufr-override` (`eregister.bufr.override`, never the observer of the observation or
 of any observation it corrects) records a reviewer
@@ -4005,6 +4046,20 @@ permission checks (a caller without the right gets 403, never the 409), under th
 person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` counts a grade only
 in its own department: the employment's grade when it belongs to the employment's department,
 else the credential's when it belongs to it, else empty.
+
+`StaffAddInput.organisation_wide_role_ids` (optional, ADR-0055) names the `role_ids` that the
+page showed with `wider_than_department` for the chosen job. A superuser only, with the
+`job-roles` switch on; a role that the ready-made list of that job does not mark is a 409 and
+nothing is written. Left out, each role works in the department, as before.
+
+The job roles plan returns a short `revision`. Confirmation requires it as
+`revision`, and Add Staff accepts it as `suggestions_revision`.
+Add Staff can also send `suggested_role_ids` from among the selected roles.
+Only those IDs record that a role came with the job, and they need the
+revision. A changed review returns 409 before any grant or staff change.
+A save without both adds the person as before. The job list also returns a `revision`
+per job. An optional `revision` on a list save returns 409 if that list
+changed before the save.
 
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning

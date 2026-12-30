@@ -1,9 +1,13 @@
 import "server-only";
 import type { PasskeyPublic } from "@barrelsgd/api-client";
-import { passkeyPublicSchema } from "@barrelsgd/api-client";
+import {
+  authPasskeyEligibility,
+  passkeyPublicSchema,
+} from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { z } from "zod";
+import { bearerClient } from "@/lib/account-organisations";
 import { getAuthConfig } from "@/lib/auth-config";
 
 export type PasskeysRead =
@@ -29,5 +33,26 @@ export async function getMyPasskeys(
   } catch (error) {
     if (isAuthApiError(error) && error.status === 404) return { status: "off" };
     return { status: "error", error };
+  }
+}
+
+/**
+ * What step 3 of a new member of staff offers. "no" covers the flag that is off,
+ * an account the API does not let in yet and a failed read: a password and the
+ * emailed codes are there for all of them.
+ */
+export async function mayAddPasskey(
+  accessToken: string
+): Promise<"has-one" | "yes" | "no"> {
+  const read = await getMyPasskeys(accessToken);
+  if (read.status !== "ok") return "no";
+  if (read.passkeys.length > 0) return "has-one";
+  try {
+    const { can_register } = await authPasskeyEligibility({
+      client: bearerClient(accessToken),
+    }).unwrap();
+    return can_register ? "yes" : "no";
+  } catch {
+    return "no";
   }
 }

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertActions } from "@/components/desk/alert-actions";
 import { AlertAuditTrail } from "@/components/desk/alert-audit-trail";
+import { AlertBadges } from "@/components/desk/alert-badges";
 import { AlertDelivery } from "@/components/desk/alert-delivery";
 import {
-  AlertBadges,
   DeskRefused,
   DeskUnavailable,
   FormatProblemBanner,

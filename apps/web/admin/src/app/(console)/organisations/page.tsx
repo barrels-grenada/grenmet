@@ -4,8 +4,11 @@ import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { JoinRequestsSection } from "@/components/join-requests-section";
 import { OrganisationResults } from "@/components/organisation-table";
 import { StaffOnly } from "@/components/staff-only";
+import { StepUpPrompt } from "@/components/step-up-prompt";
+import { joinNoticeFor } from "@/lib/join-request-form";
 import { KINDS, STATUSES } from "@/lib/organisation-form";
 import { requireGate } from "@/lib/staff-gate";
 
@@ -47,6 +50,8 @@ export default async function OrganisationsPage({
   const status = pick(one(params.status), STATUSES);
   const kind = pick(one(params.kind), KINDS);
   const page = pageNumber(one(params.page));
+  const noticeCode = one(params.notice);
+  const notice = joinNoticeFor(noticeCode);
 
   return (
     <>
@@ -69,6 +74,23 @@ export default async function OrganisationsPage({
           </Button>
         ) : null}
       </div>
+
+      <StepUpPrompt code={noticeCode} />
+      {notice ? (
+        <p
+          className="rounded-md border px-3 py-2 text-sm"
+          role={notice.tone === "ok" ? "status" : "alert"}
+        >
+          {notice.tone === "ok" ? notice.text : `Problem: ${notice.text}`}
+        </p>
+      ) : null}
+
+      <Suspense fallback={null}>
+        <JoinRequestsSection
+          accessToken={gate.accessToken}
+          isSuperuser={gate.isSuperuser}
+        />
+      </Suspense>
 
       <form
         aria-label="Filter organisations"

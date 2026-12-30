@@ -16,6 +16,7 @@ import { GET as appsGET } from "./apps/route";
 import { GET as organisationRewardsGET } from "./organisations/[organisationId]/rewards/route";
 import { GET as venueCodeGET } from "./organisations/[organisationId]/rewards/venues/[venueId]/code/route";
 import { GET as acceptGET } from "./organisations/accept/route";
+import { GET as joinGET } from "./organisations/join/route";
 import { GET as organisationsGET } from "./organisations/route";
 import { GET as passwordGET } from "./password/route";
 import { GET as rewardsGET } from "./rewards/route";
@@ -56,6 +57,16 @@ describe("legacy account paths on auth", () => {
           )
         ),
       "/organisations/accept?token=abc_DEF-123456",
+    ],
+    [
+      "/organisations/join?app=shopkeeper",
+      () =>
+        joinGET(
+          new NextRequest(
+            "https://auth.barrels.gd/organisations/join?app=shopkeeper"
+          )
+        ),
+      "/organisations/join?app=shopkeeper",
     ],
     [
       "/organisations/org_1/rewards",
@@ -122,6 +133,7 @@ describe("when the account host is not configured", () => {
     ["/tickets", ticketsGET],
     ["/organisations", organisationsGET],
     ["/organisations/accept", acceptGET],
+    ["/organisations/join", joinGET],
   ])("%s answers 503 with no redirect and no caching", (_, handler) => {
     base.url = null;
     const response = handler(request);

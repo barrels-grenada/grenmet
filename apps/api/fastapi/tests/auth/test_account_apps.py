@@ -57,6 +57,7 @@ async def test_lists_apps_with_joined_state(async_client, db_async, seeded):
     secret = await _account_session(db_async)
     apps = _by_key(await _list(async_client, secret))
     assert apps["events"]["joined"] is False
+    assert apps["events"]["url"].startswith("http")
     assert apps["events"]["can_leave"] is True
     # Staff apps are granted by an administrator, so they can't be left here.
     assert apps["gaa-admin"]["can_leave"] is False
@@ -250,6 +251,7 @@ async def test_admin_join_requests_access_and_waits_for_approval(
     assert admin == {
         "key": "gaa-admin",
         "label": admin["label"],
+        "url": auth_settings.GAA_ADMIN_APP_URL,
         "joined": False,
         "can_join": True,
         "pending": True,

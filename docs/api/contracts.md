@@ -860,7 +860,7 @@ once. GMS Admin (`scope="staff"`): the 409 detail starts "Request access";
 `join: true` records `staff_access_requested_at` and returns 403
 `"Your request is waiting for an administrator to approve it."` until an
 administrator approves. CMS cannot be joined (superuser grant). On
-`POST /auth/account/apps`, `AccountAppPublic` adds `can_join` and `pending`;
+`POST /auth/account/apps`, `AccountAppPublic` adds `can_join`, `pending` and `url` (where the app lives in this environment);
 `POST /auth/account/apps/{app}/join` returns `{joined, pending}`. Email
 verification never gates any of these. `OnboardingStatus` no longer reports an
 `email_verification` blocker. `AccountAppPublic` also carries `connected_at` and
@@ -1190,6 +1190,12 @@ All routes below need `OrgContext` with at least the `admin` role, and the path
 | `PATCH /organisations/{id}/members/{membership_id}`      | `{role}`                                                                                                                                       |
 | `DELETE /organisations/{id}/members/{membership_id}`     | Sets the membership to `removed`                                                                                                               |
 | `POST /organisations/invitations/accept`                 | `{token}` in the body, any signed-in account; 400 unknown, expired, used or revoked; 403 when the invitation was sent to another email address; 429 after 5 requests in 10 seconds per account |
+
+Asking to join, and answering: `/organisations/me/join-requests` is the person's own
+list (account or account-app session; the answer is the same whether an organisation
+was found or not), `/organisations/{id}/join-requests` is for its owners and admins,
+and `/organisations/admin/join-requests` for Barrels. Accepting always makes a plain
+`member`. Rules: `docs/api/organisations-reference.md`, Membership and audit.
 
 Admins manage members and admins; only owners invite owners or grant, change or
 remove the owner role. The last active owner cannot be demoted or removed (409).
@@ -2599,6 +2605,12 @@ belong to this one. An unknown organisation, an organisation with no live
 employment (ended or inactive employment is not live) and no employment at all
 return the same 404.
 
+`GET /api/v1/hr/me/work` (`hrGetMyWork`) returns a list of the caller's own live
+employment as names: `organisation_id`, `organisation_name`, `department_name`,
+`position`, `grade_label` and `supervisor_name` (null when the supervisor is not
+active). It also accepts an account-app session, takes no user or organisation input,
+and returns no dates, leave, pay or contact details. No live employment is an empty list.
+
 Department lists, employee-document lists and document employee choices accept
 `organisation_id`; document uploads accept it as a multipart field. Omitting it is
 supported only when the caller's context is unique. Explicit inaccessible context
@@ -3994,7 +4006,8 @@ system administrators retain full CMS access.
 - `PATCH /api/v1/auth/users/{user_id}` (`authUpdateUser`): `cms_access` needs `cms.access.assign` (elevated: MFA session and a fresh step-up). Deactivation, reactivation, email, password, username and `is_superuser` stay superuser-only. The onboarding and CMS keys are granted to no default role (#3424 slice 2).
 - `POST /api/v1/auth/onboarding/{user_id}/sign-in-setup` (`authIssueSignInSetup`): holder of `user.sign_in_setup.issue` in scope (or a superuser) with an MFA-verified session (`get_current_mfa_sign_in_setup_issuer`, enforced in every environment). A superuser also needs a fresh step-up on the console or GMS portal session (403 `step_up_required`); a delegated holder is not asked. Requires `identity_confirmed: true`; returns the same private-fragment URL shape (`/activate#token=`) and expiry once with `Cache-Control: no-store`. Valid for 24 hours, one use, replaces earlier sign-in links. Body `{identity_confirmed, reason?}`: a reason is required unless the email is unverified or password setup is pending, and must be 3 to 500 characters, or at least 10 when the email is verified (422 otherwise; 400 when identity is not confirmed). It is stored in the audit row as a sensitive field, so readers without `audit.view_sensitive` see it masked. Anyone privileged, holding `user.manage` or a department-manager-or-above role, or holding a permission the caller lacks, is refused (403) unless the caller is a superuser, as is a privileged account without an authenticator. A courtesy notice without the link goes to the address on file on issue and on completion. Out-of-scope and unknown ids return 404; the caller's own account, owners (unless the caller is a superuser), and inactive or ended-employment accounts are refused (403/409); 429 when the per-administrator (20 per hour) or per-account (5 per hour) limit is reached. Counters read the `sign_in_setup`/`issued` audit rows. Never verifies email, changes `email_verification_required`, grants roles or app access, or reveals the password to the administrator.
 - `DELETE /api/v1/auth/onboarding/{user_id}/sign-in-setup` (`authRevokeSignInSetup`): same caller rule; cancels outstanding sign-in setup links (404 outside scope).
-- `POST /api/v1/auth/onboarding/activate` (`authConfirmActivation`): public, rate-limited; takes the one-use token and a 12–128 character password. Accepts both administrator activation links (`staff_activation`, 30 minutes) and sign-in setup links (`sign_in_setup`, 24 hours), dispatching on the challenge purpose. Requires an active eligible target and an issuer who is still an active superuser (activation) or an issuer still holding the scope and eligibility checks (sign-in setup), unchanged email and credentials. Atomically consumes proof, sets password, clears password setup (and, for activation, the email requirement), revokes sessions and outstanding challenges. Sign-in setup confirmation also revokes Google identities, remembered devices and API keys the account created (the squatting-retirement clean-up, #984), and keeps the authenticator and recovery codes. Does not verify email, approve pending staff, grant roles, change CMS access or reset MFA.
+- `POST /api/v1/auth/onboarding/staff-invitation` (`authReadStaffInvitation`): public, 20 a minute, `no-store`; takes the token of the invitation email and returns `organisation_name`, `department_name`, `job`, `invited_by` and `email`. Read-only: it spends nothing and signs nobody in. One 400 for an unknown, ended or withdrawn invitation.
+- `POST /api/v1/auth/onboarding/activate` (`authConfirmActivation`): public, rate-limited; takes the one-use token and a 12–128 character password (at least 15 for a sign-in setup link; a shorter one is a 422 and the link stays usable). Accepts both administrator activation links (`staff_activation`, 30 minutes) and sign-in setup links (`sign_in_setup`, 24 hours), dispatching on the challenge purpose. Requires an active eligible target and an issuer who is still an active superuser (activation) or an issuer still holding the scope and eligibility checks (sign-in setup), unchanged email and credentials. Atomically consumes proof, sets password, clears password setup (and, for activation, the email requirement), revokes sessions and outstanding challenges. Sign-in setup confirmation also revokes Google identities, remembered devices and API keys the account created (the squatting-retirement clean-up, #984), and keeps the authenticator and recovery codes. Does not verify email, approve pending staff, grant roles, change CMS access or reset MFA.
 
 Activation is limited to incomplete or unverified non-superuser accounts. Established verified accounts use the existing recovery process. Issuance, revocation and completion are audited under `account`; links and passwords are excluded from history. No new database migration is required: challenges, account flags and audit storage already exist.
 

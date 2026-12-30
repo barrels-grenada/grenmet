@@ -27,6 +27,7 @@ _WORKED = (
     WorkOrderStep.RESUMED.value,
     WorkOrderStep.COMPLETED.value,
 )
+_BACK = (WorkOrderStep.SENT_BACK.value, WorkOrderStep.REOPENED.value)
 
 
 async def _last_settled_version(
@@ -122,13 +123,13 @@ async def is_settled(
 
 
 def _stands(done: type[WorkOrderEvent]) -> ColumnElement[bool]:
-    """Work was reported done and did not come back."""
+    """Work was reported done, and was neither sent back nor opened again since."""
     back = aliased(WorkOrderEvent)
     return and_(
         done.what == WorkOrderStep.COMPLETED.value,
         ~exists().where(
             back.order_id == done.order_id,
-            back.what == WorkOrderStep.SENT_BACK.value,
+            back.what.in_(_BACK),
             back.created_at > done.created_at,
         ),
     )

@@ -71,9 +71,15 @@ MET_TAF_CODE_RULES = ReleaseSwitch(
     staging=True,
 )
 
-#: A job suggests roles and a superuser confirms them (ADR-0055). Off on staging too,
-#: until the owner has checked the list of roles for each job.
-JOB_ROLES = ReleaseSwitch(key="job-roles", issue=5143, remove_by=date(2027, 3, 26))
+#: A job suggests roles and a superuser confirms them (ADR-0055). On at staging, so that
+#: the owner can check the list of roles for each job there. Off in production until the
+#: owner has agreed to the lists.
+JOB_ROLES = ReleaseSwitch(
+    key="job-roles",
+    issue=5143,
+    remove_by=date(2027, 3, 26),
+    staging=True,
+)
 
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (

@@ -8,6 +8,7 @@ const CONSENT_LABEL = /I agree to the conditions/u;
 
 const SIGNED_IN = {
   signedIn: true,
+  accountId: "ada",
   name: "Ada Researcher",
   email: "ada@example.test",
 };
@@ -90,8 +91,20 @@ describe("DataRequestForm", () => {
     expect(
       await screen.findByRole("link", { name: "Sign in to request data" })
     ).toBeInTheDocument();
-    expect(other).toHaveBeenCalledWith("/auth/logout", { method: "POST" });
+    const [path, options] = other.mock.calls[0] ?? [];
+    expect(path).toBe("/auth/logout");
+    expect(options.method).toBe("POST");
+    expect(options.body.get("account")).toBe("ada");
     expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+
+  it("says so when somebody else is signed in now", async () => {
+    const user = userEvent.setup();
+    await stubSignOut(new Response("", { status: 409 }));
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nobody was signed out"
+    );
   });
 
   it("says so when the sign-out did not work", async () => {
@@ -99,7 +112,7 @@ describe("DataRequestForm", () => {
     await stubSignOut(new Response("no", { status: 500 }));
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "You are still signed in"
+      "You may still be signed in"
     );
     expect(screen.getByLabelText("Name")).toHaveValue("Ada Researcher");
   });

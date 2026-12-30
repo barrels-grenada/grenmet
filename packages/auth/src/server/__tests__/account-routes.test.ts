@@ -90,6 +90,7 @@ describe("accountStatusResponse", () => {
       signedIn: true,
       name: "Kezia Mitchell",
       email: "kezia@example.com",
+      accountId: "0b1f7c9e-0000-4000-8000-000000000002",
       accountUrl: "https://auth.barrels.test",
       notice: true,
     });
@@ -108,6 +109,18 @@ describe("accountStatusResponse", () => {
 });
 
 describe("signOutResponse", () => {
+  function press(body?: FormData) {
+    // In a container the request's URL is the server's bind address.
+    return new NextRequest("https://0.0.0.0:3000/auth/logout", {
+      body,
+      method: "POST",
+      headers: {
+        host: "weather.barrels.test",
+        origin: "https://weather.barrels.test",
+      },
+    });
+  }
+
   it("refuses cross-site requests", async () => {
     const response = await signOutResponse(
       config,
@@ -116,22 +129,38 @@ describe("signOutResponse", () => {
     expect(response.status).toBe(403);
   });
 
-  it("ends only this site's session and clears its cookie", async () => {
+  it("says when nobody confirmed it, and keeps the cookie for another try", async () => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ detail: "Down" }, { status: 503 }))
+    );
+    const response = await signOutResponse(config, press());
+    expect(response.status).toBe(502);
+    expect(response.cookies.get("weather_session")).toBeUndefined();
+  });
+
+  it("ends nothing for a page that was opened for another account", async () => {
+    jar.set("weather_session", "secret");
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(stateOf("0b1f7c9e-0000-4000-8000-000000000009"))
+      );
+    const body = new FormData();
+    body.set("account", "0b1f7c9e-0000-4000-8000-000000000002");
+    const response = await signOutResponse(config, press(body));
+    expect(response.status).toBe(409);
+    for (const [url] of fetchMock.mock.calls) {
+      expect(String(url)).not.toContain("logout");
+    }
+  });
+
+  it("ends the sign-in of this browser and clears its cookie", async () => {
     jar.set("weather_session", "secret");
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ message: "ok" }));
-    const response = await signOutResponse(
-      config,
-      // In a container the request's URL is the server's bind address.
-      new NextRequest("https://0.0.0.0:3000/auth/logout", {
-        method: "POST",
-        headers: {
-          host: "weather.barrels.test",
-          origin: "https://weather.barrels.test",
-        },
-      })
-    );
+    const response = await signOutResponse(config, press());
     expect(response.status).toBe(200);
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       "http://api.test/api/v1/auth/sessions/logout"

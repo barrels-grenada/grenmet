@@ -21,7 +21,7 @@ export default async function PublicLayout({
 
   return (
     <PostHogProvider app="events" {...analytics}>
-      <SiteHeader email={session?.email} viewer={viewer} />
+      <SiteHeader account={session} viewer={viewer} />
       {/* The wrapper gives the footer room above a fixed phone buy bar. */}
       <div className={BUY_BAR_SPACE_CLASS}>
         <main className="max-md:standalone:pb-24 mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6">

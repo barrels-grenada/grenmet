@@ -23,14 +23,14 @@ export function Wordmark() {
 }
 
 /**
- * The site header. `email` is the signed-in member's, for the shared account menu:
- * a member's Events profile never carries it.
+ * The site header. `account` is the signed-in member's own, for the shared account
+ * menu: a member's Events profile never carries it.
  */
 export function SiteHeader({
-  email,
+  account,
   viewer,
 }: {
-  email?: string;
+  account?: { email: string; userId: string } | null;
   viewer: Profile;
 }) {
   return (
@@ -56,8 +56,11 @@ export function SiteHeader({
               // The front door sends a signed-in person on to their account.
               accountUrl={env.AUTH_APP_URL}
               links={[{ href: "/me", label: "My plans" }]}
-              signOut={{ href: "/auth/logout" }}
-              user={{ email, name: viewer.name }}
+              signOut={{
+                href: "/auth/logout",
+                fields: account ? { account: account.userId } : undefined,
+              }}
+              user={{ email: account?.email, name: viewer.name }}
             />
           ) : (
             // A plain link: /sign-in redirects to the Barrels account host, and

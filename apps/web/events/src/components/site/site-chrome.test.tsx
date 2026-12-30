@@ -58,7 +58,7 @@ describe("events site header", () => {
   it("gives a member the shared account menu, with their plans and Sign out", async () => {
     render(
       <SiteHeader
-        email="ann@example.test"
+        account={{ email: "ann@example.test", userId: "ann" }}
         viewer={{ ...GUEST, id: "member-1", name: "Ann" }}
       />
     );
@@ -74,8 +74,10 @@ describe("events site header", () => {
     expect(
       screen.getByRole("menuitem", { name: "Manage your Barrels account" })
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("menuitem", { name: "Sign out" }).closest("form")
-    ).toHaveAttribute("action", "/auth/logout");
+    const form = screen
+      .getByRole("menuitem", { name: "Sign out" })
+      .closest("form");
+    expect(form).toHaveAttribute("action", "/auth/logout");
+    expect(form).toHaveFormValues({ account: "ann" });
   });
 });

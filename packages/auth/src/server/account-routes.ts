@@ -14,6 +14,7 @@ import {
   logoutSession,
   readSessionState,
   sessionAccountId,
+  signOutOfBrowser,
 } from "./session";
 
 /** Set by completeAppSignIn({ notice: true }); read once by the status route. */
@@ -22,6 +23,8 @@ export function noticeCookieName(config: AuthConfig): string {
 }
 
 export interface AccountStatus {
+  /** The account's id: the page sends it with its sign-out. */
+  readonly accountId?: string;
   readonly accountUrl?: string;
   readonly email?: string;
   readonly name?: string;
@@ -52,6 +55,7 @@ export async function accountStatusResponse(
       signedIn: true,
       name: user.full_name || user.email,
       email: user.email,
+      accountId: user.id,
       accountUrl: config.authAppUrl,
       notice: request.cookies.has(noticeCookieName(config)),
     });
@@ -70,7 +74,11 @@ export async function accountStatusResponse(
   }
 }
 
-/** `POST /auth/logout`: sign out of this browser, every app included. */
+/**
+ * `POST /auth/logout` for a page that calls it with fetch: signs out of this browser,
+ * every app included. 409 when the page was opened for another account than the one
+ * signed in now; 502, with the cookie kept for another try, when nobody confirmed it.
+ */
 export async function signOutResponse(
   config: AuthConfig,
   request: NextRequest
@@ -78,13 +86,13 @@ export async function signOutResponse(
   if (!isSameOrigin(request.headers)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
   if (sessionToken) {
-    try {
-      await logoutSession(config, sessionToken);
-    } catch (error) {
-      // The cookie is cleared regardless; a revoked or expired session is fine.
-      if (!isAuthApiError(error)) throw error;
+    const signOut = await signOutOfBrowser(config, sessionToken);
+    if (!signOut.ended) {
+      return NextResponse.json({ error: "Not signed out" }, { status: 502 });
     }
   }
   const response = NextResponse.json({ ok: true });

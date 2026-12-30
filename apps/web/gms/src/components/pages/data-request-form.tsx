@@ -36,6 +36,7 @@ function readForm(form: HTMLFormElement) {
 }
 
 interface AccountStatus {
+  accountId?: string;
   email?: string;
   name?: string;
   signedIn?: boolean;
@@ -43,6 +44,7 @@ interface AccountStatus {
 
 interface Account {
   email: string;
+  id: string;
   name: string;
 }
 
@@ -80,12 +82,20 @@ function SignedInLine({
   account: Account;
   onSignedOut: () => void;
 }) {
-  const [state, setState] = useState<"failed" | "idle" | "leaving">("idle");
+  const [state, setState] = useState<"failed" | "idle" | "leaving" | "other">(
+    "idle"
+  );
 
   async function signOut() {
     setState("leaving");
     try {
-      const res = await fetch("/auth/logout", { method: "POST" });
+      const body = new FormData();
+      body.set("account", account.id);
+      const res = await fetch("/auth/logout", { body, method: "POST" });
+      if (res.status === 409) {
+        setState("other");
+        return;
+      }
       if (!res.ok) {
         throw new Error(`Sign-out answered ${res.status}`);
       }
@@ -114,7 +124,13 @@ function SignedInLine({
       </div>
       {state === "failed" ? (
         <p className="text-body-base text-destructive font-medium" role="alert">
-          You are still signed in. Please try to sign out again.
+          You may still be signed in. Please try to sign out again.
+        </p>
+      ) : null}
+      {state === "other" ? (
+        <p className="text-body-base text-destructive font-medium" role="alert">
+          Nobody was signed out: another account is signed in here now. Reload
+          the page to see whose.
         </p>
       ) : null}
     </div>
@@ -136,20 +152,20 @@ export function DataRequestForm() {
       .then((res): Promise<AccountStatus | null> | null =>
         res.ok ? (res.json() as Promise<AccountStatus>) : null
       )
-      .then(
-        (
-          body: { signedIn?: boolean; name?: string; email?: string } | null
-        ) => {
-          if (!live) {
-            return;
-          }
-          setAccount(
-            body?.signedIn && body.email
-              ? { email: body.email, name: body.name || body.email }
-              : null
-          );
+      .then((body: AccountStatus | null) => {
+        if (!live) {
+          return;
         }
-      )
+        setAccount(
+          body?.signedIn && body.email
+            ? {
+                email: body.email,
+                id: body.accountId ?? "",
+                name: body.name || body.email,
+              }
+            : null
+        );
+      })
       .catch((error: unknown) => {
         reportError(error, "gms-data-request-account");
         if (live) {

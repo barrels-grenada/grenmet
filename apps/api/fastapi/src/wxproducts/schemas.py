@@ -79,6 +79,7 @@ def stored_record(value: AuthoredProduct) -> dict[str, Any]:
         "id": value.id,
         "revision": value.revision,
         "publishedRevision": value.published["revision"] if value.published else None,
+        "publishedIssuedAt": (value.published or {}).get("values", {}).get("issuedAt"),
         "updatedAt": value.updated_at,
     }
 
@@ -89,6 +90,7 @@ class StoredProductBase[ValuesT](BaseModel):
     values: ValuesT
     revision: int
     publishedRevision: int | None
+    publishedIssuedAt: str | None = None
     updatedAt: UtcDateTime
 
     @model_validator(mode="before")

@@ -32,6 +32,8 @@ DOMAIN = Domain(
         "src.wxproducts.outlook_source",
         # The published products and the weather session for the forecasts module (#3001).
         "src.wxproducts.published_source",
+        # Which products are published, for the Met Office shift handover.
+        "src.wxproducts.shift_source",
     ),
     # Clears the name older aviation drafts kept for the person (#3423).
     account_deletion=("src.wxproducts.account_deletion:on_account_deleted",),

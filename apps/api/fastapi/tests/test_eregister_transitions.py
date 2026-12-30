@@ -23,7 +23,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.eregister import transitions
+from src.eregister import entries, transitions
 from src.eregister.models import ERegisterSend
 from src.eregister.schemas import PublicObservation
 from src.main import app
@@ -104,7 +104,7 @@ EXPECTED_ALLOWED_ACTIONS: dict[str, list[str]] = {
     "accepted": ["reopen", "correct"],
     "rejected": ["reopen"],
     "superseded": [],
-    "historical": ["correct"],
+    "historical": [],
 }
 EXPECTED_ALLOWED_ACTIONS_NO_SYNOP: dict[str, list[str]] = {
     state: [action for action in actions if action != "accept"]
@@ -116,7 +116,7 @@ EXPECTED_ALLOWED_ACTIONS_WIS2: dict[str, list[str]] = {
     "accepted": ["correct"],
     "rejected": [],
     "superseded": [],
-    "historical": ["correct"],
+    "historical": [],
 }
 
 
@@ -297,6 +297,12 @@ async def test_each_state_and_send_gets_todays_status_and_result(
         assert response.json()["state"] == "draft"
         assert await _state_of(observation) == state
         return
+    if (state, action) == ("historical", "correct"):
+        # The table allows it; only the approval by a second person does it.
+        assert response.status_code == 409, response.text
+        assert response.json()["detail"] == entries.ARCHIVE_NEEDS_TWO
+        assert await _state_of(observation) == state
+        return
     if not expected_allowed(state, action, sends):
         assert response.status_code == 409, response.text
         assert response.json()["detail"] == _refusal(observation, state, action)
@@ -305,9 +311,7 @@ async def test_each_state_and_send_gets_todays_status_and_result(
     assert response.status_code == SUCCESS_STATUS[action], response.text
     if action == "correct":
         replacement = response.json()
-        assert replacement["state"] == (
-            "historical" if state == "historical" else "draft"
-        )
+        assert replacement["state"] == "draft"
         assert replacement["supersedes_id"] == observation
     else:
         assert response.json()["id"] == observation

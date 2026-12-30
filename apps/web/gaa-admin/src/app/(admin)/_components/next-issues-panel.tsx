@@ -1,11 +1,26 @@
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { cn } from "@barrelsgd/ui/lib/utils";
+import { isOut } from "@/lib/shift/sent-reports";
+import { switchedOn } from "@/lib/switched-on";
 import { dualClock, upcomingDeadlines } from "./next-issues";
+import { loadSentReports, readShiftSettings } from "./shift-loaders";
 
 /** What is due next, soonest first; the one due within the hour is tinted. */
-export function NextIssuesPanel() {
+export async function NextIssuesPanel() {
+  const on = (await switchedOn(["met-shift-page"])).has("met-shift-page");
+  const [settings, reports] = on
+    ? await Promise.all([readShiftSettings(), loadSentReports()])
+    : [null, null];
   const now = new Date();
-  const deadlines = upcomingDeadlines(now);
+  const deadlines = upcomingDeadlines(
+    now,
+    5,
+    settings?.ok ? settings.data.tafIssueTime : undefined,
+    settings?.ok ? settings.data.shiftDuties : undefined,
+    // When it cannot be read, a TAF that is out stays listed until its time.
+    (validFrom, due) =>
+      reports?.ok === true && isOut("TAF", validFrom, due, reports.data, now)
+  );
 
   return (
     <section
@@ -42,6 +57,11 @@ export function NextIssuesPanel() {
           </li>
         ))}
       </ol>
+      {settings && !settings.ok ? (
+        <p className="text-muted-foreground border-t px-4 py-2 text-xs">
+          {settings.message} These are the usual times.
+        </p>
+      ) : null}
     </section>
   );
 }

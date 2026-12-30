@@ -611,6 +611,8 @@ describe("API proxy route: the account a page was opened for", () => {
     ["POST", "/api/v1/eregister/observations/o1/accept"],
     ["POST", "/api/v1/eregister/observations/o1/correct"],
     ["POST", "/api/v1/eregister/org/missing-hours/recover"],
+    ["POST", "/api/v1/aviationmet/org/tafs/t1/issue"],
+    ["POST", "/api/v1/aviationmet/org/warnings/w1/check"],
     // The spelling of the browser does not matter: the validated path is compared.
     ["POST", "/api/v1/%65register/observations"],
     ["PATCH", "/api/v1/eregister/stations/78958"],
@@ -649,6 +651,18 @@ describe("API proxy route: the account a page was opened for", () => {
       expect(fetcher).not.toHaveBeenCalled();
     }
   );
+
+  it("answers 409 to a TAF or warning page that names no account: it shows that reason", async () => {
+    const fetcher = benSignedIn();
+
+    const response = await POST(write("/api/v1/aviationmet/org/tafs/t1/issue"));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      detail: expect.stringContaining("reload the page"),
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 
   it("tells a page older than the check to reload, in the answer that it lists", async () => {
     const fetcher = benSignedIn();

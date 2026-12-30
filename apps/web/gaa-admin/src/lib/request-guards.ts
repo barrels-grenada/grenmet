@@ -6,7 +6,11 @@ import {
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import type { AccountChangedBody } from "./page-account";
-import { ACCOUNT_CHANGED, PAGE_ACCOUNT_HEADER } from "./page-account";
+import {
+  ACCOUNT_CHANGED,
+  PAGE_ACCOUNT_HEADER,
+  PAGE_ACCOUNT_STATUS,
+} from "./page-account";
 
 /**
  * Cookies are SameSite=Lax and host-only, but other *.barrels.gd hosts are the
@@ -35,6 +39,7 @@ const [{ url: OWN_NOTIFICATIONS_PATH }] =
 
 /** API paths whose writes put the account's name on a record, or change its own settings. */
 const NAMED_WRITE_PATHS = [
+  "/api/v1/aviationmet/",
   "/api/v1/eregister/",
   "/api/v1/hr/",
   ESCALATIONS_PATH,
@@ -44,6 +49,18 @@ const NAMED_WRITE_PATHS = [
 /** What a page that does not name its account is told to do. */
 export const PAGE_OUT_OF_DATE =
   "Not done: this page is out of date. Write your values down, then reload the page.";
+
+/** An older TAF page shows the reason of a 409, not of a 412. A warning page asks to reload. */
+const OLD_PAGES_READ_409 = "/api/v1/aviationmet/";
+
+/** The status of a refusal of `pageAccountRefusal`. */
+export const refusalStatus = (
+  refusal: AccountChangedBody | { detail: string },
+  pathname: string
+) =>
+  !("code" in refusal) && pathname.startsWith(OLD_PAGES_READ_409)
+    ? 409
+    : PAGE_ACCOUNT_STATUS;
 
 /** Where a register page asks for the checks, before every save and approval. */
 const [{ url: REGISTER_CHECK_PATH }] =
@@ -110,4 +127,14 @@ export function pageAccountRefusal(
       : null;
   }
   return otherAccount(account, signedIn, isWrite);
+}
+
+/** The refusal of a write from a page that `account` opened; null when it is signed in. */
+export function accountRefusal(
+  account: string | null,
+  signedIn: SessionUserPublic
+): AccountChangedBody | { detail: string } | null {
+  return account
+    ? otherAccount(account, signedIn)
+    : { detail: PAGE_OUT_OF_DATE };
 }

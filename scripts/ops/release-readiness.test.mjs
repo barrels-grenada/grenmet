@@ -21,7 +21,7 @@ import {
   checkParked,
   checkSmoke,
   grenadaDate,
-  latestPerName,
+  latestPerCheck,
   notesPath,
   parkedAt,
   parseJourneysLog,
@@ -30,6 +30,7 @@ import {
   run,
 } from "./release-readiness.mjs";
 
+const RE_ONE_DEPLOY = /^1 not green: Deploy staging \(failure\)$/u;
 const RE_NOTES = /v1-2-3\.mdx/u;
 const RE_READY = /: READY/u;
 const RE_NOT_READY = /NOT READY/u;
@@ -193,6 +194,7 @@ test("run wires the gh calls and treats a missing file as not present", () => {
     if (RE_LIST_PATH.test(text)) return contentsOf([]);
     if (text.includes("/contents/"))
       throw new Error("gh: Not Found (HTTP 404)");
+    if (text.includes("/actions/runs?")) return '{"workflow_runs":[]}';
     if (text.includes("/check-runs"))
       return '{"check_runs":[{"name":"a","status":"completed","conclusion":"success"}]}';
     if (text.startsWith("run list"))
@@ -217,7 +219,7 @@ test("a re-run that went green replaces the failed attempt of the same name", ()
     { id: 1, name: "a", status: "completed", conclusion: "failure" },
     { id: 2, name: "a", status: "completed", conclusion: "success" },
   ];
-  assert.equal(latestPerName(runs).length, 1);
+  assert.equal(latestPerCheck(runs).length, 1);
   assert.equal(checkCi(runs).ok, true);
   assert.equal(checkCi([...runs].reverse()).ok, true);
   assert.equal(
@@ -229,12 +231,52 @@ test("a re-run that went green replaces the failed attempt of the same name", ()
   );
 });
 
-function fakeGh({ checkRunPages, contents }) {
+const deploy = (id, suite, conclusion) => ({
+  id,
+  name: "Deploy staging",
+  status: "completed",
+  conclusion,
+  check_suite: { id: suite },
+});
+
+test("a failed deploy is not hidden by a later one of another workflow", () => {
+  const checkRuns = [deploy(1, 10, "failure"), deploy(2, 20, "success")];
+  const report = (workflowRuns, runs = checkRuns) =>
+    run({
+      version: "v1.0.1",
+      sha: SHA,
+      gh: fakeGh({
+        checkRunPages: () => runs,
+        contents: () => "{}",
+        workflowRuns,
+      }),
+    }).checks[2];
+  const two = [
+    { check_suite_id: 10, path: ".github/workflows/deploy-gms-workers.yml" },
+    {
+      check_suite_id: 20,
+      path: ".github/workflows/deploy-gmsdash-workers.yml",
+    },
+  ];
+  const failed = report(two);
+  assert.equal(failed.ok, false);
+  assert.match(failed.detail, RE_ONE_DEPLOY);
+  // The same workflow started again: only its newest attempt counts.
+  const again = two.map((item) => ({ ...item, path: two[0].path }));
+  assert.equal(report(again).ok, true);
+  assert.equal(report(again, [...checkRuns].reverse()).ok, true);
+  // GitHub did not name the workflow: nothing may be hidden.
+  assert.equal(report([]).ok, false);
+});
+
+function fakeGh({ checkRunPages, contents, workflowRuns = [] }) {
   return (args) => {
     const text = args.join(" ");
     if (text.startsWith("release list")) return '[{"tagName":"v1.0.0"}]';
     if (text.includes("/compare/")) return '{"ahead_by":2}';
     if (text.includes("/contents/")) return contents();
+    if (text.includes("/actions/runs?"))
+      return JSON.stringify({ workflow_runs: workflowRuns });
     if (text.includes("/check-runs")) {
       const page = Number(RE_PAGE.exec(text)[1]);
       return JSON.stringify({ check_runs: checkRunPages(page) });

@@ -9,7 +9,37 @@ Read this when `land.mjs` prints `BLOCKED`, `EJECTED`, `QUEUED`, `NOT MERGED` or
 
 ## The merge result and ejections (#4361)
 
-The queue tests dev plus the PR, so a PR that is green on its own head can still fail there. `land.mjs` therefore computes the merge result itself with `git merge-tree --write-tree origin/dev <head>` (`scripts/agents/merge-result.mjs`, no checkout) and prints `BLOCKED` with `merge-dev.mjs` as the fix when (a) the merged tree has more than one Alembic head (`findHeadsInTree` in `merge-dev.mjs` reads a git tree, not the working directory), or (b) dev since the merge base and the PR both changed any of `apps/api/fastapi/alembic/versions/**`, `apps/api/fastapi/openapi.json`, `packages/api-client/src/gen/**`, `docs/api/routes.md` or `apps/api/fastapi/tests/endpoint_ledger_allowlist.txt` (the PR's generated copies are stale even when git merges them cleanly). It fails closed: a git error is a refusal. Both `land.mjs` and `pr-queue.mjs` also read the PR timeline (GET only): when the newest queue event is `removed_from_merge_queue` and no commit followed it, they print `EJECTED` with the failed `merge_group` run and its failed jobs instead of plain OPEN/CLEAN, and `land.mjs` is BLOCKED (read the run, fix, push, run it again; the author owns an EJECTED row in `pr-queue.mjs`). An unreadable timeline is never reported as an ejection. A commit authored but not pushed before the removal can read as "answered": check the run by hand if a row looks wrong.
+The queue tests dev plus the PR, so a PR that is green on its own head can still fail there. `land.mjs` therefore computes the merge result itself with `git merge-tree --write-tree origin/dev <head>` (`scripts/agents/merge-result.mjs`, no checkout) and prints `BLOCKED` with `merge-dev.mjs` as the fix when (a) the merged tree has more than one Alembic head (`findHeadsInTree` in `merge-dev.mjs` reads a git tree, not the working directory), or (b) dev since the merge base and the PR both changed any of `apps/api/fastapi/alembic/versions/**`, `apps/api/fastapi/openapi.json`, `packages/api-client/src/gen/**`, `docs/api/routes.md` or `apps/api/fastapi/tests/endpoint_ledger_allowlist.txt` (the PR's generated copies are stale even when git merges them cleanly). It fails closed: a git error is a refusal. Both `land.mjs` and `pr-queue.mjs` also read the PR timeline (GET only): when the newest queue event is `removed_from_merge_queue` and no commit followed it, they print `EJECTED` with the failed `merge_group` run and its failed jobs instead of plain OPEN/CLEAN, and `land.mjs` is BLOCKED (read the run, fix, push, run it again; the author owns an EJECTED row in `pr-queue.mjs`). One exception: when the queue removed this head for the first time and every job that broke was ended by its time limit or stopped in a step that only fetches or sends files (`SERVICE_STEPS` in `scripts/lib/queue-ejection.mjs`), `land.mjs` prints `RETRY` and `--merge` queues the same reviewed head once more; the queue runs every required check again. An unreadable timeline is never reported as an ejection: `pr-queue.mjs` leaves it out, and `land.mjs` is BLOCKED until it can be read. A commit authored but not pushed before the removal can read as "answered": check the run by hand if a row looks wrong.
+
+## Finished PRs that nobody lands
+
+`node scripts/agents/land-ready.mjs` says what each open PR into `dev` waits for before it
+can be queued. With `--apply` it queues the ready ones through `land.mjs`. It is narrower
+than a person: only low and standard risk, no agent-rules path, clean records of both
+reviewers for the head, no open objection, every inline conversation resolved, and no word
+of a person after those records. It takes one PR with migrations or generated files at a
+time and never one that changes the landing tools. Who waits for a review: `waiting.mjs`.
+
+It stops while Staging Smoke has been red for two hours, and when its checkout has other
+landing tools than `dev`: read what changed, then move the checkout by hand. What merged,
+what the queue threw out and why it stopped goes to the `factory-landed` issue.
+
+It runs by hand until the owner agrees and the lead installs
+`scripts/agents/systemd/grenmet-land-ready.*` on MARCUS100 (every five minutes). To run it by
+hand once it is installed: `systemctl --user start grenmet-land-ready.service`, so that two
+runs never overlap.
+
+Freeze `dev` for a release in this order:
+
+1. On MARCUS100 write the reason into `~/.config/grenmet-factory/land-hold`. The timer then
+   queues nothing more. The file stops only this timer: tell everybody else who lands.
+2. A run that had started may still queue one: wait until
+   `systemctl --user is-active grenmet-land-ready.service` says `inactive`.
+3. The pause takes nothing out of the queue. Let what is in it merge, or open the PR and
+   choose "Remove from queue". The freeze holds once the merge queue is empty.
+
+To go on, delete the file. A head that a person removed is not queued again by itself:
+push to it, or queue it by hand on GitHub.
 
 ## The queue itself (#3268)
 

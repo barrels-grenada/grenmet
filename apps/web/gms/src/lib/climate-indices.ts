@@ -5,7 +5,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { climateIndicesResponseSchema } from "@barrelsgd/api-client";
 import { endpoint } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 const COMPLETE_MS = 15 * 60_000;
 const RETRY_MS = 15_000;
@@ -35,7 +35,7 @@ async function askClimateIndices(year: number): Promise<ClimateIndicesResult> {
       await response.json()
     );
     if (!parsed.success) {
-      reportError(parsed.error, "gms-climate-indices-contract");
+      reportReadError(parsed.error, "gms-climate-indices-contract");
       return { status: "unavailable" };
     }
     const climate = parsed.data.climate;
@@ -46,7 +46,7 @@ async function askClimateIndices(year: number): Promise<ClimateIndicesResult> {
       ? { status: "ok", data: climate as ClimateIndicesYear, years }
       : { status: "no-data", years };
   } catch (error) {
-    reportError(error, "gms-climate-indices");
+    reportReadError(error, "gms-climate-indices");
     return { status: "unavailable" };
   }
 }

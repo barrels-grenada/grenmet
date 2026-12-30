@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -186,7 +187,7 @@ async def test_the_places_of_a_list_cost_the_same_for_one_row_and_for_many(
         for size in (1, 4):
             asked.clear()
             assert len((await _listed(async_client, world, size=size))["data"]) == size
-            costs.append(len([text for text in asked if ".taf" in text]))
+            costs.append(len([text for text in asked if re.search(r"\.taf\b", text)]))
     finally:
         event.remove(async_engine.sync_engine, "before_cursor_execute", count)
     assert costs == [3, 3]

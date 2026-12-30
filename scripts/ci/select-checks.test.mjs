@@ -781,3 +781,31 @@ test("coverage: a dev push runs every coverage app", () => {
     EVERY_COVERAGE_APP
   );
 });
+
+test("sites on Cloudflare Pages build no image but keep their tests and coverage floor", () => {
+  for (const app of ["docs", "signal", "mbia"])
+    assert.deepEqual(selectImages([`apps/web/${app}/src/app/page.tsx`]), {
+      web: [],
+      weather: [],
+      api: false,
+    });
+  assert.deepEqual(coverageAppsFor(["apps/web/signal/src/app/page.tsx"]), [
+    "signal",
+  ]);
+  assert.deepEqual(coverageAppsFor(["apps/web/docs/src/app/page.tsx"]), []);
+  // A shared package they use, a lockfile and a workspace manifest still reach them.
+  for (const path of [
+    "packages/ui/src/button.tsx",
+    "pnpm-lock.yaml",
+    "apps/web/cms/package.json",
+  ]) {
+    const apps = coverageAppsFor([path]);
+    assert.ok(apps.includes("signal") && apps.includes("mbia"), path);
+  }
+  // Only Bookings uses this package.
+  assert.deepEqual(coverageAppsFor(["packages/bookings-web/src/x.ts"]), [
+    "bookings",
+  ]);
+  assert.ok(EVERY_COVERAGE_APP.includes("signal"));
+  assert.ok(EVERY_COVERAGE_APP.includes("mbia"));
+});

@@ -46,6 +46,13 @@ export const tafChangeSchema = z.object({
    */
   clouds: z.array(cloudLayerSchema).max(4).optional(),
   /**
+   * Vertical Visibility Ft
+   * Written VV, instead of cloud, when the sky cannot be seen; in multiples of 100
+   */
+  vertical_visibility_ft: z
+    .union([z.int().min(0).max(10000), z.null().nullable()])
+    .optional(),
+  /**
    * ChangeIndicator
    */
   indicator: changeIndicatorSchema,

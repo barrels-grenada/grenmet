@@ -9,6 +9,12 @@
         "package.json"
       ],
       "outputs": ["src/gen/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/api/fastapi/openapi.json"
+      ]
     }
   }
 }

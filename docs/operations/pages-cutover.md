@@ -2,7 +2,7 @@
 
 **Status:** Active checklist  
 **Owner:** Barrels Grenada engineering (DNS and Cloudflare changes: the owner)  
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ADR-0073 phase 1 ([#2658](https://github.com/barrels-grenada/grenmet/issues/2658)): the docs,
 Signal and MBIA front ends leave Docker for Cloudflare Pages. All three are static exports
@@ -11,17 +11,18 @@ below need the owner's approval.
 
 | Site | Staging | Production | Left to do |
 | --- | --- | --- | --- |
-| Signal | on Pages | on Pages since 27 Dec 2026 | one real newsletter sign-up (step 3), then step 5 |
-| MBIA | on Pages | on Pages since 27 Dec 2026 | one real contact message (step 3), then step 5 |
-| Docs | on Pages | on Pages since 28 Dec 2026 | one real feedback answer (step 3), then steps 4 and 5 |
+| Signal | on Pages | on Pages since 27 Dec 2026 | one real newsletter sign-up (step 3) |
+| MBIA | on Pages | on Pages since 27 Dec 2026 | one real contact message (step 3) |
+| Docs | on Pages | on Pages since 28 Dec 2026 | one real feedback answer (step 3) |
 
-**Next action:** step 5, after one clean release with all three sites on Pages.
+**Next action:** one real message per form (step 3). The three containers are retired (step 5): staging
+loses them with the first deploy of that change, production with the release that carries it.
 
 **State, 28 Dec 2026:** the three staging projects exist, build `staging`, and serve
 `docs.staging`, `signal.staging` and `mbia.staging` behind Cloudflare Access.
 `signal.barrels.gd` and `mbia.barrels.gd` moved to `barrels-signal` and `barrels-mbia` on
 27 Dec 2026 (v1.30.0), and `docs.barrels.gd` to `barrels-docs` on 28 Dec 2026 (v1.31.0). Before,
-the `*.barrels.gd` wildcard served all three, so their way back is to delete the `CNAME`. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
+the `*.barrels.gd` wildcard served all three from their containers. The staging projects have only `NEXT_PUBLIC_SITE_URL`, `NODE_VERSION` and
 `SKIP_DEPENDENCY_INSTALL`: without `NEXT_PUBLIC_TURNSTILE_SITE_KEY` their forms send no bot
 check token, so the API refuses them wherever its check is on, and without the Sentry
 variables they report no errors.
@@ -56,8 +57,8 @@ set on each: `NEXT_PUBLIC_ENVIRONMENT=staging`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT=
 errors are reported as `development`), the staging Sentry address
 (`SENTRY_DSN_STAGING`), `SENTRY_PROJECT=grenmet-staging` and the staging Turnstile key; no PostHog key.
 `NODE_VERSION` and `SKIP_DEPENDENCY_INSTALL` are as in production. The API CORS list already
-names the three staging origins (`infra/docker/staging.env`). The staging containers keep
-running (`rollback` profile) until the retirement change below.
+names the three staging origins (`infra/docker/staging.env`). The staging containers went
+with the retirement change below.
 
 ## Pages projects
 
@@ -158,56 +159,52 @@ went first; v1.31.0 carried it for Docs.
    then waits. Signal and Docs both answered 522 for about a minute, Docs even with the `PATCH` three
    seconds after the record, so choose a quiet hour. Send it once; a repeat can report
    `error` for a moment while the site is fine. The edge allowlist already admits the three hosts.
-   Keep the Traefik host rule: the container is the way back.
 3. Wait until the domain reads "Active", then check the live host: the home page and one inner
    page, `/robots.txt`, `/sitemap.xml`, one real form message (Docs: "Was this page helpful?";
    Signal: newsletter sign-up; MBIA: contact form), and for Docs that `/hurricane-plan`
    redirects. The answer comes from Pages when `x-frame-options` is `DENY`. Start the next site
    only after this one passes.
-4. Run one release with the containers still defined. They are behind the `rollback` compose
-   profile (`infra/docker/docker-compose.deploy.yml`) and run only while `COMPOSE_PROFILES`
-   lists `rollback` (`infra/docker/production.env`, `infra/docker/staging.env`).
-5. Only after all three sites (Docs, Signal and MBIA) have finished steps 1 to 4, with each DNS
-   record pointing at Pages and each live host checked, retire the three services in one change.
-   Staging shares that change: the staging deploy runs the same `up --remove-orphans` path
-   (`scripts/production/core.sh`), so merging it removes the staging containers of the three
-   services too. The three staging hosts are already on their staging Pages projects, so they
-   keep serving. Until Docs has finished, keep the three services and their image builds.
-   Retiring them earlier makes the next deploy remove the containers of a site that has not cut
-   over yet (`--remove-orphans`, `scripts/production/core.sh`), and the release-scope check does
-   not catch it because the services leave the registry in the same change. In this order: remove
-   them from `appServices` in `scripts/ci/release-scope.mjs` (the release check,
-   `check-release-scope.mjs --compose`, otherwise fails with "Required core service missing from
-   deployment" once they leave the rendered Compose model), from `infra/docker/docker-compose.deploy.yml`
-   and from the `.github` image-build matrix, and delete the unused secrets
-   (`DOCS_SSO_CLIENT_SECRET`, `SIGNAL_SSO_CLIENT_SECRET`, `MBIA_SSO_CLIENT_SECRET`). Until that
-   change has merged, keep `rollback` in `COMPOSE_PROFILES`: removing it alone drops the three
-   services from the model and blocks every production deploy at the release check.
+4. Run one release with the containers still defined, as the quick way back.
+5. Retire the three services in one change, once all three sites have finished steps 1 to 4. It
+   removes them from `infra/docker/docker-compose.deploy.yml`, marks them `hosting: "pages"` in
+   `scripts/ci/release-scope.mjs` and deletes their Dockerfiles, so no image is built, promoted
+   or deployed. The next deploy of each environment removes the containers
+   (`up --remove-orphans`, `scripts/production/core.sh`): staging first, then production with the
+   release. Nothing is removed by hand. Their tests and coverage floors keep running, and a
+   production rollback to a release from before this change still finds their images.
+6. Afterwards the owner can delete the unused secrets (`DOCS_SSO_CLIENT_SECRET`,
+   `SIGNAL_SSO_CLIENT_SECRET`, `MBIA_SSO_CLIENT_SECRET`), together with their lines in
+   `deploy.yml`, `render-env.py`, the API's app registry and
+   `scripts/ci/environment-settings.json`, and the three image names in
+   `build-web-images.yml`. Nothing depends on that being done soon.
 
 ## Rollback
 
-1. **Check that the container runs** and is healthy. It runs while `rollback` is in
-   `COMPOSE_PROFILES`, with the content of the last deploy. On the host:
-   `docker ps -a --filter label=com.docker.compose.service=web-<app>`.
-   If it is stopped, run `docker start <container id>` and wait until `docker ps` reads `healthy`.
-   If no container is listed, only a Deploy run with `rollback` in `COMPOSE_PROFILES` brings it
-   back. Do not run `docker compose up` by hand: it needs the secrets file that each deploy deletes.
-   Before any DNS change, test the whole path on the host:
-   `curl -sSI --resolve <host>:443:127.0.0.1 https://<host>/` must answer 200 without a certificate
-   error. On a certificate error, expect a 526 until the DNS record is back and the proxy has a new
-   certificate (see below). This command has not been tried on the server yet.
-2. **Put the DNS record back** as step 2 of the cutover wrote it down. When the wildcard served the
-   host before (Signal, MBIA and Docs), delete the `CNAME` and leave the wildcard alone. Otherwise
-   restore the old record as **Proxied**: a DNS-only record shows the origin address, and the
+**A bad page or build:** open the Pages project, Deployments, "Rollback to this deployment" on the
+last good one. This is the usual way back, takes no release and touches no DNS record.
+
+**Pages itself fails for longer than a release takes:** the containers must come back first. Do
+not delete the DNS record before they run: the wildcard would then lead to a server that has no
+such site.
+
+1. **Bring the containers back** with a release that reverts the retirement change (step 5). For
+   an emergency, a Deploy run of the last release that still had them also works, but it takes the
+   API and every other app on the server back too: read "Rollback / redeploy" in the
+   [release runbook](release-runbook.md#rollback--redeploy) first.
+2. **Check on the host** that they are healthy
+   (`docker ps -a --filter label=com.docker.compose.service=web-<app>`) and that
+   `curl -sSI --resolve <host>:443:127.0.0.1 https://<host>/` answers 200. Expect a certificate
+   error when the old certificate has expired. This command has not been tried on the server yet.
+3. **Delete the site's `CNAME`** and leave the proxied `*.barrels.gd` wildcard alone; it served all
+   three hosts before. Never make the record DNS-only: that shows the origin address, and the
    origin firewall drops the visitors.
-3. **Remove the custom domain** from the Pages project straight after. This is
+4. **Remove the custom domain** from the Pages project straight after. This is
    [Cloudflare's order](https://developers.cloudflare.com/pages/configuration/custom-domains/#delete-a-custom-domain):
    record first, then domain. Never delete a project while a record still points at it.
-4. **Check the host:** `x-frame-options: SAMEORIGIN` means the container answers. This way back has
-   not been tried on a live host yet. Moving to Pages again later gives errors until the domain
-   reads "Active".
+5. **Check the host:** `x-frame-options: SAMEORIGIN` means the container answers. Traefik can
+   get a new certificate only once the DNS points at the server, so with an expired one the host
+   answers 526 until then. Traefik looks once a day and when it starts; restarting the proxy
+   container asks at once, with a short interruption for every site on the server.
 
-Traefik cannot renew the certificate of a host whose DNS points at Pages, so do not count on this
-way back for more than one release: after the certificate expires the host answers 526 until
-Traefik has a new one. Traefik looks for certificates to renew once a day and when it starts, so
-restarting the proxy container asks at once, with a short interruption for every site on the droplet.
+This way back has not been tried on a live host. Moving to Pages again later gives errors until
+the domain reads "Active".

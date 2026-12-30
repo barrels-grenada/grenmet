@@ -34,7 +34,7 @@ from src.cap.admin_lists import (
     update_settings,
     update_webhook,
 )
-from src.cap.cache import PUBLIC_FEED_KEYS, invalidate, public_xml_key
+from src.cap.cache import PUBLIC_FEED_KEYS, invalidate, one_warning_keys
 from src.cap.common import (
     _as_naive,
     _db_datetime,
@@ -1545,8 +1545,9 @@ async def _publish(
     )
     await invalidate(
         *PUBLIC_FEED_KEYS,
-        public_xml_key(alert.identifier),
-        *(public_xml_key(item.identifier) for item in replaced),
+        *one_warning_keys(
+            alert.identifier, *(item.identifier for item in (*replaced, *earlier))
+        ),
     )
     snapshot_public = CapSnapshotPublic.model_validate(
         snapshot, from_attributes=True
@@ -1703,8 +1704,12 @@ async def cancel_alert(
     await session.refresh(alert)
     await invalidate(
         *PUBLIC_FEED_KEYS,
-        public_xml_key(alert.identifier),
-        public_xml_key(cancellation.identifier),
+        # An earlier message shown as replaced now reads cancelled.
+        *one_warning_keys(
+            alert.identifier,
+            cancellation.identifier,
+            *(item.identifier for item in earlier),
+        ),
     )
     return await _to_public(session=session, alert=alert)
 
@@ -1911,7 +1916,7 @@ async def expire_alert(
     )
     # Expiring removes the alert from the active feeds; invalidate the public
     # caches so latest-active/past reflect it immediately (matches publish/cancel).
-    await invalidate(*PUBLIC_FEED_KEYS, public_xml_key(identifier))
+    await invalidate(*PUBLIC_FEED_KEYS, *one_warning_keys(identifier))
     return public
 
 

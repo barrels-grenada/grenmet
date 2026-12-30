@@ -66341,6 +66341,679 @@
         }
       }
     },
+    "/api/v1/eregister/org/old-hours": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Old hours that wait for approval",
+        "description": "The Grenada local days with old hours that a second person still has to approve, and with `day` the hours of that day. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterListOldHours",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day in Grenada local time (UTC-4)",
+              "title": "Day"
+            },
+            "description": "A day in Grenada local time (UTC-4)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OldHoursWaiting"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Enter one old hour",
+        "description": "Keeps a typed SYNOP of an hour more than 7 days ago, from 1984 on, until a second person approves it. Refused with 422 when it has errors and with 409 when the register or the waiting list already holds the hour: nothing is overwritten. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterEnterOldHour",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldHourCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The workbook has errors, or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EregisterValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Eregisterenteroldhour"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The hour is already held",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/old-hours/corrections": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Correct an archive record",
+        "description": "Keeps a correction of a `historical` SYNOP until a second person approves it with the other old hours. Until then the record stays as it is, and public. Refused with 409 when it is no archive record, changed since `updated_at`, or has a correction waiting, and with 422 when the values have errors or change nothing. Requires `eregister.observations.correct`.",
+        "operationId": "eregisterCorrectOldHour",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldHourCorrectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The workbook has errors or no change, or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EregisterValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Eregistercorrectoldhour"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observations.correct`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Observation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record cannot be corrected here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/eregister/org/old-hours/sheet/check": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Check a sheet of old hours",
+        "description": "Reads one month of the hourly sheet (.xlsx or CSV) and says what would happen to each row. Saves nothing. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterCheckOldSheet",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_eregisterCheckOldSheet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file cannot be used; `detail` says why and names missing columns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Eregistercheckoldsheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Another file is being read; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/eregister/org/old-hours/sheet": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Load a sheet of old hours",
+        "description": "Checks the sheet again and keeps every hour that passes until a second person approves it. An hour that has a problem, or that the register or the waiting list already holds, is left out and named. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterLoadOldSheet",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_eregisterLoadOldSheet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file cannot be used; `detail` says why and names missing columns",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Eregisterloadoldsheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Another file is being read; try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/eregister/org/old-hours/approve": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Approve old hours",
+        "description": "Saves up to a day of waiting hours in the register as `historical` records, which are never emailed or sent to WIS2. A correction replaces the record it corrects, which stays listed as `superseded`. The person who entered an hour cannot approve it. An hour that cannot be approved is named with the reason and stops no other. Requires `eregister.observations.accept`.",
+        "operationId": "eregisterApproveOldHours",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldHoursApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OldHoursApproved"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observations.accept`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/eregister/org/old-hours/{old_hour_id}/refuse": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Refuse an old hour",
+        "description": "Turns down a waiting hour with a reason, so it can be entered again. Requires `eregister.observations.reject`.",
+        "operationId": "eregisterRefuseOldHour",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "old_hour_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Old Hour Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldHourRefusal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observations.reject`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The hour is not waiting any more",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/old-hours/{old_hour_id}/take-back": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Take back your own old hour",
+        "description": "Takes a waiting hour that you entered off the list, with a reason, so it can be entered again. Requires `eregister.observe`, `eregister.qc` or `eregister.send`.",
+        "operationId": "eregisterTakeBackOldHour",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "old_hour_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Old Hour Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldHourRefusal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No register access, or another person entered the hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The hour is not waiting any more",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/observations": {
       "get": {
         "tags": [
@@ -66559,7 +67232,7 @@
           "eregister"
         ],
         "summary": "Create a register observation",
-        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint), and so is one that is not what `expect_empty` or `updated_at` says you saw, or that was rejected since. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted.",
+        "description": "Stores a structured SYNOP, METAR, or SPECI observation and returns the canonical saved record. A SYNOP is validated first: errors (including a keyed day or hour that does not match `observed_at`) are `422` with the issues in `detail.issues`; warnings are allowed. One live observation exists per station, time and kind: saving again as the observer of an unsent draft updates it in place (`200`); any other existing live observation is `409` (use the correct endpoint), and so is one that is not what `expect_empty` or `updated_at` says you saw, or that was rejected since. Requires `eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP shows on the public weather site only once it is accepted. A new SYNOP of before 2027 that is more than 7 days old is `422`: see `/org/old-hours`.",
         "operationId": "eregisterCreateRegisterObservation",
         "security": [
           {
@@ -66760,7 +67433,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is an archive record (`historical`, see `/org/old-hours/corrections`), rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -66871,7 +67544,7 @@
             }
           },
           "409": {
-            "description": "The observation is rejected, already superseded or changed since it was opened",
+            "description": "The observation is an archive record, rejected, already superseded or changed since it was opened",
             "content": {
               "application/json": {
                 "schema": {
@@ -154342,6 +155015,36 @@
         ],
         "title": "Body_authLoginAccessToken"
       },
+      "Body_eregisterCheckOldSheet": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "One month of the hourly sheet, as .xlsx or as CSV in UTF-8"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_eregisterCheckOldSheet"
+      },
+      "Body_eregisterLoadOldSheet": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "One month of the hourly sheet, as .xlsx or as CSV in UTF-8"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_eregisterLoadOldSheet"
+      },
       "Body_hrCreateReadSignDocument": {
         "properties": {
           "file": {
@@ -162427,6 +163130,33 @@
         ],
         "title": "BundleView"
       },
+      "CalculatedValue": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "entered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered",
+            "description": "What was entered there, if anything."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "entered"
+        ],
+        "title": "CalculatedValue",
+        "description": "A value that the register works out itself, as it does for every entry."
+      },
       "CalendarEventCreate": {
         "properties": {
           "department_id": {
@@ -169859,6 +170589,45 @@
           "PROB40 TEMPO"
         ],
         "title": "ChangeIndicator"
+      },
+      "ChangedValue": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "What the register holds now."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After",
+            "description": "What approval would store."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "ChangedValue"
       },
       "CheckAnswer": {
         "properties": {
@@ -198507,6 +199276,344 @@
         ],
         "title": "OfficeRunView"
       },
+      "OldHour": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "workbook": {
+            "$ref": "#/components/schemas/SynopWorkbook",
+            "description": "The values as approval stores them, the calculated ones included."
+          },
+          "calculated": {
+            "items": {
+              "$ref": "#/components/schemas/CalculatedValue"
+            },
+            "type": "array",
+            "title": "Calculated",
+            "description": "The values of `workbook` that differ from what was entered."
+          },
+          "coded": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coded",
+            "description": "The coded FM 12 row."
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/SynopValidationIssue"
+            },
+            "type": "array",
+            "title": "Issues",
+            "description": "Warnings of the checks, with those of the uploaded sheet."
+          },
+          "correction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OldHourCorrection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when this corrects an archive record, not for a new hour."
+          },
+          "origin": {
+            "$ref": "#/components/schemas/OldHourPropertiesOriginEnum"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "sheet_row": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Row"
+          },
+          "entered_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered By Name"
+          },
+          "entered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Entered At"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own",
+            "description": "You entered it, so another person has to approve it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "observed_at",
+          "workbook",
+          "calculated",
+          "issues",
+          "origin",
+          "entered_at",
+          "own"
+        ],
+        "title": "OldHour",
+        "description": "An old hour that waits for a second person."
+      },
+      "OldHourCorrection": {
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Observation Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedValue"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observation_id",
+          "reason",
+          "changes"
+        ],
+        "title": "OldHourCorrection",
+        "description": "What a waiting correction would change in the archive record."
+      },
+      "OldHourCorrectionCreate": {
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Observation Id",
+            "description": "The archive record to correct."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "`updated_at` of that record, exactly as you received it."
+          },
+          "workbook": {
+            "$ref": "#/components/schemas/SynopWorkbook",
+            "description": "All values of the hour, not only the changed ones."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "observation_id",
+          "updated_at",
+          "workbook",
+          "reason"
+        ],
+        "title": "OldHourCorrectionCreate"
+      },
+      "OldHourCreate": {
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "workbook": {
+            "$ref": "#/components/schemas/SynopWorkbook"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "observed_at",
+          "workbook"
+        ],
+        "title": "OldHourCreate"
+      },
+      "OldHourNotApproved": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "OldHourNotApproved"
+      },
+      "OldHourRefusal": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "OldHourRefusal"
+      },
+      "OldHoursApproval": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "OldHoursApproval"
+      },
+      "OldHoursApproved": {
+        "properties": {
+          "approved": {
+            "type": "integer",
+            "title": "Approved"
+          },
+          "not_approved": {
+            "items": {
+              "$ref": "#/components/schemas/OldHourNotApproved"
+            },
+            "type": "array",
+            "title": "Not Approved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approved",
+          "not_approved"
+        ],
+        "title": "OldHoursApproved"
+      },
+      "OldHoursDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "A day in Grenada local time (UTC-4)."
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "own": {
+            "type": "integer",
+            "title": "Own",
+            "description": "How many of them you entered yourself."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "waiting",
+          "own"
+        ],
+        "title": "OldHoursDay"
+      },
+      "OldHoursWaiting": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/OldHoursDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Every day with hours that wait."
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/OldHour"
+            },
+            "type": "array",
+            "title": "Hours",
+            "description": "The hours of the day asked for."
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "hours"
+        ],
+        "title": "OldHoursWaiting"
+      },
       "OnboardingStatus": {
         "properties": {
           "user_id": {
@@ -226943,6 +228050,119 @@
         "type": "object",
         "title": "SeverityCounts"
       },
+      "SheetGap": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last"
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "hours"
+        ],
+        "title": "SheetGap",
+        "description": "Hours of the month that no row has, first to last."
+      },
+      "SheetHour": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SheetHourPropertiesStatusEnum"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/SynopValidationIssue"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "status",
+          "issues"
+        ],
+        "title": "SheetHour",
+        "description": "One row of the uploaded sheet and what would happen to it."
+      },
+      "SheetReport": {
+        "properties": {
+          "month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month",
+            "description": "The month of most rows, YYYY-MM, local time."
+          },
+          "ready": {
+            "type": "integer",
+            "title": "Ready",
+            "description": "Rows that are saved, or would be."
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/SheetHour"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/SheetGap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved",
+            "description": "False for a check, which saves nothing."
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "ready",
+          "hours",
+          "gaps",
+          "saved"
+        ],
+        "title": "SheetReport"
+      },
       "ShiftAssignmentCreate": {
         "properties": {
           "workDate": {
@@ -254877,6 +256097,13 @@
           "failed"
         ]
       },
+      "OldHourPropertiesOriginEnum": {
+        "type": "string",
+        "enum": [
+          "typed",
+          "sheet"
+        ]
+      },
       "OrderPublicPropertiesStatusEnum": {
         "type": "string",
         "enum": [
@@ -255157,6 +256384,17 @@
           "till_open",
           "refund_without_till",
           "online_ledger_mismatch"
+        ]
+      },
+      "SheetHourPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "problem",
+          "not_observed",
+          "in_register",
+          "waiting",
+          "unreadable"
         ]
       },
       "ShiftDutyPropertiesKindEnum": {

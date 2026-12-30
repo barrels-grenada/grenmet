@@ -106,6 +106,7 @@ const PAGES: readonly StaffPage[] = [
   { path: "/wxproducts/hourly/deliveries" },
   { path: "/wxproducts/hourly/missing" },
   { path: "/wxproducts/hourly/month" },
+  { path: "/wxproducts/hourly/old" },
   { path: "/wxproducts/nhc", lacks: "wxwatch" },
   { path: "/wxproducts/taf" },
   { path: "/wxproducts/warnings" },

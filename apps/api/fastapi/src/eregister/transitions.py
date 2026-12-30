@@ -190,5 +190,7 @@ def allowed_actions(
         action
         for action in OFFERED_ACTIONS
         if (synop or action not in SYNOP_ONLY)
+        # An archive record is corrected by two people (``old_hours``), not here.
+        and state != HISTORICAL
         and can_transition(state, action, wis2_sent=wis2_sent, any_sent=any_sent)
     ]

@@ -256,6 +256,17 @@ ALLOWED: dict[tuple[str, str], str] = {
     "organisations (the key is global, no OrgContext); the parameter is an element "
     "name, not a record, and the write is gated by eregister.qc_limits.set alone "
     "(tests/test_eregister_qc_limits.py::test_each_action_needs_its_own_key)",
+    **dict.fromkeys(
+        (
+            ("POST", "/eregister/org/old-hours/{old_hour_id}/refuse"),
+            ("POST", "/eregister/org/old-hours/{old_hour_id}/take-back"),
+        ),
+        "the eRegister is one GMS register in a separate database with no "
+        "organisations (the keys are global, no OrgContext); refusing needs "
+        "eregister.observations.reject, and a person takes back only their own "
+        "(tests/test_eregister_old_hours.py::"
+        "test_an_hour_is_taken_back_by_its_person_or_refused_with_the_key)",
+    ),
     (
         "POST",
         "/janitorial/me/visits/{visit_id}/complete",

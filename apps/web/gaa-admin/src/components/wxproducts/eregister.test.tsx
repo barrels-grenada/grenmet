@@ -1311,6 +1311,27 @@ async function openHeldHour(holder: object) {
   await openEntryForm([holder]);
 }
 
+it("says where an hour that is an archive record is corrected", async () => {
+  checked([]);
+  mocks.create.mockResolvedValue(CONFLICT);
+  await openEntryForm([]);
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: {
+        observations:
+          query.state === "historical"
+            ? [{ ...SAVED, state: "historical" }]
+            : [],
+      },
+    })
+  );
+  editAirTemperature();
+  clickButton("Save draft");
+  const link = await screen.findByRole("link", { name: "Old observations" });
+  expect(link.getAttribute("href")).toBe("/wxproducts/hourly/old");
+  expect(mocks.correct).not.toHaveBeenCalled();
+});
+
 it("asks before replacing another observer's draft and keeps the entries on Go back", async () => {
   await openHeldHour({ ...SAVED, actor_name: "Duty observer" });
   editAirTemperature();

@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authSessionState } from "../clients/authSessionState.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { SessionStatePublic } from "../models/SessionStatePublic.js";
 import type { SessionStateRequest } from "../models/SessionStateRequest.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type AuthSessionStateStatus429 = ApiError | ErrorMessage;
 
 type AuthSessionStateOptions = {
   body: SessionStateRequest;
@@ -38,7 +41,11 @@ export function authSessionStateMutationOptions<TContext = unknown>(
   return mutationOptions<
     SessionStatePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | AuthSessionStateStatus429
     >,
     AuthSessionStateOptions,
     TContext
@@ -60,7 +67,11 @@ export function useAuthSessionState<TContext>(
     mutation?: UseMutationOptions<
       SessionStatePublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | AuthSessionStateStatus429
       >,
       AuthSessionStateOptions,
       TContext
@@ -89,7 +100,11 @@ export function useAuthSessionState<TContext>(
   ) as UseMutationOptions<
     SessionStatePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | AuthSessionStateStatus429
     >,
     AuthSessionStateOptions,
     TContext
@@ -98,7 +113,11 @@ export function useAuthSessionState<TContext>(
   return useMutation<
     SessionStatePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | AuthSessionStateStatus429
     >,
     AuthSessionStateOptions,
     TContext
@@ -112,7 +131,11 @@ export function useAuthSessionState<TContext>(
   ) as UseMutationResult<
     SessionStatePublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | AuthSessionStateStatus429
     >,
     AuthSessionStateOptions,
     TContext

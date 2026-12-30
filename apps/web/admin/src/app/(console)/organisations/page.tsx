@@ -42,7 +42,8 @@ export default async function OrganisationsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/organisations");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const params = await searchParams;
   const q = one(params.q)?.slice(0, 100);

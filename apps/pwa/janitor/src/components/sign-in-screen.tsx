@@ -1,7 +1,8 @@
 "use client";
 
 import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
-import { useState } from "react";
+import { useOnline } from "@barrelsgd/pwa-kit/lib/use-online";
+import { useEffect, useState } from "react";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -18,8 +19,21 @@ const BUTTON =
 
 /** Sign in with the Barrels account, at auth.barrels.gd. No form here. */
 export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
+  // Offline the sign-in site would open as the browser's own error page.
+  const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  // Going back from the sign-in site can bring this page back as it was left.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setBusy(false);
+      }
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   async function start() {
     setBusy(true);
@@ -71,7 +85,7 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
 
       <button
         className={BUTTON}
-        disabled={busy}
+        disabled={busy || !online}
         onClick={() => void start()}
         type="button"
       >

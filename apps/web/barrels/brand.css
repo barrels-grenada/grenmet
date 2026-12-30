@@ -17,6 +17,17 @@
   --barrels-focus: #0a66ff;
   --barrels-positive: #00843d;
   --barrels-negative: #cc0033;
+  /* Homepage body colours (Shop-style family, ADR-0087; chosen by the owner
+     27 Dec 2026). The same in both themes: each fill has its own text colour. */
+  --barrels-sun: #ffd02e;
+  --barrels-coral: #ff8577;
+  --barrels-sky: #a9dcff;
+  --barrels-deep: #0a5cf0;
+  --barrels-night: #101014;
+  --barrels-paper: #ffffff;
+  --barrels-print: #111111;
+  --barrels-coral-print: #25090a;
+  --barrels-sky-print: #0b1a2b;
   --barrels-font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --barrels-weight-regular: 400;
   --barrels-weight-medium: 500;
@@ -46,5 +57,14 @@
     --barrels-focus: #4d94ff;
     --barrels-positive: #3ecf7a;
     --barrels-negative: #ff6b81;
+    --barrels-sun: #ffd02e;
+    --barrels-coral: #ff8577;
+    --barrels-sky: #a9dcff;
+    --barrels-deep: #0a5cf0;
+    --barrels-night: #101014;
+    --barrels-paper: #ffffff;
+    --barrels-print: #111111;
+    --barrels-coral-print: #25090a;
+    --barrels-sky-print: #0b1a2b;
   }
 }

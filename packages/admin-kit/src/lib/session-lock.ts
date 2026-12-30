@@ -4,9 +4,13 @@
  * HttpOnly cookie.
  */
 
+import { timeoutSignal } from "./timeout-signal";
+
 export const LOCK_PATH = "/auth/lock";
 
 const TIMEOUT_MS = 10_000;
+const NO_UNLOCK_YET =
+  "This page cannot be unlocked just now. Wait a few minutes, then try again.";
 const PADDING = /[=]+$/u;
 
 export type LockAnswer =
@@ -16,8 +20,10 @@ export type LockAnswer =
   | { kind: "ended" }
   /** Somebody else is signed in to this app now. */
   | { kind: "other" }
+  /** The API has no lock yet: this page can be newer than it during a release. */
+  | { kind: "none" }
   | { kind: "refused"; message: string }
-  /** No connection, or the service did not answer. Nothing is known. */
+  /** No connection, or no answer that can be read. Nothing is known. */
   | { kind: "unknown" };
 
 interface Posted {
@@ -26,13 +32,14 @@ interface Posted {
 }
 
 async function post(body: object): Promise<Posted | null> {
+  const timeout = timeoutSignal(TIMEOUT_MS);
   try {
     const response = await fetch(LOCK_PATH, {
       body: JSON.stringify(body),
       cache: "no-store",
       headers: { "content-type": "application/json" },
       method: "POST",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: timeout.signal,
     });
     const parsed: unknown = await response.json().catch(() => null);
     return {
@@ -41,7 +48,21 @@ async function post(body: object): Promise<Posted | null> {
     };
   } catch {
     return null;
+  } finally {
+    timeout.clear();
   }
+}
+
+/** Open only with both times: without them the page would never lock again. */
+function readOpen(body: Posted["body"]): LockAnswer {
+  const { ends_in_seconds: ends, locks_in_seconds: locks, status } = body;
+  return status === "open" && Number.isFinite(ends) && Number.isFinite(locks)
+    ? {
+        endsInMs: Number(ends) * 1000,
+        kind: "open",
+        locksInMs: Number(locks) * 1000,
+      }
+    : { kind: "unknown" };
 }
 
 function read(posted: Posted | null): LockAnswer {
@@ -49,6 +70,7 @@ function read(posted: Posted | null): LockAnswer {
   const { body, status } = posted;
   if (status === 401) return { kind: "ended" };
   if (status === 409) return { kind: "other" };
+  if (status === 404) return { kind: "refused", message: NO_UNLOCK_YET };
   if (status !== 200) {
     return {
       kind: "refused",
@@ -65,11 +87,7 @@ function read(posted: Posted | null): LockAnswer {
       password: body.password === true,
     };
   }
-  return {
-    endsInMs: Number(body.ends_in_seconds) * 1000,
-    kind: "open",
-    locksInMs: Number(body.locks_in_seconds) * 1000,
-  };
+  return readOpen(body);
 }
 
 /** Where the session stands. `active` counts what the person just did. */
@@ -77,7 +95,8 @@ export async function askSession(
   account: string,
   { active = false }: { readonly active?: boolean } = {}
 ): Promise<LockAnswer> {
-  return read(await post({ account, action: "state", active }));
+  const posted = await post({ account, action: "state", active });
+  return posted?.status === 404 ? { kind: "none" } : read(posted);
 }
 
 export async function unlockWithPassword(

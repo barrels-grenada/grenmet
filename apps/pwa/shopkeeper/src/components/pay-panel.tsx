@@ -1,9 +1,11 @@
 "use client";
 
+import { useStartAtTop } from "@barrelsgd/pwa-kit/lib/use-start-at-top";
 import { useState } from "react";
+import { lineLabel } from "@/components/products";
 import { ALERT, BUTTON, BUTTON_QUIET, FIELD, NOTICE } from "@/components/ui";
 import type { Cart } from "@/lib/cart";
-import { cartTotal } from "@/lib/cart";
+import { cartTotal, lineTotal } from "@/lib/cart";
 import { formatMoney, parseAmountMinor, quickTenders } from "@/lib/money";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -81,6 +83,7 @@ export function PayPanel({
   onSubmit,
   sale,
 }: PayPanelProps) {
+  useStartAtTop();
   const total = cartTotal(cart);
   const [cash, setCash] = useState(initialCash);
   const { absent, busy, locked, notice, problem } = sale;
@@ -116,9 +119,29 @@ export function PayPanel({
   return (
     <section aria-labelledby="pay-title" className="flex flex-col gap-4">
       <h2 className="text-2xl font-semibold tracking-tight" id="pay-title">
-        Cash
+        Take cash
       </h2>
-      <p className="text-3xl font-semibold">{formatMoney(total)}</p>
+      <ul className="divide-pwa-rule border-pwa-rule flex max-h-44 flex-col divide-y overflow-y-auto border-b">
+        {cart.map((line) => (
+          <li
+            className="flex items-baseline justify-between gap-3 py-2"
+            key={line.key}
+          >
+            <span className="min-w-0 break-words">
+              {line.quantity} × {lineLabel(line)}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {formatMoney(lineTotal(line))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 font-bold">
+        Total
+        <span className="text-3xl tracking-tight tabular-nums">
+          {formatMoney(total)}
+        </span>
+      </p>
       {absent ? (
         <p className={NOTICE} role="status">
           We can't find this sale on the server. You can change it, try again or
@@ -134,11 +157,11 @@ export function PayPanel({
           value={cash}
         />
       </label>
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-2 gap-2 tabular-nums">
         {quickTenders(total).map((amount) => (
           <li key={amount}>
             <button
-              className={`${BUTTON_QUIET} w-full`}
+              className={`${BUTTON_QUIET} w-full px-2!`}
               onClick={() => setCash((amount / 100).toFixed(2))}
               type="button"
             >
@@ -148,7 +171,15 @@ export function PayPanel({
           </li>
         ))}
       </ul>
-      <p aria-live="polite" className={NOTICE} role="status">
+      <p
+        aria-live="polite"
+        className={
+          short
+            ? NOTICE
+            : "bg-pwa-surface rounded-xl px-4 py-3 text-2xl font-bold tabular-nums"
+        }
+        role="status"
+      >
         {cashWords(tendered, total, cash)}
       </p>
       {problem ? (
@@ -163,7 +194,7 @@ export function PayPanel({
         </p>
       ) : null}
       <button
-        className={`${BUTTON} w-full`}
+        className={`${BUTTON} min-h-14 w-full text-lg font-bold`}
         disabled={busy || sale.checking || short}
         onClick={complete}
         type="button"

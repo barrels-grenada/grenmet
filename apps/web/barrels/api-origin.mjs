@@ -7,8 +7,7 @@ export const STAGING_API_ORIGIN = "https://api.staging.barrels.gd";
 // Cloudflare Pages sets CF_PAGES_BRANCH (Vercel is exited, so VERCEL_ENV is no
 // longer read). Unset or anything else means not production.
 export function apiOriginFor(env) {
-  const production = (env.CF_PAGES_BRANCH ?? "").trim() === "main";
-  return production ? PRODUCTION_API_ORIGIN : STAGING_API_ORIGIN;
+  return isTestBuild(env) ? STAGING_API_ORIGIN : PRODUCTION_API_ORIGIN;
 }
 
 const PRODUCTION_AUTH_ORIGIN = "https://auth.barrels.gd";
@@ -24,4 +23,10 @@ export function cspForApi(csp, origin) {
         ? PRODUCTION_AUTH_ORIGIN
         : STAGING_AUTH_ORIGIN
     );
+}
+
+// Whether this build calls and links to staging: every build but the main branch.
+// The preview of a pull request names no branch, so no branch counts as a test.
+export function isTestBuild(env) {
+  return (env.CF_PAGES_BRANCH ?? "").trim() !== "main";
 }

@@ -8,6 +8,7 @@ Rate limiting for auth and sensitive endpoints.
 
 import asyncio
 import functools
+import hashlib
 import hmac
 import inspect
 import ipaddress
@@ -624,6 +625,23 @@ def account_address(request: Request) -> str:
     """
     account = getattr(request.state, "limit_account", None)
     return f"account:{account}" if account else visitor_address(request)
+
+
+def remember_session(request: Request, session_token: str) -> None:
+    """Name the session whose requests a route's limit counts, by a hash that is not the
+    stored one: the limiter writes its key to its store and to a warning. Called from a
+    dependency, as ``remember_account`` is."""
+    digest = hashlib.sha256(b"rate-limit-session:" + session_token.encode()).hexdigest()
+    request.state.limit_session = digest[:24]
+
+
+def session_address(request: Request) -> str:
+    """The rate-limit key for a route that takes a session secret: one bucket per session.
+
+    A staff app asks from its own server, so its address is shared by everybody at work.
+    Falls back to ``visitor_address`` when no session was remembered."""
+    remembered = getattr(request.state, "limit_session", None)
+    return f"session:{remembered}" if remembered else visitor_address(request)
 
 
 def sign_in_address(request: Request) -> str:

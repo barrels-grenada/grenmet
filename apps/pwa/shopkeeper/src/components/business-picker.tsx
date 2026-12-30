@@ -1,6 +1,7 @@
 "use client";
 
 import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
+import { NoConnection } from "@barrelsgd/pwa-kit/components/no-connection";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
@@ -9,6 +10,8 @@ import type { BusinessChoice } from "@/lib/shop-api";
 interface BusinessPickerProps {
   /** null while the list is loading. */
   readonly businesses: BusinessChoice[] | null;
+  /** Something this person had not finished is kept on this phone. */
+  readonly kept: boolean;
   readonly onPick: (business: BusinessChoice) => void;
   readonly onRetry: () => void;
   readonly problem: Problem | null;
@@ -23,10 +26,14 @@ const ROLE_WORDS: Record<BusinessChoice["role"], string> = {
 /** The businesses this person may use Shop Keeper for. Each one is picked here. */
 export function BusinessPicker({
   businesses,
+  kept,
   onPick,
   onRetry,
   problem,
 }: BusinessPickerProps) {
+  if (problem?.kind === "no-signal") {
+    return <NoConnection app="Shop Keeper" kept={kept} onRetry={onRetry} />;
+  }
   if (problem) {
     return (
       <section className="flex flex-col gap-4">

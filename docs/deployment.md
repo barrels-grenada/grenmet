@@ -650,9 +650,9 @@ are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `pub
 sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
 keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
 The docs app is a static export (`output: "export"`), like Elections.
-Cloudflare Pages builds it (project `barrels-docs-staging`; `barrels-docs` is created at the
-cutover, steps in [`operations/pages-cutover.md`](operations/pages-cutover.md)); the DigitalOcean
-`web-docs` container keeps serving the same `out/` until its removal release.
+Cloudflare Pages serves it: `barrels-docs` since 28 Dec 2026 and `barrels-docs-staging`. The
+DigitalOcean `web-docs` container still runs as the way back
+([`operations/pages-cutover.md`](operations/pages-cutover.md)).
 
 | Setting | Value |
 | --- | --- |
@@ -794,10 +794,10 @@ What changed from the container build, all accepted for Pages:
 
 - **Sign-in removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
   `MBIA_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
-- **Flight board is fetched in the browser.** `/` and `/flights` are prerendered with the
-  labelled sample board; `useFlightData` then fetches `GET /api/v1/flights/board` and swaps in
+- **Flight board is fetched in the browser.** `/` and `/flights` are prerendered
+  without flights; `useFlightData` then fetches `GET /api/v1/flights/board` and swaps in
   live rows when the API says they are available. Visitors with scripts off, or while the API
-  is down, see the labelled sample board (never presented as live).
+  is down, see links to the airlines.
 - **Contact form posts from the browser** to `POST /api/v1/contact/public/mbia/messages`
   (`src/lib/contact-api.ts`); Turnstile and the per-site rate limit are checked by the API,
   which now sees the visitor's own address. `/api/contact`, `TRUSTED_WEB_SECRET` and
@@ -815,12 +815,13 @@ What changed from the container build, all accepted for Pages:
 
 ## GAA corporate static export (Cloudflare Pages)
 
-`apps/web/gaa`, built and not deployed. A Pages project also answers on
+`apps/web/gaa`, on staging since 27 Dec 2026 (`barrels-gaa-staging`) and live since
+28 Dec 2026 (`barrels-gaa`). A Pages project also answers on
 `<project>.pages.dev`, outside the staging pass and the host list, so whoever knows
 that address reads the site with the Authority's logo. The site is published only with
 the owner's release approval. In this order:
 
-1. **Staging project.** Create it with production branch `staging` and no preview
+1. **Staging project (done, 27 Dec 2026; kept for a rebuild).** Create it with production branch `staging` and no preview
    branches. Put a Cloudflare Access application on its `pages.dev` address and its
    branch addresses (`*.<project>.pages.dev`) before its first build is finished; cancel
    that build when the pass is not ready. Then attach `gaa.staging.barrels.gd`, with its
@@ -828,7 +829,7 @@ the owner's release approval. In this order:
 2. **Live redirect rule.** `gaa` is on both lists in `cloudflare-hosts.json`, which opens
    nothing by itself. Add only `gaa.staging.barrels.gd` to the live rule by hand. Do not
    use `--apply` for it: see [Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts).
-3. **Production project.** Only after the owner's release approval. Production branch
+3. **Production project (done, 28 Dec 2026; kept for a rebuild).** Only after the owner's release approval. Production branch
    `main`, no preview branches, then `gaa.barrels.gd` in the live rule in the same way.
    `GAA_LAUNCHED` comes last.
 
@@ -845,7 +846,7 @@ the owner's release approval. In this order:
 browser-only apps that call the API across origins (ADR-0063, ADR-0073). They combine two
 patterns already in use. Cloudflare Pages builds them from the repository, like the docs
 site above. Each environment is its own Pages project with its own API address, like the
-Printix scanner (`printix-scanner` and `printix-scanner-staging`).
+ticket scanner (`printix-scanner` and `events-scanner-staging`).
 
 No workflow or compose service in the repository deploys them: Cloudflare Pages builds
 each project from the repository (issue #2697). The projects now exist (below).
@@ -863,7 +864,7 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Live, 200 (15 Dec 2026); no cleaning organisation on production yet (waits for the pilot) |
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
-| `barrels-park-staging` | `staging` | `apps/pwa/carpark/out` | `https://api.staging.barrels.gd` | https://park.staging.barrels.gd | Created 27 Dec 2026 behind Cloudflare Access; builds stay off until the app is on `staging` and the API allows its address (`BACKEND_CORS_ORIGINS` in `infra/docker/staging.env`) |
+| `barrels-park-staging` | `staging` | `apps/pwa/carpark/out` | `https://api.staging.barrels.gd` | https://park.staging.barrels.gd | Created 27 Dec 2026 behind Cloudflare Access; builds `staging` since 27 Dec 2026. Sign-in needs its address in `BACKEND_CORS_ORIGINS` (`infra/docker/staging.env`) |
 | `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Not created yet; made with the release that opens the app, with its address in `BACKEND_CORS_ORIGINS` of `production.env` |
 
 Bus and Games (`barrels-games`) are in `packages/ui/src/lib/service-catalogue.json`. The probes
@@ -901,7 +902,7 @@ Settings the projects share (`<app>` is `shopkeeper`, `salesbus`, `janitor`, `bu
 password and no Pages worker. The build step `pwa-kit-staging-gate`
 (`packages/pwa-kit/scripts/staging-gate.mjs`; the name is historical) adds
 `X-Robots-Tag: noindex, nofollow` to `out/_headers` on a staging build only (Pages branch
-`staging`, or `STAGING_GATE=1` for the scanner's direct upload). A `main` build gets nothing, so
+`staging`, or `STAGING_GATE=1` for a build made by hand). A `main` build gets nothing, so
 production stays unchanged. The step refuses a staging build that calls the production API.
 The Pages projects need no staging variable. Probes and smoke checks send the Access service
 token. Test: `packages/pwa-kit/scripts/staging-gate.test.mjs`.
@@ -1096,8 +1097,8 @@ Status is a live `curl -sS -o /dev/null -w '%{http_code}' https://<host>/` on
 unknown hosts were re-checked on 1 Dec 2026, after the edge redirect rule
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Every staging web
 host redirects to the Cloudflare Access login by design, and
-the API host answers normally. Every Pages site except Babydoll has a staging host (a second
-Pages project); the table says which are behind Cloudflare Access, and Babydoll's row lists none (owner decision of 18 Dec 2026, #4360, below). Re-run the loop at
+the API host answers normally. Every Pages site has a staging host (a second
+Pages project); the table says which are behind Cloudflare Access (owner decision of 18 Dec 2026, #4360, below). Re-run the loop at
 the end of this section after a host change.
 
 | App | Local port | Production | Staging | Owner | Hosting | Status, 30 Nov 2026 |
@@ -1113,16 +1114,16 @@ the end of this section after a host change.
 | Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-signal`, `barrels-signal-staging`, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging behind Cloudflare Access |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | https://elections.staging.barrels.gd | Barrels | Cloudflare Pages (staging `elections-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | https://commit.staging.barrels.gd | Barrels | Cloudflare Pages (staging `commit-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
-| Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging on Pages, behind Cloudflare Access |
+| Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`, uploaded by hand; staging `events-scanner-staging`, branch `staging`, [details](products/events-scanner-app.md#address-and-api-origin)) | Live: 200; staging behind Cloudflare Access |
 | GMS Admin (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Public weather site (`apps/web/gms`) | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | GMS Pro (`apps/web/gmsdash`) | 3013 | https://gmspro.barrels.gd (`gmsdash.barrels.gd` redirects, #4264) | https://gmspro.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Payload CMS for GMS editorial content (`apps/web/cms`) | 3006 | https://cms.barrels.gd | https://cms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
-| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | DigitalOcean; staging on Cloudflare Pages (`barrels-docs-staging`) | Live: 200; staging behind Cloudflare Access |
+| Docs (`apps/web/docs`, Barrels documentation only; GMS documents are at `gms.barrels.gd/docs`) | 3002 | https://docs.barrels.gd | https://docs.staging.barrels.gd | Barrels Grenada | Cloudflare Pages (`barrels-docs`, `barrels-docs-staging`) | Live: 200; staging behind Cloudflare Access |
 | MBIA airport site (`apps/web/mbia`) | 3005 | https://mbia.barrels.gd | https://mbia.staging.barrels.gd | GAA (client) | Cloudflare Pages (`barrels-mbia`, `barrels-mbia-staging`) | Live: 200; staging behind Cloudflare Access |
-| GAA corporate site (`apps/web/gaa`) | 3060 | https://gaa.barrels.gd (planned) | https://gaa.staging.barrels.gd (planned) | GAA (client) | Cloudflare Pages (projects not created yet) | Built, not deployed |
-| Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | None | Babydoll Beauty Bar (client) | Cloudflare Pages; the client's zone, on Barrels' Cloudflare account | Live: 200; `www.babydollbeautybar.com` 301 to the apex |
+| GAA corporate site (`apps/web/gaa`) | 3060 | https://gaa.barrels.gd | https://gaa.staging.barrels.gd | GAA (client) | Cloudflare Pages (`barrels-gaa`, `barrels-gaa-staging`) | Live since 28 Dec 2026; staging behind Cloudflare Access |
+| Babydoll Beauty Bar site (`apps/web/babydoll`) | 3014 | https://babydollbeautybar.com | https://babydoll.staging.barrels.gd | Babydoll Beauty Bar (client) | Cloudflare Pages (`babydoll-site`; the client's zone, on Barrels' Cloudflare account; staging `babydoll-site-staging`, branch `staging`) | Live: 200; staging behind Cloudflare Access (27 Dec 2026); `www.babydollbeautybar.com` 301 to the apex |
 | Babydoll site, Barrels address (same Pages project) | Static | https://babydoll.barrels.gd | None | Babydoll Beauty Bar (client) | Cloudflare Pages (explicit DNS record) | Live: 301 to `https://babydollbeautybar.com/` |
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |
 | Barrels HR (`apps/web/hr`), in development (staff list and record, Add staff, my leave and leave request, Advanced page) | 3016 | https://hr.barrels.gd (Worker `hr-web`, [owner go-live runbook](operations/hr-on-workers.md)) | https://hr.staging.barrels.gd (Worker `hr-web-staging`, behind Cloudflare Access) | Barrels | Cloudflare Workers (`deploy-hr-workers.yml`, ADR-0073) | The 22 Dec 2026 runbook records the staging domain attached and the production hostname redirecting to the homepage. The old 403 is [resolved](#hrbarrelsgd-403-resolved). |
@@ -1134,7 +1135,7 @@ the end of this section after a host change.
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), both projects live ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging (11 Dec 2026) and production (15 Dec 2026; CSP names https://api.barrels.gd) |
-| Barrels Parking PWA (`apps/pwa/carpark`) | 3039 | https://park.barrels.gd (planned) | https://park.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-park-staging`, no build yet; `barrels-park`, not created yet; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | Production: 302 to barrels.gd (Cloudflare rule); staging not checked yet |
+| Barrels Parking PWA (`apps/pwa/carpark`) | 3039 | https://park.barrels.gd (planned) | https://park.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-park-staging`; `barrels-park`, not created yet; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | Production: 302 to barrels.gd (Cloudflare rule); staging behind Cloudflare Access (27 Dec 2026) |
 | Barrels Games (`apps/web/games`) | 3045 | https://games.barrels.gd | https://games.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-games`, `barrels-games-staging`) | 200 on production (27 Dec 2026); staging behind Cloudflare Access |
 | Bishop, staging only, no app in this repository | — | None | https://bishop.staging.barrels.gd | Barrels | Cloudflare, behind Cloudflare Access | Signed out: the Cloudflare Access sign-in (27 Dec 2026) |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
@@ -1219,16 +1220,15 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 66 hosts (27 Dec 2026).** The live rule admits 61 of them:
-  `hr.barrels.gd`, `ops.barrels.gd`, `learn.staging.barrels.gd`, `gaa.barrels.gd` and
-  `gaa.staging.barrels.gd` are left out until each is set up. Production (31): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 67 hosts (27 Dec 2026).** The live rule admits all of them since
+  28 Dec 2026, when `hr.barrels.gd`, `ops.barrels.gd` and `gaa.barrels.gd` opened. Production (31): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (35, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (36, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `park`, `games`, `learn`, `gaa`, `surface`, `wis2box`,
-  `barrels`, `commit`, `elections`, `hr`, `ops`, `bishop` (27 Dec 2026, staging only; signed out, it answers with the Cloudflare Access sign-in). `admin.barrels.gd` is listed and stays
+  `barrels`, `commit`, `elections`, `babydoll`, `hr`, `ops`, `bishop` (27 Dec 2026, staging only; signed out, it answers with the Cloudflare Access sign-in). `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status.barrels.gd` and
   `status.staging.barrels.gd` left the list on 11 Dec 2026 (the production record is
   a DNS-only CNAME to Better Stack, so the rule never sees it; the staging name now
@@ -1243,16 +1243,21 @@ those files (the test pins the list). Re-run the script only under the condition
   `games`, `learn`, `surface` and `wis2box`. SURFACE and wis2box use the home server's Cloudflare
   Tunnel. After a change here the owner runs
   `python3 scripts/production/cloudflare-redirect-rules.py` and reads the plan. **Use `--apply`
-  only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers and both `gaa`
-  hosts to their Pages projects:** it admits all of them, and before that their visitors get
-  an error instead of the homepage. Until then add a
-  single host to the live rule by hand.
+  only once every listed host is attached to its Worker or Pages project:** it admits all of
+  them, and visitors of a host that is not attached get an error instead of the homepage.
+  Until then add a single host to the live rule by hand. `hr.barrels.gd`, `ops.barrels.gd` and
+  `gaa.barrels.gd`, the last ones missing, are attached since 28 Dec 2026.
 - **Games (27 Dec 2026).** `games.barrels.gd` is on the production list. Its Pages project
   `barrels-games` builds `main` and has the domain attached; the staging project is
   `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.
   Only this host was added, by hand.
-- **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list. Its Pages project, Access
-  and DNS do not exist yet. `learn.barrels.gd` is not on the list and joins it at its go-live.
+- **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list and in the live rule
+  (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` is not on the list and joins it at its go-live.
+- **Babydoll (27 Dec 2026).** `babydoll.staging.barrels.gd` is on the staging list and in the
+  live rule. Its Pages project `babydoll-site-staging` builds `staging`, behind Cloudflare Access.
+  Links to the client's live site on other staging sites come here
+  (`packages/ui/src/lib/staging-address.ts`). A release tag without this host would remove it
+  from the live rule on `--apply`.
 - **HR and Ops (20 Dec 2026, #2273, #1887).** The repository lists both Worker hosts in
   `cloudflare-hosts.json`. Follow the full production go-live checklist in the
   [HR runbook](operations/hr-on-workers.md) and [Ops runbook](operations/ops-on-workers.md).
@@ -1302,7 +1307,7 @@ Rollback uses the previous release's committed workflow and Compose definition:
 run it from the previous release's tag, with `image_tag=sha-<commit>` (the full commit
 of that tag).
 
-MBIA's flight board shows labelled sample rows until the API reports live ones
+MBIA links to the airlines until the API reports live flights
 (`apps/web/mbia/AGENTS.md`). The Hono API (`hapi`) was retired on
 2026-09-23 ([ADR-0015](adr/0015-retire-hono-python-backend.md)).
 

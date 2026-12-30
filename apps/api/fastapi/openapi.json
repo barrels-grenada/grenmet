@@ -63299,7 +63299,7 @@
           "models-guidance"
         ],
         "summary": "Approve or reject an organisation access request (staff)",
-        "description": "Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation.",
+        "description": "Requires `gmsdash.access.review`. Approval enables the `gmsdash` app entitlement for the organisation, so a superuser who approves needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved). A rejection does not.",
         "operationId": "modelsDecideAccessRequest",
         "security": [
           {
@@ -63360,11 +63360,11 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Insufficient permission, or a superuser approving without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71622,7 +71622,7 @@
           "janitorial"
         ],
         "summary": "Add a staff member",
-        "description": "Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately.",
+        "description": "Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateStaff",
         "requestBody": {
           "content": {
@@ -71656,11 +71656,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71723,7 +71723,7 @@
           "janitorial"
         ],
         "summary": "Add a cleaning contractor",
-        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).",
+        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateContractor",
         "requestBody": {
           "content": {
@@ -71757,11 +71757,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71824,7 +71824,7 @@
           "janitorial"
         ],
         "summary": "Update a cleaning contractor",
-        "description": "Renames or (de)activates a contractor. Send the revision you last read.",
+        "description": "Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
         "operationId": "janitorialUpdateContractor",
         "security": [
           {
@@ -71878,11 +71878,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -71937,7 +71937,7 @@
           "janitorial"
         ],
         "summary": "Link a cleaning contractor to its organisation",
-        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).",
+        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetContractorOrganisation",
         "security": [
           {
@@ -71991,11 +71991,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -72050,7 +72050,7 @@
           "janitorial"
         ],
         "summary": "Update a staff member",
-        "description": "Changes a staff member's contractor, role, badge number or active state. Send the revision you last read.",
+        "description": "Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
         "operationId": "janitorialUpdateStaff",
         "security": [
           {
@@ -72104,11 +72104,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -72236,7 +72236,7 @@
           "janitorial"
         ],
         "summary": "Grant buildings to a person",
-        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned.",
+        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateGrants",
         "requestBody": {
           "content": {
@@ -72274,11 +72274,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -72341,7 +72341,7 @@
           "janitorial"
         ],
         "summary": "Revoke a building grant",
-        "description": "Ends a building grant. The grant is kept in history.",
+        "description": "Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialRevokeGrant",
         "security": [
           {
@@ -72378,11 +72378,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -73403,7 +73403,7 @@
           "janitorial"
         ],
         "summary": "Set a site's client organisation",
-        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.",
+        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteClient",
         "security": [
           {
@@ -73458,11 +73458,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -73517,7 +73517,7 @@
           "janitorial"
         ],
         "summary": "Link a contractor to a site it serves",
-        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404.",
+        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteContractor",
         "security": [
           {
@@ -73582,11 +73582,11 @@
             }
           },
           "403": {
-            "description": "Insufficient permission or building out of scope",
+            "description": "Insufficient permission, or a superuser without a fresh step-up (`step_up_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/StepUpRefusalBody"
                 }
               }
             }
@@ -89068,7 +89068,7 @@
           "modern-auth"
         ],
         "summary": "Revoke one of your sessions",
-        "description": "Revokes only a session owned by the authenticated user.",
+        "description": "Revokes only a session owned by the authenticated user. A staff app ends with the whole sign-in of its browser (its account session and its other staff apps), an account session with its staff apps; any other app ends alone.",
         "operationId": "authRevokeSecuritySession",
         "security": [
           {
@@ -90151,6 +90151,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsessionstate"
                 }
               }
             }
@@ -95313,7 +95331,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/StaffSetup"
+                    "$ref": "#/components/schemas/OrganisationStaffRow"
                   },
                   "title": "Response Hrlistorgstaff"
                 }
@@ -173101,6 +173119,14 @@
             "type": "integer",
             "title": "Dead Last Window"
           },
+          "dead_last_hour": {
+            "type": "integer",
+            "title": "Dead Last Hour"
+          },
+          "lost_warnings": {
+            "type": "integer",
+            "title": "Lost Warnings"
+          },
           "dead_window_hours": {
             "type": "integer",
             "title": "Dead Window Hours"
@@ -173115,6 +173141,8 @@
           "pending",
           "stale_pending",
           "dead_last_window",
+          "dead_last_hour",
+          "lost_warnings",
           "dead_window_hours",
           "stale_after_minutes"
         ],
@@ -198434,6 +198462,206 @@
         ],
         "title": "OrganisationPublic"
       },
+      "OrganisationStaffRow": {
+        "properties": {
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "account_active": {
+            "type": "boolean",
+            "title": "Account Active",
+            "default": false
+          },
+          "staff_approval_ready": {
+            "type": "boolean",
+            "title": "Staff Approval Ready",
+            "default": false
+          },
+          "registration_pending": {
+            "type": "boolean",
+            "title": "Registration Pending",
+            "default": false
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "department_id": {
+            "type": "string",
+            "title": "Department Id"
+          },
+          "grade_id": {
+            "type": "string",
+            "title": "Grade Id"
+          },
+          "mailbox_ready": {
+            "type": "boolean",
+            "title": "Mailbox Ready"
+          },
+          "email_verified": {
+            "type": "boolean",
+            "title": "Email Verified"
+          },
+          "employment_ready": {
+            "type": "boolean",
+            "title": "Employment Ready"
+          },
+          "employee_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Number"
+          },
+          "employment_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmploymentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "continuous_service_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuous Service Date"
+          },
+          "probation_end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation End Date"
+          },
+          "probation_completed_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probation Completed Date"
+          },
+          "service_details_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Details Source"
+          },
+          "supervisor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supervisor Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
+          },
+          "employment_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmploymentStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "name",
+          "number",
+          "department_id",
+          "grade_id",
+          "mailbox_ready",
+          "email_verified",
+          "employment_ready",
+          "status"
+        ],
+        "title": "OrganisationStaffRow"
+      },
       "OrganisationStatus": {
         "type": "string",
         "enum": [
@@ -206694,7 +206922,7 @@
           "failing_checks"
         ],
         "title": "ProbeReport",
-        "description": "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending`` or\n``email_outbox.dead_last_window``."
+        "description": "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending``, ``email_outbox.lost_warnings``,\n``email_outbox.dead_last_hour`` or ``email_outbox.dead_last_window``."
       },
       "ProblemCreate": {
         "properties": {
@@ -220471,6 +220699,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "current_sign_in": {
+            "type": "boolean",
+            "title": "Current Sign In",
+            "default": false
           }
         },
         "type": "object",
@@ -224592,6 +224825,16 @@
             "title": "Version",
             "description": "Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409."
           },
+          "employment_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmploymentStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "department_name": {
             "anyOf": [
               {
@@ -224636,16 +224879,6 @@
               }
             ],
             "title": "End Date"
-          },
-          "employment_status": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EmploymentStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",
@@ -226330,6 +226563,32 @@
           "expires_at"
         ],
         "title": "StepUpPublic"
+      },
+      "StepUpRefusalBody": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "`step_up_required` when a recent code is needed; left out for every other refusal. Match on this, never on detail."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "StepUpRefusalBody",
+        "description": "A 403 from a route that can ask for a recent code (ADR-0070): the readable\n``detail``, and ``code`` when a code is what is missing."
       },
       "StepUpRequest": {
         "properties": {

@@ -220,11 +220,17 @@ session secret from its cookie (`packages/auth`, `sessionLockResponse`):
   the origin of that session's app only. Each session has its own, so one person can
   unlock two devices at the same time.
 - An unlock and the other apps it opens are one transaction: all of them or none.
+- `state` has a limit of 300 a minute and each unlock route of 30, for each session and
+  not for each address: a staff app
+  asks from its own server, so its address is shared by everybody at work.
 - An unlock changes the idle clock only: not `signed_in_at`, not the authenticator or
   "Confirm it's you" stamps. A session revoked or over during the check stays so.
 - `POST /auth/sessions/logout` of a staff app ends every session of the same sign-in
   (`sessions.end_sign_in`); of the account session, that session and the staff apps
   opened from it. `auth.barrels.gd` does this with the session a new sign-in replaces.
-  Other devices keep theirs.
+  Other devices keep theirs. "Your devices" in the account app ends a session of another
+  device the same way.
+- A read that nobody asked for is no activity: a timer sends `X-Background-Request: 1`,
+  and GMS Admin does not read again by itself when the connection returns.
 
 Tests: `tests/auth/test_session_lock.py`.

@@ -1,3 +1,7 @@
+import {
+  BARRELS_SUPPORT_EMAIL,
+  BARRELS_SUPPORT_HREF,
+} from "@barrelsgd/ui/lib/support";
 import type { Metadata } from "next";
 import { env } from "@/lib/env";
 
@@ -73,6 +77,19 @@ export default function AboutPage() {
             keep the Grenada Meteorological Service named as the source.
           </li>
         </ul>
+      </section>
+
+      <section aria-labelledby="help" className="space-y-2">
+        <h2 className="text-gm-heading text-heading-sm font-semibold" id="help">
+          Problems with this website
+        </h2>
+        <p className="text-body">
+          Email Barrels Grenada at{" "}
+          <a className="text-gm-blue-ink underline" href={BARRELS_SUPPORT_HREF}>
+            {BARRELS_SUPPORT_EMAIL}
+          </a>
+          .
+        </p>
       </section>
     </div>
   );

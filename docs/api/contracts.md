@@ -505,7 +505,8 @@ member of a non-entitled organisation 403. Organisation owners and admins
 request access with `POST /models/access-requests`; staff with
 `gmsdash.access.review` list them (`GET /models/access-requests`) and decide
 (`POST /models/access-requests/{id}/decision`), which enables the `gmsdash`
-entitlement. `GET /models/organisations` and `GET /models/access` support the
+entitlement; a superuser who approves needs a fresh step-up (403
+`step_up_required`). `GET /models/organisations` and `GET /models/access` support the
 gmsdash app. Ingestion is off unless `MODELS_GUIDANCE_ENABLED`. See
 `apps/api/fastapi/src/models_guidance/AGENTS.md`.
 
@@ -899,7 +900,7 @@ everyday rule (30 days, 14 idle) unless the person is privileged, so clients mus
 absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
 the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
 `session_idle`, and the session is revoked. An idle session of a staff app answers `session_locked`
-instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. The code of a revoked session is on the first refusal only: a repeat
+instead and is kept: `POST /auth/sessions/unlock` opens it again with a passkey or the password. `POST /auth/sessions/state` allows 300 requests a minute for each session, `unlock` and `unlock/options` 30 (429 after that). `DELETE /auth/users/me/security/sessions/{session_id}` on a staff app ends the whole sign-in of that browser, on an account session also its staff apps, on any other app that app only. The code of a revoked session is on the first refusal only: a repeat
 exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
 validation (plain 401) before the session check, so clients must not rely on the code being
 present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is
@@ -1615,11 +1616,15 @@ check is proposed in a GitHub issue.
   `expire_cap_alerts`. `never` and `unknown` are not failures: a fresh environment or a
   Redis flush leaves no time, which is not the same as a broken job. A failed run does not
   refresh the time, so a job that keeps failing still goes stale.
-- `email_outbox`: `pending`, `stale_pending` (due more than `OUTBOX_STALE_MINUTES` ago),
-  and `dead_last_window` (dead in `OUTBOX_DEAD_WINDOW_HOURS`) for `email.send` and
-  `email.deliver` rows.
+- `email_outbox`: `pending` and `stale_pending` count `email.send` and `email.deliver`
+  rows. Overdue means more than `OUTBOX_STALE_MINUTES` past the planned try, so a mail that
+  waits hours for its next try is only pending. `dead_last_window` counts the emails lost in
+  `OUTBOX_DEAD_WINDOW_HOURS`: every try failed, or their useful time ran out; notification
+  emails too. `dead_last_hour` counts those of the last hour and `lost_warnings` those of the
+  window that carried a weather warning. An address the provider refused is not counted.
 - `healthy` is true only when every enabled feed is `fresh`, no alerting job is `stale`,
-  and the email backlog is at or under `OUTBOX_ALERT_THRESHOLD`. `telemetry_available:
+  `stale_pending` is at or under `OUTBOX_ALERT_THRESHOLD`, no warning email was lost, and
+  fewer than 5 emails were lost in an hour and fewer than 10 in the window. `telemetry_available:
   false` means the success times could not be read, so `healthy` is false.
 
 `GET /api/v1/monitoring/admin/freshness/probe` is the token-free uptime check for
@@ -1627,7 +1632,8 @@ Better Stack. It takes `Authorization: Bearer <MONITORING_PROBE_TOKEN>` (a heade
 query string) and answers 200 `{healthy: true, checked_at, failing_checks: []}` when
 `healthy` above is true, or 503 with the same shape and failing check names such as
 `feed:cap_feeds`, `job:enqueue_booking_reminders`, `telemetry`,
-`email_outbox.stale_pending` or `email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
+`email_outbox.stale_pending`, `email_outbox.lost_warnings`, `email_outbox.dead_last_hour`
+or `email_outbox.dead_last_window`. A missing or wrong secret gets 401, an unset secret 404,
 and more than 60 calls a minute from one address 429. It carries no counts or recipients.
 
 Success times are written to Redis (`telemetry:v1:<env>:feed-success` for feeds,
@@ -2479,7 +2485,7 @@ Leave balances come only from the append-only `hr.leave_balance_event` ledger, w
 
 ### Employee membership and account security
 
-Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
+Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. Each session carries `current_sign_in` (default false): true for every app of the sign-in that asks, so a page can end the other devices and keep this browser signed in. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
 
 Managed HR workflows must be created through their form submission endpoints. Public generic workflow creation cannot attach a new workflow to a managed HR record. Finalization validates the record's authoritative workflow and department before status or balance changes. The dashboard honours `roster.view` for department data and preserves personal roster access when that permission is absent.
 
@@ -3710,6 +3716,13 @@ or duplicate is 409, and each accepted write records history in the same
 transaction. Records are deactivated, never deleted. Staff and grant holders are
 Barrels Login users referenced by id; names come from the auth service.
 
+**Recent code:** a superuser who gives or takes away a building, links a
+contractor's organisation, adds a staff member, switches a contractor or staff member
+on or off, moves a staff member to another contractor, or sets a site's client or
+contractors needs a fresh step-up (403 `step_up_required`, ADR-0070 section 3). A
+`janitorial.scope.manage` or `janitorial.staff.manage` holder does not. A new name, role
+or badge number needs none.
+
 **Scope:** role permissions say what a user may do; active building grants say
 where. Superusers and `janitorial.scope.manage` holders act on every building;
 anyone else only on granted buildings (none by default).
@@ -3976,6 +3989,10 @@ accept optional `organisation_id`; legacy omitted context remains superuser-only
 `StaffSetup.organisation_id` reports employment ownership, or an initial credential
 department if employment has not yet been recorded. `StaffInput.organisation_id`
 is optional for compatibility but, when supplied, must match the saved department.
+
+`GET /hr/org/staff` adds optional `employment_status` to each row. Its value is
+null when no employment is recorded. The read still requires organisation-wide
+`hr.staff.read`.
 
 `StaffSetup.version` (optional in the schema, so that a client newer than the API still reads the rows; the server always fills it) is an opaque short hash of the stored state the two HR Setup forms can
 change: of the employment its department, grade, employee number, type, start, continuous

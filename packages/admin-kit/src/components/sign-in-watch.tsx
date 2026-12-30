@@ -16,6 +16,10 @@ const MINUTE = 60_000;
 const LOCK_WARNING_MS = 5 * MINUTE;
 const END_WARNING_MS = 10 * MINUTE;
 const CHECK_EVERY_MS = 15_000;
+/** How often an API without a lock is asked whether it has one by now. */
+const ASK_AGAIN_MS = MINUTE;
+/** How long a page stays open when the server has never said when it locks. */
+const UNTOLD_IDLE_MS = 60 * MINUTE;
 /** Typing is reported at most this often, and sooner once the warning shows. */
 const REPORT_EVERY_MS = 5 * MINUTE;
 const REPORT_SOON_MS = 10_000;
@@ -27,8 +31,31 @@ const CLOCK = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
+/** On the cover, to tell its forms from those behind it. */
+const COVER_MARK = "data-sign-in-cover";
+const isOnCover = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(`[${COVER_MARK}]`) !== null;
+
+/** What a form holds: also the fields without a name, which only the page reads. */
+function contentOf(form: HTMLFormElement): string {
+  const held = [...form.elements].map((field) => {
+    if (field instanceof HTMLSelectElement) {
+      return [...field.selectedOptions].map(({ value }) => value);
+    }
+    if (field instanceof HTMLTextAreaElement) return field.value;
+    if (!(field instanceof HTMLInputElement)) return null;
+    const files = [...(field.files ?? [])].map(
+      ({ lastModified, name, size }) => [name, size, lastModified]
+    );
+    return [field.value, field.checked, files];
+  });
+  return JSON.stringify(held);
+}
+
 /** The app's own sign-in and sign-out routes. */
 const SIGN_IN_PATHS = "/auth/";
+const isSignInForm = (form: HTMLFormElement) =>
+  form.getAttribute("action")?.startsWith(SIGN_IN_PATHS) === true;
 
 type Cover = Extract<LockAnswer, { kind: "ended" | "locked" | "other" }>;
 
@@ -39,6 +66,8 @@ interface Watched {
   /** How long the page may be left alone: the longest time to the lock seen so far. */
   readonly idleMs: number;
   readonly locksAt: number | null;
+  /** The API has no lock yet: the page works as it did before there was one. */
+  readonly noLock: boolean;
   readonly now: number;
 }
 
@@ -47,6 +76,7 @@ const UNKNOWN: Watched = {
   endsAt: null,
   idleMs: 0,
   locksAt: null,
+  noLock: false,
   now: 0,
 };
 
@@ -69,6 +99,15 @@ const COVER_NOW: LockAnswer = {
   password: true,
 };
 const ENDED: LockAnswer = { kind: "ended" };
+/**
+ * The answers after which a held form is sent. An app that does not cover the page for
+ * somebody else ("other") refuses their change itself, and names them.
+ */
+const GOES_ON = new Set<LockAnswer["kind"]>(["none", "open", "other"]);
+const CHANGED_MEANWHILE =
+  "Not sent, because something in it changed while we checked your sign-in. Look at it, then send it again.";
+const NOT_SENT =
+  "Not sent, because we could not check your sign-in. What you typed is still here. Check the connection, then send it again.";
 
 /**
  * What this computer's own clock makes of the page, for the time that the server says
@@ -76,13 +115,16 @@ const ENDED: LockAnswer = { kind: "ended" };
  * as the lock allows or the sign-in ends.
  */
 function coverDue(
-  { cover, endsAt, idleMs, locksAt }: Watched,
+  { cover, endsAt, idleMs, locksAt, noLock }: Watched,
   lastInput: number,
   now: number
 ): LockAnswer | null {
-  if (cover) return null;
+  if (cover || noLock) return null;
   if (endsAt !== null && now >= endsAt) return ENDED;
-  if (locksAt === null || now < locksAt) return null;
+  if (locksAt === null) {
+    return now >= lastInput + UNTOLD_IDLE_MS ? COVER_NOW : null;
+  }
+  if (now < locksAt) return null;
   // Nobody was here in the minutes before the lock, or not for the whole time since.
   const left =
     lastInput < locksAt - LOCK_WARNING_MS || now >= lastInput + idleMs;
@@ -90,13 +132,20 @@ function coverDue(
 }
 
 /** Close to the lock or the end, or not known yet. */
-function isNear({ endsAt, locksAt }: Watched, now: number) {
+function isNear({ endsAt, locksAt, noLock }: Watched, now: number) {
+  if (noLock) return false;
   return (
     endsAt === null ||
     locksAt === null ||
     now >= endsAt - END_WARNING_MS ||
     now >= locksAt - LOCK_WARNING_MS
   );
+}
+
+/** Whether the page asks by itself where the sign-in stands. */
+function isAskDue(watched: Watched, now: number) {
+  if (watched.cover || isNear(watched, now)) return true;
+  return watched.noLock && now >= watched.now + ASK_AGAIN_MS;
 }
 
 /** What the last answer makes of the page. */
@@ -113,16 +162,21 @@ function after(
         endsAt: now + answer.endsInMs,
         idleMs: Math.max(watched.idleMs, answer.locksInMs),
         locksAt: now + answer.locksInMs,
+        noLock: false,
         now,
       };
     case "locked":
     case "ended":
-      return { ...watched, cover: answer, now };
+      return { ...watched, cover: answer, noLock: false, now };
+    case "none":
+      // A page that is covered already stays so: no proof was given.
+      return { ...UNKNOWN, cover: watched.cover, noLock: true, now };
     case "other":
       // A covered page never opens for somebody else.
       return {
         ...watched,
         cover: coverOthers || watched.cover ? answer : null,
+        noLock: false,
         now,
       };
     default:
@@ -132,12 +186,20 @@ function after(
 
 function useWatch(account: string, coverOthers: boolean) {
   const [watched, setWatched] = useState(UNKNOWN);
+  /** A form that was held and could not go: what was typed is still only here. */
+  const [unsent, setUnsent] = useState<{
+    form: HTMLFormElement;
+    why: string;
+  } | null>(null);
   const latest = useRef(watched);
-  const lastInput = useRef(0);
+  /** The last press or key; opening the page is the first. */
+  const lastInput = useRef(Number.POSITIVE_INFINITY);
   const lastReport = useRef(0);
   /** The number of the last question, and of the last one whose answer was used. */
   const asked = useRef(0);
   const used = useRef(0);
+  /** The question asked when somebody last came back: until it is answered, a form waits. */
+  const cameBack = useRef(0);
 
   const apply = useCallback(
     (answer: LockAnswer) => {
@@ -145,6 +207,8 @@ function useWatch(account: string, coverOthers: boolean) {
       const next = after(before, answer, coverOthers);
       latest.current = next;
       setWatched(next);
+      // The person went on to another page: nothing is waiting to be sent any more.
+      setUnsent((held) => (held?.form.isConnected ? held : null));
       if (before.cover && !next.cover) {
         window.dispatchEvent(new Event(SIGN_IN_OPEN_EVENT));
       }
@@ -166,26 +230,30 @@ function useWatch(account: string, coverOthers: boolean) {
       const number = asked.current;
       const answer = await askSession(account, { active });
       // Answers can overtake each other: an older one never replaces a newer one.
-      if (number < used.current) return;
-      if (answer.kind !== "unknown") used.current = number;
-      apply(answer);
+      if (number >= used.current) {
+        if (answer.kind !== "unknown") used.current = number;
+        apply(answer);
+      }
+      return answer.kind;
     },
     [account, apply]
   );
 
   useEffect(() => {
+    lastInput.current = Math.min(lastInput.current, Date.now());
     const coverIfDue = () => {
       const due = coverDue(latest.current, lastInput.current, Date.now());
       if (due) take(due);
     };
     const check = async () => {
       if (document.hidden) return;
-      if (!(latest.current.cover || isNear(latest.current, Date.now()))) return;
+      if (!isAskDue(latest.current, Date.now())) return;
       coverIfDue();
       await ask(false);
     };
     const refused = (event: Event) => {
-      event.preventDefault();
+      // Without a lock the caller sends the person to sign in, as before.
+      if (!latest.current.noLock) event.preventDefault();
       ask(false);
     };
     // Somebody comes back to the page: it may be another person by now.
@@ -193,6 +261,7 @@ function useWatch(account: string, coverOthers: boolean) {
       if (document.hidden) return;
       coverIfDue();
       ask(false);
+      cameBack.current = asked.current;
     };
     const first = setTimeout(check, 0);
     const timer = setInterval(check, CHECK_EVERY_MS);
@@ -209,13 +278,14 @@ function useWatch(account: string, coverOthers: boolean) {
   }, [ask, take]);
 
   useEffect(() => {
-    const act = () => {
+    const act = (event: Event) => {
       const { cover, locksAt } = latest.current;
       if (cover) return;
       const now = Date.now();
       const due = coverDue(latest.current, lastInput.current, now);
       if (due) {
         // Somebody came back before the next check: this press must not act.
+        event.stopImmediatePropagation();
         take(due);
         ask(false);
         return;
@@ -239,40 +309,83 @@ function useWatch(account: string, coverOthers: boolean) {
   }, [ask, take]);
 
   useEffect(() => {
+    // While the page is covered no press reaches what is behind: the page could be left
+    // for another, and what was typed with it.
+    const stop = (event: Event) => {
+      if (!latest.current.cover || isOnCover(event.target)) return;
+      event.stopImmediatePropagation();
+      // The browser's own keys, such as those for reloading, still work.
+      if (event.type === "click") event.preventDefault();
+    };
+    window.addEventListener("click", stop, { capture: true });
+    window.addEventListener("keydown", stop, { capture: true });
+    return () => {
+      window.removeEventListener("click", stop, { capture: true });
+      window.removeEventListener("keydown", stop, { capture: true });
+    };
+  }, []);
+
+  useEffect(() => {
     const waiting = new WeakSet<HTMLFormElement>();
     const checked = new WeakSet<HTMLFormElement>();
+    const send = async (
+      form: HTMLFormElement,
+      submitter: HTMLElement | null
+    ) => {
+      const pressed = contentOf(form);
+      const said = await ask(true);
+      waiting.delete(form);
+      const { endsAt } = latest.current;
+      if (endsAt !== null && Date.now() >= endsAt - SEND_NEEDS_MS) take(ENDED);
+      // Covered: it stays as typed, and is sent again after the unlock.
+      if (latest.current.cover || !form.isConnected) return;
+      if (!GOES_ON.has(said)) {
+        setUnsent({ form, why: NOT_SENT });
+        return;
+      }
+      if (contentOf(form) !== pressed) {
+        setUnsent({ form, why: CHANGED_MEANWHILE });
+        return;
+      }
+      checked.add(form);
+      form.requestSubmit(submitter?.isConnected ? submitter : null);
+      // The browser's own check of the fields can stop it without an event.
+      checked.delete(form);
+    };
+    // One that waits is held whatever is known by now: pressed again, it would go twice.
+    const isHeld = (form: HTMLFormElement) =>
+      !isSignInForm(form) &&
+      (waiting.has(form) ||
+        used.current < cameBack.current ||
+        isNear(latest.current, Date.now()));
     // Before React and before the browser: a form sent as the page locks would come
     // back as a sign-in page, without what was typed.
     const hold = (event: SubmitEvent) => {
       const form = event.target;
       if (!(form instanceof HTMLFormElement) || checked.delete(form)) return;
-      if (latest.current.cover || !isNear(latest.current, Date.now())) return;
-      if (form.getAttribute("action")?.startsWith(SIGN_IN_PATHS)) return;
+      if (latest.current.cover) {
+        // Only the cover's own forms: Enter can still reach a field behind it.
+        if (isOnCover(form)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (!isHeld(form)) {
+        setUnsent(null);
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
       if (waiting.has(form)) return;
       waiting.add(form);
-      const { submitter } = event;
-      const send = async () => {
-        await ask(true);
-        waiting.delete(form);
-        const { endsAt } = latest.current;
-        if (endsAt !== null && Date.now() >= endsAt - SEND_NEEDS_MS)
-          take(ENDED);
-        // Covered: it stays as typed, and is sent again after the unlock.
-        if (latest.current.cover || !form.isConnected) return;
-        checked.add(form);
-        form.requestSubmit(submitter?.isConnected ? submitter : null);
-        // The browser's own check of the fields can stop it without an event.
-        checked.delete(form);
-      };
-      send();
+      setUnsent(null);
+      send(form, event.submitter);
     };
     window.addEventListener("submit", hold, { capture: true });
     return () => window.removeEventListener("submit", hold, { capture: true });
   }, [ask, take]);
 
-  return { ask, take, watched };
+  return { ask, take, unsent, watched };
 }
 
 /** What is about to happen, or nothing. The end of the sign-in comes first. */
@@ -313,7 +426,17 @@ function LockScreen({
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    const shown = dialog.current;
+    // A key pressed here is for the cover only, not for the page's own shortcuts.
+    const keep = (event: Event) => event.stopPropagation();
+    shown?.addEventListener("keydown", keep);
+    return () => shown?.removeEventListener("keydown", keep);
+  }, []);
+  useEffect(() => {
     dialog.current?.showModal();
+    // Browsers print a page without its backdrop: what is behind stays off the paper.
+    document.body.classList.add("print:invisible");
+    return () => document.body.classList.remove("print:invisible");
   }, []);
   const canUnlock =
     cover.kind === "locked" && (cover.passkey || cover.password);
@@ -321,11 +444,12 @@ function LockScreen({
     <dialog
       aria-labelledby={title}
       // The width is forced: the shell's centred layout sets one on its children.
-      className="bg-background text-foreground pointer-events-auto m-auto w-full max-w-sm! space-y-4 rounded-xl border p-6 backdrop:bg-(--background)"
+      className="bg-background text-foreground pointer-events-auto m-auto w-full max-w-sm! space-y-4 rounded-xl border p-6 backdrop:bg-(--background) print:visible"
       onCancel={(event) => event.preventDefault()}
       // A browser can close it on a second Escape all the same.
       onClose={() => dialog.current?.showModal()}
       ref={dialog}
+      {...{ [COVER_MARK]: "" }}
     >
       <h2 className="text-xl font-semibold" id={title}>
         {TITLES[cover.kind]}
@@ -385,11 +509,13 @@ function LockScreen({
 /**
  * Watches the sign-in of a staff page (ADR-0086): counts typing and clicking as
  * activity, warns before the page locks or the sign-in ends, holds a form that is sent
- * at that moment until the server has said it is open, and covers the page once it is not. The page behind stays as it is, so unlocking gives back what was typed. The
- * server refuses every read and write while it is locked, whatever this shows.
+ * at that moment, or as somebody comes back to the page, until the server has said it is
+ * open, and covers the page once it is not. The page behind stays as it is, so unlocking
+ * gives back what was typed. The server refuses every read and write while it is locked,
+ * whatever this shows.
  */
 export function SignInWatch(props: SignInWatchProps) {
-  const { ask, take, watched } = useWatch(
+  const { ask, take, unsent, watched } = useWatch(
     props.account,
     props.coverOthers === true
   );
@@ -397,23 +523,36 @@ export function SignInWatch(props: SignInWatchProps) {
     return <LockScreen {...props} cover={watched.cover} onAnswer={take} />;
   }
   const warning = warningOf(watched);
-  if (!warning) return null;
-  return (
-    <div
-      className="border-warning bg-warning/10 text-foreground flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2 text-sm lg:px-6"
-      role="status"
+  const notSent = unsent ? (
+    // Over the page: the button that was pressed can be far below the bar. It takes no
+    // press itself, so it neither covers a button nor closes a dialog.
+    <p
+      className="bg-background text-foreground border-destructive pointer-events-none fixed inset-x-4 bottom-24 z-60 mx-auto max-w-md rounded-xl border p-4 text-sm shadow-lg print:hidden"
+      role="alert"
     >
-      <p>{warning.text}</p>
-      {warning.stay ? (
-        <Button
-          className="min-h-9 pointer-coarse:min-h-11"
-          onClick={() => ask(true)}
-          type="button"
-          variant="outline"
-        >
-          Stay signed in
-        </Button>
-      ) : null}
-    </div>
+      {unsent.why}
+    </p>
+  ) : null;
+  if (!warning) return notSent;
+  return (
+    <>
+      {notSent}
+      <div
+        className="border-warning bg-warning/10 text-foreground flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2 text-sm lg:px-6"
+        role="status"
+      >
+        <p>{warning.text}</p>
+        {warning.stay ? (
+          <Button
+            className="min-h-9 pointer-coarse:min-h-11"
+            onClick={() => ask(true)}
+            type="button"
+            variant="outline"
+          >
+            Stay signed in
+          </Button>
+        ) : null}
+      </div>
+    </>
   );
 }

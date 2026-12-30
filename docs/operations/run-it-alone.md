@@ -344,9 +344,8 @@ acceptance sheet, step 3). Never practise on production,
 `https://cap.barrels.gd/desk`, where a new warning starts as **Actual** and
 reaches real subscribers. To tell them apart, read the address bar (`staging` in
 the host name) and the **Status** line on the alert page (`Exercise` or
-`Actual`). An **Actual** alert on staging also reaches real subscribers: read
-"Who an Actual test alert reaches" in the acceptance sheet first, and use
-Exercise.
+`Actual`). Staging refuses to publish an **Actual** alert and says so; set
+**Status** to Exercise there.
 
 **Issue ([phone] works: the desk is a web page).**
 

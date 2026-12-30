@@ -50,6 +50,16 @@ export function DeskErrorNotice({
         </ul>
       ) : null}
       {error.kind === "session" ? <SignInLink /> : null}
+      {error.kind === "two-step" ? (
+        <a
+          className="text-info block w-fit font-medium underline"
+          href="/desk/signin"
+          rel="noopener"
+          target="_blank"
+        >
+          Sign in (opens a new tab)
+        </a>
+      ) : null}
       {action}
     </div>
   );

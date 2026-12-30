@@ -10,12 +10,14 @@ vi.mock("@barrelsgd/ui/components/consent-prompt", () => ({
 const INDEPENDENCE = /independent Barrels Grenada project/u;
 
 describe("elections SiteFooter", () => {
-  it("keeps the independence line and links the Barrels support address", () => {
+  it("keeps the independence line and links the contact page, not the mailbox", () => {
     render(<SiteFooter />);
     expect(screen.getByText(INDEPENDENCE)).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "support@barrels.gd" })
-    ).toHaveAttribute("href", "mailto:support@barrels.gd");
+    expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute(
+      "href",
+      "https://barrels.gd/contact/"
+    );
+    expect(screen.queryByText("support@barrels.gd")).toBeNull();
   });
 
   it("gives the footer links and the evidence marks a 44 px tap box", () => {
@@ -24,6 +26,7 @@ describe("elections SiteFooter", () => {
       "Learning guides",
       "Search the site",
       "Sources and methods",
+      "Contact us",
     ]) {
       expect(screen.getByRole("link", { name })).toHaveClass("min-h-11");
     }

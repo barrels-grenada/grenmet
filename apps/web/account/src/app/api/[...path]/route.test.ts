@@ -68,6 +68,20 @@ describe("API proxy route: response caching", () => {
   });
 });
 
+describe("API proxy route: two-step sign-in is missing", () => {
+  // This app always gets its token, so the API itself refuses the call.
+  it("passes the refusal on with its words", async () => {
+    const detail =
+      "Sign in again with your authenticator or recovery code before using privileged staff tools";
+    signedIn(Response.json({ detail }, { status: 403 }));
+
+    const response = await GET(request("/api/v1/auth/users/me"));
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ detail });
+  });
+});
+
 describe("API proxy route: the download of your data", () => {
   const ANN = "11111111-1111-4111-8111-111111111111";
   const BEN = "22222222-2222-4222-8222-222222222222";

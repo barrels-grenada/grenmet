@@ -55,6 +55,7 @@ describe("decideGate", () => {
     expect(decideGate({ ...staffer, is_superuser: false }, "token")).toEqual({
       status: "refused",
       email: "owner@barrels.gd",
+      userId: "a1",
     });
   });
 

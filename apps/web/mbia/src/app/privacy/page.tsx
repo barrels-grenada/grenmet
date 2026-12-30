@@ -15,12 +15,11 @@ export default function PrivacyPage() {
     <>
       <SectionHero
         dek="What this website collects, how long we keep it, and how to ask about it."
-        eyebrow="Grenada Airports Authority"
         title="Privacy"
       />
-      <div className="text-gaa-muted mx-auto max-w-3xl space-y-8 px-4 py-14 leading-relaxed lg:px-8">
+      <div className="text-gaa-muted mx-auto max-w-[80rem] space-y-10 px-5 py-12 leading-relaxed lg:py-20 [&>section]:max-w-[70ch]">
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Reading the site
           </h2>
           <p className="mt-2">
@@ -29,7 +28,7 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Contact form
           </h2>
           <p className="mt-2">
@@ -39,7 +38,7 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Request forms
           </h2>
           <p className="mt-2">
@@ -55,7 +54,7 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Page feedback
           </h2>
           <p className="mt-2">
@@ -65,7 +64,7 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Spam protection
           </h2>
           <p className="mt-2">
@@ -76,7 +75,7 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             How long we keep it
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -93,7 +92,7 @@ export default function PrivacyPage() {
           </ul>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Questions or requests
           </h2>
           <p className="mt-2">

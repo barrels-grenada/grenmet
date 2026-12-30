@@ -124,6 +124,9 @@ export async function signInAction(
 
 /** Where "Sign out of Barrels on this phone" lands: its own page, never `all=1`. */
 const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone" as Route;
+/** The same when the API did not confirm it: the page then claims less. */
+const SIGNED_OUT_UNCONFIRMED_PATH =
+  "/signed-out?done=phone-unconfirmed" as Route;
 const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 
 /**
@@ -166,16 +169,16 @@ async function endSession({
   if (sessions === "ask") redirect(whoIsSigningInPath(null));
 
   const sessionToken = await readSessionCookie();
-  let endedAll = false;
+  let ended = false;
 
   if (sessionToken) {
     try {
       if (sessions === "all") {
         await logoutAllSessions(sessionToken);
-        endedAll = true;
       } else {
         await logoutSession(sessionToken);
       }
+      ended = true;
     } catch {
       // Clearing the local cookie still signs the browser out even if the upstream
       // session is already gone.
@@ -185,7 +188,12 @@ async function endSession({
   await clearSessionCookie();
   // Only a confirmed end of every session may land on the page that says so;
   // otherwise the plain signed-out page tells the truth (this browser only).
-  if (returnTo === SIGNED_OUT_ALL_PATH && !endedAll) redirect("/signed-out");
+  if (returnTo === SIGNED_OUT_ALL_PATH && !(ended && sessions === "all")) {
+    redirect("/signed-out");
+  }
+  if (returnTo === SIGNED_OUT_THIS_DEVICE_PATH && !ended) {
+    redirect(SIGNED_OUT_UNCONFIRMED_PATH);
+  }
   redirect(returnTo ?? "/");
 }
 
@@ -275,7 +283,7 @@ export async function resetPasswordAction(
   return {
     done: {
       email: saved.email ?? "",
-      passwordReady: saved.password_ready ?? true,
+      passwordReady: saved.password_ready ?? null,
       returnTo: await takeResetReturn(),
     },
     error: null,

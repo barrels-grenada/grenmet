@@ -10,6 +10,15 @@ import { PasswordField } from "@/components/password-field";
 import { SignInForm } from "@/components/SignInForm";
 import { signInPath } from "@/lib/sign-in-links";
 
+function nextStep(passwordReady: boolean | null): string {
+  if (passwordReady === null) {
+    return "Sign in to go on. If your new password does not work yet, use a code sent to your email.";
+  }
+  return passwordReady
+    ? "Sign in with your new password to go on."
+    : "Sign in with a code sent to your email to go on.";
+}
+
 interface ResetPasswordFormProps {
   token: string;
 }
@@ -31,12 +40,14 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         >
           <p className="text-foreground font-medium">Password changed</p>
           <p className="text-muted-foreground mt-1">
-            {passwordReady
-              ? "Sign in with your new password to go on."
-              : "Sign in with a code sent to your email to go on."}
+            {nextStep(passwordReady)}
           </p>
         </div>
-        {passwordReady ? (
+        {passwordReady === false ? (
+          <Link className={cn(primaryButtonClass, "block")} href={codeHref}>
+            Sign in
+          </Link>
+        ) : (
           <SignInForm
             appName={null}
             askWhenSignedIn
@@ -44,10 +55,6 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             email={email}
             returnTo={returnTo}
           />
-        ) : (
-          <Link className={cn(primaryButtonClass, "block")} href={codeHref}>
-            Sign in
-          </Link>
         )}
       </div>
     );

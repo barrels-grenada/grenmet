@@ -41,4 +41,8 @@ export const securitySessionPublicSchema = z.object({
    * Expires At
    */
   expires_at: z.iso.datetime(),
+  /**
+   * Current Sign In
+   */
+  current_sign_in: z.boolean().optional().default(false),
 });

@@ -266,7 +266,11 @@ async def replace_recovery_codes(
     response_model=Message,
     status_code=200,
     summary="Revoke one of your sessions",
-    description="Revokes only a session owned by the authenticated user.",
+    description=(
+        "Revokes only a session owned by the authenticated user. A staff app ends with "
+        "the whole sign-in of its browser (its account session and its other staff "
+        "apps), an account session with its staff apps; any other app ends alone."
+    ),
     responses={404: {"model": ApiError, "description": "Session not found"}},
 )
 async def revoke_security_session(

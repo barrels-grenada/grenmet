@@ -115,7 +115,10 @@ export async function keepAppSession(
   const account = request.nextUrl.searchParams.get("account");
   const token = request.cookies.get(config.sessionCookieName)?.value;
   if (!(account && token)) return null;
-  const open = await sessionAccountId(config, token).catch(() => null);
+  // In the background: comparing must not keep somebody else's session alive.
+  const open = await sessionAccountId(config, token, {
+    background: true,
+  }).catch(() => null);
   if (open !== account) return null;
   const returnTo =
     getSafeLocalReturnTo(request.nextUrl.searchParams.get("returnTo")) ?? "/";

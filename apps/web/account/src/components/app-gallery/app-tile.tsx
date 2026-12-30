@@ -36,7 +36,6 @@ export type ShelfKind = "yours" | "more";
  * 7 Dec 2026).
  */
 export const STORE_LINK = {
-  href: "https://barrels.gd",
   label: "See every Barrels app at barrels.gd",
 } as const;
 

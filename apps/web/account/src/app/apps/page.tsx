@@ -14,7 +14,7 @@ import { textLinkClass } from "@/components/form-styles";
 import { accountAppUrls } from "@/lib/account-app-urls";
 import { listAccountApps } from "@/lib/account-apps";
 import type { GalleryAccountApp } from "@/lib/app-gallery";
-import { galleryTile } from "@/lib/app-gallery";
+import { galleryTile, storeHref } from "@/lib/app-gallery";
 import { getAuthConfig } from "@/lib/auth-config";
 import { OTHER_ACCOUNT, OTHER_ACCOUNT_NOTICE } from "@/lib/page-account";
 import { requireSession } from "@/lib/session";
@@ -147,7 +147,7 @@ export default async function AppsPage({ searchParams }: PageProps) {
           shelf="more"
           title="More apps"
         />
-        <a className={textLinkClass} href={STORE_LINK.href}>
+        <a className={textLinkClass} href={storeHref()}>
           {STORE_LINK.label}
         </a>
       </div>

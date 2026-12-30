@@ -1,3 +1,4 @@
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import { checkWords } from "@/lib/desk/check-words";
 import { ACCOUNT_CHANGED, PAGE_OUT_OF_DATE } from "@/lib/desk/page-account";
 
@@ -19,6 +20,7 @@ export interface DeskError {
     | "schema"
     | "session"
     | "state"
+    | "two-step"
     | "unavailable"
     | "validation";
   status: number | null;
@@ -84,6 +86,38 @@ function describeAccount(error: unknown): DeskError | null {
     status: readStatus(error),
     title: `Not done: ${name} is signed in now.`,
   };
+}
+
+const TWO_STEP = {
+  "set-up": {
+    how: "Sign in to the desk in a new tab. The pages that follow show how to set up two-step sign-in.",
+    title: "Not done: your account has no two-step sign-in yet.",
+  },
+  "sign-in": {
+    how: "Sign in to the desk in a new tab, with your authenticator or a recovery code.",
+    title: "Not done: your sign-in did not use your authenticator.",
+  },
+} as const;
+
+/** Two-step sign-in is missing, so nothing was sent to the warning service. */
+function describeTwoStep(status: number, text: string): DeskError | null {
+  const problem = twoStepProblemIn(text);
+  if (!problem) return null;
+  const { how, title } = TWO_STEP[problem];
+  return {
+    items: [how, "Keep this page open, then try again here."],
+    kind: "two-step",
+    status,
+    title,
+  };
+}
+
+/**
+ * True when it is the sign-in that was refused. Reading the page again would then take
+ * away what was typed: it brings the other person's page, or the sign-in page.
+ */
+export function mustKeepPage({ kind }: DeskError): boolean {
+  return kind === "account" || kind === "two-step";
 }
 
 function readDetail(error: unknown): unknown {
@@ -164,6 +198,28 @@ function describeValidation(
   };
 }
 
+/** Refused: the policy, a missing two-step sign-in, or a missing permission. */
+function describeForbidden(error: unknown, text: string): DeskError {
+  const status = 403;
+  if (readCode(error) === SELF_APPROVAL_REFUSED) {
+    return {
+      items: [],
+      kind: "not-allowed",
+      status,
+      title:
+        "The approval policy does not let you approve a warning you wrote or edited. Ask a colleague who can approve warnings to approve it.",
+    };
+  }
+  return (
+    describeTwoStep(status, text) ?? {
+      items: text ? [text] : [],
+      kind: "not-allowed",
+      status,
+      title: "You do not have permission for this action.",
+    }
+  );
+}
+
 export function describeDeskError(error: unknown): DeskError {
   const status = readStatus(error);
   const detail = readDetail(error);
@@ -182,23 +238,7 @@ export function describeDeskError(error: unknown): DeskError {
           : "Your desk session has ended. Sign in again, then retry.",
     };
   }
-  if (status === 403 && readCode(error) === SELF_APPROVAL_REFUSED) {
-    return {
-      items: [],
-      kind: "not-allowed",
-      status,
-      title:
-        "The approval policy does not let you approve a warning you wrote or edited. Ask a colleague who can approve warnings to approve it.",
-    };
-  }
-  if (status === 403) {
-    return {
-      items: text ? [text] : [],
-      kind: "not-allowed",
-      status,
-      title: "You do not have permission for this action.",
-    };
-  }
+  if (status === 403) return describeForbidden(error, text);
   if (status === 422) return describeValidation(status, text, detail);
   if (status === 409 && readCode(error) === ALERT_CHANGED) {
     return { ...CHANGED, status };

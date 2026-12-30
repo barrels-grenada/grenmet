@@ -3,9 +3,9 @@
 Called by the app's own server with the session secret from its cookie, like the
 access-token exchange. What it means: ``src/auth/session_lock.py``."""
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from starlette.requests import Request
 
 from src.auth import session_lock
@@ -19,7 +19,7 @@ from src.auth.schemas import (
 from src.dependencies import SessionDep
 from src.models import ApiError
 from src.openapi_responses import RateLimitedBody
-from src.rate_limit import limiter
+from src.rate_limit import limiter, remember_session, session_address
 
 router = APIRouter(prefix="/auth/sessions", tags=["login"])
 
@@ -29,6 +29,25 @@ _REFUSED: dict[int | str, dict[str, Any]] = {
     409: {"model": ApiError, "description": "Another account is signed in now"},
 }
 _LIMITED = {"model": RateLimitedBody, "description": "Too many attempts"}
+
+
+# An app asks from its own server, so its address is shared by everybody at work: each
+# limit here counts for one session.
+def _state_request(request: Request, body: SessionStateRequest) -> SessionStateRequest:
+    remember_session(request, body.session_token)
+    return body
+
+
+def _lock_request(request: Request, body: SessionLockRequest) -> SessionLockRequest:
+    remember_session(request, body.session_token)
+    return body
+
+
+def _unlock_request(
+    request: Request, body: SessionUnlockRequest
+) -> SessionUnlockRequest:
+    remember_session(request, body.session_token)
+    return body
 
 
 @router.post(
@@ -42,11 +61,17 @@ _LIMITED = {"model": RateLimitedBody, "description": "Too many attempts"}
         "`active` counts what the person does on the page, such as typing. It never "
         "opens a locked session."
     ),
-    responses=_REFUSED,
+    responses={**_REFUSED, 429: _LIMITED},
 )
+# Every open page asks up to every ten seconds near the lock: room for fifty pages.
+@limiter.limit("300/minute", key_func=session_address)
 async def session_state(
-    session: SessionDep, body: SessionStateRequest
+    *,
+    request: Request,
+    session: SessionDep,
+    body: Annotated[SessionStateRequest, Depends(_state_request)],
 ) -> SessionStatePublic:
+    _ = request
     return await session_lock.state(session, body)
 
 
@@ -65,9 +90,12 @@ async def session_state(
         429: _LIMITED,
     },
 )
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=session_address)
 async def session_unlock_options(
-    *, request: Request, session: SessionDep, body: SessionLockRequest
+    *,
+    request: Request,
+    session: SessionDep,
+    body: Annotated[SessionLockRequest, Depends(_lock_request)],
 ) -> PasskeyOptionsPublic:
     _ = request
     options = await session_lock.unlock_options(session, body)
@@ -92,9 +120,12 @@ async def session_unlock_options(
         429: _LIMITED,
     },
 )
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=session_address)
 async def session_unlock(
-    *, request: Request, session: SessionDep, body: SessionUnlockRequest
+    *,
+    request: Request,
+    session: SessionDep,
+    body: Annotated[SessionUnlockRequest, Depends(_unlock_request)],
 ) -> SessionStatePublic:
     _ = request
     unlocked = await session_lock.unlock(session, body)

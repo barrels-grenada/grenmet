@@ -1,7 +1,7 @@
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import type { Metadata } from "next";
-import { Inter, Manrope } from "next/font/google";
+import { Overpass } from "next/font/google";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
@@ -11,19 +11,11 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { env } from "@/lib/env";
 
-const inter = Inter({
+const overpass = Overpass({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-overpass",
   fallback: ["system-ui", "sans-serif"],
   display: "swap",
-});
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  variable: "--font-manrope",
-  fallback: ["system-ui", "sans-serif"],
-  display: "swap",
-  weight: ["500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -43,11 +35,11 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
-      className={`${inter.variable} ${manrope.variable}`}
+      className={overpass.variable}
       lang="en"
       style={{ colorScheme: "light" }}
     >
-      <body className="bg-background text-foreground min-h-screen font-sans antialiased">
+      <body className="bg-background text-foreground min-h-screen font-sans text-[17px] leading-normal antialiased">
         <PublicEnvScript />
         <PostHogProvider app="mbia" privacyHref="/privacy">
           <SkipLink />

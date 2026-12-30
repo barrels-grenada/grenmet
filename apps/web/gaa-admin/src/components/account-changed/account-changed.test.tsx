@@ -1,8 +1,9 @@
+import { CHECK_SIGN_IN_EVENT } from "@barrelsgd/admin-kit/lib/session-lock";
 import { eregisterCreateRegisterObservation } from "@barrelsgd/api-client";
 import type { SessionUserPublic } from "@barrelsgd/auth";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AccountChangedError,
   accountClient,
@@ -84,7 +85,7 @@ it("says who opened the page and who is signed in now, until it is closed", asyn
   expect(dialog.textContent).toContain("Ann Joseph opened this page.");
   expect(dialog.textContent).toContain("What you typed is still here");
   expect(dialog.textContent).toContain(
-    "Ask Ben Baptiste first: the next step signs Ben Baptiste out of all staff apps on this computer"
+    "Ask Ben Baptiste first: the next step signs Ben Baptiste out here, and can end the other staff apps on this computer too"
   );
 
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -206,6 +207,35 @@ it("keeps the page where it is until a write goes through again", async () => {
 
   await save(Response.json({}, { status: 201 }));
   expect(waitsForItsAccount()).toBe(false);
+});
+
+describe("a write that is refused because the sign-in is locked or over", () => {
+  const looked = vi.fn();
+  beforeEach(() => {
+    looked.mockClear();
+    window.addEventListener(CHECK_SIGN_IN_EVENT, looked);
+  });
+  afterEach(async () => {
+    window.removeEventListener(CHECK_SIGN_IN_EVENT, looked);
+    await save(Response.json({}, { status: 201 }));
+  });
+
+  it("has the page look at its sign-in at once", async () => {
+    const { result } = await save(Response.json({}, { status: 401 }));
+    expect(result.response?.status).toBe(401);
+    expect(looked).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([201, 403, 422, 500])("does not for an answer %i", async (status) => {
+    await save(Response.json({}, { status }));
+    expect(looked).not.toHaveBeenCalled();
+  });
+
+  it("leaves a page alone that waits for its own person", async () => {
+    await save(Response.json(REFUSED, { status: 412 }));
+    await save(Response.json({}, { status: 401 }));
+    expect(looked).not.toHaveBeenCalled();
+  });
 });
 
 describe("a write that is still on its way", () => {

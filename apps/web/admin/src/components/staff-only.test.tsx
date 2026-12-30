@@ -5,7 +5,7 @@ import { StaffOnly } from "@/components/staff-only";
 const EMAIL_TEXT = /resident@example\.com/u;
 
 it("refuses non-staff, shows the signed-in account and offers the way out", () => {
-  render(<StaffOnly email="resident@example.com" />);
+  render(<StaffOnly account="a1" email="resident@example.com" />);
   expect(
     screen.getByRole("heading", { name: "Barrels staff only" })
   ).toBeTruthy();
@@ -17,12 +17,20 @@ it("refuses non-staff, shows the signed-in account and offers the way out", () =
     "You are signed in as resident@example.com, and that account does not have access."
   );
   expect(screen.getByRole("heading", { name: "Who to ask" })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Organisations" })).toBeNull();
   expect(
-    screen
-      .getByRole("button", { name: "Sign out of this console" })
-      .getAttribute("type")
-  ).toBe("submit");
+    screen.getByText(
+      "Signing out can also end your other staff apps in this browser."
+    )
+  ).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Organisations" })).toBeNull();
+  const signOut = screen.getByRole("button", {
+    name: "Sign out on this browser",
+  });
+  expect(signOut.getAttribute("type")).toBe("submit");
+  expect(signOut.closest("form")?.getAttribute("action")).toBe("/auth/logout");
+  expect(
+    new FormData(signOut.closest("form") as HTMLFormElement).get("account")
+  ).toBe("a1");
   expect(
     screen
       .getByRole("link", { name: "Go to your account" })
@@ -31,7 +39,7 @@ it("refuses non-staff, shows the signed-in account and offers the way out", () =
 });
 
 it("still explains the refusal when the email is not known", () => {
-  render(<StaffOnly />);
+  render(<StaffOnly account="a1" />);
   expect(
     screen.getByText("The account you are signed in with does not have access.")
   ).toBeTruthy();

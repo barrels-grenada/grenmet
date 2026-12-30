@@ -51,10 +51,13 @@ function problemFor(error: unknown): string {
  */
 export function PayrollStepUpForm({
   action = "view_pay",
+  offerPasskey = true,
   onVerified,
 }: {
   /** What a passkey approves: pay reads by default; the retry prompt says `other_admin`. */
   action?: PasskeyStepUpAction;
+  /** False where only superusers are asked: the API takes no passkey from them. */
+  offerPasskey?: boolean;
   onVerified?: () => void;
 }) {
   const router = useRouter();
@@ -129,15 +132,17 @@ export function PayrollStepUpForm({
       <Button disabled={busy} size="sm" type="submit">
         Verify code
       </Button>
-      <Button
-        disabled={passkeyBusy}
-        onClick={startPasskey}
-        size="sm"
-        type="button"
-        variant="outline"
-      >
-        Use your passkey
-      </Button>
+      {offerPasskey ? (
+        <Button
+          disabled={passkeyBusy}
+          onClick={startPasskey}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          Use your passkey
+        </Button>
+      ) : null}
       {done ? <p role="status">Verified. Try again.</p> : null}
       {problem ? <p role="alert">Problem: {problem}</p> : null}
     </form>

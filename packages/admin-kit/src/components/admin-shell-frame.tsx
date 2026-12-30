@@ -197,9 +197,11 @@ export function AdminShellFrame({
           ) : null}
           <div
             className={cn(
-              "min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 outline-none has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0",
+              "min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 outline-none has-data-[content-padding=false]:px-0 has-data-[content-padding=false]:pt-0 md:p-6 md:has-data-[content-padding=false]:pb-0",
               // Keep the last line of the page clear of the phone tab bar.
-              hasTabBar && TAB_BAR_CLEARANCE_CLASS
+              hasTabBar
+                ? TAB_BAR_CLEARANCE_CLASS
+                : "has-data-[content-padding=false]:pb-0"
             )}
             id={MAIN_CONTENT_ID}
             tabIndex={-1}

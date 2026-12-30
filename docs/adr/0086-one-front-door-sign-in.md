@@ -293,10 +293,17 @@ depend on what an app opens, never on one organisation's working hours.
    browser. After 12 hours there is no unlock, only a full sign-in with the
    authenticator where it is required. Wrong attempts count on the same lockouts as
    the sign-in; wrong passwords from outside stop the password, not the passkey. An unlock is not a step-up: sensitive actions still ask for their own proof.
-   A form that is sent in the last minutes waits until the server has said that the
-   session is open, and a write that is refused all the same is answered on the page. So
-   the moment of the lock loses nothing that was typed. Without a connection the page
-   keeps both limits by its own clock: an hour after the last key or press, and the end.
+   A form that is sent in the last minutes, or as somebody comes back to the page,
+   waits until the server has said that the session is open, and a write that is refused all the same is answered on the page. So
+   the moment of the lock loses nothing that was typed. When the server does not answer,
+   the form is not sent, the page says so, and the person sends it again. Without a
+   connection the page keeps both limits by its own clock: an hour after the last key or
+   press, and the end. What was typed in that time does not reach the server, so once the
+   connection is back the page can ask for an unlock sooner than that hour. The wall view
+   of Operations is covered at its time too, so no old picture stays on it. A form that
+   changes while it waits is not sent; the page says so. The web apps can be newer than
+   the API during a release or after a return to an older one: an API that does not know
+   the question (404) has no lock, so the page works as before and asks again each minute.
 3. **The unlock is for the same person only.** The page names the account it was opened
    for. When another account is signed in, the page stays covered. "Sign out and sign in
    as yourself" leaves the page.
@@ -316,6 +323,9 @@ depend on what an app opens, never on one organisation's working hours.
    Scanner, and a staff route called with an account session, keep the 10 minutes.
 7. **Sign-out of a staff app ends the sign-in of that browser**: its account session and
    its other apps. Amends ADR-0017 decision 5 for staff apps. Other devices keep theirs.
+   Ending a staff app from the list of devices ends that device's sign-in the same way.
+   The list marks every app of the sign-in that asks as this device, and "Sign out the
+   other devices" leaves those alone.
    A new sign-in in the same browser ends the one it replaces, with its staff apps. The
    name of the person is on every page with "Not you?", and every sign-out names the
    account of its page: when another one is signed in by then, nothing ends. The account

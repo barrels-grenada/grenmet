@@ -10488,6 +10488,7 @@ export { organisationKind } from "./models/OrganisationKind.js";
 export type { OrganisationPeoplePublic } from "./models/OrganisationPeoplePublic.js";
 export type { OrganisationPreview } from "./models/OrganisationPreview.js";
 export type { OrganisationPublic } from "./models/OrganisationPublic.js";
+export type { OrganisationStaffRow } from "./models/OrganisationStaffRow.js";
 export type { OrganisationStatus } from "./models/OrganisationStatus.js";
 export { organisationStatus } from "./models/OrganisationStatus.js";
 export type { OrganisationSummary } from "./models/OrganisationSummary.js";
@@ -11232,6 +11233,7 @@ export type { StatutoryTablesPublic } from "./models/StatutoryTablesPublic.js";
 export type { StepUpCeremonyVerify } from "./models/StepUpCeremonyVerify.js";
 export type { StepUpCompleted } from "./models/StepUpCompleted.js";
 export type { StepUpPublic } from "./models/StepUpPublic.js";
+export type { StepUpRefusalBody } from "./models/StepUpRefusalBody.js";
 export type { StepUpRequest } from "./models/StepUpRequest.js";
 export type { StepUpRequestCreate } from "./models/StepUpRequestCreate.js";
 export type { StepUpRequestCreated } from "./models/StepUpRequestCreated.js";
@@ -13361,6 +13363,7 @@ export {
   authSessionStateStatus404Schema,
   authSessionStateStatus409Schema,
   authSessionStateStatus422Schema,
+  authSessionStateStatus429Schema,
 } from "./zod/authSessionStateSchema.js";
 export {
   authSessionUnlockOptionsBodySchema,
@@ -25796,6 +25799,7 @@ export { organisationKindSchema } from "./zod/organisationKindSchema.js";
 export { organisationPeoplePublicSchema } from "./zod/organisationPeoplePublicSchema.js";
 export { organisationPreviewSchema } from "./zod/organisationPreviewSchema.js";
 export { organisationPublicSchema } from "./zod/organisationPublicSchema.js";
+export { organisationStaffRowSchema } from "./zod/organisationStaffRowSchema.js";
 export { organisationStatusSchema } from "./zod/organisationStatusSchema.js";
 export { organisationSummarySchema } from "./zod/organisationSummarySchema.js";
 export {
@@ -28751,6 +28755,7 @@ export { statutoryTablesPublicSchema } from "./zod/statutoryTablesPublicSchema.j
 export { stepUpCeremonyVerifySchema } from "./zod/stepUpCeremonyVerifySchema.js";
 export { stepUpCompletedSchema } from "./zod/stepUpCompletedSchema.js";
 export { stepUpPublicSchema } from "./zod/stepUpPublicSchema.js";
+export { stepUpRefusalBodySchema } from "./zod/stepUpRefusalBodySchema.js";
 export { stepUpRequestCreatedSchema } from "./zod/stepUpRequestCreatedSchema.js";
 export { stepUpRequestCreatePropertiesActionEnumSchema } from "./zod/stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./zod/stepUpRequestCreateSchema.js";

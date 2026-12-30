@@ -287,7 +287,8 @@ async def test_enqueue_writes_one_outbox_row_without_personal_data(
     )
     assert len(queued) == 1
     assert queued[0].status == OutboxStatus.PENDING.value
-    assert queued[0].payload == {"outbound_email_id": str(row.id)}
+    assert set(queued[0].payload) == {"outbound_email_id", "useless_after"}
+    assert queued[0].payload["outbound_email_id"] == str(row.id)
     assert row.status == OutboundEmailStatus.PENDING.value
 
 

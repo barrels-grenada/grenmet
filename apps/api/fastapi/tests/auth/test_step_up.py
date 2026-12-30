@@ -28,6 +28,8 @@ from src.auth.lockout import factor_lockout, login_lockout
 from src.auth.models import Permission, Role, User
 from src.auth.models import Session as LoginSession
 from src.auth.utils import create_access_token
+from src.janitorial.dependencies import get_session as get_janitorial_session
+from src.janitorial.exceptions import CatalogueUnavailableError
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -49,6 +51,17 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> None:
     for lock in (login_lockout, factor_lockout):
         monkeypatch.setattr(lock, "_client", FakeAsyncRedis(decode_responses=True))
         monkeypatch.setattr(lock, "_enabled", True)
+
+
+@pytest.fixture(autouse=True)
+def no_janitorial_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These requests may write, and a developer's settings can name a real database."""
+    from src.main import app
+
+    async def unavailable() -> None:
+        raise CatalogueUnavailableError()
+
+    monkeypatch.setitem(app.dependency_overrides, get_janitorial_session, unavailable)
 
 
 class Admin:
@@ -422,6 +435,43 @@ ROUTES = [
         "POST",
         f"/api/v1/auth/onboarding/{ID}/sign-in-setup",
         {"identity_confirmed": True},
+    ),
+    # Who sees janitorial records, and an app switched on by approving its request.
+    (
+        "POST",
+        "/api/v1/janitorial/grants",
+        {"email": "a@b.co", "buildingIds": [1]},
+    ),
+    ("POST", f"/api/v1/janitorial/grants/{ID}/revoke", None),
+    (
+        "POST",
+        "/api/v1/janitorial/contractors",
+        {"name": "C", "organisationSlug": "c"},
+    ),
+    (
+        "PUT",
+        f"/api/v1/janitorial/contractors/{ID}/organisation",
+        {"organisationSlug": "c", "expectedRevision": 1},
+    ),
+    (
+        "POST",
+        "/api/v1/janitorial/staff",
+        {"email": "a@b.co", "contractorId": str(ID)},
+    ),
+    (
+        "PUT",
+        "/api/v1/janitorial/sites/1/client",
+        {"organisationSlug": "c", "expectedRevision": 1},
+    ),
+    (
+        "PUT",
+        f"/api/v1/janitorial/sites/1/contractors/{ID}",
+        {"startsOn": "2026-12-01"},
+    ),
+    (
+        "POST",
+        f"/api/v1/models/access-requests/{ID}/decision",
+        {"decision": "approve"},
     ),
     # Organisation grants (ADR-0070 section 3, access rule): apps, sign-in state,
     # verification, members and Printix access.
@@ -800,6 +850,8 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
         "require_console_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
+        "require_access_step_up",
+        "require_contractor_step_up",
     }
     listed = [(m, p) for m, p, _ in ROUTES]
     gated = {
@@ -872,12 +924,27 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/hr/org/staff"),
     ("POST", "/api/v1/auth/access-reviews/{}"),
     ("PUT", "/api/v1/hr/setup/product-access/{}"),
+    ("POST", "/api/v1/janitorial/grants"),
+    ("POST", "/api/v1/janitorial/grants/{}/revoke"),
+    ("POST", "/api/v1/janitorial/contractors"),
+    ("PATCH", "/api/v1/janitorial/contractors/{}"),
+    ("PUT", "/api/v1/janitorial/contractors/{}/organisation"),
+    ("POST", "/api/v1/janitorial/staff"),
+    ("PATCH", "/api/v1/janitorial/staff/{}"),
+    ("PUT", "/api/v1/janitorial/sites/{}/client"),
+    ("PUT", "/api/v1/janitorial/sites/{}/contractors/{}"),
+    ("POST", "/api/v1/models/access-requests/{}/decision"),
 ]
 
 
 #: Routes whose handler delegates the step-up call to a service function the source
 #: scan cannot see. The tests at the end of this file exercise each one for real.
-GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
+#: The janitorial ones ask only when access changes: tests/janitorial/test_access_recent_code.py.
+GATED_IN_SERVICE = {
+    ("POST", "/api/v1/auth/access-reviews/{}"),
+    ("PATCH", "/api/v1/janitorial/contractors/{}"),
+    ("PATCH", "/api/v1/janitorial/staff/{}"),
+}
 
 
 def _gated_routes() -> set[tuple[str, str]]:
@@ -888,6 +955,8 @@ def _gated_routes() -> set[tuple[str, str]]:
         "require_console_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
+        "require_access_step_up",
+        "require_contractor_step_up",
     }
     return GATED_IN_SERVICE | {
         (method, _template(path))

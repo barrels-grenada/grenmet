@@ -349,11 +349,11 @@ describe("signOutThisDeviceAction", () => {
     expect(mockCookiesSet).not.toHaveBeenCalled();
   });
 
-  it("is not blocked when the auth service is down", async () => {
+  it("is not blocked when the auth service is down, and does not claim more than it did", async () => {
     server.use(sessionUnknown(503), signOutDown);
     await expect(
       signOutThisDeviceAction(makeFormData({ account: JANE }))
-    ).rejects.toThrow("redirect:/signed-out?done=phone");
+    ).rejects.toThrow("redirect:/signed-out?done=phone-unconfirmed");
     expectCookieCleared();
   });
 });

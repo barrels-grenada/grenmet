@@ -168,7 +168,8 @@ export type ReplaceUrl = (url: string) => void;
  * on every return that carries `code` or `error`, valid or not, `replaceUrl` is
  * called with the cleaned address before this function returns, and so before
  * any request, error report or analytics event can read the address. A caller
- * passes `(url) => history.replaceState(null, "", url)`.
+ * passes `replaceAddress` (`back-step.ts`): a plain `history.replaceState(null, …)`
+ * makes Next.js reload the page at a later Back.
  *
  * `signedIn` says that a session is already stored on this phone. A return this
  * window did not start (no attempt, or another `state`) then reads as `none`: a

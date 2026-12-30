@@ -65,7 +65,8 @@ washrooms with poor signal. So:
 ## States
 
 Loading, a failed resume with "Try again", an ended session back at sign-in
-with the reason, and an offline banner ("No connection") above the screen.
+with the reason, a "No connection" page when the app is opened without internet, and
+an offline banner above a screen that was already open.
 
 ## Storage
 

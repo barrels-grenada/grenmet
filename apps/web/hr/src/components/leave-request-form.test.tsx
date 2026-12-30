@@ -203,17 +203,14 @@ describe("LeaveRequestForm", () => {
   it("cannot send without a saved signature and links to where one is saved", () => {
     renderForm({
       signature: { state: "missing" },
-      signatureHref: "https://portal.example.test/profile?tab=signature",
+      signatureHref: "/gaa/me/signature",
     });
     expect(
       screen.getByRole("button", { name: "Sign and send leave request" })
     ).toBeDisabled();
     expect(
-      screen.getByRole("link", { name: "Save it in your staff portal profile" })
-    ).toHaveAttribute(
-      "href",
-      "https://portal.example.test/profile?tab=signature"
-    );
+      screen.getByRole("link", { name: "Save your signature" })
+    ).toHaveAttribute("href", "/gaa/me/signature");
     expect(
       document.querySelector('[name="signature_version"]')
     ).not.toBeInTheDocument();

@@ -13,14 +13,14 @@ describe("hrNavigation leave approvals", () => {
       keys: new Set(["workflow.instance.action"]),
       orgSlug: "gaa",
     }).flatMap((group) => group.items);
-    expect(items.find((item) => item.id === "leave-approvals")?.url).toBe(
-      "/gaa/leave/approvals"
+    expect(items.find((item) => item.id === "approvals")?.url).toBe(
+      "/gaa/approvals"
     );
   });
 
   it("hides it from everyone else, and when keys could not be read", () => {
-    expect(ids(new Set(["roster.view"]))).not.toContain("leave-approvals");
-    expect(ids(null)).not.toContain("leave-approvals");
+    expect(ids(new Set(["roster.view"]))).not.toContain("approvals");
+    expect(ids(null)).not.toContain("approvals");
   });
 });
 

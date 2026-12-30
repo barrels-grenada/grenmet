@@ -55,7 +55,7 @@ export function LeaveRequestForm({
   noteRequiredTypes: readonly LeaveType[];
   orgSlug: string;
   signature: SignatureChoice;
-  /** The portal screen where a signature is saved; absent when not configured. */
+  /** The screen where the person saves a signature. */
   signatureHref?: string;
 }) {
   const id = useId();
@@ -288,16 +288,16 @@ export function SignatureField({
       <div className="space-y-1">
         <p className="text-sm font-medium">Signature</p>
         <p className="text-muted-foreground text-sm">
-          Save your signature before you send this {subject}.{" "}
+          You need a saved signature to send this {subject}.{" "}
           {href ? (
             <a
               className="font-medium underline-offset-4 hover:underline"
               href={href}
             >
-              Save it in your staff portal profile
+              Save your signature
             </a>
           ) : (
-            "Save it in your staff portal profile."
+            "You can save it under My signature."
           )}
         </p>
       </div>

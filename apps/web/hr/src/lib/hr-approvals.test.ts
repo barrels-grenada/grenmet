@@ -10,7 +10,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { decideLeave, loadLeaveApprovals } from "@/lib/hr-leave-approvals";
+import { decide, loadApprovalDetails, loadApprovals } from "@/lib/hr-approvals";
 import { reportError } from "@/lib/report-error";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -22,6 +22,7 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
 const INSTANCE = "33333333-3333-4333-8333-333333333333";
 const STEP = "44444444-4444-4444-8444-444444444444";
+const SWAP = "88888888-8888-4888-8888-888888888888";
 const URL_ACTION = `${API}/hr/workflows/instances/${INSTANCE}/actions`;
 
 function item(overrides: Record<string, unknown>) {
@@ -76,8 +77,8 @@ function problem(status: number, detail = "No") {
   return () => HttpResponse.json({ detail, code: "x", errors: [] }, { status });
 }
 
-describe("loadLeaveApprovals", () => {
-  it("keeps only this organisation's leave requests, oldest first", async () => {
+describe("loadApprovals", () => {
+  it("keeps only this organisation's requests, of every kind, oldest first", async () => {
     const older = item({
       instance_id: "66666666-6666-4666-8666-666666666666",
       submitted_at: "2026-12-01T10:00:00Z",
@@ -90,19 +91,24 @@ describe("loadLeaveApprovals", () => {
           older,
           item({ organisation_id: OTHER_ORG }),
           item({ organisation_id: null }),
-          item({ workflow_type: "SHIFT_SWAP" }),
+          item({
+            instance_id: SWAP,
+            submitted_at: null,
+            workflow_type: "SHIFT_SWAP",
+          }),
         ],
       });
-    const load = await loadLeaveApprovals("tok-1", ORG);
-    expect(load.ok && load.items.map((i) => i.instance_id)).toEqual([
+    const load = await loadApprovals("tok-1", ORG);
+    expect(load.ok && load.value.map((i) => i.instance_id)).toEqual([
       older.instance_id,
       INSTANCE,
+      SWAP,
     ]);
   });
 
   it("answers not-granted without reporting when the API refuses", async () => {
     inboxReply = problem(403);
-    expect(await loadLeaveApprovals("tok-1", ORG)).toEqual({
+    expect(await loadApprovals("tok-1", ORG)).toEqual({
       ok: false,
       reason: "not-granted",
     });
@@ -111,7 +117,7 @@ describe("loadLeaveApprovals", () => {
 
   it("reports any other failure and never shows it as empty", async () => {
     inboxReply = problem(500);
-    expect(await loadLeaveApprovals("tok-1", ORG)).toEqual({
+    expect(await loadApprovals("tok-1", ORG)).toEqual({
       ok: false,
       reason: "unavailable",
     });
@@ -119,25 +125,32 @@ describe("loadLeaveApprovals", () => {
   });
 });
 
-describe("decideLeave", () => {
+describe("decide", () => {
   it("posts the action with the inbox's step", async () => {
     actionReply = () => HttpResponse.json(workflowInstance());
-    const outcome = await decideLeave(
+    const outcome = await decide(
       "tok-1",
       { instance_id: INSTANCE, step_id: STEP },
-      "REJECT"
+      { action: "REJECT" }
     );
-    expect(outcome).toEqual({ ok: true });
-    expect(actions).toEqual([{ action: "REJECT", step_id: STEP }]);
+    expect(outcome).toEqual({ ok: true, value: { rules: [] } });
+    expect(actions).toEqual([
+      {
+        action: "REJECT",
+        comments: null,
+        rule_override_reason: null,
+        step_id: STEP,
+      },
+    ]);
   });
 
   it("passes on the API's refusal in its own words, unreported", async () => {
     actionReply = problem(403, "Not allowed to perform this workflow action");
     expect(
-      await decideLeave(
+      await decide(
         "tok-1",
         { instance_id: INSTANCE, step_id: STEP },
-        "APPROVE"
+        { action: "APPROVE" }
       )
     ).toEqual({
       ok: false,
@@ -150,13 +163,107 @@ describe("decideLeave", () => {
   it("reports an unexpected failure", async () => {
     actionReply = problem(500);
     expect(
-      await decideLeave(
+      await decide(
         "tok-1",
         { instance_id: INSTANCE, step_id: STEP },
-        "APPROVE"
+        { action: "APPROVE" }
       )
     ).toEqual({ ok: false, reason: "unavailable" });
     expect(reportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("decide, with roster rules in the way", () => {
+  const rule = {
+    code: "SHORT_NOTICE",
+    detail: "2 days",
+    end_date: "2026-12-21",
+    limit: "7",
+    observed: "2",
+    start_date: "2026-12-21",
+    user_id: "22222222-2222-4222-8222-222222222222",
+  };
+  const approve = (ruleReason?: string) =>
+    decide(
+      "tok-1",
+      { instance_id: INSTANCE, step_id: STEP },
+      { action: "APPROVE", ruleReason }
+    );
+
+  it("gives the rules, then sends the reason along", async () => {
+    actionReply = () =>
+      HttpResponse.json(
+        {
+          code: "ROSTER_RULE_WARNINGS",
+          context: "SHIFT_SWAP",
+          detail: "1 roster rule warning",
+          violations: [rule, rule],
+        },
+        { status: 409 }
+      );
+    expect(await approve()).toEqual({
+      ok: true,
+      value: {
+        rules: ["Less than the required notice, 21 December 2026: 2 days"],
+      },
+    });
+    expect(reportError).not.toHaveBeenCalled();
+    actionReply = () => HttpResponse.json(workflowInstance());
+    expect(await approve("Cover")).toEqual({ ok: true, value: { rules: [] } });
+    expect(actions[1]).toMatchObject({ rule_override_reason: "Cover" });
+  });
+
+  it("is an ordinary refusal when the rules cannot be read", async () => {
+    actionReply = () =>
+      HttpResponse.json(
+        {
+          code: "ROSTER_RULE_WARNINGS",
+          detail: "Warnings",
+          violations: [{ code: 1 }],
+        },
+        { status: 409 }
+      );
+    expect(await approve()).toEqual({
+      message: "Warnings",
+      ok: false,
+      reason: "refused",
+    });
+  });
+});
+
+describe("loadApprovalDetails", () => {
+  const id = "55555555-5555-4555-8555-555555555555";
+
+  it("reads the correction by its own id, and says when it is refused", async () => {
+    let asked = "";
+    server.use(
+      http.get(`${API}/hr/attendance/review`, ({ request }) => {
+        asked = new URL(request.url).search;
+        return HttpResponse.json(
+          { code: "x", detail: "No", errors: [] },
+          { status: 403 }
+        );
+      })
+    );
+    expect(
+      await loadApprovalDetails("tok-1", {
+        entity_id: id,
+        entity_type: "attendance_correction",
+      })
+    ).toEqual({
+      kind: "attendance",
+      load: { ok: false, reason: "not-granted" },
+    });
+    expect(asked).toBe(`?correction_id=${id}`);
+  });
+
+  it("reads nothing for a request that says it all", async () => {
+    expect(
+      await loadApprovalDetails("tok-1", {
+        entity_id: id,
+        entity_type: "leave_request",
+      })
+    ).toBeNull();
   });
 });
 

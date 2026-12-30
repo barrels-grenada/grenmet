@@ -17,7 +17,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { LEAVE_APPROVAL_KEY } from "@/lib/leave-approval-shared";
+import { APPROVAL_KEY } from "@/lib/approval-shared";
 
 /**
  * Permission keys that open a link, checked against what the API already
@@ -147,11 +147,11 @@ export function hrNavigation({
           tab: true,
         },
         {
-          id: "leave-approvals",
-          title: "Leave approvals",
-          url: `${base}/leave/approvals`,
+          id: "approvals",
+          title: "Approvals",
+          url: `${base}/approvals`,
           icon: <CircleCheckBig />,
-          requires: LEAVE_APPROVAL_KEY,
+          requires: APPROVAL_KEY,
         },
         {
           id: "forms",

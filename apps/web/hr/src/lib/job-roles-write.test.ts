@@ -26,7 +26,11 @@ it("checks a typed code before it writes", async () => {
   await expect(
     writeWithCode("tok", form("123 456"), "list", write)
   ).resolves.toEqual({ ok: true, value: "saved" });
-  expect(confirmStepUp).toHaveBeenCalledExactlyOnceWith("tok", "123456");
+  expect(confirmStepUp).toHaveBeenCalledExactlyOnceWith(
+    "tok",
+    "123456",
+    "other_admin"
+  );
 });
 
 it.each(["12", "123456"])(

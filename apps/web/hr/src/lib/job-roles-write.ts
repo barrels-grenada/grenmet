@@ -33,7 +33,9 @@ export async function writeWithCode<T>(
   const given = typeof typed === "string" && typed.trim() !== "";
   if (given) {
     const code = parseStepUpCode(data);
-    const result = code ? await confirmStepUp(accessToken, code) : "malformed";
+    const result = code
+      ? await confirmStepUp(accessToken, code, "other_admin")
+      : "malformed";
     if (result !== "verified") {
       return { ok: false, message: STEP_UP_MESSAGES[result], stale: false };
     }

@@ -44,9 +44,10 @@ function OtherJob({
 }: {
   grades: GradeSetup[];
   names: ReadonlyMap<string, string>;
-  shown: string;
+  /** The job on the page; undefined when that job is switched off. */
+  shown: string | undefined;
 }) {
-  if (grades.length < 2) {
+  if (!grades.some((grade) => grade.id !== shown)) {
     return null;
   }
   const options = grades
@@ -64,11 +65,13 @@ function OtherJob({
         See what another job would change
         <select
           className={SELECT_CLASS}
-          defaultValue={shown}
+          defaultValue={shown ?? ""}
           id="other-grade"
-          key={shown}
+          key={shown ?? ""}
           name="grade"
+          required
         >
+          {shown ? null : <option value="">Choose a job</option>}
           {options.map((option) => (
             <option key={option.id} value={option.id}>
               {option.label}
@@ -117,6 +120,19 @@ async function PersonRoles({
   if (!gradeId) {
     return <p>{NO_GRADE}</p>;
   }
+  const own = grades.ok
+    ? grades.grades.find((grade) => grade.id === person.grade_id)
+    : undefined;
+  if (own && !own.is_active && !other) {
+    return (
+      <div className="space-y-6">
+        <p>
+          {`Their job, ${own.label}, is switched off, so it suggests no roles. The roles they have stay as they are. Choose another job on their record, or switch this one on again under Grades.`}
+        </p>
+        <OtherJob grades={active} names={names} shown={undefined} />
+      </div>
+    );
+  }
   const load = await loadJobRolesPlan(accessToken, gradeId, person.user_id);
   if (!load.ok) {
     return <JobRolesProblem reason={load.reason} />;
@@ -139,8 +155,10 @@ async function PersonRoles({
       {plan.blocked ? (
         <p>{BLOCKED[plan.blocked]}</p>
       ) : (
+        // Not keyed on their own job: when that changed in another tab, the form stays
+        // and says so.
         <PersonRolesForm
-          key={`${person.user_id}:${plan.grade_id}`}
+          key={`${person.user_id}:${other?.id ?? "own"}`}
           orgSlug={organisation.slug}
           plan={plan}
           preview={Boolean(other)}

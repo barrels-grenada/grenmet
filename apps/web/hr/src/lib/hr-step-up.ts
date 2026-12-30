@@ -89,17 +89,23 @@ function resultForStatus(status: number): StepUpResult {
   return "failed";
 }
 
-/** Check an authenticator code on this session. Never throws. */
+/** What a checked code approves: reading pay, or every other protected change. */
+export type StepUpAction = "view_pay" | "other_admin";
+
+/**
+ * Check an authenticator code on this session, for one kind of action only. Never throws.
+ */
 export async function confirmStepUp(
   accessToken: string,
-  code: string
+  code: string,
+  action: StepUpAction
 ): Promise<StepUpResult> {
   try {
     await authApiFetch(
       getAuthConfig(),
       "/auth/sessions/me/step-up",
       stepUpPublicSchema,
-      { accessToken, method: "POST", body: { code } }
+      { accessToken, method: "POST", body: { action, code } }
     );
     return "verified";
   } catch (error) {

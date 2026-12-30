@@ -1,10 +1,11 @@
 import type { JobRolesPlan } from "@barrelsgd/api-client";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { jobRolesOffered, loadJobRolesPlan } from "@/lib/hr-job-roles";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
+import { confirmJobRolesAction } from "./actions";
 import PersonRolesPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -48,6 +49,9 @@ const PLAN: JobRolesPlan = {
 const ADMINS = /for Barrels administrators/u;
 const UNCONFIRMED = /has not confirmed their email address/u;
 const PREVIEW = /This is a preview/u;
+const SWITCHED_OFF = /Their job, JUNIOR, is switched off/u;
+const CHANGED = "Not saved: their job changed.";
+const CONFIRM = /Confirm the ticked roles/u;
 const OWN = /your own account/u;
 const NOT_STAFF = /not on the staff/u;
 
@@ -119,6 +123,55 @@ it("only previews another job, and looks up none of another organisation", async
   expect(screen.queryByRole("checkbox")).toBeNull();
   await open("FOREIGN");
   expect(loadJobRolesPlan).toHaveBeenLastCalledWith("tok-1", "JUNIOR", "ada");
+});
+
+it("says that the person's job is switched off and still offers the others", async () => {
+  vi.mocked(loadOrganisationGrades).mockResolvedValue({
+    grades: ["JUNIOR", "SENIOR"].map((id) => ({
+      department_id: "gms",
+      id,
+      is_active: id !== "JUNIOR",
+      label: id,
+    })) as never,
+    ok: true,
+  });
+  render(await open()).unmount();
+  expect(loadJobRolesPlan).not.toHaveBeenCalled();
+  const page = render(await open());
+  expect(screen.getByText(SWITCHED_OFF)).toBeVisible();
+  expect(screen.queryByText(ADMINS)).toBeNull();
+  expect(
+    screen.getAllByRole("option").map((option) => option.textContent)
+  ).toEqual(["Choose a job", "Met Office: SENIOR"]);
+  page.unmount();
+  render(await open("SENIOR"));
+  expect(loadJobRolesPlan).toHaveBeenCalledWith("tok-1", "SENIOR", "ada");
+  expect(screen.getByText(PREVIEW)).toBeVisible();
+});
+
+it("keeps the form and its message when the person's job changed meanwhile", async () => {
+  vi.mocked(confirmJobRolesAction).mockResolvedValue({
+    message: CHANGED,
+    status: "error",
+  } as never);
+  const page = render(await open());
+  fireEvent.click(screen.getByRole("button", { name: CONFIRM }));
+  expect(await screen.findByText(CHANGED)).toBeVisible();
+  vi.mocked(loadStaffRecord).mockResolvedValue({
+    ok: true,
+    record: {
+      email_verified: true,
+      grade_id: "SENIOR",
+      name: "Ada",
+      user_id: "ada",
+    } as never,
+  });
+  vi.mocked(loadJobRolesPlan).mockResolvedValue({
+    ok: true,
+    value: { ...PLAN, grade_id: "SENIOR", revision: "r2" },
+  });
+  page.rerender(await open());
+  expect(screen.getByText(CHANGED)).toBeVisible();
 });
 
 it("reads nothing for somebody it is not offered to", async () => {

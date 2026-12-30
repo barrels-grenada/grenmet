@@ -45,6 +45,8 @@ for (const opener of document.querySelectorAll("[data-open-apps]")) {
   });
 }
 
+const SVG = "http://www.w3.org/2000/svg";
+
 function element(tag, className, text) {
   const node = document.createElement(tag);
   node.className = className;
@@ -60,16 +62,34 @@ function link(href, text, className = "") {
   return node;
 }
 
+/** A plain head and shoulders, for an account without a name. */
+function personIcon() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "shared-header-nobody");
+  const shape = document.createElementNS(SVG, "path");
+  shape.setAttribute(
+    "d",
+    "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0"
+  );
+  svg.append(shape);
+  return svg;
+}
+
 /** The round button and its menu, with the same words as the apps' AccountMenu. */
 function accountMenu(person, { account, auth }) {
   const menu = element("details", "shared-header-account");
   const button = element("summary", "");
   button.setAttribute("aria-label", `Account menu for ${person.name}`);
   const face = element("span", "shared-header-face", person.initials);
+  if (!person.initials) {
+    face.append(personIcon());
+  }
   if (person.photoUrl) {
     const photo = element("img", "shared-header-photo");
     photo.alt = "";
-    // The initials stay underneath until the photo is there, and if it fails.
+    // The initials or the icon stay underneath until the photo is there, and if it fails.
     photo.addEventListener("load", () => face.replaceChildren(photo));
     photo.src = person.photoUrl;
   }

@@ -114,16 +114,25 @@ describe("GET /who", () => {
     expect(reportError).toHaveBeenCalledOnce();
   });
 
-  it("falls back to initials without a photo, and to the address without a name", async () => {
+  it("falls back to initials without a photo", async () => {
     server.authApiFetch.mockRejectedValue(new AuthApiError(404, "none"));
-    server.exchangeSessionForAccessToken.mockResolvedValue({
-      access_token: "bearer",
-      user: { ...USER, full_name: " " },
-    });
     expect(await (await ask()).json()).toEqual({
-      person: { initials: "K", name: "Your account", photo: false },
+      person: { initials: "KB", name: "Keisha", photo: false },
     });
   });
+
+  it.each([" ", "keisha", "Keisha "])(
+    "gives away no part of the address when the name is '%s'",
+    async (fullName) => {
+      server.exchangeSessionForAccessToken.mockResolvedValue({
+        access_token: "bearer",
+        user: { ...USER, full_name: fullName },
+      });
+      expect(await (await ask()).json()).toEqual({
+        person: { initials: "", name: "Your account", photo: true },
+      });
+    }
+  );
 });
 
 describe("GET /who/photo", () => {

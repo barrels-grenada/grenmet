@@ -3,8 +3,8 @@
 ## Status
 
 Proposed — 2026-11-03 (owner answered four design questions the same day; see below).
-Slices 2 to 4 are built behind the `job-roles` release switch, off everywhere but local
-development, with the changes under [Amendment of 27 December
+Slices 2 to 4 are built behind the `job-roles` release switch, on in local
+development and at staging and off in production, with the changes under [Amendment of 27 December
 2026](#amendment-of-27-december-2026). Where the two differ, the amendment counts. Partly supersedes ADR-0018 (the sentences quoted below)
 and the matching lines in three operations and HR documents. Owner direction of
 3 November 2026. The sentences below stay in force until
@@ -227,6 +227,7 @@ The owner asked for roles that follow the jobs of the whole organisation, as a l
 each level has what the level below has, plus its own.
 
 1. **A job is a grade.** Nothing else is read: not the free-text title, not the chart.
+   A job whose last role was unticked still counts as chosen: it proposes to end what it gave.
 2. **A job can include other jobs of its department** (`includes_grade_id`). The included
    lists are read each time, so a change at one level carries upwards, as a suggestion
    only. A loop, the job itself and a job of another department are refused. When two
@@ -253,6 +254,8 @@ each level has what the level below has, plus its own.
    proposed for removal and the narrow one is offered in its place, both ticked, also when
    the role is high risk: the change only takes access away. If the wide one had an
    end date, the narrow one gets the same date, and the screen shows it. One given by hand is only named.
+   A narrow one that the person already has does not replace a wide one that lasts longer:
+   the job then offers it again until the later date, so confirming never ends access early.
    Nothing ends before a person confirms it (owner answer 2 of 3 November).
 
 ### Where a ladder does not fit

@@ -92,7 +92,8 @@ function Starter({ department, name }: { department: string; name: string }) {
     >
       <p>
         There is a ready-made list for this department. It fills only the jobs
-        that have no list yet.
+        that have no list yet. It is a draft: check each job before you confirm
+        roles from it.
       </p>
       <Button
         disabled={change.locked}

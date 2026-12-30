@@ -140,8 +140,7 @@ async def _is_member(
     return found is not None
 
 
-async def _who_answers(session: AsyncSession, organisation_id: str) -> list[User]:
-    """The active owners and admins; without any, Barrels' own administrators."""
+async def _managers(session: AsyncSession, organisation_id: str) -> list[User]:
     managers = await session.scalars(
         select(User)
         .join(Membership, Membership.user_id == User.id)
@@ -156,8 +155,10 @@ async def _who_answers(session: AsyncSession, organisation_id: str) -> list[User
         .order_by(Membership.created_at, Membership.id)
         .limit(MAX_RECIPIENTS)
     )
-    if found := list(managers.all()):
-        return found
+    return list(managers.all())
+
+
+async def _superusers(session: AsyncSession) -> list[User]:
     superusers = await session.scalars(
         select(User)
         .where(User.is_superuser.is_(True), User.is_active.is_(True))
@@ -196,14 +197,25 @@ async def _tell_the_people_who_answer(
     organisation: PlatformOrganisation,
     app: str | None,
 ) -> None:
+    """The active owners and admins; without any, Barrels' own administrators. Those
+    are not members, so they answer in Barrels Admin and not in the account app."""
+    people = await _managers(session, organisation.id)
+    by_barrels = not people
+    if by_barrels:
+        people = await _superusers(session)
+        admin_url = auth_settings.BARRELS_ADMIN_APP_URL.rstrip("/")
+        url = f"{admin_url}/organisations"
+    else:
+        url = _account_url("/organisations")
     card = join_emails.asked(
         person=user.full_name or user.email,
         email=user.email,
         organisation=organisation.name,
         app_label=app_label(app),
-        url=_account_url("/organisations"),
+        url=url,
+        by_barrels=by_barrels,
     )
-    for person in await _who_answers(session, organisation.id):
+    for person in people:
         # They did not ask for it, so outside production it follows the test list.
         _send(session, person, card, organisation.id, kind="broadcast")
 
@@ -214,7 +226,11 @@ async def _may_send(
     """Whether a new request may send an email: not when this person asked lately, and
     not when enough of these emails went out today. Counted before the new request is
     added. Only emails count, not requests: one that sent nothing must not use up what
-    is left for others."""
+    is left for others.
+
+    Requests to one organisation wait here for each other until the transaction ends,
+    so two at the same moment cannot both take the last email of the day. The caller
+    holds the account lock, and nobody takes one after this."""
     now = utc_now()
     lately = await session.scalar(
         select(func.count()).where(
@@ -225,6 +241,13 @@ async def _may_send(
     )
     if lately:
         return False
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"org-join-emails:{organisation.id}", 0)
+            )
+        )
+    )
     today = await notification_service.emails_queued(
         session=session,
         organisation_id=organisation.id,

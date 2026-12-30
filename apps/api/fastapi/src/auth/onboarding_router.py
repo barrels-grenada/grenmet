@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 from starlette.requests import Request
 
-from src.auth import onboarding, sign_in_setup, step_up
+from src.auth import onboarding, sign_in_setup, staff_invitation, step_up
 from src.auth.models import User
 from src.auth.onboarding_schemas import (
     ActivationAccountCreate,
@@ -14,6 +14,8 @@ from src.auth.onboarding_schemas import (
     AdminActivation,
     OnboardingStatus,
     SignInSetupIssue,
+    StaffInvitationPublic,
+    StaffInvitationToken,
     SuperuserActionReason,
     VerificationResend,
 )
@@ -333,3 +335,27 @@ async def confirm(
     response.headers["Cache-Control"] = "no-store"
     await onboarding.confirm_activation(session, body)
     return Message(message="Account activated. Sign in with your new password.")
+
+
+@router.post(
+    "/staff-invitation",
+    response_model=StaffInvitationPublic,
+    status_code=200,
+    operation_id="authReadStaffInvitation",
+    summary="Read a staff invitation",
+    description="Public endpoint for the link in the Add staff email: the organisation, department, job, who added the person and the address the invitation is for. Changes nothing, does not spend the link and establishes no session; the person signs in as usual. Works for 7 days.",
+    responses={
+        400: {"model": ApiError, "description": "Unknown, ended or replaced link"}
+    },
+)
+@limiter.limit("20/minute")
+async def read_staff_invitation(
+    *,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    body: StaffInvitationToken,
+) -> StaffInvitationPublic:
+    _ = request
+    response.headers["Cache-Control"] = "no-store"
+    return await staff_invitation.read(session, body.token)

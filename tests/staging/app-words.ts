@@ -162,7 +162,7 @@ const CAP_DESK = "apps/web/cap/src/app/desk/page.tsx";
 const CAP_ACTIONS = "apps/web/cap/src/components/desk/alert-actions.tsx";
 const CAP_CHECK = "apps/web/cap/src/components/desk/alert-check.tsx";
 const CAP_DIALOG = "apps/web/cap/src/components/desk/publish-dialog.tsx";
-const CAP_PANELS = "apps/web/cap/src/components/desk/desk-panels.tsx";
+const CAP_BADGES = "apps/web/cap/src/components/desk/alert-badges.tsx";
 const CAP_STEPS = "apps/web/cap/src/lib/desk/publish-steps.ts";
 const SIGNAL_FRONT = "apps/web/signal/src/app/page.tsx";
 
@@ -224,7 +224,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "CONTINUE",
     pattern: CONTINUE,
-    sources: [at(AUTH_EMAIL_FORM, '"Please wait…" : "Continue"')],
+    sources: [at(AUTH_EMAIL_FORM, ': "Continue"')],
   },
   {
     // A signed-out visitor sent from a protected page gets "Sign in or create
@@ -519,7 +519,7 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "REVIEW_PENDING",
     pattern: REVIEW_PENDING,
-    sources: [at(CAP_PANELS, "Self-approved — review pending </span>")],
+    sources: [at(CAP_BADGES, "Self-approved — review pending </span>")],
   },
   {
     name: "CANCEL_ALERT_BUTTON",

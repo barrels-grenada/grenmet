@@ -107,6 +107,21 @@ class HrMeEmploymentPublic(BaseModel):
     leave_note_required_types: list[LeaveType]
 
 
+class HrMyWorkPublic(BaseModel):
+    """Where the caller works and whom to ask; read by the account app too.
+
+    Names only: no dates, leave, pay or contact details.
+    """
+
+    organisation_id: str
+    organisation_name: str
+    department_name: str
+    position: str | None = None
+    grade_label: str | None = None
+    #: The caller's supervisor, while that person is active.
+    supervisor_name: str | None = None
+
+
 class DepartmentPublic(BaseModel):
     organisation_id: str
     code: str

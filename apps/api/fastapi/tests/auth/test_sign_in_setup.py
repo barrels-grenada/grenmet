@@ -374,6 +374,12 @@ async def test_single_use(async_client, db_async):
             json=ISSUE,
         )
     )
+    # A password that stands alone is long; a short one leaves the link usable.
+    short = await async_client.post(
+        f"{BASE}/activate", json={"token": token, "new_password": "Fourteen-chars"}
+    )
+    assert short.status_code == 422
+    assert short.json()["detail"] == "Use at least 15 characters"
     first = await async_client.post(
         f"{BASE}/activate", json={"token": token, "new_password": PASSWORD}
     )

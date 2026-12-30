@@ -2,7 +2,7 @@
 
 Owner: Barrels platform. Client acceptance: GAA/GMS.
 **Status:** Active reference  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-27
 
 ## Create and activate an account
 
@@ -17,14 +17,14 @@ For an existing account, open **Users → row menu → Manage roles & access**. 
 
 Closing the panel hides the link. **Replace activation link** invalidates the old one; **Revoke activation link** cancels it. No emails are sent by this flow. Email remains unverified until an actual verification flow succeeds; that is shown to administrators but never blocks access or approval. Activation keeps any configured MFA and replaces the password, signs out sessions, and invalidates outstanding challenges.
 
-## Set up sign-in for someone who cannot receive email codes
+## Help somebody sign in who cannot receive email codes
 
 Use this when a person cannot get sign-in codes by email: their work mailbox is not live yet, or the address on their account is wrong. A manager can set this up only after the person's email has been verified (they sign in once with the emailed code, which verifies it); for an address nobody has verified, only a superuser can. Otherwise the refusal reads "This person hasn't confirmed their email yet." Sign-in is passwordless by default, so they need a password for this route.
 
-1. Open **Users**, select **Manage** on the person's row, and expand **Set up sign-in for this person**. You need the `user.sign_in_setup.issue` permission over them (their department or organisation; split from `user.manage`, #3424, and held by every role that holds `user.manage`) and an authenticator on your account, verified at sign-in. Owners can be set up only by a superuser. A superuser who has not entered an authenticator code in the last few minutes is asked for one before the link is sent. You cannot set up your own account.
-2. Confirm the person's identity in person or through a trusted direct channel, tick the box, enter a reason (kept in the audit trail; required unless the person's email is unverified or their password setup is pending; at least 10 characters when the email is verified), and select **Create setup link**.
-3. Copy the private link and send it to the person directly. Do not put it in tickets, group chats or logs. The link expires in 24 hours and works once. Creating another link replaces it; **Revoke link** cancels it.
-4. The person opens the link, chooses their own password, and signs in normally with their email and password. You never see the password, and nothing in the record shows it.
+1. Open **Users**, select **Manage** on the person's row, and select **Help this person sign in**. You need the `user.sign_in_setup.issue` permission over them (their department or organisation; split from `user.manage`, #3424, and held by every role that holds `user.manage`) and an authenticator on your account, verified at sign-in. Owners can be set up only by a superuser. A superuser who has not entered an authenticator code in the last few minutes is asked for one before the code is shown. You cannot set up your own account.
+2. Do this only with the person beside you, never for somebody who calls or sends a message. Tick the box that says you know them, enter a reason (kept in the audit trail; required unless the person's email is unverified or their password setup is pending; at least 10 characters when the email is verified), and select **Show the code to scan**.
+3. They scan the code with the camera of their own phone. It works once, for 24 hours. Without a camera, open the private link under the code on their own device; do not put it in tickets, chats or logs. **Make a new code** replaces it; **Cancel this code** ends it.
+4. The person chooses their own password (at least 15 characters) and signs in with their email address and that password. You never see the password, and nothing in the record shows it.
 
 The link does not verify their email address, does not grant roles, departments or app access, and does not change staff approval or CMS access. Those steps stay as described above. The email address on the account is still the sign-in identifier, so get it right first.
 
@@ -35,8 +35,8 @@ Issuance is limited to 20 links per administrator and 5 per person in an hour. E
 Use this for a person who works for an organisation. Open **Users → Add staff**, or approve a self-registered pending person under **HR → Setup → Staff**: both use the same form and the same action (`POST /api/v1/hr/org/staff`).
 
 1. Enter the person's email (pending people already have one), choose their department and grade, and tick any roles.
-2. Select **Add staff** (or **Approve staff access**). One request finds or creates the account by email, saves the department and grade, approves staff access (the manager adding the person is the approval), grants the ordinary staff role and the ticked roles, writes an audit entry and sends the person one email. If anything is refused, nothing is saved.
-3. The success line says what was done. The person signs in with an emailed code; no password is needed.
+2. Select **Add staff** (or **Approve staff access**). One request finds or creates the account by email, saves the department and grade, approves staff access (the manager adding the person is the approval), grants the ordinary staff role and the ticked roles, writes an audit entry and sends a new person an invitation by email. If anything is refused, nothing is saved.
+3. The success line says what was done. The invitation works for 7 days and only explains: who added them, as what, and what the organisation will see. They sign in with an emailed code, choose a quick way back in if they want one (this device or a password), and see where they work, whom to ask and what they can do. After 7 days they can still sign in with the same address.
 
 You need `hr.employment.manage`, `user.accounts.create`, `user.roles.assign`, `hr.setup.manage` and `hr.staff.approve_registration` for the organisation (the last one approves the person's staff access; the HR administrator role holds all five; the two `user.*` keys were split from `user.manage`, #3424), and you must be allowed to grant each role you tick (an ordinary manager can grant the staff role only; other roles are a superuser's). A person who already has a Barrels account but is not placed in any organisation can be placed only by a superuser: an organisation administrator gets a refusal and should ask a superuser to add them. Platform and inactive accounts are refused for everyone.
 

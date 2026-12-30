@@ -7,6 +7,7 @@ import { initialForgotPasswordState } from "@/app/actions-types";
 import {
   errorBoxClass,
   inputClass,
+  labelClass,
   primaryButtonClass,
   secondaryButtonClass,
   textLinkClass,
@@ -62,10 +63,7 @@ export function ForgotPasswordForm({
     <form action={formAction} className="space-y-5">
       <input name="returnTo" type="hidden" value={returnTo ?? ""} />
       <div className="space-y-2">
-        <label
-          className="text-body-sm text-foreground block font-medium"
-          htmlFor="email"
-        >
+        <label className={labelClass} htmlFor="email">
           Email address
         </label>
         <input

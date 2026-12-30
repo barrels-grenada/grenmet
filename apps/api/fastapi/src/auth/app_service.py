@@ -1877,6 +1877,7 @@ async def list_account_apps(
             AccountAppPublic(
                 key=app.key,
                 label=app.label,
+                url=app.url,
                 joined=joined,
                 can_join=_can_join(app),
                 pending=pending,

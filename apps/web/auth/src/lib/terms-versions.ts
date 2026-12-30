@@ -1,7 +1,10 @@
 import "server-only";
 
-import { authCurrentTermsResponseSchema } from "@barrelsgd/api-client";
-import { authApiFetch } from "@barrelsgd/auth/server";
+import {
+  authCurrentTerms,
+  authCurrentTermsResponseSchema,
+} from "@barrelsgd/api-client";
+import { requestApiClient } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
 import { reportError } from "./report-error";
 
@@ -21,13 +24,14 @@ export type TermsVersions =
  */
 export async function currentTermsVersions(): Promise<TermsVersions> {
   try {
-    const { terms_version, privacy_version } = await authApiFetch(
-      getAuthConfig(),
-      "/auth/terms/current",
-      authCurrentTermsResponseSchema,
-      { method: "GET" }
-    );
-    return { privacy_version, terms_version };
+    const { data } = await authCurrentTerms({
+      client: await requestApiClient(getAuthConfig()),
+      validator: { response: authCurrentTermsResponseSchema },
+    });
+    return {
+      privacy_version: data.privacy_version,
+      terms_version: data.terms_version,
+    };
   } catch (error) {
     reportError(error, "auth-terms-current");
     return {};

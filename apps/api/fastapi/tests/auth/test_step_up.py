@@ -378,6 +378,11 @@ ROUTES = [
     ("POST", f"/api/v1/organisations/admin/push-agents/{ID}/revoke", None),
     (
         "POST",
+        f"/api/v1/organisations/admin/join-requests/{ID}/decision",
+        {"accept": False},
+    ),
+    (
+        "POST",
         "/api/v1/organisations/admin/sites",
         {"organisation_id": "o", "key": "k", "name": "N", "turnstile_secret": "s"},
     ),
@@ -505,6 +510,16 @@ ROUTES = [
         "POST",
         f"/api/v1/ticketing/admin/organisations/{ORG}/members",
         {"email": "a@b.co", "access": "gate_lead", "reason": REASON},
+    ),
+    (
+        "PUT",
+        f"/api/v1/carpark/admin/organisations/{ORG}/members/{ID}/access",
+        {"access": "attendant", "reason": REASON},
+    ),
+    (
+        "POST",
+        f"/api/v1/carpark/admin/organisations/{ORG}/members",
+        {"email": "a@b.co", "access": "attendant", "reason": REASON},
     ),
     ("POST", f"/api/v1/admin/moderation/organisers/{ORG}/approve", {"reason": REASON}),
     ("PATCH", f"/api/v1/events/moderation/organisers/{ID}", {"verified": True}),
@@ -916,6 +931,8 @@ ADR_SECTION_3_REQUIRED = [
     ("DELETE", "/api/v1/organisations/{}/admin/members/{}"),
     ("PUT", "/api/v1/ticketing/admin/organisations/{}/members/{}/access"),
     ("POST", "/api/v1/ticketing/admin/organisations/{}/members"),
+    ("PUT", "/api/v1/carpark/admin/organisations/{}/members/{}/access"),
+    ("POST", "/api/v1/carpark/admin/organisations/{}/members"),
     ("POST", "/api/v1/admin/moderation/organisers/{}/approve"),
     ("PATCH", "/api/v1/events/moderation/organisers/{}"),
     ("POST", "/api/v1/ticketing/admin/events"),

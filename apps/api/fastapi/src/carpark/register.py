@@ -18,6 +18,7 @@ DOMAIN = Domain(
         Mount("carpark.me", "src.carpark.router:me_router"),
         Mount("carpark.org", "src.carpark.router:org_router"),
         Mount("carpark.public", "src.carpark.router:public_router"),
+        Mount("carpark.admin", "src.carpark.admin_router:router"),
     ),
     schemas=("carpark",),
     model_modules=("src.carpark.models",),

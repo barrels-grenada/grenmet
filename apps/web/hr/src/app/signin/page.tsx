@@ -1,4 +1,5 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
+import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 
@@ -32,20 +33,14 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
 
   return (
     <main
-      className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
+      className="flex min-h-dvh flex-col justify-center p-6"
       id="main-content"
     >
-      <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
-      <p className="text-muted-foreground" role="alert">
-        The sign-in link expired or was refused. Try again, or contact your HR
-        administrator if it keeps happening.
-      </p>
-      <a
-        className="hover:bg-muted inline-flex min-h-11 w-fit items-center rounded-md border px-3 py-1.5 text-sm"
-        href={start}
-      >
-        Try again
-      </a>
+      <SignInNotFinished
+        app="HR"
+        help="Contact your HR administrator if it keeps happening."
+        retryHref={start}
+      />
     </main>
   );
 }

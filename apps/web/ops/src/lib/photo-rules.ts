@@ -42,25 +42,34 @@ export const PHOTO_WRITER_HEADER = "x-ops-writer";
 const PHOTO_ADDRESS = /^\/api\/photos\/[A-Za-z0-9-]{1,100}$/u;
 
 /**
- * The body cap of the Worker entry for a photo on its way in, or null where the
- * cap of the forms holds. The entry buffers a body before any route checks who
- * sent it, so only a post from this site with a session cookie gets the room.
- * That is a filter against strangers; the route checks the session itself.
+ * Whether a post came from this site with a session cookie. The Worker entry
+ * buffers a body before any route checks who sent it, so only such a post gets
+ * more room than a form. That is a filter against strangers; the route checks
+ * the session itself.
  */
-export function photoBodyLimit(
+export function mayBeLarge(
   request: Request,
   sessionCookie = "ops_session"
-): number | null {
-  const { pathname } = new URL(request.url);
+): boolean {
   const [, from] = (request.headers.get("origin") ?? "").split("//");
   const names = (request.headers.get("cookie") ?? "")
     .split(";")
     .map((pair) => pair.split("=", 1)[0]?.trim());
-  return request.method === "POST" &&
-    PHOTO_ADDRESS.test(pathname) &&
+  return (
+    request.method === "POST" &&
     from !== undefined &&
     from === request.headers.get("host") &&
     names.includes(sessionCookie)
+  );
+}
+
+/** The body cap of the Worker entry for a photo, or null where another holds. */
+export function photoBodyLimit(
+  request: Request,
+  sessionCookie?: string
+): number | null {
+  const { pathname } = new URL(request.url);
+  return PHOTO_ADDRESS.test(pathname) && mayBeLarge(request, sessionCookie)
     ? PHOTO_MAX_BYTES
     : null;
 }

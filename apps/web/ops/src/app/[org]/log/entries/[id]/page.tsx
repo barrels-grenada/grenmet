@@ -129,7 +129,7 @@ export default async function LogEntryPage({
             <ol className="space-y-1 text-sm">
               {entry.comments.map((c) => (
                 <li className="flex gap-3" key={c.id}>
-                  <span className="text-muted-foreground tabular-nums">
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
                     {when(c.created_at)}
                   </span>
                   <span className="min-w-0 whitespace-pre-wrap">

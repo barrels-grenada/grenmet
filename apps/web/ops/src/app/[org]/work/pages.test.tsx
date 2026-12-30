@@ -402,6 +402,27 @@ describe("one work order", () => {
     expect(screen.getByRole("img")).toBeVisible();
   });
 
+  it("says to sign in again when the session ended before a photo was added", async () => {
+    await open(mine);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((address: string) =>
+        Promise.resolve(
+          address.startsWith("/api/photos/")
+            ? Response.json({ id: "f9" }, { status: 201 })
+            : Response.json({ error: "signed-out" }, { status: 401 })
+        )
+      )
+    );
+    fireEvent.change(screen.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your session ended: sign in again in a new tab"
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
   it("puts a photo on the order, and tries again under the same key", async () => {
     await open(mine);
     const post = vi

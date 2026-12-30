@@ -183,10 +183,10 @@ function SectionItems({
     <ul className={`space-y-1 ${size.item}`}>
       {newestFirst(items).map((item) => (
         <li className="flex gap-3" key={item.id}>
-          <span className="text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground shrink-0 tabular-nums">
             {formatTime(item.occurred_at)}
           </span>
-          <span>{item.title}</span>
+          <span className="min-w-0">{item.title}</span>
         </li>
       ))}
     </ul>

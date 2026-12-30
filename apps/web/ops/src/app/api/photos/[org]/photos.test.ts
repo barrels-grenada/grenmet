@@ -49,7 +49,7 @@ beforeEach(() => {
 });
 
 const ENTRY_LIMITS =
-  /photoBodyLimit\(request, env\.OPS_SESSION_COOKIE_NAME\) \?\?\s+largeFormBodyLimit\(request\) \?\?\s+LIMIT/u;
+  /photoBodyLimit\(request, env\.OPS_SESSION_COOKIE_NAME\) \?\?\s+\(mayBeLarge\(request, env\.OPS_SESSION_COOKIE_NAME\)\s+\? largeFormBodyLimit\(request\)\s+: undefined\) \?\?\s+LIMIT/u;
 
 describe("keeping a photo", () => {
   it("passes on the bytes, more than a form may have", async () => {

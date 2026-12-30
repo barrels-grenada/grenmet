@@ -13,6 +13,7 @@ import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { POST as finishPost } from "./app/api/org/[org]/inspections/[id]/finish/route";
 
+import { mayBeLarge } from "./lib/photo-rules";
 import {
   largeFormBodyLimit,
   PROXY_BODY_LIMIT_BYTES,
@@ -84,6 +85,25 @@ it.each([
     );
   }
 );
+
+it("gives the room only to a post from this site with a session cookie", () => {
+  const ask = (headers: Record<string, string> = {}, method = "POST") =>
+    mayBeLarge(
+      new Request(`https://ops.test${FINISH}`, {
+        headers: {
+          cookie: "ops_session=x",
+          host: "ops.test",
+          origin: "https://ops.test",
+          ...headers,
+        },
+        method,
+      })
+    );
+  expect(ask()).toBe(true);
+  expect(ask({ origin: "https://evil.test" })).toBe(false);
+  expect(ask({ cookie: "a=1" })).toBe(false);
+  expect(ask({}, "PUT")).toBe(false);
+});
 
 it("keeps the normal cap on a nearby route", async () => {
   const response = await post(

@@ -1,5 +1,6 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { useRef, useState } from "react";
 import { LINK } from "@/components/controls";
 import { PhotoField } from "@/components/photo-field";
@@ -14,6 +15,10 @@ const ATTACH_TIMEOUT_MS = 30_000;
 /** The same send goes out again under its own key, so it cannot count twice. */
 const NOT_KNOWN =
   "No answer came back, so we do not know whether the photo is on the work order. Send it again: it will not be added twice.";
+
+const NOT_YET = "The photo is not on the work order yet. Try again.";
+const SIGNED_OUT =
+  "The photo is not on the work order yet. Your session ended: sign in again in a new tab, then press Try again.";
 
 /** Photos of the work: taken, sent and put on the order in one go. */
 export function OrderPhotos({
@@ -51,6 +56,11 @@ export function OrderPhotos({
         method: "POST",
         signal: AbortSignal.timeout(ATTACH_TIMEOUT_MS),
       });
+      if (response.status === 401) {
+        setProblem(checkSignIn() ? NOT_YET : SIGNED_OUT);
+        setBusy(false);
+        return;
+      }
       const said = (await response.json()) as {
         kind?: string;
         message?: string;

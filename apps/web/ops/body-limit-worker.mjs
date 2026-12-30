@@ -1,11 +1,11 @@
 // Worker entry (wrangler.jsonc main, #2351). Caps request bodies at the app
-// limit (413 above it; larger for a photo from a signed-in person), in front of
+// limit (413 above it; larger for a photo and for signing an inspection, from a signed-in person), in front of
 // the OpenNext Worker. Roll back by pointing `main` at
 // `.open-next/worker.js`. Static files are still
 // answered by the asset layer before this Worker runs.
 import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";
 import worker from "./.open-next/worker.js";
-import { photoBodyLimit } from "./src/lib/photo-rules.ts";
+import { mayBeLarge, photoBodyLimit } from "./src/lib/photo-rules.ts";
 import {
   PROXY_BODY_LIMIT_BYTES as LIMIT,
   largeFormBodyLimit,
@@ -23,7 +23,9 @@ export default {
       (limited, limitedEnv, limitedCtx) =>
         worker.fetch(limited, limitedEnv, limitedCtx),
       photoBodyLimit(request, env.OPS_SESSION_COOKIE_NAME) ??
-        largeFormBodyLimit(request) ??
+        (mayBeLarge(request, env.OPS_SESSION_COOKIE_NAME)
+          ? largeFormBodyLimit(request)
+          : undefined) ??
         LIMIT
     )(request, env, ctx),
 };

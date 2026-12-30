@@ -234,6 +234,30 @@ async def test_an_hr_session_steps_up_with_its_own_code_and_a_stamp_stays_in_its
     assert getattr(caught.value, "status_code", None) == 403
 
 
+@pytest.mark.parametrize("action", ["view_pay", "other_admin"])
+async def test_an_operations_stamp_opens_only_what_asks_for_it(
+    db_async: AsyncSession, action: str
+) -> None:
+    """Pay and approval policies pass the app the token names: never Operations (#5225)."""
+    ops = await make_admin(db_async, app_name="ops", stepped_up=True)
+    token = ops.headers["Authorization"][7:]
+    for refused in (
+        step_up.require_step_up(
+            db_async, ops.user, token, app_key="ops", action=action
+        ),
+        step_up.require_step_up_on_console(db_async, ops.user, token),
+        step_up.require_step_up_on_portal(db_async, ops.user, token),
+        step_up.require_step_up_on_console(
+            db_async, ops.user, token, console_only=True, include_ops=True
+        ),
+    ):
+        with pytest.raises(step_up.StepUpRequiredError):
+            await refused
+    await step_up.require_step_up_on_console(
+        db_async, ops.user, token, include_ops=True
+    )
+
+
 @pytest.mark.usefixtures("db_async")
 async def test_the_endpoint_needs_a_sign_in(async_client) -> None:
     response = await async_client.post(STEP_UP, json={"code": "123456"})
@@ -680,6 +704,19 @@ async def test_gms_portal_session_needs_step_up_for_role_writes(
         method, path, json=body, headers=admin.headers
     )
     assert _needs_step_up(response), response.text
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    # Janitor's own are in tests/janitorial/test_access_recent_code.py.
+    [r for r in ROUTES if not r[1].startswith("/api/v1/janitorial/")],
+)
+async def test_no_other_gated_route_takes_an_operations_code(
+    async_client, db_async: AsyncSession, method: str, path: str, body: object
+) -> None:
+    ops = await make_admin(db_async, app_name="ops", stepped_up=True)
+    response = await async_client.request(method, path, json=body, headers=ops.headers)
+    assert response.status_code == 403, response.text
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ROUTES)

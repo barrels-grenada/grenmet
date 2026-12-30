@@ -158,7 +158,7 @@ export function DraftEditor({
       <div className="bg-card flex gap-3 rounded-xl p-4 sm:p-5">
         <select
           aria-label="Add an item"
-          className="border-input bg-background min-h-12 flex-1 rounded-lg border px-3 text-base"
+          className="border-input bg-background min-h-12 min-w-0 flex-1 rounded-lg border px-3 text-base"
           onChange={(e) => setToAdd(e.target.value)}
           value={toAdd}
         >

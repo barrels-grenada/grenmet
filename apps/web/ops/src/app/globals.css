@@ -23,8 +23,29 @@
       [data-slot="button"],
       [data-slot="input"],
       [data-slot="select-trigger"],
-      [data-slot="tabs-trigger"]
+      [data-slot="native-select"],
+      .maplibregl-ctrl-group button
     ) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* As wide as its words: the row scrolls sideways, tabs never cover each other. */
+  body:has([data-service]) [data-slot="tabs-trigger"] {
+    flex: none;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* The small round button in a badge ("Cancel", "Remove"). */
+  [data-service] [data-slot="badge"] {
+    height: auto;
+  }
+
+  [data-service] [data-slot="badge"] button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-width: 2.75rem;
     min-height: 2.75rem;
   }

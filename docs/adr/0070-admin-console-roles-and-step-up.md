@@ -144,7 +144,7 @@ where step-up applies.
 - **Endpoint.** `POST /api/v1/auth/sessions/me/step-up`. Body: an authenticator code;
   recovery codes are not accepted.
 - **Rules.** Rate-limited with the sign-in lockout. Accepted on a `barrels-admin`, `hr` or
-  `gaa-admin` session (#3934, #4203) that already has `mfa_verified_at`. On success it sets
+  `gaa-admin` session (#3934, #4203), or an `ops` session for Janitor access alone (#5225), that already has `mfa_verified_at`. On success it sets
   that session's own column `session.step_up_verified_at`.
 - **Dependency.** `require_step_up(session, user, token, app_key="barrels-admin")`
   refuses when that timestamp is older than `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10).
@@ -186,7 +186,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /auth/onboarding/{user_id}/admin-activate`, `POST .../activation` | Vouching for a person and issuing their activation link change who can sign in. The step-up may sit on the console or the GMS portal session (`PortalStepUpAdmin`, #3424). |
 | `POST /auth/onboarding/{user_id}/sign-in-setup` | A sign-in setup link changes how a person signs in, like an activation link. A superuser steps up on the console or the GMS portal session (`require_step_up_on_console`); a delegated `user.sign_in_setup.issue` holder is not asked (section 6). |
 | `POST /hr/org/staff` that sends `role_ids` | Add staff writes the same grant as `POST /auth/role-assignments`, so the same rule and the same callers. With no roles, or an empty list, it gives only ordinary staff access and stays ungated, like `approve-registration`. |
-| `POST /janitorial/grants` and `/janitorial/grants/{id}/revoke` | A building grant decides whose cleaning records a person sees and manages. A superuser steps up on the console or the GMS portal session (`require_access_step_up`); a `janitorial.scope.manage` holder is not asked (section 6). |
+| `POST /janitorial/grants` and `/janitorial/grants/{id}/revoke` | A building grant decides whose cleaning records a person sees and manages. A superuser steps up on the console, the GMS portal or the Operations session, where these screens now are (`require_access_step_up`, #5225; an Operations stamp opens the Janitor rows of this table and nothing else); a `janitorial.scope.manage` holder is not asked (section 6). |
 | `PUT /janitorial/contractors/{id}/organisation`, and `POST /janitorial/contractors` that sends `organisationSlug` | The organisation decides whose members read the contractor's proof photos. Same callers as the row above. A contractor added without one gives nobody access and stays ungated. |
 | `POST /janitorial/staff`, `PATCH /janitorial/staff/{id}` that changes `active` or the contractor, and `PATCH /janitorial/contractors/{id}` that changes `active` | A person uses the cleaner screens only while their staff record and its contractor are on, so each of these can open or close them. The two edits compare with the stored record: a name, role or badge number stays ungated. Same callers; a `janitorial.staff.manage` holder is not asked. |
 | `PUT /janitorial/sites/{id}/client` and `/janitorial/sites/{id}/contractors/{contractor_id}` | Both links are to decide whose members may read the site's records (#2926). Nothing reads them for access yet; they are gated first so that the rule is in place when something does. Same callers. |

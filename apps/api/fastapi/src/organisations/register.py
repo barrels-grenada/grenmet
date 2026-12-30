@@ -16,5 +16,9 @@ DOMAIN = Domain(
             "organisations.push_agents",
             "src.organisations.push_agents_router:router",
         ),
+        Mount(
+            "organisations.join_requests",
+            "src.organisations.join_requests_router:router",
+        ),
     ),
 )

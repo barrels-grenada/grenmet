@@ -2784,6 +2784,14 @@
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
     },
+    "organisations.join_requests.decide": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Answer any person's request to join an organisation in the admin console; needs two-step sign-in and a fresh step-up"
+    },
     "organisations.people_report.read": {
       "binding": "global",
       "entitlement": "organisations",

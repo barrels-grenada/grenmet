@@ -1,8 +1,8 @@
 import type { CapAuditEventPublic } from "@barrelsgd/api-client";
 import type { Route } from "next";
 import Link from "next/link";
-import { grenadaTime } from "@/components/desk/desk-panels";
 import { auditActorLabel, auditTransitionLabel } from "@/lib/desk/audit-labels";
+import { grenadaTime } from "@/lib/desk/board-time";
 
 export interface AlertAuditTrailProps {
   alertId: string;

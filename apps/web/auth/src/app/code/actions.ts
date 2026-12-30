@@ -36,16 +36,12 @@ async function sendCode(
   email: string,
   turnstileToken: string,
   previous: EmailCodeState,
-  options: { newsletter: boolean; returnTo: string | null }
+  returnTo: string | null
 ): Promise<EmailCodeState> {
   try {
     const versions = await currentTermsVersions();
     // The Continue link in the email signs in this browser only (#3976).
-    const browserNonce = await startCodeBrowser(options.returnTo);
-    const extra = {
-      browser_nonce: browserNonce,
-      ...(options.newsletter ? { newsletter_opt_in: true } : {}),
-    };
+    const extra = { browser_nonce: await startCodeBrowser(returnTo) };
     await authApiFetch(
       getAuthConfig(),
       "/auth/email-code/start",
@@ -70,7 +66,6 @@ async function sendCode(
           ? "We couldn't confirm this request came from a person. Try again."
           : null,
         needsCheck: true,
-        ...(options.newsletter ? { newsletter: true } : {}),
         step: previous.step,
       };
     }
@@ -85,7 +80,6 @@ async function sendCode(
     email,
     error: null,
     ...(previous.needsCheck ? { needsCheck: true } : {}),
-    ...(options.newsletter ? { newsletter: true } : {}),
     resendAfterSeconds: EMAIL_CODE_RESEND_SECONDS,
     step: "code",
   };
@@ -112,16 +106,17 @@ export async function emailCodeAction(
     return {
       email,
       error: UNAVAILABLE,
-      ...(previous.newsletter ? { newsletter: true } : {}),
       step: previous.step,
     };
   }
 
   if (!code) {
-    return await sendCode(email, read(formData, "turnstile_token"), previous, {
-      newsletter: read(formData, "newsletter") === "on",
-      returnTo,
-    });
+    return await sendCode(
+      email,
+      read(formData, "turnstile_token"),
+      previous,
+      returnTo
+    );
   }
 
   let session: SessionLoginResponse;

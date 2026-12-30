@@ -65,6 +65,9 @@ export function CodeField({
         <InputOTP
           autoComplete="one-time-code"
           autoFocus={autoFocus}
+          // The field reaches past its box for a password manager's badge; after a phone
+          // is turned upright that would make the page wider than the screen.
+          containerClassName="w-full overflow-x-clip"
           id={id}
           inputMode="numeric"
           maxLength={6}
@@ -74,10 +77,10 @@ export function CodeField({
           pattern={DIGITS.source}
           required
         >
-          <InputOTPGroup>
+          <InputOTPGroup className="w-full max-w-md">
             {[0, 1, 2, 3, 4, 5].map((index) => (
               <InputOTPSlot
-                className="size-11 text-base"
+                className="h-14 w-auto flex-1 text-xl font-bold first:rounded-l-xl last:rounded-r-xl"
                 index={index}
                 key={index}
               />
@@ -87,7 +90,7 @@ export function CodeField({
       )}
       {allowRecovery ? (
         <button
-          className="text-body-sm text-primary inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline md:min-h-0"
+          className="text-body text-info inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline pointer-fine:min-h-0"
           onClick={() => setUseRecovery((recovery) => !recovery)}
           type="button"
         >

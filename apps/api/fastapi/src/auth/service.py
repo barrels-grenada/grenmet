@@ -1268,6 +1268,7 @@ async def delete_user(
         await after()
     # Mailing lists and invitations addressed to the person go too (owner
     # decision 29 Nov 2026). Local imports: both modules import auth.
+    from src.organisations import join_requests
     from src.organisations import members as organisation_members
     from src.subscriptions import service as subscription_service
 
@@ -1281,6 +1282,8 @@ async def delete_user(
     await redact_invitation_audit(
         session, invitation_ids=erased_invitations, email=user.email
     )
+    # What the person asked to join goes too: the row holds words they typed.
+    await join_requests.erase_for(session, user_id=user_id)
     await superuser_invitation.erase_open_to(session, email=user.email)
     # The delivery log and queued mail keep the address (#1629). Runs after the lists and
     # invitations, so the mail of one that was erased goes with it, and before

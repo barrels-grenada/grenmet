@@ -1,3 +1,4 @@
+import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Card,
@@ -17,6 +18,8 @@ export const metadata: Metadata = {
   description: "Sign in to GMS content with your Barrels account.",
 };
 
+const START = "/auth/start?returnTo=%2Fadmin";
+
 export const dynamic = "force-dynamic";
 
 export default async function SignIn({
@@ -25,6 +28,20 @@ export default async function SignIn({
   searchParams: Promise<{ sign_in?: string }>;
 }) {
   const { sign_in: signIn } = await searchParams;
+  if (signIn === "expired") {
+    return (
+      <main
+        className="flex min-h-dvh flex-col justify-center p-6"
+        id="main-content"
+      >
+        <SignInNotFinished
+          app="GMS content"
+          help="A system administrator gives access to GMS content."
+          retryHref={START}
+        />
+      </main>
+    );
+  }
   return (
     <main
       className="flex min-h-dvh items-center justify-center p-4"
@@ -47,18 +64,10 @@ export default async function SignIn({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          {signIn === "expired" ? (
-            <p
-              className="border-destructive text-destructive rounded-md border px-3 py-2 text-sm"
-              role="alert"
-            >
-              That sign-in link expired or was refused. Try again.
-            </p>
-          ) : null}
           <Button
             className="min-h-11 w-full"
             nativeButton={false}
-            render={<a href="/auth/start?returnTo=%2Fadmin" />}
+            render={<a href={START} />}
           >
             Sign in
           </Button>

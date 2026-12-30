@@ -11,11 +11,14 @@ export const ACCOUNT_PAGE_PATHS = [
   "/delete-account",
   "/organisations",
   "/organisations/accept",
+  "/organisations/join",
   "/rewards",
   "/security",
   "/security/password",
   "/security/sessions",
   "/tickets",
+  "/welcome/work",
+  "/work",
 ] as const;
 
 export type AccountPagePath = (typeof ACCOUNT_PAGE_PATHS)[number];

@@ -22,6 +22,9 @@ import {
   memberPublicSchema,
   organisationAdminDetailSchema,
   organisationAdminListPublicSchema,
+  organisationsDecideJoinRequestAdmin,
+  organisationsListJoinRequestsAdmin,
+  organisationsListJoinRequestsAdminResponseSchema,
   paginatedResponseAuditEntryPublicSchema,
   publicSiteAdminSchema,
   publicSiteListPublicSchema,
@@ -62,6 +65,28 @@ export function listOrganisations(
     organisationAdminListPublicSchema,
     { accessToken }
   );
+}
+
+/** Every open request to join (`organisations.platform.read`). */
+export async function listJoinRequests(accessToken: string) {
+  const { data } = await organisationsListJoinRequestsAdmin({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    validator: { response: organisationsListJoinRequestsAdminResponseSchema },
+  });
+  return data;
+}
+
+/** Answer a request to join; needs a step-up, and accepting an authenticator. */
+export async function decideJoinRequest(
+  accessToken: string,
+  requestId: string,
+  accept: boolean
+): Promise<void> {
+  await organisationsDecideJoinRequestAdmin({
+    body: { accept },
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { request_id: requestId },
+  });
 }
 
 /** Superuser-only `GET /organisations/{id}`. */

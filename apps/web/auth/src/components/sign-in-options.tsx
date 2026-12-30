@@ -1,7 +1,12 @@
 import type { Route } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { AgreementLine } from "@/components/agreement-line";
-import { secondaryButtonClass, textLinkClass } from "@/components/form-styles";
+import {
+  quietActionClass,
+  secondaryButtonClass,
+} from "@/components/form-styles";
+import { GoogleMark } from "@/components/google-mark";
 import { signInPath } from "@/lib/sign-in-links";
 
 const GOOGLE_LABEL = "Continue with Google";
@@ -26,6 +31,7 @@ export function GoogleSignInLink({
         className={secondaryButtonClass}
         href={signInPath("/google/start", { returnTo })}
       >
+        <GoogleMark />
         {GOOGLE_LABEL}
       </a>
     </div>
@@ -35,21 +41,28 @@ export function GoogleSignInLink({
 /**
  * The other ways in, kept behind one small disclosure so the first screen asks
  * a single question (the email). A native <details>: it opens without script.
+ * The passkey button is one of them; the email box offers a saved passkey itself.
  */
-export function MoreWaysToSignIn({ passwordHref }: { passwordHref: Route }) {
+export function MoreWaysToSignIn({
+  passkey,
+  passwordHref,
+}: {
+  passkey?: ReactNode;
+  passwordHref: Route;
+}) {
   return (
-    <details className="text-body-sm text-center">
-      <summary className="text-muted-foreground hover:text-foreground inline-flex min-h-11 cursor-pointer items-center underline-offset-4 hover:underline">
+    <details>
+      <summary
+        className={`${quietActionClass} w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
+      >
         More ways to sign in
       </summary>
-      <p className="mt-1">
-        <Link
-          className={`${textLinkClass} inline-flex min-h-11 items-center`}
-          href={passwordHref}
-        >
+      <div className="mt-3 space-y-3">
+        {passkey}
+        <Link className={secondaryButtonClass} href={passwordHref}>
           Sign in with a password
         </Link>
-      </p>
+      </div>
     </details>
   );
 }

@@ -1,24 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { mailLinksFor } from "./mail-links";
+import { mailLinkFor } from "./mail-links";
 
-describe("mailLinksFor", () => {
-  it("puts Gmail first for a Gmail or unknown address", () => {
-    expect(mailLinksFor("jane@gmail.com")[0]?.label).toBe("Open Gmail");
-    expect(mailLinksFor("jane@work.example")[0]?.label).toBe("Open Gmail");
+describe("mailLinkFor", () => {
+  it.each([
+    ["jane@gmail.com", "Open Gmail"],
+    ["jane@Outlook.com", "Open Outlook"],
+    ["jane@hotmail.com", "Open Outlook"],
+  ])("offers the inbox of %s, over https", (email, label) => {
+    const link = mailLinkFor(email);
+    expect(link?.label).toBe(label);
+    expect(link?.href.startsWith("https://")).toBe(true);
   });
 
-  it("puts Outlook first for a Microsoft address, in any letter case", () => {
-    expect(mailLinksFor("jane@Outlook.com")[0]?.label).toBe("Open Outlook");
-    expect(mailLinksFor("jane@hotmail.com")[0]?.label).toBe("Open Outlook");
-  });
-
-  it("always offers both, over https", () => {
-    const links = mailLinksFor("jane@example.com");
-    expect(links.map((link) => link.label).sort()).toEqual([
-      "Open Gmail",
-      "Open Outlook",
-    ]);
-    for (const link of links)
-      expect(link.href.startsWith("https://")).toBe(true);
+  it("offers nothing for an address that does not say where its mail is", () => {
+    expect(mailLinkFor("jane@work.example")).toBeNull();
+    expect(mailLinkFor("")).toBeNull();
   });
 });

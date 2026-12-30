@@ -39,6 +39,7 @@ from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, User, UserImage
 from src.auth.models import Session as LoginSession
 from src.auth.utils import create_access_token
+from src.aviationmet import taf_schedule
 from src.bookings import external_calendar
 from src.bookings.models import (
     AvailabilityException,
@@ -1318,6 +1319,26 @@ async def aviationmet_coordination(w: World) -> Params:
     return {"coordination_id": made["id"]}
 
 
+async def aviationmet_handover(w: World) -> Params:
+    """A shift handover of A, written by somebody else than the owner who acts on it."""
+    writer = await _member_with(w, w.a, "aviationmet-shift")
+    start = datetime.now(UTC) - timedelta(hours=8)
+    made = await _made(
+        w,
+        "/aviationmet/org/handovers",
+        {
+            "previous_id": None,
+            "shift_code": "M",
+            "shift_title": "Morning shift",
+            "period_from": start.isoformat(),
+            "period_to": (start + timedelta(hours=8)).isoformat(),
+            "notes": [{"heading": "other", "text": "Morning shift was quiet"}],
+        },
+        by=writer,
+    )
+    return {"handover_id": made["id"]}
+
+
 async def aviationmet_owned_draft(w: World) -> Params:
     """A draft warning of A drafted by A's owner, who alone may edit it."""
     warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
@@ -1356,12 +1377,25 @@ def _taf_body() -> dict[str, Any]:
         "aerodrome": "TGPY",
         "valid_from": start.isoformat(),
         "valid_to": (start + timedelta(hours=24)).isoformat(),
-        "forecast": {"base": {"wind_speed_kt": 10, "visibility_m": 9999}},
+        "forecast": {
+            "base": {
+                "wind_direction_deg": 90,
+                "wind_speed_kt": 10,
+                "visibility_m": 9999,
+                "clouds": [{"amount": "FEW", "height_ft": 2000}],
+            }
+        },
     }
 
 
 async def taf_draft(w: World) -> Params:
     """A draft TAF of A, drafted by a forecaster (not the owner who acts on it)."""
+    # Whether it is refused must not depend on the hour at which the test runs.
+    w.monkeypatch.setitem(
+        taf_schedule._LEADS,
+        taf_schedule.TafIssueTime.UNDECIDED,
+        (timedelta(hours=24), timedelta(hours=1)),
+    )
     forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
     taf = await _made(w, "/aviationmet/org/tafs", _taf_body(), by=forecaster)
     return {"taf_id": taf["id"]}
@@ -2540,6 +2574,19 @@ CASES: list[Case] = [
         "GET",
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
+    ),
+    Case("GET", "/aviationmet/org/handovers/{handover_id}", aviationmet_handover),
+    Case(
+        "POST",
+        "/aviationmet/org/handovers/{handover_id}/accept",
+        aviationmet_handover,
+        {"seen_removals": 0},
+    ),
+    Case(
+        "POST",
+        "/aviationmet/org/handovers/{handover_id}/removals",
+        aviationmet_handover,
+        {"words": "Morning", "reason": "mistake"},
     ),
     # work orders
     Case("GET", "/workorders/org/assets/{asset_id}", maintenance),

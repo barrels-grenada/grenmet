@@ -286,6 +286,7 @@ async def list_authored(
     issue_date: date | None,
     *,
     allowed_kinds: list[str] | None = None,
+    include_published_issue_date: bool = False,
     limit: int = 100,
     offset: int = 0,
 ) -> list[AuthoredProduct]:
@@ -298,12 +299,12 @@ async def list_authored(
     if kind is not None:
         statement = statement.where(AuthoredProduct.kind == kind)
     if issue_date is not None:
-        statement = statement.where(
-            or_(
-                func.coalesce(issued, "") == "",
-                func.left(issued, 10) == issue_date.isoformat(),
-            ),
-        )
+        day = issue_date.isoformat()
+        matches = [func.coalesce(issued, "") == "", func.left(issued, 10) == day]
+        if include_published_issue_date:
+            published = AuthoredProduct.published["values"]["issuedAt"].astext
+            matches.append(func.left(published, 10) == day)
+        statement = statement.where(or_(*matches))
     statement = (
         statement.order_by(AuthoredProduct.updated_at.desc(), AuthoredProduct.id.desc())
         .limit(limit)

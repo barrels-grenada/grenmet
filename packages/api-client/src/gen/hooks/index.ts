@@ -807,6 +807,11 @@ export {
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
 export {
+  aviationmetAcceptHandoverMutationKey,
+  aviationmetAcceptHandoverMutationOptions,
+  useAviationmetAcceptHandover,
+} from "./useAviationmetAcceptHandover.js";
+export {
   aviationmetAmendTafMutationKey,
   aviationmetAmendTafMutationOptions,
   useAviationmetAmendTaf,
@@ -842,6 +847,11 @@ export {
   useAviationmetCreateBriefing,
 } from "./useAviationmetCreateBriefing.js";
 export {
+  aviationmetCreateHandoverMutationKey,
+  aviationmetCreateHandoverMutationOptions,
+  useAviationmetCreateHandover,
+} from "./useAviationmetCreateHandover.js";
+export {
   aviationmetCreateSigmetCoordinationMutationKey,
   aviationmetCreateSigmetCoordinationMutationOptions,
   useAviationmetCreateSigmetCoordination,
@@ -872,6 +882,12 @@ export {
   aviationmetGetBriefingQueryOptions,
   useAviationmetGetBriefing,
 } from "./useAviationmetGetBriefing.js";
+export type { AviationmetGetHandoverQueryKey } from "./useAviationmetGetHandover.js";
+export {
+  aviationmetGetHandoverQueryKey,
+  aviationmetGetHandoverQueryOptions,
+  useAviationmetGetHandover,
+} from "./useAviationmetGetHandover.js";
 export type { AviationmetGetMyAccessQueryKey } from "./useAviationmetGetMyAccess.js";
 export {
   aviationmetGetMyAccessQueryKey,
@@ -884,6 +900,12 @@ export {
   aviationmetGetSettingsQueryOptions,
   useAviationmetGetSettings,
 } from "./useAviationmetGetSettings.js";
+export type { AviationmetGetShiftRecordsQueryKey } from "./useAviationmetGetShiftRecords.js";
+export {
+  aviationmetGetShiftRecordsQueryKey,
+  aviationmetGetShiftRecordsQueryOptions,
+  useAviationmetGetShiftRecords,
+} from "./useAviationmetGetShiftRecords.js";
 export type { AviationmetGetSigmetCoordinationQueryKey } from "./useAviationmetGetSigmetCoordination.js";
 export {
   aviationmetGetSigmetCoordinationQueryKey,
@@ -930,6 +952,18 @@ export {
   aviationmetListBriefingsQueryOptions,
   useAviationmetListBriefings,
 } from "./useAviationmetListBriefings.js";
+export type { AviationmetListHandoversQueryKey } from "./useAviationmetListHandovers.js";
+export {
+  aviationmetListHandoversQueryKey,
+  aviationmetListHandoversQueryOptions,
+  useAviationmetListHandovers,
+} from "./useAviationmetListHandovers.js";
+export type { AviationmetListSentReportsQueryKey } from "./useAviationmetListSentReports.js";
+export {
+  aviationmetListSentReportsQueryKey,
+  aviationmetListSentReportsQueryOptions,
+  useAviationmetListSentReports,
+} from "./useAviationmetListSentReports.js";
 export type { AviationmetListSigmetCoordinationQueryKey } from "./useAviationmetListSigmetCoordination.js";
 export {
   aviationmetListSigmetCoordinationQueryKey,
@@ -960,6 +994,16 @@ export {
   aviationmetPublicAerodromeWeatherQueryOptions,
   useAviationmetPublicAerodromeWeather,
 } from "./useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetRecordSentReportMutationKey,
+  aviationmetRecordSentReportMutationOptions,
+  useAviationmetRecordSentReport,
+} from "./useAviationmetRecordSentReport.js";
+export {
+  aviationmetRemoveFromHandoverMutationKey,
+  aviationmetRemoveFromHandoverMutationOptions,
+  useAviationmetRemoveFromHandover,
+} from "./useAviationmetRemoveFromHandover.js";
 export {
   aviationmetUpdateSettingsMutationKey,
   aviationmetUpdateSettingsMutationOptions,

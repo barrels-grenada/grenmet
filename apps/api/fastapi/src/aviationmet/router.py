@@ -37,7 +37,7 @@ from . import (
     summary_router,
     taf_router,
 )
-from .models import AviationWarning, Transmission, WarningKind, WarningStatus
+from .models import AviationWarning, WarningKind, WarningStatus
 from .schemas import (
     AviationAccess,
     TransmissionPublic,
@@ -49,6 +49,7 @@ from .schemas import (
     WarningPublic,
     WarningUpdate,
 )
+from .signers import names_of_signers
 
 router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
 
@@ -77,31 +78,37 @@ READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
 
-def _public(warning: AviationWarning) -> WarningPublic:
-    return WarningPublic.model_validate(
-        {
-            **{
-                name: getattr(warning, name)
-                for name in WarningPublic.model_fields
-                if name not in {"text"}
-            },
+async def _public(
+    session: SessionDep, *warnings: AviationWarning
+) -> list[WarningPublic]:
+    names = await names_of_signers(
+        session, warnings, ("drafted_by", "checked_by", "issued_by", "cancelled_by")
+    )
+    shown = []
+    for warning, signers in zip(warnings, names, strict=True):
+        worked_out = {
             "text": warning.issued_text or rendering.render_warning(warning),
+            **signers,
         }
-    )
-
-
-def _detail(warning: AviationWarning, rows: list[Transmission]) -> WarningDetail:
-    return WarningDetail(
-        **_public(warning).model_dump(),
-        transmissions=[
-            TransmissionPublic.model_validate(r, from_attributes=True) for r in rows
-        ],
-    )
+        stored = {
+            name: getattr(warning, name)
+            for name in WarningPublic.model_fields
+            if name not in worked_out
+        }
+        shown.append(WarningPublic.model_validate({**stored, **worked_out}))
+    return shown
 
 
 async def _detailed(session: SessionDep, warning: AviationWarning) -> WarningDetail:
     found = await service.transmissions_of(session, [warning.id])
-    return _detail(warning, found.get(warning.id, []))
+    [shown] = await _public(session, warning)
+    return WarningDetail(
+        **shown.model_dump(),
+        transmissions=[
+            TransmissionPublic.model_validate(row, from_attributes=True)
+            for row in found.get(warning.id, [])
+        ],
+    )
 
 
 @router.get(
@@ -157,7 +164,7 @@ async def list_warnings(
     )
     size = pagination.size
     return WarningPage(
-        data=[_public(r) for r in rows],
+        data=await _public(session, *rows),
         count=count,
         page=pagination.page,
         size=size,

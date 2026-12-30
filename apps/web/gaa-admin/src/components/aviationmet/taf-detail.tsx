@@ -45,6 +45,7 @@ import {
 } from "@/lib/aviationmet/taf";
 import { errorStatus, formatDesk } from "@/lib/aviationmet/warnings";
 import { BACKGROUND_READ } from "@/lib/background-request";
+import { useAccountClient } from "@/lib/page-account-client";
 import { useReadBeforeSending } from "@/lib/read-before-sending";
 import { CodingFindings } from "./coding-findings";
 import { ReportCheck } from "./report-check";
@@ -92,19 +93,22 @@ export function timeline(
   me: string | null
 ): { at: string; text: string }[] {
   const rows = [
-    { at: taf.created_at, text: `Drafted by ${who(taf.drafted_by, me)}` },
+    {
+      at: taf.created_at,
+      text: `Drafted by ${who(taf.drafted_by, taf.drafted_by_name, me)}`,
+    },
   ];
   if (taf.checked_at) {
     rows.push({
       at: taf.checked_at,
-      text: `Checked by ${who(taf.checked_by, me)}`,
+      text: `Checked by ${who(taf.checked_by, taf.checked_by_name, me)}`,
     });
   }
   if (taf.issued_at) {
     const lead = issuedLeadText(taf);
     rows.push({
       at: taf.issued_at,
-      text: `Issued by ${who(taf.issued_by, me)}${lead ? `, ${lead}` : ""}`,
+      text: `Issued by ${who(taf.issued_by, taf.issued_by_name, me)}${lead ? `, ${lead}` : ""}`,
     });
   }
   return rows;
@@ -163,7 +167,9 @@ function Summary({
           )}
           {taf.findings?.length ? (
             <p className="text-muted-foreground text-xs">
-              Findings are advice. You can still check and issue this TAF.
+              {taf.stopped
+                ? "An error stops the check and the issue. Notes are advice."
+                : "Findings are advice. You can still check and issue this TAF."}
             </p>
           ) : null}
         </section>
@@ -238,7 +244,9 @@ function LateAmendment({
   options,
   taf,
 }: ReviewProps & { editing: boolean }) {
-  const discard = useAviationmetDiscardTaf();
+  const discard = useAviationmetDiscardTaf({
+    client: { client: useAccountClient() },
+  });
   return (
     <div className="space-y-2">
       <p className="text-sm">
@@ -282,9 +290,15 @@ function ReviewControls({
   taf,
 }: ReviewProps) {
   const secondPerson = useSecondPerson(headers["X-Barrels-Organisation"]);
-  const check = useAviationmetCheckTaf();
-  const issue = useAviationmetIssueTaf();
-  const discard = useAviationmetDiscardTaf();
+  const check = useAviationmetCheckTaf({
+    client: { client: useAccountClient() },
+  });
+  const issue = useAviationmetIssueTaf({
+    client: { client: useAccountClient() },
+  });
+  const discard = useAviationmetDiscardTaf({
+    client: { client: useAccountClient() },
+  });
   const checkState = checkRule(taf, me, now, secondPerson);
   const issueState = issueRule(taf, me, now, secondPerson);
   const path = { taf_id: taf.id };
@@ -323,14 +337,14 @@ function ReviewControls({
             Issue
           </Button>
         ) : null}
-        {access.canWrite && mine ? (
+        {access.canWrite && canDiscard(taf, me) ? (
           <Button
             disabled={working}
             onClick={() => discard.mutate({ headers, path }, options)}
             type="button"
             variant="outline"
           >
-            Discard draft
+            {mine ? "Discard draft" : "Discard TAF"}
           </Button>
         ) : null}
       </div>
@@ -424,7 +438,9 @@ function AmendControls({
   send: (action: () => void) => void;
   taf: TafPublic;
 }) {
-  const amend = useAviationmetAmendTaf();
+  const amend = useAviationmetAmendTaf({
+    client: { client: useAccountClient() },
+  });
   // The API refuses it without this word, so one cancelled meanwhile stays cancelled.
   const cancelled = taf.status === "cancelled";
   return (
@@ -469,7 +485,9 @@ function CancelControls({
   send: (action: () => void) => void;
   taf: TafPublic;
 }) {
-  const cancel = useAviationmetCancelTaf();
+  const cancel = useAviationmetCancelTaf({
+    client: { client: useAccountClient() },
+  });
   const [reason, setReason] = useState<string | null>(null);
   return (
     <>

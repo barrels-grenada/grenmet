@@ -21,12 +21,13 @@ type AviationmetUpdateSettingsResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `PUT /api/v1/aviationmet/org/settings`
- * @description Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off. Needs `aviationmet.settings.manage`; the change is in the organisation history.
+ * @description Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off, or set when routine TAFs go out or which forecasts each shift owes. What is left out stays as it is. Needs `aviationmet.settings.manage`; the change is in the organisation history.
  * @summary Change aviation met settings
  */
 export function aviationmetUpdateSettings<ThrowOnError extends boolean = true>(

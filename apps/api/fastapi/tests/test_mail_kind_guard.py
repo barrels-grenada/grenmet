@@ -92,6 +92,7 @@ WRITES_TO_NOBODY = {
     "auth/app_service.py",
     "auth/breached_passwords.py",
     "auth/modern_service.py",
+    "aviationmet/report_lookup.py",
     "bookings/external_calendar.py",
     "cap/publish/dispatch.py",
     "cap/publish/email_channel.py",

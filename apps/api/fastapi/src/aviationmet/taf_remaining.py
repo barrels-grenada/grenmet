@@ -22,7 +22,13 @@ from .schemas_taf import (
 )
 
 #: What CAVOK stands for, once a later group changes a part of it.
-_CAVOK = {"cavok": False, "visibility_m": 9999, "weather": ["NSC"], "clouds": []}
+_CAVOK = {
+    "cavok": False,
+    "visibility_m": 9999,
+    "weather": ["NSC"],
+    "clouds": [],
+    "vertical_visibility_ft": None,
+}
 
 
 def _after(base: TafGroup, change: TafChange) -> TafGroup | None:
@@ -43,9 +49,13 @@ def _after(base: TafGroup, change: TafChange) -> TafGroup | None:
             kept[name] = getattr(change, name)
     # NSC is written with the weather and speaks of the cloud.
     weather = any(code != "NSC" for code in change.weather)
-    cloud = bool(change.clouds) or "NSC" in change.weather
+    cloud = (
+        bool(change.clouds)
+        or change.vertical_visibility_ft is not None
+        or "NSC" in change.weather
+    )
     if change.cavok:
-        kept |= {"cavok": True, "visibility_m": None, "weather": [], "clouds": []}
+        kept |= _CAVOK | {"cavok": True, "visibility_m": None, "weather": []}
     elif weather or cloud or change.visibility_m is not None:
         if base.cavok:
             kept |= _CAVOK
@@ -55,6 +65,7 @@ def _after(base: TafGroup, change: TafChange) -> TafGroup | None:
         sky = change.weather if cloud else kept["weather"]
         if cloud:
             kept["clouds"] = change.clouds
+            kept["vertical_visibility_ft"] = change.vertical_visibility_ft
         codes = [code for code in phenomena if code not in {"NSW", "NSC"}]
         kept["weather"] = codes + [code for code in sky if code == "NSC"]
         if len(kept["weather"]) > MAX_WEATHER_CODES:

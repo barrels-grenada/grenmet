@@ -561,6 +561,18 @@
       {
         "path": "/api/v1/aviationmet/org/sigmet-coordination",
         "reason": "SIGMET coordination log; needs an aviation organisation role the sweep accounts do not hold"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/handovers",
+        "reason": "Met Office shift handovers: staff names and free text about shifts; no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/shift-records",
+        "reason": "Records behind the Met Office shift handover: staff names and free text about shifts; no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/sent-reports",
+        "reason": "Which reports the Met Office sent: staff names and free text about shifts; no monitoring account reads it"
       }
     ],
     "_paramsComment": "params: fixed, read-only values for GETs whose required parameters are dates, a period or a catalogue key and need no real record (reviewed 11 Dec 2026). Dates sit in the past so the answer never changes; a GET that needs a real id stays out of the sweep.",

@@ -48,6 +48,8 @@ const PAGES: readonly StaffPage[] = [
   { path: "/coming-soon", lands: RESOURCES },
   { path: "/docs" },
   { path: "/forecast-verification" },
+  { path: "/handover" },
+  { path: "/handover/duties" },
   { path: "/hr" },
   { path: "/hr-setup" },
   { path: "/hr/absentee" },

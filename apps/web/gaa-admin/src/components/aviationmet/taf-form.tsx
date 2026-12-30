@@ -27,6 +27,7 @@ import {
   valuesFromTaf,
 } from "@/lib/aviationmet/taf";
 import { toUtcInput } from "@/lib/aviationmet/warnings";
+import { useAccountClient } from "@/lib/page-account-client";
 
 let uidCounter = 0;
 function nextUid(): number {
@@ -105,11 +106,13 @@ function TextField({
 }
 
 function GroupFields({
+  codeRules,
   errors,
   onChange,
   prefix,
   values,
 }: {
+  codeRules: boolean;
   errors: GroupErrors;
   onChange: (patch: Partial<GroupValues>) => void;
   prefix: string;
@@ -180,7 +183,11 @@ function GroupFields({
         <TextField
           className="w-72"
           error={errors.clouds}
-          hint="Amount, height in hundreds of feet, type: SCT020 BKN030CB"
+          hint={
+            codeRules
+              ? "Amount, height, type: SCT020 BKN030CB. Sky not visible: VV002"
+              : "Amount, height, type: SCT020 BKN030CB"
+          }
           id={`${prefix}-cloud`}
           label="Cloud"
           onChange={(clouds) => onChange({ clouds })}
@@ -197,12 +204,14 @@ function GroupFields({
 }
 
 function ChangeFields({
+  codeRules,
   errors,
   index,
   onChange,
   onRemove,
   values,
 }: {
+  codeRules: boolean;
   errors: GroupErrors;
   index: number;
   onChange: (patch: Partial<ChangeValues>) => void;
@@ -216,15 +225,24 @@ function ChangeFields({
         Change group {index + 1}
       </legend>
       <div className="flex flex-wrap items-start gap-4">
-        <Field id={`${prefix}-ind`} label="Indicator">
+        <Field error={errors.indicator} id={`${prefix}-ind`} label="Indicator">
           <select
             className={SELECT_CLASS}
             id={`${prefix}-ind`}
             onChange={(e) => onChange({ indicator: e.target.value })}
             value={values.indicator}
           >
-            {CHANGE_INDICATORS.map((indicator) => (
-              <option key={indicator} value={indicator}>
+            {CHANGE_INDICATORS.filter(
+              (indicator) =>
+                codeRules ||
+                !indicator.endsWith(" TEMPO") ||
+                indicator === values.indicator
+            ).map((indicator) => (
+              <option
+                disabled={!codeRules && indicator.endsWith(" TEMPO")}
+                key={indicator}
+                value={indicator}
+              >
                 {indicator}
               </option>
             ))}
@@ -258,6 +276,7 @@ function ChangeFields({
         </Button>
       </div>
       <GroupFields
+        codeRules={codeRules}
         errors={errors}
         onChange={onChange}
         prefix={prefix}
@@ -268,6 +287,7 @@ function ChangeFields({
 }
 
 interface TafFormProps {
+  codeRules: boolean;
   /** A stored draft to edit; absent for a new TAF. */
   draft?: TafPublic;
   mode: TafMode;
@@ -291,12 +311,17 @@ function initialValues(props: TafFormProps): TafFormValues {
 }
 
 export function TafForm(props: TafFormProps) {
-  const { draft, mode, now, onCancel, onSaved, organisationId } = props;
+  const { codeRules, draft, mode, now, onCancel, onSaved, organisationId } =
+    props;
   const [values, setValues] = useState(() => initialValues(props));
   const [errors, setErrors] = useState<TafFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const create = useAviationmetCreateTaf();
-  const update = useAviationmetUpdateTaf();
+  const create = useAviationmetCreateTaf({
+    client: { client: useAccountClient() },
+  });
+  const update = useAviationmetUpdateTaf({
+    client: { client: useAccountClient() },
+  });
   const pending = create.isPending || update.isPending;
   const headers = { "X-Barrels-Organisation": organisationId };
   const amending = mode.kind === "amend";
@@ -316,7 +341,7 @@ export function TafForm(props: TafFormProps) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
-    const result = validateTafForm(values, mode, now());
+    const result = validateTafForm(values, mode, now(), codeRules);
     setErrors(result.errors);
     if (!result.payload) return;
     const options = {
@@ -379,6 +404,7 @@ export function TafForm(props: TafFormProps) {
       <section aria-label="Base forecast" className="space-y-2">
         <h3 className="text-sm font-medium">Base forecast</h3>
         <GroupFields
+          codeRules={codeRules}
           errors={errors.base ?? {}}
           onChange={(change) => patch({ base: { ...values.base, ...change } })}
           prefix="base"
@@ -390,6 +416,7 @@ export function TafForm(props: TafFormProps) {
         <h3 className="text-sm font-medium">Change groups</h3>
         {values.changes.map((change, index) => (
           <ChangeFields
+            codeRules={codeRules}
             errors={errors.changes?.[index] ?? {}}
             index={index}
             key={change.uid ?? index}

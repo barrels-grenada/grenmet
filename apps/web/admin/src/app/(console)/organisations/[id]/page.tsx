@@ -12,6 +12,7 @@ import {
   OrganisationActions,
 } from "@/components/organisation-actions";
 import { HistoryPanel, MembersPanel } from "@/components/organisation-panels";
+import { ParkingAccessSection } from "@/components/parking-section";
 import { PrintixAccessSection } from "@/components/printix-section";
 import { SitesLoading } from "@/components/site-panels";
 import { SitesSection } from "@/components/sites-section";
@@ -159,6 +160,12 @@ export default async function OrganisationPage({
         rows={members.data}
       />
       <PrintixAccessSection
+        accessToken={gate.accessToken}
+        apps={organisation.apps}
+        noticeCode={noticeCode}
+        organisationId={id}
+      />
+      <ParkingAccessSection
         accessToken={gate.accessToken}
         apps={organisation.apps}
         noticeCode={noticeCode}

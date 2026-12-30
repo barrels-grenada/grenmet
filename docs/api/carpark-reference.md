@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-30
 
 An airport's car parks and how full each one is, recorded by staff. Domain rules:
 `apps/api/fastapi/src/carpark/AGENTS.md`. Every route starts with `/api/v1/carpark`.
@@ -14,6 +14,29 @@ Off until both are done, in this order:
 1. The organisation gets the entitlement `carpark`. Until then the staff routes refuse
    and the public route is 404.
 2. A manager sets `is_public` on a car park. Until then the public list is empty.
+
+## Giving people access
+
+In Barrels Admin, on the organisation's page, "Parking access" (superusers with two-step
+sign-in; each change asks for a fresh code and a reason, which goes in the history).
+
+| Level | Role inside the organisation | May |
+| --- | --- | --- |
+| `none` | none | nothing |
+| `attendant` | `carpark-attendant` | see the car parks and record how full they are |
+| `manager` | `carpark-manager` | the same, and add and change car parks |
+
+- Attendant or manager also gives the sign-in role `carpark-member`. With `none` it goes,
+  unless the person still has Parking in another organisation; their open Parking sessions
+  end with it.
+- Owners and admins can do everything in Parking through their own role. They only need the
+  sign-in role.
+- The new level replaces every parking role the person had. A lower level also ends the
+  parking roles this person gave to others.
+- Somebody new needs a Barrels account with a verified email address, or one that an
+  administrator activated. They join as an ordinary member.
+- Giving access is a 409 while the organisation is suspended or has no Parking. Taking it
+  away always works.
 
 ## Levels
 
@@ -34,6 +57,9 @@ records again: an old level must not stand under a new name. The records stay.
 | `POST /org/car-parks` | `carpark.car_parks.create` | 201; 409 when the name is taken or 50 car parks exist |
 | `PUT /org/car-parks/{car_park_id}` | `carpark.car_parks.update` | replaces the details; 409 when `revision` is not the current one or the name is taken |
 | `POST /org/car-parks/{car_park_id}/fullness` | `carpark.fullness.record` | 201, the car park with the new record; 409 when it is not in use or `revision` is not the current one; 30 a minute per account, over all car parks |
+| `GET /admin/organisations/{organisation_id}/members` | superuser with two-step sign-in | the active members with `access`, `full_access` and `can_sign_in`; 30 a minute |
+| `PUT /admin/organisations/{organisation_id}/members/{membership_id}/access` | the same, and a fresh step-up | the member with the new level; 30 a minute |
+| `POST /admin/organisations/{organisation_id}/members` | the same, and a fresh step-up | 201, the new member; 404 for an email without an account, 409 for a member; 30 a minute |
 | `GET /public/{site_key}/car-parks` | none, 300 a minute per address, over all site keys | `name`, `place`, `space_count`, `level`, `recorded_at` of each public car park in use |
 
 The `org` routes act for `X-Barrels-Organisation` and take an account session or a

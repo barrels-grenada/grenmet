@@ -243,7 +243,7 @@ async def test_accepting_gives_what_every_member_gets(
         db_async,
         "Shared Notes",
         members=((owner, MembershipRole.OWNER),),
-        apps=("bookings",),
+        apps=("contacts",),
     )
     request_id = (await _ask(async_client, guest, "Shared Notes")).json()["id"]
 
@@ -255,7 +255,7 @@ async def test_accepting_gives_what_every_member_gets(
         .join(Membership, Membership.id == MembershipGrant.membership_id)
         .where(Membership.organisation_id == org.id, Membership.user_id == guest.id)
     )
-    assert given.all() == ["bookings-member"]
+    assert given.all() == ["contacts-member"]
 
 
 async def test_an_unverified_address_cannot_ask(

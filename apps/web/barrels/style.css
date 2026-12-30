@@ -642,7 +642,6 @@ button:disabled {
 .offers {
   display: grid;
   gap: var(--barrels-space-3);
-  margin-top: 2rem;
 }
 .offer {
   display: grid;
@@ -651,7 +650,7 @@ button:disabled {
   padding: 1.75rem;
   color: var(--text);
   background: var(--fill);
-  border-radius: 2.5rem;
+  border-radius: 3.25rem;
 }
 .offer h2,
 .offer h3,
@@ -669,18 +668,24 @@ button:disabled {
   line-height: 1.05;
   letter-spacing: -0.03em;
   text-wrap: balance;
+  scroll-margin-top: 2rem;
 }
 .offer h3 {
   font-size: var(--font-size-heading-sm);
   font-weight: var(--barrels-weight-heading);
   line-height: var(--line-height-heading-sm);
 }
+.offer-body {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
 .offer-icons {
   display: flex;
 }
 .offer-icons .icon {
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 4.5rem;
+  height: 4.5rem;
 }
 .offer-icons .icon + .icon {
   margin-left: -0.5rem;
@@ -711,17 +716,77 @@ button:disabled {
 .offer .button-link:focus-visible {
   outline-color: var(--text);
 }
-ul.work {
+/* What people ask for, as bubbles to tap: round, three sizes, packed close. */
+.bubbles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   margin: 0;
+  list-style: none;
 }
-.work .icon {
-  width: 3.5rem;
-  height: 3.5rem;
+.bubble {
+  --size: 8.5rem;
+  display: grid;
+  gap: var(--barrels-space-2);
+  align-content: center;
+  justify-items: center;
+  width: var(--size);
+  height: var(--size);
+  padding: var(--barrels-space-3);
+  font-weight: var(--barrels-weight-semibold);
+  line-height: 1.15;
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+  background: var(--fill);
+  border-radius: 50%;
+  transition: scale 0.4s cubic-bezier(0.2, 1.25, 0.35, 1);
 }
-.work-note {
-  margin: 0;
-  font-size: var(--font-size-body-sm);
-  color: var(--barrels-muted);
+.bubbles li:nth-child(3n + 1) .bubble {
+  --size: 9.5rem;
+}
+.bubbles li:nth-child(3n) .bubble {
+  --size: 9rem;
+}
+.bubble .icon {
+  background: none;
+}
+.bubble .icon .glyph {
+  width: 100%;
+  height: 100%;
+}
+.bubble:hover {
+  color: var(--text);
+  scale: 1.07;
+}
+.bubble:active {
+  scale: 0.94;
+}
+.bubble:focus-visible {
+  outline: medium solid var(--barrels-focus);
+  outline-offset: 2px;
+}
+.sky .bubble:focus-visible {
+  outline-color: var(--barrels-print);
+}
+/* They grow as they come into view, driven by the scroll alone. */
+@keyframes bubble-in {
+  from {
+    scale: 0.55;
+  }
+}
+@supports (animation-timeline: view()) {
+  .bubbles li {
+    animation: bubble-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 80%;
+  }
+  .bubbles li:nth-child(even) {
+    animation-range: entry 20% entry 100%;
+  }
 }
 @media (min-width: 40rem) {
   .offer {
@@ -732,16 +797,34 @@ ul.work {
     gap: 1.75rem 2rem;
   }
 }
-@media (min-width: 48rem) {
-  .cards.work {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (min-width: 40rem) {
+  .bubble {
+    --size: 10.5rem;
+    font-size: var(--font-size-heading-sm);
   }
-  .offers-pair {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .bubbles li:nth-child(3n + 1) .bubble {
+    --size: 13rem;
+  }
+  .bubbles li:nth-child(3n) .bubble {
+    --size: 11.5rem;
   }
 }
 @media (min-width: 64rem) {
-  .offers:not(.offers-pair) .offer {
+  /* Four, then three. */
+  .bubbles {
+    justify-self: center;
+    max-width: 58rem;
+  }
+  .bubble {
+    --size: 12.5rem;
+  }
+  .bubbles li:nth-child(3n + 1) .bubble {
+    --size: 14rem;
+  }
+  .bubbles li:nth-child(3n) .bubble {
+    --size: 13rem;
+  }
+  .offer:not(.offer-bubbles) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     gap: 3rem;
     padding: 3rem;

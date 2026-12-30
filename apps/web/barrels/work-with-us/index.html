@@ -94,23 +94,27 @@
     >
     <link href="/tokens.css" rel="stylesheet">
     <link href="/style.css" rel="stylesheet">
+    <link href="/home.css" rel="stylesheet">
   </head>
   <body>
     <!-- @include site-header -->
-    <main id="main">
+    <main class="home" id="main">
       <!-- DRAFT COPY: neutral wording for the owner to edit. -->
-      <section class="hero">
-        <h1>We make apps for Grenada</h1>
-        <p class="lead">
-          Barrels Grenada is a software-led technology company. Use our apps in
-          your business, or have one built for you.
-        </p>
-        <p class="actions">
+      <section class="home-hero">
+        <!-- @backdrop -->
+        <div class="home-title">
+          <!-- @title-backdrop -->
+          <h1>Work with us</h1>
+        </div>
+        <div class="hero-side">
+          <p class="lead">
+            Use our apps in your business, or have one built for you.
+          </p>
           <a class="button-link" href="/contact/">Contact us</a>
-        </p>
+        </div>
       </section>
 
-      <div class="offers offers-pair">
+      <div class="offers">
         <section aria-labelledby="business-title" class="offer coral">
           <div class="offer-head">
             <h2 id="business-title">Put your business on Barrels</h2>
@@ -120,63 +124,67 @@
               <!-- @icon-shop-paper -->
             </p>
           </div>
-          <p>
-            Open your own booking page today, or list an event and sell tickets.
-          </p>
-          <p class="actions">
-            <a
-              class="button-link"
-              href="https://bookings.barrels.gd/studio/signup"
-              >Start taking bookings</a
-            >
-            <a class="button-link" href="https://events.barrels.gd/dash/events"
-              >Run an event</a
-            >
-          </p>
-        </section>
-        <section aria-labelledby="built-title" class="offer deep">
-          <div class="offer-head">
-            <h2 id="built-title">Have it built for you</h2>
-            <p aria-hidden="true" class="offer-icons">
-              <!-- @icon-pages-paper -->
-              <!-- @icon-tools-coral -->
-              <!-- @icon-weather-sky -->
+          <div class="offer-body">
+            <p>
+              Open your own booking page today, or list an event and sell
+              tickets.
+            </p>
+            <p class="actions">
+              <a
+                class="button-link"
+                href="https://bookings.barrels.gd/studio/signup"
+                >Start taking bookings</a
+              >
+              <a
+                class="button-link"
+                href="https://events.barrels.gd/dash/events"
+                >Run an event</a
+              >
             </p>
           </div>
-          <p>Apps and websites, IT support, data and training.</p>
-          <p class="actions">
-            <a class="button-link" href="/services/">See our services</a>
-          </p>
+        </section>
+        <section aria-labelledby="built-title" class="offer offer-bubbles sky">
+          <h2 id="built-title">What can we build for you?</h2>
+          <ul class="bubbles">
+            <li>
+              <a class="bubble deep" href="/services/#built-title"
+                ><!-- @icon-pages-deep --><span>A website</span></a
+              >
+            </li>
+            <li>
+              <a class="bubble sun" href="/services/#built-title"
+                ><!-- @icon-shop-sun --><span>An online shop</span></a
+              >
+            </li>
+            <li>
+              <a class="bubble coral" href="/services/#built-title"
+                ><!-- @icon-bingo-coral --><span>Your own app</span></a
+              >
+            </li>
+            <li>
+              <a class="bubble night" href="/services/#it-title"
+                ><!-- @icon-person-night --><span>IT help</span></a
+              >
+            </li>
+            <li>
+              <a class="bubble paper" href="/services/#data-title"
+                ><!-- @icon-news-paper --><span>Your data in order</span></a
+              >
+            </li>
+            <li>
+              <a class="bubble coral" href="/services/#data-title"
+                ><!-- @icon-book-coral --><span>Staff training</span></a
+              >
+            </li>
+            <li>
+              <a class="bubble deep" href="/contact/"
+                ><!-- @icon-tools-deep --><span>Something else</span></a
+              >
+            </li>
+          </ul>
+          <a class="button-link" href="/services/">See all services</a>
         </section>
       </div>
-
-      <section aria-labelledby="work-title" class="section">
-        <h2 id="work-title">Our work</h2>
-        <ul class="cards work">
-          <li class="card">
-            <!-- @icon-lash-coral -->
-            <h3>Babydoll Beauty Bar</h3>
-            <p>Website and online booking.</p>
-            <a href="https://babydollbeautybar.com/"
-              >Visit babydollbeautybar.com</a
-            >
-          </li>
-          <li class="card">
-            <!-- @icon-weather-sky -->
-            <h3>Grenada Meteorological Service</h3>
-            <p>Public weather service and CAP alerts.</p>
-          </li>
-          <li class="card">
-            <!-- @icon-plane-sun -->
-            <h3>Grenada Airports Authority</h3>
-            <p>Staff portal and passenger services.</p>
-          </li>
-        </ul>
-        <p class="work-note">
-          The Authority and the Meteorological Service are our clients. They are
-          not Barrels products.
-        </p>
-      </section>
     </main>
     <!-- @include site-footer -->
     <!-- @include privacy -->

@@ -82,17 +82,23 @@
     >
     <link href="/tokens.css" rel="stylesheet">
     <link href="/style.css" rel="stylesheet">
+    <link href="/home.css" rel="stylesheet">
   </head>
   <body>
     <!-- @include site-header -->
-    <main id="main">
+    <main class="home" id="main">
       <!-- DRAFT COPY: the owner edits the wording. The names follow the catalogue in the JSON-LD above. -->
-      <section class="hero">
-        <h1>Our services</h1>
-        <p class="lead">
-          Start with one of our apps, or have something built for you. You can
-          add more later.
-        </p>
+      <section class="home-hero">
+        <!-- @backdrop -->
+        <div class="home-title">
+          <!-- @title-backdrop -->
+          <h1>Our services</h1>
+        </div>
+        <div class="hero-side">
+          <p class="lead">
+            Start with one of our apps, or have something built for you.
+          </p>
+        </div>
       </section>
 
       <div class="offers">

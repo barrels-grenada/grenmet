@@ -192,12 +192,12 @@ test("every page is built from the shared partials and exists in dist", () => {
   }
 });
 
-test("work with us page says who Barrels is and keeps the client boundary accurate", () => {
+test("work with us page says who Barrels is and lists no clients", () => {
   const html = read("work-with-us/index.html").split(WHITESPACE).join(" ");
   assert.ok(html.includes("software-led technology company"));
-  assert.ok(html.includes("Grenada Airports Authority"));
-  assert.ok(html.includes("Grenada Meteorological Service"));
-  assert.ok(html.includes("They are not Barrels products."));
+  assert.ok(!html.includes("Our work"));
+  assert.ok(!html.includes("Grenada Airports Authority"));
+  assert.ok(!html.includes("Grenada Meteorological Service"));
   assert.ok(!OVERCLAIM.test(html));
 });
 
@@ -1464,16 +1464,28 @@ test("every page links to work with us and the services page on every page", () 
   }
 });
 
-test("only the store and work with us pages name a client by brand (Babydoll, owner-approved)", () => {
-  const naming = ["index.html", "work-with-us/index.html"];
-  for (const page of PAGES) {
-    const named = BABYDOLL_NAME.test(read(page));
-    assert.equal(named, naming.includes(page), `${page} client naming`);
-  }
-  assert.ok(
-    mentionsHost(read("work-with-us/index.html"), "babydollbeautybar.com"),
-    "Babydoll links to its site"
+const BUBBLE = /<a class="bubble \w+" href="([^"]+)"/gu;
+test("each bubble on work with us opens a group that exists, or contact", () => {
+  const services = read("services/index.html");
+  const links = [...read("work-with-us/index.html").matchAll(BUBBLE)].map(
+    ([, href]) => href
   );
+  assert.equal(links.length, 7);
+  assert.equal(links.at(-1), "/contact/");
+  for (const href of links.slice(0, -1)) {
+    const [page, id] = href.split("#");
+    assert.equal(page, "/services/");
+    assert.ok(services.includes(`<h2 id="${id}">`), href);
+  }
+});
+
+test("only the home page names a client by brand (Babydoll, owner-approved)", () => {
+  for (const page of PAGES)
+    assert.equal(
+      BABYDOLL_NAME.test(read(page)),
+      page === "index.html",
+      `${page} client naming`
+    );
 });
 
 // Parse every JSON-LD block; a syntax error fails the test.
@@ -2166,7 +2178,9 @@ test("keyboard focus stays visible on links, buttons and fields", () => {
     assert.ok(
       body.includes("var(--barrels-focus)") ||
         // On a coloured block the focus blue can vanish: its text colour.
-        (selector.includes(".offer ") && body.includes("var(--text)")),
+        (selector.includes(".offer ") && body.includes("var(--text)")) ||
+        (selector.includes(".sky .bubble") &&
+          body.includes("var(--barrels-print)")),
       `${selector.trim()} draws the focus ring in the focus colour`
     );
   assert.ok(!css.includes("outline: none"), "no rule removes the outline");

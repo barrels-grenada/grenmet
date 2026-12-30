@@ -131,7 +131,11 @@ analytics without counting as an explicit saved choice.
 **Work with us and Services.** Both use blocks in the home page's colours
 (`.offer` with a tone class). Services has four: our own apps first, then apps
 and websites, IT support, and data, AI and training. Every service is named once,
-there; Work with us shows the two ways to start and the client work.
+there. Both open with the home page's moving pictures (the same backdrop and
+rules). Work with us has our own apps, then bubbles to tap for what we can build,
+each opening its group on Services or the contact form. It lists no clients: the
+apps speak for themselves (owner decision, 30 Dec 2026). The bubbles grow as they
+scroll into view, and stay still with `prefers-reduced-motion`.
 
 **Notify me (#2495).** Each coming-soon entry's "Notify me" link opens an inline
 form in the entry: a visible "Email address" label, the Turnstile check (it

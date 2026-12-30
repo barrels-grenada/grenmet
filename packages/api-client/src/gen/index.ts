@@ -657,6 +657,7 @@ export { hrClock } from "./clients/hrClock.js";
 export { hrClosePayPeriod } from "./clients/hrClosePayPeriod.js";
 export { hrClosePeriod } from "./clients/hrClosePeriod.js";
 export { hrComputePayPeriod } from "./clients/hrComputePayPeriod.js";
+export { hrConfirmJobRoles } from "./clients/hrConfirmJobRoles.js";
 export { hrConfirmMyDeduction } from "./clients/hrConfirmMyDeduction.js";
 export { hrConfirmMyReadSignDocument } from "./clients/hrConfirmMyReadSignDocument.js";
 export { hrCreateAbsenteeReport } from "./clients/hrCreateAbsenteeReport.js";
@@ -724,6 +725,8 @@ export { hrGetHrEmployment } from "./clients/hrGetHrEmployment.js";
 export { hrGetHrProfileMe } from "./clients/hrGetHrProfileMe.js";
 export { hrGetInbox } from "./clients/hrGetInbox.js";
 export { hrGetInstance } from "./clients/hrGetInstance.js";
+export { hrGetJobRoles } from "./clients/hrGetJobRoles.js";
+export { hrGetJobRolesPlan } from "./clients/hrGetJobRolesPlan.js";
 export { hrGetLessonRecord } from "./clients/hrGetLessonRecord.js";
 export { hrGetMyEmployment } from "./clients/hrGetMyEmployment.js";
 export { hrGetMyLeaveRequests } from "./clients/hrGetMyLeaveRequests.js";
@@ -775,6 +778,7 @@ export { hrGetWorkingDays } from "./clients/hrGetWorkingDays.js";
 export { hrImportCatalogue } from "./clients/hrImportCatalogue.js";
 export { hrImportCsv } from "./clients/hrImportCsv.js";
 export { hrImportGrid } from "./clients/hrImportGrid.js";
+export { hrImportJobs } from "./clients/hrImportJobs.js";
 export { hrImportOrganisation } from "./clients/hrImportOrganisation.js";
 export { hrImportStaffBalances } from "./clients/hrImportStaffBalances.js";
 export { hrImportTerminalPunches } from "./clients/hrImportTerminalPunches.js";
@@ -813,6 +817,7 @@ export { hrOffboardStaff } from "./clients/hrOffboardStaff.js";
 export { hrPatchDocument } from "./clients/hrPatchDocument.js";
 export { hrPreviewAbsenteeReportPdf } from "./clients/hrPreviewAbsenteeReportPdf.js";
 export { hrPreviewCatalogue } from "./clients/hrPreviewCatalogue.js";
+export { hrPreviewJobImport } from "./clients/hrPreviewJobImport.js";
 export { hrPreviewLeaveRequestPdf } from "./clients/hrPreviewLeaveRequestPdf.js";
 export { hrPreviewOrganisation } from "./clients/hrPreviewOrganisation.js";
 export { hrPreviewParkingPermitPdf } from "./clients/hrPreviewParkingPermitPdf.js";
@@ -836,6 +841,7 @@ export { hrReprocessTerminalPunches } from "./clients/hrReprocessTerminalPunches
 export { hrReturnPayPeriod } from "./clients/hrReturnPayPeriod.js";
 export { hrRotateClockSite } from "./clients/hrRotateClockSite.js";
 export { hrSaveAttendance } from "./clients/hrSaveAttendance.js";
+export { hrSaveJobRoles } from "./clients/hrSaveJobRoles.js";
 export { hrSaveMySignature } from "./clients/hrSaveMySignature.js";
 export { hrSaveWorkflowConfiguration } from "./clients/hrSaveWorkflowConfiguration.js";
 export { hrSetClockSiteActive } from "./clients/hrSetClockSiteActive.js";
@@ -872,6 +878,7 @@ export { hrUpdateStatusReport } from "./clients/hrUpdateStatusReport.js";
 export { hrUpdateTrainingLesson } from "./clients/hrUpdateTrainingLesson.js";
 export { hrUpdateTrainingPath } from "./clients/hrUpdateTrainingPath.js";
 export { hrUploadDocument } from "./clients/hrUploadDocument.js";
+export { hrUseJobRolesStarter } from "./clients/hrUseJobRolesStarter.js";
 export { hrValidateCsv } from "./clients/hrValidateCsv.js";
 export { hrValidateGrid } from "./clients/hrValidateGrid.js";
 export { hrWithdrawReadSignDocument } from "./clients/hrWithdrawReadSignDocument.js";
@@ -4929,6 +4936,11 @@ export {
   useHrComputePayPeriod,
 } from "./hooks/useHrComputePayPeriod.js";
 export {
+  hrConfirmJobRolesMutationKey,
+  hrConfirmJobRolesMutationOptions,
+  useHrConfirmJobRoles,
+} from "./hooks/useHrConfirmJobRoles.js";
+export {
   hrConfirmMyDeductionMutationKey,
   hrConfirmMyDeductionMutationOptions,
   useHrConfirmMyDeduction,
@@ -5283,6 +5295,18 @@ export {
   hrGetInstanceQueryOptions,
   useHrGetInstance,
 } from "./hooks/useHrGetInstance.js";
+export type { HrGetJobRolesQueryKey } from "./hooks/useHrGetJobRoles.js";
+export {
+  hrGetJobRolesQueryKey,
+  hrGetJobRolesQueryOptions,
+  useHrGetJobRoles,
+} from "./hooks/useHrGetJobRoles.js";
+export type { HrGetJobRolesPlanQueryKey } from "./hooks/useHrGetJobRolesPlan.js";
+export {
+  hrGetJobRolesPlanQueryKey,
+  hrGetJobRolesPlanQueryOptions,
+  useHrGetJobRolesPlan,
+} from "./hooks/useHrGetJobRolesPlan.js";
 export type { HrGetLessonRecordQueryKey } from "./hooks/useHrGetLessonRecord.js";
 export {
   hrGetLessonRecordQueryKey,
@@ -5587,6 +5611,11 @@ export {
   useHrImportGrid,
 } from "./hooks/useHrImportGrid.js";
 export {
+  hrImportJobsMutationKey,
+  hrImportJobsMutationOptions,
+  useHrImportJobs,
+} from "./hooks/useHrImportJobs.js";
+export {
   hrImportOrganisationMutationKey,
   hrImportOrganisationMutationOptions,
   useHrImportOrganisation,
@@ -5805,6 +5834,12 @@ export {
   hrPreviewCatalogueQueryOptions,
   useHrPreviewCatalogue,
 } from "./hooks/useHrPreviewCatalogue.js";
+export type { HrPreviewJobImportQueryKey } from "./hooks/useHrPreviewJobImport.js";
+export {
+  hrPreviewJobImportQueryKey,
+  hrPreviewJobImportQueryOptions,
+  useHrPreviewJobImport,
+} from "./hooks/useHrPreviewJobImport.js";
 export {
   hrPreviewLeaveRequestPdfMutationKey,
   hrPreviewLeaveRequestPdfMutationOptions,
@@ -5921,6 +5956,11 @@ export {
   hrSaveAttendanceMutationOptions,
   useHrSaveAttendance,
 } from "./hooks/useHrSaveAttendance.js";
+export {
+  hrSaveJobRolesMutationKey,
+  hrSaveJobRolesMutationOptions,
+  useHrSaveJobRoles,
+} from "./hooks/useHrSaveJobRoles.js";
 export {
   hrSaveMySignatureMutationKey,
   hrSaveMySignatureMutationOptions,
@@ -6101,6 +6141,11 @@ export {
   hrUploadDocumentMutationOptions,
   useHrUploadDocument,
 } from "./hooks/useHrUploadDocument.js";
+export {
+  hrUseJobRolesStarterMutationKey,
+  hrUseJobRolesStarterMutationOptions,
+  useHrUseJobRolesStarter,
+} from "./hooks/useHrUseJobRolesStarter.js";
 export {
   hrValidateCsvMutationKey,
   hrValidateCsvMutationOptions,
@@ -10189,6 +10234,7 @@ export type { HazardStatus } from "./models/HazardStatus.js";
 export { hazardStatus } from "./models/HazardStatus.js";
 export type { HazardStatusReason } from "./models/HazardStatusReason.js";
 export type { HazardUpdate } from "./models/HazardUpdate.js";
+export type { HeldRole } from "./models/HeldRole.js";
 export type { HrDashboardPublic } from "./models/HrDashboardPublic.js";
 export type { HrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
 export { hrListAssignmentsParametersSchemaEnum } from "./models/HrListAssignmentsParametersSchemaEnum.js";
@@ -10325,6 +10371,22 @@ export { janitorialStaffMemberPropertiesRoleEnum } from "./models/JanitorialStaf
 export type { JanitorialTask } from "./models/JanitorialTask.js";
 export type { JanitorialZone } from "./models/JanitorialZone.js";
 export type { JobFreshness } from "./models/JobFreshness.js";
+export type { JobImportApply } from "./models/JobImportApply.js";
+export type { JobImportDepartment } from "./models/JobImportDepartment.js";
+export type { JobImportJob } from "./models/JobImportJob.js";
+export type { JobImportPreview } from "./models/JobImportPreview.js";
+export type { JobMembershipRole } from "./models/JobMembershipRole.js";
+export type { JobRole } from "./models/JobRole.js";
+export type { JobRoleLine } from "./models/JobRoleLine.js";
+export type { JobRolesBlock } from "./models/JobRolesBlock.js";
+export { jobRolesBlock } from "./models/JobRolesBlock.js";
+export type { JobRolesConfirm } from "./models/JobRolesConfirm.js";
+export type { JobRolesConfirmed } from "./models/JobRolesConfirmed.js";
+export type { JobRolesInput } from "./models/JobRolesInput.js";
+export type { JobRolesList } from "./models/JobRolesList.js";
+export type { JobRolesPlan } from "./models/JobRolesPlan.js";
+export type { JobRolesPublic } from "./models/JobRolesPublic.js";
+export type { JobRolesStarter } from "./models/JobRolesStarter.js";
 export type { JsonValue } from "./models/JsonValue.js";
 export type { KeyChange } from "./models/KeyChange.js";
 export type { KeyCreate } from "./models/KeyCreate.js";
@@ -11117,6 +11179,8 @@ export type { RoleConfiguration } from "./models/RoleConfiguration.js";
 export type { RoleCreate } from "./models/RoleCreate.js";
 export type { RolePermissionsInput } from "./models/RolePermissionsInput.js";
 export type { RolePublic } from "./models/RolePublic.js";
+export type { RoleReach } from "./models/RoleReach.js";
+export { roleReach } from "./models/RoleReach.js";
 export type { RolesPublic } from "./models/RolesPublic.js";
 export type { RoleUpdate } from "./models/RoleUpdate.js";
 export type { RosterAssignmentBulkCreate } from "./models/RosterAssignmentBulkCreate.js";
@@ -11759,6 +11823,7 @@ export type { TwoFactorDisableRequest } from "./models/TwoFactorDisableRequest.j
 export type { TwoFactorSetupResponse } from "./models/TwoFactorSetupResponse.js";
 export type { TwoFactorStatusPublic } from "./models/TwoFactorStatusPublic.js";
 export type { TwoStepPassed } from "./models/TwoStepPassed.js";
+export type { TypedJob } from "./models/TypedJob.js";
 export type { UnitSpec } from "./models/UnitSpec.js";
 export type { UnreachableRecipientPublic } from "./models/UnreachableRecipientPublic.js";
 export type { UnreadCountPublic } from "./models/UnreadCountPublic.js";
@@ -20770,6 +20835,7 @@ export { hazardRiskInputSchema } from "./zod/hazardRiskInputSchema.js";
 export { hazardStatusReasonSchema } from "./zod/hazardStatusReasonSchema.js";
 export { hazardStatusSchema } from "./zod/hazardStatusSchema.js";
 export { hazardUpdateSchema } from "./zod/hazardUpdateSchema.js";
+export { heldRoleSchema } from "./zod/heldRoleSchema.js";
 export {
   hrActionLeaveRequestBodySchema,
   hrActionLeaveRequestErrorSchema,
@@ -21006,6 +21072,20 @@ export {
   hrComputePayPeriodStatus409Schema,
   hrComputePayPeriodStatus422Schema,
 } from "./zod/hrComputePayPeriodSchema.js";
+export {
+  hrConfirmJobRolesBodySchema,
+  hrConfirmJobRolesErrorSchema,
+  hrConfirmJobRolesPathSchema,
+  hrConfirmJobRolesPathUserIdSchema,
+  hrConfirmJobRolesResponseSchema,
+  hrConfirmJobRolesStatus200Schema,
+  hrConfirmJobRolesStatus400Schema,
+  hrConfirmJobRolesStatus401Schema,
+  hrConfirmJobRolesStatus403Schema,
+  hrConfirmJobRolesStatus404Schema,
+  hrConfirmJobRolesStatus409Schema,
+  hrConfirmJobRolesStatus422Schema,
+} from "./zod/hrConfirmJobRolesSchema.js";
 export {
   hrConfirmMyDeductionErrorSchema,
   hrConfirmMyDeductionPathDeductionIdSchema,
@@ -21787,6 +21867,30 @@ export {
   hrGetInstanceStatus422Schema,
 } from "./zod/hrGetInstanceSchema.js";
 export {
+  hrGetJobRolesPlanErrorSchema,
+  hrGetJobRolesPlanQueryGradeIdSchema,
+  hrGetJobRolesPlanQuerySchema,
+  hrGetJobRolesPlanQueryUserIdSchema,
+  hrGetJobRolesPlanResponseSchema,
+  hrGetJobRolesPlanStatus200Schema,
+  hrGetJobRolesPlanStatus400Schema,
+  hrGetJobRolesPlanStatus401Schema,
+  hrGetJobRolesPlanStatus403Schema,
+  hrGetJobRolesPlanStatus404Schema,
+  hrGetJobRolesPlanStatus422Schema,
+} from "./zod/hrGetJobRolesPlanSchema.js";
+export {
+  hrGetJobRolesErrorSchema,
+  hrGetJobRolesQueryOrganisationIdSchema,
+  hrGetJobRolesQuerySchema,
+  hrGetJobRolesResponseSchema,
+  hrGetJobRolesStatus200Schema,
+  hrGetJobRolesStatus401Schema,
+  hrGetJobRolesStatus403Schema,
+  hrGetJobRolesStatus404Schema,
+  hrGetJobRolesStatus422Schema,
+} from "./zod/hrGetJobRolesSchema.js";
+export {
   hrGetLessonRecordErrorSchema,
   hrGetLessonRecordQueryOrganisationIdSchema,
   hrGetLessonRecordQuerySchema,
@@ -22395,6 +22499,18 @@ export {
   hrImportGridStatus422Schema,
 } from "./zod/hrImportGridSchema.js";
 export {
+  hrImportJobsBodySchema,
+  hrImportJobsErrorSchema,
+  hrImportJobsResponseSchema,
+  hrImportJobsStatus200Schema,
+  hrImportJobsStatus400Schema,
+  hrImportJobsStatus401Schema,
+  hrImportJobsStatus403Schema,
+  hrImportJobsStatus404Schema,
+  hrImportJobsStatus409Schema,
+  hrImportJobsStatus422Schema,
+} from "./zod/hrImportJobsSchema.js";
+export {
   hrImportOrganisationErrorSchema,
   hrImportOrganisationResponseSchema,
   hrImportOrganisationStatus200Schema,
@@ -22869,6 +22985,18 @@ export {
   hrPreviewCatalogueStatus422Schema,
 } from "./zod/hrPreviewCatalogueSchema.js";
 export {
+  hrPreviewJobImportErrorSchema,
+  hrPreviewJobImportQueryOrganisationIdSchema,
+  hrPreviewJobImportQuerySchema,
+  hrPreviewJobImportResponseSchema,
+  hrPreviewJobImportStatus200Schema,
+  hrPreviewJobImportStatus401Schema,
+  hrPreviewJobImportStatus403Schema,
+  hrPreviewJobImportStatus404Schema,
+  hrPreviewJobImportStatus409Schema,
+  hrPreviewJobImportStatus422Schema,
+} from "./zod/hrPreviewJobImportSchema.js";
+export {
   hrPreviewLeaveRequestPdfBodySchema,
   hrPreviewLeaveRequestPdfErrorSchema,
   hrPreviewLeaveRequestPdfResponseSchema,
@@ -23138,6 +23266,20 @@ export {
   hrSaveAttendanceStatus409Schema,
   hrSaveAttendanceStatus422Schema,
 } from "./zod/hrSaveAttendanceSchema.js";
+export {
+  hrSaveJobRolesBodySchema,
+  hrSaveJobRolesErrorSchema,
+  hrSaveJobRolesPathGradeIdSchema,
+  hrSaveJobRolesPathSchema,
+  hrSaveJobRolesResponseSchema,
+  hrSaveJobRolesStatus200Schema,
+  hrSaveJobRolesStatus400Schema,
+  hrSaveJobRolesStatus401Schema,
+  hrSaveJobRolesStatus403Schema,
+  hrSaveJobRolesStatus404Schema,
+  hrSaveJobRolesStatus409Schema,
+  hrSaveJobRolesStatus422Schema,
+} from "./zod/hrSaveJobRolesSchema.js";
 export {
   hrSaveMySignatureBodySchema,
   hrSaveMySignatureErrorSchema,
@@ -23607,6 +23749,17 @@ export {
   hrUploadDocumentStatus422Schema,
   hrUploadDocumentStatus503Schema,
 } from "./zod/hrUploadDocumentSchema.js";
+export {
+  hrUseJobRolesStarterBodySchema,
+  hrUseJobRolesStarterErrorSchema,
+  hrUseJobRolesStarterResponseSchema,
+  hrUseJobRolesStarterStatus200Schema,
+  hrUseJobRolesStarterStatus401Schema,
+  hrUseJobRolesStarterStatus403Schema,
+  hrUseJobRolesStarterStatus404Schema,
+  hrUseJobRolesStarterStatus409Schema,
+  hrUseJobRolesStarterStatus422Schema,
+} from "./zod/hrUseJobRolesStarterSchema.js";
 export {
   hrValidateCsvBodySchema,
   hrValidateCsvErrorSchema,
@@ -25141,6 +25294,21 @@ export {
 } from "./zod/janitorialVisitPhotoLinkSchema.js";
 export { janitorialZoneSchema } from "./zod/janitorialZoneSchema.js";
 export { jobFreshnessSchema } from "./zod/jobFreshnessSchema.js";
+export { jobImportApplySchema } from "./zod/jobImportApplySchema.js";
+export { jobImportDepartmentSchema } from "./zod/jobImportDepartmentSchema.js";
+export { jobImportJobSchema } from "./zod/jobImportJobSchema.js";
+export { jobImportPreviewSchema } from "./zod/jobImportPreviewSchema.js";
+export { jobMembershipRoleSchema } from "./zod/jobMembershipRoleSchema.js";
+export { jobRoleLineSchema } from "./zod/jobRoleLineSchema.js";
+export { jobRoleSchema } from "./zod/jobRoleSchema.js";
+export { jobRolesBlockSchema } from "./zod/jobRolesBlockSchema.js";
+export { jobRolesConfirmedSchema } from "./zod/jobRolesConfirmedSchema.js";
+export { jobRolesConfirmSchema } from "./zod/jobRolesConfirmSchema.js";
+export { jobRolesInputSchema } from "./zod/jobRolesInputSchema.js";
+export { jobRolesListSchema } from "./zod/jobRolesListSchema.js";
+export { jobRolesPlanSchema } from "./zod/jobRolesPlanSchema.js";
+export { jobRolesPublicSchema } from "./zod/jobRolesPublicSchema.js";
+export { jobRolesStarterSchema } from "./zod/jobRolesStarterSchema.js";
 export { jsonValueSchema } from "./zod/jsonValueSchema.js";
 export { keyChangeSchema } from "./zod/keyChangeSchema.js";
 export { keyCreateSchema } from "./zod/keyCreateSchema.js";
@@ -28935,6 +29103,7 @@ export { roleConfigurationSchema } from "./zod/roleConfigurationSchema.js";
 export { roleCreateSchema } from "./zod/roleCreateSchema.js";
 export { rolePermissionsInputSchema } from "./zod/rolePermissionsInputSchema.js";
 export { rolePublicSchema } from "./zod/rolePublicSchema.js";
+export { roleReachSchema } from "./zod/roleReachSchema.js";
 export { rolesPublicSchema } from "./zod/rolesPublicSchema.js";
 export { roleUpdateSchema } from "./zod/roleUpdateSchema.js";
 export { rosterAssignmentBulkCreateSchema } from "./zod/rosterAssignmentBulkCreateSchema.js";
@@ -31389,6 +31558,7 @@ export { twoFactorDisableRequestSchema } from "./zod/twoFactorDisableRequestSche
 export { twoFactorSetupResponseSchema } from "./zod/twoFactorSetupResponseSchema.js";
 export { twoFactorStatusPublicSchema } from "./zod/twoFactorStatusPublicSchema.js";
 export { twoStepPassedSchema } from "./zod/twoStepPassedSchema.js";
+export { typedJobSchema } from "./zod/typedJobSchema.js";
 export { unitSpecSchema } from "./zod/unitSpecSchema.js";
 export { unreachableRecipientPublicSchema } from "./zod/unreachableRecipientPublicSchema.js";
 export { unreadCountPublicSchema } from "./zod/unreadCountPublicSchema.js";

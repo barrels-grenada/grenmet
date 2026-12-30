@@ -88,11 +88,12 @@ databases are not set up this way: report weather writes as not checked.
    Always try these four on a screen that saves, checks or depends on the
    account. They came back most often in the repairs of late December 2026:
 
-   - **The person or record changes while the page is open:** another account
-     signs in, or another record is picked. Nothing of the first stays on
-     screen or is saved to the second.
-   - **The answer is late, old or missing:** delay a request, answer two in the
-     wrong order, make one fail. Unknown is never shown as done, empty or safe.
+   - **The person or record changes while the page is open:** another seeded
+     test person signs in, or another record is picked. Nothing of the first
+     stays on screen or is saved to the second.
+   - **The answer is late, old or missing:** in the browser, delay a request,
+     answer two in the wrong order, make one fail. Unknown is never shown as
+     done, empty or safe.
    - **Typed work survives:** type while a save or check is running, let the
      save fail, open the same record in two tabs. Nothing typed is lost or
      written over without a word.

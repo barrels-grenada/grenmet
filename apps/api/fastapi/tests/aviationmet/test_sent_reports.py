@@ -329,6 +329,31 @@ async def test_the_report_that_arrived_first_comes_first(
     assert [one.text for one in shown.found] == ["METAR 4", "METAR 20", "METAR 40"]
 
 
+async def test_an_original_without_a_time_of_arrival_stays_before_its_correction(
+    db_async: AsyncSession,
+) -> None:
+    now = utc_now().replace(minute=0, second=0, microsecond=0)
+    for name, received_at, found_at in (
+        ("correction", now - timedelta(minutes=20), now - timedelta(minutes=10)),
+        ("original", None, now - timedelta(minutes=50)),
+    ):
+        db_async.add(
+            FoundReport(
+                aerodrome="TGPY",
+                kind="METAR",
+                for_at=now - timedelta(hours=1),
+                text=name,
+                received_at=received_at,
+                found_at=found_at,
+            )
+        )
+    await db_async.flush()
+    shown = await service_sent.shift_reports(
+        db_async, organisation_id=gms.organisation_id()
+    )
+    assert [one.text for one in shown.found] == ["original", "correction"]
+
+
 async def test_the_lookup_can_be_turned_off(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

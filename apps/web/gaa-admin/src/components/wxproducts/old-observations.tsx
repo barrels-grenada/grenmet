@@ -12,7 +12,7 @@ import { OldSheetUpload } from "./old-sheet-upload";
 
 const PARTS = [
   { key: "approve", label: "Approve" },
-  { key: "type", label: "Type one hour" },
+  { key: "type", label: "Type or correct an hour" },
   { key: "upload", label: "Upload a sheet" },
 ] as const;
 
@@ -40,7 +40,7 @@ function OldObservationsOf() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-col items-start gap-2">
         <PageHeader
-          description="Hours of the paper register that are more than 7 days old. One person enters them and another approves them. They are kept as archive records, never emailed or sent to WIS2, and never written over an hour that the register already has."
+          description="Hours of the paper register that are more than 7 days old. One person enters them and another approves them, and the same goes for a correction of an hour that is kept already. They are archive records, never emailed or sent to WIS2."
           title="Old observations"
         />
         <Link

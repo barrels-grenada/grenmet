@@ -471,6 +471,7 @@ export { eregisterAcceptRegisterObservation } from "./clients/eregisterAcceptReg
 export { eregisterAddStation } from "./clients/eregisterAddStation.js";
 export { eregisterApproveOldHours } from "./clients/eregisterApproveOldHours.js";
 export { eregisterCheckOldSheet } from "./clients/eregisterCheckOldSheet.js";
+export { eregisterCorrectOldHour } from "./clients/eregisterCorrectOldHour.js";
 export { eregisterCorrectRegisterObservation } from "./clients/eregisterCorrectRegisterObservation.js";
 export { eregisterCreateRegisterObservation } from "./clients/eregisterCreateRegisterObservation.js";
 export { eregisterEditStation } from "./clients/eregisterEditStation.js";
@@ -3905,6 +3906,11 @@ export {
   eregisterCheckOldSheetMutationOptions,
   useEregisterCheckOldSheet,
 } from "./hooks/useEregisterCheckOldSheet.js";
+export {
+  eregisterCorrectOldHourMutationKey,
+  eregisterCorrectOldHourMutationOptions,
+  useEregisterCorrectOldHour,
+} from "./hooks/useEregisterCorrectOldHour.js";
 export {
   eregisterCorrectRegisterObservationMutationKey,
   eregisterCorrectRegisterObservationMutationOptions,
@@ -9682,6 +9688,7 @@ export type { ChallengeMetric } from "./models/ChallengeMetric.js";
 export { challengeMetric } from "./models/ChallengeMetric.js";
 export type { ChallengeStatus } from "./models/ChallengeStatus.js";
 export { challengeStatus } from "./models/ChallengeStatus.js";
+export type { ChangedValue } from "./models/ChangedValue.js";
 export type { ChangeIndicator } from "./models/ChangeIndicator.js";
 export { changeIndicator } from "./models/ChangeIndicator.js";
 export type { CheckInCreate } from "./models/CheckInCreate.js";
@@ -10388,6 +10395,8 @@ export { occurrenceState } from "./models/OccurrenceState.js";
 export type { OfferReply } from "./models/OfferReply.js";
 export type { OfficeRunView } from "./models/OfficeRunView.js";
 export type { OldHour } from "./models/OldHour.js";
+export type { OldHourCorrection } from "./models/OldHourCorrection.js";
+export type { OldHourCorrectionCreate } from "./models/OldHourCorrectionCreate.js";
 export type { OldHourCreate } from "./models/OldHourCreate.js";
 export type { OldHourNotApproved } from "./models/OldHourNotApproved.js";
 export type { OldHourPropertiesOriginEnum } from "./models/OldHourPropertiesOriginEnum.js";
@@ -17352,6 +17361,7 @@ export { catalogueApplySchema } from "./zod/catalogueApplySchema.js";
 export { cataloguePreviewSchema } from "./zod/cataloguePreviewSchema.js";
 export { challengeMetricSchema } from "./zod/challengeMetricSchema.js";
 export { challengeStatusSchema } from "./zod/challengeStatusSchema.js";
+export { changedValueSchema } from "./zod/changedValueSchema.js";
 export { changeIndicatorSchema } from "./zod/changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./zod/checkInCreateSchema.js";
 export { checkInInputSchema } from "./zod/checkInInputSchema.js";
@@ -18226,6 +18236,17 @@ export {
   eregisterCheckOldSheetStatus422Schema,
   eregisterCheckOldSheetStatus503Schema,
 } from "./zod/eregisterCheckOldSheetSchema.js";
+export {
+  eregisterCorrectOldHourBodySchema,
+  eregisterCorrectOldHourErrorSchema,
+  eregisterCorrectOldHourResponseSchema,
+  eregisterCorrectOldHourStatus204Schema,
+  eregisterCorrectOldHourStatus401Schema,
+  eregisterCorrectOldHourStatus403Schema,
+  eregisterCorrectOldHourStatus404Schema,
+  eregisterCorrectOldHourStatus409Schema,
+  eregisterCorrectOldHourStatus422Schema,
+} from "./zod/eregisterCorrectOldHourSchema.js";
 export {
   eregisterCorrectRegisterObservationBodySchema,
   eregisterCorrectRegisterObservationErrorSchema,
@@ -25134,6 +25155,8 @@ export { occurrenceSchema } from "./zod/occurrenceSchema.js";
 export { occurrenceStateSchema } from "./zod/occurrenceStateSchema.js";
 export { offerReplySchema } from "./zod/offerReplySchema.js";
 export { officeRunViewSchema } from "./zod/officeRunViewSchema.js";
+export { oldHourCorrectionCreateSchema } from "./zod/oldHourCorrectionCreateSchema.js";
+export { oldHourCorrectionSchema } from "./zod/oldHourCorrectionSchema.js";
 export { oldHourCreateSchema } from "./zod/oldHourCreateSchema.js";
 export { oldHourNotApprovedSchema } from "./zod/oldHourNotApprovedSchema.js";
 export { oldHourPropertiesOriginEnumSchema } from "./zod/oldHourPropertiesOriginEnumSchema.js";

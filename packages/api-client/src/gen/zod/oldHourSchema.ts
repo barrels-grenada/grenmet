@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { calculatedValueSchema } from "./calculatedValueSchema.js";
+import { oldHourCorrectionSchema } from "./oldHourCorrectionSchema.js";
 import { oldHourPropertiesOriginEnumSchema } from "./oldHourPropertiesOriginEnumSchema.js";
 import { synopValidationIssueSchema } from "./synopValidationIssueSchema.js";
 import { synopWorkbookSchema } from "./synopWorkbookSchema.js";
@@ -42,6 +43,12 @@ export const oldHourSchema = z.object({
    * Warnings of the checks, with those of the uploaded sheet.
    */
   issues: z.array(synopValidationIssueSchema),
+  /**
+   * Set when this corrects an archive record, not for a new hour.
+   */
+  correction: z
+    .union([oldHourCorrectionSchema, z.null().nullable()])
+    .optional(),
   origin: oldHourPropertiesOriginEnumSchema,
   /**
    * File Name

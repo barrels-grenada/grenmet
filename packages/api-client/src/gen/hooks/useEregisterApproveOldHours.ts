@@ -54,7 +54,7 @@ export function eregisterApproveOldHoursMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/eregister/org/old-hours/approve`
- * @description Saves up to a day of waiting hours in the register as `historical` records, which are never emailed or sent to WIS2. The person who entered an hour cannot approve it. An hour that cannot be approved is named with the reason and stops no other. Requires `eregister.observations.accept`.
+ * @description Saves up to a day of waiting hours in the register as `historical` records, which are never emailed or sent to WIS2. A correction replaces the record it corrects, which stays listed as `superseded`. The person who entered an hour cannot approve it. An hour that cannot be approved is named with the reason and stops no other. Requires `eregister.observations.accept`.
  * @summary Approve old hours
  */
 export function useEregisterApproveOldHours<TContext>(

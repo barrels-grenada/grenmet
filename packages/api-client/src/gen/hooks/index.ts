@@ -2477,6 +2477,11 @@ export {
   useEregisterCheckOldSheet,
 } from "./useEregisterCheckOldSheet.js";
 export {
+  eregisterCorrectOldHourMutationKey,
+  eregisterCorrectOldHourMutationOptions,
+  useEregisterCorrectOldHour,
+} from "./useEregisterCorrectOldHour.js";
+export {
   eregisterCorrectRegisterObservationMutationKey,
   eregisterCorrectRegisterObservationMutationOptions,
   useEregisterCorrectRegisterObservation,

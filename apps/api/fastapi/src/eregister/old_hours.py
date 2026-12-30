@@ -5,7 +5,8 @@ Anyone with register access may enter them; a different person approves them (ow
 the daily queue and cannot be sent. Approval saves it through ``entries.create`` as
 ``historical``, which is never sent, in one transaction with the decision. An hour that
 the register already holds is left as it is, whatever the paper says: a person corrects
-that one in the register.
+that one: a correction of an archive record waits here for a second person too (owner,
+30 December 2026), and the record stays as it is until then.
 """
 
 import logging
@@ -33,18 +34,27 @@ from . import (
     cl1_import,
     derive,
     entries,
+    gate,
     observation_date,
+    qc,
     recover,
     sheet_file,
     sheet_process,
+    transitions,
 )
 from .encoders import encode
 from .public import GRENADA_OFFSET
-from .qc import AUDIT_ENTITY as OBSERVATION_AUDIT_ENTITY
-from .schemas import RegisterObservationCreate, SynopValidationIssue, SynopWorkbook
+from .schemas import (
+    RegisterObservationCorrection,
+    RegisterObservationCreate,
+    SynopValidationIssue,
+    SynopWorkbook,
+)
 from .schemas_old_hours import (
     CalculatedValue,
+    ChangedValue,
     OldHour,
+    OldHourCorrection,
     OldHourNotApproved,
     OldHoursApproved,
     OldHoursDay,
@@ -257,6 +267,93 @@ async def add_typed(
     await app_session.commit()  # commit: the register is another database
 
 
+_ADD_CORRECTION = text(
+    """
+    INSERT INTO old_hours
+      (id, station_id, observed_at, body, origin, batch_id, entered_by, corrects_id,
+       correction_reason)
+    VALUES (:id, :station, :at, :body, 'typed', :id, :by, :corrects, :reason)
+    ON CONFLICT (station_id, observed_at) WHERE state = 'waiting' DO NOTHING
+    RETURNING id
+    """
+).bindparams(bindparam("body", type_=JSONB))
+
+
+def _changes(before: dict[str, Any], after: dict[str, Any]) -> list[ChangedValue]:
+    """The values that differ. Both bodies as stored, the calculated values included."""
+    # The mark of the importer goes with any edit, so it is no change of its own.
+    old = encode.workbook_from_body(cl1_import.without_import_mark(before)).model_dump()
+    new = encode.workbook_from_body(after).model_dump()
+    return [
+        ChangedValue(field=field, before=old.get(field) or None, after=value or None)
+        for field, value in new.items()
+        if (old.get(field) or None) != (value or None)
+    ]
+
+
+async def add_correction(
+    *,
+    register: AsyncSession,
+    app_session: AsyncSession,
+    user: User,
+    observation_id: UUID,
+    seen_updated_at: datetime,
+    workbook: SynopWorkbook,
+    reason: str,
+) -> None:
+    """Keep a correction of an archive record for approval. The record is not touched."""
+    body = cl1_import.without_import_mark(workbook.model_dump(exclude_none=True))
+    if any("\x00" in str(value) for value in (*body.values(), reason)):
+        raise AppValidationError("The values hold a character that cannot be stored")
+    body["source"] = SOURCE
+    old = await entries.lock_correctable(
+        register, observation_id, seen_updated_at=seen_updated_at
+    )
+    if old["state"] != transitions.HISTORICAL or old["kind"] != "SYNOP":
+        await register.rollback()
+        raise AppException(
+            "This is no archive record. Correct it in the register itself.", 409
+        )
+    await entries.check_replacement(register, old, body)
+    if not _changes(old["body"], derive.apply_to_body(body, None)):
+        await register.rollback()
+        raise AppValidationError("These values are the same as in the register")
+    correction_id = uuid4()
+    added = await register.execute(
+        _ADD_CORRECTION,
+        {
+            "id": correction_id,
+            "station": old["station_id"],
+            "at": old["observed_at"],
+            "body": body,
+            "by": str(user.id),
+            "corrects": observation_id,
+            "reason": reason,
+        },
+    )
+    if added.first() is None:
+        await register.rollback()
+        raise AppException(
+            "A correction of this hour is already waiting for approval. Nothing was "
+            "changed.",
+            409,
+        )
+    await register.commit()  # commit: the audit is in another database
+    await _audit(
+        app_session,
+        user=user,
+        entity=AUDIT_ENTITY,
+        entity_id=correction_id,
+        action="enter_correction",
+        changes={
+            "hour": (None, old["observed_at"].isoformat()),
+            "corrects": (None, str(observation_id)),
+            "reason": (None, reason),
+        },
+    )
+    await app_session.commit()  # commit: the register is another database
+
+
 def _month_name(month: tuple[int, int] | None) -> str | None:
     return None if month is None else f"{month[0]}-{month[1]:02d}"
 
@@ -414,7 +511,29 @@ _HOURS_OF_DAY = text(
 )
 
 
-def _old_hour(row: dict[str, Any], names: dict[str, str | None], user: User) -> OldHour:
+_CORRECTED = text(
+    "SELECT id, body FROM register_observations WHERE id = ANY(CAST(:ids AS uuid[]))"
+)
+
+
+def _correction(
+    row: dict[str, Any], body: dict[str, Any], corrected: Mapping[UUID, dict[str, Any]]
+) -> OldHourCorrection | None:
+    if row["corrects_id"] is None:
+        return None
+    return OldHourCorrection(
+        observation_id=row["corrects_id"],
+        reason=row["correction_reason"],
+        changes=_changes(corrected[row["corrects_id"]], body),
+    )
+
+
+def _old_hour(
+    row: dict[str, Any],
+    names: dict[str, str | None],
+    user: User,
+    corrected: Mapping[UUID, dict[str, Any]],
+) -> OldHour:
     entered = row["body"]
     # As ``entries.create`` stores a historical hour: the approver sees that, not less.
     body = derive.apply_to_body(entered, None)
@@ -441,6 +560,7 @@ def _old_hour(row: dict[str, Any], names: dict[str, str | None], user: User) -> 
         ],
         coded=coded,
         issues=issues,
+        correction=_correction(row, body, corrected),
         origin=row["origin"],
         file_name=row["file_name"],
         sheet_row=row["sheet_row"],
@@ -472,8 +592,12 @@ async def waiting(
     )
     rows = [dict(row) for row in result.mappings()]
     names = await entries.actor_names(app_session, {row["entered_by"] for row in rows})
+    corrects = [row["corrects_id"] for row in rows if row["corrects_id"] is not None]
+    # Nothing leaves the register, so each corrected record is there.
+    found = await register.execute(_CORRECTED, {"ids": corrects})
+    corrected = {row.id: row.body for row in found}
     return OldHoursWaiting(
-        days=listed, hours=[_old_hour(row, names, user) for row in rows]
+        days=listed, hours=[_old_hour(row, names, user, corrected) for row in rows]
     )
 
 
@@ -503,14 +627,9 @@ async def _approve_one(
         raise AuthorizationError(
             "You entered this hour yourself, so another person has to approve it"
         )
-    data = RegisterObservationCreate(
-        station_id=row["station_id"],
-        kind="SYNOP",
-        observed_at=row["observed_at"],
-        body=row["body"],
-    )
-    # The decision goes into the transaction that ``create`` commits: an hour is never
-    # approved without its record, nor the other way round.
+    observation_id = uuid4()
+    # The decision goes into the transaction that saves the hour: it is never approved
+    # without its record, nor the other way round.
     await register.execute(
         _DECIDE,
         {
@@ -518,19 +637,39 @@ async def _approve_one(
             "state": "approved",
             "by": str(user.id),
             "reason": None,
-            "observation": data.id,
+            "observation": observation_id,
         },
+    )
+    recorder = _Recorder(UUID(row["entered_by"]))
+    if row["corrects_id"] is not None:
+        await entries.correct(
+            register=register,
+            observation_id=row["corrects_id"],
+            data=RegisterObservationCorrection(
+                body=row["body"], reason=row["correction_reason"]
+            ),
+            user=recorder,
+            checked_by=user.id,
+            new_id=observation_id,
+        )
+        return observation_id
+    data = RegisterObservationCreate(
+        id=observation_id,
+        station_id=row["station_id"],
+        kind="SYNOP",
+        observed_at=row["observed_at"],
+        body=row["body"],
     )
     await entries.create(
         register=register,
         app_session=app_session,
         data=data,
-        user=_Recorder(UUID(row["entered_by"])),
+        user=recorder,
         state="historical",
         expect_empty=True,
         checked_by=user.id,
     )
-    return data.id
+    return observation_id
 
 
 def _refusal(detail: object) -> str:
@@ -567,10 +706,19 @@ async def approve(
             )
             continue
         approved += 1
+        if row["corrects_id"] is not None:
+            await qc.audit_correction(
+                app_session,
+                user=user,
+                original_id=row["corrects_id"],
+                correction={"id": observation_id},
+                reason=row["correction_reason"],
+                sequence=len(await gate.ancestors(register, observation_id)),
+            )
         await _audit(
             app_session,
             user=user,
-            entity=OBSERVATION_AUDIT_ENTITY,
+            entity=qc.AUDIT_ENTITY,
             entity_id=observation_id,
             action="approve_old_hour",
             changes={

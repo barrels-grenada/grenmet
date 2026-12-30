@@ -14,12 +14,14 @@ from src.openapi_responses import AUTHENTICATED, ResponseMap
 from . import old_hours, sheet_file, stations
 from .dependencies import (
     ObservationAccepter,
+    ObservationCorrecter,
     ObservationRejecter,
     RegisterSession,
     RegisterStaff,
 )
 from .schemas import EregisterValidationError
 from .schemas_old_hours import (
+    OldHourCorrectionCreate,
     OldHourCreate,
     OldHourRefusal,
     OldHoursApproval,
@@ -128,6 +130,48 @@ async def enter_old_hour(
 
 
 @router.post(
+    "/corrections",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Correct an archive record",
+    description=(
+        "Keeps a correction of a `historical` SYNOP until a second person approves it "
+        "with the other old hours. Until then the record stays as it is, and public. "
+        "Refused with 409 when it is no archive record, changed since `updated_at`, or "
+        "has a correction waiting, and with 422 when the values have errors or change "
+        "nothing. Requires `eregister.observations.correct`."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {
+            "model": ApiError,
+            "description": "Missing `eregister.observations.correct`",
+        },
+        404: {"model": ApiError, "description": "Observation not found"},
+        409: {"model": ApiError, "description": "The record cannot be corrected here"},
+        422: {
+            "model": EregisterValidationError | ApiError | ValidationErrorResponse,
+            "description": "The workbook has errors or no change, or the request is malformed",
+        },
+    },
+)
+async def correct_old_hour(
+    body: OldHourCorrectionCreate,
+    user: ObservationCorrecter,
+    session: SessionDep,
+    register: RegisterSession,
+) -> None:
+    await old_hours.add_correction(
+        register=register,
+        app_session=session,
+        user=user,
+        observation_id=body.observation_id,
+        seen_updated_at=body.updated_at,
+        workbook=body.workbook,
+        reason=body.reason,
+    )
+
+
+@router.post(
     "/sheet/check",
     response_model=SheetReport,
     summary="Check a sheet of old hours",
@@ -179,7 +223,8 @@ async def load_old_sheet(
     summary="Approve old hours",
     description=(
         "Saves up to a day of waiting hours in the register as `historical` records, "
-        "which are never emailed or sent to WIS2. The person who entered an hour cannot "
+        "which are never emailed or sent to WIS2. A correction replaces the record it "
+        "corrects, which stays listed as `superseded`. The person who entered an hour cannot "
         "approve it. An hour that cannot be approved is named with the reason and stops "
         "no other. Requires `eregister.observations.accept`."
     ),

@@ -9,8 +9,9 @@ and stays visible).
 """
 
 import logging
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -21,7 +22,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
-from src.auth.models import User
 from src.eregister.exceptions import ObservationNotFoundError
 from src.exceptions import AppException
 from src.iwxxm import document as iwxxm_document
@@ -487,15 +487,16 @@ async def create(
     return saved, True
 
 
-async def correct(
-    *,
-    register: AsyncSession,
-    observation_id: UUID,
-    data: RegisterObservationCorrection,
-    user: User,
-    seen_updated_at: datetime | None = None,
+ARCHIVE_NEEDS_TWO: Final = (
+    "This is an archive record. Correct it under Old observations, where a second "
+    "person approves the correction."
+)
+
+
+async def lock_correctable(
+    register: AsyncSession, observation_id: UUID, *, seen_updated_at: datetime | None
 ) -> dict[str, Any]:
-    """Save a replacement that supersedes ``observation_id``."""
+    """The observation, locked, when its state and version allow a correction."""
     result = await register.execute(
         text("SELECT * FROM register_observations WHERE id = :id FOR UPDATE"),
         {"id": str(observation_id)},
@@ -515,6 +516,13 @@ async def correct(
         # Release the row lock before the refusal.
         await register.rollback()
         raise
+    return old
+
+
+async def check_replacement(
+    register: AsyncSession, old: Mapping[str, Any], body: dict[str, Any]
+) -> tuple[derive.PressureSettings | None, dict[str, Any] | None]:
+    """Refuse (422) values that may not replace ``old``. As ``_saved_station`` returns."""
     # The replacement keeps the old date, so an impossible one would be saved again.
     # The archive limit: a correct archive record must stay correctable.
     refuse_errors(
@@ -525,25 +533,50 @@ async def correct(
                 archive=True,
                 advice=observation_date.ENTER_AGAIN,
             ),
-            *value_types.check(data.body),
-            *_other_station(data.body, old["station_id"]),
+            *value_types.check(body),
+            *_other_station(body, old["station_id"]),
         ]
     )
     station, notes = await _saved_station(register, old["station_id"])
     if old["kind"] == "SYNOP":
         history = await history_for(register, old["station_id"], old["observed_at"])
         require_valid_synop(
-            data.body,
+            body,
             old["observed_at"],
             station,
             history,
             station_id=old["station_id"],
         )
+    return station, notes
+
+
+async def correct(
+    *,
+    register: AsyncSession,
+    observation_id: UUID,
+    data: RegisterObservationCorrection,
+    user: Recorder,
+    seen_updated_at: datetime | None = None,
+    checked_by: UUID | None = None,
+    new_id: UUID | None = None,
+) -> dict[str, Any]:
+    """Save a replacement that supersedes ``observation_id``.
+
+    An archive record (``historical``) is public at once, so it is only replaced with
+    ``checked_by``, the second person who approved the correction (``old_hours``).
+    """
+    old = await lock_correctable(
+        register, observation_id, seen_updated_at=seen_updated_at
+    )
+    if old["state"] == transitions.HISTORICAL and checked_by is None:
+        await register.rollback()
+        raise AppException(ARCHIVE_NEEDS_TWO, 409)
+    station, notes = await check_replacement(register, old, data.body)
     sent = data.model_fields_set
     values: dict[str, Any] = {
         **data.model_dump(exclude={"reason"}),
         **_server_records(notes),
-        "id": str(uuid4()),
+        "id": str(new_id or uuid4()),
         "station_id": old["station_id"],
         # Left out keeps the value of the replaced entry; an empty one clears it.
         **{
@@ -573,6 +606,8 @@ async def correct(
     )
     inserted = await register.execute(_INSERT, {**values, **_json_params(values)})
     saved = dict(inserted.mappings().one())
+    if checked_by is not None:
+        saved = await _mark_checked(register, saved["id"], checked_by)
     await register.commit()
     return saved
 

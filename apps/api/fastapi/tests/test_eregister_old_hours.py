@@ -12,6 +12,7 @@ from asyncio.subprocess import Process
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 from xml.sax.saxutils import escape
 
 import httpx
@@ -652,6 +653,167 @@ async def test_an_hour_is_taken_back_by_its_person_or_refused_with_the_key(
     assert (await enter(client)).status_code == 204
 
 
+# --- a correction of an archive record ----------------------------------------------
+
+
+async def archived(client: httpx.AsyncClient, db_async: AsyncSession) -> dict[str, Any]:
+    """An old hour that two people put in the register."""
+    assert (await enter(client)).status_code == 204
+    (hour,) = await waiting(client)
+    await as_staff(db_async)
+    await client.post(f"{URL}/approve", json={"ids": [hour["id"]]})
+    return await record_of(client, "historical")
+
+
+async def record_of(client: httpx.AsyncClient, state: str) -> dict[str, Any]:
+    listed = await client.get(OBS_URL, params={"state": state})
+    (record,) = listed.json()["observations"]
+    return record
+
+
+async def correct(
+    client: httpx.AsyncClient, record: dict[str, Any], **changes: Any
+) -> httpx.Response:
+    body = {k: v for k, v in record["body"].items() if k not in ("source",)}
+    sent = {
+        "observation_id": record["id"],
+        "updated_at": record["updated_at"],
+        "workbook": {**body, "wind_speed": "20"},
+        "reason": "Misread the paper",
+        **changes,
+    }
+    return await client.post(f"{URL}/corrections", json=sent)
+
+
+async def test_a_correction_of_an_archive_record_waits_for_a_second_person(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    record = await archived(client, db_async)
+    corrector = await as_staff(db_async)
+    assert (await correct(client, record)).status_code == 204
+    # The record stays as it is, and so stays public, until somebody else approves.
+    assert await record_of(client, "historical") == record
+    (hour,) = await waiting(client)
+    assert hour["own"] is True
+    assert hour["correction"] == {
+        "observation_id": record["id"],
+        "reason": "Misread the paper",
+        "changes": [
+            {
+                "field": "wind_speed",
+                "before": record["body"]["wind_speed"],
+                "after": "20",
+            }
+        ],
+    }
+    own = await client.post(f"{URL}/approve", json={"ids": [hour["id"]]})
+    assert own.json()["approved"] == 0
+    assert await record_of(client, "historical") == record
+
+    approver = await as_staff(db_async)
+    done = await client.post(f"{URL}/approve", json={"ids": [hour["id"]]})
+    assert done.json() == {"approved": 1, "not_approved": []}
+    new, old = await register_rows(
+        "SELECT * FROM register_observations ORDER BY created_at DESC"
+    )
+    assert (new["state"], old["state"]) == ("historical", "superseded")
+    assert new["body"]["wind_speed"] == "20"
+    assert str(new["supersedes_id"]) == str(old["id"]) == record["id"]
+    assert (new["actor_id"], new["reviewed_by"]) == (
+        str(corrector.id),
+        str(approver.id),
+    )
+    assert old["qc_notes"] == "Misread the paper"
+    assert (await db_async.scalars(select(ERegisterSend))).all() == []
+    actions = await db_async.scalars(
+        select(AuditEntry.action).where(AuditEntry.entity_id == str(new["id"]))
+    )
+    assert sorted(actions) == ["approve_old_hour", "correct"]
+
+
+async def test_nobody_corrects_an_archive_record_alone(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    record = await archived(client, db_async)
+    assert record["allowed_actions"] == []
+    alone = await client.post(
+        f"{OBS_URL}/{record['id']}/correct",
+        json={"body": {**record["body"], "wind_speed": "20"}, "reason": "typo"},
+    )
+    assert alone.status_code == 409
+    assert "second person" in alone.json()["detail"]
+    assert await record_of(client, "historical") == record
+
+
+async def test_a_refused_correction_leaves_the_record_and_can_be_sent_again(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    record = await archived(client, db_async)
+    assert (await correct(client, record)).status_code == 204
+    twice = await correct(client, record)
+    assert twice.status_code == 409
+    assert "already waiting" in twice.json()["detail"]
+    (hour,) = await waiting(client)
+    await as_staff(db_async)
+    refused = await client.post(
+        f"{URL}/{hour['id']}/refuse", json={"reason": "The paper says 10"}
+    )
+    assert refused.status_code == 204
+    assert await record_of(client, "historical") == record
+    assert (await correct(client, record)).status_code == 204
+
+
+async def test_a_correction_that_cannot_stand_is_refused(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    record = await archived(client, db_async)
+    body = record["body"]
+    answers = {
+        "same": await correct(client, record, workbook=body),
+        "error": await correct(client, record, workbook={**body, "day": "29"}),
+        "reason": await correct(client, record, reason=" "),
+        "nul": await correct(client, record, reason="a\x00bc"),
+        "stale": await correct(client, record, updated_at="1998-07-01T00:00:00Z"),
+        "gone": await correct(client, record, observation_id=str(uuid4())),
+    }
+    assert {name: answer.status_code for name, answer in answers.items()} == {
+        "same": 422,
+        "error": 422,
+        "reason": 422,
+        "nul": 422,
+        "stale": 409,
+        "gone": 404,
+    }
+    draft = await save(client)
+    recent = await record_of(client, "draft")
+    assert recent["id"] == draft
+    assert (await correct(client, recent)).status_code == 409
+    assert await waiting(client) == []
+
+
+async def test_a_correction_shows_a_value_that_is_taken_out(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    record = await archived(client, db_async)
+    workbook = {**record["body"], "s3_remarks": "Typed on the wrong line"}
+    assert (await correct(client, record, workbook=workbook)).status_code == 204
+    (hour,) = await waiting(client)
+    await as_staff(db_async)
+    await client.post(f"{URL}/approve", json={"ids": [hour["id"]]})
+    second = await record_of(client, "historical")
+    without = {k: v for k, v in second["body"].items() if k != "s3_remarks"}
+    assert (await correct(client, second, workbook=without)).status_code == 204
+    (hour,) = await waiting(client)
+    assert hour["correction"]["changes"] == [
+        {"field": "s3_remarks", "before": "Typed on the wrong line", "after": None}
+    ]
+
+
 # --- a sheet ----------------------------------------------------------------------
 
 
@@ -755,5 +917,6 @@ async def test_only_register_staff_may_use_old_hours(
         await client.post(f"{URL}/approve", json={"ids": [str(stranger.id)]}),
         await client.post(f"{URL}/{stranger.id}/refuse", json={"reason": "wrong"}),
         await client.post(f"{URL}/{stranger.id}/take-back", json={"reason": "wrong"}),
+        await client.post(f"{URL}/corrections", json={}),
     ]
-    assert [answer.status_code for answer in answers] == [403] * 7
+    assert [answer.status_code for answer in answers] == [403] * 8

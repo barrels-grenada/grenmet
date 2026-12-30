@@ -4,6 +4,7 @@
  */
 
 import type { CalculatedValue } from "./CalculatedValue.js";
+import type { OldHourCorrection } from "./OldHourCorrection.js";
 import type { OldHourPropertiesOriginEnum } from "./OldHourPropertiesOriginEnum.js";
 import type { SynopValidationIssue } from "./SynopValidationIssue.js";
 import type { SynopWorkbook } from "./SynopWorkbook.js";
@@ -36,6 +37,10 @@ export type OldHour = {
    * @description Warnings of the checks, with those of the uploaded sheet.
    */
   issues: SynopValidationIssue[];
+  /**
+   * @description Set when this corrects an archive record, not for a new hour.
+   */
+  correction?: OldHourCorrection | null;
   origin: OldHourPropertiesOriginEnum;
   file_name?: string | null;
   sheet_row?: number | null;

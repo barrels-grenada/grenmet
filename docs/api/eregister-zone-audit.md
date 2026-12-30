@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-22
 
 **Audited 22 December 2026** against the eRegister routers and their dependencies.
-Of 40 operations, 24 lack a zone immediately after `/api/v1/eregister`.
+Of 41 operations, 24 lack a zone immediately after `/api/v1/eregister`.
 The [route catalogue](routes.md#eregister) finds zone words anywhere in the path.
 This audit uses [ADR-0025](../adr/0025-api-conventions.md) and the caller each
 handler admits. It changes no paths or permissions.
@@ -44,6 +44,7 @@ No operation serves only the caller's own records (`me`).
 | `eregisterListOldHours` | GET | `/api/v1/eregister/org/old-hours` | admin | Register access | Review |
 | `eregisterEnterOldHour` | POST | `/api/v1/eregister/org/old-hours` | admin | Register access | Review |
 | `eregisterApproveOldHours` | POST | `/api/v1/eregister/org/old-hours/approve` | admin | `eregister.observations.accept` | Review |
+| `eregisterCorrectOldHour` | POST | `/api/v1/eregister/org/old-hours/corrections` | admin | `eregister.observations.correct` | Review |
 | `eregisterLoadOldSheet` | POST | `/api/v1/eregister/org/old-hours/sheet` | admin | Register access | Review |
 | `eregisterCheckOldSheet` | POST | `/api/v1/eregister/org/old-hours/sheet/check` | admin | Register access | Review |
 | `eregisterRefuseOldHour` | POST | `/api/v1/eregister/org/old-hours/{old_hour_id}/refuse` | admin | `eregister.observations.reject` | Review |

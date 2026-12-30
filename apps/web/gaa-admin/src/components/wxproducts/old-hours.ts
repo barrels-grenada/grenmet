@@ -103,8 +103,17 @@ export function cellOf(hour: OldHour, column: WorkbookColumn): string {
   return column.keys.map((key) => values[key] ?? "").join("");
 }
 
+/** What a correction would change, one line for each value. */
+export function changeLines(hour: OldHour): string[] {
+  return (hour.correction?.changes ?? []).map(
+    ({ after, before, field }) =>
+      `${FIELD_LABELS[field] ?? (field === "notes" ? "Notes" : field)}: ${before ?? "empty"} becomes ${after ?? "empty"}`
+  );
+}
+
 /** Where an hour came from, for the person who approves it. */
 export function originText(hour: OldHour): string {
+  if (hour.correction) return "Correction";
   if (hour.origin === "typed") return "Typed";
   return `${hour.file_name ?? "Uploaded file"}, row ${hour.sheet_row ?? "?"}`;
 }

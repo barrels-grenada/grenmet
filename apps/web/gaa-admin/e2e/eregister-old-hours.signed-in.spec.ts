@@ -76,7 +76,9 @@ test("an observer enters old hours and a second person approves them", {
       observer.getByText("Another person has to approve them.")
     ).toBeVisible();
 
-    await observer.getByRole("button", { name: "Type one hour" }).click();
+    await observer
+      .getByRole("button", { name: "Type or correct an hour" })
+      .click();
     await observer.getByLabel("Date (UTC)").fill(DAY);
     await observer.getByLabel("Hour (UTC)").selectOption("14");
     await observer.getByRole("button", { name: "Open this hour" }).click();
@@ -118,6 +120,50 @@ test("an observer enters old hours and a second person approves them", {
       );
       expect(await sends.json()).toMatchObject({ sends: [] });
     }
+
+    // A correction of a kept hour goes the same way: one person, then another.
+    await observer
+      .getByRole("button", { name: "Type or correct an hour" })
+      .click();
+    // The next hour is open for typing.
+    await observer.getByRole("button", { name: "Choose another hour" }).click();
+    await observer.getByLabel("Date (UTC)").fill(DAY);
+    await observer.getByLabel("Hour (UTC)").selectOption("14");
+    await observer.getByRole("button", { name: "Open this hour" }).click();
+    const [label, value] = SYNOP_ENTRIES[0];
+    await expect(observer.getByLabel(label, { exact: true })).toHaveValue(
+      value
+    );
+    await observer.getByLabel("REMARKS").first().fill("Corrected remark");
+    await observer
+      .getByLabel("Reason for the correction (required)")
+      .fill("The remark was left out");
+    await observer.getByRole("button", { name: "Send for approval" }).click();
+    await expect(
+      observer.getByText(`The correction of ${DAY} 14:00 UTC waits`)
+    ).toBeVisible();
+    expect(await registerEntries(observer.context())).toEqual(rows);
+
+    await reviewer.reload();
+    await reviewer.getByRole("button", { name: `${DAY} (1)` }).click();
+    const corrections = reviewer.getByRole("region", { name: "Corrections" });
+    await expect(
+      corrections.getByText("Reason: The remark was left out")
+    ).toBeVisible();
+    await expect(
+      corrections.getByText("empty becomes Corrected remark")
+    ).toBeVisible();
+    await expect(corrections.getByRole("listitem")).toHaveCount(1);
+    await reviewer.getByRole("button", { name: "Approve 1 hour" }).click();
+    await expect(
+      reviewer.getByText("1 hour approved and kept as archive records.")
+    ).toBeVisible();
+    const after = await registerEntries(reviewer.context());
+    expect(after.map((row) => row.state).sort()).toEqual([
+      "historical",
+      "historical",
+      "superseded",
+    ]);
   } finally {
     await observer.context().close();
     await reviewer.context().close();

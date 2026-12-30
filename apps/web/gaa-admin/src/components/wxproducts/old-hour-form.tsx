@@ -1,7 +1,10 @@
 "use client";
 
+import type { RegisterObservationRead } from "@barrelsgd/api-client";
 import {
+  eregisterCorrectOldHour,
   eregisterEnterOldHour,
+  eregisterListRegisterObservations,
   eregisterValidateSynopObservation,
 } from "@barrelsgd/api-client";
 import { useSessionUser } from "@barrelsgd/auth";
@@ -12,10 +15,12 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
+import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { FormEvent } from "react";
 import { useRef, useState } from "react";
 import { useAccountClient } from "@/lib/page-account-client";
 import { emptyForm, holdsReadings, hourOf, STATION } from "./eregister";
+import { useEregisterCan } from "./eregister-access";
 import { isSynopRefusal } from "./eregister-refusal";
 import type { SendController } from "./eregister-send";
 import type { ValidationIssue } from "./eregister-workbook";
@@ -49,15 +54,71 @@ const NO_SENDS: SendController = {
 
 type Checked = "idle" | "checking" | "valid" | "invalid" | "error";
 
+const MIN_REASON = 3;
+
+/** A kept hour as the form shows it: only what is stored, no defaults of a new one. */
+function storedForm(record: RegisterObservationRead): Record<string, string> {
+  const form = emptyForm(null, hourOf(new Date(record.observed_at)));
+  return Object.fromEntries([
+    ...Object.keys(form).map((key) => [key, ""]),
+    ...Object.entries(record.body ?? {}).filter(
+      ([, value]) => typeof value === "string"
+    ),
+  ]);
+}
+
 /** Choose the full date first, then the register's own form for that hour. */
 export function OldHourForm() {
   const [day, setDay] = useState("");
   const [hour, setHour] = useState("12");
   const [at, setAt] = useState<Date | null>(null);
+  const [record, setRecord] = useState<RegisterObservationRead | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const client = useAccountClient();
+  const can = useEregisterCan();
   const [message, setMessage] = useState<string | null>(null);
   const chosen = oldHourAt(day, hour);
   const inRange =
     chosen !== null && day >= FIRST_OLD_DAY && day <= lastOldDay();
+
+  /** An empty form for a new hour, or the kept hour to correct. */
+  async function open(hourAt: Date) {
+    setLooking(true);
+    setProblem(null);
+    setMessage(null);
+    try {
+      const { data } = await eregisterListRegisterObservations({
+        client,
+        query: {
+          kind: "SYNOP",
+          limit: 1,
+          observed_at: hourAt.toISOString(),
+          state: "draft,qc_pending,accepted,historical",
+          station_id: STATION.number,
+        },
+        throwOnError: false,
+      });
+      const held = data?.observations[0];
+      if (!data) {
+        setProblem("The register did not answer. Try again.");
+      } else if (held && held.state !== "historical") {
+        setProblem(
+          "The register has this hour as a daily entry, not as an archive record. Nothing was opened."
+        );
+      } else if (held && !can("eregister.observations.correct")) {
+        setProblem(
+          "The register has this hour already, and your account cannot correct it."
+        );
+      } else {
+        setRecord(held ?? null);
+        setAt(hourAt);
+      }
+    } catch {
+      setProblem("The register did not answer. Try again.");
+    }
+    setLooking(false);
+  }
 
   if (at) {
     return (
@@ -70,6 +131,13 @@ export function OldHourForm() {
           setAt(null);
         }}
         onSaved={() => {
+          if (record) {
+            setMessage(
+              `The correction of ${utcText(at)} waits for another person to approve it. Until then the hour stays as it was.`
+            );
+            setAt(null);
+            return;
+          }
           setMessage(
             `${utcText(at)} is saved and waits for another person to approve it.`
           );
@@ -78,6 +146,7 @@ export function OldHourForm() {
           setHour(hourOf(next).time_utc);
           setAt(next.toISOString().slice(0, 10) <= lastOldDay() ? next : null);
         }}
+        record={record}
       />
     );
   }
@@ -86,7 +155,7 @@ export function OldHourForm() {
       className="flex flex-col items-start gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (inRange) setAt(chosen);
+        if (inRange && !looking) void open(chosen);
       }}
     >
       {message ? <p role="status">{message}</p> : null}
@@ -117,15 +186,21 @@ export function OldHourForm() {
             ))}
           </NativeSelect>
         </div>
-        <Button disabled={!inRange} type="submit">
-          Open this hour
+        <Button disabled={!inRange || looking} type="submit">
+          {looking ? "Opening…" : "Open this hour"}
         </Button>
       </div>
       <p className="text-muted-foreground text-sm">
         {chosen
           ? `${utcText(chosen)} is ${localText(chosen)} in Grenada.`
-          : "The register uses UTC, which is 4 hours ahead of Grenada."}
+          : "The register uses UTC, which is 4 hours ahead of Grenada."}{" "}
+        An archive hour that the register has already opens for a correction.
       </p>
+      {problem ? (
+        <p className="text-destructive text-sm" role="alert">
+          {problem}
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -135,16 +210,23 @@ function OldHourEntry({
   message,
   onLeave,
   onSaved,
+  record,
 }: {
   at: Date;
   /** What came of the hour before this one. */
   message: string | null;
   onLeave: () => void;
   onSaved: () => void;
+  /** The archive record to correct; null for a new hour. */
+  record: RegisterObservationRead | null;
 }) {
   const user = useSessionUser();
   const client = useAccountClient();
-  const [values, setValues] = useState(() => emptyForm(null, hourOf(at)));
+  const [stored] = useState(() => (record ? storedForm(record) : null));
+  const [values, setValues] = useState(
+    () => stored ?? emptyForm(null, hourOf(at))
+  );
+  const [reason, setReason] = useState("");
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [checked, setChecked] = useState<Checked>("idle");
   const [saving, setSaving] = useState(false);
@@ -152,7 +234,10 @@ function OldHourEntry({
   const [openSigns, setOpenSigns] = useState<readonly string[]>([]);
   // A check that ends after an edit says nothing about what is typed now.
   const edits = useRef(0);
-  const typed = holdsReadings(values);
+  const typed = stored
+    ? reason !== "" ||
+      Object.entries(values).some(([key, value]) => value !== stored[key])
+    : holdsReadings(values);
 
   async function check() {
     const edit = edits.current;
@@ -177,17 +262,37 @@ function OldHourEntry({
     }
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    setRefused(null);
-    try {
-      const { error, response } = await eregisterEnterOldHour({
+  function send() {
+    if (!record) {
+      return eregisterEnterOldHour({
         body: { observed_at: at.toISOString(), workbook: values },
         client,
         throwOnError: false,
       });
+    }
+    return eregisterCorrectOldHour({
+      body: {
+        observation_id: record.id,
+        reason,
+        updated_at: record.updated_at,
+        workbook: values,
+      },
+      client,
+      throwOnError: false,
+    });
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    if (record && reason.trim().length < MIN_REASON) {
+      setRefused("Say why the hour is corrected, above the form.");
+      return;
+    }
+    setSaving(true);
+    setRefused(null);
+    try {
+      const { error, response } = await send();
       if (response?.ok) {
         onSaved();
         return;
@@ -230,10 +335,28 @@ function OldHourEntry({
             : "Choose another hour"}
         </Button>
       </div>
-      <p className="text-muted-foreground text-sm">
-        Type what the paper register shows and leave empty what it does not
-        have. Today's pressure amounts of the station are not used.
+      <p className="text-muted-foreground max-w-prose text-sm">
+        {record
+          ? "The register has this hour already. Change what is wrong and leave the rest. The hour stays as it is until another person approves the correction."
+          : "Type what the paper register shows and leave empty what it does not have. Today's pressure amounts of the station are not used."}
       </p>
+      {record ? (
+        <div className="grid max-w-prose gap-1.5">
+          <Label htmlFor="old-hour-correction-reason">
+            Reason for the correction (required)
+          </Label>
+          <Textarea
+            id="old-hour-correction-reason"
+            maxLength={1000}
+            onChange={(event) => {
+              setReason(event.target.value);
+              setRefused(null);
+            }}
+            rows={2}
+            value={reason}
+          />
+        </div>
+      ) : null}
       <ERegisterWorkbook
         canEmail={false}
         canPublish={false}

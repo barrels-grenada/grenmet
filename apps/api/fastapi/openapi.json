@@ -65058,6 +65058,100 @@
         }
       }
     },
+    "/api/v1/eregister/org/old-hours/corrections": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Correct an archive record",
+        "description": "Keeps a correction of a `historical` SYNOP until a second person approves it with the other old hours. Until then the record stays as it is, and public. Refused with 409 when it is no archive record, changed since `updated_at`, or has a correction waiting, and with 422 when the values have errors or change nothing. Requires `eregister.observations.correct`.",
+        "operationId": "eregisterCorrectOldHour",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OldHourCorrectionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "The workbook has errors or no change, or the request is malformed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EregisterValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    }
+                  ],
+                  "title": "Response 422 Eregistercorrectoldhour"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.observations.correct`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Observation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record cannot be corrected here",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/eregister/org/old-hours/sheet/check": {
       "post": {
         "tags": [
@@ -65240,7 +65334,7 @@
           "eregister"
         ],
         "summary": "Approve old hours",
-        "description": "Saves up to a day of waiting hours in the register as `historical` records, which are never emailed or sent to WIS2. The person who entered an hour cannot approve it. An hour that cannot be approved is named with the reason and stops no other. Requires `eregister.observations.accept`.",
+        "description": "Saves up to a day of waiting hours in the register as `historical` records, which are never emailed or sent to WIS2. A correction replaces the record it corrects, which stays listed as `superseded`. The person who entered an hour cannot approve it. An hour that cannot be approved is named with the reason and stops no other. Requires `eregister.observations.accept`.",
         "operationId": "eregisterApproveOldHours",
         "requestBody": {
           "content": {
@@ -65893,7 +65987,7 @@
           "eregister"
         ],
         "summary": "Correct a register observation",
-        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
+        "description": "Saves a replacement that supersedes the observation (`supersedes_id`); the old one becomes `superseded` and stays listed. Station, kind and time are kept. `409` when the observation is an archive record (`historical`, see `/org/old-hours/corrections`), rejected or already superseded, or changed since the `updated_at` you send; `422` when the replacement SYNOP has errors. The replacement starts as a draft; saving it holds any queued WIS2 file of the replaced observation until the correction is accepted (the old file is dropped) or rejected (the old file is released and the old observation returns to the state it had before). When its observer accepts it, a station-hour already sent to WIS2 is sent again marked as a correction. Requires `eregister.observations.correct`.",
         "operationId": "eregisterCorrectRegisterObservation",
         "security": [
           {
@@ -66004,7 +66098,7 @@
             }
           },
           "409": {
-            "description": "The observation is rejected, already superseded or changed since it was opened",
+            "description": "The observation is an archive record, rejected, already superseded or changed since it was opened",
             "content": {
               "application/json": {
                 "schema": {
@@ -167350,6 +167444,45 @@
         ],
         "title": "ChangeIndicator"
       },
+      "ChangedValue": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "What the register holds now."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After",
+            "description": "What approval would store."
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "ChangedValue"
+      },
       "CheckInCreate": {
         "properties": {
           "token": {
@@ -193737,6 +193870,17 @@
             "title": "Issues",
             "description": "Warnings of the checks, with those of the uploaded sheet."
           },
+          "correction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OldHourCorrection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when this corrects an archive record, not for a new hour."
+          },
           "origin": {
             "$ref": "#/components/schemas/OldHourPropertiesOriginEnum"
           },
@@ -193797,6 +193941,69 @@
         ],
         "title": "OldHour",
         "description": "An old hour that waits for a second person."
+      },
+      "OldHourCorrection": {
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Observation Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedValue"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observation_id",
+          "reason",
+          "changes"
+        ],
+        "title": "OldHourCorrection",
+        "description": "What a waiting correction would change in the archive record."
+      },
+      "OldHourCorrectionCreate": {
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Observation Id",
+            "description": "The archive record to correct."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "`updated_at` of that record, exactly as you received it."
+          },
+          "workbook": {
+            "$ref": "#/components/schemas/SynopWorkbook",
+            "description": "All values of the hour, not only the changed ones."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "observation_id",
+          "updated_at",
+          "workbook",
+          "reason"
+        ],
+        "title": "OldHourCorrectionCreate"
       },
       "OldHourCreate": {
         "properties": {

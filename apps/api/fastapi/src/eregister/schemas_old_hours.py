@@ -26,6 +26,35 @@ class OldHourCreate(BaseModel):
     workbook: SynopWorkbook
 
 
+class OldHourCorrectionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    observation_id: UUID = Field(description="The archive record to correct.")
+    updated_at: Annotated[UtcDateTime, AwareDatetime()] = Field(
+        description="`updated_at` of that record, exactly as you received it."
+    )
+    workbook: SynopWorkbook = Field(
+        description="All values of the hour, not only the changed ones."
+    )
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=1000)
+    ]
+
+
+class ChangedValue(BaseModel):
+    field: str
+    before: str | None = Field(description="What the register holds now.")
+    after: str | None = Field(description="What approval would store.")
+
+
+class OldHourCorrection(BaseModel):
+    """What a waiting correction would change in the archive record."""
+
+    observation_id: UUID
+    reason: str
+    changes: list[ChangedValue]
+
+
 class CalculatedValue(BaseModel):
     """A value that the register works out itself, as it does for every entry."""
 
@@ -47,6 +76,10 @@ class OldHour(BaseModel):
     coded: str | None = Field(default=None, description="The coded FM 12 row.")
     issues: list[SynopValidationIssue] = Field(
         description="Warnings of the checks, with those of the uploaded sheet."
+    )
+    correction: OldHourCorrection | None = Field(
+        default=None,
+        description="Set when this corrects an archive record, not for a new hour.",
     )
     origin: Origin
     file_name: str | None = None

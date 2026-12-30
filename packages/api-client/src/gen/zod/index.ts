@@ -5592,6 +5592,7 @@ export { catalogueApplySchema } from "./catalogueApplySchema.js";
 export { cataloguePreviewSchema } from "./cataloguePreviewSchema.js";
 export { challengeMetricSchema } from "./challengeMetricSchema.js";
 export { challengeStatusSchema } from "./challengeStatusSchema.js";
+export { changedValueSchema } from "./changedValueSchema.js";
 export { changeIndicatorSchema } from "./changeIndicatorSchema.js";
 export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInInputSchema } from "./checkInInputSchema.js";
@@ -6466,6 +6467,17 @@ export {
   eregisterCheckOldSheetStatus422Schema,
   eregisterCheckOldSheetStatus503Schema,
 } from "./eregisterCheckOldSheetSchema.js";
+export {
+  eregisterCorrectOldHourBodySchema,
+  eregisterCorrectOldHourErrorSchema,
+  eregisterCorrectOldHourResponseSchema,
+  eregisterCorrectOldHourStatus204Schema,
+  eregisterCorrectOldHourStatus401Schema,
+  eregisterCorrectOldHourStatus403Schema,
+  eregisterCorrectOldHourStatus404Schema,
+  eregisterCorrectOldHourStatus409Schema,
+  eregisterCorrectOldHourStatus422Schema,
+} from "./eregisterCorrectOldHourSchema.js";
 export {
   eregisterCorrectRegisterObservationBodySchema,
   eregisterCorrectRegisterObservationErrorSchema,
@@ -13374,6 +13386,8 @@ export { occurrenceSchema } from "./occurrenceSchema.js";
 export { occurrenceStateSchema } from "./occurrenceStateSchema.js";
 export { offerReplySchema } from "./offerReplySchema.js";
 export { officeRunViewSchema } from "./officeRunViewSchema.js";
+export { oldHourCorrectionCreateSchema } from "./oldHourCorrectionCreateSchema.js";
+export { oldHourCorrectionSchema } from "./oldHourCorrectionSchema.js";
 export { oldHourCreateSchema } from "./oldHourCreateSchema.js";
 export { oldHourNotApprovedSchema } from "./oldHourNotApprovedSchema.js";
 export { oldHourPropertiesOriginEnumSchema } from "./oldHourPropertiesOriginEnumSchema.js";

@@ -23,6 +23,7 @@ import { useEregisterCan } from "./eregister-access";
 import {
   calculatedText,
   cellOf,
+  changeLines,
   filledColumns,
   hoursText,
   localText,
@@ -148,6 +149,7 @@ export function OldHoursApproval() {
             marked &ldquo;calculated&rdquo; itself, as it does for every entry.
             Refuse an hour that is wrong, so it can be entered again.
           </p>
+          <Corrections hours={hours} />
           <HoursTable busy={busy} hours={hours} onRefuse={setRefusing} />
           <Warnings hours={hours} />
           {can("eregister.observations.accept") ? (
@@ -284,6 +286,38 @@ function HoursTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** What a correction changes: an emptied value has no column in the table. */
+function Corrections({ hours }: { hours: OldHour[] }) {
+  const corrections = hours.filter((hour) => hour.correction);
+  if (corrections.length === 0) return null;
+  return (
+    <section
+      aria-label="Corrections"
+      className="max-w-prose space-y-3 rounded-lg border px-4 py-3 text-sm"
+    >
+      <p>
+        <span className="font-medium">
+          Corrections of hours that are kept already.
+        </span>{" "}
+        The kept hour stays public as it is until the correction is approved.
+      </p>
+      {corrections.map((hour) => (
+        <div key={hour.id}>
+          <p className="font-medium">
+            {localText(hour.observed_at).slice(11)} Grenada time
+          </p>
+          <p className="wrap-break-word">Reason: {hour.correction?.reason}</p>
+          <ul className="list-disc pl-5 wrap-break-word">
+            {changeLines(hour).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 

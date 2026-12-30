@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   approve: vi.fn(),
   check: vi.fn(),
+  correct: vi.fn(),
   enter: vi.fn(),
+  held: vi.fn(),
   list: vi.fn(),
   load: vi.fn(),
   refetch: vi.fn(),
@@ -38,7 +40,9 @@ vi.mock("@barrelsgd/api-client", async (original) => ({
   ...(await original<object>()),
   eregisterApproveOldHours: mocks.approve,
   eregisterCheckOldSheet: mocks.check,
+  eregisterCorrectOldHour: mocks.correct,
   eregisterEnterOldHour: mocks.enter,
+  eregisterListRegisterObservations: mocks.held,
   eregisterLoadOldSheet: mocks.load,
   eregisterRefuseOldHour: mocks.refuse,
   eregisterTakeBackOldHour: mocks.takeBack,
@@ -63,6 +67,11 @@ const T_ROW_10_1999_06_02_00_00_GREN = /Row 10, 1999-06-02 00:00 Grenada time/u;
 const T_TOO_HIGH = /Too high\./u;
 const T_2_HOURS_OF_THE_MONTH_HAVE_NO = /without a row in the file: 2 hours/u;
 const T_ANOTHER_PERSON_HAS_TO_APPROV = /Another person has to approve them/u;
+const T_SAY_WHY = /Say why the hour is corrected/u;
+const T_REASON_FOR = /^Reason for the correction/u;
+const T_THE_CORRECTION_OF = /The correction of 1999-06-02 03:00 UTC waits/u;
+const T_284_BECOMES_274 = /: 284 becomes 274$/u;
+const T_HZ_BECOMES_EMPTY = /: HZ becomes empty$/u;
 const T_SEND = /^Send/u;
 
 const OBSERVER = ["eregister.observe"];
@@ -131,6 +140,7 @@ beforeEach(() => {
   mocks.user.mockReturnValue(SAM);
   signIn(QC);
   serve([]);
+  mocks.held.mockResolvedValue({ data: { observations: [] } });
 });
 
 it("offers nothing without access to the register", () => {
@@ -296,7 +306,7 @@ describe("approving", () => {
 describe("typing one hour", () => {
   function open(day: string) {
     const view = render(<OldObservations />);
-    press("Type one hour");
+    press("Type or correct an hour");
     fireEvent.change(screen.getByLabelText("Date (UTC)"), {
       target: { value: day },
     });
@@ -320,6 +330,7 @@ describe("typing one hour", () => {
     mocks.enter.mockResolvedValue(OK);
     open("1999-06-02");
     press("Open this hour");
+    await screen.findByLabelText(T_AIR_TEMP);
     expect(screen.getByText(T_1999_06_01_23_00_IN_GRENADA)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
     fireEvent.change(screen.getByLabelText(T_AIR_TEMP), {
@@ -346,6 +357,7 @@ describe("typing one hour", () => {
   it("asks before a link drops a typed hour", async () => {
     open("1999-06-02");
     press("Open this hour");
+    await screen.findByLabelText(T_AIR_TEMP);
     const link = screen.getByRole("link", { name: "Back to the register" });
     fireEvent.change(screen.getByLabelText(T_AIR_TEMP), {
       target: { value: "284" },
@@ -364,15 +376,16 @@ describe("typing one hour", () => {
     expect(mocks.push).toHaveBeenCalledWith("/wxproducts/hourly");
   });
 
-  it("starts empty for another account", () => {
+  it("starts empty for another account", async () => {
     const view = open("1999-06-02");
     press("Open this hour");
+    await screen.findByLabelText(T_AIR_TEMP);
     fireEvent.change(screen.getByLabelText(T_AIR_TEMP), {
       target: { value: "284" },
     });
     mocks.user.mockReturnValue({ ...SAM, id: "pat" });
     view.rerender(<OldObservations />);
-    press("Type one hour");
+    press("Type or correct an hour");
     expect(screen.queryByLabelText(T_AIR_TEMP)).toBeNull();
   });
 
@@ -383,16 +396,111 @@ describe("typing one hour", () => {
     });
     open("1999-06-02");
     press("Open this hour");
+    await screen.findByLabelText(T_AIR_TEMP);
     fireEvent.change(screen.getByLabelText(T_AIR_TEMP), {
       target: { value: "284" },
     });
     press("Send for approval");
     await screen.findByText("This hour is waiting for approval already.");
     press("Approve");
-    press("Type one hour");
+    press("Type or correct an hour");
     expect((screen.getByLabelText(T_AIR_TEMP) as HTMLInputElement).value).toBe(
       "284"
     );
+  });
+});
+
+describe("correcting a kept hour", () => {
+  const kept = {
+    body: { air_temp: "284", day: "02", time_utc: "03", source: "x" },
+    id: "22222222-2222-4222-8222-222222222222",
+    observed_at: "1999-06-02T03:00:00Z",
+    state: "historical",
+    updated_at: "2026-12-29T12:00:00.123456Z",
+  };
+  const CORRECT = [...OBSERVER, "eregister.observations.correct"];
+  function open(record: object) {
+    mocks.held.mockResolvedValue({ data: { observations: [record] } });
+    render(<OldObservations />);
+    press("Type or correct an hour");
+    fireEvent.change(screen.getByLabelText("Date (UTC)"), {
+      target: { value: "1999-06-02" },
+    });
+    fireEvent.change(screen.getByLabelText("Hour (UTC)"), {
+      target: { value: "03" },
+    });
+    press("Open this hour");
+  }
+
+  it("sends the changed hour with a reason to a second person", async () => {
+    signIn(CORRECT);
+    mocks.correct.mockResolvedValue(OK);
+    open(kept);
+    const cell = (await screen.findByLabelText(T_AIR_TEMP)) as HTMLInputElement;
+    expect(cell.value).toBe("284");
+    fireEvent.change(cell, { target: { value: "274" } });
+    press("Send for approval");
+    await screen.findByText(T_SAY_WHY);
+    expect(mocks.correct).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(T_REASON_FOR), {
+      target: { value: "Misread" },
+    });
+    press("Send for approval");
+    await screen.findByText(T_THE_CORRECTION_OF);
+    const { body } = mocks.correct.mock.calls[0]?.[0] ?? {};
+    expect(body).toMatchObject({
+      observation_id: kept.id,
+      reason: "Misread",
+      updated_at: kept.updated_at,
+      workbook: { air_temp: "274", day: "02", time_utc: "03" },
+    });
+    // No default of a new observation slips in as a change nobody made.
+    expect(body.workbook.wind_indicator).toBe("");
+    expect(mocks.enter).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a daily entry", { ...kept, state: "accepted" }, CORRECT],
+    ["your account cannot correct it", kept, OBSERVER],
+  ])("does not open: %s", async (text, record, keys) => {
+    signIn(keys);
+    open(record);
+    expect((await screen.findByRole("alert")).textContent).toContain(text);
+    expect(screen.queryByLabelText(T_AIR_TEMP)).toBeNull();
+  });
+
+  it("opens nothing when the register does not answer", async () => {
+    mocks.held.mockResolvedValue({ error: {} });
+    render(<OldObservations />);
+    press("Type or correct an hour");
+    fireEvent.change(screen.getByLabelText("Date (UTC)"), {
+      target: { value: "1999-06-02" },
+    });
+    press("Open this hour");
+    await screen.findByText("The register did not answer. Try again.");
+    expect(screen.queryByLabelText(T_AIR_TEMP)).toBeNull();
+  });
+
+  it("shows the approver the reason and every value that changes", () => {
+    serve([
+      oldHour({
+        correction: {
+          changes: [
+            { after: "274", before: "284", field: "air_temp" },
+            { after: null, before: "HZ", field: "s3_remarks" },
+          ],
+          observation_id: kept.id,
+          reason: "Misread",
+        },
+        origin: "typed",
+      }),
+    ]);
+    render(<OldObservations />);
+    press("1999-06-01 (1)");
+    const part = within(screen.getByRole("region", { name: "Corrections" }));
+    expect(part.getByText("Reason: Misread")).toBeTruthy();
+    expect(part.getByText(T_284_BECOMES_274)).toBeTruthy();
+    expect(part.getByText(T_HZ_BECOMES_EMPTY)).toBeTruthy();
   });
 });
 

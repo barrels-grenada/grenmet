@@ -458,6 +458,7 @@ export { eregisterAcceptRegisterObservation } from "./eregisterAcceptRegisterObs
 export { eregisterAddStation } from "./eregisterAddStation.js";
 export { eregisterApproveOldHours } from "./eregisterApproveOldHours.js";
 export { eregisterCheckOldSheet } from "./eregisterCheckOldSheet.js";
+export { eregisterCorrectOldHour } from "./eregisterCorrectOldHour.js";
 export { eregisterCorrectRegisterObservation } from "./eregisterCorrectRegisterObservation.js";
 export { eregisterCreateRegisterObservation } from "./eregisterCreateRegisterObservation.js";
 export { eregisterEditStation } from "./eregisterEditStation.js";

@@ -3,16 +3,12 @@
 import type { Route } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { DecisionState } from "@/components/approval-forms";
-import {
-  canDecline,
-  isPayroll,
-  NOTE_MAX,
-  RULE_REASON_MIN,
-} from "@/lib/approval-shared";
+import type { RuleState } from "@/components/rule-reason";
+import { canDecline, isPayroll, NOTE_MAX } from "@/lib/approval-shared";
 import type { Decision } from "@/lib/hr-approvals";
 import { decide, findApproval, loadApprovals } from "@/lib/hr-approvals";
 import { formText, openAction, refused } from "@/lib/organisation-action";
+import { ruleReasonProblem } from "@/lib/rule-write";
 
 const NO_ACCESS = "You cannot decide requests in this organisation.";
 const UNAVAILABLE = "We could not check this just now. Try again.";
@@ -30,11 +26,11 @@ function isDecision(value: string): value is Decision {
 }
 
 /** What is wrong with the words that came with the decision, or null. */
-function noteProblem(decision: Decision, note: string, ruleReason: string) {
+function noteProblem(decision: Decision, note: string) {
   if (decision === "RETURN" && !note) {
     return "Say what the author should change.";
   }
-  if (note.length > NOTE_MAX || ruleReason.length > NOTE_MAX) {
+  if (note.length > NOTE_MAX) {
     return `Keep it to ${NOTE_MAX} characters.`;
   }
   return null;
@@ -48,9 +44,9 @@ function noteProblem(decision: Decision, note: string, ruleReason: string) {
  */
 export async function decideRequestAction(
   orgSlug: string,
-  previous: DecisionState,
+  previous: RuleState,
   data: FormData
-): Promise<DecisionState> {
+): Promise<RuleState> {
   const opened = await openAction(orgSlug, "approvals", data, NO_ACCESS);
   if (!opened.ok) {
     return opened.state;
@@ -62,15 +58,13 @@ export async function decideRequestAction(
   const note = decision === "RETURN" ? formText(data, "note") : "";
   const ruleReason =
     decision === "APPROVE" ? formText(data, "rule_reason") : "";
-  const problem = noteProblem(decision, note, ruleReason);
+  const problem = noteProblem(decision, note);
   if (problem) {
     return refused(problem);
   }
-  if (ruleReason && ruleReason.length < RULE_REASON_MIN) {
-    return {
-      ...refused(`Give a reason of at least ${RULE_REASON_MIN} characters.`),
-      rules: previous.rules,
-    };
+  const reasonProblem = ruleReasonProblem(ruleReason, previous);
+  if (reasonProblem) {
+    return reasonProblem;
   }
   const { accessToken, organisation } = opened;
   const load = await loadApprovals(accessToken, organisation.id);

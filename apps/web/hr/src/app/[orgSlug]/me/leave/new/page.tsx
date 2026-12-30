@@ -1,6 +1,5 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import type { SignatureChoice } from "@/components/leave-request-form";
 import { LeaveRequestForm } from "@/components/leave-request-form";
 import { NoAccess } from "@/components/no-access";
 import {
@@ -15,6 +14,7 @@ import { loadMySignature } from "@/lib/hr-my-signature";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import type { HrSession } from "@/lib/session";
 import { requireSession } from "@/lib/session";
+import { signatureChoice } from "@/lib/signature-choice";
 
 export const metadata: Metadata = {
   title: "Request leave",
@@ -141,22 +141,6 @@ async function renderBody(
       signatureHref={`/${orgSlug}/me/signature`}
     />
   );
-}
-
-function signatureChoice(
-  load: Awaited<ReturnType<typeof loadMySignature>>
-): SignatureChoice {
-  if (!load.ok) {
-    return { state: "unavailable" };
-  }
-  if (!load.signature) {
-    return { state: "missing" };
-  }
-  return {
-    state: "saved",
-    imageDataUrl: load.signature.image_data_url,
-    version: load.signature.version,
-  };
 }
 
 function coApproverChoices(load: CoApproverLoad) {

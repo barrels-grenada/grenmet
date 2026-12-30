@@ -2,13 +2,13 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { DailyStatusForm } from "@/components/daily-status-form";
-import type { SignatureChoice } from "@/components/leave-request-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { checkStatusPick, STATUS_SHIFTS } from "@/lib/daily-status-state";
 import { loadStatusStaffing } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMySignature } from "@/lib/hr-my-signature";
+import { signatureChoice } from "@/lib/signature-choice";
 
 export const metadata: Metadata = {
   title: "Daily status report",
@@ -179,20 +179,4 @@ function PickForm({
       </div>
     </form>
   );
-}
-
-function signatureChoice(
-  load: Awaited<ReturnType<typeof loadMySignature>>
-): SignatureChoice {
-  if (!load.ok) {
-    return { state: "unavailable" };
-  }
-  if (!load.signature) {
-    return { state: "missing" };
-  }
-  return {
-    state: "saved",
-    imageDataUrl: load.signature.image_data_url,
-    version: load.signature.version,
-  };
 }

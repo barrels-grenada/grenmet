@@ -3448,6 +3448,11 @@ export {
   useHrAddTerminalUser,
 } from "./useHrAddTerminalUser.js";
 export {
+  hrAnswerTrainingLessonMutationKey,
+  hrAnswerTrainingLessonMutationOptions,
+  useHrAnswerTrainingLesson,
+} from "./useHrAnswerTrainingLesson.js";
+export {
   hrApproveClockPunchMutationKey,
   hrApproveClockPunchMutationOptions,
   useHrApproveClockPunch,
@@ -3680,6 +3685,21 @@ export {
   useHrCreateTimesheet,
 } from "./useHrCreateTimesheet.js";
 export {
+  hrCreateTrainingLessonMutationKey,
+  hrCreateTrainingLessonMutationOptions,
+  useHrCreateTrainingLesson,
+} from "./useHrCreateTrainingLesson.js";
+export {
+  hrCreateTrainingLevelMutationKey,
+  hrCreateTrainingLevelMutationOptions,
+  useHrCreateTrainingLevel,
+} from "./useHrCreateTrainingLevel.js";
+export {
+  hrCreateTrainingPathMutationKey,
+  hrCreateTrainingPathMutationOptions,
+  useHrCreateTrainingPath,
+} from "./useHrCreateTrainingPath.js";
+export {
   hrCreateTrainingRecordMutationKey,
   hrCreateTrainingRecordMutationOptions,
   useHrCreateTrainingRecord,
@@ -3876,6 +3896,12 @@ export {
   hrGetJobRolesPlanQueryOptions,
   useHrGetJobRolesPlan,
 } from "./useHrGetJobRolesPlan.js";
+export type { HrGetLessonRecordQueryKey } from "./useHrGetLessonRecord.js";
+export {
+  hrGetLessonRecordQueryKey,
+  hrGetLessonRecordQueryOptions,
+  useHrGetLessonRecord,
+} from "./useHrGetLessonRecord.js";
 export type { HrGetMyEmploymentQueryKey } from "./useHrGetMyEmployment.js";
 export {
   hrGetMyEmploymentQueryKey,
@@ -4104,18 +4130,36 @@ export {
   hrGetTimesheetSummaryQueryOptions,
   useHrGetTimesheetSummary,
 } from "./useHrGetTimesheetSummary.js";
+export type { HrGetTrainingCourseQueryKey } from "./useHrGetTrainingCourse.js";
+export {
+  hrGetTrainingCourseQueryKey,
+  hrGetTrainingCourseQueryOptions,
+  useHrGetTrainingCourse,
+} from "./useHrGetTrainingCourse.js";
 export type { HrGetTrainingEmployeesQueryKey } from "./useHrGetTrainingEmployees.js";
 export {
   hrGetTrainingEmployeesQueryKey,
   hrGetTrainingEmployeesQueryOptions,
   useHrGetTrainingEmployees,
 } from "./useHrGetTrainingEmployees.js";
+export type { HrGetTrainingLessonQueryKey } from "./useHrGetTrainingLesson.js";
+export {
+  hrGetTrainingLessonQueryKey,
+  hrGetTrainingLessonQueryOptions,
+  useHrGetTrainingLesson,
+} from "./useHrGetTrainingLesson.js";
 export type { HrGetTrainingMatrixQueryKey } from "./useHrGetTrainingMatrix.js";
 export {
   hrGetTrainingMatrixQueryKey,
   hrGetTrainingMatrixQueryOptions,
   useHrGetTrainingMatrix,
 } from "./useHrGetTrainingMatrix.js";
+export type { HrGetTrainingProgressQueryKey } from "./useHrGetTrainingProgress.js";
+export {
+  hrGetTrainingProgressQueryKey,
+  hrGetTrainingProgressQueryOptions,
+  useHrGetTrainingProgress,
+} from "./useHrGetTrainingProgress.js";
 export type { HrGetTrainingRecordsQueryKey } from "./useHrGetTrainingRecords.js";
 export {
   hrGetTrainingRecordsQueryKey,
@@ -4354,6 +4398,11 @@ export {
   useHrLoadProvisionalHolidays,
 } from "./useHrLoadProvisionalHolidays.js";
 export {
+  hrLoadTrainingCourseMutationKey,
+  hrLoadTrainingCourseMutationOptions,
+  useHrLoadTrainingCourse,
+} from "./useHrLoadTrainingCourse.js";
+export {
   hrOffboardStaffMutationKey,
   hrOffboardStaffMutationOptions,
   useHrOffboardStaff,
@@ -4456,6 +4505,16 @@ export {
   hrRemoveTerminalUserMutationOptions,
   useHrRemoveTerminalUser,
 } from "./useHrRemoveTerminalUser.js";
+export {
+  hrRemoveTrainingLessonMutationKey,
+  hrRemoveTrainingLessonMutationOptions,
+  useHrRemoveTrainingLesson,
+} from "./useHrRemoveTrainingLesson.js";
+export {
+  hrRemoveTrainingPathMutationKey,
+  hrRemoveTrainingPathMutationOptions,
+  useHrRemoveTrainingPath,
+} from "./useHrRemoveTrainingPath.js";
 export {
   hrRemoveTrainingRequirementMutationKey,
   hrRemoveTrainingRequirementMutationOptions,
@@ -4657,6 +4716,16 @@ export {
   useHrUpdateStatusReport,
 } from "./useHrUpdateStatusReport.js";
 export {
+  hrUpdateTrainingLessonMutationKey,
+  hrUpdateTrainingLessonMutationOptions,
+  useHrUpdateTrainingLesson,
+} from "./useHrUpdateTrainingLesson.js";
+export {
+  hrUpdateTrainingPathMutationKey,
+  hrUpdateTrainingPathMutationOptions,
+  useHrUpdateTrainingPath,
+} from "./useHrUpdateTrainingPath.js";
+export {
   hrUploadDocumentMutationKey,
   hrUploadDocumentMutationOptions,
   useHrUploadDocument,
@@ -4681,6 +4750,16 @@ export {
   hrWithdrawReadSignDocumentMutationOptions,
   useHrWithdrawReadSignDocument,
 } from "./useHrWithdrawReadSignDocument.js";
+export {
+  hrWithdrawTrainingLevelMutationKey,
+  hrWithdrawTrainingLevelMutationOptions,
+  useHrWithdrawTrainingLevel,
+} from "./useHrWithdrawTrainingLevel.js";
+export {
+  hrWriteTrainingLessonTextMutationKey,
+  hrWriteTrainingLessonTextMutationOptions,
+  useHrWriteTrainingLessonText,
+} from "./useHrWriteTrainingLessonText.js";
 export {
   incidentsCloseIncidentMutationKey,
   incidentsCloseIncidentMutationOptions,

@@ -8,7 +8,7 @@ entry of staff is corrected by a newer one, and the newest counts.
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -166,9 +166,11 @@ async def shift_reports(session: AsyncSession, *, organisation_id: str) -> Shift
             FoundReport.for_at >= start,
         )
         # A report and its correction can be found in one run: the first to arrive.
+        # Without a time of arrival the time it was found stands in, so that an
+        # original does not come after its correction.
         .order_by(
             FoundReport.for_at,
-            FoundReport.received_at.asc().nulls_last(),
+            func.coalesce(FoundReport.received_at, FoundReport.found_at),
             FoundReport.found_at,
             FoundReport.id,
         )

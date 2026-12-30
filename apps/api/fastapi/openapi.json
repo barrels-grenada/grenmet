@@ -35408,6 +35408,1442 @@
         }
       }
     },
+    "/api/v1/hr/training-course": {
+      "get": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Read the lessons and paths of a department",
+        "description": "For everybody who works in the department and for whoever may read its training. Who is on a path is shown only to a caller who may change it.",
+        "operationId": "hrGetTrainingCourse",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Left out, the caller's own department.",
+              "title": "Department Id"
+            },
+            "description": "Left out, the caller's own department."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingCoursePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-course/load": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Load lessons and check questions from a file",
+        "description": "Requires hr.training_course.set for the department. Lessons are matched by number, and the number of an ended lesson is a problem; what the file leaves out stays. Check first, then send checked from that report with save. If the file, title choice or lessons changed, check again.",
+        "operationId": "hrLoadTrainingCourse",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseFileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseFileReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check the file again or choose a free number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hr/training-lessons": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Add a lesson to a department",
+        "description": "Requires hr.training_course.set for the department.",
+        "operationId": "hrCreateTrainingLesson",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingLessonInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLessonPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Number or name already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hr/training-lessons/{lesson_id}": {
+      "put": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Change a lesson",
+        "description": "Requires hr.training_course.set for the department. Replaces title, minutes and both links; the number, the text and the levels that people reached stay. Send the updated_at that was shown.",
+        "operationId": "hrUpdateTrainingLesson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingLessonChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLessonPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Somebody else changed it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Read a lesson with its text",
+        "description": "For everybody who works in the lesson's department and for whoever may read its training.",
+        "operationId": "hrGetTrainingLesson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLessonDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "End a lesson",
+        "description": "Requires hr.training_course.remove for the department. The lesson leaves every path; it and its levels are kept.",
+        "operationId": "hrRemoveTrainingLesson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-lessons/{lesson_id}/text": {
+      "put": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Write the text of a lesson",
+        "description": "Requires hr.training_course.set for the department. Replaces the whole text; the change history keeps the one before it. Send the updated_at that was shown.",
+        "operationId": "hrWriteTrainingLessonText",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingLessonTextInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLessonDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Somebody else changed it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-lessons/{lesson_id}/answers": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Answer the check questions of a lesson",
+        "description": "For people who work in the lesson's department. Every question once. Keeps how many were right for the caller, their trainers and whoever may read their training, and then shows the answers. It gives no level.",
+        "operationId": "hrAnswerTrainingLesson",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckAnswersInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckedAnswers"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The questions have changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-paths": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Add a path through the lessons of a department",
+        "description": "Requires hr.training_course.set for the department. For everybody in the department or for chosen people who work there.",
+        "operationId": "hrCreateTrainingPath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingPathInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPathPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not possible for this department",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Number or name already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hr/training-paths/{path_id}": {
+      "put": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Change a path",
+        "description": "Requires hr.training_course.set for the department. Replaces the name, the lessons in order and the people. Send the updated_at that was shown.",
+        "operationId": "hrUpdateTrainingPath",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "path_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Path Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingPathChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPathPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Not possible for this department",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Somebody else changed it or the name is already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "End a path",
+        "description": "Requires hr.training_course.remove for the department. Lessons and levels stay.",
+        "operationId": "hrRemoveTrainingPath",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "path_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Path Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-progress": {
+      "get": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Read how far people are in their lessons",
+        "description": "People who work in one department now, furthest behind first. A caller with training access sees every lesson, a trainer the lessons they can teach, everybody else only themselves. behind_only keeps people with a lesson not yet done alone.",
+        "operationId": "hrGetTrainingProgress",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Left out, the caller's own department.",
+              "title": "Department Id"
+            },
+            "description": "Left out, the caller's own department."
+          },
+          {
+            "name": "behind_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Behind Only"
+            }
+          },
+          {
+            "name": "own_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Own Only"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingProgressPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-lesson-record": {
+      "get": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Read everything recorded about one person's lessons",
+        "description": "For an audit: every level with who taught and who signed it off, ended lessons and withdrawn entries too, and the newest check results. For the person, and for a holder of hr.training.read.department or hr.training.manage within the lesson's department; not for trainers.",
+        "operationId": "hrGetLessonRecord",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Left out, the caller.",
+              "title": "User Id"
+            },
+            "description": "Left out, the caller."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonRecordPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hr/training-levels": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Record how far a colleague came in a lesson",
+        "description": "For a holder of hr.training_levels.record in the department, or for somebody who can teach this lesson and works there; never for oneself. Only the key gives or replaces the level can_teach, and only it names another trainer. Refused for a day before the newest entry that counts. Sending the same submission_id with the same details returns the first entry.",
+        "operationId": "hrCreateTrainingLevel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingLevelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLevelPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not possible for this department",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Department access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Submission already used for another recording",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hr/training-levels/{entry_id}/withdraw": {
+      "post": {
+        "tags": [
+          "hr-training"
+        ],
+        "summary": "Withdraw a wrongly recorded level",
+        "description": "Requires hr.training_levels.withdraw for the lesson's department; never for an entry about oneself. The entry is kept with the reason and no longer counts.",
+        "operationId": "hrWithdrawTrainingLevel",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entry Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingLevelWithdrawInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingLevelPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hr/training-records": {
       "get": {
         "tags": [
@@ -169193,6 +170629,59 @@
         ],
         "title": "ChangedValue"
       },
+      "CheckAnswer": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$",
+            "title": "Question Id"
+          },
+          "option": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Option",
+            "description": "The chosen option, counted from 0."
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "option"
+        ],
+        "title": "CheckAnswer"
+      },
+      "CheckAnswersInput": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
+          "questions_version": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Questions Version"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/CheckAnswer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "questions_version",
+          "answers"
+        ],
+        "title": "CheckAnswersInput"
+      },
       "CheckInCreate": {
         "properties": {
           "token": {
@@ -169518,6 +171007,70 @@
         ],
         "title": "CheckPublic"
       },
+      "CheckQuestionPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "options"
+        ],
+        "title": "CheckQuestionPublic",
+        "description": "A question as the learner sees it, without its answer."
+      },
+      "CheckResult": {
+        "properties": {
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "taken_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Taken At"
+          },
+          "tries": {
+            "type": "integer",
+            "title": "Tries",
+            "description": "How often they answered, this time included."
+          },
+          "questions_changed": {
+            "type": "boolean",
+            "title": "Questions Changed",
+            "description": "Whether the questions or their answers are no longer the ones answered."
+          }
+        },
+        "type": "object",
+        "required": [
+          "correct",
+          "total",
+          "taken_at",
+          "tries",
+          "questions_changed"
+        ],
+        "title": "CheckResult",
+        "description": "One marked attempt and the number of tries so far."
+      },
       "CheckSend": {
         "properties": {
           "client_key": {
@@ -169586,6 +171139,54 @@
           "answers"
         ],
         "title": "CheckSend"
+      },
+      "CheckedAnswer": {
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "title": "Question Id"
+          },
+          "right": {
+            "type": "boolean",
+            "title": "Right"
+          },
+          "correct_index": {
+            "type": "integer",
+            "title": "Correct Index"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "right",
+          "correct_index",
+          "why"
+        ],
+        "title": "CheckedAnswer"
+      },
+      "CheckedAnswers": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/CheckResult"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedAnswer"
+            },
+            "type": "array",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "answers"
+        ],
+        "title": "CheckedAnswers"
       },
       "CheckoutSessionPublic": {
         "properties": {
@@ -172281,6 +173882,280 @@
           "created_at"
         ],
         "title": "CorrectionPublic"
+      },
+      "CourseFileInput": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
+          "department_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Department Id"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/CourseFileLesson"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Lessons"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CourseFileQuestion"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Questions"
+          },
+          "save": {
+            "type": "boolean",
+            "title": "Save",
+            "description": "False only reports what would change.",
+            "default": false
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "From a successful check, required to save."
+          },
+          "new_titles": {
+            "type": "boolean",
+            "title": "New Titles",
+            "description": "Whether the file may give a lesson another title. False makes that a problem, because it can be a different lesson.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "department_id",
+          "lessons"
+        ],
+        "title": "CourseFileInput"
+      },
+      "CourseFileLesson": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft",
+            "description": "Not ready: this lesson and its questions are left out.",
+            "default": false
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "link_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Url"
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title"
+        ],
+        "title": "CourseFileLesson",
+        "description": "What is left out stays as it is; ``null`` clears it."
+      },
+      "CourseFileQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "options": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Options"
+          },
+          "correct_index": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Correct Index",
+            "description": "Counted from 0."
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Why",
+            "description": "Shown with the answer."
+          },
+          "lesson": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Lesson",
+            "description": "The number of its lesson."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "options",
+          "correct_index",
+          "why",
+          "lesson"
+        ],
+        "title": "CourseFileQuestion"
+      },
+      "CourseFileReport": {
+        "properties": {
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "Send it back to save this checked file."
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Nothing is saved while there is one."
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added",
+            "description": "Lessons as '3. Title'."
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed"
+          },
+          "unchanged": {
+            "type": "integer",
+            "title": "Unchanged"
+          },
+          "drafts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Drafts",
+            "description": "Left out because they are marked as draft."
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions",
+            "description": "Questions in the lessons that are taken over."
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked",
+          "saved",
+          "problems",
+          "added",
+          "changed",
+          "unchanged",
+          "drafts",
+          "questions"
+        ],
+        "title": "CourseFileReport"
       },
       "Criterion": {
         "properties": {
@@ -191458,6 +193333,236 @@
           "kind"
         ],
         "title": "LegacyStoredProduct"
+      },
+      "LessonRecordEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "level": {
+            "$ref": "#/components/schemas/TrainingLevel"
+          },
+          "taught_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Taught On"
+          },
+          "trained_by_name": {
+            "type": "string",
+            "title": "Trained By Name"
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "title": "Recorded By Name",
+            "description": "Who signed the level off."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          },
+          "withdrawn_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn By Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "level",
+          "taught_on",
+          "trained_by_name",
+          "recorded_by_name",
+          "recorded_at",
+          "withdrawn_at",
+          "withdrawn_by_name"
+        ],
+        "title": "LessonRecordEntry"
+      },
+      "LessonRecordLesson": {
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lesson Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "As the lesson is called now."
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "ended": {
+            "type": "boolean",
+            "title": "Ended"
+          },
+          "needed": {
+            "type": "boolean",
+            "title": "Needed",
+            "description": "On a path of this person today."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What counts now. Null: nothing recorded, or withdrawn."
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest result."
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LessonRecordEntry"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Every level ever recorded, oldest first, withdrawn ones too."
+          }
+        },
+        "type": "object",
+        "required": [
+          "lesson_id",
+          "number",
+          "title",
+          "department_name",
+          "ended",
+          "needed",
+          "level",
+          "check",
+          "entries"
+        ],
+        "title": "LessonRecordLesson"
+      },
+      "LessonRecordPublic": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name",
+            "description": "Null when none is recorded, or when job_hidden."
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "works_here": {
+            "type": "boolean",
+            "title": "Works Here"
+          },
+          "job_hidden": {
+            "type": "boolean",
+            "title": "Job Hidden",
+            "description": "The person's department is outside the caller's scope, so neither it nor the lessons needed there are shown."
+          },
+          "covers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers",
+            "description": "The departments whose lessons are in it. Null: all of them."
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          },
+          "made_by_name": {
+            "type": "string",
+            "title": "Made By Name"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/LessonRecordLesson"
+            },
+            "type": "array",
+            "title": "Lessons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "department_name",
+          "position",
+          "works_here",
+          "job_hidden",
+          "covers",
+          "made_at",
+          "made_by_name",
+          "lessons"
+        ],
+        "title": "LessonRecordPublic"
       },
       "LinkedCasePublic": {
         "properties": {
@@ -241955,6 +244060,82 @@
         ],
         "title": "TrainingArchiveInput"
       },
+      "TrainingCoursePublic": {
+        "properties": {
+          "department": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingLessonDepartment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingLessonDepartment"
+            },
+            "type": "array",
+            "title": "Departments",
+            "description": "Departments whose lessons the caller may open."
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingLessonPublic"
+            },
+            "type": "array",
+            "title": "Lessons"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingPathPublic"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingLessonPerson"
+            },
+            "type": "array",
+            "title": "People",
+            "description": "Who can be put on a path; empty for a caller who may not change it."
+          },
+          "can_set": {
+            "type": "boolean",
+            "title": "Can Set"
+          },
+          "can_remove": {
+            "type": "boolean",
+            "title": "Can Remove"
+          },
+          "next_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Number",
+            "description": "A number that no lesson here ever had, after the last one while there is room. Null: all 999 are used."
+          }
+        },
+        "type": "object",
+        "required": [
+          "department",
+          "departments",
+          "lessons",
+          "paths",
+          "people",
+          "can_set",
+          "can_remove",
+          "next_number"
+        ],
+        "title": "TrainingCoursePublic"
+      },
       "TrainingEmployeeList": {
         "properties": {
           "data": {
@@ -242014,6 +244195,570 @@
           "can_create"
         ],
         "title": "TrainingEmployeePublic"
+      },
+      "TrainingLessonChange": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "link_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Url",
+            "description": "Where the lesson can be read. An https address."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "updated_at"
+        ],
+        "title": "TrainingLessonChange"
+      },
+      "TrainingLessonDepartment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TrainingLessonDepartment"
+      },
+      "TrainingLessonDetail": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "link_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Url",
+            "description": "Where the lesson can be read. An https address."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "has_text": {
+            "type": "boolean",
+            "title": "Has Text",
+            "description": "Whether the lesson can be read in the app."
+          },
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/CheckQuestionPublic"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "questions_version": {
+            "type": "string",
+            "title": "Questions Version",
+            "description": "Sent back with the answers."
+          },
+          "can_answer": {
+            "type": "boolean",
+            "title": "Can Answer",
+            "description": "Whether the caller works in the department, so their result is kept."
+          },
+          "my_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own newest result."
+          },
+          "department": {
+            "$ref": "#/components/schemas/TrainingLessonDepartment"
+          },
+          "can_set": {
+            "type": "boolean",
+            "title": "Can Set"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "updated_at",
+          "id",
+          "number",
+          "has_text",
+          "question_count",
+          "body",
+          "questions",
+          "questions_version",
+          "can_answer",
+          "my_check",
+          "department",
+          "can_set"
+        ],
+        "title": "TrainingLessonDetail"
+      },
+      "TrainingLessonInput": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "link_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Url",
+            "description": "Where the lesson can be read. An https address."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
+          },
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
+          "department_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Department Id"
+          },
+          "number": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 1.0,
+            "title": "Number",
+            "description": "Kept for good; an ended lesson keeps its number too."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "organisation_id",
+          "department_id",
+          "number"
+        ],
+        "title": "TrainingLessonInput"
+      },
+      "TrainingLessonPerson": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "TrainingLessonPerson"
+      },
+      "TrainingLessonPublic": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 480.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "link_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Url",
+            "description": "Where the lesson can be read. An https address."
+          },
+          "recording_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^https://[^\\s/?#@\\\\.]+\\.[^\\s/?#@\\\\]+([/?#]\\S*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recording Url",
+            "description": "Where the recording can be seen. An https address."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "has_text": {
+            "type": "boolean",
+            "title": "Has Text",
+            "description": "Whether the lesson can be read in the app."
+          },
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "updated_at",
+          "id",
+          "number",
+          "has_text",
+          "question_count"
+        ],
+        "title": "TrainingLessonPublic"
+      },
+      "TrainingLessonTextInput": {
+        "properties": {
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body",
+            "description": "Plain text with simple marks for headings, lists, bold and italics; never HTML. Empty takes the text away."
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated_at",
+          "body"
+        ],
+        "title": "TrainingLessonTextInput"
+      },
+      "TrainingLevel": {
+        "type": "string",
+        "enum": [
+          "seen",
+          "with_help",
+          "alone",
+          "can_teach"
+        ],
+        "title": "TrainingLevel",
+        "description": "How far somebody came in a lesson, from having watched it to teaching it."
+      },
+      "TrainingLevelInput": {
+        "properties": {
+          "submission_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Submission Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
+          "lesson_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lesson Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "level": {
+            "$ref": "#/components/schemas/TrainingLevel"
+          },
+          "taught_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Taught On",
+            "description": "On or after 1900-01-01."
+          },
+          "trained_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trained By",
+            "description": "Who taught; left out, the caller."
+          }
+        },
+        "type": "object",
+        "required": [
+          "submission_id",
+          "organisation_id",
+          "lesson_id",
+          "user_id",
+          "level",
+          "taught_on"
+        ],
+        "title": "TrainingLevelInput"
+      },
+      "TrainingLevelPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "lesson_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lesson Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "level": {
+            "$ref": "#/components/schemas/TrainingLevel"
+          },
+          "taught_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Taught On"
+          },
+          "trained_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trained By"
+          },
+          "recorded_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recorded By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "lesson_id",
+          "user_id",
+          "level",
+          "taught_on",
+          "trained_by",
+          "recorded_by"
+        ],
+        "title": "TrainingLevelPublic"
+      },
+      "TrainingLevelWithdrawInput": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "reason"
+        ],
+        "title": "TrainingLevelWithdrawInput"
       },
       "TrainingMatrixCell": {
         "properties": {
@@ -242216,6 +244961,350 @@
         "type": "object",
         "title": "TrainingMatrixTotals",
         "description": "Needed courses in the caller's scope, by status, before paging."
+      },
+      "TrainingPathChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "everyone": {
+            "type": "boolean",
+            "title": "Everyone",
+            "description": "For everybody in the department; otherwise for member_ids."
+          },
+          "lesson_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Lesson Ids",
+            "description": "In the order in which they are taught."
+          },
+          "member_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Member Ids"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "everyone",
+          "lesson_ids",
+          "member_ids",
+          "updated_at"
+        ],
+        "title": "TrainingPathChange"
+      },
+      "TrainingPathInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "everyone": {
+            "type": "boolean",
+            "title": "Everyone",
+            "description": "For everybody in the department; otherwise for member_ids."
+          },
+          "lesson_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Lesson Ids",
+            "description": "In the order in which they are taught."
+          },
+          "member_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Member Ids"
+          },
+          "organisation_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisation Id"
+          },
+          "department_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Department Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "everyone",
+          "lesson_ids",
+          "member_ids",
+          "organisation_id",
+          "department_id"
+        ],
+        "title": "TrainingPathInput"
+      },
+      "TrainingPathPublic": {
+        "properties": {
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "everyone": {
+            "type": "boolean",
+            "title": "Everyone"
+          },
+          "lesson_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Lesson Ids"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Member Ids",
+            "description": "Empty for a caller who may not change the path."
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated_at",
+          "id",
+          "name",
+          "everyone",
+          "lesson_ids",
+          "member_ids"
+        ],
+        "title": "TrainingPathPublic"
+      },
+      "TrainingProgressCell": {
+        "properties": {
+          "lesson_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lesson Id"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingLevel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not started."
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Id"
+          },
+          "taught_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taught On"
+          },
+          "trained_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trained By Name"
+          },
+          "may_give": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingLevel"
+            },
+            "type": "array",
+            "title": "May Give",
+            "description": "Levels the caller may record for this person in this lesson."
+          },
+          "can_withdraw": {
+            "type": "boolean",
+            "title": "Can Withdraw",
+            "default": false
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest result of the check questions."
+          }
+        },
+        "type": "object",
+        "required": [
+          "lesson_id",
+          "level",
+          "may_give"
+        ],
+        "title": "TrainingProgressCell"
+      },
+      "TrainingProgressPerson": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left",
+            "description": "Lessons shown here that are not yet done alone."
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingProgressCell"
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "can_open_record": {
+            "type": "boolean",
+            "title": "Can Open Record",
+            "description": "Whether the caller may open this person's lesson record."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "paths",
+          "left",
+          "cells",
+          "can_open_record"
+        ],
+        "title": "TrainingProgressPerson"
+      },
+      "TrainingProgressPublic": {
+        "properties": {
+          "department": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingLessonDepartment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingLessonDepartment"
+            },
+            "type": "array",
+            "title": "Departments"
+          },
+          "lessons": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingLessonPublic"
+            },
+            "type": "array",
+            "title": "Lessons"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingProgressPerson"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "department",
+          "departments",
+          "lessons",
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "TrainingProgressPublic"
       },
       "TrainingRecordInput": {
         "properties": {

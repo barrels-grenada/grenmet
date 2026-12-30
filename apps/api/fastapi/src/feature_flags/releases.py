@@ -46,6 +46,14 @@ EREGISTER_KEEPS_TYPED = ReleaseSwitch(
     screen_only=True,
 )
 
+#: Lessons, paths and levels in the HR app.
+TRAINING_COURSE = ReleaseSwitch(
+    key="hr-training-course",
+    issue=1890,
+    remove_by=date(2027, 3, 19),
+    staging=True,
+)
+
 #: The Met Office's shift page, its handover and the record of what was sent (GMS Admin).
 MET_SHIFT_PAGE = ReleaseSwitch(
     key="met-shift-page",
@@ -70,6 +78,7 @@ JOB_ROLES = ReleaseSwitch(key="job-roles", issue=5143, remove_by=date(2027, 3, 2
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
+    TRAINING_COURSE,
     MET_SHIFT_PAGE,
     MET_TAF_CODE_RULES,
     JOB_ROLES,

@@ -68,7 +68,7 @@ function Summary({ report }: { report: ForecastVerification }) {
           value={num(s.max_mae_c, " °C")}
         />
         <Stat
-          label={`Min temperature error (MAE, ${s.min_scored_days} days)`}
+          label={`Min temperature error, 7 AM to 7 AM (MAE, ${s.min_scored_days} days)`}
           value={num(s.min_mae_c, " °C")}
         />
         <Stat label="Days scored for rain" value={String(s.rain_scored_days)} />

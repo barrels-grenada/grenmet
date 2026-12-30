@@ -14,7 +14,7 @@ VALIDITY = timedelta(hours=24)
 START_HOURS = (0, 6, 12, 18)
 
 
-class TafIssueTime(enum.StrEnum):
+class TafIssueTime(str, enum.Enum):
     """When a routine TAF goes out, by the procedures of the organisation.
 
     ``UNDECIDED`` is the default: nothing was chosen, so both times are accepted.

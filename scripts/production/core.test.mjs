@@ -1286,11 +1286,11 @@ test("rolling start keeps the old container when the new one is unhealthy", () =
 test("rolling start removes stopped leftovers before scaling", () => {
   const { result, calls } = runDeploy({
     environment: "staging",
-    extraEnv: { ROLLING_DEPLOY: "true", TEST_STALE_SERVICE: "web-docs" },
+    extraEnv: { ROLLING_DEPLOY: "true", TEST_STALE_SERVICE: "web-cms" },
   });
   assert.equal(result.status, 0, result.stderr);
-  const removed = calls.indexOf("docker rm stale-web-docs\n");
-  const scaled = calls.indexOf("--scale web-docs=2 web-docs\n");
+  const removed = calls.indexOf("docker rm stale-web-cms\n");
+  const scaled = calls.indexOf("--scale web-cms=2 web-cms\n");
   assert.ok(removed >= 0, "stale container must be removed");
   assert.ok(scaled > removed, "removal must come before the scaled start");
 });
@@ -1315,18 +1315,18 @@ test("an unrecognised ROLLING_DEPLOY value stops before any change", () => {
   assert.equal(calls.includes("docker"), false);
 });
 
-const UNCHANGED_KEPT = /\[web-docs\] Unchanged web-docs/u;
+const UNCHANGED_KEPT = /\[web-cms\] Unchanged web-cms/u;
 const NOTHING_TO_PULL = /Images to pull: 0 of 1/u;
 
 test("rolling start keeps an unchanged, healthy service running", () => {
   const { result, calls } = runDeploy({
     environment: "staging",
-    extraEnv: { ROLLING_DEPLOY: "1", TEST_UNCHANGED_SERVICE: "web-docs" },
+    extraEnv: { ROLLING_DEPLOY: "1", TEST_UNCHANGED_SERVICE: "web-cms" },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, UNCHANGED_KEPT);
-  assert.equal(calls.includes("--scale web-docs=2"), false);
-  assert.equal(calls.includes("docker stop --time 30 old-web-docs"), false);
+  assert.equal(calls.includes("--scale web-cms=2"), false);
+  assert.equal(calls.includes("docker stop --time 30 old-web-cms"), false);
   assert.ok(calls.includes("--scale web-gms=2 web-gms\n"));
 });
 
@@ -1427,17 +1427,17 @@ test("a changed config hash rolls, and an unhealthy container with the same hash
     environment: "staging",
     extraEnv: { ROLLING_DEPLOY: "1" },
   });
-  assert.ok(changed.calls.includes("--scale web-docs=2 web-docs\n"));
+  assert.ok(changed.calls.includes("--scale web-cms=2 web-cms\n"));
   const unhealthy = runDeploy({
     environment: "staging",
     extraEnv: {
       ROLLING_DEPLOY: "1",
-      TEST_UNCHANGED_SERVICE: "web-docs",
+      TEST_UNCHANGED_SERVICE: "web-cms",
       TEST_UNCHANGED_STATE: "unhealthy",
     },
   });
   assert.equal(unhealthy.result.status, 0, unhealthy.result.stderr);
-  assert.ok(unhealthy.calls.includes("--scale web-docs=2 web-docs\n"));
+  assert.ok(unhealthy.calls.includes("--scale web-cms=2 web-cms\n"));
 });
 
 test("a cancelled deploy removes the pending container and retires no old one", () => {

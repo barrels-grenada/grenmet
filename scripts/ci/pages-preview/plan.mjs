@@ -6,16 +6,20 @@ export const COMMENT_MARKER = "<!-- pages-preview -->";
 
 // Static-export apps whose preview needs no API secrets. `project` is the
 // existing Pages project (a deploy with --branch pr-<n> is never production,
-// because that project's production branch is main). `command` builds from the
+// because that project's production branch is main). `subdomain` is the project's
+// address on pages.dev: Cloudflare adds a suffix when the plain name is taken, and
+// the plain name then belongs to somebody else. `command` builds from the
 // repository root; `dir` is the output folder relative to the repository root.
 export const PREVIEW_APPS = {
   barrels: {
     project: "barrels",
+    subdomain: "barrels-acl",
     command: ["node", "apps/web/barrels/build.mjs"],
     dir: "apps/web/barrels/dist",
   },
   commit: {
     project: "commit",
+    subdomain: "commit-5sq",
     command: ["pnpm", "--filter", "@barrelsgd/web-commit", "build"],
     dir: "apps/web/commit/out",
   },
@@ -44,8 +48,8 @@ export function routeOf(app, relative) {
   return routeOfPage(relative);
 }
 
-export function previewUrl(project, prNumber) {
-  return `https://pr-${prNumber}.${project}.pages.dev`;
+export function previewUrl(subdomain, prNumber) {
+  return `https://pr-${prNumber}.${subdomain}.pages.dev`;
 }
 
 export function buildPlan(files, prNumber) {
@@ -67,7 +71,7 @@ export function buildPlan(files, prNumber) {
       app,
       ...PREVIEW_APPS[app],
       branch: `pr-${prNumber}`,
-      url: previewUrl(PREVIEW_APPS[app].project, prNumber),
+      url: previewUrl(PREVIEW_APPS[app].subdomain, prNumber),
       routes: [...routes].sort().slice(0, MAX_ROUTES),
     }));
   return {

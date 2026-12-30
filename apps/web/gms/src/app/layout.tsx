@@ -7,6 +7,7 @@ import type { Viewport } from "next";
 import { Barlow_Condensed, Cabin, Noto_Sans } from "next/font/google";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { KeepCurrent } from "@/components/keep-current";
 import { UnitsBootScript } from "@/components/units-boot-script";
 import { fetchActiveAlerts } from "@/lib/cap";
 import { fetchGreenStatus } from "@/lib/green-status";
@@ -68,6 +69,7 @@ export default function RootLayout({
   // outlook never holds back the warnings, which show as soon as they arrive.
   const alerts = fetchActiveAlerts();
   const green = fetchGreenStatus();
+  const readAt = Date.now();
 
   return (
     // gm-site scopes the GMS dark palette (packages/gms foundation) to this
@@ -93,6 +95,7 @@ export default function RootLayout({
             themeMode={THEME_DEFAULTS.theme_mode}
             themePreset={PREFERENCE_DEFAULTS.theme_preset}
           >
+            <KeepCurrent alerts={alerts} readAt={readAt} />
             <Header alerts={alerts} green={green} />
             <main
               className="flex-1 outline-none"

@@ -35,7 +35,7 @@ behaviour. Anything other than `true`/`false` stops the deploy.
 | --- | --- | --- |
 | Traefik forwarded headers (`websecure`) | `insecure=false`: trusted from nobody (Traefik's own default) | `trustedIPs=` the vendored Cloudflare ranges |
 | Traefik per-client cap of 100 requests in flight | Keyed on the connecting address (`depth=0`) | Keyed on the address Cloudflare appended (`depth=1`) |
-| `VISITOR_IP_PROXY_HOPS` (API, web-events, web-gms, web-mbia, web-bookings) | `1` | `2` |
+| `VISITOR_IP_PROXY_HOPS` (API, web-events, web-gms, web-bookings) | `1` | `2` |
 | Let's Encrypt challenge | TLS challenge on 443 (today) | HTTP challenge on 80 (Cloudflare ends TLS in front of the droplet, so the TLS challenge cannot reach Traefik) |
 | Origin gate (`origin-gate` router, top priority) | Rule `ClientIP(255.255.255.255/32)`: matches nothing | 403 for a connection from a Cloudflare range without `X-Barrels-Origin: <CLOUDFLARE_ORIGIN_SECRET>` (or `_PREVIOUS`); a deploy with the switch on and no secret stops before anything changes |
 | `X-Barrels-Origin` request header | Removed before any app sees it | Removed before any app sees it |
@@ -114,9 +114,8 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
    sends it, so that path is cached per origin: Cloudflare's default cache key
    already includes the `Origin` header (a custom key cannot add it, and custom-key
    headers are Enterprise only), and the API answers `Vary: Origin` (tested in
-   `tests/flights`). Edge time comes from the origin: every other response
-   sends `s-maxage=60` (the flight board 120)
-   (browsers revalidate within a minute too), and anything without
+   `tests/flights`). Edge time comes from the origin: eight
+   seconds for warnings, a minute for pictures (the flight board 120 s), and anything without
    `Cache-Control`, every error and the signed attachment and warnings answers
    (`no-store`) are never stored. Every other `/api/` path and everything on
    `api.*` stays uncached. Details and the origin headers:
@@ -269,7 +268,7 @@ AUTH=(-H "CF-Access-Client-Id: <staging Access token id>" -H "CF-Access-Client-S
    files `public, max-age=31536000, immutable`; anything without a
    `Cache-Control` header is never stored, even with a static extension. The
    storm rule (decision 2) works the same way for its public feeds, which send
-   `s-maxage=60`.
+   `max-age=8` or `max-age=60`.
 5. **The day before: shorten the time to live.** DNS → each grey record for the
    droplet (the wildcard and any explicit records) → TTL **1 min**. Then, after
    the orange cloud, visitors whose resolvers remembered the droplet's address
@@ -300,7 +299,7 @@ switch on until the last record is orange.
    # --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
    docker inspect "$P-proxy-1" --format '{{index .Config.Labels "traefik.http.routers.origin-gate-staging.rule"}}' | cut -c1-60
    # (ClientIP(`103.21.244.0/22`) || ...   (production label: origin-gate.rule)
-   for c in api web-events web-gms web-mbia web-bookings; do
+   for c in api web-events web-gms web-bookings; do
      docker inspect "$P-$c-1" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep VISITOR_IP_PROXY_HOPS
    done   # each: VISITOR_IP_PROXY_HOPS=2
    ```
@@ -474,8 +473,8 @@ The only API paths that may show `HIT` are the public storm feeds (decision 2),
 and never with a cookie or `Authorization` header (production only):
 
 ```bash
-curl -sI "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT; s-maxage=60
-curl -sI -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | grep -i cf-cache-status   # BYPASS or DYNAMIC
+curl -s -o /dev/null -D - "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT within 8 s; max-age=8
+curl -s -o /dev/null -D - -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | grep -i cf-cache-status   # BYPASS or DYNAMIC
 curl -sI "https://api.$DOMAIN/api/v1/cap/alerts" | grep -i cf-cache-status   # DYNAMIC or BYPASS (staff route)
 ```
 

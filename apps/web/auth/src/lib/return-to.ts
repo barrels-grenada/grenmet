@@ -1,5 +1,6 @@
 import type { Route } from "next";
 import { env } from "./env";
+import { headerSiteOrigins } from "./header-sites";
 
 function firstValue(value: string | string[] | undefined): string | null {
   if (typeof value === "string") return value;
@@ -18,11 +19,15 @@ function firstValue(value: string | string[] | undefined): string | null {
 //      ("https://bookings.barrels.gd") or a bare host ("bookings.barrels.gd",
 //      "localhost:3015"); a bare host means https, except localhost outside
 //      production, which also allows http;
-//   3. in development only, the local ports in docs/ports.md.
+//   3. the static sites of header-sites.ts (the homepage, Games, Learn): their
+//      top bar signs people in here and expects them back;
+//   4. in development only, the local ports in docs/ports.md.
 const BARE_HOST = /^[a-z0-9.-]+(?::\d{1,5})?$/u;
+const GAMES_DEV_PORT = 3045;
 const LEARN_DEV_PORT = 3046;
 const DEV_PORTS = [
   ...Array.from({ length: 17 }, (_, index) => 3000 + index),
+  GAMES_DEV_PORT,
   LEARN_DEV_PORT,
 ];
 
@@ -92,6 +97,7 @@ function getAllowedOrigins(): Set<string> {
       origins.add(origin);
     }
   }
+  for (const origin of headerSiteOrigins()) origins.add(origin);
   if (env.NODE_ENV === "development") {
     for (const port of DEV_PORTS) origins.add(`http://localhost:${port}`);
   }

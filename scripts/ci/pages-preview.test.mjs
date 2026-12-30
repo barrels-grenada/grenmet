@@ -75,8 +75,8 @@ test("buildPlan is empty when no static app changed", () => {
 
 test("preview branches are never main", () => {
   assert.equal(
-    previewUrl("barrels", 7),
-    "https://pr-7.barrels.pages.dev"
+    previewUrl("barrels-acl", 7),
+    "https://pr-7.barrels-acl.pages.dev"
   );
   for (const a of buildPlan(["apps/web/barrels/index.html"], 7).apps)
     assert.notEqual(a.branch, "main");
@@ -93,7 +93,7 @@ test("commentBody covers deploy success, failure, fork and empty", () => {
     runUrl: "https://example.test/run",
   });
   assert.ok(ok.startsWith(COMMENT_MARKER));
-  assert.ok(ok.includes("https://pr-5.barrels.pages.dev | passed"));
+  assert.ok(ok.includes("https://pr-5.barrels-acl.pages.dev | passed"));
   assert.match(ok, SKIPPED_NOTE);
   assert.match(
     commentBody({ plan, outcomes: { deploy: "failure", smoke: "skipped" } }),
@@ -131,6 +131,28 @@ test("the deploy workflow runs from workflow_run, in the environment, with the s
   assert.ok(!DEPLOY.includes("npx"));
   assert.ok(DEPLOY.includes('--branch "pr-$PR_NUMBER"'));
   assert.ok(!DEPLOY.includes("pull_request:"));
+});
+
+test("each app is built, downloaded by name into its own folder, and addressed", () => {
+  // A pattern that matches one artifact extracts it without its folder.
+  assert.ok(!DEPLOY.includes("pattern:"));
+  for (const [app, { subdomain }] of Object.entries(PREVIEW_APPS)) {
+    const name = `pages-preview-${app}`;
+    assert.ok(BUILD.includes(`name: ${name}\n`));
+    assert.ok(
+      DEPLOY.includes(
+        `if: \${{ contains(fromJSON(needs.gate.outputs.names), '${app}') }}`
+      )
+    );
+    assert.ok(
+      DEPLOY.includes(
+        `name: ${name}\n          path: incoming/${name}\n          run-id:`
+      )
+    );
+    // Cloudflare's own address for the project, not the plain project name.
+    const [{ url }] = buildPlan([`apps/web/${app}/index.html`], 7).apps;
+    assert.equal(url, `https://pr-7.${subdomain}.pages.dev`);
+  }
 });
 
 test("every action in both workflows is pinned by full SHA", () => {

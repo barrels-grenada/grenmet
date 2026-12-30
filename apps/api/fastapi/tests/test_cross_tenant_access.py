@@ -2569,7 +2569,7 @@ CASES: list[Case] = [
         "POST",
         "/aviationmet/org/handovers/{handover_id}/accept",
         aviationmet_handover,
-        {},
+        {"seen_removals": 0},
     ),
     Case(
         "POST",

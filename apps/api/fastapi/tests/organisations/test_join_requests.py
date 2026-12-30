@@ -27,6 +27,7 @@ from src.organisations.models import (
 )
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
+from src.worker import retention
 from tests.auth.test_account_app_session import _direct_token
 from tests.factories import make_user
 from tests.organisations import support
@@ -106,7 +107,7 @@ async def test_ask_and_accept_makes_a_plain_member(
     assert await _role(db_async, org.id, guest) is None
 
     (mail,) = await _mails(db_async, owner)
-    assert mail.subject == "Test User asks to join Spice Isle Bakery"
+    assert mail.subject == "Somebody asks to join Spice Isle Bakery"
     assert mail.organisation_id == org.id
 
     listed = await async_client.get(_to(org.id), headers=headers_for(owner, org.id))
@@ -369,6 +370,36 @@ async def test_many_accounts_cannot_flood_one_organisation(
     assert len(await _mails(db_async, owner)) == 3
 
 
+async def test_one_person_cannot_use_up_the_emails_of_a_day(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(join_requests, "MAX_MAILS_A_DAY", 2)
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    await make_org(db_async, "Quiet Co", members=((owner, MembershipRole.OWNER),))
+    for _ in range(3):
+        asked = (await _ask(async_client, guest, "Quiet Co")).json()["id"]
+        gone = await async_client.delete(f"{MINE}/{asked}", headers=headers_for(guest))
+        assert gone.status_code == 204
+    assert len(await _mails(db_async, owner)) == 1
+    await _ask(async_client, await make_user(db_async), "Quiet Co")
+    assert len(await _mails(db_async, owner)) == 2
+
+
+async def test_a_name_never_reaches_the_subject_line(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    guest.first_name, guest.last_name = "Win at", "prizes.example"
+    await db_async.commit()
+    await make_org(db_async, "Calm Co", members=((owner, MembershipRole.OWNER),))
+    await _ask(async_client, guest, "Calm Co")
+    [mail] = await _mails(db_async, owner)
+    assert "prizes.example" not in mail.subject
+    assert mail.props["title"] == mail.subject
+
+
 async def test_guessing_names_stops_after_ten_an_hour(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
@@ -523,6 +554,14 @@ async def test_barrels_answers_where_nobody_else_can(
     assert await answer(lost, False) == 204
     assert await answer(asked, True) == 204
     assert await _role(db_async, org.id, guest) == "member"
+    # A "no" to a name that matched nothing is in the history too, without the words.
+    entry = await db_async.scalar(
+        select(AuditEntry).where(AuditEntry.record_id == lost)
+    )
+    assert entry is not None
+    assert (entry.action, entry.actor_user_id) == ("decline", admin.id)
+    assert entry.organisation_id is None
+    assert "Nobody Knows It" not in str(entry.changes)
 
 
 async def test_the_history_holds_ids_and_not_the_words(
@@ -592,3 +631,23 @@ async def test_old_requests_are_deleted(
         select(func.count()).where(JoinRequest.user_id == guest.id)
     )
     assert left == 0
+
+
+async def test_the_nightly_purge_deletes_old_requests_when_nobody_asks(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    old, new = await make_user(db_async), await make_user(db_async)
+    for guest in (old, new):
+        await _ask(async_client, guest, "Forgotten Co")
+    await db_async.execute(
+        update(JoinRequest)
+        .where(JoinRequest.user_id == old.id)
+        .values(updated_at=utc_now() - join_requests.KEEP_FOR - timedelta(days=1))
+    )
+    await db_async.commit()
+    result = await retention.purge_expired(session=db_async)
+    assert result.join_requests == 1
+    left = await db_async.scalars(
+        select(JoinRequest.user_id).where(JoinRequest.user_id.in_((old.id, new.id)))
+    )
+    assert left.all() == [new.id]

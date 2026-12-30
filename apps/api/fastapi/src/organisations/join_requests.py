@@ -212,7 +212,9 @@ async def _may_send(
     session: AsyncSession, user: User, organisation: PlatformOrganisation
 ) -> bool:
     """Whether a new request may send an email: not when this person asked lately, and
-    not when many people asked today. Counted before the new request is added."""
+    not when many people asked today. Counted before the new request is added. A
+    person counts once a day: asking and cancelling again sent no email, and must not
+    use up what is left for others."""
     now = utc_now()
     asked = select(func.count()).where(JoinRequest.organisation_id == organisation.id)
     lately = await session.scalar(
@@ -221,7 +223,10 @@ async def _may_send(
         )
     )
     today = await session.scalar(
-        asked.where(JoinRequest.created_at > now - timedelta(days=1))
+        select(func.count(JoinRequest.user_id.distinct())).where(
+            JoinRequest.organisation_id == organisation.id,
+            JoinRequest.created_at > now - timedelta(days=1),
+        )
     )
     return not lately and (today or 0) < MAX_MAILS_A_DAY
 
@@ -231,9 +236,9 @@ async def ask(
 ) -> JoinRequest:
     user = await grants.lock_user(session, user.id)
     await require_verified_or_admin_activated(session, user, "ask to join")
-    now = utc_now()
+    # The nightly purge does this too (``src/worker/retention.py``).
     await session.execute(
-        delete(JoinRequest).where(JoinRequest.updated_at < now - KEEP_FOR)
+        delete(JoinRequest).where(JoinRequest.updated_at < utc_now() - KEEP_FOR)
     )
     found_app = apps.find_app(app)
     app_key = found_app.key if found_app else None
@@ -395,22 +400,23 @@ async def _close(
         row.decided_by_user_id = actor.id
         row.decided_at = now
     audit_service.set_actor(session, actor.id)
-    if request.organisation_id is not None:
-        # Ids only: the words the person typed never enter the history.
-        await audit_service.record_change(
-            session,
-            entity_type="platform_organisation",
-            entity_id=request.organisation_id,
-            record_type=RECORD_TYPE,
-            record_id=request.id,
-            action=move,
-            changes={
-                "status": (_PENDING, request.status),
-                "target_user_id": (None, str(request.user_id)),
-                "app": (None, request.app_key),
-            },
-            organisation_id=request.organisation_id,
-        )
+    # Ids only: the words the person typed never enter the history. A request that
+    # matched nothing is its own subject, which only the audit trail of Barrels shows.
+    matched = request.organisation_id is not None
+    await audit_service.record_change(
+        session,
+        entity_type="platform_organisation" if matched else RECORD_TYPE,
+        entity_id=request.organisation_id or request.id,
+        record_type=RECORD_TYPE,
+        record_id=request.id,
+        action=move,
+        changes={
+            "status": (_PENDING, request.status),
+            "target_user_id": (None, str(request.user_id)),
+            "app": (None, request.app_key),
+        },
+        organisation_id=request.organisation_id,
+    )
     await session.flush()
     return request
 

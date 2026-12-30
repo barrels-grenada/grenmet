@@ -8,8 +8,9 @@ _FOOTER = "You are getting this email because you asked to join an organisation.
 def asked(
     *, person: str, email: str, organisation: str, app_label: str | None, url: str
 ) -> layout.EmailCard:
-    """To the people who may answer. The address is a verified one."""
-    subject = f"{person} asks to join {organisation}"
+    """To the people who may answer. The address is a verified one. The name is not
+    checked and can be a web address or a sentence, so it stays out of the subject."""
+    subject = f"Somebody asks to join {organisation}"
     rows = [layout.Row("Name", person), layout.Row("Email", email)]
     if app_label:
         rows.append(layout.Row("App", app_label))

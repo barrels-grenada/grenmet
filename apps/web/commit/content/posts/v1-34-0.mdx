@@ -1,0 +1,29 @@
+---
+title: Old weather, new records
+summary: Version 1.34.0 takes old observations into the eRegister with a second person's approval, scores wind and tonight's minimum in the forecasts, and lets open weather pages look for new warnings by themselves.
+date: 2026-12-30
+release: 1.34.0
+apps: [gms, barrels, api]
+highlights:
+  - "Old observations can be typed or uploaded, and a second person approves them."
+  - "Forecast scores now include wind and tonight's minimum."
+  - "Open weather pages look for new warnings by themselves."
+---
+
+<New>
+<Entry app="gms">Added a page for old observations, typed or uploaded, that a second person approves. #5182</Entry>
+<Entry app="gms">Scored wind and tonight's minimum, beside a "same as yesterday" forecast. #5210</Entry>
+</New>
+
+<Improved>
+<Entry app="gms">Looked for new warnings every 30 seconds on open pages about warnings. #5138</Entry>
+<Entry app="gms">Asked for a second person before a record of the archive is corrected. #5182</Entry>
+<Entry app="barrels">Showed who is signed in, and asked before signing out. #5203</Entry>
+<Entry app="api">Checked queued emails once more right before they are sent. #5209</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="barrels">Returned to the page you came from after signing in. #5203</Entry>
+<Entry app="gms">Stopped saying that a warning is in effect when a page has lost its connection and cannot know. #5138</Entry>
+<Entry app="gms">Refused to publish a forecast with an impossible temperature. #5210</Entry>
+</Fixed>

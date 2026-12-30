@@ -24,7 +24,7 @@ import uuid
 from datetime import timedelta
 from typing import NamedTuple
 
-from sqlalchemy import Select, delete, func, select
+from sqlalchemy import Select, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout
@@ -101,8 +101,12 @@ def _plain(value: str) -> str:
 
 
 async def _match(session: AsyncSession, typed_name: str) -> PlatformOrganisation | None:
-    """The one active organisation with this name or code. Two with one name: none,
-    because guessing would show the person's address to the wrong business."""
+    """The one organisation with this name or code, or none.
+
+    Only an active one that Barrels has verified: anybody can make an organisation and
+    choose its name and code, and it would then get the requests, names and addresses
+    meant for another. Code and name count alike, and when they lead to more than one
+    organisation nobody is matched. Barrels' administrators see what matched nothing."""
     plain = _plain(typed_name)
     if not plain:
         return None
@@ -110,20 +114,17 @@ async def _match(session: AsyncSession, typed_name: str) -> PlatformOrganisation
         func.regexp_replace(PlatformOrganisation.name, r"[\W_]+", "", "g")
     )
     code = func.replace(PlatformOrganisation.slug, "-", "")
-    active = PlatformOrganisation.status == OrganisationStatus.ACTIVE.value
-    by_code = (
-        await session.scalars(
-            select(PlatformOrganisation).where(active, code == plain).limit(2)
+    found = await session.scalars(
+        select(PlatformOrganisation)
+        .where(
+            PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
+            PlatformOrganisation.verified_at.is_not(None),
+            or_(code == plain, name == plain),
         )
-    ).all()
-    if len(by_code) == 1:
-        return by_code[0]
-    by_name = (
-        await session.scalars(
-            select(PlatformOrganisation).where(active, name == plain).limit(2)
-        )
-    ).all()
-    return by_name[0] if len(by_name) == 1 else None
+        .limit(2)
+    )
+    matches = found.all()
+    return matches[0] if len(matches) == 1 else None
 
 
 async def _is_member(

@@ -12,7 +12,7 @@ vi.mock("@/app/(console)/organisations/join-request-actions", () => ({
 
 const { JoinRequestsSection } = await import("./join-requests-section");
 
-const NO_MATCH = /spice shop.*matches no organisation/u;
+const NO_MATCH = /spice shop.*matches no verified organisation/u;
 const ACCEPT = /Accept/u;
 const DECLINE = /Decline/u;
 

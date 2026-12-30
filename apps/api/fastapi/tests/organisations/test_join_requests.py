@@ -1,6 +1,7 @@
 """Ask to join: a person names an organisation, an administrator answers."""
 
 from datetime import timedelta
+from functools import partial
 
 import httpx
 import pytest
@@ -19,6 +20,7 @@ from src.organisations import join_requests, product_hooks
 from src.organisations.models import (
     JoinRequest,
     Membership,
+    MembershipGrant,
     MembershipRole,
     MembershipStatus,
     OrganisationStatus,
@@ -27,7 +29,8 @@ from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.auth.test_account_app_session import _direct_token
 from tests.factories import make_user
-from tests.organisations.support import headers_for, make_org
+from tests.organisations import support
+from tests.organisations.support import headers_for
 from tests.organisations.test_superuser_admin_powers import _mfa_superuser
 
 API = "/api/v1/organisations"
@@ -40,6 +43,10 @@ def _totp_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
     )
+
+
+#: Only an organisation that Barrels has verified is found by its name.
+make_org = partial(support.make_org, verified=True)
 
 
 def _to(org_id: str) -> str:
@@ -161,6 +168,94 @@ async def test_two_organisations_with_one_name_match_nobody_but_the_code_does(
         .order_by(JoinRequest.created_at)
     )
     assert matched.all() == [None, first.id]
+
+
+async def _matched(db: AsyncSession, guest: User) -> list[str | None]:
+    rows = await db.scalars(
+        select(JoinRequest.organisation_id)
+        .where(JoinRequest.user_id == guest.id)
+        .order_by(JoinRequest.created_at)
+    )
+    return list(rows.all())
+
+
+async def test_a_look_alike_gets_no_requests_meant_for_the_real_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    """Anybody can make an organisation and choose its code. The real one has another
+    code, so its full name as a code is free."""
+    owner, stranger = await make_user(db_async), await make_user(db_async)
+    guest = await make_user(db_async)
+    real = await make_org(
+        db_async, "Harbour Authority", members=((owner, MembershipRole.OWNER),)
+    )
+    real.slug = "hba"
+    fake = await support.make_org(
+        db_async, "Party Nights", members=((stranger, MembershipRole.OWNER),)
+    )
+    fake.slug = "harbour-authority"
+    await db_async.commit()
+
+    await _ask(async_client, guest, "Harbour Authority")
+
+    assert await _matched(db_async, guest) == [real.id]
+    assert await _mails(db_async, stranger) == []
+    assert len(await _mails(db_async, owner)) == 1
+
+
+async def test_a_name_and_a_code_of_two_verified_organisations_match_nobody(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    members = ((owner, MembershipRole.OWNER),)
+    named = await make_org(db_async, "Lagoon Works", members=members)
+    named.slug = "lw"
+    coded = await make_org(db_async, "Something Else", members=members)
+    coded.slug = "lagoon-works"
+    await db_async.commit()
+
+    await _ask(async_client, guest, "Lagoon Works")
+    await _ask(async_client, guest, "lw")
+
+    assert await _matched(db_async, guest) == [None, named.id]
+
+
+async def test_an_organisation_that_is_not_verified_is_not_found(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    await support.make_org(
+        db_async, "New Here", members=((owner, MembershipRole.OWNER),)
+    )
+
+    assert (await _ask(async_client, guest, "New Here")).status_code == 200
+
+    assert await _matched(db_async, guest) == [None]
+    assert await _mails(db_async, owner) == []
+
+
+async def test_accepting_gives_what_every_member_gets(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    """The same as an invitation: the answer page says so."""
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Shared Notes",
+        members=((owner, MembershipRole.OWNER),),
+        apps=("bookings",),
+    )
+    request_id = (await _ask(async_client, guest, "Shared Notes")).json()["id"]
+
+    done = await _decide(async_client, owner, org.id, request_id, True)
+
+    assert done.status_code == 204, done.text
+    given = await db_async.scalars(
+        select(MembershipGrant.role_key)
+        .join(Membership, Membership.id == MembershipGrant.membership_id)
+        .where(Membership.organisation_id == org.id, Membership.user_id == guest.id)
+    )
+    assert given.all() == ["bookings-member"]
 
 
 async def test_an_unverified_address_cannot_ask(

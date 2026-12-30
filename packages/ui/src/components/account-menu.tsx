@@ -15,14 +15,17 @@ import {
   DropdownMenuTrigger,
 } from "@barrelsgd/ui/components/ui/dropdown-menu";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { LogOut } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
 
 /** The signed-in person, as the calling app read it from its own session. */
 export interface AccountMenuUser {
   /** Left out where the page is only told a first name (`HeaderAccount`). */
   readonly email?: string;
   readonly imageUrl?: string | null;
-  /** Shown without a picture. Default: the first letter of the name. */
+  /**
+   * Shown without a picture. Default: the first letter of the name. Empty: a plain
+   * person icon, for an account without a name.
+   */
   readonly initials?: string;
   readonly name?: string | null;
 }
@@ -121,7 +124,7 @@ export function AccountMenu(props: AccountMenuProps) {
 
   const { accountUrl, apps = [], className, signOut, user } = props;
   const name = displayName(user);
-  const letter = user.initials || initial(name);
+  const letter = user.initials ?? initial(name);
 
   return (
     <DropdownMenu>
@@ -137,7 +140,7 @@ export function AccountMenu(props: AccountMenuProps) {
             src={user.imageUrl || undefined}
           />
           <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
-            {letter}
+            {letter || <UserRound aria-hidden="true" className="size-5" />}
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>

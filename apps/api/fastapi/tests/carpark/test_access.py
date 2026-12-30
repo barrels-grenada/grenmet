@@ -251,6 +251,33 @@ async def test_who_may_give_access_is_shown_and_ends_with_any_new_level(
     assert await _roles(db_async, lot, taker) == set()
 
 
+async def test_the_same_level_stays_when_somebody_they_gave_access_gave_it(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    admin: dict[str, str],
+    lot: Lot,
+) -> None:
+    giver, taker = lot.users["manager"], lot.users["attendant"]
+    await grant(db_async, lot.org_id, giver, "carpark-team")
+    await grant(db_async, lot.org_id, taker, "carpark-team")
+    rows = await db_async.scalars(
+        select(MembershipGrant).where(MembershipGrant.organisation_id == lot.org_id)
+    )
+    of_giver = await _membership(db_async, lot, giver)
+    for row in rows.all():
+        if row.membership_id != of_giver:
+            row.granted_by = giver.id
+        elif row.role_key == "carpark-manager":
+            row.granted_by = taker.id
+    await db_async.commit()
+
+    response = await _set(async_client, admin, db_async, lot, giver, "manager")
+
+    assert response.status_code == 200, response.text
+    assert await _roles(db_async, lot, giver) == {"carpark-manager"}
+    assert await _roles(db_async, lot, taker) == set()
+
+
 @pytest.mark.parametrize("why", ["lapsed", "granter left"])
 async def test_a_role_that_gives_nothing_shows_as_none_and_can_be_given_again(
     async_client: httpx.AsyncClient,

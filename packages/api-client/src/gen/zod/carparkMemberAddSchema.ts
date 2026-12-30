@@ -18,7 +18,7 @@ export const carparkMemberAddSchema = z.object({
   /**
    * Email
    */
-  email: z.union([z.email(), z.null().nullable()]).optional(),
+  email: z.union([z.email().max(255), z.null().nullable()]).optional(),
   access: carparkMemberAddPropertiesAccessEnumSchema,
   /**
    * Reason

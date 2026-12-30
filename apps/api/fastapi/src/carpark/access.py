@@ -176,7 +176,9 @@ async def set_access(
         await access_of_members(session, organisation_id, [membership.id])
     )[membership.id]
     if not power:
-        await _swap(session, membership, before, access)
+        # The clean-up below must not reach their own role, so that one is made new.
+        keeps = gives and access is before and not gave_roles
+        await _swap(session, membership, access, keeps=keeps)
         less = _LEVELS.index(access) < _LEVELS.index(before)
         if less or gave_roles or not gives:
             await grants.end_issued_transitively(
@@ -212,12 +214,12 @@ async def set_access(
 async def _swap(
     session: AsyncSession,
     membership: Membership,
-    before: CarparkAccess,
     access: CarparkAccess,
+    *,
+    keeps: bool,
 ) -> None:
     """Leave the member exactly the role of ``access``. Runs under the roster lock."""
     now = utc_now()
-    keeps = access is before and access is not CarparkAccess.NONE
     held = await session.scalars(
         select(MembershipGrant).where(
             MembershipGrant.membership_id == membership.id,

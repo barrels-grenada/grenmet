@@ -141,7 +141,7 @@ class CarparkMemberAdd(BaseModel):
     """An existing account, by its id or its email address."""
 
     user_id: uuid.UUID | None = None
-    email: EmailStr | None = None
+    email: EmailStr | None = Field(default=None, max_length=255)
     access: Literal[CarparkAccess.ATTENDANT, CarparkAccess.MANAGER]
     reason: AdminReasonText
 

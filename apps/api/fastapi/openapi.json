@@ -168807,6 +168807,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "maxLength": 255,
                 "format": "email"
               },
               {

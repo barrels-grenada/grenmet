@@ -237,7 +237,6 @@
       "/api/v1/hr/leave-requests/me",
       "/api/v1/hr/leave/working-days",
       "/api/v1/hr/me/organisations",
-      "/api/v1/hr/me/work",
       "/api/v1/hr/organisation",
       "/api/v1/hr/organisations",
       "/api/v1/hr/parking-permits",
@@ -306,11 +305,9 @@
       "/api/v1/opspicture/org/picture",
       "/api/v1/organisations",
       "/api/v1/organisations/admin/api-keys",
-      "/api/v1/organisations/admin/join-requests",
       "/api/v1/organisations/admin/push-agents",
       "/api/v1/organisations/admin/sites",
       "/api/v1/organisations/current",
-      "/api/v1/organisations/me/join-requests",
       "/api/v1/organisations/mine",
       "/api/v1/organisations/org/api-key-scopes",
       "/api/v1/organisations/org/api-keys",
@@ -560,6 +557,18 @@
       {
         "path": "/api/v1/aviationmet/org/sigmet-coordination",
         "reason": "SIGMET coordination log; needs an aviation organisation role the sweep accounts do not hold"
+      },
+      {
+        "path": "/api/v1/hr/me/work",
+        "reason": "a person's own work page; answers only the signed-in person"
+      },
+      {
+        "path": "/api/v1/organisations/admin/join-requests",
+        "reason": "lists people who asked to join, so no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/organisations/me/join-requests",
+        "reason": "a person's own requests to join; answers only the signed-in person"
       }
     ],
     "_paramsComment": "params: fixed, read-only values for GETs whose required parameters are dates, a period or a catalogue key and need no real record (reviewed 11 Dec 2026). Dates sit in the past so the answer never changes; a GET that needs a real id stays out of the sweep.",

@@ -34,6 +34,8 @@ WAIT_SECONDS: Final = 20.0
 MAX_ANSWER_BYTES: Final = 8 * 1024 * 1024
 
 _CODE = Path(__file__)
+# This file itself: it is there and readable in every image, and never written.
+_LOCK_FILE = _CODE
 _POLL_SECONDS = 0.1
 _waiting: set[int] = set()  # the lock handle of the upload that waits
 
@@ -45,8 +47,7 @@ class SheetReaderBusyError(Exception):
 @contextlib.asynccontextmanager
 async def _one_at_a_time() -> AsyncIterator[None]:
     """A lock for the whole container; the kernel drops it when its holder is gone."""
-    # This file itself: it is there and readable in every image, and never written.
-    handle = os.open(_CODE, os.O_RDONLY | os.O_CLOEXEC)
+    handle = os.open(_LOCK_FILE, os.O_RDONLY | os.O_CLOEXEC)
     try:
         until = time.monotonic() + WAIT_SECONDS
         while True:

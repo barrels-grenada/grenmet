@@ -17,6 +17,7 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
+import Link from "next/link";
 import type {
   ChangeEvent,
   ClipboardEvent,
@@ -79,6 +80,8 @@ export type SaveStatus =
   | "unchecked"
   /** Pressed without signal: nothing left this page. */
   | "offline"
+  /** The register keeps the hour as an archive record. */
+  | "archived"
   | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
@@ -1126,6 +1129,16 @@ export function ERegisterWorkbook({
           {saveStatus === "offline" && (
             <p className="text-destructive text-xs" role="alert">
               {NOT_SENT}
+            </p>
+          )}
+          {saveStatus === "archived" && (
+            <p className="text-destructive text-xs" role="alert">
+              Nothing was saved: the register keeps this hour as an archive
+              record. Correct it on the{" "}
+              <Link className="underline" href="/wxproducts/hourly/old">
+                Old observations
+              </Link>{" "}
+              page, where another person approves the correction.
             </p>
           )}
           {saveStatus === "error" && (

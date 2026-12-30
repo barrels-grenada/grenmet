@@ -11,6 +11,7 @@ import zipfile
 from asyncio.subprocess import Process
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 from xml.sax.saxutils import escape
@@ -364,6 +365,14 @@ async def test_a_crafted_file_costs_the_api_nothing(
     assert peak < 5 * len(content) + 5 * MEGABYTE
 
 
+@pytest.fixture(autouse=True)
+def own_reader_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lock is one for the container: tests that run side by side would wait."""
+    lock = tmp_path / "reader.lock"
+    lock.touch()
+    monkeypatch.setattr(sheet_process, "_LOCK_FILE", lock)
+
+
 @pytest.fixture
 def started_processes(monkeypatch: pytest.MonkeyPatch) -> list[Process]:
     """Every process that the reader starts, to look at it afterwards."""
@@ -420,7 +429,7 @@ async def test_one_file_is_read_at_a_time(
     both = await asyncio.gather(upload(client, sheet), upload(client, sheet))
     assert [answer.status_code for answer in both] == [200, 200]
     monkeypatch.setattr(sheet_process, "WAIT_SECONDS", 0)
-    held = os.open(sheet_process.__file__, os.O_RDONLY)
+    held = os.open(sheet_process._LOCK_FILE, os.O_RDONLY)
     try:
         # Another worker process of the API holds the lock.
         fcntl.flock(held, fcntl.LOCK_EX)
@@ -437,7 +446,7 @@ async def test_only_one_upload_waits_and_the_next_is_refused_at_once(
 ) -> None:
     client, _ = send_client
     sheet = as_csv(old_row())
-    held = os.open(sheet_process.__file__, os.O_RDONLY)
+    held = os.open(sheet_process._LOCK_FILE, os.O_RDONLY)
     try:
         fcntl.flock(held, fcntl.LOCK_EX)
         uploads = [asyncio.create_task(upload(client, sheet)) for _ in range(2)]
@@ -764,6 +773,42 @@ async def test_a_refused_correction_leaves_the_record_and_can_be_sent_again(
     assert refused.status_code == 204
     assert await record_of(client, "historical") == record
     assert (await correct(client, record)).status_code == 204
+
+
+async def test_a_correction_of_values_that_changed_since_is_not_approved(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    """The importer may refresh its own archive row in place while a correction waits."""
+    client, _ = send_client
+    record = await archived(client, db_async)
+    assert (await correct(client, record)).status_code == 204
+    (hour,) = await waiting(client)
+    await as_staff(db_async)
+    await send_tests.register_exec(
+        "UPDATE register_observations SET updated_at = now(),"
+        " body = jsonb_set(body, '{air_temp}', '\"0250\"')"
+    )
+    done = await client.post(f"{URL}/approve", json={"ids": [hour["id"]]})
+    assert done.json()["approved"] == 0
+    assert "changed after" in done.json()["not_approved"][0]["reason"]
+    kept = await record_of(client, "historical")
+    assert (kept["id"], kept["body"]["air_temp"]) == (record["id"], "0250")
+    assert [h["id"] for h in await waiting(client)] == [hour["id"]]
+
+
+async def test_a_review_of_the_record_does_not_undo_a_waiting_correction(
+    send_client: Client, db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    record = await archived(client, db_async)
+    assert (await correct(client, record)).status_code == 204
+    (hour,) = await waiting(client)
+    await as_staff(db_async)
+    await send_tests.register_exec(
+        "UPDATE register_observations SET updated_at = now(), review_outcome = 'reviewed'"
+    )
+    done = await client.post(f"{URL}/approve", json={"ids": [hour["id"]]})
+    assert done.json()["approved"] == 1, done.text
 
 
 async def test_a_correction_that_cannot_stand_is_refused(

@@ -83,10 +83,10 @@ export function OldHourForm() {
     chosen !== null && day >= FIRST_OLD_DAY && day <= lastOldDay();
 
   /** An empty form for a new hour, or the kept hour to correct. */
-  async function open(hourAt: Date) {
+  async function open(hourAt: Date, afterSave = false) {
     setLooking(true);
     setProblem(null);
-    setMessage(null);
+    if (!afterSave) setMessage(null);
     try {
       const { data } = await eregisterListRegisterObservations({
         client,
@@ -102,6 +102,12 @@ export function OldHourForm() {
       const held = data?.observations[0];
       if (!data) {
         setProblem("The register did not answer. Try again.");
+      } else if (held && afterSave) {
+        // Typing goes on with the hours that are missing: this one is there.
+        setMessage(
+          (saved) =>
+            `${saved} The register has the next hour, ${utcText(hourAt)}, already.`
+        );
       } else if (held && held.state !== "historical") {
         setProblem(
           "The register has this hour as a daily entry, not as an archive record. Nothing was opened."
@@ -144,7 +150,10 @@ export function OldHourForm() {
           const next = nextHour(at);
           setDay(next.toISOString().slice(0, 10));
           setHour(hourOf(next).time_utc);
-          setAt(next.toISOString().slice(0, 10) <= lastOldDay() ? next : null);
+          setAt(null);
+          if (next.toISOString().slice(0, 10) <= lastOldDay()) {
+            void open(next, true);
+          }
         }}
         record={record}
       />

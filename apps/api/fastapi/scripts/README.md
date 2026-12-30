@@ -113,7 +113,7 @@ docker compose -p grenmet-staging exec -e SAMPLE_SEED_ENABLED=true api python sc
 
 | Sample | How to find it | What can be done |
 | --- | --- | --- |
-| Hourly reading | `register_observations.body ->> 'notes'` is `SAMPLE DATA: made-up values, not an observation.` | It holds its hour of station 78958: an import skips that hour and an observer's new entry for it is refused (409). Correct it at the hourly register; the sample is kept as the superseded row. The corrected reading stays an archive row (`historical`) as well, so it can never be sent, exported or scored as an accepted reading. Load real hours for those days before the samples, not after |
+| Hourly reading | `register_observations.body ->> 'notes'` is `SAMPLE DATA: made-up values, not an observation.` | It holds its hour of station 78958: an import skips that hour and an observer's new entry for it is refused (409). Correct it on the Old observations page of GMS Admin, where a second person approves it; the sample is kept as the superseded row. The corrected reading stays an archive row (`historical`) as well, so it can never be sent, exported or scored as an accepted reading. Load real hours for those days before the samples, not after |
 | Forecast, bulletin, outlook | Its texts start with `SAMPLE DATA` | Withdraw a published one at the forecast desk. Its revisions stay |
 | Forecast from `--evening-file` | The same | The same, so the private text stays in that database and in its backups for good. Load only text that may stay there |
 | Roster, leave and other HR forms | They belong to the department `sample-services` | Ordinary HR actions. The department and its people stay |

@@ -127,13 +127,13 @@ const offerKey = (offer: TypedEntry) => `${offer.id} ${offer.lastTyped}`;
 
 // An older hour can be missing from the 24 most recent observations. An answer that
 // cannot be read throws: "nobody" would let a save write over an entry.
-async function hourHolder(observedAt: string) {
+async function hourHolder(observedAt: string, archived = false) {
   const result = await eregisterListRegisterObservations({
     query: {
       kind: "SYNOP",
       station_id: STATION.number,
       observed_at: observedAt,
-      state: "draft,qc_pending,accepted",
+      state: archived ? "historical" : "draft,qc_pending,accepted",
       limit: 1,
     },
     signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
@@ -141,7 +141,9 @@ async function hourHolder(observedAt: string) {
   });
   checkIfRefused(result.response);
   if (!result.data) throw new Error("The register did not say who holds it");
-  return result.data.observations.find(holdsHour);
+  return result.data.observations.find((item) =>
+    archived ? item.state === "historical" : holdsHour(item)
+  );
 }
 
 /** An approval builds the BUFR message and sets `qc_at`. A rejection and a reopen set
@@ -930,7 +932,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       }
     }
     if (hour.kind === "free") {
-      setSaveState("error");
+      setSaveState((await hourHolder(iso, true)) ? "archived" : "error");
       return null;
     }
     return await saveCorrection(hour.holder, record.body);

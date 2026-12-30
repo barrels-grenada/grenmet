@@ -271,12 +271,13 @@ _ADD_CORRECTION = text(
     """
     INSERT INTO old_hours
       (id, station_id, observed_at, body, origin, batch_id, entered_by, corrects_id,
-       correction_reason)
-    VALUES (:id, :station, :at, :body, 'typed', :id, :by, :corrects, :reason)
+       correction_reason, corrected_body)
+    VALUES (:id, :station, :at, :body, 'typed', :id, :by, :corrects, :reason,
+            :corrected)
     ON CONFLICT (station_id, observed_at) WHERE state = 'waiting' DO NOTHING
     RETURNING id
     """
-).bindparams(bindparam("body", type_=JSONB))
+).bindparams(bindparam("body", type_=JSONB), bindparam("corrected", type_=JSONB))
 
 
 def _changes(before: dict[str, Any], after: dict[str, Any]) -> list[ChangedValue]:
@@ -329,6 +330,7 @@ async def add_correction(
             "by": str(user.id),
             "corrects": observation_id,
             "reason": reason,
+            "corrected": old["body"],
         },
     )
     if added.first() is None:
@@ -642,6 +644,17 @@ async def _approve_one(
     )
     recorder = _Recorder(UUID(row["entered_by"]))
     if row["corrects_id"] is not None:
+        # The values and not ``updated_at``: a review also moves that, and a review of
+        # the day must not undo a correction that waits. An import changes the values.
+        current = await entries.lock_correctable(
+            register, row["corrects_id"], seen_updated_at=None
+        )
+        if current["body"] != row["corrected_body"]:
+            raise AppException(
+                "The kept hour changed after this correction was entered. Refuse the "
+                "correction, then correct the hour as it is now.",
+                409,
+            )
         await entries.correct(
             register=register,
             observation_id=row["corrects_id"],

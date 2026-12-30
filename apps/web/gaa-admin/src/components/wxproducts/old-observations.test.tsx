@@ -67,6 +67,8 @@ const T_ROW_10_1999_06_02_00_00_GREN = /Row 10, 1999-06-02 00:00 Grenada time/u;
 const T_TOO_HIGH = /Too high\./u;
 const T_2_HOURS_OF_THE_MONTH_HAVE_NO = /without a row in the file: 2 hours/u;
 const T_ANOTHER_PERSON_HAS_TO_APPROV = /Another person has to approve them/u;
+const T_HAS_THE_NEXT_HOUR =
+  /03:00 UTC is saved .* has the next hour, 1999-06-02 04:00 UTC, already/u;
 const T_SAY_WHY = /Say why the hour is corrected/u;
 const T_REASON_FOR = /^Reason for the correction/u;
 const T_THE_CORRECTION_OF = /The correction of 1999-06-02 03:00 UTC waits/u;
@@ -352,6 +354,19 @@ describe("typing one hour", () => {
     expect((screen.getByLabelText(T_AIR_TEMP) as HTMLInputElement).value).toBe(
       ""
     );
+  });
+
+  it("does not open the next hour when the register has it", async () => {
+    mocks.enter.mockResolvedValue(OK);
+    open("1999-06-02");
+    press("Open this hour");
+    await screen.findByLabelText(T_AIR_TEMP);
+    mocks.held.mockResolvedValue({
+      data: { observations: [{ state: "historical" }] },
+    });
+    press("Send for approval");
+    await screen.findByText(T_HAS_THE_NEXT_HOUR);
+    expect(screen.queryByLabelText(T_AIR_TEMP)).toBeNull();
   });
 
   it("asks before a link drops a typed hour", async () => {

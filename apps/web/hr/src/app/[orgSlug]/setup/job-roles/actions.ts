@@ -10,7 +10,7 @@ import {
   saveJobRoles,
   startJobRoles,
 } from "@/lib/hr-job-roles";
-import { parseCodes, parseJobForm } from "@/lib/job-roles-form";
+import { askedAll, parseCodes, parseJobForm } from "@/lib/job-roles-form";
 import type { JobRolesState } from "@/lib/job-roles-state";
 import { writeWithCode } from "@/lib/job-roles-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
@@ -150,16 +150,19 @@ export async function importJobsAction(
         return load.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS;
       }
       const departmentId = text(data, "department");
-      if (
-        !load.value.departments.some(
-          (item) => item.department_id === departmentId
-        )
-      ) {
+      const department = load.value.departments.find(
+        (item) => item.department_id === departmentId
+      );
+      if (!department) {
         return NOT_FOUND;
       }
       const codes = parseCodes(data);
       if (codes.length === 0) {
         return "Tick at least one job to add.";
+      }
+      if (!askedAll(data, codes, department.missing)) {
+        revalidatePath(`/${orgSlug}`, "layout");
+        return "Nothing was added: the jobs of this department have changed since the page was opened. Check the list again.";
       }
       return {
         noun: "import",

@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.mocked(loadJobImport).mockResolvedValue({
     ok: true,
     value: {
-      departments: [{ department_id: "gms" }],
+      departments: [{ department_id: "gms", missing: [] }],
       missing_departments: [],
     } as never,
   });
@@ -132,4 +132,37 @@ it("reads the page again after a conflict, and says why", async () => {
 it("adds nothing when no job is ticked", async () => {
   await importJobsAction("gaa", JOB_ROLES_IDLE, form([["department", "gms"]]));
   expect(importJobs).not.toHaveBeenCalled();
+});
+
+it("adds no job twice when somebody added it under another code meanwhile", async () => {
+  vi.mocked(loadJobImport).mockResolvedValue({
+    ok: true,
+    value: {
+      departments: [
+        {
+          department_id: "gms",
+          missing: [
+            { code: "MO", maybe_same: [{ code: "MET-OFF" }] },
+            { code: "TECH", maybe_same: [] },
+          ],
+        },
+      ],
+      missing_departments: [],
+    } as never,
+  });
+  const send = (job: string, asked: string) =>
+    importJobsAction(
+      "gaa",
+      JOB_ROLES_IDLE,
+      form([
+        ["department", "gms"],
+        ["job", job],
+        ["asked", asked],
+      ])
+    );
+  expect((await send("MO", '["MO"]')).message).toContain("Nothing was added");
+  expect(importJobs).not.toHaveBeenCalled();
+  expect(revalidatePath).toHaveBeenCalled();
+  expect((await send("MO", '["MO","MET-OFF"]')).status).toBe("done");
+  expect((await send("TECH", '["TECH"]')).status).toBe("done");
 });

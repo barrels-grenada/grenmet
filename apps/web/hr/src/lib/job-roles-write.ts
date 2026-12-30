@@ -13,6 +13,9 @@ const NEEDS_CODE =
 const NOT_HERE =
   "Not saved: one of these roles opens the Barrels admin console, so it can only be changed there.";
 
+const MAYBE_SAVED =
+  "We could not tell whether this was saved. The page shows what is stored now: check it before you try again.";
+
 /** `stale`: the page is older than what is stored, so it has to be read again. */
 export type CodedWrite<T> =
   | { ok: true; value: T }
@@ -52,8 +55,11 @@ export async function writeWithCode<T>(
   }
   return {
     ok: false,
-    message: writeFailureMessage(outcome, noun),
-    // Nobody knows whether it was saved, so the page is read again.
+    // Without an answer nobody knows whether it was saved, so the page is read again.
+    message:
+      outcome.reason === "unavailable" && outcome.status === undefined
+        ? MAYBE_SAVED
+        : writeFailureMessage(outcome, noun),
     stale: outcome.reason === "unavailable",
   };
 }

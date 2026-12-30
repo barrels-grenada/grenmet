@@ -8,7 +8,7 @@ import pytest
 
 from src import advisory_snapshot
 from src.cap.catalogue import HAZARD_GROUPS
-from src.wxproducts import forecast_pdf
+from src.wxproducts import forecast_pdf, weather_sheet
 from src.wxproducts.schemas import PublicPublishedProduct
 from tests.wxproducts.test_one_page_sheets import (
     alert,
@@ -30,12 +30,10 @@ NONE_SAID = (
 def html(kind: str, values: dict[str, str]) -> str:
     """The sheet's words before layout: fast enough for every title on the list."""
     if kind != "marine-forecast":
-        return forecast_pdf.weather_html(
-            forecast_pdf.forecast_context(kind, values, status="", revision="r1")
-        )
-    context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    template = forecast_pdf._environment().get_template("marine.html.j2")
-    return template.render(**context, density="normal")
+        context = forecast_pdf.forecast_context(kind, values, status="", revision="r1")
+    else:
+        context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
+    return forecast_pdf.weather_html(context)
 
 
 @pytest.mark.parametrize("kind", ["evening", "marine-forecast"])
@@ -52,7 +50,7 @@ def test_no_warning_is_said_once_when_nothing_is_in_force():
     page = html(
         "marine-forecast", sheet_values("marine-forecast", long=False, items=[])
     )
-    assert page.count("No warning in force at 6:55 a.m., Thu 24 Sep") == 1
+    assert page.count("No alert in force at 6:55 a.m., Thu 24 Sep") == 1
     assert page.count("No small craft advisory in force at 6:55 a.m., Thu 24 Sep.") == 1
 
 
@@ -226,10 +224,10 @@ def test_very_long_text_loses_no_word(kind, keys):
     page_words = []
     for page in document.pages:
         for box in page._page_box.descendants():
-            # Only what lands above the footer (the 16.5mm bottom margin) counts.
+            # Only what lands above the footer (the 40mm bottom margin) counts.
             if (
                 type(box).__name__ == "TextBox"
-                and box.position_y + box.height <= page.height - 16.5 * 96 / 25.4 + 1
+                and box.position_y + box.height <= page.height - 40 * 96 / 25.4 + 1
                 and box.position_x + box.width <= page.width
             ):
                 page_words += box.text.split()
@@ -343,8 +341,8 @@ def test_an_all_clear_says_so_in_its_title():
         "notice": "All clear",
     }
     text = printed(render("flood", values))
-    assert "All clear · Flood / Heavy Rain" in text
-    assert "Heavy Rain alert" not in text
+    assert "ALL CLEAR: FLOOD / HEAVY RAIN" in text
+    assert "alert: flood" not in text.lower()
 
 
 def test_sectors_are_printed_once_in_words():
@@ -352,8 +350,8 @@ def test_sectors_are_printed_once_in_words():
         "sectors": "marine,tourism"
     }
     context = forecast_pdf.bulletin_context("marine", values, status="", revision="r")
-    assert "marine,tourism" not in dict(context["details"]).values()
-    assert context["sectors"]
+    assert dict(context["facts"])["Sectors"] == "Tourism & outdoors, Marine"
+    assert "marine,tourism" not in dict(context["facts"]).values()
 
 
 @pytest.mark.parametrize("value", ["0001-01-01T00:00", "9999-12-31T23:59"])
@@ -361,7 +359,7 @@ def test_a_time_at_the_end_of_the_calendar_stops_no_sheet(value):
     broken = alert("Flood", validFrom=value, validTo=value, issuedAt=value)
     values = sheet_values("morning", long=False, items=[broken])
     assert "Until further notice" in html("morning", values)
-    assert forecast_pdf._span_text(value, value) == "—"
+    assert weather_sheet.valid_line({"validFrom": value, "validTo": value}) == "—"
 
 
 @pytest.mark.parametrize(
@@ -376,5 +374,5 @@ def test_a_time_at_the_end_of_the_calendar_stops_no_sheet(value):
 def test_a_marine_bulletin_prints_tides_and_sun_on_the_12_hour_clock(stored, expected):
     values = {"level": "Yellow", "highTides": stored, "sunset": "17:52"}
     context = forecast_pdf.bulletin_context("marine", values, status="", revision="r1")
-    tiles = {tile["label"]: tile["value"] for tile in context["tiles"]}
-    assert (tiles["High tides"], tiles["Sunset"]) == (expected, "5:52 p.m.")
+    cells = {cell["label"]: cell["value"] for cell in context["cells"]}
+    assert (cells["High tides"], cells["Sunset"]) == (expected, "5:52 p.m.")

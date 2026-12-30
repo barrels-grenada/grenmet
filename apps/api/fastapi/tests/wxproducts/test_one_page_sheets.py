@@ -1,7 +1,8 @@
 """Every weather sheet keeps to its pages, with the alerts in force (#1197).
 
 A daily forecast is one A4 page and has a second one only for its alerts (owner,
-30 December 2026); the other sheets are one page, the Climate Bulletin two."""
+30 December 2026), and so has the Marine Forecast. An alert is one page, a long
+outlook and the Climate Bulletin two."""
 
 import json
 from collections.abc import AsyncGenerator
@@ -125,12 +126,11 @@ def test_every_kind_keeps_to_its_pages(kind, long):
     )
     # The Climate Bulletin stays two pages: one would need type below 7.5pt.
     pages = forecast_pdf.EXPECTED_PAGES[kind]
-    if kind in forecast_pdf.TITLES:
+    assert pages == (1 if kind in forecast_pdf.BULLETIN_NAMES else 2)
+    if kind in forecast_pdf.APPROVED_LOOK:
         assert len(document.pages) <= pages
         pages = len(document.pages)
-    else:
-        assert pages == (2 if kind == "climate-bulletin" else 1)
-        assert len(document.pages) == pages
+    assert len(document.pages) == pages
     assert f"Page 1 of {pages}" in printed(document)
 
 
@@ -163,25 +163,17 @@ def test_reading_text_is_never_smaller_than_the_floor(kind):
 def test_alerts_print_their_period_areas_and_rating(kind, count):
     document = render(kind, sheet_values(kind, long=False, items=FOUR[:count]))
     text = printed(document)
-    if kind == "marine-forecast":
-        assert len(document.pages) == 1
-        assert text.lower().count("warning period") == count
-        rating = "How likely: high. How strong the impact: significant."
-    else:
-        assert len(document.pages) <= 2
-        assert text.count("What to do") == count
-        rating = (
-            "High likelihood of significant impact"
-            if count == 1
-            else "high likelihood, significant impact"
-        )
-        assert text.lower().count(rating.lower()) == count
-        rating = rating.lower()
-        text = f"{text} {text.lower()}"
+    assert len(document.pages) <= 2
+    assert text.count("What to do") == count
+    rating = (
+        "high likelihood of significant impact"
+        if count == 1
+        else "high likelihood, significant impact"
+    )
+    assert text.lower().count(rating) == count
     assert text.count("St. John, St. Mark, St. Patrick and Carriacou") == count
     assert text.count("Issued 5:00 a.m., Thu 24 Sep") == count
     assert text.count("Full text at weather.gd") == count
-    assert rating in text
     assert "From 12:00 noon, Thu 24 Sep until 12:00 noon, Fri 25 Sep" in text
     if count > 1:
         assert "From 6:00 p.m., Thu 24 Sep until 12:00 noon, Fri 25 Sep" in text
@@ -226,13 +218,16 @@ def test_an_alert_that_ended_before_the_issue_is_not_in_force():
     )
 
 
-def test_rows_group_the_alerts_and_number_them_like_the_matrix():
-    result = context([alert("Heat"), alert("Coastal flood"), alert("Thunderstorm")])
-    rows = {
-        row["name"]: [item["number"] for item in row["items"]]
-        for row in result["hazards"]
-    }
-    assert rows == {"Rain and weather": [1], "Sea": [2], "Heat": [3]}
+def test_each_sheet_puts_its_own_hazards_first_and_numbers_them_like_the_matrix():
+    items = [alert("Heat"), alert("Coastal flood"), alert("Thunderstorm")]
+    result = context(items)
+    names = [item["title"] for item in result["advisories"]]
+    assert names == ["Thunderstorm", "Coastal flood", "Heat"]
+    sea = forecast_pdf.marine_forecast_context(
+        {"advisories": captured(items)}, status="", revision="r1"
+    )
+    names = [item["title"] for item in sea["advisories"]]
+    assert names == ["Coastal flood", "Thunderstorm", "Heat"]
     marks = [m for line in result["matrix"] for cell in line for m in cell["marks"]]
     assert sorted(marks) == [1, 2, 3]
 

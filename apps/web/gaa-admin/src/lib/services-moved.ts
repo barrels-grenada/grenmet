@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Route } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from "@/lib/env";
@@ -51,5 +52,6 @@ export async function forwardMovedService(): Promise<void> {
     (await headers()).get("x-return-to"),
     env.OPS_APP_URL
   );
-  if (target) redirect(target);
+  // Another site: not one of the typed addresses of this app.
+  if (target) redirect(target as Route);
 }

@@ -2,12 +2,12 @@ import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextConfig } from "next";
 
-// Public warning pages are rendered per request, then cached at the edge.
-// `s-maxage` lets Cloudflare serve a fresh copy for a minute; the stale
-// directives let it keep serving the last good page while the origin is slow
-// or down. Browsers never keep their own copy (`max-age=0`).
-const EDGE_CACHE =
-  "public, max-age=0, s-maxage=60, stale-while-revalidate=300, stale-if-error=86400";
+// Public warning pages are rendered per request and asked for again on every visit.
+// Cloudflare keeps no page of this host (docs/operations/cloudflare-storm-cache.md),
+// and a stale directive would let the browser show a cancelled warning once more.
+// While the API is down the server's own last good answer is shown with its time
+// (src/lib/feed-client.ts).
+const PUBLIC_PAGE_CACHE = "public, no-cache";
 
 // The staff warning desk (/desk) and its single sign-on routes (/auth) carry a
 // forecaster's session: never cached anywhere. Cloudflare's cache rules cache
@@ -53,7 +53,7 @@ const nextConfig: NextConfig = {
       // routes must never be stored by the edge or the browser (below).
       // /runtime-env.js sets its own short cache and must never go stale.
       source: "/((?!_next/|api/|feeds/|desk|auth/|runtime-env\\.js).*)",
-      headers: [{ key: "Cache-Control", value: EDGE_CACHE }],
+      headers: [{ key: "Cache-Control", value: PUBLIC_PAGE_CACHE }],
     },
     ...STAFF_PATHS.map((source) => ({
       source,

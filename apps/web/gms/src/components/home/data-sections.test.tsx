@@ -3,7 +3,7 @@ import type {
   PublicPublishedProduct,
   SectorOutlook,
 } from "@barrelsgd/api-client";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   GrenadaInData,
@@ -18,6 +18,7 @@ import {
   fetchPublishedProducts,
   fetchSectorOutlook,
 } from "@/lib/products";
+import { setStoppedClock } from "@/lib/stopped-clock";
 
 vi.mock("@/lib/cms", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/cms")>();
@@ -58,6 +59,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const QUIET_WEEK = /no alerts or warnings|nothing this week|plan as normal/iu;
 const RAIN_UNIT = "mm";
 const SUMMARY: PublicMonthSummary = {
   station_id: "78958",
@@ -250,6 +252,24 @@ it("says once for the week when no sector has an alert or warning", async () => 
   );
   // Every tile still shows, each with a short line.
   expect(screen.getAllByText("Nothing this week")).toHaveLength(6);
+});
+
+it("claims no quiet week on a page that gets no answer", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  vi.mocked(fetchSectorOutlook).mockResolvedValue(outlook([]));
+  render(
+    <>
+      {await SectorWeek()}
+      {await SectorDeskCard()}
+    </>
+  );
+  const text = () => document.body.textContent;
+  expect(text()).toMatch(QUIET_WEEK);
+  act(() => setStoppedClock(Date.now()));
+  expect(text()).not.toMatch(QUIET_WEEK);
+  expect(screen.getAllByText("Not known now")).toHaveLength(6);
+  act(() => setStoppedClock(null));
+  expect(text()).toMatch(QUIET_WEEK);
 });
 
 it("says so when the feed is unavailable or only partly read, and shows no all-clear", async () => {
@@ -510,13 +530,13 @@ it("says when the outlook was read, in Grenada time", async () => {
   ).toBeInTheDocument();
 });
 
-it("groups the notices in one status region when several apply", async () => {
+it("says the outlook is incomplete without claiming an empty week", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchSectorOutlook).mockResolvedValue(outlook([], false));
   await renderWeek();
   const status = screen.getByRole("status");
-  expect(status).toHaveTextContent("No alerts or warnings are published");
   expect(status).toHaveTextContent("may be incomplete");
+  expect(screen.queryAllByText(NO_IMPACTS)).toHaveLength(0);
 });
 
 it("says so on the card when the feed is unavailable, with no all-clear", async () => {
@@ -541,6 +561,7 @@ it("never reads as an all-clear when the feed was only partly read", async () =>
     screen.getByRole("heading", { name: "This week's alerts and warnings" })
   ).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("may be incomplete");
+  expect(screen.queryAllByRole("link", { name: QUIET_WEEK })).toHaveLength(0);
 });
 
 it("says all sectors when an untagged warning affects everyone, and writes each level", async () => {

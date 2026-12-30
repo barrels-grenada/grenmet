@@ -1,6 +1,7 @@
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { WhileKnown } from "@/components/in-force";
 import type { GreenAlerts } from "@/lib/green-alerts";
 import { WARNING_LEVEL_SWATCH } from "@/lib/warning-level";
 
@@ -53,7 +54,8 @@ export function GreenAlertList({ green }: { green: GreenAlerts }) {
               key={item.id}
             >
               <p className="text-body text-gm-heading leading-body font-bold">
-                All clear: {item.title}
+                <WhileKnown over="All clear issued">All clear</WhileKnown>:{" "}
+                {item.title}
               </p>
               <p className="text-body-sm text-gm-text-secondary leading-body-sm">
                 {item.when}
@@ -76,7 +78,7 @@ export function GreenAlertList({ green }: { green: GreenAlerts }) {
     return (
       <div className="ui-card flex flex-col gap-2 p-4 lg:p-5">
         <p className="text-body text-gm-text-secondary leading-body">
-          No Green alerts are in effect.
+          <WhileKnown>No Green alerts are in effect.</WhileKnown>
         </p>
         {information}
         {other}

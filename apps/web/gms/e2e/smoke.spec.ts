@@ -4,6 +4,8 @@ import { expect, test } from "@playwright/test";
 // Requires: pnpm dev:web:gms running (FastAPI from pnpm start for live data).
 
 const ANY_TITLE = /\S/u;
+// With and without a last update to name.
+const STOPPED = /has stopped updating|still can't read the warnings/u;
 const PAGES = [
   { name: "home", path: "/" },
   { name: "alerts", path: "/alerts" },
@@ -77,4 +79,25 @@ test("a missing CMS item is never an empty document", async ({ request }) => {
     expect(response.status()).toBe(200);
     expect(html).toContain("cannot be retrieved right now");
   }
+});
+
+test("the notice of a page without an answer stays in view on a phone", {
+  tag: "@smoke",
+}, async ({ page }) => {
+  await page.setViewportSize({ height: 700, width: 390 });
+  await page.clock.install();
+  await page.route("**/api/alerts/version", (route) => route.abort());
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const notice = page.getByRole("status").filter({ hasText: STOPPED });
+  // Each step lets the page ask again; it speaks after half a minute.
+  await expect(async () => {
+    await page.clock.runFor(5000);
+    await expect(notice).toBeVisible({ timeout: 500 });
+  }).toPass();
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  expect((await notice.boundingBox())?.y).toBeLessThan(20);
+  // The masthead makes way, so the page keeps its room.
+  await expect(page.getByRole("banner")).not.toBeInViewport();
 });

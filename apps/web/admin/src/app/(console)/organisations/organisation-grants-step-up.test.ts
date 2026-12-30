@@ -8,10 +8,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   addOrganisationMember: vi.fn(),
+  addParkingMember: vi.fn(),
   addPrintixMember: vi.fn(),
   decideVerification: vi.fn(),
   removeOrganisationMember: vi.fn(),
   setAppEntitlement: vi.fn(),
+  setParkingAccess: vi.fn(),
   setPrintixAccess: vi.fn(),
   updateOrganisation: vi.fn(),
   updateOrganisationMember: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock("next/navigation", () => ({
 
 const organisation = await import("./actions");
 const members = await import("./member-actions");
+const parking = await import("./parking-actions");
 const printix = await import("./printix-actions");
 
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -116,6 +119,26 @@ const CASES: readonly [
         form({ membership_id: MEMBERSHIP, reason: REASON })
       ),
     api.removeOrganisationMember,
+  ],
+  [
+    "parking add",
+    () =>
+      parking.addParkingMemberAction(
+        form({ user: "ann@example.gd", access: "attendant", reason: REASON })
+      ),
+    api.addParkingMember,
+  ],
+  [
+    "parking access",
+    () =>
+      parking.setParkingAccessAction(
+        form({
+          membership_id: MEMBERSHIP,
+          access: "manager",
+          reason: REASON,
+        })
+      ),
+    api.setParkingAccess,
   ],
   [
     "printix add",

@@ -1,6 +1,8 @@
 "use client";
 
+import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
 import { NoConnection } from "@barrelsgd/pwa-kit/components/no-connection";
+import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 import type { BusinessChoice } from "@/lib/shop-api";
@@ -60,10 +62,13 @@ export function BusinessPicker({
   }
   if (businesses.length === 0) {
     return (
-      <p className="bg-pwa-surface rounded-lg p-3 text-base" role="status">
-        Your account has no business set up for Shop Keeper yet. Ask the
-        business owner to add you.
-      </p>
+      <section className="flex flex-col gap-4">
+        <p className="bg-pwa-surface rounded-lg p-3 text-base" role="status">
+          Your account has no business set up for Shop Keeper yet. Ask to join,
+          and the business owner decides.
+        </p>
+        <AskToJoin app="shopkeeper" authUrl={env.AUTH_URL} />
+      </section>
     );
   }
   return (

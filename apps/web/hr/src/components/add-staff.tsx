@@ -94,7 +94,8 @@ export function AddStaff({
           </select>
         </label>
         <p className="text-muted-foreground text-sm">
-          The person gets the staff role and an email.{" "}
+          A new person gets the staff role and an invitation by email that works
+          for 7 days.{" "}
           {jobRoles
             ? "You confirm the other roles of their job in the next step."
             : "Other roles are given by a Barrels administrator."}

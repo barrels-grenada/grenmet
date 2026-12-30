@@ -7,6 +7,9 @@ const resolveOrgContext = vi.fn();
 const getTeam = vi.fn();
 const getSession = vi.fn();
 
+vi.mock("@/env", () => ({
+  env: { AUTH_APP_URL: "https://auth.example" },
+}));
 vi.mock("@/data/events-api", () => ({
   getManagedOrganiser: () => getManagedOrganiser(),
 }));
@@ -119,6 +122,12 @@ describe("Team page", () => {
     render(await show());
     expect(screen.getByRole("status")).toHaveTextContent(
       "access to the team and roles"
+    );
+    expect(
+      screen.getByRole("link", { name: "Ask for access" })
+    ).toHaveAttribute(
+      "href",
+      "https://auth.example/organisations/join?app=events"
     );
   });
 

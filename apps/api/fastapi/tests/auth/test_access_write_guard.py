@@ -124,6 +124,7 @@ UNGATED_ACCESS_WRITES: dict[tuple[str, str], str] = {
             ("POST", "organisations/org/grants/{}/revoke"),
             ("POST", "organisations/org/members/{}/grants"),
             ("POST", "organisations/{}/invitations"),
+            ("POST", "organisations/{}/join-requests/{}/decision"),
             ("PATCH", "organisations/{}/members/{}"),
             ("POST", "ticketing/org/events/{}/pairings"),
         )

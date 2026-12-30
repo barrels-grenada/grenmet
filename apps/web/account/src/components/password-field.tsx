@@ -14,6 +14,8 @@ interface PasswordFieldProps {
   readonly label: string;
   /** Extra content beside the label, e.g. a "Forgot password?" link. */
   readonly labelAside?: ReactNode;
+  /** The shortest new password this form takes. */
+  readonly minLength?: number;
   readonly name: string;
   readonly onChange?: (value: string) => void;
   readonly placeholder?: string;
@@ -37,6 +39,7 @@ export function PasswordField({
   inputRef,
   label,
   labelAside,
+  minLength = MIN_PASSWORD_LENGTH,
   name,
   onChange,
   placeholder,
@@ -47,7 +50,7 @@ export function PasswordField({
   const [visible, setVisible] = useState(false);
   const [internal, setInternal] = useState("");
   const current = value ?? internal;
-  const strength = scorePassword(current);
+  const strength = scorePassword(current, minLength);
   const isNew = autoComplete === "new-password";
 
   return (
@@ -65,7 +68,7 @@ export function PasswordField({
           className={cn(inputClass, "pr-12")}
           id={id}
           maxLength={128}
-          minLength={isNew ? MIN_PASSWORD_LENGTH : undefined}
+          minLength={isNew ? minLength : undefined}
           name={name}
           onChange={(event) => {
             setInternal(event.target.value);
@@ -105,7 +108,7 @@ export function PasswordField({
           </div>
           <p className="text-body-sm text-muted-foreground">
             {strength.score === 0
-              ? `Use at least ${MIN_PASSWORD_LENGTH} characters.`
+              ? `Use at least ${minLength} characters.`
               : `Strength: ${strength.label}`}
           </p>
         </div>

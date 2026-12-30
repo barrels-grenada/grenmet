@@ -105,6 +105,24 @@ def _cases() -> dict[str, list[layout.EmailCard]]:
             auth_cards.staff_added(department="Airport ops", roles=()),
             auth_cards.staff_added(department="Airport ops", roles=("reader",)),
         ],
+        "auth_cards.staff_invited": [
+            auth_cards.staff_invited(
+                organisation="Harbour Hotel",
+                department="Front desk",
+                job="Shift supervisor",
+                invited_by="Marlon Pierre",
+                roles=("reader",),
+                url="https://auth.example.com/invited#token=x",
+            ),
+            auth_cards.staff_invited(
+                organisation="Harbour Hotel",
+                department="Front desk",
+                job=None,
+                invited_by=None,
+                roles=(),
+                url="https://auth.example.com/invited#token=x",
+            ),
+        ],
     }
 
 

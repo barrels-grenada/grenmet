@@ -1219,6 +1219,24 @@ async def suppress_email(
     return bool(getattr(result, "rowcount", 0))
 
 
+async def emails_queued(
+    *, session: AsyncSession, organisation_id: str, subject: str, since: datetime
+) -> int:
+    """How often this email was queued for an organisation since then. One sending to
+    several people counts once: the count is that of the person who got the most."""
+    per_person = (
+        select(func.count().label("sent"))
+        .where(
+            OutboundEmail.organisation_id == organisation_id,
+            OutboundEmail.subject == subject[:300],
+            OutboundEmail.created_at > since,
+        )
+        .group_by(OutboundEmail.to_email)
+        .subquery()
+    )
+    return await session.scalar(select(func.max(per_person.c.sent))) or 0
+
+
 async def is_suppressed(*, session: AsyncSession, email: str) -> bool:
     """True when the address is suppressed (hash match, or a legacy plaintext row)."""
     clean = normalise_email(email)

@@ -39,9 +39,11 @@ const user: UserPublic = {
   is_superuser: false,
 };
 
-const OPEN_LINK_STEP = /they open the link and choose their own password/iu;
-const NEVER_SEE_PASSWORD = /you never see the password/iu;
-const TWENTY_FOUR_HOURS = /24 hours/u;
+const OPEN_LINK_STEP =
+  /scan a code with their own\s+phone and choose their own password/iu;
+const NEVER_SEE_PASSWORD = /you never see it/iu;
+const IN_PERSON = /Only do this in person/u;
+const SCAN_LABEL = /Code that opens the set-up page/u;
 const OUTSIDE_SCOPE = /outside your management scope/iu;
 const COPY_FAILED_TEXT = /Copying did not work in this browser/u;
 const REASON_LABEL = /Reason/u;
@@ -115,7 +117,7 @@ function fillReason() {
 
 function openPanel() {
   fireEvent.click(
-    screen.getByRole("button", { name: "Set up sign-in for this person" })
+    screen.getByRole("button", { name: "Help this person sign in" })
   );
 }
 
@@ -124,8 +126,11 @@ it("explains the step in plain language and keeps create disabled until identity
   openPanel();
   expect(screen.getByText(OPEN_LINK_STEP)).toBeTruthy();
   expect(screen.getByText(NEVER_SEE_PASSWORD)).toBeTruthy();
-  expect(screen.getByText(TWENTY_FOUR_HOURS)).toBeTruthy();
-  const create = screen.getByRole("button", { name: "Create setup link" });
+  expect(screen.getByText(IN_PERSON)).toBeTruthy();
+  expect(
+    screen.getByLabelText("Staff is here, and I know who they are")
+  ).toBeTruthy();
+  const create = screen.getByRole("button", { name: "Show the code to scan" });
   expect((create as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("checkbox"));
   expect((create as HTMLButtonElement).disabled).toBe(true);
@@ -143,9 +148,12 @@ it("shows the link once and copies it on request", async () => {
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   const field = await screen.findByDisplayValue(LINK);
   expect((field as HTMLInputElement).readOnly).toBe(true);
+  expect(screen.getByRole("img", { name: SCAN_LABEL })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK));
   expect(issueCalls).toBe(1);
@@ -160,7 +168,9 @@ it("explains a failed clipboard write in plain words", async () => {
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   await screen.findByDisplayValue(LINK);
   fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
   expect(await screen.findByText(COPY_FAILED_TEXT)).toBeTruthy();
@@ -173,7 +183,9 @@ it("explains a scope refusal without naming the account", async () => {
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   expect(await screen.findByText(OUTSIDE_SCOPE)).toBeTruthy();
   expect(screen.queryByDisplayValue(LINK)).toBeNull();
 });
@@ -186,7 +198,9 @@ it("asks for two-step verification when the caller has no authenticator", async 
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   expect(await screen.findByText(TWO_STEP_TEXT)).toBeTruthy();
 });
 
@@ -197,7 +211,9 @@ it("maps a 409 to the server reason and says nothing changed", async () => {
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   expect(
     await screen.findByText(
       "Employment has ended, so sign-in setup is not available. Nothing was changed."
@@ -214,7 +230,9 @@ it("states the 10-character reason rule and shows the server's 422 reason", asyn
   expect(screen.getByText(TEN_CHARACTER_HINT)).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   expect(
     await screen.findByText(
       "Give a reason of at least 10 characters: this person's email is verified, so sign-in setup needs one. Nothing was changed."
@@ -227,9 +245,11 @@ it("revokes an issued link", async () => {
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   await screen.findByDisplayValue(LINK);
-  fireEvent.click(screen.getByRole("button", { name: "Revoke link" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel this code" }));
   await waitFor(() => expect(revoked).toBe(true));
   await waitFor(() => expect(screen.queryByDisplayValue(LINK)).toBeNull());
 });
@@ -263,7 +283,9 @@ function createLink() {
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   return screen.findByLabelText("Authenticator code");
 }
 
@@ -301,7 +323,7 @@ it("says so, and stops, when the link is refused again after the code", async ()
 it("locks the panel while its code is asked for, and unlocks it on cancel", async () => {
   const calls = serveLinkNeedingCode(1);
   expect(await createLink()).toHaveFocus();
-  const create = screen.getByRole("button", { name: "Create setup link" });
+  const create = screen.getByRole("button", { name: "Show the code to scan" });
   expect(screen.getByLabelText(REASON_LABEL)).toBeDisabled();
   expect(screen.getByRole("checkbox")).toBeDisabled();
   expect(create).toBeDisabled();
@@ -314,8 +336,11 @@ it("locks the panel while its code is asked for, and unlocks it on cancel", asyn
 });
 
 it.each([
-  ["Replace setup link", "staff@example.com: Something went wrong. Try again."],
-  ["Revoke link", "staff@example.com: Unable to revoke the link. Try again."],
+  ["Make a new code", "staff@example.com: Something went wrong. Try again."],
+  [
+    "Cancel this code",
+    "staff@example.com: Unable to cancel the code. Try again.",
+  ],
 ])(
   "says in a toast that %s failed when the dialog was closed before the answer",
   async (action, words) => {
@@ -323,7 +348,9 @@ it.each([
     openPanel();
     fireEvent.click(screen.getByRole("checkbox"));
     fillReason();
-    fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Show the code to scan" })
+    );
     await screen.findByDisplayValue(LINK);
     let answer: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
@@ -367,7 +394,9 @@ it("says that a link was made, but not which, when the dialog was closed before 
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
   await waitFor(() => expect(asked).toHaveBeenCalledOnce());
   vi.mocked(toast.info).mockClear();
   unmount();
@@ -399,10 +428,14 @@ it("cannot revoke a link while its replacement waits for a code", async () => {
   openPanel();
   fireEvent.click(screen.getByRole("checkbox"));
   fillReason();
-  fireEvent.click(screen.getByRole("button", { name: "Create setup link" }));
   fireEvent.click(
-    await screen.findByRole("button", { name: "Replace setup link" })
+    screen.getByRole("button", { name: "Show the code to scan" })
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Make a new code" })
   );
   await screen.findByLabelText("Authenticator code");
-  expect(screen.getByRole("button", { name: "Revoke link" })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Cancel this code" })
+  ).toBeDisabled();
 });

@@ -148,7 +148,7 @@ export function problemMessage(problem: Problem): string {
     case "sign-in-expired":
       return "That sign-in did not finish or has expired. Try again.";
     case "forbidden":
-      return "This account cannot use Bus yet. Ask Transport to add you.";
+      return "This account cannot use Bus yet. Ask to join, and an administrator decides.";
     case "session-ended":
       return "You have been signed out. Sign in again.";
     case "no-signal":

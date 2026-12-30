@@ -19,6 +19,10 @@ export const accountAppPublicSchema = z.object({
    */
   label: z.string(),
   /**
+   * Url
+   */
+  url: z.string(),
+  /**
    * Joined
    */
   joined: z.boolean(),

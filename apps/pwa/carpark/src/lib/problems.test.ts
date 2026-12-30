@@ -125,7 +125,7 @@ describe("sign-in refusal", () => {
       kind: "no-access",
     });
     expect(problemMessage({ kind: "no-access" })).toBe(
-      "This account doesn't have access to Barrels Parking yet. Ask the business owner to add you."
+      "This account doesn't have access to Barrels Parking yet. Ask to join, and the business owner decides."
     );
     expect(problemOf(httpError(403), "t")).toEqual({ kind: "forbidden" });
   });

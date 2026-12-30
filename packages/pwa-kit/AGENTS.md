@@ -23,8 +23,8 @@ Shared base for `apps/pwa/*`. Phone apps are installable React web apps
   - `phone-session.ts`: `docs/web/phone-sign-in-session.md`.
   - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
-  - `install-hint.tsx`: the offer to install, shown only after the app has
-    been useful (see below).
+  - `install-hint.tsx`: the offer to install (see "Install hint" below).
+  - `ask-to-join.tsx`: the link on every screen that refuses an account.
   - `sheet.tsx`: draggable bottom sheet (Vaul). Contents are new
     on each opening.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode

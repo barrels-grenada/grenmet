@@ -1,7 +1,7 @@
-import { textLinkClass } from "@/components/form-styles";
+import { inlineLinkClass } from "@/components/form-styles";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/terms";
 
-const linkClass = `${textLinkClass} min-h-0 text-foreground underline`;
+const linkClass = `${inlineLinkClass} text-foreground`;
 
 /**
  * "By continuing, you agree to the Terms and acknowledge the Privacy Notice."
@@ -12,7 +12,7 @@ const linkClass = `${textLinkClass} min-h-0 text-foreground underline`;
  */
 export function AgreementLine() {
   return (
-    <p className="text-body-sm text-muted-foreground text-center">
+    <p className="text-body-sm text-muted-foreground text-center text-balance">
       By continuing, you agree to the{" "}
       <a
         className={linkClass}

@@ -1,14 +1,16 @@
 """API shapes of Barrels Parking (never the ORM models; ADR-0025)."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, EmailStr, Field, StringConstraints, model_validator
 
+from src.auth.onboarding_schemas import AdminReasonText
 from src.models import BaseModel, UtcDateTime
 from src.organisations.models import MembershipRole
 from src.utils.text import refuse_nul
 
+from .access import CarparkAccess
 from .models import CarparkFullness
 
 
@@ -99,3 +101,52 @@ class CarparkVisitorView(BaseModel):
 
 class CarparkVisitorList(BaseModel):
     car_parks: list[CarparkVisitorView]
+
+
+class CarparkMemberAccess(BaseModel):
+    """One member of an organisation and what they may do in Barrels Parking."""
+
+    membership_id: str
+    email: str
+    full_name: str
+    role: MembershipRole
+    access: CarparkAccess = Field(
+        description="What the member's own parking role gives. See `full_access`."
+    )
+    full_access: bool = Field(
+        description="An owner or admin: everything, without a parking role."
+    )
+    can_give_access: bool = Field(
+        description="May give parking roles to others. A new level ends it, except for "
+        "an owner or admin."
+    )
+    can_sign_in: bool = Field(
+        description="The account may sign in to the Barrels Parking app now."
+    )
+
+
+class CarparkMemberAccessPage(BaseModel):
+    data: list[CarparkMemberAccess]
+    count: int
+    page: int
+    size: int
+
+
+class CarparkMemberAccessUpdate(BaseModel):
+    access: CarparkAccess
+    reason: AdminReasonText
+
+
+class CarparkMemberAdd(BaseModel):
+    """An existing account, by its id or its email address."""
+
+    user_id: uuid.UUID | None = None
+    email: EmailStr | None = Field(default=None, max_length=255)
+    access: Literal[CarparkAccess.ATTENDANT, CarparkAccess.MANAGER]
+    reason: AdminReasonText
+
+    @model_validator(mode="after")
+    def _exactly_one_target(self) -> Self:
+        if (self.user_id is None) == (self.email is None):
+            raise ValueError("give exactly one of user_id or email")
+        return self

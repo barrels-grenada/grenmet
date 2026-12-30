@@ -6,6 +6,7 @@ import type {
   EmailRequest,
   GoogleComplete,
   GoogleFinish,
+  StaffInvitationToken,
 } from "@barrelsgd/api-client";
 import {
   authConfirmActivation,
@@ -14,6 +15,7 @@ import {
   authGoogleComplete,
   authGoogleFinish,
   authGoogleStart,
+  authReadStaffInvitation,
   createClient,
 } from "@barrelsgd/api-client";
 import { authApiFetchResponse } from "@barrelsgd/auth/server";
@@ -75,3 +77,5 @@ const API_PREFIX = /^\/api\/v1/u;
 
 export const confirmActivation = (body: ActivationConfirm) =>
   authConfirmActivation({ body, client: transport }).unwrap();
+export const readStaffInvitation = (body: StaffInvitationToken) =>
+  authReadStaffInvitation({ body, client: transport }).unwrap();

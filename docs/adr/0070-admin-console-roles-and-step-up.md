@@ -177,6 +177,7 @@ Gated by the rule (each answers 403 `step_up_required` without a fresh code):
 | `POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}` | The same verification through the Events queue, gated so the rule cannot be walked around by using the other door. |
 | `POST`, `PATCH`, `DELETE /organisations/{id}/admin/members...` | Adding, re-roling or removing a member grants or removes access to the business's data. |
 | `PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members` | Printix access gives a person the gate and organiser tools. |
+| `PUT /carpark/admin/organisations/{id}/members/{membership}/access`, `POST /carpark/admin/organisations/{id}/members` | Parking access lets a person record how full a car park is, or change the car parks. |
 | `POST /printix/admin/events` that sends an `organisation_id` (not null) | Creating an event for an organisation gives its organisers the event, the same grant as the route below. Creation without an organisation stays ungated. |
 | `POST /printix/admin/events/{id}/pairings` | Creating a pairing issues a scanner credential. Revoking one stays open (below). |
 | `POST /organisations/admin/push-agents/pairing-codes` | A pairing code issues an on-site device credential for an organisation. |

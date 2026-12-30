@@ -47,6 +47,8 @@ interface AccountPageProps {
   readonly description?: string;
   /** Set on the security pages to show the secondary security links. */
   readonly securitySection?: SecuritySection;
+  /** "Step 3 of 4", above the title, on a page that is part of a short series. */
+  readonly step?: string;
   readonly title: string;
 }
 
@@ -60,6 +62,7 @@ export async function AccountPage({
   current,
   description,
   securitySection,
+  step,
   title,
 }: AccountPageProps) {
   // `proxy.ts` only checks that a cookie exists; an expired or revoked session
@@ -86,7 +89,14 @@ export async function AccountPage({
         id="main-content"
       >
         <header className="min-w-0 space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {step ? (
+            <p className="text-muted-foreground text-sm font-semibold">
+              {step}
+            </p>
+          ) : null}
+          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+            {title}
+          </h1>
           {description ? (
             <p className="text-muted-foreground">{description}</p>
           ) : null}

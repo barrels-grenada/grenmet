@@ -1,7 +1,8 @@
 "use client";
+import type { Route } from "next";
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
-import { useState, useTransition } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
@@ -10,6 +11,7 @@ import {
 } from "@/components/form-styles";
 import { usePageAccount } from "@/components/page-account";
 import { PasswordField } from "@/components/password-field";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-strength";
 import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
 import { addAccountPassword, sendAddPasswordCodeAction } from "../actions";
@@ -22,9 +24,23 @@ function codeButtonLabel(sending: boolean, sent: boolean): string {
   return sent ? "Send a new code" : "Email me a code";
 }
 
+/** The next step opens by itself; "back" does not return to a used form. */
+function GoOn({ href }: { readonly href: Route }) {
+  const router = useRouter();
+  useEffect(() => router.replace(href), [href, router]);
+  return (
+    <p className={noticeBoxClass} role="status">
+      Password added. <Link href={href}>Go on</Link>
+    </p>
+  );
+}
+
 interface AddPasswordFormProps {
+  /** Where a new member of staff goes on; elsewhere the page says it is done. */
+  readonly doneHref?: Route;
   /** The address a code is emailed to when the sign-in is older than a few minutes. */
   readonly email: string;
+  readonly minLength?: number;
   /** True when this session signed in with a code a moment ago: no code is needed. */
   readonly proofFresh: boolean;
 }
@@ -35,7 +51,12 @@ interface AddPasswordFormProps {
  * window also asks for a 6-digit code emailed to the account, on this same page.
  * The person stays signed in.
  */
-export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
+export function AddPasswordForm({
+  doneHref,
+  email,
+  minLength = MIN_PASSWORD_LENGTH,
+  proofFresh,
+}: AddPasswordFormProps) {
   const account = usePageAccount();
   const [needsCode, setNeedsCode] = useState(!proofFresh);
   const [codeSent, setCodeSent] = useState(false);
@@ -45,6 +66,7 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
   const [sending, startSending] = useTransition();
   const hydrated = useHydrated();
 
+  if (added && doneHref) return <GoOn href={doneHref} />;
   if (added) {
     return (
       <div className="space-y-5">
@@ -94,6 +116,10 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
           setError("Enter the 6-digit code we emailed you.");
           return;
         }
+        if (next.length < minLength) {
+          setError(`Use at least ${minLength} characters.`);
+          return;
+        }
         setError("");
         startAdding(async () => {
           try {
@@ -129,8 +155,9 @@ export function AddPasswordForm({ email, proofFresh }: AddPasswordFormProps) {
         autoComplete="new-password"
         id="new_password"
         label="New password"
+        minLength={minLength}
         name="new_password"
-        placeholder="At least 12 characters"
+        placeholder={`At least ${minLength} characters`}
         showStrength
       />
       {needsCode ? (

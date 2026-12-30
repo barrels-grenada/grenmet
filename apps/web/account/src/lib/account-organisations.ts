@@ -11,7 +11,7 @@ import { getAuthConfig } from "./auth-config";
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 
-function bearerClient(accessToken: string) {
+export function bearerClient(accessToken: string) {
   const config = getAuthConfig();
   // An isolated instance keeps one user's bearer token out of shared server state.
   const client = createClient({

@@ -31,7 +31,8 @@ export function SiteHeader({ viewer }: { viewer: Profile }) {
           <Link
             className={cn(
               buttonVariants({ variant: "ghost" }),
-              "hidden sm:inline-flex"
+              // No room beside the full menu on an upright tablet; the footer has it.
+              "hidden sm:max-md:inline-flex lg:inline-flex"
             )}
             href="/dash/events"
           >

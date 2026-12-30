@@ -378,6 +378,11 @@ ROUTES = [
     ("POST", f"/api/v1/organisations/admin/push-agents/{ID}/revoke", None),
     (
         "POST",
+        f"/api/v1/organisations/admin/join-requests/{ID}/decision",
+        {"accept": False},
+    ),
+    (
+        "POST",
         "/api/v1/organisations/admin/sites",
         {"organisation_id": "o", "key": "k", "name": "N", "turnstile_secret": "s"},
     ),

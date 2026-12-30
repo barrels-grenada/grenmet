@@ -151,7 +151,7 @@ export function problemMessage(problem: Problem): string {
     case "sign-in-expired":
       return "That sign-in did not finish or has expired. Try again.";
     case "no-access":
-      return "This account doesn't have access to Salesbus yet. Ask the business owner to add you.";
+      return "This account doesn't have access to Salesbus yet. Ask to join, and the business owner decides.";
     case "forbidden":
       return "Your role does not allow this. Ask the business owner.";
     case "not-found":

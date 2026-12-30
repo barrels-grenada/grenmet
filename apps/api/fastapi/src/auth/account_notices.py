@@ -175,3 +175,40 @@ def notify_staff_added(
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(built),
     )
+
+
+def notify_staff_invited(
+    session: AsyncSession,
+    *,
+    email: str,
+    organisation: str,
+    department: str,
+    job: str | None,
+    invited_by: str | None,
+    roles: tuple[str, ...],
+    url: str,
+) -> None:
+    """Queue the invitation: the first email to somebody who is new in the organisation.
+
+    Its kind stays ``broadcast``, as for the notice above: the receiver did not ask for
+    it, so a test environment holds it for everybody outside its list.
+    """
+    from src.auth import email_cards
+
+    built = email_cards.staff_invited(
+        organisation=organisation,
+        department=department,
+        job=job,
+        invited_by=invited_by,
+        roles=roles,
+        url=url,
+    )
+    notification_service.enqueue_email(
+        session=session,
+        kind="broadcast",
+        to_email=email,
+        subject=built.subject,
+        transactional=True,
+        template=layout.CARD_TEMPLATE,
+        props=layout.to_props(built),
+    )

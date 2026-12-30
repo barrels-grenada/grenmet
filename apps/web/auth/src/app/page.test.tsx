@@ -16,8 +16,8 @@ const redirect = vi.hoisted(() =>
   })
 );
 vi.mock("next/navigation", () => ({ redirect }));
-vi.mock("@/components/SignInForm", () => ({
-  SignInForm: ({
+vi.mock("@/components/password-sign-in", () => ({
+  PasswordSignIn: ({
     appName,
     askWhenSignedIn,
     codeHref,
@@ -40,18 +40,35 @@ vi.mock("@/components/SignInForm", () => ({
 }));
 vi.mock("@/components/EmailCodeForm", () => ({
   EmailCodeForm: ({
+    after,
     askWhenSignedIn,
+    identity,
+    intro,
+    options,
+    passwordHref,
     returnTo,
   }: {
+    after?: React.ReactNode;
     askWhenSignedIn?: boolean;
+    identity?: React.ReactNode;
+    intro?: React.ReactNode;
+    options?: React.ReactNode;
+    passwordHref?: string;
     returnTo: string | null;
   }) => (
-    <div
-      data-ask={String(askWhenSignedIn ?? false)}
-      data-testid="code-first-sign-in"
-    >
-      {returnTo}
-    </div>
+    <>
+      {identity}
+      {intro}
+      <div
+        data-ask={String(askWhenSignedIn ?? false)}
+        data-password-href={passwordHref ?? ""}
+        data-testid="code-first-sign-in"
+      >
+        {returnTo}
+      </div>
+      {options}
+      {after}
+    </>
   ),
 }));
 vi.mock("@/app/who-is-signing-in/actions", () => ({
@@ -83,6 +100,7 @@ vi.mock("@/components/auth-shell", () => ({
   ),
   AuthHeading: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
+vi.mock("@/components/passkey-sign-in", () => ({ PasskeySignIn: () => null }));
 const accountUrl = vi.hoisted(() =>
   vi.fn((path: string): string | null => `https://account.barrels.gd${path}`)
 );
@@ -121,7 +139,9 @@ it("shows a fresh sign-in despite an existing session when MFA reauthentication 
     })
   );
   expect(session).not.toHaveBeenCalled();
-  expect(screen.getByTestId("fresh-sign-in")).toHaveTextContent(returnTo);
+  // The same order as every other sign-in: the emailed code, not the password.
+  expect(screen.getByTestId("code-first-sign-in")).toHaveTextContent(returnTo);
+  expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
   expect(
     screen.getByRole("heading", { name: "Sign in to GMS Admin" })
   ).toBeInTheDocument();
@@ -264,7 +284,11 @@ it("offers the emailed-code option on a reauthentication step (#3080)", async ()
   const returnTo = "/continue?app=gaa-admin&state=s";
   render(
     await Home({
-      searchParams: Promise.resolve({ reauth: "1", returnTo }),
+      searchParams: Promise.resolve({
+        method: "password",
+        reauth: "1",
+        returnTo,
+      }),
     })
   );
   const href = screen
@@ -273,20 +297,28 @@ it("offers the emailed-code option on a reauthentication step (#3080)", async ()
   const link = new URL(href ?? "", "https://auth.test");
   expect(link.pathname).toBe("/");
   expect(link.searchParams.get("reauth")).toBe("1");
-  expect(link.searchParams.get("method")).toBe("code");
+  expect(link.searchParams.get("method")).toBeNull();
   expect(link.searchParams.get("returnTo")).toBe(returnTo);
 });
 
-it("shows the code form on a reauthentication step when the code is chosen, and keeps the way back to the password", async () => {
+it("shows the code form on a reauthentication step first, and keeps the way back to the password", async () => {
   const returnTo = "/continue?app=gaa-admin&state=s";
   render(
     await Home({
-      searchParams: Promise.resolve({ reauth: "1", method: "code", returnTo }),
+      searchParams: Promise.resolve({ reauth: "1", returnTo }),
     })
   );
   expect(session).not.toHaveBeenCalled();
   expect(screen.getByTestId("code-first-sign-in")).toHaveTextContent(returnTo);
-  const back = screen.getByRole("link", { name: "Sign in with a password" });
+  const back = screen.getByRole("link", {
+    hidden: true,
+    name: "Sign in with a password",
+  });
+  // The code step offers the same address.
+  expect(screen.getByTestId("code-first-sign-in")).toHaveAttribute(
+    "data-password-href",
+    back.getAttribute("href")
+  );
   const link = new URL(back.getAttribute("href") ?? "", "https://auth.test");
   expect(link.searchParams.get("reauth")).toBe("1");
   expect(link.searchParams.get("method")).toBe("password");
@@ -361,7 +393,7 @@ it("falls back to the plain heading when the registry is slow or down", async ()
 
 it.each([
   ["password", { method: "password" }],
-  ["reauthentication", { reauth: "1" }],
+  ["reauthentication password", { method: "password", reauth: "1" }],
 ])(
   "names the app from returnTo, not ?app=, on the %s screen too",
   async (_name, mode) => {

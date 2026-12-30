@@ -18,6 +18,12 @@ export function errorStatus(error: unknown): number | undefined {
   return undefined;
 }
 
+/** The API's stable `code` for a refusal, when it sends one. */
+export function errorCode(error: unknown): string | undefined {
+  if (!(isRecord(error) && isRecord(error.data))) return undefined;
+  return typeof error.data.code === "string" ? error.data.code : undefined;
+}
+
 const VALUE_ERROR_PREFIX = /^Value error, /u;
 /** The fixed `detail` of the documented request-validation 422. */
 const VALIDATION_FALLBACK = "Validation error";

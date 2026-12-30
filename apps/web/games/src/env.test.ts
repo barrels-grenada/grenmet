@@ -4,6 +4,7 @@ import { parseEnv, signInUrl } from "@/env";
 describe("games env", () => {
   it("defaults to the production origins", () => {
     expect(parseEnv({})).toEqual({
+      ACCOUNT_APP_URL: "https://account.barrels.gd",
       AUTH_APP_URL: "https://auth.barrels.gd",
       GAMES_SITE_URL: "https://games.barrels.gd",
     });

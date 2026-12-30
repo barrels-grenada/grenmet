@@ -79,6 +79,31 @@ class InvitationEmailMismatchError(AppException):
         )
 
 
+class JoinRequestNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Request not found", status.HTTP_404_NOT_FOUND)
+
+
+class JoinRequestUnmatchedError(AppException):
+    """Nobody can be let into an organisation that was not found (409)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "No organisation has this name, so there is nothing to join",
+            status.HTTP_409_CONFLICT,
+        )
+
+
+class TooManyJoinRequestsError(AppException):
+    def __init__(self) -> None:
+        super().__init__(
+            "You already have several open requests. Cancel one first",
+            status.HTTP_409_CONFLICT,
+        )
+        #: Clients match on this code, not on the wording of the message.
+        self.extra["code"] = "TOO_MANY_JOIN_REQUESTS"
+
+
 class AlreadyMemberError(AppException):
     def __init__(self) -> None:
         super().__init__(

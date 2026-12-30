@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.audit.service import set_actor, stage_setup_entry
-from src.auth import account_notices, app_service, assignments
+from src.auth import account_notices, app_service, assignments, staff_invitation
 from src.auth.delegation import (
     DEPARTMENT_AUTHORITY_ROLES,
     ordinary_role,
@@ -33,7 +33,13 @@ from src.baseline import service, setup_hooks
 from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
-from src.staff.models import Department, EmploymentRecord, EmploymentStatus
+from src.staff.models import (
+    Department,
+    EmploymentRecord,
+    EmploymentStatus,
+    Grade,
+    Organisation,
+)
 from src.staff.service import employment_for
 from src.utils.datetime import utc_now
 
@@ -245,6 +251,34 @@ async def add_staff(
     return result
 
 
+async def _invite(
+    session: AsyncSession,
+    actor: User,
+    user: User,
+    employment: EmploymentRecord,
+    department_name: str,
+    roles: list[str],
+) -> None:
+    """The invitation email, for somebody who is new in this organisation."""
+    organisation = await session.get(Organisation, employment.organisation_id)
+    grade = (
+        await session.get(Grade, employment.grade_id) if employment.grade_id else None
+    )
+    assert organisation is not None  # the department belongs to it
+    account_notices.notify_staff_invited(
+        session,
+        email=user.email,
+        organisation=organisation.name,
+        department=department_name,
+        job=grade.label if grade else None,
+        invited_by=actor.full_name or None,
+        roles=tuple(roles),
+        url=await staff_invitation.issue(
+            session, user=user, actor=actor, organisation_id=organisation.id
+        ),
+    )
+
+
 async def _add(
     session: AsyncSession,
     actor: User,
@@ -349,7 +383,10 @@ async def _add(
             "roles_already_held": held,
         },
     )
-    if changed:
+    new_here = created or before is None or approved
+    if new_here:
+        await _invite(session, actor, user, employment, department_name, granted)
+    elif changed:
         account_notices.notify_staff_added(
             session,
             email=user.email,
@@ -362,6 +399,10 @@ async def _add(
         done.append("approved")
     if granted:
         done.append("roles granted: " + ", ".join(granted))
+    if new_here:
+        done.append(
+            f"invitation sent, it works for {staff_invitation.LIFETIME_DAYS} days"
+        )
     return StaffAddResult(
         user_id=user.id,
         email=user.email,

@@ -35,7 +35,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal, DecimalException
 from typing import Any, Literal
 
-from . import cl1_import, derive, public, rules, value_limits
+from . import cl1_import, derive, public, rules, sheet_rows, value_limits
 from .schemas import SynopValidationIssue
 
 RowStatus = Literal["ready", "blocked", "empty", "unreadable"]
@@ -151,7 +151,7 @@ def _decimal(cell: str) -> Decimal | None:
     return value if near else None
 
 
-_shown = cl1_import.shown
+_shown = sheet_rows.shown
 
 
 def _tenths(value: Decimal) -> int | None:

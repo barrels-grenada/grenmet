@@ -17,6 +17,7 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
+import Link from "next/link";
 import type {
   ChangeEvent,
   ClipboardEvent,
@@ -79,6 +80,8 @@ export type SaveStatus =
   | "unchecked"
   /** Pressed without signal: nothing left this page. */
   | "offline"
+  /** The register keeps the hour as an archive record. */
+  | "archived"
   | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
@@ -143,6 +146,11 @@ interface Props {
   issues: ValidationIssue[];
   metarPreview: string;
   observedAt: string;
+  /**
+   * The form is for an hour of the paper archive: no approval here, no sending and no
+   * report to copy. The page around it has the heading, the date and what came of a save.
+   */
+  oldHour?: boolean;
   onBack: () => void;
   /** Close every question that is open: what it was about has changed. */
   onCloseQuestions: () => void;
@@ -357,6 +365,7 @@ export function ERegisterWorkbook({
   send,
   metarPreview,
   expectedMetar,
+  oldHour = false,
   onBack,
   onCloseQuestions,
   onOpenSign,
@@ -377,6 +386,7 @@ export function ERegisterWorkbook({
   const formId = useId();
   const hourHint = pastWeatherHint(values.time_utc ?? observedAt.slice(11, 13));
   const saving = saveStatus === "saving";
+  const saveLabel = oldHour ? "Send for approval" : "Save draft";
   const awaitingReplacement = replacement !== undefined;
   const errors = issues.filter(
     (issue) => (issue.severity ?? "error") === "error"
@@ -740,15 +750,17 @@ export function ERegisterWorkbook({
   );
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col items-start gap-3">
-        <PageHeader title="Weather Electronic Register" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => onBack()} variant="outline">
-            Observation archive
-          </Button>
-          <Button aria-current="page">New observation</Button>
+      {oldHour ? null : (
+        <div className="flex flex-col items-start gap-3">
+          <PageHeader title="Weather Electronic Register" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => onBack()} variant="outline">
+              Observation archive
+            </Button>
+            <Button aria-current="page">New observation</Button>
+          </div>
         </div>
-      </div>
+      )}
 
       <form className="flex flex-col gap-6" id={formId} onSubmit={onSubmit}>
         <fieldset
@@ -762,7 +774,11 @@ export function ERegisterWorkbook({
                   approval?.valuesApproved ? (
                     <Badge variant="light-success">Approved</Badge>
                   ) : (
-                    <Badge variant="light-info">Draft · QC required</Badge>
+                    <Badge variant="light-info">
+                      {oldHour
+                        ? "Old hour · needs approval"
+                        : "Draft · QC required"}
+                    </Badge>
                   )
                 }
                 className="w-fit max-w-full"
@@ -839,7 +855,7 @@ export function ERegisterWorkbook({
                 )}
                 values={values}
               />
-              {onSaveStationSettings ? null : (
+              {onSaveStationSettings || oldHour ? null : (
                 <PendingSettingsNote settings={stationSettings} />
               )}
             </div>
@@ -983,7 +999,7 @@ export function ERegisterWorkbook({
                 variant={approval ? "outline" : "default"}
               >
                 <Save />
-                {saving ? "Saving…" : "Save draft"}
+                {saving ? "Saving…" : saveLabel}
               </Button>
               {approval ? (
                 <Button
@@ -1115,6 +1131,16 @@ export function ERegisterWorkbook({
               {NOT_SENT}
             </p>
           )}
+          {saveStatus === "archived" && (
+            <p className="text-destructive text-xs" role="alert">
+              Nothing was saved: the register keeps this hour as an archive
+              record. Correct it on the{" "}
+              <Link className="underline" href="/wxproducts/hourly/old">
+                Old observations
+              </Link>{" "}
+              page, where another person approves the correction.
+            </p>
+          )}
           {saveStatus === "error" && (
             <p className="text-destructive text-xs" role="alert">
               Draft could not be saved. Check the API and try again.
@@ -1134,93 +1160,95 @@ export function ERegisterWorkbook({
           />
         </fieldset>
       ) : null}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <SectionCard
-          action={<Badge variant="secondary">Preview</Badge>}
-          title="SYNOP"
-        >
-          <div className="space-y-3 p-4">
-            <p className="text-muted-foreground text-xs">
-              WMO encoder will generate this after code-table and cross-field
-              validation.
-            </p>
-            <code className="bg-muted text-muted-foreground block rounded-lg px-3 py-3 font-mono text-xs">
-              Pending validation · {station.number} ·{" "}
-              {observedAt.replace("T", " ")} UTC
-            </code>
-          </div>
-        </SectionCard>
-        <SectionCard
-          action={
-            <Badge variant="secondary">
-              {expectedMetar ? "Checked" : "Preview"}
-            </Badge>
-          }
-          title="METAR / SPECI"
-        >
-          <div className="space-y-3 p-4">
-            <p className="text-muted-foreground text-xs">
-              Built from the observation (SPECI is a special report: the same
-              elements are checked). Copy it, or type the report you send; each
-              element that differs from the observation is flagged.
-            </p>
-            <code className="bg-muted block rounded-lg px-3 py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap">
-              <CodedReport text={expectedMetar ?? metarPreview} />
-            </code>
-            {correctionInDoubt && (
-              <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">
-                This entry replaced an earlier one, and the register cannot tell
-                whether that one was approved. If its report already went out,
-                add COR after METAR before you send this one.
+      {oldHour ? null : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <SectionCard
+            action={<Badge variant="secondary">Preview</Badge>}
+            title="SYNOP"
+          >
+            <div className="space-y-3 p-4">
+              <p className="text-muted-foreground text-xs">
+                WMO encoder will generate this after code-table and cross-field
+                validation.
               </p>
-            )}
-            <div className="flex gap-2">
-              <Input
-                aria-label="METAR or SPECI as sent"
-                className="font-mono text-xs"
-                disabled={approval?.busy || saving}
-                // It stands below the form and is saved with it: tied to it, a change
-                // is seen while the form waits to be sent.
-                form={formId}
-                maxLength={400}
-                name="metar_text"
-                onKeyDown={(event) => {
-                  // Enter saves nothing here, as in any field outside a form.
-                  if (event.key === "Enter") event.preventDefault();
-                }}
-                {...entryEvents(
-                  values.metar_text ?? "",
-                  { cell: "metar_text", field: "metar_text" },
-                  (text) => {
-                    onValueChange("metar_text", text);
-                    changed("metar_text", []);
-                  }
-                )}
-                placeholder="METAR TGPY 071200Z 07015KT 9999 FEW018 28/21 Q1016="
-                value={values.metar_text ?? ""}
-              />
-              <Button onClick={copyMetar} type="button" variant="outline">
-                {copyLabel}
-              </Button>
-              <span
-                aria-live="polite"
-                className="sr-only"
-                data-testid="copy-status"
-              >
-                {copyStatus}
-              </span>
+              <code className="bg-muted text-muted-foreground block rounded-lg px-3 py-3 font-mono text-xs">
+                Pending validation · {station.number} ·{" "}
+                {observedAt.replace("T", " ")} UTC
+              </code>
             </div>
-            {metarIssues.map(({ key, message }) => (
-              <p
-                className="text-xs text-amber-700 dark:text-amber-400"
-                key={key}
-              >
-                {message}
+          </SectionCard>
+          <SectionCard
+            action={
+              <Badge variant="secondary">
+                {expectedMetar ? "Checked" : "Preview"}
+              </Badge>
+            }
+            title="METAR / SPECI"
+          >
+            <div className="space-y-3 p-4">
+              <p className="text-muted-foreground text-xs">
+                Built from the observation (SPECI is a special report: the same
+                elements are checked). Copy it, or type the report you send;
+                each element that differs from the observation is flagged.
               </p>
-            ))}
-          </div>
-        </SectionCard>
-      </div>
+              <code className="bg-muted block rounded-lg px-3 py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap">
+                <CodedReport text={expectedMetar ?? metarPreview} />
+              </code>
+              {correctionInDoubt && (
+                <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">
+                  This entry replaced an earlier one, and the register cannot
+                  tell whether that one was approved. If its report already went
+                  out, add COR after METAR before you send this one.
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Input
+                  aria-label="METAR or SPECI as sent"
+                  className="font-mono text-xs"
+                  disabled={approval?.busy || saving}
+                  // It stands below the form and is saved with it: tied to it, a change
+                  // is seen while the form waits to be sent.
+                  form={formId}
+                  maxLength={400}
+                  name="metar_text"
+                  onKeyDown={(event) => {
+                    // Enter saves nothing here, as in any field outside a form.
+                    if (event.key === "Enter") event.preventDefault();
+                  }}
+                  {...entryEvents(
+                    values.metar_text ?? "",
+                    { cell: "metar_text", field: "metar_text" },
+                    (text) => {
+                      onValueChange("metar_text", text);
+                      changed("metar_text", []);
+                    }
+                  )}
+                  placeholder="METAR TGPY 071200Z 07015KT 9999 FEW018 28/21 Q1016="
+                  value={values.metar_text ?? ""}
+                />
+                <Button onClick={copyMetar} type="button" variant="outline">
+                  {copyLabel}
+                </Button>
+                <span
+                  aria-live="polite"
+                  className="sr-only"
+                  data-testid="copy-status"
+                >
+                  {copyStatus}
+                </span>
+              </div>
+              {metarIssues.map(({ key, message }) => (
+                <p
+                  className="text-xs text-amber-700 dark:text-amber-400"
+                  key={key}
+                >
+                  {message}
+                </p>
+              ))}
+            </div>
+          </SectionCard>
+        </div>
+      )}
     </div>
   );
 }

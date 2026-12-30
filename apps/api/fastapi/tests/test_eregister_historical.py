@@ -10,7 +10,7 @@ import argparse
 import asyncio
 import json
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -183,9 +183,10 @@ async def test_a_historical_record_can_be_reviewed_and_queried(
 
 
 @pytest.mark.usefixtures("incoming", "recipients")
-async def test_a_correction_of_a_historical_record_is_historical_and_never_sent(
+async def test_a_historical_record_is_never_sent_or_corrected_by_one_person(
     send_client: tuple[httpx.AsyncClient, User],
 ) -> None:
+    """Its correction, by two people, is in ``test_eregister_old_hours``."""
     client, _ = send_client
     original = await save(client)
     await set_state(original, "historical")
@@ -193,21 +194,16 @@ async def test_a_correction_of_a_historical_record_is_historical_and_never_sent(
     corrected = await client.post(
         qc_url(original, "correct"), json={"body": fixed, "reason": "typo"}
     )
-    assert corrected.status_code == 201, corrected.text
-    new = corrected.json()["id"]
-    assert corrected.json()["state"] == "historical"
-    assert corrected.json()["allowed_actions"] == ["correct"]
-    listed = {
-        o["id"]: o["state"] for o in (await client.get(OBS_URL)).json()["observations"]
-    }
-    assert listed == {original: "superseded", new: "historical"}
-    accept = await client.post(qc_url(new, "accept"))
+    assert corrected.status_code == 409
+    accept = await client.post(qc_url(original, "accept"))
     assert accept.status_code == 409
     assert accept.json()["detail"] == "Cannot accept an observation that is historical"
     for action in ("email", "publish"):
-        sent = await client.post(f"{OBS_URL}/{new}/{action}")
+        sent = await client.post(f"{OBS_URL}/{original}/{action}")
         assert sent.status_code == 409, (action, sent.text)
         assert sent.json()["detail"] == "A historical observation cannot be sent"
+    listed = (await client.get(OBS_URL)).json()["observations"]
+    assert [(o["id"], o["state"]) for o in listed] == [(original, "historical")]
 
 
 # --- list: date range and state filter ---------------------------------------------
@@ -733,6 +729,29 @@ async def test_a_run_never_writes_over_a_correction_saved_at_that_moment(
     assert kept["air"] == "290"
 
 
+async def correct_by_two(
+    client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    original: Mapping[str, Any],
+    fixed: dict[str, Any],
+) -> None:
+    url = "/api/v1/eregister/org/old-hours"
+    sent = await client.post(
+        f"{url}/corrections",
+        json={
+            "observation_id": str(original["id"]),
+            "updated_at": original["updated_at"].isoformat(),
+            "workbook": fixed,
+            "reason": "typo",
+        },
+    )
+    assert sent.status_code == 204, sent.text
+    [waiting] = await register_rows("SELECT id FROM old_hours")
+    await as_staff(db_async)
+    done = await client.post(f"{url}/approve", json={"ids": [str(waiting["id"])]})
+    assert done.json()["approved"] == 1, done.text
+
+
 @pytest.mark.parametrize("state", ["draft", "historical"])
 async def test_a_later_run_never_writes_over_a_persons_correction(
     send_client: tuple[httpx.AsyncClient, User],
@@ -742,12 +761,18 @@ async def test_a_later_run_never_writes_over_a_persons_correction(
     """A correction is a person's work, also when its notes still hold the import's mark."""
     client, importer = send_client
     await import_hours(db_async, importer, cl1_tests.cells(c3=8), state=state)
-    [original] = await register_rows("SELECT id, body FROM register_observations")
-    corrected = await client.post(
-        qc_url(str(original["id"]), "correct"),
-        json={"body": {**original["body"], "air_temp": "290"}, "reason": "typo"},
+    [original] = await register_rows(
+        "SELECT id, body, updated_at FROM register_observations"
     )
-    assert corrected.status_code == 201, corrected.text
+    fixed = {**original["body"], "air_temp": "290"}
+    if state == "draft":
+        corrected = await client.post(
+            qc_url(str(original["id"]), "correct"),
+            json={"body": fixed, "reason": "typo"},
+        )
+        assert corrected.status_code == 201, corrected.text
+    else:
+        await correct_by_two(client, db_async, original, fixed)
     # The screens rewrite the mark; a correction saved without that still has it.
     await register_exec(
         "UPDATE register_observations SET body = jsonb_set(body, '{notes}', :notes)"

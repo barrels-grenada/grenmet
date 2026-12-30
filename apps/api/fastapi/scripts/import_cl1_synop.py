@@ -44,7 +44,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from src.auth.models import User
 from src.config import settings
 from src.database import async_session_factory
-from src.eregister import cl1_import, database, historical, stations
+from src.eregister import cl1_import, database, historical, sheet_rows, stations
 from src.eregister.config import eregister_settings
 
 PROTECTED_DATABASES = {"app", "app_prod", "app_staging", "app_test", "postgres"}
@@ -292,7 +292,7 @@ async def run(args: argparse.Namespace, rows: list[tuple[int, list[str]]]) -> No
             utc_offset_hours=args.utc_offset_hours,
             archive=args.historical,
         )
-    except cl1_import.Cl1FormatError as exc:
+    except sheet_rows.Cl1FormatError as exc:
         raise SystemExit(f"Nothing is saved from {args.csv}: {exc}") from exc
     summary(reports)
     if args.report:
@@ -338,13 +338,13 @@ def main() -> None:
     )
     args = parser.parse_args()
     try:
-        rows = cl1_import.read_sheet(Path(args.csv).read_text(encoding="utf-8-sig"))
+        rows = sheet_rows.read_sheet(Path(args.csv).read_text(encoding="utf-8-sig"))
     except UnicodeDecodeError as exc:
         raise SystemExit(
             f"Cannot read {args.csv}: it is not UTF-8 text. In Excel, save the sheet as "
             '"CSV UTF-8 (Comma delimited)".'
         ) from exc
-    except (OSError, cl1_import.Cl1FormatError) as exc:
+    except (OSError, sheet_rows.Cl1FormatError) as exc:
         raise SystemExit(f"Cannot read {args.csv}: {exc}") from exc
     asyncio.run(run(args, rows))
 

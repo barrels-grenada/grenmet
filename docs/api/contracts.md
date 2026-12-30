@@ -3276,6 +3276,11 @@ is pending"): accepting the correction drops the held file (`failed`, "Replaced 
 correction before it was delivered"); rejecting the correction releases it so the
 original reading is retried as before.
 
+`POST /api/v1/eregister/observations` answers 422 (`needs_second_person`) for a new
+SYNOP of before 1 January 2027 00 UTC that is more than 7 days old: such an hour is
+entered as an old hour (`/api/v1/eregister/org/old-hours`). A draft that the register
+has already can still be saved.
+
 `POST .../{id}/bufr-override` (`eregister.bufr.override`, never the observer of the observation or
 of any observation it corrects) records a reviewer
 override of a failed or mismatched BUFR check with a required reason of 10 to 500

@@ -173,12 +173,15 @@ def _text(workbook: dict[str, Any], name: str) -> str:
     return raw.strip() if isinstance(raw, str) else ""
 
 
-async def observed_days(station: str, first: date, last: date) -> list[ObservedDay]:
-    """One entry per Grenada day in ``first`` to ``last`` with an approved reading."""
+async def observed_days(
+    station: str, first: date, last: date
+) -> list[ObservedDay] | None:
+    """One entry per Grenada day in ``first`` to ``last`` with an approved reading;
+    ``None`` without a register database."""
     session = register_database.create_session()
     if session is None:
         await cron_monitor.missing_database("score_forecasts", "EREGISTER_DATABASE_URL")
-        return []
+        return None
     # The night that ends on the first day begins the evening before.
     start = _local_midnight(first) - timedelta(hours=6) - public.EARLY
     # The rain and the minimum of the last day are in the report of the next morning.

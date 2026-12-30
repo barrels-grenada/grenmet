@@ -12,8 +12,9 @@ supplies an optional native IFS temperature reference for MBIA (#2426).
 Plain data in, plain data out. Days are Grenada calendar days (UTC-4 all year).
 An unregistered source returns an empty list or ``None`` for a single day.
 If a registered forecast or observation source lacks its database address,
-the deployed worker fails the scoring job. Local and test runs return an
-empty list. A missing observation is not zero rainfall and a missing forecast
+the deployed worker fails the scoring job. In local and test runs the forecasts are
+then an empty list and the observations ``None``, so that stored scores stay as they
+are. A missing observation is not zero rainfall and a missing forecast
 is not a correct one.
 """
 
@@ -133,8 +134,9 @@ def correction_number(text: str) -> int:
 
 #: ``(first day, last day)`` inclusive to one forecast per day that has one.
 ForecastSource = Callable[[date, date], Awaitable[list[ForecastDay]]]
-#: ``(station, first day, last day)`` inclusive to one entry per day with a record.
-ObservationSource = Callable[[str, date, date], Awaitable[list[ObservedDay]]]
+#: ``(station, first day, last day)`` inclusive to one entry per day with a record;
+#: ``None`` when the register cannot be asked, which is not a register without readings.
+ObservationSource = Callable[[str, date, date], Awaitable[list[ObservedDay] | None]]
 #: Main database session and target Grenada day to a complete day-ahead estimate.
 ReferenceSource = Callable[[AsyncSession, date], Awaitable[NativeReference | None]]
 #: ``(main database session, organisation, aerodrome, start, stop)`` to the original
@@ -201,8 +203,10 @@ async def forecast_days(first: date, last: date) -> list[ForecastDay]:
     return [] if _forecasts is None else await _forecasts(first, last)
 
 
-async def observed_days(station: str, first: date, last: date) -> list[ObservedDay]:
-    return [] if _observations is None else await _observations(station, first, last)
+async def observed_days(
+    station: str, first: date, last: date
+) -> list[ObservedDay] | None:
+    return None if _observations is None else await _observations(station, first, last)
 
 
 async def native_reference(session: AsyncSession, day: date) -> NativeReference | None:

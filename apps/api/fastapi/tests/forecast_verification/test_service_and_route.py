@@ -154,6 +154,28 @@ async def test_a_rerun_fills_in_a_late_approval_and_adds_no_rows(
     assert stored[day].rain_outcome == "hit"
 
 
+async def test_a_run_without_the_register_leaves_the_scores_as_they_are(
+    db_async: AsyncSession, sources: Sources, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    day = TODAY - timedelta(days=1)
+    sources.forecasts = [_forecast(day, "31", "24", True)]
+    sources.observed = [_obs(day, "30.0", "24.0", "5.0")]
+    assert await service.score_recent(db_async, today=TODAY) == 1
+
+    async def no_register(_station: str, _first: date, _last: date) -> None:
+        return None
+
+    monkeypatch.setattr(verification_sources, "_observations", no_register)
+    assert await service.score_recent(db_async, today=TODAY) == 0
+
+    row = (await _stored(db_async))[day]
+    await db_async.refresh(row)
+    assert (row.observed_max_c, row.max_abs_error_c) == (
+        Decimal("30.0"),
+        Decimal("1.0"),
+    )
+
+
 async def test_a_corrected_observation_replaces_the_score(
     db_async: AsyncSession, sources: Sources
 ) -> None:

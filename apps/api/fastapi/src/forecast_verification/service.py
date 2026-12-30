@@ -172,12 +172,16 @@ async def score_recent(session: AsyncSession, *, today: date) -> int:
     await end_transaction(session)
     forecasts = await verification_sources.forecast_days(first, last)
     # Two days more before, for persistence.
-    observed = {
-        row.day: row
-        for row in await verification_sources.observed_days(
-            MBIA_STATION, first - timedelta(days=2), last
+    readings = await verification_sources.observed_days(
+        MBIA_STATION, first - timedelta(days=2), last
+    )
+    if readings is None:  # writing now would empty the observations already stored
+        logger.warning(
+            "Forecast verification cannot read the observations",
+            extra={"area": "forecast_verification"},
         )
-    }
+        return 0
+    observed = {row.day: row for row in readings}
     values = [_row(forecast, observed, today=today) for forecast in forecasts]
     # A statement holds at most 32,767 values: a long range goes in parts.
     for start in range(0, len(values), WRITE_ROWS):

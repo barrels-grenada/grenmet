@@ -645,7 +645,7 @@ async def test_trace_rain_is_zero_and_no_register_database_is_empty(
     (day,) = await register_source.observed_days("78958", DAY, DAY)
     assert day.rain_mm == Decimal("0.0")
     monkeypatch.setattr(register_database, "create_session", lambda: None)
-    assert await register_source.observed_days("78958", DAY, DAY) == []
+    assert await register_source.observed_days("78958", DAY, DAY) is None
 
 
 async def test_the_wind_runs_from_seven_to_seven(register: AsyncSession) -> None:

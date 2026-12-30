@@ -42,6 +42,8 @@ export type AlertsResult =
       activeCount: number;
       /** Parts that start later, also of a warning in effect. Name them with their start. */
       later?: LaterWarning[];
+      /** Set on a page without an answer: more may be in effect than it knows. */
+      mayBeMore?: true;
     }
   | { status: "unavailable" };
 
@@ -50,6 +52,45 @@ export function laterWarnings(result: AlertsResult): LaterWarning[] {
   return result.status === "ok"
     ? (result.later ?? []).filter((alert) => alert.status === "Actual")
     : [];
+}
+
+/** When the next warning or part starts or ends (epoch ms); undefined when none does. */
+export function nextWarningChange(result: AlertsResult): number | undefined {
+  if (result.status !== "ok") return undefined;
+  const later = result.later ?? [];
+  const times = [
+    ...result.groups.flatMap((group) => group.alerts),
+    ...later,
+  ].flatMap((alert) => (alert.expires ? [Date.parse(alert.expires)] : []));
+  times.push(...later.map((alert) => Date.parse(alert.starts)));
+  const known = times.filter((time) => !Number.isNaN(time));
+  return known.length > 0 ? Math.min(...known) : undefined;
+}
+
+/**
+ * What a page shows of the warnings, as one text to compare: an open page asks
+ * `/api/alerts/version` for the present one and reads itself again when they differ.
+ * An Update or Cancel is a new CAP message, so the identifiers tell a change; the words
+ * tell when a warning goes on to its next part.
+ */
+export function warningVersion(result: AlertsResult): string {
+  if (result.status !== "ok") return result.status;
+  const shown = [
+    ...result.groups.flatMap((group) => group.alerts),
+    ...(result.later ?? []),
+  ];
+  return JSON.stringify(
+    shown.map((alert) => [
+      alert.identifier,
+      alert.status,
+      alert.severity,
+      alert.event,
+      alert.headline,
+      alert.areas,
+      alert.expires,
+      "starts" in alert ? alert.starts : null,
+    ])
+  );
 }
 
 /** The result as a page about some hazards shows it: the named groups alone. */
@@ -144,12 +185,14 @@ export function alertsSummary(
     return withLater(noWarningsSummary(green), laterWarnings(result).length);
   }
   const level = alertsLevel(result);
-  const count = `${result.activeCount} active`;
+  const count = result.mayBeMore
+    ? "Alerts in effect"
+    : `${result.activeCount} active`;
   // A count with no alert detail has no level to name; never pair it with
   // "No active alerts".
   return level === "none" || level === "unknown"
     ? count
-    : `${WARNING_LEVEL_LABEL[level]} · ${count}`;
+    : WARNING_LEVEL_LABEL[level] + (result.mayBeMore ? "" : ` · ${count}`);
 }
 
 /**

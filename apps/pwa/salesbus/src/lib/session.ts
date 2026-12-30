@@ -52,7 +52,8 @@ export class VanSession extends PhoneSession<SessionLoginResponse> {
       api: {
         connect: (getHeaders) =>
           configureApiClient({ baseURL: options.origin, getHeaders }),
-        logout: (body, signal) => authLogoutSession({ body, signal }),
+        logout: (session_token, signal) =>
+          authLogoutSession({ body: { session_token }, signal }),
         refresh: async (session_token, signal) => {
           const { data } = await authRefreshSession({
             body: { session_token },

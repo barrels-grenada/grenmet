@@ -1,9 +1,20 @@
-import { warningLevelHeading } from "@barrelsgd/gms/warning-levels";
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
+import {
+  AsPartsChange,
+  WhileKnown,
+  WhilePartStatusKnown,
+} from "@/components/in-force";
+import { ReadOften } from "@/components/keep-current";
+import { LevelHeading } from "@/components/level-heading";
 import { fetchPublicAlert } from "@/lib/cap";
 import { cn } from "@/lib/utils";
-import { toWarningDetail, warningHref } from "@/lib/warning-detail";
+import type { WarningDetail } from "@/lib/warning-detail";
+import {
+  detailsAtEachChange,
+  toWarningDetail,
+  warningHref,
+} from "@/lib/warning-detail";
 
 const FRAME = "ui-card flex flex-col gap-2 p-4";
 
@@ -23,6 +34,7 @@ export async function LinkedAlert({
   if (result.status !== "ok") {
     return (
       <p className={cn(FRAME, className)} role="status">
+        {result.status === "unavailable" && <ReadOften />}
         {result.status === "not-found"
           ? "The warning this post refers to is no longer published."
           : "The warning this post refers to can't be loaded right now."}{" "}
@@ -32,9 +44,39 @@ export async function LinkedAlert({
       </p>
     );
   }
-  const detail = toWarningDetail(result.alert);
+  const now = new Date();
+  const detail = toWarningDetail(result.alert, now);
   if (!detail) return null;
-  const replaced = Boolean(result.alert.replaced_by_identifier);
+  const box = (shown: WarningDetail) => (
+    <LinkedBox
+      className={className}
+      detail={shown}
+      replaced={Boolean(result.alert.replaced_by_identifier)}
+    />
+  );
+  const { later, unknownFrom } = detailsAtEachChange(result.alert, now);
+  return (
+    <AsPartsChange
+      later={later.map((next) => ({
+        from: next.from,
+        shown: box(next.detail),
+      }))}
+      unknownFrom={unknownFrom}
+    >
+      {box(detail)}
+    </AsPartsChange>
+  );
+}
+
+function LinkedBox({
+  className,
+  detail,
+  replaced,
+}: {
+  className?: string;
+  detail: WarningDetail;
+  replaced: boolean;
+}) {
   // An All Clear warns of nothing: no word here may read as a warning in effect.
   const allClear = detail.level === "all-clear";
   const [now, later] = allClear
@@ -42,6 +84,16 @@ export async function LinkedAlert({
     : ["In effect", "Starts"];
   const running = detail.startsLater ? `${later} ${detail.startsLater}` : now;
   const state = detail.ended ? "Ended" : running;
+  const current = !(allClear || replaced || detail.ended || detail.startsLater);
+  const chip = (
+    <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">
+      {allClear && !replaced && !detail.ended ? (
+        <WhileKnown over="All clear issued">{state}</WhileKnown>
+      ) : (
+        (replaced && "Replaced") || state
+      )}
+    </span>
+  );
   const what = allClear ? "message" : "warning";
   // The box opens with one part. The others are named too: a warning to come must
   // never stand behind the words "All clear" alone.
@@ -51,12 +103,11 @@ export async function LinkedAlert({
       aria-label={`Official ${what}: ${detail.event}`}
       className={cn(FRAME, className)}
     >
+      <ReadOften />
       <p className="ui-kicker text-gm-heading flex flex-wrap items-center gap-2">
         <ShieldAlertIcon aria-hidden="true" className="size-4" />
         Official {what}
-        <span className="bg-gm-surface-panel text-caption leading-caption rounded-full px-2 py-0.5 font-bold tracking-normal normal-case">
-          {replaced ? "Replaced" : state}
-        </span>
+        {current ? <WhilePartStatusKnown>{chip}</WhilePartStatusKnown> : chip}
       </p>
       <p className="text-body-base text-gm-heading leading-body-base font-bold">
         {detail.headline}
@@ -78,7 +129,7 @@ export async function LinkedAlert({
             {others.map((part) => (
               <li key={part.id}>
                 <span className="font-semibold">
-                  {warningLevelHeading(part.level)}
+                  <LevelHeading level={part.level} />
                 </span>
                 : {part.headline}.{" "}
                 {part.areas.length > 0
@@ -92,7 +143,7 @@ export async function LinkedAlert({
       )}
       <Link
         className="text-body text-gm-blue-ink leading-body w-fit font-semibold underline"
-        href={warningHref(identifier) as never}
+        href={warningHref(detail.identifier) as never}
       >
         Read the {what}
       </Link>

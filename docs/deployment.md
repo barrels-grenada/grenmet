@@ -650,8 +650,8 @@ are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `pub
 sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
 keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
 The docs app is a static export (`output: "export"`), like Elections.
-Cloudflare Pages serves it: `barrels-docs` since 28 Dec 2026 and `barrels-docs-staging`. The
-DigitalOcean `web-docs` container still runs as the way back
+Cloudflare Pages serves it: `barrels-docs` since 28 Dec 2026 and `barrels-docs-staging`. Its
+container on the server is retired
 ([`operations/pages-cutover.md`](operations/pages-cutover.md)).
 
 | Setting | Value |
@@ -671,10 +671,6 @@ overrides both.
 
 Known gaps, accepted for the interim:
 
-- **Feedback on the staging DigitalOcean container** (`docs.staging`) is built with the
-  production API address by default (the image's `NEXT_PUBLIC_API_URL` build argument), so
-  it reaches `api.barrels.gd`, which does not list the staging docs origin in CORS. The
-  answer is refused until the container is removed. Accepted for the interim.
 - **Pages preview hosts (`*.pages.dev`) are not on any CORS list** (production or staging),
   so feedback fails on previews. Production (`docs.barrels.gd`) works.
 
@@ -699,11 +695,11 @@ pull request's file list (never from the artifact), allows only the projects `ba
 `commit`, refuses an artifact with `_worker.js`, `_routes.json`, a `functions` folder,
 `wrangler.*` files or symlinks (`scripts/ci/pages-preview/check-artifact.mjs`), installs a
 pinned wrangler with `npm install --ignore-scripts`, and deploys with `--branch
-pr-<number>`: a branch preview at `https://pr-<number>.<project>.pages.dev`, never
+pr-<number>`: a branch preview at `https://pr-<number>.<subdomain>.pages.dev`, never
 production (the production branch is `main`). Fork and Dependabot pull requests are skipped.
 One comment per pull request carries the address and the result of the UI smoke, which runs
 against the preview (`UI_SMOKE_BASE_URL`). The deploy workflow is on `main`, so previews work. To add an app, add it to `PREVIEW_APPS` in `scripts/ci/pages-preview/plan.mjs`, to the
-allowlist in the deploy workflow and to the build workflow's artifacts, once its Pages
+allowlist and download steps in the deploy workflow and to the build workflow's artifacts, once its Pages
 project name and build variables are checked. Docs, Elections, Babydoll, Shop Keeper and
 Salesbus are listed there as not yet.
 Cleanup: nothing needs to run for previews to work. Pages keeps every preview deployment;
@@ -713,7 +709,7 @@ delete old ones in the dashboard or through the Pages deployments API if the lis
 
 `apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
 above, served by Cloudflare Pages (ADR-0073 phase 1, #2658): `barrels-signal` since
-27 Dec 2026 and `barrels-signal-staging`. The `web-signal` container still runs as the way back
+27 Dec 2026 and `barrels-signal-staging`. Its container on the server is retired
 ([`operations/pages-cutover.md`](operations/pages-cutover.md)).
 
 | Setting | Value |
@@ -749,27 +745,19 @@ Known gaps, accepted for the interim:
 - **Sign-in is removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
   `SIGNAL_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
 - **Run-time settings.** The page loads `/runtime-env.js` like the other apps, and
-  `src/lib/env.ts` prefers it over the value inlined at build time. The container writes it
-  at start-up from its own `NEXT_PUBLIC_*` environment (API origin, PostHog key and host,
-  release, Turnstile key, Sentry), served `no-store`, so one image serves staging and
-  production and no API build argument is needed. The Pages build writes a static copy from
+  `src/lib/env.ts` prefers it over the value inlined at build time. The Pages build writes it from
   its build variables (`scripts/pages-headers.mjs`), so add `NEXT_PUBLIC_POSTHOG_KEY` and
   `NEXT_PUBLIC_POSTHOG_HOST` (and `NEXT_PUBLIC_RELEASE`) to the Pages build variables to keep
   analytics on. Only the listed public keys are written, never another setting.
-- **Security headers in the container.** Traefik's `secure-headers` middleware sets HSTS,
-  `X-Frame-Options`, nosniff, referrer and permissions policy on every response, so
-  `serve-out.mjs` sends only the report-only CSP from `_headers`. Pages sends all of them from
-  `_headers`.
 
 **Cutover:** done on 27 Dec 2026; the way back is in the
-[cutover guide](operations/pages-cutover.md#rollback). The `web-signal` service stays on for at
-least one release after that date.
+[cutover guide](operations/pages-cutover.md#rollback).
 
 ## MBIA static export (Cloudflare Pages)
 
 `apps/web/mbia` (mbia.barrels.gd) is a static export (`output: "export"`), like Signal above
 (ADR-0073 phase 1, #2658), served by Cloudflare Pages: `barrels-mbia` since 27 Dec 2026 and
-`barrels-mbia-staging`. The `web-mbia` container still runs as the way back. Steps and rollback:
+`barrels-mbia-staging`. Its container on the server is retired. Steps and way back:
 [`operations/pages-cutover.md`](operations/pages-cutover.md).
 
 | Setting | Value |
@@ -803,8 +791,8 @@ What changed from the container build, all accepted for Pages:
   which now sees the visitor's own address. `/api/contact`, `TRUSTED_WEB_SECRET` and
   `VISITOR_IP_PROXY_HOPS` are no longer used by this site. The form needs scripts on (it
   already did).
-- **Run-time settings** work as for Signal: the container writes `/runtime-env.js` from its
-  environment; the Pages build writes a static copy from its build variables.
+- **Run-time settings** work as for Signal: the Pages build writes `/runtime-env.js` from its
+  build variables.
 - `sitemap`, `robots` and `llms.txt` are prerendered (`force-static`) from
   `NEXT_PUBLIC_SITE_URL`, so a Pages preview lists its own build-time address.
 - Headers live in `apps/web/mbia/public/_headers` (Traefik's security headers and the shared
@@ -865,7 +853,7 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-bus-staging` | `staging` | `apps/pwa/bus/out` | `https://api.staging.barrels.gd` | https://bus.staging.barrels.gd | Live, 200 (24 Dec 2026) |
 | `barrels-bus` | `main` | `apps/pwa/bus/out` | `https://api.barrels.gd` | https://bus.barrels.gd | Live, 200 (27 Dec 2026); nobody has a bus role on production yet |
 | `barrels-park-staging` | `staging` | `apps/pwa/carpark/out` | `https://api.staging.barrels.gd` | https://park.staging.barrels.gd | Created 27 Dec 2026 behind Cloudflare Access; builds `staging` since 27 Dec 2026. Sign-in needs its address in `BACKEND_CORS_ORIGINS` (`infra/docker/staging.env`) |
-| `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Not created yet; made with the release that opens the app, with its address in `BACKEND_CORS_ORIGINS` of `production.env` |
+| `barrels-park` | `main` | `apps/pwa/carpark/out` | `https://api.barrels.gd` | https://park.barrels.gd | Live, 200 (30 Dec 2026); no organisation has the product on production yet |
 
 Bus and Games (`barrels-games`) are in `packages/ui/src/lib/service-catalogue.json`. The probes
 watch them only after `scripts/monitoring/install.sh` has run with this catalogue (a deploy runs it
@@ -1135,7 +1123,7 @@ the end of this section after a host change.
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd | https://janitor.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), both projects live ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on staging (11 Dec 2026) and production (15 Dec 2026; CSP names https://api.barrels.gd) |
-| Barrels Parking PWA (`apps/pwa/carpark`) | 3039 | https://park.barrels.gd (planned) | https://park.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-park-staging`; `barrels-park`, not created yet; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | Production: 302 to barrels.gd (Cloudflare rule); staging behind Cloudflare Access (27 Dec 2026) |
+| Barrels Parking PWA (`apps/pwa/carpark`) | 3039 | https://park.barrels.gd | https://park.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-park`, `barrels-park-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production (30 Dec 2026); staging behind Cloudflare Access (27 Dec 2026) |
 | Barrels Games (`apps/web/games`) | 3045 | https://games.barrels.gd | https://games.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-games`, `barrels-games-staging`) | 200 on production (27 Dec 2026); staging behind Cloudflare Access |
 | Bishop, staging only, no app in this repository | — | None | https://bishop.staging.barrels.gd | Barrels | Cloudflare, behind Cloudflare Access | Signed out: the Cloudflare Access sign-in (27 Dec 2026) |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
@@ -1220,11 +1208,11 @@ those files (the test pins the list). Re-run the script only under the condition
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist in the repository, 67 hosts (27 Dec 2026).** The live rule admits all of them since
-  28 Dec 2026, when `hr.barrels.gd`, `ops.barrels.gd` and `gaa.barrels.gd` opened. Production (31): `www`, `auth`, `account`, `admin`,
+- **Allowlist in the repository, 69 hosts (30 Dec 2026).** The live rule admits all of them since
+  30 Dec 2026, when `learn.barrels.gd` and `park.barrels.gd` opened. Production (33): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`. Staging (36, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `games`, `gaa`, `hr`, `ops`, `learn`, `park`. Staging (36, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `gmspro`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `mail`, `shopkeeper`, `salesbus`, `janitor`, `park`, `games`, `learn`, `gaa`, `surface`, `wis2box`,
@@ -1252,7 +1240,10 @@ those files (the test pins the list). Re-run the script only under the condition
   `barrels-games-staging`. The live rule was updated on 27 Dec 2026 and the site answers 200.
   Only this host was added, by hand.
 - **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list and in the live rule
-  (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` is not on the list and joins it at its go-live.
+  (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` (`barrels-learn`, builds `main`) joined both on 30 Dec 2026.
+- **Parking (30 Dec 2026).** `park.barrels.gd` (`barrels-park`, builds `main`) is on the list and in the live
+  rule. Visitors get the sign-in page. A release tag without `learn` and `park` on production would
+  remove both from the live rule on `--apply`.
 - **Babydoll (27 Dec 2026).** `babydoll.staging.barrels.gd` is on the staging list and in the
   live rule. Its Pages project `babydoll-site-staging` builds `staging`, behind Cloudflare Access.
   Links to the client's live site on other staging sites come here

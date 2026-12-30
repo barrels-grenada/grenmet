@@ -27,7 +27,7 @@ type AviationmetCheckTafResponses = {
 
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/check`
- * @description Send the `revision` you read; an edit since answers 409. The drafter cannot check their own TAF (403).
+ * @description Send the `revision` you read; an edit since answers 409. The drafter cannot check their own TAF (403). A TAF with a coding error is refused (422) and the answer names it.
  * @summary Check a draft TAF
  */
 export function aviationmetCheckTaf<ThrowOnError extends boolean = true>(

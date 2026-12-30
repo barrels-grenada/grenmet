@@ -44,6 +44,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthAppUrl: () => "https://auth.example",
 }));
+vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => new Set() }));
 
 const BASE = "http://localhost";
 const ASSIGNMENTS = `${BASE}/api/v1/auth/role-assignments`;

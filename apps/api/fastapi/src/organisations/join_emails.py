@@ -5,14 +5,32 @@ from src import email_layout as layout
 _FOOTER = "You are getting this email because you asked to join an organisation."
 
 
+def asked_subject(organisation: str) -> str:
+    """Also what the daily limit counts (``join_requests._may_send``)."""
+    return f"Somebody asks to join {organisation}"
+
+
 def asked(
-    *, person: str, email: str, organisation: str, app_label: str | None, url: str
+    *,
+    person: str,
+    email: str,
+    organisation: str,
+    app_label: str | None,
+    url: str,
+    by_barrels: bool = False,
 ) -> layout.EmailCard:
-    """To the people who may answer. The address is a verified one."""
-    subject = f"{person} asks to join {organisation}"
+    """To the people who may answer: the organisation's own, or Barrels' administrators
+    (``by_barrels``) where it has none. The address is a verified one. The name is not
+    checked and can be a web address or a sentence, so it stays out of the subject."""
+    subject = asked_subject(organisation)
     rows = [layout.Row("Name", person), layout.Row("Email", email)]
     if app_label:
         rows.append(layout.Row("App", app_label))
+    why = (
+        f"{organisation} has no active owner or administrator, so Barrels answers"
+        if by_barrels
+        else f"you manage {organisation} on Barrels"
+    )
     card = layout.EmailCard(
         title=subject,
         paragraphs=(
@@ -22,9 +40,7 @@ def asked(
         ),
         rows=tuple(rows),
         primary=layout.Action("Answer the request", url),
-        footer=(
-            f"You are getting this email because you manage {organisation} on Barrels."
-        ),
+        footer=f"You are getting this email because {why}.",
     )
     return layout.with_subject(subject, card)
 

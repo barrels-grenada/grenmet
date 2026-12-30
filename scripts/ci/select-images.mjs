@@ -17,7 +17,13 @@ import { fileURLToPath } from "node:url";
 import { changedPaths } from "./changed-paths.mjs";
 import { promotionVerified } from "./promotion-verified.mjs";
 import { queueVerified } from "./queue-verified.mjs";
-import { releaseScope, weatherImages, webImages } from "./release-scope.mjs";
+import {
+  pagesSites,
+  releaseScope,
+  weatherImages,
+  webApps,
+  webImages,
+} from "./release-scope.mjs";
 import { selectApiTests } from "./select-api-tests.mjs";
 import {
   narrowJobs,
@@ -158,6 +164,26 @@ function packageImages(path) {
     return !copied || copied.has(match[1]);
   });
 }
+// The Pages site whose own directory holds the path.
+const pagesSite = (path) =>
+  pagesSites.find((site) => path.startsWith(`${site.path}/`));
+
+// Whether a path can change a Pages site's tests. No image tells us that any more, so:
+// its own files, the shared packages it depends on, and every path that reaches all
+// images (lockfile, manifests, unknown inputs).
+function reachesSite(site, path) {
+  if (path.startsWith(`${site.path}/`)) return true;
+  const shared = PACKAGE_PATH.exec(path);
+  cachedGraph ??= workspaceGraph();
+  if (
+    shared &&
+    path !== `${shared[1]}/package.json` &&
+    cachedGraph.dirs.includes(shared[1])
+  )
+    return dependentsOf(shared[1], cachedGraph).has(site.path);
+  return imagesForPath(path).web.length === webImages.length;
+}
+
 function imagesForPath(path) {
   // Python workspace metadata is copied by both API and collector builds.
   // Check it before narrowing a path to its owning application.
@@ -168,16 +194,18 @@ function imagesForPath(path) {
   if (workspaceManifest.test(path)) return { ...noImages, web: webImages };
   const shared = packageImages(path);
   if (shared) return { ...noImages, web: shared };
-  // Elections, Babydoll, Commit, the GAA corporate site and the phone
-  // apps under apps/pwa deploy independently. Their manifests still affect
-  // Docker installation layers above, but their source does not enter them.
+  // Elections, Babydoll, Commit, the GAA corporate site, the phone apps under
+  // apps/pwa and the sites that moved to Pages (Docs, Signal, MBIA) deploy
+  // independently. Their manifests still affect Docker installation layers
+  // above, but their source does not enter them.
   if (
     path.startsWith("apps/web/elections/") ||
     path.startsWith("apps/web/babydoll/") ||
     path.startsWith("apps/web/commit/") ||
     path.startsWith("apps/web/gaa/") ||
     path.startsWith("apps/pwa/") ||
-    path.startsWith("apps/web/barrels/")
+    path.startsWith("apps/web/barrels/") ||
+    pagesSite(path)
   )
     return noImages;
   if (path.startsWith("apps/api/fastapi/")) return { ...noImages, api: true };
@@ -231,8 +259,14 @@ export const coverageApps = [
 // Coverage apps by image scope: "affected" gives the apps the paths touch, "full"
 // all of them. narrowCoverage decides which runs use which (see below).
 export function selectCoverage(paths, mode = "affected") {
-  return selectImages(paths, mode).web.filter((image) =>
-    coverageApps.includes(image.app)
+  const images = selectImages(paths, mode).web;
+  const selected = (app) => {
+    if (app.hosting !== "pages") return images.includes(app);
+    if (mode === "deployment") return false;
+    return mode !== "affected" || paths.some((path) => reachesSite(app, path));
+  };
+  return webApps.filter(
+    (app) => coverageApps.includes(app.app) && selected(app)
   );
 }
 
@@ -242,7 +276,7 @@ export function selectCoverage(paths, mode = "affected") {
 // request into dev runs every coverage app (dev pushes included). On such a
 // pull request the apps follow the image selection, except when the web suite
 // is selected for a reason images do not model: web tests read API sources and
-// the committed contract, ports.md, or the diff has a path no web image owns.
+// the committed contract, ports.md, or the diff has a path no web image or Pages site owns.
 // Then every coverage app runs. No web suite selected: none.
 const apiReadsDocs = (path) =>
   webReadsPath.test(path) ||
@@ -255,7 +289,8 @@ export function narrowCoverage(coverage, jobs, paths = [], pullRequest = true) {
   const widen = paths.some(
     (path) =>
       apiReadsDocs(path) ||
-      (selectImages([path]).web.length === 0 && !nonCodePath(path))
+      (selectImages([path]).web.length === 0 &&
+        !(pagesSite(path) || nonCodePath(path)))
   );
   return widen ? all : coverage;
 }

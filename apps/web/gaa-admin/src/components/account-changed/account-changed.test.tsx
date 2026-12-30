@@ -204,6 +204,11 @@ it("keeps the page where it is until a write goes through again", async () => {
   act(closeAccountChange);
   await save(Response.json({ detail: "Sign in" }, { status: 401 }));
   expect(waitsForItsAccount()).toBe(true);
+  // What was typed left with its page, so another page waits for nobody.
+  window.history.pushState({}, "", "/another-page");
+  expect(waitsForItsAccount()).toBe(false);
+  window.history.back();
+  await waitFor(() => expect(waitsForItsAccount()).toBe(true));
 
   await save(Response.json({}, { status: 201 }));
   expect(waitsForItsAccount()).toBe(false);

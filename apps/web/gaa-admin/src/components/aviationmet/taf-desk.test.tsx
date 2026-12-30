@@ -26,9 +26,33 @@ import {
   it,
   vi,
 } from "vitest";
+import { AccountChanged } from "@/components/account-changed/account-changed";
+import { closeAccountChange, waitForAccount } from "@/lib/page-account-client";
 import { queryClient as appClient } from "@/lib/query-client";
+
+vi.mock("@/lib/page-account-client", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/page-account-client")>();
+  return {
+    ...actual,
+    useAccountClient: () => {
+      const client = actual.accountClient({
+        email: "ann@example.test",
+        full_name: "Ann",
+        id: "page-user",
+        is_active: true,
+        is_superuser: false,
+      });
+      client.setConfig({ baseURL: "http://localhost" });
+      return client;
+    },
+  };
+});
+
 import { TafDesk } from "./taf-desk";
 
+const RE_BOTH_TIMES = /^Routine TAFs go out from two hours to one hour/u;
+const RE_ONE_HOUR = /^Routine TAFs go out one hour before/u;
 const RE_ROW = /TAF TGPY/u;
 const RE_AMENDMENT = /AMD TGPY/u;
 const RE_MORE = /More TAFs exist/u;
@@ -40,6 +64,7 @@ const RE_TAKEN_IN =
   /Changes that were complete at 1037Z 23 Dec .* are now part of the base forecast\. A group that an FM ended is left out/u;
 const RE_OVERTAKEN = /This amendment can no longer be issued/u;
 const RE_ADVICE = /Findings are advice/u;
+const RE_STOPS = /An error stops the check and the issue/u;
 const RE_NO_FINDINGS = /Coding check: no findings/u;
 const RE_NOT_AVAILABLE = /Coding check: not available/u;
 const RE_NEXT = /Next routine TAF/u;
@@ -53,6 +78,8 @@ const RE_NO_REPORT = /No METAR or SPECI of the last 90 minutes/u;
 const RE_SECOND = /another forecaster must check/u;
 const RE_CHECKER = /someone else must issue/u;
 const RE_CHANGED = /changed since you read it/u;
+const RE_DRAFTED_BY = /Drafted by Jo Alder$/u;
+const RE_CHECKED_BY = /Checked by Sam Birch$/u;
 const RE_LATE = /Issuing now is late/u;
 const RE_VALID_START = /00, 06, 12 or 18Z exactly/u;
 const RE_ACCESS_FAILED = /could not check what you may do/u;
@@ -85,14 +112,17 @@ function taf(over: Record<string, unknown> = {}) {
     aerodrome: "TGPY",
     checked_at: null,
     checked_by: null,
+    checked_by_name: null,
     created_at: "2026-12-17T08:00:00Z",
     delta: null,
     drafted_by: "alice",
+    drafted_by_name: null,
     findings: [],
     forecast: null,
     id: "t1",
     issued_at: null,
     issued_by: null,
+    issued_by_name: null,
     lead_time_minutes: null,
     message_type: "TAF",
     place: null,
@@ -176,6 +206,7 @@ const server = setupServer(
     const w = routineWindow();
     return HttpResponse.json({
       issue_at: new Date(Date.parse(w.from) - 7_200_000).toISOString(),
+      issue_from: new Date(Date.parse(w.from) - 7_200_000).toISOString(),
       valid_from: w.from,
       valid_to: w.to,
     });
@@ -214,6 +245,8 @@ beforeAll(() => {
 afterEach(() => {
   server.resetHandlers();
   cleanup();
+  closeAccountChange();
+  waitForAccount(false);
   keys = ALL_KEYS;
   me = "bob";
   orgs = [ORG];
@@ -227,6 +260,7 @@ afterAll(() => server.close());
 
 function record(path: string, reply: () => Response) {
   return http.post(`${API}/tafs/${path}`, async ({ request }) => {
+    expect(request.headers.get("x-page-account")).toBe("page-user");
     let body: unknown = null;
     try {
       body = await request.json();
@@ -248,10 +282,10 @@ function testClient() {
   });
 }
 
-function renderDesk(client = testClient()) {
+function renderDesk(client = testClient(), issueTimeSetting = false) {
   return render(
     <QueryClientProvider client={client}>
-      <TafDesk />
+      <TafDesk issueTimeSetting={issueTimeSetting} />
     </QueryClientProvider>
   );
 }
@@ -350,6 +384,31 @@ describe("TafDesk check and issue", () => {
       (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
         .disabled
     ).toBe(false);
+  });
+
+  it("stops the check of a TAF with a coding error", async () => {
+    rows = [
+      taf({
+        findings: [
+          {
+            code: "wind_direction",
+            group: "09512KT",
+            message: "Wind direction is rounded to the nearest 10 degrees.",
+            rule: "ICAO Annex 3 App. 5",
+            severity: "error",
+          },
+        ],
+        stopped: true,
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_STOPS)).toBeTruthy();
+    expect(screen.queryByText(RE_ADVICE)).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Check" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
   });
 
   it("says when a draft has no findings, and shows none once issued", async () => {
@@ -534,6 +593,23 @@ describe("TafDesk check and issue", () => {
     fireEvent.click(issue);
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.url).toBe("/api/v1/aviationmet/org/tafs/t1/issue");
+  });
+
+  it("names who drafted and checked the TAF", async () => {
+    me = "carol";
+    rows = [
+      taf({
+        checked_at: "2026-12-17T09:00:00Z",
+        checked_by: "bob",
+        checked_by_name: "Sam Birch",
+        drafted_by_name: "Jo Alder",
+        status: "checked",
+      }),
+    ];
+    renderDesk();
+    await openRow(RE_ROW);
+    expect(await screen.findByText(RE_DRAFTED_BY)).toBeTruthy();
+    expect(screen.getByText(RE_CHECKED_BY)).toBeTruthy();
   });
 
   it("warns that an issue after the validity start is late", async () => {
@@ -1576,6 +1652,51 @@ describe("TafDesk when a press cannot go out at once", () => {
 });
 
 describe("TafDesk drafting", () => {
+  it("keeps the draft and shows the account change after a refused save", async () => {
+    me = "alice";
+    rows = [
+      taf({
+        forecast: {
+          base: {
+            wind_speed_kt: 12,
+            wind_direction_deg: 90,
+            visibility_m: 9999,
+          },
+          changes: [],
+        },
+        valid_from: routineWindow().from,
+        valid_to: routineWindow().to,
+      }),
+    ];
+    server.use(
+      http.get(`${API}/settings`, () =>
+        HttpResponse.json({ require_second_person: false })
+      ),
+      http.put(`${API}/tafs/t1`, ({ request }) => {
+        expect(request.headers.get("x-page-account")).toBe("page-user");
+        return HttpResponse.json(
+          {
+            code: "account_changed",
+            detail: "Another person is signed in now.",
+            signed_in: { email: "ben@example.test", name: "Ben" },
+          },
+          { status: 412 }
+        );
+      })
+    );
+    render(<AccountChanged />);
+    renderDesk();
+    await openRow(RE_ROW);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit draft" }));
+    const speed = await screen.findByLabelText("Wind speed (kt)", {
+      selector: "#base-speed",
+    });
+    fireEvent.change(speed, { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Ben");
+    expect(speed).toHaveValue("15");
+  });
+
   it("prefills the next routine window and refuses an off-schedule start before sending", async () => {
     renderDesk();
     fireEvent.click(await screen.findByRole("button", { name: "Draft a TAF" }));
@@ -1701,5 +1822,56 @@ describe("TafDesk editing", () => {
     await openRow(RE_ROW);
     await screen.findByLabelText("TAF text");
     expect(screen.queryByRole("button", { name: "Edit draft" })).toBeNull();
+  });
+});
+
+describe("when routine TAFs go out", () => {
+  const CHOICE = "Routine TAFs go out";
+  let office = "undecided";
+  const settings = () =>
+    HttpResponse.json({
+      require_second_person: false,
+      taf_issue_time: office,
+      updated_at: null,
+      updated_by: null,
+    });
+
+  it("is told to everybody and changed by who may", async () => {
+    office = "undecided";
+    server.use(
+      http.get(`${API}/settings`, settings),
+      http.put(`${API}/settings`, async ({ request }) => {
+        const body = (await request.json()) as { taf_issue_time: string };
+        posts.push({ body, url: "settings" });
+        office = body.taf_issue_time;
+        return settings();
+      })
+    );
+    renderDesk(testClient(), true);
+    await screen.findByText(RE_BOTH_TIMES);
+    expect(screen.queryByLabelText(CHOICE)).toBeNull();
+    cleanup();
+
+    keys = [...ALL_KEYS, "aviationmet.settings.manage"];
+    renderDesk(testClient(), true);
+    fireEvent.change(await screen.findByLabelText(CHOICE), {
+      target: { value: "one_hour" },
+    });
+    expect(posts).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(RE_ONE_HOUR);
+    expect(posts).toEqual([
+      { body: { taf_issue_time: "one_hour" }, url: "settings" },
+    ]);
+
+    server.use(
+      http.put(`${API}/settings`, () => HttpResponse.json({}, { status: 500 }))
+    );
+    fireEvent.change(screen.getByLabelText(CHOICE), {
+      target: { value: "two_hours" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("The issue time was not saved. Try again.");
+    expect(screen.getByText(RE_ONE_HOUR)).toBeTruthy();
   });
 });

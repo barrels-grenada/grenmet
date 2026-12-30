@@ -13,6 +13,7 @@ import {
   loadTrainingRequirements,
   TRAINING_PAGE_SIZE,
 } from "@/lib/hr-training";
+import { lessonsOn } from "@/lib/lessons-switch";
 import { formatRecordDate } from "@/lib/my-record-format";
 import type { QueryValue } from "@/lib/page-query";
 import { first, hrefWith, isUuid, pickPage } from "@/lib/page-query";
@@ -80,6 +81,7 @@ export default async function TrainingPage({
     ? [...new Set(required.value.data.map((item) => item.course_name))].sort()
     : [];
 
+  const lessons = await lessonsOn();
   return (
     <OrganisationPage account={gate.account}>
       <MyScreenHeader
@@ -92,7 +94,11 @@ export default async function TrainingPage({
           competency for a duty.
         </p>
       </MyScreenHeader>
-      <TrainingTabs current="records" orgSlug={organisation.slug} />
+      <TrainingTabs
+        current="records"
+        lessons={lessons}
+        orgSlug={organisation.slug}
+      />
       {people.ok ? (
         <>
           <form
@@ -133,6 +139,7 @@ export default async function TrainingPage({
                   ?.can_create ?? false
               }
               courses={courses}
+              lessons={lessons}
               personId={personId}
               personName={
                 people.value.data.find((p) => p.user_id === personId)?.name
@@ -244,6 +251,7 @@ function History({
   archived,
   canCreate,
   courses,
+  lessons,
   personId,
   personName,
   portal,
@@ -254,6 +262,7 @@ function History({
   archived: boolean;
   canCreate: boolean;
   courses: string[];
+  lessons: boolean;
   personId: string;
   personName: string | undefined;
   portal: string | undefined;
@@ -273,6 +282,14 @@ function History({
       >
         {archived ? "Hide archived records" : "Include archived records"}
       </Link>
+      {lessons ? (
+        <Link
+          className="ml-6 inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+          href={`/${slug}/training/lessons/record?person=${personId}` as Route}
+        >
+          Lesson record to print
+        </Link>
+      ) : null}
       {records.ok ? (
         <>
           {records.value.data.length === 0 ? (

@@ -40,7 +40,8 @@ Today staff apps (gaa-admin, cms) still share one legacy cookie on
    `auth.barrels.gd` ends the account session and every app session.
    The sessions page lists sessions per app, each with its own end action.
    Amended 27 Dec 2026 ([ADR-0086](0086-one-front-door-sign-in.md)): the logout of a
-   staff app ends the whole sign-in of that browser.
+   staff app ends the whole sign-in of that browser. The 30 Dec amendment extends
+   this to every browser app. A phone app still ends only its own session.
 6. **Eligibility is unchanged:** the handoff checks `app.<key>.access` exactly
    as a direct sign-in does, so a resident's account never reaches staff tools.
    Staff apps require an admin to grant access.
@@ -88,9 +89,9 @@ GAA Admin retains the staff gate. See the [CMS access guide](../../apps/web/cms/
   sign-in sends the browser back through the live account session and signs it
   in again, so gaa-admin and cms now land on `auth.barrels.gd/signed-out`, which
   offers Sign in again or Sign out of all apps. Apps whose pages are public
-  (Events, gms, mbia) are unchanged. Since 30 December 2026 a Sign out ends every
-  app on this device (ADR-0086, amendment "one Sign out"), so that page then has
-  nobody left to offer it for.
+  (Events, gms, mbia) are unchanged. Since 30 December 2026 every browser app's
+  Sign out ends the account session here too (ADR-0086, amendment "one Sign out").
+  After a phone app's Sign out the page still offers to end the browser sign-in.
 
 ## Simple join amendment — 16 October 2026
 

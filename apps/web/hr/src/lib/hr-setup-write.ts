@@ -16,7 +16,7 @@ export type WriteOutcome<T> =
   | { ok: true; value: T }
   | { ok: false; reason: "refused"; message: string }
   | { ok: false; reason: "invalid" }
-  | { ok: false; reason: "unavailable" };
+  | { ok: false; reason: "unavailable"; status?: 413 };
 
 export async function runWrite<T>(
   scope: string,
@@ -25,16 +25,20 @@ export async function runWrite<T>(
   try {
     return { ok: true, value: await call() };
   } catch (error) {
-    if (isAuthApiError(error)) {
-      if (error.status === 422) {
+    const apiError = isAuthApiError(error) ? error : undefined;
+    if (apiError) {
+      if (apiError.status === 422) {
         return { ok: false, reason: "invalid" };
       }
-      if ([400, 403, 404, 409].includes(error.status)) {
-        return { ok: false, reason: "refused", message: error.detail };
+      if ([400, 403, 404, 409].includes(apiError.status)) {
+        return { ok: false, reason: "refused", message: apiError.detail };
       }
     }
     reportError(error, scope);
-    return { ok: false, reason: "unavailable" };
+    // Only a body that is too large has something the person can do about it.
+    return apiError?.status === 413
+      ? { ok: false, reason: "unavailable", status: 413 }
+      : { ok: false, reason: "unavailable" };
   }
 }
 

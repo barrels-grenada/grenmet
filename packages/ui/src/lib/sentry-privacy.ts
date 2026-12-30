@@ -22,7 +22,7 @@ export const sentryDataCollection = {
   stackFrameVariables: false,
   frameContextLines: 0,
 };
-interface ErrorEvent {
+export interface ErrorEvent {
   breadcrumbs?: unknown;
   contexts?: unknown;
   exception?: {
@@ -32,6 +32,7 @@ interface ErrorEvent {
       stacktrace?: {
         frames?: {
           vars?: unknown;
+          in_app?: boolean;
           filename?: string;
           lineno?: number;
           colno?: number;
@@ -144,7 +145,8 @@ const EMAIL_TEXT = /[^\s@<>"'`]+@[^\s@<>"'`]+\.[a-z]{2,}/giu;
 // Long tokens with at least one digit (IDs, keys); long code words have none.
 const TOKEN_TEXT = /\b(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}\b/gu;
 const LONG_NUMBER_TEXT = /\+?\d(?:[\s().-]*\d){6,}/gu;
-const QUOTED_TEXT = /(["'`])([^"'`]*)\1/gu;
+const DATA_SNIPPET = /".*$/su;
+const QUOTED_TEXT = /(['`])([^'`]*)\1/gu;
 const IDENTIFIER = /^[A-Za-z_$][\w$.]{0,40}$/u;
 
 /**
@@ -154,16 +156,15 @@ const IDENTIFIER = /^[A-Za-z_$][\w$.]{0,40}$/u;
 export function safeErrorText(text: string): string {
   return (
     text
+      // Double quotes hold data snippets (JSON.parse): drop all from the first.
+      .replace(DATA_SNIPPET, '"<text>"')
       .replace(URL_TEXT, "<url>")
       .replace(EMAIL_TEXT, "<email>")
       .replace(TOKEN_TEXT, "<id>")
       .replace(LONG_NUMBER_TEXT, "<number>")
-      // Engines quote code names in single quotes ("reading 'name'"); double
-      // quotes hold data snippets (JSON.parse), so they are always masked.
+      // Engines quote code names in single quotes ("reading 'name'").
       .replace(QUOTED_TEXT, (match, quote: string, inner: string) =>
-        quote !== '"' && IDENTIFIER.test(inner)
-          ? match
-          : `${quote}<text>${quote}`
+        IDENTIFIER.test(inner) ? match : `${quote}<text>${quote}`
       )
       .slice(0, SAFE_TEXT_LIMIT)
   );

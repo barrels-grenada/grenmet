@@ -183,9 +183,8 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
       <MayStillBeSignedIn app={appName(requested)} everywhere={everywhere} />
     );
   }
-  // A phone app's Sign out (ADR-0086) sends `device=1`: the phone is probably
-  // shared. An app of a release that ended only its own session leaves this
-  // browser's account session alive, so offer to end it.
+  // A phone app's Sign out (device=1, ADR-0086) ends only that app's session.
+  // On a shared phone, offer to end the browser's Barrels sign-in too.
   const phoneApp =
     readQueryParam(params.device) === "1" ? phoneAppKey(requested) : null;
 

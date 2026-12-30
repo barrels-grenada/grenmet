@@ -72,9 +72,8 @@ test.describe("Auth, sign-in and sign-out", {
       page.getByRole("menuitem", { name: SIGN_OUT_ITEM })
     ).toBeVisible();
 
-    // 3. One sign-out ends this browser's whole sign-in (POST /auth/logout, not
-    // logout-all): the app's own session and the one auth holds, so auth has nobody
-    // signed in here and offers no second sign-out.
+    // 3. In every browser app, Sign out ends this browser's account session too.
+    // Only phone apps send device=1 to offer a second sign-out.
     // The route refuses a POST without its own Origin (logout CSRF, #4365).
     // Sent from the page, not page.request: the browser's own request goes
     // through the staging Access route and carries the token, and the browser
@@ -121,9 +120,7 @@ test.describe("Auth, sign-in and sign-out", {
       (await page.context().cookies(accountUrl)).map(cookieKey)
     );
     const cleared = before.filter((cookie) => !after.has(cookieKey(cookie)));
-    await page.goto(
-      host(stagingDomain, "auth", "/signed-out?app=account&device=1")
-    );
+    await page.goto(host(stagingDomain, "auth", "/signed-out?app=account"));
     await expect(
       page.getByRole("heading", { name: NOBODY_SIGNED_IN })
     ).toBeVisible();

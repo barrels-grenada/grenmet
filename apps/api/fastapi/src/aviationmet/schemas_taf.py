@@ -16,7 +16,7 @@ from src.iwxxm.taf_watch import WatchElement
 from src.models import BaseModel, UtcDateTime
 
 from .models import TafMessageType, TafStatus
-from .schemas import aftn_text, zoned
+from .schemas import SIGNER, aftn_text, zoned
 from .taf_in_force import TafPlace
 
 #: A TAF is valid for 6 to 30 hours (Annex 3 Appendix 5, local agreement).
@@ -61,6 +61,14 @@ class ChangeIndicator(str, Enum):
     FM = "FM"
     PROB30 = "PROB30"
     PROB40 = "PROB40"
+    PROB30_TEMPO = "PROB30 TEMPO"
+    PROB40_TEMPO = "PROB40 TEMPO"
+
+
+def _hundreds(value: int | None) -> int | None:
+    if value is not None and value % 100:
+        raise ValueError("Cloud heights are in multiples of 100 ft")
+    return value
 
 
 class CloudLayer(BaseModel):
@@ -68,12 +76,7 @@ class CloudLayer(BaseModel):
     height_ft: int = Field(ge=0, le=100000, description="Base, in multiples of 100")
     cloud_type: CloudType | None = None
 
-    @field_validator("height_ft")
-    @classmethod
-    def _hundreds(cls, value: int) -> int:
-        if value % 100:
-            raise ValueError("Cloud heights are in multiples of 100 ft")
-        return value
+    _steps = field_validator("height_ft")(_hundreds)
 
 
 class TafGroup(BaseModel):
@@ -86,6 +89,15 @@ class TafGroup(BaseModel):
     visibility_m: int | None = Field(default=None, ge=0, le=9999)
     weather: list[str] = Field(default_factory=list, max_length=MAX_WEATHER_CODES)
     clouds: list[CloudLayer] = Field(default_factory=list, max_length=4)
+    vertical_visibility_ft: int | None = Field(
+        default=None,
+        ge=0,
+        le=10000,
+        description="Written VV, instead of cloud, when the sky cannot be seen; in "
+        "multiples of 100",
+    )
+
+    _steps = field_validator("vertical_visibility_ft")(_hundreds)
 
     @field_validator("weather")
     @classmethod
@@ -106,9 +118,14 @@ class TafGroup(BaseModel):
         ):
             raise ValueError("A gust cannot be lighter than the mean wind")
         if self.cavok and (
-            self.visibility_m is not None or self.weather or self.clouds
+            self.visibility_m is not None
+            or self.weather
+            or self.clouds
+            or self.vertical_visibility_ft is not None
         ):
             raise ValueError("CAVOK excludes visibility, weather and cloud")
+        if self.vertical_visibility_ft is not None and self.clouds:
+            raise ValueError("Vertical visibility is given instead of cloud layers")
         return self
 
 
@@ -261,9 +278,19 @@ class TafPublic(BaseModel):
     #: The text form: as issued once issued, otherwise how it would read now.
     text: str
     findings: list[AviationIssue] | None = Field(
-        description="What the TAF coding rules say about the text. Advice: it never "
-        "blocks an issue. An empty list: nothing found. Null: not checked, because "
-        "the TAF is no longer a draft or checked."
+        description="What the TAF coding rules say about the text. A `warning` is "
+        "advice; an `error` stops the check and the issue where `stopped` is true. An "
+        "empty list: nothing found. Null: not checked, because the TAF is no longer a "
+        "draft or checked."
+    )
+    stopped: bool = Field(
+        description="A draft or checked TAF with a coding error: the check and the issue "
+        "refuse it (422) until the error is corrected. Its drafter can discard it, also "
+        "after the check."
+    )
+    issue_from: UtcDateTime | None = Field(
+        description="A draft or checked routine TAF cannot be issued before this time "
+        "(422). Null: no such limit, as for an amendment."
     )
     report_check: TafReportCheck | None = Field(
         description="The TAF in force against the latest METAR or SPECI. Advice. Only "
@@ -277,9 +304,12 @@ class TafPublic(BaseModel):
         "draft, a checked or ended TAF, a superseded one, a cancellation)."
     )
     drafted_by: uuid.UUID
+    drafted_by_name: str | None = Field(description=SIGNER)
     checked_by: uuid.UUID | None
+    checked_by_name: str | None = Field(description=SIGNER)
     checked_at: UtcDateTime | None
     issued_by: uuid.UUID | None
+    issued_by_name: str | None = Field(description=SIGNER)
     issued_at: UtcDateTime | None
     lead_time_minutes: int | None
     created_at: UtcDateTime
@@ -318,8 +348,9 @@ class TafIwxxm(BaseModel):
 
 
 class TafNextWindow(BaseModel):
-    """The next routine TAF: issue it by ``issue_at`` for this validity."""
+    """The next routine TAF: issue it from ``issue_from``, by ``issue_at``."""
 
+    issue_from: UtcDateTime
     issue_at: UtcDateTime
     valid_from: UtcDateTime
     valid_to: UtcDateTime

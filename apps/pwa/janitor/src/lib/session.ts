@@ -397,7 +397,7 @@ export class JanitorSession {
       this.askFresh(true);
       try {
         if (token !== null) {
-          await requestLogout(token, { this_device: true });
+          await requestLogout(token);
         }
       } catch (error) {
         reportError(error, "janitor-sign-out");
@@ -662,13 +662,9 @@ async function requestRefresh(
   return parseLogin(data);
 }
 
-/** `this_device` ends every app opened in this browser: a person's own Sign out only. */
-async function requestLogout(
-  sessionToken: string,
-  reach: { readonly this_device?: true } = {}
-): Promise<void> {
+async function requestLogout(sessionToken: string): Promise<void> {
   await authLogoutSession({
-    body: { session_token: sessionToken, ...reach },
+    body: { session_token: sessionToken },
     signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
   });
 }

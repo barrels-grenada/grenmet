@@ -540,6 +540,16 @@ test("an ejected PR reads EJECTED with the failed run, not plain CLEAN (#4361)",
   const row = lines[0].split("\n").find((l) => l.startsWith("#1"));
   assert.ok(row.includes("EJECTED"));
   assert.ok(row.includes("actions/runs/42") && row.includes("Alembic heads"));
+  const unread = [];
+  run(
+    [],
+    () => [pr({ number: 1, baseRefName: "dev" })],
+    (line) => unread.push(line),
+    null,
+    () => [],
+    () => ({ unread: true })
+  );
+  assert.ok(!unread.join("\n").includes("EJECTED"));
   assert.ok(
     !lines[0]
       .split("\n")

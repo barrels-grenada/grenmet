@@ -3,7 +3,7 @@
 Additive: one new table in the existing ``org`` schema.
 
 Revision ID: orgjoinrequest20270116
-Revises: carparkschema20270115
+Revises: hrtrainingchecks20270115
 """
 
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "orgjoinrequest20270116"
-down_revision = "carparkschema20270115"
+down_revision = "hrtrainingchecks20270115"
 branch_labels = None
 depends_on = None
 

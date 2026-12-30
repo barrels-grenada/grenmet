@@ -521,9 +521,12 @@ async def test_unknown_and_foreign_departments_answer_alike(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("superuser", "status"), [(False, 404), (True, 400)])
 async def test_refuses_an_account_employed_in_another_organisation(
-    async_client: AsyncClient, db_async: AsyncSession
+    async_client: AsyncClient, db_async: AsyncSession, superuser: bool, status: int
 ) -> None:
+    """An administrator is not told that the person exists; a superuser is told that
+    nobody moves between organisations. Nothing changes and nobody gets an email."""
     from src.hr.models import Organisation
     from tests.factories import make_employee
 
@@ -534,7 +537,11 @@ async def test_refuses_an_account_employed_in_another_organisation(
     await make_department(
         db_async, "dept_add_staff_other", organisation_id="add_staff_other"
     )
-    admin = await _admin(db_async, *ALL_KEYS)
+    admin = (
+        await make_user(db_async, superuser=True)
+        if superuser
+        else await _admin(db_async, *ALL_KEYS)
+    )
     person = await make_user(db_async)
     await make_employee(db_async, user=person, department_id="dept_add_staff_other")
 
@@ -542,7 +549,7 @@ async def test_refuses_an_account_employed_in_another_organisation(
         URL, json=_body(person.email), headers=_headers(admin)
     )
 
-    assert response.status_code == 404
+    assert response.status_code == status, response.text
     records = (
         await db_async.scalars(
             select(EmploymentRecord).where(EmploymentRecord.user_id == person.id)

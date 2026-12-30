@@ -6,6 +6,7 @@ import {
   answerJoinRequestAction,
   withdrawJoinRequestAction,
 } from "@/app/organisations/join-actions";
+import { PageAccountField } from "@/components/page-account";
 import { SmallPendingButton } from "@/components/pending-button";
 import {
   SettingsRow,
@@ -30,6 +31,7 @@ export function MyJoinRequests({
             action={
               waiting ? (
                 <form action={withdrawJoinRequestAction}>
+                  <PageAccountField />
                   <input name="request" type="hidden" value={request.id} />
                   <SmallPendingButton pendingLabel="Cancelling…">
                     Cancel{" "}
@@ -80,6 +82,7 @@ export function JoinRequestsTo({
                 action={answerJoinRequestAction}
                 className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto"
               >
+                <PageAccountField />
                 <input name="request" type="hidden" value={request.id} />
                 <input
                   name="organisation"

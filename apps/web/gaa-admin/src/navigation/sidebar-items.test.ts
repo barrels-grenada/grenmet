@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   allSidebarItems,
   HIDDEN_SIDEBAR_ITEM_IDS,
+  MENU_SWITCHES,
   NO_MENU_RIGHTS,
   offNavSearchEntries,
   sidebarFor,
@@ -94,9 +95,17 @@ describe("sidebar visibility", () => {
     });
   });
 
-  it("starts with the daily three, and reaches staff accounts by search", () => {
-    expect(sidebarItems[0]?.items.map((item) => item.title)).toEqual([
+  it("leaves the shift handover out while its switch is off", () => {
+    expect(ids(sidebarFor(NO_MENU_RIGHTS, NONE))).not.toContain(
+      "shift-handover"
+    );
+  });
+
+  it("starts with the daily pages, and reaches staff accounts by search", () => {
+    const all = sidebarFor(NO_MENU_RIGHTS, new Set(MENU_SWITCHES));
+    expect(all[0]?.items.map((item) => item.title)).toEqual([
       "Home",
+      "Shift handover",
       "Human Resources",
       "Calendar",
     ]);

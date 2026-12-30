@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { signOutThisDeviceAction } from "@/app/actions";
+import { signOutAction, signOutThisDeviceAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/form-styles";
+import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
+import type { SignedInPerson } from "@/lib/signed-in-person";
 import { signedInPerson } from "@/lib/signed-in-person";
 
 export const metadata: Metadata = { title: "Sign out — Barrels account" };
@@ -17,8 +19,9 @@ function MayBeLocked({ back }: { back: string | null }) {
   return (
     <AuthShell>
       <AuthHeading title="Sign out on this browser?">
-        A sign-in on this browser may be locked, not ended. Sign out, so that
-        nobody can unlock it here. Your other devices stay signed in.
+        We could not see who is signed in here. A sign-in on this browser may be
+        locked, not ended. Sign out, so that nobody can use it here. Your other
+        devices stay signed in.
       </AuthHeading>
       <div className="grid gap-3">
         <form action={signOutThisDeviceAction}>
@@ -37,7 +40,7 @@ function MayBeLocked({ back }: { back: string | null }) {
 /**
  * "Sign out" in the top bar of a static site (the homepage, Games, Learn). Such a
  * site has no session to end, and a link must never sign anybody out by itself, so
- * this page asks once and then signs out of this device, as every app does.
+ * this page asks whether to sign out in this browser or on every device.
  */
 export default async function SignOutPage({
   searchParams,
@@ -45,7 +48,13 @@ export default async function SignOutPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const back = getSafeReturnTo(readQueryParam((await searchParams).returnTo));
-  const person = await signedInPerson();
+  let person: SignedInPerson | null = null;
+  try {
+    person = await signedInPerson();
+  } catch (error) {
+    // Nobody can say who is signed in, and a sign-out is never refused for that.
+    reportError(error, "auth-session");
+  }
   if (!person) {
     // A work session past its hour is locked, not ended: it answers like nobody,
     // and an unlock brings it back. Whose it is cannot be read, so the form names
@@ -57,8 +66,9 @@ export default async function SignOutPage({
     <AuthShell>
       <AuthHeading title="Sign out of Barrels?">
         <span className="wrap-anywhere">
-          You are signed in as {person.name}. This signs you out of every
-          Barrels app on this device. Your other devices stay signed in.
+          You are signed in as {person.name}. “Sign out” ends every Barrels app
+          in this browser. “Sign out everywhere” also ends them on your other
+          devices.
         </span>
       </AuthHeading>
       <div className="grid gap-3">
@@ -66,6 +76,13 @@ export default async function SignOutPage({
           <input name="account" type="hidden" value={person.id} />
           <button className={primaryButtonClass} type="submit">
             Sign out
+          </button>
+        </form>
+        <form action={signOutAction}>
+          <input name="account" type="hidden" value={person.id} />
+          <input name="returnTo" type="hidden" value="/signed-out?all=1" />
+          <button className={secondaryButtonClass} type="submit">
+            Sign out everywhere
           </button>
         </form>
         <a className={secondaryButtonClass} href={back ?? "/"}>

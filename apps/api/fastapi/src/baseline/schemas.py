@@ -1,5 +1,7 @@
 import uuid
 from datetime import date
+from enum import Enum
+from typing import Annotated
 
 from pydantic import EmailStr, Field
 
@@ -132,6 +134,17 @@ class StaffAddInput(BaseModel):
     department_id: str
     grade_id: str
     role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+    organisation_wide_role_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        max_length=10,
+        description=(
+            "Those of `role_ids` that the page showed with `wider_than_department` for "
+            "this job. Superuser only, and refused with a 409 when the job does not "
+            "suggest them that way. Left out, such a role works in the department."
+        ),
+    )
+    suggestions_revision: str | None = Field(default=None, max_length=64)
+    suggested_role_ids: list[uuid.UUID] | None = Field(default=None, max_length=10)
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
     expected_version: str | None = Field(
@@ -227,3 +240,218 @@ class OrganisationPreview(BaseModel):
     conflicts: list[str] = Field(default_factory=list)
     gms_staff_by_grade: dict[str, int] = Field(default_factory=dict)
     gms_differences: list[str] = Field(default_factory=list)
+
+
+class RoleReach(str, Enum):
+    """How far a role works once it is given with a job."""
+
+    OWN = "own"
+    DEPARTMENT = "department"
+    ORGANISATION = "organisation"
+
+
+class JobRole(BaseModel):
+    """A staff role as a job's list or a person's plan shows it."""
+
+    role_id: uuid.UUID
+    name: str
+    description: str | None = None
+    reach: RoleReach = Field(
+        description=(
+            "Where the role works when it is given with a job. `organisation` means that "
+            "it cannot be limited to a department. No role can be limited to one airport "
+            "or other place yet."
+        )
+    )
+    wider_than_department: bool = Field(
+        default=False,
+        description="Works in the whole organisation although it could be limited to a department. Always shown with `ask_first`.",
+    )
+    high_risk: bool = Field(
+        description="Holds a permission that the catalogue marks elevated or privileged."
+    )
+    high_risk_permissions: list[str] = Field(
+        default_factory=list, description="What those permissions allow, in words."
+    )
+    ask_first: bool = Field(
+        description="Show apart and never tick in advance, unless the role takes the place of a wider one in `remove`. Always true for a high-risk role."
+    )
+    from_job: str | None = Field(
+        default=None,
+        description="The job this role comes from when the list includes another job's.",
+    )
+    covered_by: list[str] = Field(
+        default_factory=list,
+        description="Roles of the same list that already allow all of this. With one of them this role adds nothing.",
+    )
+    ends_at: UtcDateTime | None = Field(
+        default=None,
+        description="When the role ends by itself. A suggested role has it when it replaces a wider one that was given until then, and is given until then too.",
+    )
+
+
+class JobMembershipRole(BaseModel):
+    """A role of the organisation's member list that a job names. It is given on the
+    organisation's own member screen, not here."""
+
+    role_key: str
+    label: str
+    description: str
+    owner_only: bool = Field(
+        description="Only an owner of the organisation with two-step sign-in may give it."
+    )
+    held: bool = False
+    from_job: str | None = None
+
+
+class JobRolesPublic(BaseModel):
+    revision: str | None = None
+    grade_id: str
+    grade_label: str
+    department_id: str
+    includes_grade_ids: list[str] = Field(
+        description="Jobs of the same department whose whole lists this one includes."
+    )
+    roles: list[JobRole] = Field(description="The roles this job adds itself.")
+    membership_roles: list[JobMembershipRole]
+    included_roles: list[JobRole] = Field(
+        default_factory=list, description="What comes from the included jobs."
+    )
+    included_membership_roles: list[JobMembershipRole] = Field(default_factory=list)
+
+
+class JobRoleLine(BaseModel):
+    role_id: uuid.UUID
+    ask_first: bool = False
+
+
+class JobRolesInput(BaseModel):
+    revision: str | None = Field(default=None, max_length=64)
+    roles: list[JobRoleLine] = Field(default_factory=list, max_length=20)
+    membership_role_keys: list[Annotated[str, Field(max_length=60)]] = Field(
+        default_factory=list, max_length=20
+    )
+    includes_grade_ids: list[Annotated[str, Field(max_length=120)]] = Field(
+        default_factory=list, max_length=20
+    )
+
+
+class JobRolesList(BaseModel):
+    jobs: list[JobRolesPublic]
+    choices: list[JobRole] = Field(
+        description="The staff roles that a job may name. Roles that give access to private records or to the Barrels console are left out: they are given by name only."
+    )
+    membership_choices: list[JobMembershipRole] = Field(
+        description="The member roles that a job may name."
+    )
+    starter_department_ids: list[str] = Field(
+        description="Departments with a ready-made list and at least one job without roles."
+    )
+
+
+class JobRolesStarter(BaseModel):
+    department_id: str = Field(min_length=1, max_length=100)
+
+
+class TypedJob(BaseModel):
+    """A job that somebody typed into HR Setup."""
+
+    code: str
+    label: str
+    is_active: bool
+
+
+class JobImportJob(BaseModel):
+    code: str
+    label: str
+    maybe_same: list[TypedJob] = Field(
+        description="Jobs of the department under another code that may be this one. Ask before adding it."
+    )
+
+
+class JobImportDepartment(BaseModel):
+    department_id: str
+    name: str
+    missing: list[JobImportJob]
+    present: int = Field(description="Jobs of the structure that are here already")
+    switched_off: list[TypedJob] = Field(
+        description="Jobs of the structure that are here but not active. An import leaves them so."
+    )
+    not_in_structure: list[TypedJob] = Field(
+        description="Jobs that only this department has. An import leaves them alone."
+    )
+
+
+class JobImportPreview(BaseModel):
+    source_date: str | None = Field(
+        default=None, description="Date of the structure; empty when there is none"
+    )
+    departments: list[JobImportDepartment]
+    missing_departments: list[str] = Field(
+        description="Departments of the structure that do not exist here. An import does not make them."
+    )
+
+
+class JobImportApply(BaseModel):
+    department_id: str = Field(min_length=1, max_length=100)
+    codes: list[Annotated[str, Field(min_length=1, max_length=50)]] = Field(
+        min_length=1, max_length=100
+    )
+
+
+class HeldRole(JobRole):
+    assignment_id: uuid.UUID
+
+
+class JobRolesBlock(str, Enum):
+    """Why nothing is suggested for this person."""
+
+    PLATFORM_ACCOUNT = "platform_account"
+    NOT_EMPLOYED = "not_employed"
+    OWN_ACCESS = "own_access"
+
+
+class JobRolesPlan(BaseModel):
+    """What a job suggests for one person. Reading it changes nothing."""
+
+    grade_id: str
+    grade_label: str
+    department_id: str
+    configured: bool = Field(
+        description="False when nobody has chosen roles for this job yet."
+    )
+    revision: str | None = None
+    blocked: JobRolesBlock | None = None
+    add: list[JobRole] = Field(default_factory=list)
+    remove: list[HeldRole] = Field(
+        default_factory=list,
+        description="Roles that came from an earlier job and are not in this job's list.",
+    )
+    keep: list[HeldRole] = Field(default_factory=list)
+    review: list[HeldRole] = Field(
+        default_factory=list,
+        description="Roles that were given by hand and are not in this job's list, or work more widely than it gives them. Never proposed for removal.",
+    )
+    ends_with_move: list[HeldRole] = Field(
+        default_factory=list,
+        description="Roles that saving this job ends by itself, because it is in another department.",
+    )
+    membership_roles: list[JobMembershipRole] = Field(default_factory=list)
+
+
+class JobRolesConfirm(BaseModel):
+    grade_id: str = Field(
+        max_length=120,
+        description="The job the screen showed. Refused with 409 when the person now has another one.",
+    )
+    revision: str = Field(
+        max_length=64,
+        description="The `revision` of the plan the screen showed. Refused with 409 when the plan is another one now.",
+    )
+    add_role_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    remove_assignment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+
+
+class JobRolesConfirmed(BaseModel):
+    added: list[str]
+    removed: list[str]

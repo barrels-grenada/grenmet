@@ -34,7 +34,11 @@ const NO_FORM = [
   "/src/app/auth/logout/route.ts",
   "/src/app/csp-report/route.ts",
 ];
-const routes = all.filter(({ path }) => !NO_FORM.includes(path));
+/** The scripts of the service pages name their account in a header: its own test. */
+const SERVICE_CALLS = "/src/app/api/v1/[...path]/route.ts";
+const routes = all.filter(
+  ({ path }) => path !== SERVICE_CALLS && !NO_FORM.includes(path)
+);
 const TYPED = "Words of the first person";
 
 const ORIGIN = "https://ops.barrels.gd";
@@ -87,15 +91,17 @@ beforeEach(() => {
 
 it("finds the write routes", () => {
   expect(routes.length).toBeGreaterThanOrEqual(21);
-  expect(all).toHaveLength(routes.length + NO_FORM.length);
+  expect(all).toHaveLength(routes.length + NO_FORM.length + 1);
 });
 
 it("knows no other way to write", () => {
-  const others = modules.flatMap(([path, methods]) =>
-    ["PUT", "PATCH", "DELETE"]
-      .filter((method) => method in methods)
-      .map((method) => `${method} ${path}`)
-  );
+  const others = modules
+    .filter(([path]) => path !== SERVICE_CALLS)
+    .flatMap(([path, methods]) =>
+      ["PUT", "PATCH", "DELETE"]
+        .filter((method) => method in methods)
+        .map((method) => `${method} ${path}`)
+    );
   const actions = sources.filter(([, code]) => SERVER_ACTION.test(code));
   expect(sources.length).toBeGreaterThan(modules.length);
   expect(others).toEqual([]);

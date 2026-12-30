@@ -1,4 +1,3 @@
-import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
 import { SignInWatch } from "@barrelsgd/admin-kit/components/sign-in-watch";
 import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
 import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
@@ -16,6 +15,8 @@ import {
   Siren,
 } from "lucide-react";
 import { reportNavigation } from "@/components/report-navigation";
+import type { ServiceId } from "@/components/services/navigation";
+import { ServicesShell } from "@/components/services/services-shell";
 
 /**
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
@@ -110,6 +111,7 @@ export function Shell({
   name,
   org,
   safety = false,
+  service,
   title,
   wall = false,
 }: Readonly<{
@@ -121,6 +123,8 @@ export function Shell({
   org?: string;
   /** Show Safety in the menu (`hasSafety`). */
   safety?: boolean;
+  /** The airport service whose page this is (`ServiceFrame`). */
+  service?: ServiceId;
   title: string;
   wall?: boolean;
 }>) {
@@ -150,7 +154,7 @@ export function Shell({
     );
   }
   return (
-    <AdminShell
+    <ServicesShell
       brand={{
         href: "/",
         logo: <Logo alt="" className="h-8 w-auto" variant="monogram" />,
@@ -161,6 +165,7 @@ export function Shell({
       }
       layoutControls={false}
       navigation={opsNavigation(org, safety)}
+      service={service}
       staffSignIn={{
         account,
         coverOthers: true,
@@ -173,6 +178,6 @@ export function Shell({
       }}
     >
       <div className="space-y-6">{children}</div>
-    </AdminShell>
+    </ServicesShell>
   );
 }

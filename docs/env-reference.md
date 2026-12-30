@@ -204,7 +204,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `INTERNAL_CALLER_NETWORK` | api: settings | no | no | `"172.31.250.0/24"` |
 | `JANITORIAL_DATABASE_URL` | api: janitorial | yes | no | hidden (secret) |
 | `JANITORIAL_DB_NAME` | api: janitorial/migrations/env | no | no | computed |
-| `JANITOR_APP_URL` | api: auth; web: gaa-admin | no | no | api auth: `"https://janitor.barrels.gd"`; web gaa-admin: unset |
+| `JANITOR_APP_URL` | api: auth; web: gaa-admin, ops | no | no | api auth: `"https://janitor.barrels.gd"`; web gaa-admin, web ops: unset |
 | `LEARN_SITE_URL` | web: learn | no | no | see `apps/web/learn/src/env.ts` |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | api: auth | no | no | `900` |
 | `LOGIN_LOCKOUT_SECONDS` | api: auth | no | no | `900` |

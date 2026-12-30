@@ -1,0 +1,13 @@
+# Airport services in Operations
+
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-30
+
+`apps/web/ops/src/app/(services)/{bus,janitor,stores}` are the pages of GMS Admin (`/bus`, `/janitor`, `/salesbus`), copied, with `apps/web/ops/src/components/{bus,janitorial,salesbus}`, `apps/web/ops/src/lib/{transport,janitorial,salesbus}` and `apps/web/ops/src/hooks/salesbus`. Design: [docs/design/ops.md](../design/ops.md), "Airport services".
+
+- **Change both or neither:** `apps/web/ops/src/services-copy.test.ts` fails when a page differs from its original, until the originals are removed.
+- **Gate:** `apps/web/ops/src/components/services/service-frame.tsx` asks `GET /auth/staff/me`, as GMS Admin does. No organisation is needed. Rights are decided by the API on every call; `apps/web/ops/src/lib/service-rights.ts` only decides which links are shown.
+- **Server reads** (`apps/web/ops/src/db/*/queries.ts`) are generated operations with the bearer token of `serviceClient()` (`apps/web/ops/src/lib/server-session.ts`). Never send the API a cookie: it knows only GMS Admin's.
+- **Browser calls** go to `/api/v1/[...path]`, which passes on only what `apps/web/ops/src/lib/service-api.ts` lists. A new module or a new address outside the three needs a line there and a test. A write needs the same origin and `x-page-account`, the person who opened the tab (`apps/web/ops/src/lib/page-account.ts`): anybody else's answers 412 and changes nothing.
+- **Page and layout files** (`error.tsx`, `layout.tsx`) are this app's own.

@@ -24,14 +24,14 @@ vi.mock("@barrelsgd/theme/components/preferences-provider", () => {
       selector(state),
   };
 });
-// AdminShell is an async Server Component (it reads cookies): render the
-// kit's own frame with fixed values instead.
-vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
+// ServicesShell is an async Server Component (it reads cookies and the rights): render
+// the kit's own frame with fixed values instead.
+vi.mock("@/components/services/services-shell", async () => {
   const { AdminShellFrame } = await import(
     "@barrelsgd/admin-kit/components/admin-shell-frame"
   );
   return {
-    AdminShell: (props: Parameters<typeof AdminShellFrame>[0]) => (
+    ServicesShell: (props: Parameters<typeof AdminShellFrame>[0]) => (
       <AdminShellFrame
         {...props}
         collapsible="icon"

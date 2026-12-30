@@ -151,6 +151,14 @@ def _amount(number: float, unit: str | None) -> str:
     return f"{number:g}{mark}" if mark else f"{number:g} {unit}".strip()
 
 
+def _changed(fact: GuidanceFact) -> bool:
+    """The number is not the one that the source gave, so the source's words are not
+    printed. The desk keeps the source's number and does not set `edited`."""
+    return fact.edited or (
+        fact.source_value is not None and fact.value != fact.source_value
+    )
+
+
 def fact_text(fact: GuidanceFact) -> str:
     """One fact in words: its qualifier, its number or range, and its description.
     Empty when nothing was given or the forecaster cleared it."""
@@ -162,14 +170,14 @@ def fact_text(fact: GuidanceFact) -> str:
             for end in (fact.minimum, fact.maximum)
         ]
         number = " to ".join(ends)
-    elif fact.key == "formation_probability" and not fact.edited:
+    elif fact.key == "formation_probability" and not _changed(fact):
         return fact.source_text or fact.description
     else:
         number = ""
     words = " ".join(filter(None, (fact.qualifier, number, fact.description)))
     if number or fact.description:
         return words
-    return "" if fact.edited else fact.source_text or words
+    return "" if _changed(fact) else fact.source_text or words
 
 
 class _Facts:
@@ -222,7 +230,7 @@ def _toward(fact: GuidanceFact) -> str:
     if name not in points:
         return fact_text(fact)
     apart = abs((fact.value - points[name] + 180) % 360 - 180)
-    if fact.edited or apart > 22.5:
+    if _changed(fact) or apart > 22.5:
         return fact_text(fact.model_copy(update={"description": ""}))
     return word
 

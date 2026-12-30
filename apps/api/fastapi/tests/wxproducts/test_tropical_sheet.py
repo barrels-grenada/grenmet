@@ -170,6 +170,7 @@ def test_the_stage_is_the_one_that_the_system_has_now(name, kind):
         # The number was changed and the word stayed.
         (360, {"description": "west", "edited": True}, "360°"),
         (360, {"description": "west"}, "360°"),
+        (280, {"description": "west", "source_value": 270}, "280°"),
         (270, {"description": "and turning slowly"}, "270° and turning slowly"),
         (None, {"description": "nearly stationary"}, "Nearly stationary"),
         (None, {"edited": True, "source_text": "WEST"}, ""),
@@ -181,8 +182,9 @@ def test_the_direction_never_contradicts_the_arrow(value, changes, said):
     assert row["movement"] == said
 
 
-def test_a_cleared_value_is_not_given_and_never_the_source_again():
-    cleared = {"edited": True, "source_text": "120 KT"}
+@pytest.mark.parametrize("change", [{"edited": True}, {"source_value": 120}])
+def test_a_cleared_value_is_not_given_and_never_the_source_again(change):
+    cleared = {"source_text": "120 KT"} | change
     (row,) = tropical_sheet.rows(
         [
             system(

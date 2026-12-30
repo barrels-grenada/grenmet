@@ -126,7 +126,7 @@ only three things enter the merge queue: the fix for the smoke failure, a repair
 of a red `dev`, and a hotfix the owner has called. Everything else waits until it
 is green; a merge already in the queue may finish. Each of the three still needs every
 review and check,
-and an agent never changes the smoke gate setting. No script checks this, so look
+and an agent never changes the smoke gate setting. `land-ready.mjs` stops by itself then; `land.mjs` does not check it, so look
 before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
 (`docs/scrum.md` → Release).
 
@@ -205,6 +205,8 @@ check run a body edit (such as `attest.mjs`) re-triggers, and re-reads GitHub's
 live required checks; a raw `gh pr merge` has no such wait. The hook allows
 `--disable-auto` only on a PR into dev.
 
+`land-ready.mjs` says why each finished PR is not landed yet: [merge-queue.md](merge-queue.md).
+
 **Landing checklist** (lessons from the Sprint 2 framework review):
 
 - Every PR gets a `security-reviewer` pass, not only `risk:high`: see step 2
@@ -257,7 +259,7 @@ an App-authored PR that touches one cannot merge until the owner does.
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 
-**Before the merge command.** `land.mjs` works out the merge result itself and prints `BLOCKED` when it would have two Alembic heads or stale generated files: run `merge-dev.mjs` (after a clean merge also the generators, when both sides changed the API), push, review again. `EJECTED` means the queue removed the PR: read the failed run, fix and push. Details: [merge-queue.md](merge-queue.md).
+**Before the merge command.** `land.mjs` works out the merge result itself and prints `BLOCKED` when it would have two Alembic heads or stale generated files: run `merge-dev.mjs` (after a clean merge also the generators, when both sides changed the API), push, review again. `EJECTED` means the queue removed the PR: read the failed run, fix and push. `RETRY` means only a service broke its run: `--merge` queues the same head once more. Details: [merge-queue.md](merge-queue.md).
 
 **Merge queue on dev (#3268).** The command of step 3 queues the PR; never use `--auto` or `--admin`. `QUEUED` (exit 4) is not merged: run `land.mjs <num> --head <reviewed sha>` later until it prints `MERGED`. `NOT MERGED` (exit 5): read the queue run, fix, queue again. `NOT CONFIRMED`: the merged or queued head is not the reviewed one.
 

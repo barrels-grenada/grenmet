@@ -84,7 +84,7 @@ const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 
 const isBot = (user) =>
   user?.type === "Bot" || BOT_LOGIN.test(user?.login ?? "");
-const trusted = (record) =>
+export const trusted = (record) =>
   TRUSTED.has(record?.author_association) && !isBot(record?.user);
 const short = (sha) => (sha ?? "").slice(0, 9);
 /** Text without HTML comments, including one left open to the end. */
@@ -557,6 +557,18 @@ function latestPerReviewer(data, kind) {
       if (record.kind === kind && record.reviewer && record.head === head)
         latest.set(record.reviewer, { ...record, url });
   return [...latest.values()];
+}
+
+/** Reviewers with a fresh-context record for the head, whatever it says. */
+export function reviewersFor(data) {
+  return latestPerReviewer(data, "fresh").map((record) => record.reviewer);
+}
+
+/** Reviewers whose latest fresh-context record for the head is clean. */
+export function cleanReviewers(data) {
+  return latestPerReviewer(data, "fresh")
+    .filter((record) => cleanVerdict(record.verdict, record.head))
+    .map((record) => record.reviewer);
 }
 
 function judge(name, records, missing) {

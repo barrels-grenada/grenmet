@@ -9,8 +9,8 @@ import type {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import type { ReactNode } from "react";
-import { useId } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { useId, useState } from "react";
 import {
   endCourseItemAction,
   saveLessonAction,
@@ -37,6 +37,36 @@ const placeFields = ({ departmentId, orgSlug }: Place) => ({
   department_id: departmentId,
   org_slug: orgSlug,
 });
+
+function useCourseEditor<Fields>(
+  save: typeof saveLessonAction,
+  current: Fields,
+  account: string
+) {
+  const { form, pending, state } = useKeptForm<CourseEditState>(
+    save,
+    SETUP_FORM_IDLE
+  );
+  const [draft, setDraft] = useState<Fields>();
+  const kept = state.attempt?.account === account ? state.attempt : undefined;
+  // Keep the field defaults with their version while the form has a draft.
+  const hold = () => setDraft((existing) => existing ?? current);
+  return {
+    fields: draft ?? current,
+    form: {
+      ...form,
+      onChange: hold,
+      onReset: () => setDraft(undefined),
+      onSubmit: (event: FormEvent<HTMLFormElement>) => {
+        hold();
+        form.onSubmit(event);
+      },
+    },
+    kept,
+    pending,
+    state,
+  };
+}
 
 function Field({
   children,
@@ -81,8 +111,8 @@ function EditSection({
 
 /** Add a lesson, or change `lesson`. */
 export function LessonForm({
-  lesson,
-  nextNumber,
+  lesson: currentLesson,
+  nextNumber: currentNextNumber,
   place,
 }: {
   lesson?: TrainingLessonPublic;
@@ -90,12 +120,20 @@ export function LessonForm({
   place: Place;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm<CourseEditState>(
+  const {
+    fields,
+    form,
+    kept: attempt,
+    pending,
+    state,
+  } = useCourseEditor(
     saveLessonAction,
-    SETUP_FORM_IDLE
+    { lesson: currentLesson, nextNumber: currentNextNumber },
+    place.account
   );
-  const kept =
-    state.attempt?.account === place.account ? state.attempt.fields : undefined;
+  const { lesson, nextNumber } = fields;
+  const kept = attempt?.fields;
+  const updatedAt = kept?.updated_at ?? lesson?.updated_at ?? "";
   const editor = (
     <AccountForm
       {...form}
@@ -107,7 +145,7 @@ export function LessonForm({
         values={{
           ...placeFields(place),
           lesson_id: lesson?.id ?? "",
-          updated_at: kept?.updated_at ?? lesson?.updated_at ?? "",
+          updated_at: updatedAt,
         }}
       />
       {lesson ? null : (
@@ -194,19 +232,20 @@ export function LessonForm({
       <SetupMessage state={state} />
     </AccountForm>
   );
-  return lesson ? (
-    <EditSection label="Change" open={Boolean(kept)}>
+  return (
+    <EditSection
+      label={lesson ? "Change" : "Add a lesson"}
+      open={state.status !== "idle"}
+    >
       {editor}
     </EditSection>
-  ) : (
-    editor
   );
 }
 
 /** Write the text of a lesson. What was typed stays when saving fails. */
 export function LessonTextForm({
   account,
-  lesson,
+  lesson: currentLesson,
   orgSlug,
 }: {
   account: string;
@@ -217,16 +256,19 @@ export function LessonTextForm({
   orgSlug: string;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm<CourseEditState>(
-    writeLessonTextAction,
-    SETUP_FORM_IDLE
-  );
-  const kept =
-    state.attempt?.account === account ? state.attempt.fields : undefined;
+  const {
+    fields: lesson,
+    form,
+    kept: attempt,
+    pending,
+    state,
+  } = useCourseEditor(writeLessonTextAction, currentLesson, account);
+  const kept = attempt?.fields;
+  const updatedAt = kept?.updated_at ?? lesson.updated_at;
   return (
     <EditSection
       label={lesson.body ? "Change the text" : "Write the text"}
-      open={Boolean(kept)}
+      open={state.status !== "idle"}
     >
       <AccountForm
         {...form}
@@ -243,7 +285,7 @@ export function LessonTextForm({
               orgSlug,
             }),
             lesson_id: lesson.id,
-            updated_at: kept?.updated_at ?? lesson.updated_at,
+            updated_at: updatedAt,
           }}
         />
         <Field
@@ -285,8 +327,8 @@ function numbersOf(
 
 /** Add a path, or change `path`. */
 export function PathForm({
-  course,
-  path,
+  course: currentCourse,
+  path: currentPath,
   place,
 }: {
   course: Pick<TrainingCoursePublic, "lessons" | "people">;
@@ -294,12 +336,13 @@ export function PathForm({
   place: Place;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm<CourseEditState>(
+  const { fields, form, kept, pending, state } = useCourseEditor(
     savePathAction,
-    SETUP_FORM_IDLE
+    { course: currentCourse, path: currentPath },
+    place.account
   );
-  const kept =
-    state.attempt?.account === place.account ? state.attempt : undefined;
+  const { course, path } = fields;
+  const updatedAt = kept?.fields.updated_at ?? path?.updated_at ?? "";
   const everyone = kept
     ? kept.fields.for === "everyone"
     : (path?.everyone ?? false);
@@ -314,7 +357,7 @@ export function PathForm({
         values={{
           ...placeFields(place),
           path_id: path?.id ?? "",
-          updated_at: kept?.fields.updated_at ?? path?.updated_at ?? "",
+          updated_at: updatedAt,
         }}
       />
       <Field id={`${id}-name`} label="Name">
@@ -391,12 +434,13 @@ export function PathForm({
       <SetupMessage state={state} />
     </AccountForm>
   );
-  return path ? (
-    <EditSection label="Change" open={Boolean(kept)}>
+  return (
+    <EditSection
+      label={path ? "Change" : "Add a path"}
+      open={state.status !== "idle"}
+    >
       {editor}
     </EditSection>
-  ) : (
-    editor
   );
 }
 

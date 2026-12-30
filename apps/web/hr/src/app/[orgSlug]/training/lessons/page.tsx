@@ -64,9 +64,17 @@ export default async function LessonsPage({
     departmentId: (first(query.department) ?? "").slice(0, 100),
     page: pickPage(query.page),
   };
+  const progress = loadProgress(accessToken, organisation.id, filters);
+  const courseFor = (departmentId: string) =>
+    loadCourse(accessToken, organisation.id, departmentId);
   const [load, course] = await Promise.all([
-    loadProgress(accessToken, organisation.id, filters),
-    loadCourse(accessToken, organisation.id, filters.departmentId),
+    progress,
+    filters.departmentId
+      ? courseFor(filters.departmentId)
+      : // The department the list shows, so that both are about the same one.
+        progress.then((result) =>
+          courseFor((result.ok && result.value.department?.id) || "")
+        ),
   ]);
   const path = `/${organisation.slug}/training/lessons`;
   const canSet = course.ok && (course.value.can_set || course.value.can_remove);

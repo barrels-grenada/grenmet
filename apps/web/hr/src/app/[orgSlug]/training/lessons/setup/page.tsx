@@ -209,9 +209,7 @@ function Course({
           </ul>
         )}
         {course.can_set ? (
-          <More label="Add a lesson">
-            <LessonForm nextNumber={course.next_number} place={place} />
-          </More>
+          <LessonForm nextNumber={course.next_number} place={place} />
         ) : null}
         {course.can_set ? (
           <CourseFileForm departmentId={departmentId} orgSlug={orgSlug} />
@@ -253,11 +251,7 @@ function Course({
             ))}
           </ul>
         )}
-        {course.can_set ? (
-          <More label="Add a path">
-            <PathForm course={course} place={place} />
-          </More>
-        ) : null}
+        {course.can_set ? <PathForm course={course} place={place} /> : null}
       </section>
     </>
   );

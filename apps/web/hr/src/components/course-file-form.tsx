@@ -12,7 +12,11 @@ import {
   SetupMessage,
 } from "@/components/setup-field";
 import type { CourseFileState } from "@/lib/lesson-check-state";
-import { COURSE_FILE_IDLE } from "@/lib/lesson-check-state";
+import {
+  COURSE_FILE_IDLE,
+  COURSE_FILE_LIMIT_BYTES,
+  COURSE_FILE_TOO_LARGE,
+} from "@/lib/lesson-check-state";
 import { useKeptForm } from "@/lib/use-kept-form";
 
 /** Load lessons and questions from a file: look first, then load the same file. */
@@ -29,8 +33,12 @@ export function CourseFileForm({
     COURSE_FILE_IDLE
   );
   const [changedSince, setChangedSince] = useState<CourseFileState>();
+  const [tooLarge, setTooLarge] = useState(false);
   const checked = state.report?.saved ? null : state.report?.checked;
   const changed = Boolean(checked) && changedSince === state;
+  const feedback: CourseFileState = changed
+    ? { message: "Check the file again before loading it.", status: "idle" }
+    : state;
   return (
     <details open={state.message ? true : undefined}>
       <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium underline underline-offset-4">
@@ -40,7 +48,20 @@ export function CourseFileForm({
         {...form}
         aria-label="Load a course file"
         className="grid max-w-md gap-4 pt-3 text-sm"
-        onChange={() => setChangedSince(state)}
+        onChange={() => {
+          setChangedSince(state);
+          setTooLarge(false);
+        }}
+        onSubmit={(event) => {
+          const input = event.currentTarget.elements.namedItem("file");
+          const file = input instanceof HTMLInputElement && input.files?.[0];
+          if (file && file.size > COURSE_FILE_LIMIT_BYTES) {
+            event.preventDefault();
+            setTooLarge(true);
+          } else {
+            form.onSubmit(event);
+          }
+        }}
         state={state}
       >
         <HiddenFields
@@ -99,11 +120,13 @@ export function CourseFileForm({
             </Button>
           ) : null}
         </div>
-        {changed ? (
-          <p role="status">Check the file again before loading it.</p>
-        ) : (
-          <SetupMessage state={state} />
-        )}
+        <SetupMessage
+          state={
+            tooLarge
+              ? { message: COURSE_FILE_TOO_LARGE, status: "error" }
+              : feedback
+          }
+        />
         {checked && !changed ? (
           <p className="text-muted-foreground">
             If the file box is empty, choose the same file again. If you change

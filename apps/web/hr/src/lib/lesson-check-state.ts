@@ -16,6 +16,9 @@ export interface CourseFileState extends SetupFormState {
 
 export const CHECK_IDLE: CheckState = SETUP_FORM_IDLE;
 export const COURSE_FILE_IDLE: CourseFileState = SETUP_FORM_IDLE;
+export const COURSE_FILE_LIMIT_BYTES = 2_000_000;
+export const COURSE_FILE_TOO_LARGE =
+  "That file is too large. The limit is 2 MB.";
 
 /** A question's name in the form, so that its id cannot meet another field's. */
 export const ANSWER_PREFIX = "answer:";

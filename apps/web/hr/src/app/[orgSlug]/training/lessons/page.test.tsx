@@ -140,8 +140,17 @@ beforeEach(() => {
 describe("Lessons (/<orgSlug>/training/lessons)", () => {
   it("lets a manager name who taught and make somebody a trainer", async () => {
     await open(["seen", "with_help", "alone", "can_teach"], true);
+    expect(loadCourse).toHaveBeenLastCalledWith(
+      "tok-1",
+      "11111111-1111-4111-8111-111111111111",
+      "met"
+    );
     expect(screen.getByText("1 of 1 left")).toBeInTheDocument();
     expect(optionsOf("How far they came")).toContain("Can teach");
+    expect(screen.getByLabelText("How far they came")).toHaveClass(
+      "text-base",
+      "sm:text-sm"
+    );
     // Never the learner.
     expect(optionsOf("Taught by")).toEqual(["Me", "Grace Hopper"]);
     expect(
@@ -178,6 +187,47 @@ describe("Lessons (/<orgSlug>/training/lessons)", () => {
     expect(
       screen.queryByLabelText("How far they came")
     ).not.toBeInTheDocument();
+  });
+
+  it("starts loading the requested course before progress answers", async () => {
+    vi.mocked(loadCourse)
+      .mockClear()
+      .mockResolvedValue({ ok: true, value: course(false) });
+    vi.mocked(loadProgress).mockImplementationOnce(async () => {
+      await Promise.resolve();
+      expect(loadCourse).toHaveBeenCalledWith(
+        "tok-1",
+        "11111111-1111-4111-8111-111111111111",
+        "met"
+      );
+      return { ok: true, value: progress([]) };
+    });
+    await LessonsPage({
+      params: Promise.resolve({ orgSlug: "gaa" }),
+      searchParams: Promise.resolve({ department: "met" }),
+    });
+  });
+
+  it("keeps the way to the setup for somebody who sees no progress", async () => {
+    vi.mocked(loadCourse).mockResolvedValue({ ok: true, value: course(true) });
+    vi.mocked(loadProgress).mockResolvedValue({
+      ok: true,
+      value: { ...progress([]), count: 0, data: [], department: null },
+    });
+    render(
+      await LessonsPage({
+        params: Promise.resolve({ orgSlug: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(loadCourse).toHaveBeenLastCalledWith(
+      "tok-1",
+      "11111111-1111-4111-8111-111111111111",
+      ""
+    );
+    expect(
+      screen.getByRole("link", { name: "Set up lessons and paths" })
+    ).toBeInTheDocument();
   });
 
   it("does not read a failed load as an empty list", async () => {

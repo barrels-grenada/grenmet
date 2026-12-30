@@ -122,7 +122,11 @@ function RecordLevel({
     []
   );
   if (levels.length === 0) {
-    return null;
+    return (
+      <div className="text-sm">
+        <SetupMessage state={state} />
+      </div>
+    );
   }
   return (
     <AccountForm

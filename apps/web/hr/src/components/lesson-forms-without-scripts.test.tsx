@@ -1,21 +1,48 @@
 import type { TrainingProgressPerson } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import {
+  loadCourseFileAction,
+  saveLessonAction,
+  savePathAction,
+  writeLessonTextAction,
+} from "@/app/[orgSlug]/training/lessons/actions";
 import { CourseFileForm } from "@/components/course-file-form";
-import { LessonTextForm } from "@/components/course-forms";
+import {
+  LessonForm,
+  LessonTextForm,
+  PathForm,
+} from "@/components/course-forms";
 import { LessonCheck } from "@/components/lesson-check";
 import { PersonRow } from "@/components/lesson-level-forms";
 import { useKeptForm } from "@/lib/use-kept-form";
 
 // With scripts off the server draws the page again with the answer already in it.
-vi.mock("@/lib/use-kept-form", () => ({ useKeptForm: vi.fn() }));
+vi.mock("@/lib/use-kept-form", async (original) => ({
+  useKeptForm: vi.fn(
+    (await original<typeof import("@/lib/use-kept-form")>()).useKeptForm
+  ),
+}));
 vi.mock("@/app/[orgSlug]/training/lessons/actions", () => ({
   answerLessonAction: vi.fn(),
   loadCourseFileAction: vi.fn(),
-  writeLessonTextAction: vi.fn(),
   recordLevelAction: vi.fn(),
+  saveLessonAction: vi.fn(),
+  savePathAction: vi.fn(),
   withdrawLevelAction: vi.fn(),
+  writeLessonTextAction: vi.fn(),
 }));
+
+beforeEach(() => {
+  vi.mocked(useKeptForm).mockReset();
+});
 
 function answered(state: object, pending = false) {
   vi.mocked(useKeptForm).mockReturnValue({
@@ -41,6 +68,140 @@ const PERSON: TrainingProgressPerson = {
   paths: [],
   user_id: "ada",
 };
+const PLACE = { account: "ada", departmentId: "met", orgSlug: "gaa" };
+const NEW_VERSION = "2027-01-05T12:00:01.123456Z";
+
+it.each([
+  {
+    field: "title",
+    save: saveLessonAction,
+    editor: (text: string, version: string) => (
+      <LessonForm
+        lesson={{ ...LESSON, title: text, updated_at: version }}
+        place={PLACE}
+      />
+    ),
+  },
+  {
+    field: "body",
+    save: writeLessonTextAction,
+    editor: (text: string, version: string) => (
+      <LessonTextForm
+        account={PLACE.account}
+        lesson={{
+          ...LESSON,
+          body: text,
+          department: { id: "met", name: "Met" },
+          updated_at: version,
+        }}
+        orgSlug={PLACE.orgSlug}
+      />
+    ),
+  },
+  {
+    field: "name",
+    save: savePathAction,
+    editor: (text: string, version: string) => (
+      <PathForm
+        course={{ lessons: [LESSON], people: [] }}
+        path={{
+          everyone: true,
+          id: "path",
+          lesson_ids: ["one"],
+          member_ids: [],
+          name: text,
+          updated_at: version,
+        }}
+        place={PLACE}
+      />
+    ),
+  },
+])(
+  "keeps the version with the $field and resets it after saving",
+  async ({ editor, field, save }) => {
+    const action = vi.mocked(save).mockReset();
+    const { rerender } = render(editor("Original", LESSON.updated_at));
+    const form = () =>
+      screen.getByRole<HTMLFormElement>("form", { hidden: true });
+    const input = () => form().elements.namedItem(field) as HTMLInputElement;
+    const expectSubmission = async (
+      count: number,
+      text: string,
+      version: string
+    ) => {
+      const message = `Saved ${count}.`;
+      action.mockResolvedValueOnce({ message, status: "done" });
+      fireEvent.submit(form());
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(count));
+      const data = action.mock.calls[count - 1]?.[1];
+      expect(data?.get(field)).toBe(text);
+      expect(data?.get("updated_at")).toBe(version);
+      await screen.findByText(message);
+    };
+
+    fireEvent.change(input(), { target: { value: "My draft" } });
+    rerender(editor("Colleague’s edit", NEW_VERSION));
+    await expectSubmission(1, "My draft", LESSON.updated_at);
+
+    const savedVersion = "2027-01-05T12:00:02.123456Z";
+    rerender(editor("Saved by me", savedVersion));
+    expect(input()).toHaveValue("Saved by me");
+    fireEvent.change(input(), { target: { value: "Second edit" } });
+    await expectSubmission(2, "Second edit", savedVersion);
+
+    // An untouched form follows both the fields and the version on refresh.
+    const latestVersion = "2027-01-05T12:00:03.123456Z";
+    rerender(editor("Newer still", latestVersion));
+    await expectSubmission(3, "Newer still", latestVersion);
+
+    fireEvent.change(input(), { target: { value: "Discard this draft" } });
+    const resetVersion = "2027-01-05T12:00:04.123456Z";
+    rerender(editor("Latest after reset", resetVersion));
+    // A real reset: the event alone leaves the typed text where it is.
+    act(() => form().reset());
+    await expectSubmission(4, "Latest after reset", resetVersion);
+  }
+);
+
+it.each(["lesson", "path"])(
+  "opens a refused add-%s form in the server render",
+  (kind) => {
+    answered({ message: "Check the details.", status: "error" });
+    render(
+      kind === "lesson" ? (
+        <LessonForm place={PLACE} />
+      ) : (
+        <PathForm course={{ lessons: [], people: [] }} place={PLACE} />
+      )
+    );
+    expect(screen.getByRole("alert").closest("details")?.open).toBe(true);
+  }
+);
+
+it("shows the answer after the last recordable level", () => {
+  vi.mocked(useKeptForm).mockReturnValueOnce({
+    form: {},
+    pending: false,
+    state: { message: "Recorded: Done alone.", status: "done" },
+  } as never);
+  answered({ message: "", status: "idle" });
+  render(
+    <PersonRow
+      entries={[]}
+      lessons={[LESSON]}
+      orgSlug="gaa"
+      person={{ ...PERSON, cells: [], left: 0 }}
+      submissionId="fresh-form-id"
+      summary="Ada"
+      today="2027-01-05"
+      trainers={[]}
+    >
+      {null}
+    </PersonRow>
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Recorded: Done alone.");
+  expect(screen.queryByRole("form")).not.toBeInTheDocument();
+});
 
 it.each([
   ["idle", false],
@@ -120,7 +281,8 @@ it.each(["ada", "other"])(
       />
     );
     const same = account === "ada";
-    expect(container.querySelector("details")?.open).toBe(same);
+    // Open for the answer; what was typed is only for the person who typed it.
+    expect(container.querySelector("details")?.open).toBe(true);
     expect(screen.getByRole("textbox", { hidden: true })).toHaveValue(
       same ? "My typed lesson text" : "Saved text"
     );
@@ -136,6 +298,21 @@ it.each(["ada", "other"])(
 
 const CHOOSE_AGAIN = /choose the same file again/u;
 const FILE_LABEL = /Course file/u;
+
+it("stops an oversized course file before sending the form", () => {
+  const save = vi.mocked(loadCourseFileAction).mockClear();
+  render(<CourseFileForm departmentId="met" orgSlug="gaa" />);
+  const file = screen.getByLabelText(FILE_LABEL);
+  const oversize = new File([" ".repeat(2_000_001)], "course.json");
+  fireEvent.change(file, { target: { files: [oversize] } });
+  expect(fireEvent.submit(screen.getByRole("form", { hidden: true }))).toBe(
+    false
+  );
+  expect(save).not.toHaveBeenCalled();
+  expect(
+    screen.getByText("That file is too large. The limit is 2 MB.")
+  ).toBeInTheDocument();
+});
 
 const REPORT = {
   added: [],

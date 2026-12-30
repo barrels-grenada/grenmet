@@ -283,6 +283,8 @@ describe("saving the course", () => {
         account: "ada",
         fields: { body: "  ## My words\n", updated_at: SHOWN },
       },
+      message:
+        "Somebody else changed this. What you typed is still here. Copy it before you refresh the page.",
       status: "error",
     });
     const refused = await writeLessonTextAction(
@@ -291,6 +293,50 @@ describe("saving the course", () => {
     );
     expect(refused.attempt).toBeUndefined();
     expect(writeLessonText).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    {
+      action: saveLessonAction,
+      api: saveLesson,
+      data: form({ lesson_id: ONE, title: "My title", updated_at: SHOWN }),
+    },
+    {
+      action: savePathAction,
+      api: savePath,
+      data: form({ name: "My path", path_id: PATH, updated_at: SHOWN }),
+    },
+  ])(
+    "keeps attempted fields and tells the editor to copy them on conflict",
+    async ({ action, api, data }) => {
+      vi.mocked(api).mockResolvedValueOnce({
+        message: "Somebody else changed this. Refresh the page.",
+        ok: false,
+        reason: "refused",
+      });
+      const state = await action(SETUP_FORM_IDLE, data);
+      expect(state).toMatchObject({
+        attempt: { fields: { updated_at: SHOWN } },
+        message:
+          "Somebody else changed this. What you typed is still here. Copy it before you refresh the page.",
+        status: "error",
+      });
+    }
+  );
+
+  it("says what is wrong when only the name is taken", async () => {
+    const message = "Another path of this department has this name";
+    vi.mocked(savePath).mockResolvedValueOnce({
+      message,
+      ok: false,
+      reason: "refused",
+    });
+    const state = await savePathAction(
+      SETUP_FORM_IDLE,
+      form({ name: "My path", path_id: PATH, updated_at: SHOWN })
+    );
+    expect(state.message).toContain(message);
+    expect(state.message).not.toContain("Somebody else");
   });
 
   it("ends a lesson or a path only after the box is ticked", async () => {
@@ -421,6 +467,23 @@ describe("loading a course file", () => {
     const state = await send(file("{}"), "check");
     expect(state.status).toBe("error");
     expect(state.report?.problems).toHaveLength(1);
+  });
+
+  it("gives the same size message for an oversized file and an API 413", async () => {
+    const oversized = await send(file(" ".repeat(2_000_001)), "check");
+    expect(loadCourseFile).not.toHaveBeenCalled();
+    vi.mocked(loadCourseFile).mockResolvedValueOnce({
+      ok: false,
+      reason: "unavailable",
+      status: 413,
+    });
+    const rejected = await send(file("{}"), "check");
+    for (const state of [oversized, rejected]) {
+      expect(state).toMatchObject({
+        message: "That file is too large. The limit is 2 MB.",
+        status: "error",
+      });
+    }
   });
 
   it.each(["not json", "[]", ""])("refuses %j", async (content) => {

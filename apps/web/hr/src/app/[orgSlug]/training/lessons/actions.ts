@@ -24,7 +24,11 @@ import type {
   CourseFileState,
   RecordLevelState,
 } from "@/lib/lesson-check-state";
-import { ANSWER_PREFIX } from "@/lib/lesson-check-state";
+import {
+  ANSWER_PREFIX,
+  COURSE_FILE_LIMIT_BYTES,
+  COURSE_FILE_TOO_LARGE,
+} from "@/lib/lesson-check-state";
 import { isLevel, LESSON_LEVEL, lessonsByNumber } from "@/lib/lesson-level";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { isUuid } from "@/lib/page-query";
@@ -32,7 +36,6 @@ import { requirePageSession } from "@/lib/page-session";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-const FILE_LIMIT_BYTES = 2_000_000;
 const NO_ACCESS = "You cannot change lessons in this organisation.";
 
 // The API's own rule for an address, checked first to name the field.
@@ -86,6 +89,27 @@ function finish(
   revalidatePath(`/${orgSlug}/training`, "layout");
   revalidatePath(`/${orgSlug}/me/training`);
   return { message: done, status: "done" };
+}
+
+/** What the API answers a stale version; a number or name that is taken is a 409 too. */
+const CHANGED_SINCE = "Somebody else changed this.";
+
+function finishEdit(
+  orgSlug: string,
+  outcome: WriteOutcome<unknown>,
+  noun: string,
+  done: string
+): SetupFormState {
+  if (
+    !outcome.ok &&
+    outcome.reason === "refused" &&
+    outcome.message.startsWith(CHANGED_SINCE)
+  ) {
+    return failed(
+      `${CHANGED_SINCE} What you typed is still here. Copy it before you refresh the page.`
+    );
+  }
+  return finish(orgSlug, outcome, noun, done);
 }
 
 type OpenCourse =
@@ -209,7 +233,12 @@ export async function saveLessonAction(
     lessonId || undefined
   );
   return keep(
-    finish(formText(data, "org_slug"), outcome, "lesson", `${title} is saved.`)
+    finishEdit(
+      formText(data, "org_slug"),
+      outcome,
+      "lesson",
+      `${title} is saved.`
+    )
   );
 }
 
@@ -230,7 +259,7 @@ export async function writeLessonTextAction(
     );
   }
   return keep(
-    finish(
+    finishEdit(
       formText(data, "org_slug"),
       // A form sends every line end as two characters; one is stored and counted.
       await writeLessonText(
@@ -298,8 +327,8 @@ async function readCourseFile(
   if (!(file instanceof File) || file.size === 0) {
     return { problem: "Choose a course file." };
   }
-  if (file.size > FILE_LIMIT_BYTES) {
-    return { problem: "That file is too large. The limit is 2 MB." };
+  if (file.size > COURSE_FILE_LIMIT_BYTES) {
+    return { problem: COURSE_FILE_TOO_LARGE };
   }
   try {
     const content: unknown = JSON.parse(await file.text());
@@ -338,6 +367,9 @@ export async function loadCourseFileAction(
     save,
   });
   if (!outcome.ok) {
+    if ("status" in outcome && outcome.status === 413) {
+      return { ...failed(COURSE_FILE_TOO_LARGE), newTitles };
+    }
     return {
       ...failed(
         "wrong" in outcome
@@ -414,7 +446,7 @@ export async function savePathAction(
     pathId || undefined
   );
   return keep(
-    finish(formText(data, "org_slug"), outcome, "path", `${name} is saved.`)
+    finishEdit(formText(data, "org_slug"), outcome, "path", `${name} is saved.`)
   );
 }
 

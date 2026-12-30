@@ -279,7 +279,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPEN_METEO_ENABLED` | api: forecast_verification | no | no | `false` |
 | `OPEN_METEO_READ_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `30.0` |
 | `OPEN_METEO_STALE_AFTER_HOURS` | api: forecast_verification | no | no | `50` |
-| `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
+| `OPS_APP_URL` | api: auth; web: gaa-admin | no | no | api auth: `"http://localhost:3044"`; web gaa-admin: unset |
 | `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
 | `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
 | `ORG_PUSH_AGENTS_ENABLED` | api: organisations | no | no | `false` |

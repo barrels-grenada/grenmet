@@ -327,6 +327,25 @@ ${text}</a>
 
 const iconHtml = ({ icon, tone }) =>
   `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
+// The pictures behind the page name, at home in home.css by their order. Each
+// is one of the app pictures; the pills are the bars of the mark.
+const BACKDROP = [
+  ["weather", "sky"],
+  ["ticket", "coral"],
+  ["calendar", "sun"],
+  ["plane", "deep"],
+  ["bingo", "coral"],
+  ["shop", "sky"],
+  ["taxi", "sun"],
+  ["book", "deep"],
+];
+const PILLS = ["deep", "sun", "coral", "sky"];
+export const renderBackdrop = () =>
+  `<div aria-hidden="true" class="backdrop">${BACKDROP.map(
+    ([icon, tone]) => `<span class="floater">${iconHtml({ icon, tone })}</span>`
+  ).join(
+    ""
+  )}${PILLS.map((tone) => `<span class="floater"><span class="pill ${tone}"></span></span>`).join("")}</div>`;
 const peek = (entries) =>
   `<span aria-hidden="true" class="peek">${entries
     .slice(0, 3)
@@ -394,11 +413,10 @@ const soonSection = (entries, notify) =>
     ? ""
     : `<section aria-labelledby="soon-title" class="soon" id="coming-soon">
 <h2 id="soon-title">Coming soon</h2>
-<p>These apps aren’t open yet. Choose one and leave your email. We’ll send a link to confirm it, then write when the app opens.</p>
+<p>Pick an app and we’ll email you when it opens.</p>
 <div class="soon-panel" data-soon>
 <div aria-label="Apps coming soon" class="circles" data-soon-circles hidden role="group"></div>
 <ul class="soon-list">${entries.map((entry) => soonEntry(entry, notify)).join("\n")}</ul>
-<button class="soon-toggle" data-soon-toggle hidden type="button">Show as a list</button>
 </div>
 </section>`;
 

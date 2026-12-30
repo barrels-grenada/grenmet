@@ -6,7 +6,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
       name="viewport"
     >
-    <title>Barrels: apps made in Grenada</title>
+    <title>Barrels: apps for Grenada</title>
     <meta
       content="Barrels apps for Grenada: weather and warnings, bookings, events and tickets, news and more, made by Barrels Grenada. Open one or see what is coming."
       name="description"
@@ -23,7 +23,7 @@
       name="theme-color"
     >
     <link href="https://barrels.gd/" rel="canonical">
-    <meta content="Barrels: apps made in Grenada" property="og:title">
+    <meta content="Barrels: apps for Grenada" property="og:title">
     <meta
       content="Weather, bookings, events, news and more: the Barrels apps for Grenada."
       property="og:description"
@@ -32,7 +32,7 @@
     <meta content="Barrels Grenada" property="og:site_name">
     <meta content="website" property="og:type">
     <meta content="summary" name="twitter:card">
-    <meta content="Barrels: apps made in Grenada" name="twitter:title">
+    <meta content="Barrels: apps for Grenada" name="twitter:title">
     <meta
       content="The Barrels apps for Grenada, open now and coming soon."
       name="twitter:description"
@@ -66,7 +66,8 @@
     <main class="home" id="main">
       <!-- The apps come from packages/ui/src/lib/app-catalogue.ts through store.build.mjs. -->
       <section class="home-hero">
-        <h1>Apps made in Grenada</h1>
+        <!-- @backdrop -->
+        <h1>Apps for Grenada</h1>
         <search class="store-search" id="search">
           <label class="visually-hidden" for="store-search-input"
             >Search apps</label
@@ -117,18 +118,10 @@
         <div>
           <h2 id="newsletter-title">Every new app, by email</h2>
           <p>
-            Occasional news from Barrels Grenada, including each new app as it
-            opens. We send a confirmation link first, so you only hear from us
-            once you have confirmed.
+            News from Barrels and every app that opens. Unsubscribe any time.
           </p>
         </div>
-        <form
-          aria-describedby="newsletter-note"
-          class="form"
-          id="newsletter-form"
-          method="post"
-          novalidate
-        >
+        <form class="form" id="newsletter-form" method="post" novalidate>
           <div aria-hidden="true" class="hp" inert>
             <label
               >Leave this field empty
@@ -153,9 +146,6 @@
             >
             <p class="error" hidden id="newsletter-email-error"></p>
           </div>
-          <p class="form-note" id="newsletter-note">
-            You can unsubscribe at any time from the link in our emails.
-          </p>
           <div class="form-actions">
             <button type="submit">Subscribe</button>
           </div>
@@ -167,36 +157,6 @@
           </p>
         </noscript>
       </section>
-
-      <nav aria-label="More from Barrels" class="home-links">
-        <div>
-          <h2>Business</h2>
-          <ul>
-            <li>
-              <a href="https://bookings.barrels.gd/studio/signup"
-                >Take bookings</a
-              >
-            </li>
-            <li><a href="/work-with-us/">Work with us</a></li>
-            <li><a href="/services/">Services</a></li>
-          </ul>
-        </div>
-        <div>
-          <h2>How it’s built</h2>
-          <ul>
-            <li>
-              <a href="https://commit.barrels.gd">Commit, our blog</a>
-            </li>
-            <li><a href="https://docs.barrels.gd">Docs</a></li>
-          </ul>
-        </div>
-        <div>
-          <h2>Talk to us</h2>
-          <ul>
-            <li><a href="/contact/">Contact</a></li>
-          </ul>
-        </div>
-      </nav>
     </main>
     <!-- @include site-footer -->
     <!-- @include privacy -->

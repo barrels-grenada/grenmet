@@ -50,8 +50,7 @@ main,
   max-width: 80rem;
   margin-inline: auto;
 }
-header,
-footer {
+header {
   display: flex;
   flex-wrap: wrap;
   gap: var(--line-height-body-base);
@@ -65,7 +64,6 @@ h3,
 h4 {
   letter-spacing: var(--barrels-tracking-heading);
 }
-footer,
 .byline {
   color: var(--barrels-muted);
 }
@@ -114,9 +112,78 @@ a:focus-visible {
   outline: medium solid var(--barrels-focus);
   outline-offset: var(--font-size-caption);
 }
-footer {
-  justify-content: space-between;
-  font-size: var(--font-size-caption);
+/* The footer: the lockup, then three lists on one grid. Two columns on a
+   phone, with the legal links two by two under them. */
+.site-footer {
+  display: grid;
+  gap: 2rem;
+  padding-block: 2rem 1rem;
+  margin-top: 3rem;
+  border-top: thin solid var(--barrels-line);
+}
+.footer-brand {
+  gap: 0;
+  align-self: start;
+  justify-self: start;
+  min-height: 2.75rem;
+  padding-block: 0;
+  font-weight: var(--barrels-weight-heading);
+  letter-spacing: var(--barrels-tracking-heading);
+  text-decoration: none;
+}
+.footer-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem 1rem;
+}
+.footer-legal {
+  grid-column: 1 / -1;
+}
+.footer-links h2 {
+  margin: 0 0 var(--barrels-space-1);
+  font-size: var(--font-size-body);
+  font-weight: var(--barrels-weight-heading);
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.footer-links ul {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.footer-legal ul {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+}
+.footer-links a,
+.footer-links .privacy-choices {
+  min-height: 2.75rem;
+  padding-block: 0;
+  font-size: var(--font-size-body);
+  line-height: 1.35;
+  color: var(--barrels-muted);
+  text-align: start;
+  text-decoration: none;
+}
+.footer-links a:hover,
+.footer-links .privacy-choices:hover {
+  color: var(--barrels-link);
+  text-decoration: underline;
+}
+@media (min-width: 48rem) {
+  .site-footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  }
+  .footer-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .footer-legal {
+    grid-column: auto;
+  }
+  .footer-legal ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .site-header {
   align-items: center;
@@ -390,14 +457,6 @@ footer {
 .shared-header-menu .shared-header-manage:hover {
   color: var(--barrels-on-blue);
   background: var(--barrels-blue-hover);
-}
-.nav-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--line-height-body-base);
-  padding: 0;
-  margin: 0;
-  list-style: none;
 }
 .skip-link {
   position: absolute;
@@ -804,25 +863,17 @@ html:has(.privacy-card:not([hidden])) {
   background: transparent;
   border: thin solid currentColor;
 }
-/* Phone header (#2695). Below 36rem the brand and the four links do not fit
-   one row, so the brand and Sign in share the first row and the other links
-   sit in one tight row beneath. Sign in keeps its place in the list (and in
-   the tab order) and is only drawn at the top right. From 36rem the header
-   is the usual single row. */
+/* Phone header (#2695): the brand, then the grid button and Sign in, on one
+   row. The links are in the footer (owner decision, 30 Dec 2026). */
 @media not all and (min-width: 36rem) {
   .site-header {
     position: relative;
     row-gap: 0;
   }
-  /* Row one: the brand, then the grid button and Sign in on the same line;
-     row two: the links. */
   .site-header .brand {
     flex: 1 1 0;
     min-width: 0;
     min-height: 2.75rem;
-  }
-  .shared-header-actions {
-    order: 2;
   }
   /* The panel is placed against the header, not the button, so it stays on
      the screen whatever the button's place. */
@@ -835,29 +886,9 @@ html:has(.privacy-card:not([hidden])) {
     left: var(--barrels-space-4);
     width: auto;
   }
-  .site-header nav {
-    flex-basis: 100%;
-    order: 3;
-  }
-  .site-header .nav-list {
-    gap: 0 var(--line-height-caption);
-  }
-  .site-header .nav-list a {
-    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
-    padding-block: var(--font-size-micro);
-  }
-  /* The rows touch, so the focus ring sits close to its link and stays off
-     the neighbouring row. */
   .site-header a:focus-visible {
     outline: medium solid var(--barrels-focus);
     outline-offset: 2px;
-  }
-}
-/* The narrowest phones (below 22.5rem, 360px): the second row steps down one
-   size on the type scale so its three links still share one row. */
-@media not all and (min-width: 22.5rem) {
-  .site-header .nav-list a {
-    font-size: var(--font-size-body);
   }
 }
 /* Phones, below 640px (#2636, #2695). The page starts right under the header:
@@ -917,10 +948,6 @@ html:has(.privacy-card:not([hidden])) {
   .brand {
     font-size: var(--font-size-nav);
     line-height: var(--line-height-nav);
-  }
-  footer {
-    font-size: var(--font-size-body-sm);
-    line-height: var(--line-height-body-sm);
   }
 }
 /* Text for screen readers only. The home page's own rules are in home.css. */

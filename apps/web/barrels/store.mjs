@@ -81,7 +81,6 @@ if (input && status && results) {
 
 function setupCircles() {
   const pool = panel.querySelector("[data-soon-circles]");
-  const toggle = panel.querySelector("[data-soon-toggle]");
   const entries = [...panel.querySelectorAll("[data-soon-id]")];
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let circles = [];
@@ -177,18 +176,12 @@ function setupCircles() {
       if (drag.release(event)) move();
     });
 
-  const show = (asCircles) => {
-    panel.classList.toggle("has-circles", asCircles);
-    pool.hidden = !asCircles;
-    toggle.textContent = asCircles ? "Show as a list" : "Show as circles";
-    if (asCircles) place();
-  };
-  toggle.addEventListener("click", () => show(pool.hidden));
-  toggle.hidden = false;
   // A link to one app (#soon-<id>) opens with that app chosen.
   const linked = entries.find(({ id }) => `#${id}` === location.hash);
   chooseSoon((linked ?? entries[0]).dataset.soonId);
-  show(true);
+  panel.classList.add("has-circles");
+  pool.hidden = false;
+  place();
   new ResizeObserver(place).observe(pool);
 }
 

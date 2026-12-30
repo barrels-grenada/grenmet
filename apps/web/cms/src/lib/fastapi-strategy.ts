@@ -1,9 +1,9 @@
 import type { AuthStrategy } from "payload";
 import { getEnv } from "../env";
+import { isFromAnotherSite } from "./another-site";
 import { getAuthConfig } from "./auth-config";
 import { lookForDeletedAccounts } from "./deleted-accounts";
 import { readFastApiIdentity } from "./fastapi-identity";
-import { isFromAnotherSite } from "./request-guards";
 
 export const fastApiStrategy: AuthStrategy = {
   name: "fastapi-session",

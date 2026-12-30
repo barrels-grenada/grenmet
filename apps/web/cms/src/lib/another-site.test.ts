@@ -1,8 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@barrelsgd/auth/server", () => ({ getRequestOrigin: vi.fn() }));
-
-import { isFromAnotherSite } from "./request-guards";
+import { describe, expect, it } from "vitest";
+import { isFromAnotherSite } from "./another-site";
 
 const CMS = "https://cms.barrels.test";
 const EVIL = "https://evil.test";

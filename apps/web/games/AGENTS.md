@@ -14,13 +14,13 @@ details in the sample data.
 
 - Every Barrels product needs an account (owner rule). Bingo state today lives
   only in the browser (`localStorage`, `BroadcastChannel`), so it is open to
-  view and play; the shared header (`src/components/games-header.tsx`) always
-  shows Sign in, linking to `auth.barrels.gd` with `app=games` and a return
+  view and play; the shared header (`src/components/games-header.tsx`) shows
+  Sign in until the sign-in site says who is here (`HeaderAccount`), linking to `auth.barrels.gd` with `app=games` and a return
   address (`src/env.ts` `signInUrl`). Anything saved or scored later must call
   the API and require sign-in; do not add guest saving or scoring.
 - Static only: no route handlers, server actions, cookies or session, no
-  `next/image` optimisation (`next build` fails the export otherwise). A
-  signed-in avatar needs a server or a client session check: do not fake one.
+  `next/image` optimisation (`next build` fails the export otherwise). The
+  signed-in picture comes from `HeaderAccount` only: display, never a check.
 - `src/env.ts` is the only place that reads `process.env`
   (`GAMES_SITE_URL`, `NEXT_PUBLIC_AUTH_APP_URL`).
 - Shell (home, header, control desk chrome) uses `@barrelsgd/ui` tokens. The

@@ -135,6 +135,7 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     await context.clearCookies();
     await authenticator.answers(false);
     await page.goto("/");
+    await page.getByText("More ways to sign in").click();
     await page.getByRole("button", { name: SIGN_IN_WITH_PASSKEY }).click();
     await expect(
       page.getByRole("button", { name: WAITING_FOR_PASSKEY })

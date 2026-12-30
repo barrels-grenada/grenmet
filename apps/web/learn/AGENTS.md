@@ -26,12 +26,12 @@ owner's personal site at the owner's direction; IT Lab was written for Learn.
 
 - Every Barrels product needs an account (owner rule). Reading and practising
   are open. The best result per lesson stays in the browser (`localStorage`,
-  `src/lib/progress.ts`), as Bingo's state does; the header always shows Sign
-  in. Points, streaks, certificates or anything saved to a person must call the
+  `src/lib/progress.ts`), as Bingo's state does; the header shows Sign in
+  until the sign-in site says who is here. Points, streaks, certificates or anything saved to a person must call the
   API and require sign-in; do not add guest versions.
 - Static only: no route handlers that need a server, server actions, cookies,
-  session or `next/image` optimisation. The header cannot know who is signed
-  in: do not fake an avatar.
+  session or `next/image` optimisation. The signed-in picture in the header
+  comes from `HeaderAccount` only: display, never a check.
 - `src/env.ts` is the only place that reads `process.env` (`LEARN_SITE_URL`,
   `NEXT_PUBLIC_AUTH_APP_URL`).
 - Style with the tokens in `src/app/globals.css`. MYROTE's own colours stay in

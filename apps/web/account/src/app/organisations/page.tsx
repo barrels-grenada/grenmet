@@ -2,21 +2,35 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
 import { textLinkClass } from "@/components/form-styles";
+import { JoinRequestsTo, MyJoinRequests } from "@/components/join-requests";
 import {
   SettingsRow,
   SettingsSection,
   StatusBadge,
 } from "@/components/settings-rows";
 import { listMyOrganisations } from "@/lib/account-organisations";
+import { listJoinRequestsTo, listMyJoinRequests } from "@/lib/join-requests";
 import { canManageRewards } from "@/lib/org-rewards";
+import { OTHER_ACCOUNT, OTHER_ACCOUNT_NOTICE } from "@/lib/page-account";
 import { readQueryParam } from "@/lib/query-param";
+import { reportError } from "@/lib/report-error";
 import { requireSession } from "@/lib/session";
+import { listMyWork } from "@/lib/work";
 
 export const metadata: Metadata = { title: "Organisations — Barrels" };
 export const dynamic = "force-dynamic";
 
 const NOTICES: Record<string, string> = {
+  [OTHER_ACCOUNT]: OTHER_ACCOUNT_NOTICE,
+  answered: "That request was already answered or cancelled.",
+  failed: "That didn't work. Try again.",
   joined: "You joined the organisation.",
+  "no-login":
+    "This business has no paid login left, so nobody can be added. Add a login first, then accept.",
+  "not-allowed": "Only an owner or admin can answer requests.",
+  "request-accepted": "Accepted. They are now a member and get an email.",
+  "request-cancelled": "Your request was cancelled.",
+  "request-declined": "Declined. They get an email.",
 };
 
 const ROLE_LABELS = {
@@ -29,9 +43,35 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+/** Requests and work are an extra on this page: when they cannot be read, the rest still shows. */
+async function orEmpty<T>(rows: Promise<T[]>): Promise<T[]> {
+  try {
+    return await rows;
+  } catch (error) {
+    reportError(error, "organisations-extras");
+    return [];
+  }
+}
+
 export default async function OrganisationsPage({ searchParams }: PageProps) {
   const session = await requireSession("/organisations");
-  const memberships = await listMyOrganisations(session.accessToken);
+  const [memberships, mine, work] = await Promise.all([
+    listMyOrganisations(session.accessToken),
+    orEmpty(listMyJoinRequests(session.accessToken)),
+    orEmpty(listMyWork(session.accessToken)),
+  ]);
+  const managed = memberships.filter(
+    ({ organisation, role }) =>
+      role !== "member" && organisation.status === "active"
+  );
+  const asking = await Promise.all(
+    managed.map(async ({ organisation }) => ({
+      organisation,
+      requests: await orEmpty(
+        listJoinRequestsTo(session.accessToken, organisation.id)
+      ),
+    }))
+  );
   // Only owners and admins of an active organisation with Rewards get the link.
   const rewardsLinks = new Set(
     (
@@ -64,11 +104,35 @@ export default async function OrganisationsPage({ searchParams }: PageProps) {
           {notice}
         </p>
       ) : null}
+      {asking.map(({ organisation, requests }) => (
+        <JoinRequestsTo
+          key={organisation.id}
+          organisation={organisation}
+          requests={requests}
+        />
+      ))}
+      {work.length > 0 ? (
+        <SettingsSection title="Your work">
+          {work.map((place) => (
+            <SettingsRow
+              action={
+                <Link className={textLinkClass} href="/work">
+                  Where you work
+                  <span className="sr-only"> at {place.organisation_name}</span>
+                </Link>
+              }
+              description={place.department_name}
+              key={place.organisation_id}
+              title={place.organisation_name}
+            />
+          ))}
+        </SettingsSection>
+      ) : null}
       <SettingsSection title="Your organisations">
         {memberships.length === 0 ? (
           <p className="text-muted-foreground py-5 text-sm">
-            You are not part of an organisation yet. Ask an owner or admin to
-            invite you, then open the link in your email.
+            You are not part of an organisation yet. Open the link in your
+            invitation email, or ask to join one below.
           </p>
         ) : null}
         {memberships.map((membership) => (
@@ -118,9 +182,24 @@ export default async function OrganisationsPage({ searchParams }: PageProps) {
                 <StatusBadge tone="on">Verified</StatusBadge>
               ) : null}
             </div>
+            {membership.role !== "member" &&
+            membership.organisation.status === "active" ? (
+              <p className="text-muted-foreground text-sm">
+                Code for people who want to join:{" "}
+                <span className="text-foreground font-medium break-all">
+                  {membership.organisation.slug}
+                </span>
+              </p>
+            ) : null}
           </SettingsRow>
         ))}
       </SettingsSection>
+      <MyJoinRequests requests={mine} />
+      <p>
+        <Link className={textLinkClass} href="/organisations/join">
+          Ask to join an organisation
+        </Link>
+      </p>
     </AccountPage>
   );
 }

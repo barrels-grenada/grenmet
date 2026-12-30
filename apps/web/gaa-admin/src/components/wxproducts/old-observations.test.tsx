@@ -447,6 +447,14 @@ describe("correcting a kept hour", () => {
     press("Open this hour");
   }
 
+  it("opens a record that keeps its values under workbook", async () => {
+    signIn(CORRECT);
+    open({ ...kept, body: { source: "x", workbook: kept.body } });
+    expect(
+      ((await screen.findByLabelText(T_AIR_TEMP)) as HTMLInputElement).value
+    ).toBe("284");
+  });
+
   it("sends the changed hour with a reason to a second person", async () => {
     signIn(CORRECT);
     mocks.correct.mockResolvedValue(OK);

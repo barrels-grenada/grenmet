@@ -59,11 +59,13 @@ const MIN_REASON = 3;
 /** A kept hour as the form shows it: only what is stored, no defaults of a new one. */
 function storedForm(record: RegisterObservationRead): Record<string, string> {
   const form = emptyForm(null, hourOf(new Date(record.observed_at)));
+  const body = (record.body ?? {}) as Record<string, unknown>;
+  // The API also reads a record that keeps its values under `workbook`.
+  const nested = body.workbook;
+  const values = nested && typeof nested === "object" ? nested : body;
   return Object.fromEntries([
     ...Object.keys(form).map((key) => [key, ""]),
-    ...Object.entries(record.body ?? {}).filter(
-      ([, value]) => typeof value === "string"
-    ),
+    ...Object.entries(values).filter(([, value]) => typeof value === "string"),
   ]);
 }
 

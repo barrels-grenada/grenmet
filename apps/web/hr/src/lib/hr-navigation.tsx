@@ -36,6 +36,11 @@ const PAYROLL_KEYS = [
   "hr.payroll.tables.confirm",
 ].join(ANY);
 
+const DOCUMENT_KEYS = [
+  "hr.document.read.department",
+  "hr.document.manage",
+].join(ANY);
+
 const READ_SIGN_KEYS = [
   "hr.read_sign.read",
   "hr.read_sign.publish",
@@ -191,6 +196,13 @@ export function hrNavigation({
           url: `${base}/staff`,
           icon: <Users />,
           requires: "hr.staff.read",
+        },
+        {
+          id: "staff-documents",
+          title: "Staff documents",
+          url: `${base}/documents`,
+          icon: <FileText />,
+          requires: DOCUMENT_KEYS,
         },
         {
           id: "payroll",

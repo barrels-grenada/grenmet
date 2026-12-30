@@ -20,7 +20,13 @@ export async function openAction(
   data: FormData,
   noAccess: string
 ): Promise<
-  | { ok: true; accessToken: string; organisation: HrMeOrganisationPublic }
+  | {
+      ok: true;
+      accessToken: string;
+      organisation: HrMeOrganisationPublic;
+      /** The signed-in person. */
+      userId: string;
+    }
   | { ok: false; state: SetupFormState }
 > {
   const { refusal, session } = await requirePageSession(
@@ -36,6 +42,7 @@ export async function openAction(
         accessToken: session.accessToken,
         ok: true,
         organisation: access.organisation,
+        userId: session.userId,
       }
     : { ok: false, state: refused(noAccess) };
 }

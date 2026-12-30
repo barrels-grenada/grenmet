@@ -1,7 +1,7 @@
 import type { ParkingPermitPublic } from "@barrelsgd/api-client";
-import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { ExpiryBadge } from "@/components/expiry-badge";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import {
   NotGrantedOrganisation,
@@ -9,8 +9,7 @@ import {
 } from "@/components/organisation-page";
 import { loadMyParking, PARKING_PAGE_SIZE } from "@/lib/hr-my-parking";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
-import type { ExpiryState } from "@/lib/parking-expiry";
-import { expiryState, grenadaToday } from "@/lib/parking-expiry";
+import { grenadaToday } from "@/lib/parking-expiry";
 
 export const metadata: Metadata = {
   title: "My parking",
@@ -22,16 +21,6 @@ interface MyParkingProps {
   params: Promise<{ orgSlug: string }>;
   searchParams: Promise<{ page?: string }>;
 }
-
-const EXPIRY: Record<
-  ExpiryState,
-  { label: string; variant: "solid-success" | "solid-warning" | "solid-light" }
-> = {
-  expired: { label: "Expired", variant: "solid-warning" },
-  soon: { label: "Expires within 30 days", variant: "solid-warning" },
-  current: { label: "Current", variant: "solid-success" },
-  undated: { label: "No expiry date", variant: "solid-light" },
-};
 
 function pickPage(raw: string | undefined): number {
   const page = Number(raw);
@@ -182,13 +171,12 @@ function ExpiryLine({
   label: string;
   today: string;
 }) {
-  const state = EXPIRY[expiryState(date, today)];
   return (
     <p className="flex flex-wrap items-center gap-2">
       <span>
         {label}: {date ? formatRecordDate(date) : "Not recorded"}
       </span>
-      <Badge variant={state.variant}>{state.label}</Badge>
+      <ExpiryBadge date={date} today={today} />
     </p>
   );
 }

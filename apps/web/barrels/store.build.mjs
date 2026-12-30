@@ -325,8 +325,47 @@ ${text}</a>
 </${element}>`;
 };
 
-const iconHtml = ({ icon, tone }) =>
-  `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
+const iconHtml = ({ icon, tone }) => {
+  if (!ICONS[icon]) throw new Error(`No icon named ${icon}`);
+  return `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
+};
+// The pictures behind the page name, at home in home.css by their order. Each
+// is one of the app pictures; the pills are the bars of the mark.
+const BACKDROP = [
+  ["weather", "sky"],
+  ["ticket", "coral"],
+  ["calendar", "sun"],
+  ["plane", "deep"],
+  ["bingo", "coral"],
+  ["shop", "sky"],
+  ["taxi", "sun"],
+  ["book", "deep"],
+];
+const PILLS = ["deep", "sun", "coral", "sky"];
+// The ones that pass behind the page name, and behind the search field.
+const TITLE_BACKDROP = [
+  ["scan", "sun"],
+  ["clock", "sky"],
+  ["ballot", "coral"],
+];
+const SEARCH_BACKDROP = [
+  ["bag", "coral"],
+  ["people", "deep"],
+  ["van", "sun"],
+];
+const floaters = (pictures) =>
+  pictures
+    .map(
+      ([icon, tone]) =>
+        `<span class="floater">${iconHtml({ icon, tone })}</span>`
+    )
+    .join("");
+export const renderTitleBackdrop = () =>
+  `<div aria-hidden="true" class="title-backdrop">${floaters(TITLE_BACKDROP)}</div>`;
+export const renderSearchBackdrop = () =>
+  `<div aria-hidden="true" class="search-backdrop">${floaters(SEARCH_BACKDROP)}</div>`;
+export const renderBackdrop = () =>
+  `<div aria-hidden="true" class="backdrop">${floaters(BACKDROP)}${PILLS.map((tone) => `<span class="floater"><span class="pill ${tone}"></span></span>`).join("")}</div>`;
 const peek = (entries) =>
   `<span aria-hidden="true" class="peek">${entries
     .slice(0, 3)
@@ -394,11 +433,10 @@ const soonSection = (entries, notify) =>
     ? ""
     : `<section aria-labelledby="soon-title" class="soon" id="coming-soon">
 <h2 id="soon-title">Coming soon</h2>
-<p>These apps aren’t open yet. Choose one and leave your email. We’ll send a link to confirm it, then write when the app opens.</p>
+<p>Pick an app and we’ll email you when it opens.</p>
 <div class="soon-panel" data-soon>
 <div aria-label="Apps coming soon" class="circles" data-soon-circles hidden role="group"></div>
 <ul class="soon-list">${entries.map((entry) => soonEntry(entry, notify)).join("\n")}</ul>
-<button class="soon-toggle" data-soon-toggle hidden type="button">Show as a list</button>
 </div>
 </section>`;
 

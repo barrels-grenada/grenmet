@@ -60,6 +60,16 @@ describe("barrels.gd shared header script", () => {
     expect(grid.open).toBe(false);
   });
 
+  it("opens at the top, wherever the list was left", () => {
+    const grid = mount();
+    const list = document.createElement("ul");
+    list.className = "shared-header-grid-list";
+    grid.append(list);
+    list.scrollTop = 40;
+    grid.dispatchEvent(new Event("toggle"));
+    expect(list.scrollTop).toBe(0);
+  });
+
   it("closes when focus moves out of the panel, not within it", () => {
     const grid = mount();
     const inside = document.getElementById("inside") as HTMLElement;

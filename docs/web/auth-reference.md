@@ -65,7 +65,7 @@ Turnstile on the code start step (#959): `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`, 
 
 ## Staff invitation
 
-- `/invited#token=…` is the link in the first email of "Add staff" (7 days; `src/auth/staff_invitation.py`). The token stays in the fragment, so no log or other site sees it. The page asks the API who invited whom (`readStaffInvitation`), shows it and offers "Continue as <address>". Reading spends nothing and signs nobody in: the emailed code of the same `EmailCodeForm` (`before`, `invitedEmail`, `steps`) proves the mailbox. "Use another address" opens the ordinary front door. A link that has ended says so and offers Sign in.
+- `/invited#token=…` is the link in the first email of "Add staff" (7 days; `src/auth/staff_invitation.py`). The token arrives in the fragment, so no log or other site sees it, and moves to the tab's own storage, so the address and the history do not keep it. The page asks the API who invited whom (`readStaffInvitation`), shows it and offers "Continue as <address>". Reading spends nothing and signs nobody in: the emailed code of the same `EmailCodeForm` (`before`, `invitedEmail`, `steps`) proves the mailbox. "Use another address" opens the ordinary front door. A link that has ended says so and offers Sign in.
 - `/invited/start` (`lib/invited.ts`) is where that sign-in lands: it goes on to the account app's `/welcome/work`. The passkey question does not open by itself on this path, because that page asks it.
 - `/activate#…&purpose=sign-in-setup` is the page behind the code an administrator shows to somebody without a mailbox: one password of at least 15 characters, then the password sign-in, which also goes to `/invited/start`. An administrator's activation link keeps 12 characters.
 

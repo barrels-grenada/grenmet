@@ -109,10 +109,32 @@ function Unavailable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Reads the invitation that the address of this page carries. */
+const KEPT_TOKEN = "staff-invitation";
+
+/**
+ * The token of the link. It moves from the address to this tab's own storage, so that
+ * a reload still works while the address and the history of a shared browser do not
+ * keep the invitation. Where storage is refused it stays in the address.
+ */
+function takeToken(): string {
+  const given = new URLSearchParams(window.location.hash.slice(1)).get("token");
+  try {
+    if (!given) return window.sessionStorage.getItem(KEPT_TOKEN) ?? "";
+    window.sessionStorage.setItem(KEPT_TOKEN, given);
+  } catch {
+    return given ?? "";
+  }
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${window.location.pathname}${window.location.search}`
+  );
+  return given;
+}
+
+/** Reads the invitation that this page was opened with. */
 function openInvitation(): Promise<InvitationRead> {
-  const token =
-    new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
+  const token = takeToken();
   return readInvitationAction(token).catch(
     (): InvitationRead => ({ status: "unavailable" })
   );
@@ -120,8 +142,8 @@ function openInvitation(): Promise<InvitationRead> {
 
 /**
  * Steps 1 and 2 of 4 for a new member of staff: who invited them and what that
- * means, then the emailed code. The token stays in the address, so a reload shows
- * the same page; it signs nobody in (`staff_invitation.py`).
+ * means, then the emailed code. A reload shows the same page (`takeToken`); the token
+ * signs nobody in (`staff_invitation.py`).
  */
 export function Invited() {
   const [read, setRead] = useState<InvitationRead | null>(null);

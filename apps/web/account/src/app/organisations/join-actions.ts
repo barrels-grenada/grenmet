@@ -65,12 +65,21 @@ async function outcomeOf<T extends string>(
   }
 }
 
-export async function askToJoinAction(formData: FormData): Promise<never> {
+/** What was wrong and what the person typed: a form keeps it, an address never does. */
+export interface AskToJoinState {
+  notice: string;
+  organisation: string;
+}
+
+export async function askToJoinAction(
+  _previous: AskToJoinState,
+  formData: FormData
+): Promise<AskToJoinState> {
   const app = joinApp(field(formData, "app"))?.key ?? null;
   const organisation = field(formData, "organisation");
   const token = await tokenOrSignIn(joinPath(app));
   if (organisation.length < 2 || organisation.length > MAX_NAME) {
-    redirect(joinPath(app, "invalid"));
+    return { notice: "invalid", organisation };
   }
   const failure = await outcomeOf(
     () => askToJoin(token, organisation, app),
@@ -79,7 +88,8 @@ export async function askToJoinAction(formData: FormData): Promise<never> {
     "organisations-ask-to-join"
   );
   revalidatePath("/organisations");
-  redirect(joinPath(app, failure ?? "sent"));
+  if (failure) return { notice: failure, organisation };
+  redirect(joinPath(app, "sent"));
 }
 
 export async function withdrawJoinRequestAction(

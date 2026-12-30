@@ -26,6 +26,9 @@ vi.mock("next/navigation", () => ({
 const { answerJoinRequestAction, askToJoinAction, withdrawJoinRequestAction } =
   await import("./join-actions");
 
+const ask = (data: FormData) =>
+  askToJoinAction({ notice: "", organisation: "" }, data);
+
 const ID = "jreq_0123456789abcdef01234567";
 
 function form(values: Record<string, string>): FormData {
@@ -47,7 +50,7 @@ beforeEach(() => {
 describe("askToJoinAction", () => {
   it("sends the name and the app, and keeps the name out of the address", async () => {
     await expect(
-      askToJoinAction(form({ app: "shopkeeper", organisation: " Spice Shop " }))
+      ask(form({ app: "shopkeeper", organisation: " Spice Shop " }))
     ).rejects.toThrow(
       "REDIRECT:/organisations/join?app=shopkeeper&notice=sent"
     );
@@ -60,8 +63,8 @@ describe("askToJoinAction", () => {
 
   it("drops an unknown app and refuses an empty name without a call", async () => {
     await expect(
-      askToJoinAction(form({ app: "https://evil.example", organisation: "x" }))
-    ).rejects.toThrow("REDIRECT:/organisations/join?notice=invalid");
+      ask(form({ app: "https://evil.example", organisation: "x" }))
+    ).resolves.toEqual({ notice: "invalid", organisation: "x" });
     expect(api.askToJoin).not.toHaveBeenCalled();
   });
 
@@ -72,25 +75,27 @@ describe("askToJoinAction", () => {
     [refusal(429), "wait"],
   ])("turns a refusal into a fixed code (%#)", async (error, notice) => {
     api.askToJoin.mockRejectedValue(error);
-    await expect(
-      askToJoinAction(form({ organisation: "Spice Shop" }))
-    ).rejects.toThrow(`notice=${notice}`);
+    await expect(ask(form({ organisation: "Spice Shop" }))).resolves.toEqual({
+      notice,
+      organisation: "Spice Shop",
+    });
     expect(report.reportError).not.toHaveBeenCalled();
   });
 
   it("reports what it did not expect", async () => {
     api.askToJoin.mockRejectedValue(refusal(500));
-    await expect(
-      askToJoinAction(form({ organisation: "Spice Shop" }))
-    ).rejects.toThrow("notice=failed");
+    await expect(ask(form({ organisation: "Spice Shop" }))).resolves.toEqual({
+      notice: "failed",
+      organisation: "Spice Shop",
+    });
     expect(report.reportError).toHaveBeenCalledOnce();
   });
 
   it("goes to sign-in when signed out", async () => {
     session.getSession.mockResolvedValue(null);
-    await expect(
-      askToJoinAction(form({ organisation: "Spice Shop" }))
-    ).rejects.toThrow("REDIRECT:/");
+    await expect(ask(form({ organisation: "Spice Shop" }))).rejects.toThrow(
+      "REDIRECT:/"
+    );
     expect(api.askToJoin).not.toHaveBeenCalled();
   });
 });

@@ -21,6 +21,7 @@ const INVITATION = {
 const STILL_GOOD = /still good/u;
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", `/invited#token=${TOKEN}`);
 });
 afterEach(() => {
@@ -51,6 +52,28 @@ it("says who invited the person, where, as what and what they will see", async (
   expect(container.querySelector('input[name="email"]')).toHaveValue(
     "kim@example.com"
   );
+});
+
+it("takes the token out of the address and still opens after a reload", async () => {
+  readInvitationAction.mockResolvedValue({
+    invitation: INVITATION,
+    status: "ok",
+  });
+  const first = render(<Invited />);
+  await screen.findByRole("heading", { name: "Harbour Hotel invited you" });
+  expect(window.location.href).not.toContain(TOKEN);
+  first.unmount();
+  render(<Invited />);
+  await screen.findByRole("heading", { name: "Harbour Hotel invited you" });
+  expect(readInvitationAction).toHaveBeenLastCalledWith(TOKEN);
+});
+
+it("opens the newest link, not the one kept in the tab", async () => {
+  readInvitationAction.mockResolvedValue({ status: "ended" });
+  window.sessionStorage.setItem("staff-invitation", "o".repeat(64));
+  render(<Invited />);
+  await screen.findByRole("heading", { name: "This invitation has ended" });
+  expect(readInvitationAction).toHaveBeenCalledWith(TOKEN);
 });
 
 it("sends the code to the invited address and goes on to step 2", async () => {

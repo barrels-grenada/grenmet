@@ -17,7 +17,7 @@ ownership").
 
 - Single sign-on (ADR-0017): `/auth/start` hands off to auth.barrels.gd,
   `/auth/callback` redeems the one-use code with `HR_SSO_CLIENT_SECRET`,
-  `/auth/logout` signs out of this device, every Barrels app included. Registry key `hr`, staff scope
+  `/auth/logout` ends the account session and every browser app opened here. Registry key `hr`, staff scope
   (`apps/api/fastapi/src/auth/apps.py`). The callback answers 503 while the
   secret is empty, so sign-in is off.
 - The session is a host-only `HR_SESSION_COOKIE_NAME` cookie (default

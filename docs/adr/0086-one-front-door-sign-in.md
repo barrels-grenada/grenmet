@@ -148,7 +148,7 @@ credential (before this ADR a fresh emailed code was needed). So:
   code is issued after a fresh credential and the loop ends. With no account
   session, `/continue` goes to sign-in and drops the prompt. Any other value of
   `prompt` is ignored.
-- **Sign out also reaches the account session (round 2).** Ending only the app
+- **The person can also end the browser sign-in.** Ending only the app
   session leaves the previous person's account session on the phone, usable
   from auth.barrels.gd or any other Barrels app there, and removing `prompt=login`
   from an address would sign in silently. So when the phone is online the app's
@@ -156,7 +156,7 @@ credential (before this ADR a fresh emailed code was needed). So:
   (ADR-0017's page for an app's Log out). It says in plain words that the phone is
   still signed in to the Barrels account and offers a button, "Sign out of
   Barrels on this phone", a server action that ends this browser's account
-  session only (never a bare GET); "Stay signed in" leaves it. The `prompt=login`
+  session and the apps opened with it. "Stay signed in" leaves them open. The `prompt=login`
   flag stays as the fallback for an offline sign-out or a person who skips the
   button. The page only looks up the label of a registry-shaped app key.
 - **Everyday sign-ins are unchanged.** Without the flag, a signed-in person is
@@ -164,8 +164,7 @@ credential (before this ADR a fresh emailed code was needed). So:
   to that path and does not apply after a sign-out.
 - The flag is a hint from the app, not an enforcement: a person can drop it from
   the address, which only matters to someone who already holds the phone and its
-  live account session. Ending the account session on sign-out for every app is
-  a later decision.
+  live account session.
 
 Two instances of an app (a second tab, or the installed app beside the browser)
 share the `localStorage` session token. Each refresh replaces it, so an instance
@@ -344,16 +343,19 @@ counted from the full sign-in).
 
 ## Amendment, 30 Dec 2026 (one Sign out)
 
-One sign-in opens every app, so one Sign out closes them. It replaces item 3 of the
-amendment on the front door and widens item 7 above to every app.
+This replaces item 3 of the amendment on the front door and extends item 7 above
+to every browser app.
 
-1. **"Sign out", in any app, means this device.** It ends the account session and every
-   app the person opened in this browser. Their other devices stay signed in. The next
-   person at a shared computer finds nothing open, the account page included.
-2. **"Sign out everywhere"** is a choice of its own, on "Your devices" in the account: it
-   ends every session on every device.
-3. **The API is told that a person pressed it** (`this_device` on
-   `POST /auth/sessions/logout`). An app that lets a session go by itself (a refresh it
+1. **"Sign out" in every browser app** ends the account session and all the Barrels
+   sessions the person opened in this browser. It also signs them out of phone apps
+   they opened in the same browser. Their other devices stay signed in.
+   Barrels, Games and Learn open the confirmation page at `auth.barrels.gd/sign-out`.
+2. **"Sign out everywhere"** ends every session on every device. It is a separate
+   button on "Your devices" in the account and on `/sign-out` when the account is known.
+3. **Browser apps send `this_device`** on `POST /auth/sessions/logout` for "Sign out".
+   A phone app omits it and ends only its own session. The separate "Sign out of
+   Barrels on this phone" button on `/signed-out?app=<key>&device=1` sends it.
+   An app that lets a session go by itself (a 401, a refresh it
    does not keep, a sign-in that was replaced, "Sign in again" by the same person) does not send
    it, so their other everyday apps stay open.
 4. **How the API knows the browser.** Sessions of one sign-in share its time. A person who
@@ -366,11 +368,10 @@ amendment on the front door and widens item 7 above to every app.
    a sign-in that has ended can sign nobody out again and again.
 5. **Limits.** An everyday app from a sign-in before this release has no `browser_id`; the
    signed-out page says how to check, and the session ends by its own time. A home-screen
-   app with storage of its own signs in through its own account session, so its Sign out
-   reaches the apps opened there. Without a connection only the app itself is closed, and
+   app with separate storage has its own account session and stays signed in when the
+   browser signs out. Without a connection only the phone app itself is closed, and
    `prompt=login` still guards the next sign-in on a phone.
-
-6. **A sign-out never fails in silence, and never ends somebody else's sign-in.** When the
+6. **A browser sign-out never fails in silence, and never ends somebody else's sign-in.** When the
    API does not confirm it, the person is told that they may still be signed in and can
    try again (`/signed-out?done=not-ended`). Every sign-out form names the account its
    page was drawn for; when another person is signed in now, nothing ends and the app says so.

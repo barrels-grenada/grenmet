@@ -135,6 +135,8 @@ Grenada Meteorological Service brand.
   and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
 - **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
   menu (name, email, Theme, Sign out).
+- **Sign out** ends the account session and every browser app opened here.
+  "Sign out everywhere" on "Your devices" also ends sessions on other devices.
 
 ## Layout (profile blocks)
 

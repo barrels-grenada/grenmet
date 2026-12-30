@@ -75,10 +75,11 @@ def advance(clock, **delta) -> None:
 
 
 class Browser:
-    """One sign-in: the account session and the staff apps opened from it."""
+    """One sign-in: the account session and the apps opened from it."""
 
     def __init__(self, db: Any, user: User) -> None:
         self.db, self.user = db, user
+        self.browser_id = uuid.uuid4()
         self.signed_in_at = sessions.utc_now()
 
     async def open(self, app_name: str | None) -> tuple[LoginSession, str]:
@@ -86,6 +87,7 @@ class Browser:
             session=self.db,
             user=self.user,
             app_name=app_name,
+            browser_id=self.browser_id,
             enforce_approval=False,
             signed_in_at=self.signed_in_at,
         )
@@ -542,7 +544,7 @@ async def test_log_out_of_an_everyday_app_ends_only_that_app(
     assert (await exchange(async_client, account)).status_code == 200
 
 
-# --- "Sign out" pressed by the person: this device (ADR-0086) ----------------------
+# --- Browser and phone app sign-out (ADR-0086) ------------------------------------
 
 
 async def is_open(db: Any, secret: str) -> bool:
@@ -560,16 +562,36 @@ async def sign_out_here(client, secret: str) -> None:
     assert done.status_code == 200, done.text
 
 
+async def test_phone_sign_out_ends_only_the_phone_app_session(
+    async_client, db_async, person
+):
+    browser = Browser(db_async, person)
+    _, account = await browser.open(None)
+    _, phone = await browser.open("salesbus")
+    _, events = await browser.open("events")
+    _, hr = await browser.open("hr")
+
+    done = await async_client.post(f"{SESSIONS}/logout", json={"session_token": phone})
+
+    assert done.status_code == 200, done.text
+    assert not await is_open(db_async, phone)
+    for secret in (account, events, hr):
+        assert await is_open(db_async, secret)
+
+
 @pytest.mark.parametrize("pressed_in", [None, "account", "events", "bookings", "hr"])
-async def test_sign_out_in_any_app_leaves_nothing_open_for_the_next_person(
+async def test_sign_out_in_a_browser_app_leaves_nothing_open_for_the_next_person(
     async_client, db_async, clock, person, pressed_in
 ):
     """The shared computer: the next person opens the account page, or any app."""
     browser = Browser(db_async, person)
     opened = {
         name: (await browser.open(name))[1]
-        for name in (None, "account", "events", "bookings", "hr")
+        for name in (None, "account", "events", "bookings", "hr", "salesbus")
     }
+    # Same sign-in time, different person.
+    colleague = Browser(db_async, await make_user(db_async))
+    _, theirs = await colleague.open(None)
     advance(clock, seconds=5)
     _, elsewhere = await Browser(db_async, person).open("events")
 
@@ -578,6 +600,7 @@ async def test_sign_out_in_any_app_leaves_nothing_open_for_the_next_person(
     for name, secret in opened.items():
         assert not await is_open(db_async, secret), name
     assert await is_open(db_async, elsewhere)
+    assert await is_open(db_async, theirs)
 
 
 async def test_sign_out_reaches_an_app_opened_from_an_earlier_sign_in_here(

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { signOutThisDeviceAction } from "@/app/actions";
+import { signOutAction, signOutThisDeviceAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import {
   primaryButtonClass,
@@ -40,7 +40,7 @@ function MayBeLocked({ back }: { back: string | null }) {
 /**
  * "Sign out" in the top bar of a static site (the homepage, Games, Learn). Such a
  * site has no session to end, and a link must never sign anybody out by itself, so
- * this page asks once and then signs out of this device, as every app does.
+ * this page asks whether to sign out in this browser or on every device.
  */
 export default async function SignOutPage({
   searchParams,
@@ -66,8 +66,9 @@ export default async function SignOutPage({
     <AuthShell>
       <AuthHeading title="Sign out of Barrels?">
         <span className="wrap-anywhere">
-          You are signed in as {person.name}. This signs you out of every
-          Barrels app on this device. Your other devices stay signed in.
+          You are signed in as {person.name}. “Sign out” ends every Barrels app
+          in this browser. “Sign out everywhere” also ends them on your other
+          devices.
         </span>
       </AuthHeading>
       <div className="grid gap-3">
@@ -75,6 +76,13 @@ export default async function SignOutPage({
           <input name="account" type="hidden" value={person.id} />
           <button className={primaryButtonClass} type="submit">
             Sign out
+          </button>
+        </form>
+        <form action={signOutAction}>
+          <input name="account" type="hidden" value={person.id} />
+          <input name="returnTo" type="hidden" value="/signed-out?all=1" />
+          <button className={secondaryButtonClass} type="submit">
+            Sign out everywhere
           </button>
         </form>
         <a className={secondaryButtonClass} href={back ?? "/"}>

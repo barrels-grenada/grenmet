@@ -68,7 +68,7 @@ export function aviationmetNextTafWindowQueryOptions(
 
 /**
  * `GET /api/v1/aviationmet/org/tafs/next-window`
- * @description The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, issued two hours before it starts (22, 04, 10, 16Z).
+ * @description The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, issued from `issue_from` and by `issue_at`, which follow the organisation's `taf_issue_time`.
  * @summary Next routine TAF window
  */
 export function useAviationmetNextTafWindow<

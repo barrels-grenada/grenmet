@@ -9,7 +9,8 @@ import * as z from "zod";
  * ReferenceSummary
  * Our forecast and the reference over the same days only.
  * Each pair of mean errors covers the days where both forecasts have an error, so
- * the two are comparable. A mean is null when no such day exists.
+ * the two are comparable. A mean is null when no such day exists. Only the maximum is
+ * compared for now: a model's minimum covers another period than ours.
  */
 export const referenceSummarySchema = z.object({
   /**

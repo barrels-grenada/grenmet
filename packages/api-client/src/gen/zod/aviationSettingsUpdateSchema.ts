@@ -4,13 +4,31 @@
  */
 
 import * as z from "zod";
+import { shiftDutySchema } from "./shiftDutySchema.js";
+import { tafIssueTimeSchema } from "./tafIssueTimeSchema.js";
 
 /**
  * AviationSettingsUpdate
+ * What is left out stays as it is.
  */
 export const aviationSettingsUpdateSchema = z.object({
   /**
    * Require Second Person
    */
-  require_second_person: z.boolean(),
+  require_second_person: z.union([z.boolean(), z.null().nullable()]).optional(),
+  taf_issue_time: z.union([tafIssueTimeSchema, z.null().nullable()]).optional(),
+  /**
+   * Shift Duties
+   * Null goes back to the usual ones.
+   */
+  shift_duties: z
+    .union([z.array(shiftDutySchema).max(20), z.null().nullable()])
+    .optional(),
+  /**
+   * Shift Duties Before
+   * With `shift_duties`: what the writer saw, null for the usual ones. When it is given and somebody changed the list meanwhile, the answer is a 409.
+   */
+  shift_duties_before: z
+    .union([z.array(shiftDutySchema).max(20), z.null().nullable()])
+    .optional(),
 });

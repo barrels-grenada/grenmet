@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Suspense, use } from "react";
+import { useInForce } from "@/components/in-force";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
 
 /**
@@ -35,7 +36,7 @@ function Resolved<T>({
  * Until then `fallback` shows, so a page never waits on the warning service
  * and never says "No active alerts" before the service has said so.
  */
-export function WithAlerts({
+export function WithReadAlerts({
   alerts,
   children,
   fallback,
@@ -51,6 +52,29 @@ export function WithAlerts({
     <Suspense fallback={fallback}>
       <Resolved source={alerts}>{children}</Resolved>
     </Suspense>
+  );
+}
+
+function InForce({
+  alerts,
+  children,
+}: {
+  alerts: AlertsResult;
+  children: (alerts: AlertsResult) => ReactNode;
+}) {
+  return children(useInForce(alerts));
+}
+
+/** The same, without a warning that ended while the page got no answer. */
+export function WithAlerts({
+  alerts,
+  children,
+  fallback,
+}: Parameters<typeof WithReadAlerts>[0]) {
+  return (
+    <WithReadAlerts alerts={alerts} fallback={fallback}>
+      {(value) => <InForce alerts={value}>{children}</InForce>}
+    </WithReadAlerts>
   );
 }
 

@@ -28,7 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap import cache, service
-from src.cap.cache import public_xml_key
+from src.cap.cache import one_warning_keys
 from src.cap.common import _record_audit
 from src.cap.exceptions import CapStateError
 from src.cap.models import CapAlert, CapInfo, CapLifecycleState, CapMessageType
@@ -95,7 +95,7 @@ async def _expire_one(
     # The expiry is committed. A cache failure must not roll it back or count
     # as a failed alert; the public caches age out on their own TTL.
     try:
-        await cache.invalidate(*cache.PUBLIC_FEED_KEYS, public_xml_key(identifier))
+        await cache.invalidate(*cache.PUBLIC_FEED_KEYS, *one_warning_keys(identifier))
     except RedisError, OSError:
         logger.exception(
             "CAP cache invalidation failed after system expiry",

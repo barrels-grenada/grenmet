@@ -35,6 +35,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { digestOf, imageRepositories } from "./promote-images.mjs";
+import { webApps } from "./release-scope.mjs";
 
 const RELEASE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/u;
 const COMMIT = /^[0-9a-f]{40}$/u;
@@ -303,12 +304,14 @@ export function decide({
  * deployed digest with the release tag only after the production deploy passed,
  * so `<repo>:<tag>` is exactly what ran (the list the release runbook copies from
  * the promotion run summary for a manual rollback). An image the release did not
- * have is left out; the API image is required.
+ * have is left out; the API image is required. The list comes from this checkout,
+ * the failed release, so it also asks for the images of sites that have left the
+ * server since: without them the previous release's own deploy refuses its containers.
  */
 export function releaseDigests(tag, { owner, repository, docker }) {
   if (!versionOf(tag)) throw new Error(`Not a vX.Y.Z release tag: ${tag}`);
   const digests = [];
-  for (const { key, repo } of imageRepositories(owner, repository)) {
+  for (const { key, repo } of imageRepositories(owner, repository, webApps)) {
     const digest = digestOf(`${repo}:${tag}`, docker);
     if (digest) digests.push(`${repo}@${digest}`);
     else if (key === "api")

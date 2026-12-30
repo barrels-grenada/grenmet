@@ -1,4 +1,5 @@
 import { SECTOR_CARD_WORDS, SectorWeek } from "@/components/home/data-sections";
+import { ReadOften } from "@/components/keep-current";
 import { PageHeader } from "@/components/page-header";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const metadata = {
 export default function PlanYourWeekPage() {
   return (
     <>
+      <ReadOften />
       <PageHeader
         description="Every sector, the alerts and warnings that apply this week, when they apply and what to do."
         title={SECTOR_CARD_WORDS.title}

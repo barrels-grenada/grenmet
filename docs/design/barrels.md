@@ -88,6 +88,10 @@ coming soon is a circle, anything else is left out. Not every catalogue app is
 on the home page; the ones without a date stay out until there is something to
 say about them.
 
+**Top bar.** The app list shows each app's round picture above its name, the same
+picture and colour as its tile. Sign in returns to the page the visitor was on;
+once signed in, the picture (or initials) and the account menu take its place.
+
 **Weather tile (ADR-0072, #2552).** The large first tile shows the first day the
 GMS public forecast publishes (`GET /api/v1/wxproducts/public/forecast`), with
 its day named, and says when there are no active warnings

@@ -85,7 +85,8 @@ could go out as a real report.
       The wis2box that receives production files must be up (#4083).
 - [ ] `WIS2BOX_CAP_TOPIC_HIERARCHY` must be unset. It is not for observations: it is the
       switch for handing CAP warnings to wis2box, which uses the same storage settings.
-- [ ] `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers 409) and
+- [ ] The secret `EREGISTER_OBS_RECIPIENTS` is set (otherwise "Email observation" answers
+      409), never the variable of that name, whose value a deploy log shows, and
       `EREGISTER_SEND_REQUIRE_ACCEPTED` must be `true`.
 - [ ] The worker is running `send_wis2_publications` (every 30 s), and the
       freshness feed `wis2box_publications` (15 minute window) reports in the staff

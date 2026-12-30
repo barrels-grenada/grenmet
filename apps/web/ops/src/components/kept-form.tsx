@@ -2,7 +2,7 @@
 
 import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { useEffect, useRef, useState } from "react";
-import { useUnsavedText } from "@/components/use-unsent-photo";
+import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
 import { WriterField } from "@/components/writer";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
@@ -303,7 +303,7 @@ export function KeptForm({
       aria-busy={busy}
       className={className ?? "space-y-3"}
       method="post"
-      onInput={(event) => unsaved.add(event.currentTarget)}
+      onInput={(event) => holdUnsaved(event.currentTarget)}
       onReset={(event) => {
         // The form takes its own fields back; here only the warning goes.
         if (!stay) return;

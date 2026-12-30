@@ -31,6 +31,12 @@ function neverAsks() {
 /** The link that was stopped once: pressed again, the person means it. */
 let stopped: HTMLAnchorElement | null = null;
 
+/** This form holds a new change: a link that was stopped before is stopped again. */
+export function holdUnsaved(form: HTMLFormElement) {
+  stopped = null;
+  unsaved.add(form);
+}
+
 /**
  * Safari on an iPhone or iPad never asks before a page is left. There a link of a
  * page with typed text that is not saved says so first, and works when it is
@@ -53,15 +59,8 @@ export function useUnsavedText(
       event.stopPropagation();
       say();
     };
-    const typed = () => {
-      stopped = null;
-    };
     document.addEventListener("click", stop, true);
-    own?.addEventListener("input", typed);
-    return () => {
-      document.removeEventListener("click", stop, true);
-      own?.removeEventListener("input", typed);
-    };
+    return () => document.removeEventListener("click", stop, true);
   }, [form]);
 }
 

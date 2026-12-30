@@ -31,6 +31,8 @@ const HOUR = 3_600_000;
 const COUNT = /1 of 2 points answered/u;
 const NOTE = /^Note/u;
 const SOMEBODY = /^Somebody else gave the answer/u;
+const NOTE_OR_WHY = /^(?:Note|Why)/u;
+const EGRETS = /Ten egrets/u;
 const AT_ONCE = /^What you did at once/u;
 
 function reply(status: number, body: object) {
@@ -261,6 +263,20 @@ describe("answering a point", () => {
     await waitFor(() => expect(unsaved.size).toBe(0));
   });
 
+  it("stops a link again on an iPhone after another answer was only pressed", () => {
+    vi.stubGlobal("navigator", { maxTouchPoints: 5, userAgent: "iPhone" });
+    const { lights } = draw();
+    const link = document.createElement("a");
+    link.href = "/gaa/work";
+    document.body.append(link);
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    expect(fireEvent.click(link)).toBe(false);
+    fireEvent.click(lights.getByRole("button", { name: "Not checked" }));
+    expect(fireEvent.click(link)).toBe(false);
+    expect(fireEvent.click(link)).toBe(true);
+    link.remove();
+  });
+
   it("gives up an unsent photo together with its answer", async () => {
     const { lights } = draw();
     fireEvent.click(lights.getByRole("button", { name: "Fault" }));
@@ -327,7 +343,115 @@ describe("a note or photo after the answer is saved", () => {
   });
 });
 
+describe("a reading for a point that was not checked", () => {
+  async function unchecked() {
+    const { friction } = draw();
+    fireEvent.click(friction.getByRole("button", { name: "Not checked" }));
+    fireEvent.change(friction.getByLabelText("Why"), {
+      target: { value: "Too wet" },
+    });
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await screen.findByText(COUNT);
+    const read = () =>
+      fireEvent.change(friction.getByRole("spinbutton"), {
+        target: { value: "0.2" },
+      });
+    const write = () =>
+      fireEvent.change(friction.getByLabelText(NOTE_OR_WHY), {
+        target: { value: "Dry now" },
+      });
+    return { friction, read, write };
+  }
+
+  it.each(["reading first", "note first"])(
+    "is saved with its fault, %s",
+    async (order) => {
+      const { friction, read, write } = await unchecked();
+      const steps = order === "note first" ? [write, read] : [read, write];
+      for (const step of steps) step();
+      expect(friction.getByLabelText("How serious")).toBeVisible();
+      // Enter in the number field presses the first submit button.
+      const [first] = friction
+        .getAllByRole<HTMLButtonElement>("button")
+        .filter((button) => button.type === "submit");
+      expect(first).toHaveAccessibleName("Save the fault");
+      reply(201, { kind: "ok" });
+      fireEvent.click(first as HTMLButtonElement);
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+      expect(sent(1)).toMatchObject({
+        answer: "value",
+        note: "Dry now",
+        severity: "medium",
+        value: "0.2",
+      });
+      await friction.findByText("Saved.");
+    }
+  );
+
+  it("is not lost when it is typed while a photo is on its way", async () => {
+    const { friction, read } = await unchecked();
+    let arrive: (response: Response) => void = () => undefined;
+    post.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        arrive = resolve;
+      })
+    );
+    fireEvent.change(friction.getByLabelText("Add a photo"), {
+      target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    read();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    arrive(Response.json({ id: PHOTO }, { status: 201 }));
+    await friction.findByRole("img", { name: "Friction, photo 1" });
+    expect(
+      friction.getByRole("button", { name: "Save the fault" })
+    ).toBeEnabled();
+  });
+
+  it("keeps 'Not checked' when only the note is changed", async () => {
+    const { friction, write } = await unchecked();
+    write();
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(sent(1)).toMatchObject({ answer: "not_checked", note: "Dry now" });
+  });
+});
+
 describe("the answer of somebody else", () => {
+  it("does not send their text as one's own", () => {
+    render(
+      <PointForm
+        action="/api/org/gaa/inspections/ins_1/answer"
+        criterion={{ key: "birds", kind: "text", label: "Birds" }}
+        known={[]}
+        once=""
+        onSaved={vi.fn()}
+        own={false}
+        photos="/api/photos/gaa"
+        place={null}
+        saved={{
+          choice: null,
+          immediate_action: null,
+          known_finding_id: null,
+          location: null,
+          note: null,
+          number: null,
+          photo_ids: [],
+          raise_now: false,
+          result: "pass",
+          severity: null,
+          severity_reason: null,
+          text: "Ten egrets",
+        }}
+        skew={() => 0}
+      />
+    );
+    expect(screen.getByRole("textbox", { name: "Birds" })).toHaveValue("");
+    expect(screen.getByText(EGRETS)).toBeInTheDocument();
+  });
+
   it("does not put their words under another name", () => {
     render(
       <PointForm

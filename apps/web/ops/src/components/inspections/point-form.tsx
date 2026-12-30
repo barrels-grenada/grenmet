@@ -8,6 +8,7 @@ import { FaultFields } from "@/components/inspections/fault-fields";
 import { Answered } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { PhotoField } from "@/components/photo-field";
+import { holdUnsaved } from "@/components/use-unsent-photo";
 import type { Shown } from "@/lib/inspections/answer";
 import {
   answerOf,
@@ -19,7 +20,6 @@ import {
   VALUE,
 } from "@/lib/inspections/answer";
 import { useSameSend } from "@/lib/same-send";
-import { unsaved } from "@/lib/unsaved";
 
 interface Option {
   answer: string;
@@ -215,7 +215,13 @@ const photosOf = (own: boolean, saved: Shown | undefined) =>
 const wordsOf = (own: boolean, saved: Shown | undefined) =>
   own || !saved
     ? saved
-    : { ...saved, immediate_action: null, note: null, severity_reason: null };
+    : {
+        ...saved,
+        immediate_action: null,
+        note: null,
+        severity_reason: null,
+        text: null,
+      };
 
 /** The number or the words that were saved, as the field shows them. */
 function savedValue(saved: Shown | undefined) {
@@ -399,7 +405,7 @@ export function PointForm({
 }>) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  const [value, setValue] = useState(savedValue(saved));
+  const [value, setValue] = useState(savedValue(wordsOf(own, saved)));
   const [note, setNote] = useState(wordsOf(own, saved)?.note ?? "");
   const [photos, setPhotos] = useState(photosOf(own, saved));
   /** Saved from this page, so its photos are this person's. */
@@ -440,22 +446,34 @@ export function PointForm({
       // Nothing is typed yet, but leaving now would keep the old answer.
       if (event.currentTarget instanceof HTMLButtonElement) {
         const { form } = event.currentTarget;
-        if (form) unsaved.add(form);
+        if (form) holdUnsaved(form);
       }
     }
   }
 
   /** Under a saved answer a new note or photo needs its own way to be saved. */
   function addTo() {
-    if (saved && draft === null) setDraft(answerOf(saved));
+    const form = field.current?.form;
+    if (!form) return;
     // Taking a photo off is no typing, so the form does not notice it itself.
-    if (field.current?.form) unsaved.add(field.current.form);
+    holdUnsaved(form);
+    if (!saved) return;
+    // From the form: a photo can arrive after more was typed than this render knows.
+    const typed = String(new FormData(form).get("value") ?? "");
+    const other = typed.trim() !== "" && !sameValue(criterion, typed, saved);
+    setDraft((now) => now ?? (other ? VALUE : answerOf(saved)));
+  }
+
+  /** What is typed last counts, also after "Not checked". */
+  function type(typed: string) {
+    setValue(typed);
+    if (typed.trim()) setDraft((now) => now && VALUE);
   }
 
   /** Back to what is saved: nothing of the answer that was given up stays. */
   function cancel() {
     setDraft(null);
-    setValue(savedValue(saved));
+    setValue(savedValue(earlier));
     setNote(earlier?.note ?? "");
     setPhotos(photosOf(mine, saved));
     setUnsent(false);
@@ -496,7 +514,7 @@ export function PointForm({
           <ValueField
             criterion={criterion}
             id={id}
-            onChange={setValue}
+            onChange={type}
             value={value}
           />
         ) : null}

@@ -15,7 +15,8 @@ here from its manifest's ``registrations``:
   organiser verified and notify the owners).
 """
 
-from collections.abc import Awaitable, Callable
+import uuid
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,15 +51,42 @@ OrderSettlement = Callable[
     Awaitable[bool],
 ]
 
+#: Session, organisation, source kind, source ids and account: those sources whose
+#: cancelled order this person had or worked on, with no finished work since.
+CancelledWork = Callable[
+    [AsyncSession, str, str, Collection[str], uuid.UUID], Awaitable[set[str]]
+]
+
 _access_watchers: dict[str, AccessWatcher] = {}
 _invitation_guards: dict[str, InvitationGuard] = {}
 _verification_listeners: list[VerificationListener] = []
 _order_settlement: OrderSettlement | None = None
+_cancelled_work: CancelledWork | None = None
 
 
 def register_order_settlement(check: OrderSettlement) -> None:
     global _order_settlement
     _order_settlement = check
+
+
+def register_cancelled_work(find: CancelledWork) -> None:
+    global _cancelled_work
+    _cancelled_work = find
+
+
+async def had_cancelled_work(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_ids: Collection[str],
+    user_id: uuid.UUID,
+) -> set[str]:
+    """A cancelled order names no repairer, so ask Work orders who was busy with it."""
+    if _cancelled_work is None or not source_ids:
+        return set()
+    return await _cancelled_work(
+        session, organisation_id, source_kind, source_ids, user_id
+    )
 
 
 async def order_is_settled(

@@ -222,6 +222,13 @@ async def shown(
         orders_on = await organisations.is_app_enabled(
             session, organisation_id=rows[0].organisation_id, app_key=WORK_ORDERS_APP
         )
+        cancelled = await product_hooks.had_cancelled_work(
+            session,
+            rows[0].organisation_id,
+            FINDING_KIND,
+            [r.id for r in rows if r.work_order_requests and r.status in UNSOLVED],
+            viewer_id,
+        )
         for row, shown_row in zip(rows, found, strict=True):
             not_done = _order_not_done(row)
             waiting = not_done or row.work_order_unheard_id is not None
@@ -229,6 +236,7 @@ async def shown(
                 row.status in UNSOLVED
                 and not (waiting and orders_on)
                 and viewer_id != row.work_order_repaired_by
+                and row.id not in cancelled
                 and not (not_done and viewer_id == row.work_order_assigned_to)
             )
             shown_row.can_mark_not_solved = (
@@ -669,7 +677,11 @@ async def close(
     _as_seen(finding, seen)
     if target is FindingStatus.SOLVED:
         await _wait_for_the_work(session, finding, user_id)
-        if user_id == finding.work_order_repaired_by:
+        if user_id == finding.work_order_repaired_by or (
+            await product_hooks.had_cancelled_work(
+                session, organisation_id, FINDING_KIND, [finding.id], user_id
+            )
+        ):
             raise InspectionRepairerError()
     if target is FindingStatus.ACCEPTED and user_id == finding.raised_by:
         raise InspectionRaiserError()

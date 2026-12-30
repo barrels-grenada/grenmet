@@ -699,3 +699,16 @@ async def test_a_deleted_account_has_no_order_on_a_finding(org: Org) -> None:
     await org.db.commit()
     await org.db.refresh(row)
     assert (await org.call("GET", path))["work_order_taken"] is False
+
+
+async def test_a_planned_round_is_not_about_a_persons_work(org: Org) -> None:
+    template = await org.template()
+    asked = {
+        "due_at": "2027-01-10T12:00:00Z",
+        "plan_id": "pln_1",
+        "subject": {"kind": "person_work", "name": "J. Example"},
+    }
+    refused = await org.start(template, status=422, **asked)
+    assert "not about a person's work" in str(refused)
+    # Another subject gets as far as the plan, which is not there.
+    await org.start(template, status=404, **{**asked, "subject": {"kind": "place"}})

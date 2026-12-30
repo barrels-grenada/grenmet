@@ -73,7 +73,8 @@ times already missed stay missed.
   also change plans, else `inspector`.
 - **Start.** `POST /inspections` with `client_key`, `template_id`, and for a
   planned one `plan_id` and `due_at` (from `/today`, at most 12 hours ahead).
-  Optional `subject` (`kind`: `place`, `asset`, `vehicle`, `contractor`,
+  A planned one cannot be about a person's work (422), because the plan shows its
+  place. Optional `subject` (`kind`: `place`, `asset`, `vehicle`, `contractor`,
   `person_work`; `reference`, `name`), `location`, `latitude`, `longitude`,
   `client_started_at`.
 - **Answer.** One request per answer: `client_key`, `criterion_key`,
@@ -140,7 +141,8 @@ reply cannot put a deleted account back as the assignee.
   version. Newer news of that request can identify the repairer while the current
   order is still unheard.
 - `cancelled` puts the finding back to `open` with the reason and clears the
-  order's id and number; ask again.
+  order's id and number; ask again. Whoever had that order at the end, or started,
+  resumed or finished work on it, cannot solve the finding until later work for it is finished.
 - With the product `workorders` off, nothing is sent: the answer is the open
   finding with `work_order_status` `refused` and the reason.
 - `refused` (no `order_id`, `order_number` or `version`): no work order exists.

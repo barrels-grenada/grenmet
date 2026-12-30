@@ -298,6 +298,13 @@ class InspectionStart(TextInput):
     def _occurrence_is_whole(self) -> Self:
         if (self.plan_id is None) != (self.due_at is None):
             raise ValueError("Send plan_id and due_at together, or neither")
+        # Everybody who reads the plan sees its name and place, which can say who it is.
+        if (
+            self.plan_id
+            and self.subject
+            and self.subject.kind is SubjectKind.PERSON_WORK
+        ):
+            raise ValueError("A planned round is not about a person's work")
         return self
 
 

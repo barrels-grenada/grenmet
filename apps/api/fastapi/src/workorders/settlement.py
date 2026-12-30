@@ -1,15 +1,30 @@
 """Authoritative release check for a linked source."""
 
-from sqlalchemy import cast, or_, select
+import uuid
+from collections.abc import Collection
+
+from sqlalchemy import cast, exists, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.audit.models import AuditEntry
 from src.organisations import product_hooks
 
-from .models import WorkOrder, WorkOrderRequest
+from .models import (
+    WorkOrder,
+    WorkOrderEvent,
+    WorkOrderRequest,
+    WorkOrderStatus,
+    WorkOrderStep,
+)
 
 _SETTLED = ("done", "closed", "cancelled")
+_WORKED = (
+    WorkOrderStep.STARTED.value,
+    WorkOrderStep.RESUMED.value,
+    WorkOrderStep.COMPLETED.value,
+)
 
 
 async def _last_settled_version(
@@ -104,5 +119,48 @@ async def is_settled(
     return settled is not None and settled <= version < order.version
 
 
+async def had_cancelled(
+    session: AsyncSession,
+    org: str,
+    kind: str,
+    sources: Collection[str],
+    user_id: uuid.UUID,
+) -> set[str]:
+    """Sources with a cancelled order that this person had at the end or worked on.
+    Work for the source finished after that counts instead: it names its repairer. An
+    order can be opened again, so this goes by the history, not by when it was made."""
+    worked, ended, finished = (aliased(WorkOrderEvent) for _ in range(3))
+    other = aliased(WorkOrder)
+    found = await session.scalars(
+        select(WorkOrder.source_id)
+        .join(ended, ended.order_id == WorkOrder.id)
+        .where(
+            WorkOrder.organisation_id == org,
+            WorkOrder.source_kind == kind,
+            WorkOrder.source_id.in_(sources),
+            WorkOrder.status == WorkOrderStatus.CANCELLED.value,
+            ended.what == WorkOrderStep.CANCELLED.value,
+            or_(
+                WorkOrder.assigned_to == user_id,
+                exists().where(
+                    worked.order_id == WorkOrder.id,
+                    worked.by == user_id,
+                    worked.what.in_(_WORKED),
+                ),
+            ),
+            ~exists().where(
+                other.organisation_id == org,
+                other.source_kind == kind,
+                other.source_id == WorkOrder.source_id,
+                finished.order_id == other.id,
+                finished.what == WorkOrderStep.COMPLETED.value,
+                finished.created_at > ended.created_at,
+            ),
+        )
+    )
+    return {source for source in found if source is not None}
+
+
 def register() -> None:
+    product_hooks.register_cancelled_work(had_cancelled)
     product_hooks.register_order_settlement(is_settled)

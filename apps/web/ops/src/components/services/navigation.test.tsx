@@ -6,9 +6,9 @@ import { SERVICES, servicesNavigation } from "./navigation";
 import { ServiceLinks } from "./service-links";
 
 const STORES = /^Stores/u;
-const access = (...permission_keys: string[]) => ({
+const access = (...all_scope_permission_keys: string[]) => ({
+  all_scope_permission_keys,
   is_superuser: false,
-  permission_keys,
 });
 const ids = (...args: Parameters<typeof servicesNavigation>) =>
   servicesNavigation(...args).map(({ id, items }) => [
@@ -24,13 +24,22 @@ describe("the services in the menu", () => {
     expect(servicesNavigation(NO_SERVICES)).toEqual([]);
   });
 
+  it("offers none that somebody holds only for themselves or one department", () => {
+    const scoped = {
+      all_scope_permission_keys: [],
+      is_superuser: false,
+      permission_keys: ["stores.view", "stores.request"],
+    };
+    expect(serviceRights(scoped)).toEqual(NO_SERVICES);
+  });
+
   it("offers each with its own right, and all to a superuser", () => {
     expect(ids(serviceRights(access("transport.view")))).toEqual([
       ["services", ["bus"]],
     ]);
-    expect(
-      ids(serviceRights({ is_superuser: true, permission_keys: [] }))
-    ).toEqual([["services", ["bus", "janitor", "stores"]]]);
+    expect(ids(serviceRights({ is_superuser: true }))).toEqual([
+      ["services", ["bus", "janitor", "stores"]],
+    ]);
   });
 
   it("opens the pages of a service inside it, and the others beside it", () => {

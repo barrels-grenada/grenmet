@@ -25,9 +25,10 @@
 
 Roles are seeded (`stores-requester`, `stores-approver`, `stores-keeper`) and not changed on existing roles. A superuser grants them in gaa-admin: **Users** → open the person → **Manage user** → role assignments → pick the role, a scope and, for `DEPARTMENT`, the department. Everyone must also have an active HR employment record (it fixes their organisation and department).
 
-- `stores-requester`: scope `SELF` is enough; requisitions always file under the employment department.
-- `stores-approver`: scope `DEPARTMENT` + the department they approve (or `ALL` for every department of the organisation). They cannot approve their own requisitions.
-- `stores-keeper`: scope `ALL` to maintain the catalogue, locations and stock (organisation-wide manage); a `DEPARTMENT` keeper can deliver only that department's requisitions.
+- **`stores.view` counts only from an `ALL` grant** (#4255): it shows the whole organisation's stock, so a stores role held only for `SELF` or a `DEPARTMENT` does not open the pages.
+- `stores-requester`: scope `ALL`; requisitions always file under the employment department.
+- `stores-approver`: scope `DEPARTMENT` + the department they approve (or `ALL` for every department of the organisation), and `stores-requester` for `ALL` beside a `DEPARTMENT` grant. They cannot approve their own requisitions.
+- `stores-keeper`: scope `ALL` to maintain the catalogue, locations and stock (organisation-wide manage); a `DEPARTMENT` keeper can deliver only that department's requisitions, and also needs `stores-requester` for `ALL`.
 
 With no UI: `POST /api/v1/auth/role-assignments` (superuser) with `{"user_id": "<uuid>", "role_id": "<uuid of the stores role>", "scope": "DEPARTMENT", "department_id": "<department id>", "organisation_id": "<org id>"}`; list roles with `GET /api/v1/auth/roles` to find the `role_id`.
 

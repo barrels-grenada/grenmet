@@ -175,6 +175,9 @@ function route(
     return next();
   }
   if (!request.cookies.get(env.OPS_SESSION_COOKIE_NAME)?.value) {
+    // The calls of the service pages: that route itself says "signed out", also to a
+    // POST without a body, which looks like a form here.
+    if (pathname.startsWith("/api/v1/")) return next();
     if (pathname.startsWith("/api/")) {
       return withCsp(signedOutApi(request));
     }

@@ -421,6 +421,7 @@ describe("marking a report as sorted", () => {
     expect(screen.queryByRole("button", { name: MARK })).toBeNull();
     expect(screen.getByRole("region", { name: "New, 1" })).toBeInTheDocument();
     expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("region", { name: "Your note" })).toBeNull();
 
     // The refreshed list no longer has it.
     show({ problems: [visitorProblem], selectedId: openProblem.id });
@@ -465,12 +466,20 @@ describe("marking a report as sorted", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: MARK })).toBeNull();
     expect(screen.queryByRole("button", { name: TAKE_OVER })).toBeNull();
+    const kept = () => screen.getByRole("region", { name: "Your note" });
+    expect(kept()).toHaveTextContent("New washer fitted.");
     expect(
       screen.getByRole("link", { name: "Look in Sorted" })
     ).toHaveAttribute(
       "href",
       `/janitor/problems?status=resolved&problem=${handledProblem.id}`
     );
+    show({
+      problems: [{ ...sortedProblem, id: handledProblem.id }],
+      selectedId: handledProblem.id,
+      status: "resolved",
+    });
+    expect(kept()).toHaveTextContent("New washer fitted.");
     expect(resolve).toHaveBeenCalledOnce();
     expect(toast.success).not.toHaveBeenCalled();
   });

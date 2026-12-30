@@ -144,6 +144,10 @@ export function ProblemDesk({
   }, [selectedId]);
 
   function onSaved(problem: ProblemView) {
+    // Sent with it, so nothing is left to keep.
+    if (problem.status === "resolved") {
+      setNotes(({ [problem.id]: _sent, ...others }) => others);
+    }
     setSaved({ list: problems, problem });
     detailHeading.current?.focus();
     toast.success(
@@ -232,6 +236,7 @@ export function ProblemDesk({
             <NotListed
               heading={detailHeading}
               id={selectedId}
+              note={notes[selectedId] ?? ""}
               partial={partial}
               status={status}
             />
@@ -358,7 +363,10 @@ function ProblemDetail({
           problem={problem}
         />
       ) : (
-        <SortedAnswer now={now} problem={problem} />
+        <>
+          <UnsavedNote note={note} />
+          <SortedAnswer now={now} problem={problem} />
+        </>
       )}
     </>
   );
@@ -471,6 +479,20 @@ function OpenActions({
   );
 }
 
+/** What was typed when somebody else was quicker: to read, and to copy. */
+function UnsavedNote({ note }: { note: string }) {
+  if (!note.trim()) return null;
+  return (
+    <section
+      aria-label="Your note"
+      className="max-w-prose space-y-1 rounded-lg border p-4 text-base md:text-sm"
+    >
+      <h3 className="font-medium">Your note was not saved</h3>
+      <p className="break-words whitespace-pre-line">{note}</p>
+    </section>
+  );
+}
+
 function SortedAnswer({ now, problem }: { now: string; problem: ProblemView }) {
   const reporter = `${problem.reporter.charAt(0).toUpperCase()}${problem.reporter.slice(1)}`;
   return (
@@ -533,11 +555,13 @@ function SortedAnswer({ now, problem }: { now: string; problem: ProblemView }) {
 function NotListed({
   heading,
   id,
+  note,
   partial,
   status,
 }: {
   heading: RefObject<HTMLHeadingElement | null>;
   id: string;
+  note: string;
   partial: boolean;
   status: ProblemStatus;
 }) {
@@ -557,6 +581,7 @@ function NotListed({
           ? `Somebody may have marked it as sorted, or it is in a building you do not look after.${partial ? " It may also be on another page." : ""}`
           : "It may still be new, or further back in the list."}
       </p>
+      <UnsavedNote note={note} />
       <Button
         className="min-h-11 lg:min-h-0"
         render={<Link href={problemsHref({ problem: id, status: other })} />}

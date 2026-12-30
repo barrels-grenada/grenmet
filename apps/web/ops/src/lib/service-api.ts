@@ -3,6 +3,7 @@ import {
   authStepUpSessionMutationKey,
   hrGetHrProfileMeQueryKey,
   janitorialGetAccessQueryKey,
+  janitorialSpecQueryKey,
   storesGetAccessQueryKey,
   transportGetAccessQueryKey,
 } from "@barrelsgd/api-client";
@@ -16,6 +17,9 @@ const MODULES = [
   moduleOf(urlOf(janitorialGetAccessQueryKey())),
   moduleOf(urlOf(storesGetAccessQueryKey())),
 ];
+
+/** The whole cleaning specification: no page here reads it, so nobody gets it from here. */
+const NOT_PASSED_ON = urlOf(janitorialSpecQueryKey());
 
 /** What the pages of the services ask besides, each with its one method. */
 const SINGLE_CALLS: Readonly<Record<string, string>> = {
@@ -58,7 +62,7 @@ export function serviceApiUrl(
   { apiPrefix, baseUrl }: { apiPrefix: string; baseUrl: string }
 ): URL | null {
   const path = plainPath(pathname);
-  if (!path) return null;
+  if (!path || path === NOT_PASSED_ON) return null;
   const allowed =
     MODULES.some((prefix) => path.startsWith(prefix)) ||
     SINGLE_CALLS[path] === method;

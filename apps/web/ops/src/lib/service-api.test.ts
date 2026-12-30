@@ -30,6 +30,8 @@ it.each([
   ["GET", "/api/v1/auth/sessions/me/step-up"],
   ["POST", "/api/v1/auth/sessions/me"],
   ["GET", "/api/v1/transport"],
+  ["GET", "/api/v1/janitorial/spec"],
+  ["GET", "/api/v1/janitorial/%73pec"],
   ["GET", "/api/v1/transportation/runs"],
   ["GET", "/api/org/gaa/incident"],
 ])("does not pass on %s %s", (method, path) => {

@@ -27,10 +27,13 @@ export const hasServices = (rights: ServiceRights | null) =>
   rights !== null && (rights.bus || rights.janitor || rights.stores);
 
 export function serviceRights(
-  access: Pick<EffectiveAccess, "is_superuser" | "permission_keys">
+  access: Pick<EffectiveAccess, "all_scope_permission_keys" | "is_superuser">
 ): ServiceRights {
+  // The API opens these with a grant for everybody only: a role that somebody holds for
+  // themselves or one department would show an entry whose page refuses them.
   const may = (key: string) =>
-    access.is_superuser || access.permission_keys.includes(key);
+    access.is_superuser ||
+    access.all_scope_permission_keys?.includes(key) === true;
   const janitor = may("janitorial.view");
   return {
     bus: may("transport.view"),

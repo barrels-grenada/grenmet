@@ -13,6 +13,7 @@ export default function Loading() {
       aria-busy="true"
       aria-label="Loading"
       className="min-h-svh space-y-6 pb-8"
+      data-page-loading
       role="status"
     >
       {/* The band of the page header, so the top does not turn from white to navy. */}

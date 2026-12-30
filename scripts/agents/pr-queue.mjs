@@ -149,7 +149,12 @@ export function classify(pr, shared = new Set(), required = null) {
   const { failing, advisory, pending, factory } = collect(pr, required);
   // Thrown out of the merge queue: GitHub still shows OPEN and CLEAN, so say it.
   if (pr.ejection && !pr.isDraft)
-    return row(pr, "EJECTED", "author", describeEjection(pr.ejection));
+    return row(
+      pr,
+      "EJECTED",
+      "author",
+      `${describeEjection(pr.ejection)}${pr.ejection.retry ? "; only another service or a time limit broke it: run land again on the same head" : ""}`
+    );
   // A failing required check always blocks and belongs to the author. When it also
   // fails on several other PRs the common cause is only a hint, so it is noted but
   // never turns the PR into "waiting for a shared fix".
@@ -296,8 +301,10 @@ function attachEjections(prs, repo, ejections) {
       !pr.isDraft &&
       pr.baseRefName === DEV &&
       pr.mergeStateStatus !== "DIRTY"
-    )
-      pr.ejection = ejections(repo, pr.number) ?? undefined;
+    ) {
+      const ejection = ejections(repo, pr.number);
+      if (ejection && !ejection.unread) pr.ejection = ejection;
+    }
 }
 
 export function run(

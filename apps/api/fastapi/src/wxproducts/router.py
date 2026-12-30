@@ -299,6 +299,7 @@ async def load_products(
     response: Response,
     kind: ProductKind | None = None,
     issue_date: date | None = None,
+    include_published_issue_date: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     offset: Annotated[int, Query(ge=0, le=100000)] = 0,
 ) -> AuthoredProducts:
@@ -311,6 +312,7 @@ async def load_products(
             kind,
             issue_date,
             allowed_kinds=author.allowed_kinds,
+            include_published_issue_date=include_published_issue_date,
             limit=limit,
             offset=offset,
         )

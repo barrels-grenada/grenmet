@@ -220,11 +220,10 @@ src/app/
   `@barrelsgd/gms/sectors`). An untagged item shows under every sector as
   "Affects everyone"; an unreachable feed says so and a partial one says the
   lists may be incomplete (the notices sit together in one status region); the
-  card ends with "Updated" and the outlook's `as_of` in Grenada time; an empty
-  sector says "No alert or warning impacts published for this sector", never
-  "minimal". With nothing published, the card says the sectors can plan as
-  normal only while a public forecast is in force (`hasForecastInForce`, the
-  desk briefing's rule); otherwise it says there are no alerts or warnings this week
+  card shows "Updated" with the outlook's `as_of` in Grenada time. Only a complete
+  outlook can say a sector or the week is empty. In a complete, empty week, the card
+  says the sectors can plan as normal only while a public forecast is in force
+  (`hasForecastInForce`). Otherwise it says there are no alerts or warnings this week
   and there is no current public forecast to show. Nothing is typed in the CMS.
   Tests: `placeholder-notice.test.tsx`, the "hero readings" block in
   `sky-hero-panels.test.tsx` and `data-sections.test.tsx` guard this.
@@ -349,10 +348,32 @@ src/app/
   the API host and bucket are never exposed). No image is the "Not yet available"
   notice; an unreachable feed is the unavailable notice. The home panel and
   `/marine/sea-conditions` keep the same two cases apart for each feed (`feedToCome`).
-- **Storm mode:** alert pages (`next.config.ts` headers), the CAP feed proxies and
-  the satellite proxy send the cache headers in `lib/storm-cache.ts` so Cloudflare
-  can serve the last good copy while the origin is down; errors are `no-store`.
-  Setup: `docs/operations/cloudflare-storm-cache.md`.
+- **Storm mode:** the CAP feed proxies pass on how long the API says a feed may be kept;
+  the satellite proxy sends the header in `lib/storm-cache.ts`; alert pages and errors are
+  `no-store`. Setup: `docs/operations/cloudflare-storm-cache.md`.
+- **Shared answers:** visitors of the same 8 seconds share one read of the
+  readings, month summary and satellite list (`lib/shared-read.ts`). A failure
+  is shared for two seconds. Only what is the same for everyone: a module that uses it may
+  not touch cookies, headers or tokens (`shared-answers.test.ts`). Nothing that names a
+  warning is shared: not the reads in `lib/cap.ts`, the products or the outlook, or a
+  cancelled warning would stay. Nor words that people write, which can name one: the forecast
+  and all CMS content.
+- **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
+  minute and calls `router.refresh()` when the warnings changed, when
+  the reader comes back to the page, and every two minutes. A page
+  with `ReadOften` (the weather and alert layouts, small craft, "Plan your week", `LinkedAlert`)
+  refreshes within 30 seconds
+  in any case, because it shows more of a warning than the version tells.
+  `warning-age.test.tsx` plays the promised times through. It never refreshes without an
+  answer, because Next.js would then replace the page with the browser's error page; after 30
+  seconds of silence it says that the page stopped updating, and a list
+  says of a warning past the end shown that other areas may still be under it, never "Ended"
+  (`in-force.tsx`; use `useInForce`, `EndPassed` or, with all parts, `AsPartsChange` on a new
+  surface). Once a start may have passed or a listed part has ended, a part the feed did
+  not show could be more severe. The status is "Alerts unavailable" unless a red warning
+  is still known to be in force. The warning cards stay. The warning page and the box in a
+  post drop their "In effect" labels while their status is uncertain. Put any text that says
+  nothing is in effect in `WhileKnown`, and a level's name in `LevelHeading`.
 
 ## Forms
 
@@ -380,7 +401,7 @@ Every form route reads its body through `src/lib/read-json-body.ts` (`applicatio
 
 ## Special conventions
 
-- Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open forecast pages render `ForecastRefresh`, so a page moves on after midnight.
+- Name a forecast day by its date (`relativeDay` in `src/lib/clock.ts`, Grenada time), never by its place in the list: until the 07:00 issue the first day is yesterday. Open pages render `KeepCurrent`, so a page moves on after midnight.
 - A forecast without chosen Conditions takes its sky from known words (`conditionFor`), never from "clear"; with none it shows no condition word and no picture.
 - Forecast days come from the FastAPI public forecast (`src/lib/weather-snapshot.ts`); `src/lib/forecast-days.ts` maps them to `/weather/YYYY/MM/DD`.
 - `src/lib/utils.ts` contains date utilities shared across components.

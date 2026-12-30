@@ -376,12 +376,17 @@ async def test_an_old_archive_record_can_still_be_corrected(
     saved = await _load(
         db_async, user, datetime(1990, 3, 30, 12, tzinfo=UTC), archive=True
     )
+    # By a second person, who approves it (``test_eregister_old_hours``).
     corrected = await client.post(
-        send_tests.qc_url(str(saved["id"]), "correct"),
-        json={"body": {**send_tests.FULL_ROW, "air_temp": "0290"}, "reason": "typo"},
+        "/api/v1/eregister/org/old-hours/corrections",
+        json={
+            "observation_id": str(saved["id"]),
+            "updated_at": saved["updated_at"].isoformat(),
+            "workbook": {**send_tests.FULL_ROW, "air_temp": "0290"},
+            "reason": "typo",
+        },
     )
-    assert corrected.status_code == 201, corrected.text
-    assert corrected.json()["observed_at"] == "1990-03-30T12:00:00Z"
+    assert corrected.status_code == 204, corrected.text
 
 
 async def test_correcting_a_reading_with_an_impossible_date_says_to_enter_it_again(

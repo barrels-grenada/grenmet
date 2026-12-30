@@ -28,6 +28,10 @@ export const legacyStoredProductSchema = z.object({
    */
   publishedRevision: z.union([z.int(), z.null().nullable()]),
   /**
+   * Publishedissuedat
+   */
+  publishedIssuedAt: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Updatedat
    */
   updatedAt: z.iso.datetime(),

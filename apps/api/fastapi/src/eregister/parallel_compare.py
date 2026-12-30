@@ -20,7 +20,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
-from . import cl1_import
+from . import cl1_import, sheet_rows
 from .schemas import SynopValidationIssue
 
 #: Coded elements compared exactly.
@@ -266,7 +266,7 @@ def old_hours(
     zone = timezone(timedelta(hours=-utc_offset_hours))
     hours: dict[datetime, dict[str, str]] = {}
     unreadable: list[str] = []
-    for number, cells in cl1_import.read_sheet(sheet):
+    for number, cells in sheet_rows.read_sheet(sheet):
         report = cl1_import.convert_row(number, cells, zone)
         if report.observed_at in hours and duplicates is not None:
             duplicates.append(report.observed_at)

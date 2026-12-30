@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import {
+  decisionsProblem,
   finishBody,
   OPEN_LIMIT,
   parseArgs,
@@ -12,7 +13,8 @@ import {
 } from "./pr-open.mjs";
 import { authorFamily } from "./review-gate.mjs";
 
-const PLAN = "## Summary\nx\n\n## Test plan\n- ran node --test, 4 pass\n";
+const PLAN =
+  "## Summary\nx\n\n## Decisions not in the ask\nNone\n\n## Test plan\n- ran node --test, 4 pass\n";
 const FILE_SETS = {
   high: ["apps/api/fastapi/src/auth/routes.py", "docs/a.md"],
   low: ["docs/a.md", "scripts/x.test.mjs"],
@@ -137,6 +139,30 @@ test("an empty or missing test plan is refused", () => {
   ])
     assert.notEqual(testPlanProblem(body), "", body);
   const h = harness({ body: "## Summary\nx" });
+  assert.equal(run(["--title", "t"], h.io), 2);
+  assert.equal(h.ghCalls.length, 0);
+});
+
+test("a body without the decisions the task left open is refused", () => {
+  for (const body of [
+    PLAN,
+    "## Decisions not in the ask\n- Kept one button; or two; one is enough on a phone\n",
+    "**Decisions not in the ask:** none",
+    "## Decisions not in the ask\n**None**\n",
+    "## Decisions not in the ask\n### Layout\n- one column; or two; phones first\n",
+    "## Decisions not in the ask\n**Layout**\n- one column; or two; phones first\n",
+    "- **Decisions not in the ask:** sorted by time; or by name; newest matters",
+  ])
+    assert.equal(decisionsProblem(body), "", body);
+  for (const body of [
+    "## Test plan\n- ran it",
+    "## Decisions not in the ask\n\n## Test plan\n- ran it",
+    "## Decisions not in the ask\nTBD\n",
+    "## Decisions not in the ask (taste and design)\n\n## Test plan\n- ran it",
+    "## Decisions not in the ask\n<!-- None -->\n",
+  ])
+    assert.notEqual(decisionsProblem(body), "", body);
+  const h = harness({ body: "## Test plan\n- ran it" });
   assert.equal(run(["--title", "t"], h.io), 2);
   assert.equal(h.ghCalls.length, 0);
 });

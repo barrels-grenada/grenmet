@@ -22,4 +22,8 @@ export type ForecastVerification = {
    */
   summary: VerificationSummary;
   days: VerificationDay[];
+  /**
+   * @default 0
+   */
+  waiting_days?: number;
 };

@@ -45,11 +45,11 @@ export async function PublishedProducts({
 }: {
   kinds: ProductKind[];
   /** Group all empty categories under this heading after the current issues. */
-  emptyHeading?: string;
+  emptyHeading?: ReactNode;
   /** Follows those categories: where to look for what this list does not hold. */
   emptyNote?: ReactNode;
   /** One message for the whole list when none of its categories has a product. */
-  emptyNotice?: string;
+  emptyNotice?: ReactNode;
 }) {
   const now = new Date();
   const result = await fetchPublishedProducts(

@@ -4,12 +4,12 @@ from typing import Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 from .validity import TrainingStatus
 
 
-class TrainingRecordInput(BaseModel):
+class TrainingRecordInput(TextInput):
     organisation_id: str = Field(min_length=1, max_length=100)
     user_id: uuid.UUID
     course_name: str = Field(min_length=1, max_length=200)
@@ -36,7 +36,7 @@ class TrainingRecordInput(BaseModel):
         return self
 
 
-class TrainingArchiveInput(BaseModel):
+class TrainingArchiveInput(TextInput):
     reason: str = Field(min_length=5, max_length=500)
 
     @field_validator("reason")
@@ -80,7 +80,7 @@ class TrainingEmployeeList(BaseModel):
     size: int
 
 
-class TrainingRequirementInput(BaseModel):
+class TrainingRequirementInput(TextInput):
     organisation_id: str = Field(min_length=1, max_length=100)
     department_id: str = Field(min_length=1, max_length=100)
     position: str | None = Field(

@@ -16,23 +16,20 @@ from sqlalchemy.orm import selectinload
 
 from src.audit.service import set_actor, stage_setup_entry
 from src.auth import account_notices, app_service, assignments, staff_invitation
-from src.auth.delegation import (
-    DEPARTMENT_AUTHORITY_ROLES,
-    ordinary_role,
-    valid_delegated_assignments,
-)
+from src.auth.delegation import valid_delegated_assignments
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.organisation_scope import (
     DEPARTMENT_NOT_FOUND,
     require_organisation_permission,
 )
-from src.auth.permissions import SCOPE_BOUNDED_KEYS, SCOPE_READING_KEYS
 from src.auth.policy import STAFF_ROLE, require_permission
 from src.auth.schemas import UserRoleAssignmentCreate
-from src.baseline import service, setup_hooks
+from src.baseline import job_roles, role_scope, service, setup_hooks
 from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
+from src.feature_flags import service as flags
+from src.feature_flags.releases import JOB_ROLES
 from src.staff.models import (
     Department,
     EmploymentRecord,
@@ -133,30 +130,6 @@ async def _find_or_create(
     return user, False
 
 
-def _scope_for(
-    role: Role, workflow_role_ids: frozenset[uuid.UUID] = frozenset()
-) -> RoleAssignmentScope:
-    """Where a role works: ordinary staff roles on the person's own records, every
-    other role in the department being set up (a self-scope grant of an
-    administrator role would carry no authority). A role with
-    no scope-bounded key is purely organisation-wide, so department scoping means
-    nothing for it and it is granted at ALL scope (#4255); otherwise add staff never
-    grants organisation-wide scope (#3284)."""
-    keys = {permission.key.lower() for permission in role.permissions}
-    if (
-        keys
-        and not keys & SCOPE_BOUNDED_KEYS
-        and not keys & set(SCOPE_READING_KEYS)
-        and role.name not in DEPARTMENT_AUTHORITY_ROLES
-        # A workflow approval role is bounded by the assignment scope (can_act_on_user_for_role).
-        and role.id not in workflow_role_ids
-    ):
-        return RoleAssignmentScope.ALL
-    if ordinary_role(role) and role.name not in DEPARTMENT_AUTHORITY_ROLES:
-        return RoleAssignmentScope.SELF
-    return RoleAssignmentScope.DEPARTMENT
-
-
 async def _holds_live(
     session: AsyncSession,
     user_id: uuid.UUID,
@@ -232,13 +205,27 @@ async def add_staff(
     if body.organisation_id is not None and body.organisation_id != organisation_id:
         raise AppException("Department is outside the selected organisation", 400)
     await require_add_staff_permissions(session, actor, organisation_id, department.id)
-    roles = [
-        role
-        for role in await _roles(session, body.role_ids)
-        if role.name != STAFF_ROLE  # approval grants the ordinary staff role
-    ]
+    job_roles_on = await flags.is_enabled(session, JOB_ROLES.key)
     try:
-        result = await _add(session, actor, body, department.name, roles, console_guard)
+        job_lines: dict[uuid.UUID, uuid.UUID] = {}
+        if body.suggestions_revision is not None or body.suggested_role_ids:
+            if not job_roles_on:
+                raise AppException(job_roles.STALE, 409)
+            job_lines = await job_roles.reviewed_staff_lines(session, actor, body)
+        roles = [
+            role
+            for role in await _roles(session, body.role_ids)
+            if role.name != STAFF_ROLE  # approval grants the ordinary staff role
+        ]
+        if body.organisation_wide_role_ids:
+            await _require_organisation_wide(session, actor, body)
+            if body.suggested_role_ids is not None and not set(
+                body.organisation_wide_role_ids
+            ) <= set(body.suggested_role_ids):
+                raise AppException(job_roles.STALE, 409)
+        result = await _add(
+            session, actor, body, department.name, roles, console_guard, job_lines
+        )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -279,6 +266,25 @@ async def _invite(
     )
 
 
+async def _require_organisation_wide(
+    session: AsyncSession, actor: User, body: StaffAddInput
+) -> None:
+    """Only a superuser may give a role for the whole organisation, and only one that
+    the ready-made list of this job marks that way (ADR-0055)."""
+    asked = set(body.organisation_wide_role_ids)
+    if not (
+        actor.is_superuser
+        and asked <= set(body.role_ids)
+        and await flags.is_enabled(session, JOB_ROLES.key)
+        and asked <= await job_roles.organisation_wide_role_ids(session, body.grade_id)
+    ):
+        raise AppException(
+            "This job does not suggest these roles for the whole organisation. "
+            "Reload and check again.",
+            409,
+        )
+
+
 async def _add(
     session: AsyncSession,
     actor: User,
@@ -286,6 +292,7 @@ async def _add(
     department_name: str,
     roles: list[Role],
     console_guard: ConsoleCheck,
+    job_lines: dict[uuid.UUID, uuid.UUID],
 ) -> StaffAddResult:
     user, created = await _find_or_create(session, actor, body)
     before = await employment_for(session, user.id)
@@ -330,7 +337,11 @@ async def _add(
     # through setup_hooks, so baseline imports neither (#4255, ADR-0077).
     workflow_role_ids = await setup_hooks.scope_bound_role_ids(session, roles)
     for role in roles:
-        scope = _scope_for(role, workflow_role_ids)
+        scope = (
+            RoleAssignmentScope.ALL  # checked by ``_require_organisation_wide``
+            if role.id in body.organisation_wide_role_ids
+            else role_scope.scope_for(role, workflow_role_ids)
+        )
         department_scoped = scope == RoleAssignmentScope.DEPARTMENT
         if await _holds_live(
             session,
@@ -363,6 +374,7 @@ async def _add(
             ),
             current_user=actor,
             commit=False,
+            grade_template_id=job_lines.get(role.id),
         )
         granted.append(role.name)
         changed = True
@@ -381,6 +393,17 @@ async def _add(
             "staff_access_restored": access_restored,
             "roles_granted": granted,
             "roles_already_held": held,
+            **(
+                {
+                    "organisation_wide": [
+                        role.name
+                        for role in roles
+                        if role.id in body.organisation_wide_role_ids
+                    ]
+                }
+                if body.organisation_wide_role_ids
+                else {}
+            ),
         },
     )
     new_here = created or before is None or approved

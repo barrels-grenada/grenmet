@@ -812,6 +812,11 @@ export {
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
 export {
+  aviationmetAcceptHandoverMutationKey,
+  aviationmetAcceptHandoverMutationOptions,
+  useAviationmetAcceptHandover,
+} from "./useAviationmetAcceptHandover.js";
+export {
   aviationmetAmendTafMutationKey,
   aviationmetAmendTafMutationOptions,
   useAviationmetAmendTaf,
@@ -847,6 +852,11 @@ export {
   useAviationmetCreateBriefing,
 } from "./useAviationmetCreateBriefing.js";
 export {
+  aviationmetCreateHandoverMutationKey,
+  aviationmetCreateHandoverMutationOptions,
+  useAviationmetCreateHandover,
+} from "./useAviationmetCreateHandover.js";
+export {
   aviationmetCreateSigmetCoordinationMutationKey,
   aviationmetCreateSigmetCoordinationMutationOptions,
   useAviationmetCreateSigmetCoordination,
@@ -877,6 +887,12 @@ export {
   aviationmetGetBriefingQueryOptions,
   useAviationmetGetBriefing,
 } from "./useAviationmetGetBriefing.js";
+export type { AviationmetGetHandoverQueryKey } from "./useAviationmetGetHandover.js";
+export {
+  aviationmetGetHandoverQueryKey,
+  aviationmetGetHandoverQueryOptions,
+  useAviationmetGetHandover,
+} from "./useAviationmetGetHandover.js";
 export type { AviationmetGetMyAccessQueryKey } from "./useAviationmetGetMyAccess.js";
 export {
   aviationmetGetMyAccessQueryKey,
@@ -889,6 +905,12 @@ export {
   aviationmetGetSettingsQueryOptions,
   useAviationmetGetSettings,
 } from "./useAviationmetGetSettings.js";
+export type { AviationmetGetShiftRecordsQueryKey } from "./useAviationmetGetShiftRecords.js";
+export {
+  aviationmetGetShiftRecordsQueryKey,
+  aviationmetGetShiftRecordsQueryOptions,
+  useAviationmetGetShiftRecords,
+} from "./useAviationmetGetShiftRecords.js";
 export type { AviationmetGetSigmetCoordinationQueryKey } from "./useAviationmetGetSigmetCoordination.js";
 export {
   aviationmetGetSigmetCoordinationQueryKey,
@@ -935,6 +957,18 @@ export {
   aviationmetListBriefingsQueryOptions,
   useAviationmetListBriefings,
 } from "./useAviationmetListBriefings.js";
+export type { AviationmetListHandoversQueryKey } from "./useAviationmetListHandovers.js";
+export {
+  aviationmetListHandoversQueryKey,
+  aviationmetListHandoversQueryOptions,
+  useAviationmetListHandovers,
+} from "./useAviationmetListHandovers.js";
+export type { AviationmetListSentReportsQueryKey } from "./useAviationmetListSentReports.js";
+export {
+  aviationmetListSentReportsQueryKey,
+  aviationmetListSentReportsQueryOptions,
+  useAviationmetListSentReports,
+} from "./useAviationmetListSentReports.js";
 export type { AviationmetListSigmetCoordinationQueryKey } from "./useAviationmetListSigmetCoordination.js";
 export {
   aviationmetListSigmetCoordinationQueryKey,
@@ -965,6 +999,16 @@ export {
   aviationmetPublicAerodromeWeatherQueryOptions,
   useAviationmetPublicAerodromeWeather,
 } from "./useAviationmetPublicAerodromeWeather.js";
+export {
+  aviationmetRecordSentReportMutationKey,
+  aviationmetRecordSentReportMutationOptions,
+  useAviationmetRecordSentReport,
+} from "./useAviationmetRecordSentReport.js";
+export {
+  aviationmetRemoveFromHandoverMutationKey,
+  aviationmetRemoveFromHandoverMutationOptions,
+  useAviationmetRemoveFromHandover,
+} from "./useAviationmetRemoveFromHandover.js";
 export {
   aviationmetUpdateSettingsMutationKey,
   aviationmetUpdateSettingsMutationOptions,
@@ -2472,6 +2516,21 @@ export {
   useEregisterAddStation,
 } from "./useEregisterAddStation.js";
 export {
+  eregisterApproveOldHoursMutationKey,
+  eregisterApproveOldHoursMutationOptions,
+  useEregisterApproveOldHours,
+} from "./useEregisterApproveOldHours.js";
+export {
+  eregisterCheckOldSheetMutationKey,
+  eregisterCheckOldSheetMutationOptions,
+  useEregisterCheckOldSheet,
+} from "./useEregisterCheckOldSheet.js";
+export {
+  eregisterCorrectOldHourMutationKey,
+  eregisterCorrectOldHourMutationOptions,
+  useEregisterCorrectOldHour,
+} from "./useEregisterCorrectOldHour.js";
+export {
   eregisterCorrectRegisterObservationMutationKey,
   eregisterCorrectRegisterObservationMutationOptions,
   useEregisterCorrectRegisterObservation,
@@ -2491,6 +2550,11 @@ export {
   eregisterEmailRegisterObservationMutationOptions,
   useEregisterEmailRegisterObservation,
 } from "./useEregisterEmailRegisterObservation.js";
+export {
+  eregisterEnterOldHourMutationKey,
+  eregisterEnterOldHourMutationOptions,
+  useEregisterEnterOldHour,
+} from "./useEregisterEnterOldHour.js";
 export type { EregisterExportRegisterObservationsQueryKey } from "./useEregisterExportRegisterObservations.js";
 export {
   eregisterExportRegisterObservationsQueryKey,
@@ -2545,6 +2609,12 @@ export {
   eregisterListObservationSendsQueryOptions,
   useEregisterListObservationSends,
 } from "./useEregisterListObservationSends.js";
+export type { EregisterListOldHoursQueryKey } from "./useEregisterListOldHours.js";
+export {
+  eregisterListOldHoursQueryKey,
+  eregisterListOldHoursQueryOptions,
+  useEregisterListOldHours,
+} from "./useEregisterListOldHours.js";
 export type { EregisterListQcFlagsQueryKey } from "./useEregisterListQcFlags.js";
 export {
   eregisterListQcFlagsQueryKey,
@@ -2569,6 +2639,11 @@ export {
   eregisterListRegistryStationsQueryOptions,
   useEregisterListRegistryStations,
 } from "./useEregisterListRegistryStations.js";
+export {
+  eregisterLoadOldSheetMutationKey,
+  eregisterLoadOldSheetMutationOptions,
+  useEregisterLoadOldSheet,
+} from "./useEregisterLoadOldSheet.js";
 export {
   eregisterOverrideRegisterObservationBufrMutationKey,
   eregisterOverrideRegisterObservationBufrMutationOptions,
@@ -2618,6 +2693,11 @@ export {
   useEregisterRecoverMissingHour,
 } from "./useEregisterRecoverMissingHour.js";
 export {
+  eregisterRefuseOldHourMutationKey,
+  eregisterRefuseOldHourMutationOptions,
+  useEregisterRefuseOldHour,
+} from "./useEregisterRefuseOldHour.js";
+export {
   eregisterRejectRegisterObservationMutationKey,
   eregisterRejectRegisterObservationMutationOptions,
   useEregisterRejectRegisterObservation,
@@ -2637,6 +2717,11 @@ export {
   eregisterReviewRegisterObservationMutationOptions,
   useEregisterReviewRegisterObservation,
 } from "./useEregisterReviewRegisterObservation.js";
+export {
+  eregisterTakeBackOldHourMutationKey,
+  eregisterTakeBackOldHourMutationOptions,
+  useEregisterTakeBackOldHour,
+} from "./useEregisterTakeBackOldHour.js";
 export {
   eregisterValidateSynopObservationMutationKey,
   eregisterValidateSynopObservationMutationOptions,
@@ -3368,6 +3453,11 @@ export {
   useHrAddTerminalUser,
 } from "./useHrAddTerminalUser.js";
 export {
+  hrAnswerTrainingLessonMutationKey,
+  hrAnswerTrainingLessonMutationOptions,
+  useHrAnswerTrainingLesson,
+} from "./useHrAnswerTrainingLesson.js";
+export {
   hrApproveClockPunchMutationKey,
   hrApproveClockPunchMutationOptions,
   useHrApproveClockPunch,
@@ -3439,6 +3529,11 @@ export {
   hrComputePayPeriodMutationOptions,
   useHrComputePayPeriod,
 } from "./useHrComputePayPeriod.js";
+export {
+  hrConfirmJobRolesMutationKey,
+  hrConfirmJobRolesMutationOptions,
+  useHrConfirmJobRoles,
+} from "./useHrConfirmJobRoles.js";
 export {
   hrConfirmMyDeductionMutationKey,
   hrConfirmMyDeductionMutationOptions,
@@ -3594,6 +3689,21 @@ export {
   hrCreateTimesheetMutationOptions,
   useHrCreateTimesheet,
 } from "./useHrCreateTimesheet.js";
+export {
+  hrCreateTrainingLessonMutationKey,
+  hrCreateTrainingLessonMutationOptions,
+  useHrCreateTrainingLesson,
+} from "./useHrCreateTrainingLesson.js";
+export {
+  hrCreateTrainingLevelMutationKey,
+  hrCreateTrainingLevelMutationOptions,
+  useHrCreateTrainingLevel,
+} from "./useHrCreateTrainingLevel.js";
+export {
+  hrCreateTrainingPathMutationKey,
+  hrCreateTrainingPathMutationOptions,
+  useHrCreateTrainingPath,
+} from "./useHrCreateTrainingPath.js";
 export {
   hrCreateTrainingRecordMutationKey,
   hrCreateTrainingRecordMutationOptions,
@@ -3779,6 +3889,24 @@ export {
   hrGetInstanceQueryOptions,
   useHrGetInstance,
 } from "./useHrGetInstance.js";
+export type { HrGetJobRolesQueryKey } from "./useHrGetJobRoles.js";
+export {
+  hrGetJobRolesQueryKey,
+  hrGetJobRolesQueryOptions,
+  useHrGetJobRoles,
+} from "./useHrGetJobRoles.js";
+export type { HrGetJobRolesPlanQueryKey } from "./useHrGetJobRolesPlan.js";
+export {
+  hrGetJobRolesPlanQueryKey,
+  hrGetJobRolesPlanQueryOptions,
+  useHrGetJobRolesPlan,
+} from "./useHrGetJobRolesPlan.js";
+export type { HrGetLessonRecordQueryKey } from "./useHrGetLessonRecord.js";
+export {
+  hrGetLessonRecordQueryKey,
+  hrGetLessonRecordQueryOptions,
+  useHrGetLessonRecord,
+} from "./useHrGetLessonRecord.js";
 export type { HrGetMyEmploymentQueryKey } from "./useHrGetMyEmployment.js";
 export {
   hrGetMyEmploymentQueryKey,
@@ -4013,18 +4141,36 @@ export {
   hrGetTimesheetSummaryQueryOptions,
   useHrGetTimesheetSummary,
 } from "./useHrGetTimesheetSummary.js";
+export type { HrGetTrainingCourseQueryKey } from "./useHrGetTrainingCourse.js";
+export {
+  hrGetTrainingCourseQueryKey,
+  hrGetTrainingCourseQueryOptions,
+  useHrGetTrainingCourse,
+} from "./useHrGetTrainingCourse.js";
 export type { HrGetTrainingEmployeesQueryKey } from "./useHrGetTrainingEmployees.js";
 export {
   hrGetTrainingEmployeesQueryKey,
   hrGetTrainingEmployeesQueryOptions,
   useHrGetTrainingEmployees,
 } from "./useHrGetTrainingEmployees.js";
+export type { HrGetTrainingLessonQueryKey } from "./useHrGetTrainingLesson.js";
+export {
+  hrGetTrainingLessonQueryKey,
+  hrGetTrainingLessonQueryOptions,
+  useHrGetTrainingLesson,
+} from "./useHrGetTrainingLesson.js";
 export type { HrGetTrainingMatrixQueryKey } from "./useHrGetTrainingMatrix.js";
 export {
   hrGetTrainingMatrixQueryKey,
   hrGetTrainingMatrixQueryOptions,
   useHrGetTrainingMatrix,
 } from "./useHrGetTrainingMatrix.js";
+export type { HrGetTrainingProgressQueryKey } from "./useHrGetTrainingProgress.js";
+export {
+  hrGetTrainingProgressQueryKey,
+  hrGetTrainingProgressQueryOptions,
+  useHrGetTrainingProgress,
+} from "./useHrGetTrainingProgress.js";
 export type { HrGetTrainingRecordsQueryKey } from "./useHrGetTrainingRecords.js";
 export {
   hrGetTrainingRecordsQueryKey,
@@ -4064,6 +4210,11 @@ export {
   hrImportGridMutationOptions,
   useHrImportGrid,
 } from "./useHrImportGrid.js";
+export {
+  hrImportJobsMutationKey,
+  hrImportJobsMutationOptions,
+  useHrImportJobs,
+} from "./useHrImportJobs.js";
 export {
   hrImportOrganisationMutationKey,
   hrImportOrganisationMutationOptions,
@@ -4258,6 +4409,11 @@ export {
   useHrLoadProvisionalHolidays,
 } from "./useHrLoadProvisionalHolidays.js";
 export {
+  hrLoadTrainingCourseMutationKey,
+  hrLoadTrainingCourseMutationOptions,
+  useHrLoadTrainingCourse,
+} from "./useHrLoadTrainingCourse.js";
+export {
   hrOffboardStaffMutationKey,
   hrOffboardStaffMutationOptions,
   useHrOffboardStaff,
@@ -4278,6 +4434,12 @@ export {
   hrPreviewCatalogueQueryOptions,
   useHrPreviewCatalogue,
 } from "./useHrPreviewCatalogue.js";
+export type { HrPreviewJobImportQueryKey } from "./useHrPreviewJobImport.js";
+export {
+  hrPreviewJobImportQueryKey,
+  hrPreviewJobImportQueryOptions,
+  useHrPreviewJobImport,
+} from "./useHrPreviewJobImport.js";
 export {
   hrPreviewLeaveRequestPdfMutationKey,
   hrPreviewLeaveRequestPdfMutationOptions,
@@ -4355,6 +4517,16 @@ export {
   useHrRemoveTerminalUser,
 } from "./useHrRemoveTerminalUser.js";
 export {
+  hrRemoveTrainingLessonMutationKey,
+  hrRemoveTrainingLessonMutationOptions,
+  useHrRemoveTrainingLesson,
+} from "./useHrRemoveTrainingLesson.js";
+export {
+  hrRemoveTrainingPathMutationKey,
+  hrRemoveTrainingPathMutationOptions,
+  useHrRemoveTrainingPath,
+} from "./useHrRemoveTrainingPath.js";
+export {
   hrRemoveTrainingRequirementMutationKey,
   hrRemoveTrainingRequirementMutationOptions,
   useHrRemoveTrainingRequirement,
@@ -4384,6 +4556,11 @@ export {
   hrSaveAttendanceMutationOptions,
   useHrSaveAttendance,
 } from "./useHrSaveAttendance.js";
+export {
+  hrSaveJobRolesMutationKey,
+  hrSaveJobRolesMutationOptions,
+  useHrSaveJobRoles,
+} from "./useHrSaveJobRoles.js";
 export {
   hrSaveMySignatureMutationKey,
   hrSaveMySignatureMutationOptions,
@@ -4550,10 +4727,25 @@ export {
   useHrUpdateStatusReport,
 } from "./useHrUpdateStatusReport.js";
 export {
+  hrUpdateTrainingLessonMutationKey,
+  hrUpdateTrainingLessonMutationOptions,
+  useHrUpdateTrainingLesson,
+} from "./useHrUpdateTrainingLesson.js";
+export {
+  hrUpdateTrainingPathMutationKey,
+  hrUpdateTrainingPathMutationOptions,
+  useHrUpdateTrainingPath,
+} from "./useHrUpdateTrainingPath.js";
+export {
   hrUploadDocumentMutationKey,
   hrUploadDocumentMutationOptions,
   useHrUploadDocument,
 } from "./useHrUploadDocument.js";
+export {
+  hrUseJobRolesStarterMutationKey,
+  hrUseJobRolesStarterMutationOptions,
+  useHrUseJobRolesStarter,
+} from "./useHrUseJobRolesStarter.js";
 export {
   hrValidateCsvMutationKey,
   hrValidateCsvMutationOptions,
@@ -4569,6 +4761,16 @@ export {
   hrWithdrawReadSignDocumentMutationOptions,
   useHrWithdrawReadSignDocument,
 } from "./useHrWithdrawReadSignDocument.js";
+export {
+  hrWithdrawTrainingLevelMutationKey,
+  hrWithdrawTrainingLevelMutationOptions,
+  useHrWithdrawTrainingLevel,
+} from "./useHrWithdrawTrainingLevel.js";
+export {
+  hrWriteTrainingLessonTextMutationKey,
+  hrWriteTrainingLessonTextMutationOptions,
+  useHrWriteTrainingLessonText,
+} from "./useHrWriteTrainingLessonText.js";
 export {
   incidentsCloseIncidentMutationKey,
   incidentsCloseIncidentMutationOptions,

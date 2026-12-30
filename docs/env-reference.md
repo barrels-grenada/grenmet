@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-413 variables.
+414 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -55,6 +55,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
 | `AVIATIONMET_ANTHROPIC_API_KEY` | api: aviationmet | yes | no | hidden (secret) |
 | `AVIATIONMET_ISSUER_ORGANISATION_ID` | api: aviationmet | no | no | `"gaa"` |
+| `AVIATIONMET_REPORT_LOOKUP_ENABLED` | api: aviationmet | no | no | `true` |
 | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | api: aviationmet | no | no | `200` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |
 | `AWC_CACHE_SECONDS` | api: eregister | no | no | `600` |

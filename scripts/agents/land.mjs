@@ -4,7 +4,7 @@
 // state, risk label, check counts, the Security review line, inline review
 // comments on the head, owner-merge and agent-rules paths, one verdict line.
 //
-// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>]
+// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge [--no-wait]] [--json] [--head <sha>]
 //          [--repo owner/name]
 //
 // Read-only unless --merge is given (only --merge ever disarms auto-merge). The line after the verdict says what the
@@ -18,13 +18,15 @@
 // re-reads the PR and prints `MERGED <time>`. Where dev has a merge queue that
 // command enqueues the PR; land then waits (up to 9 min, under the
 // 10-minute foreground limit) for the queue to
-// merge it and prints `QUEUED ...` (exit 4) if it is still queued. It never merges a PR that
+// merge it and prints `QUEUED ...` (exit 4) if it is still queued; with --no-wait it
+// stops as soon as GitHub shows the PR in the queue. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
 //
 // Before the merge command it also reads (a) the PR timeline: a PR whose newest
 // queue event is `removed_from_merge_queue` prints `EJECTED` with the failed
-// merge-group run and jobs and is BLOCKED, and (b) the merge result with dev
+// merge-group run and jobs and is BLOCKED (unless only a network fault or a
+// time limit broke that run: then the same head may be queued once more), and (b) the merge result with dev
 // (`git merge-tree --write-tree`, merge-result.mjs): more than one Alembic
 // head, or dev and the PR both changing generated files, is BLOCKED and names
 // merge-dev.mjs as the fix.
@@ -232,6 +234,7 @@ export function parseArgs(argv) {
     if (arg === "--merge") options.merge = true;
     else if (arg === "--json") options.json = true;
     else if (arg === "--gate") options.gate = true;
+    else if (arg === "--no-wait") options.noWait = true;
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
     else if (arg === "--head") options.head = reviewedHead(argv[++index]);
     else if (number === undefined && PR_NUMBER.test(arg)) number = Number(arg);
@@ -974,9 +977,15 @@ function settleChecks(report, gh, wait) {
 /**
  * Merges a READY PR pinned to its head, then confirms it from GitHub. Base
  * and head are read again immediately before the merge command; any change
- * since the report stops it.
+ * since the report stops it. `lastWord` is asked directly before the command
+ * and may give a reason to stop.
  */
-export function merge(report, gh = defaultGh, wait = pause) {
+export function merge(
+  report,
+  gh = defaultGh,
+  wait = pause,
+  { lastWord = () => "", noWait = false } = {}
+) {
   const target = [String(report.number), "--repo", report.repo];
   const settled = settleChecks(report, gh, wait);
   if (settled !== null) return settled;
@@ -1012,6 +1021,20 @@ export function merge(report, gh = defaultGh, wait = pause) {
       exitCode: EXIT.BLOCKED,
       line: `REFUSED: required checks have not passed on ${report.head}: ${clean(unfinished)}; nothing was changed`,
     };
+  const stop = lastWord();
+  if (stop)
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: ${clean(stop)}; nothing was changed`,
+    };
+  // Its reads take time: a check that started again meanwhile would make GitHub
+  // arm auto-merge instead of queueing.
+  const { problem: restarted } = readRequired(gh, target, report.head);
+  if (restarted !== undefined)
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: required checks have not passed on ${report.head}: ${clean(restarted)}; nothing was changed`,
+    };
   const [, ...args] = mergeArgs(report.number, report.repo, report.head);
   const result = gh(args);
   if (result.status !== 0)
@@ -1019,7 +1042,7 @@ export function merge(report, gh = defaultGh, wait = pause) {
       exitCode: EXIT.MERGE_UNCONFIRMED,
       line: `MERGE FAILED: ${firstLine(result.stderr) || "gh pr merge exited non-zero"}`,
     };
-  return confirmMerged(report, gh, wait);
+  return confirmMerged(report, gh, wait, noWait);
 }
 
 /**
@@ -1111,7 +1134,12 @@ function trackQueue(state, gh, report, seen) {
     seen.missing = 0;
     seen.armed = 0;
     seen.unknown = 0;
-    return null;
+    return seen.noWait
+      ? {
+          exitCode: EXIT.WAIT,
+          line: "QUEUED: the PR is in the merge queue; the queue merges it when its checks pass",
+        }
+      : null;
   }
   if (++seen.missing > QUEUE_GRACE_POLLS)
     return {
@@ -1133,10 +1161,10 @@ function droppedLine(sawQueue) {
  * the PRs ahead of it, so wait (bounded) for MERGED, and report QUEUED when
  * the wait ends with the PR still queued.
  */
-function confirmMerged(report, gh, wait) {
+function confirmMerged(report, gh, wait, noWait) {
   const target = [String(report.number), "--repo", report.repo];
   const maxPolls = Math.ceil((QUEUE_WAIT_MINUTES * 60) / QUEUE_POLL_SECONDS);
-  const seen = { armed: 0, missing: 0, queued: false, unknown: 0 };
+  const seen = { armed: 0, missing: 0, noWait, queued: false, unknown: 0 };
   for (let poll = 0; poll <= maxPolls; poll++) {
     let after;
     try {
@@ -1180,7 +1208,7 @@ function confirmMerged(report, gh, wait) {
 }
 
 /** What --merge does: only a READY PR whose review gate passed is merged. */
-function mergeOutcome(report, gateResult, gh, wait) {
+function mergeOutcome(report, gateResult, gh, wait, how) {
   if (report.verdictKind !== "READY")
     return {
       exitCode: report.exitCode,
@@ -1191,7 +1219,7 @@ function mergeOutcome(report, gateResult, gh, wait) {
       exitCode: gateResult.exitCode,
       line: "REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed",
     };
-  return merge(report, gh, wait);
+  return merge(report, gh, wait, how);
 }
 
 /** MERGED or QUEUED for a PR that needs no merge command, else null. */
@@ -1256,10 +1284,19 @@ function blockReport(report, text) {
 function queueChecks(report, options, gh, { ejection, mergeCheck }) {
   if (report.state !== "OPEN" || report.base !== BASE) return;
   const ejected = ejection(gh, options.repo, options.number);
-  if (ejected) {
+  // Perhaps a person took it out: nobody queues it again on a guess.
+  if (ejected?.unread) {
+    if (report.verdictKind === "READY")
+      blockReport(
+        report,
+        "BLOCKED: GitHub did not say whether this PR was removed from the merge queue; run land again"
+      );
+  } else if (ejected) {
     const text = describeEjection(ejected);
     report.queue = `EJECTED: ${text}`;
-    if (report.verdictKind === "READY")
+    if (ejected.retry)
+      report.queue = `RETRY: ${text}; only another service or a time limit broke it, so this head may be queued once more`;
+    else if (report.verdictKind === "READY")
       blockReport(
         report,
         `EJECTED: ${text}; read the run, fix, push, run land again`
@@ -1282,6 +1319,7 @@ export function run(
     find = findBlockedPattern,
     gate = defaultGate,
     cleanup = cleanupAfterMerge,
+    lastWord,
   } = {}
 ) {
   const options = parseArgs(argv);
@@ -1308,7 +1346,10 @@ export function run(
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
   const outcome = options.merge
-    ? mergeOutcome(report, gateResult, gh, wait)
+    ? mergeOutcome(report, gateResult, gh, wait, {
+        lastWord,
+        noWait: options.noWait,
+      })
     : null;
   // Tidy the merged PR's local worktree; a failure here never changes the exit.
   let cleanupLine = null;
@@ -1370,7 +1411,7 @@ if (invokedDirectly()) {
   } catch (error) {
     console.error(`land: ${error instanceof Error ? error.message : error}`);
     console.error(
-      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>] [--repo owner/name]"
+      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge [--no-wait]] [--json] [--head <sha>] [--repo owner/name]"
     );
     process.exitCode = EXIT.USAGE;
   }

@@ -126,7 +126,7 @@ only three things enter the merge queue: the fix for the smoke failure, a repair
 of a red `dev`, and a hotfix the owner has called. Everything else waits until it
 is green; a merge already in the queue may finish. Each of the three still needs every
 review and check,
-and an agent never changes the smoke gate setting. No script checks this, so look
+and an agent never changes the smoke gate setting. `land-ready.mjs` stops by itself then; `land.mjs` does not check it, so look
 before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
 (`docs/scrum.md` → Release).
 
@@ -140,6 +140,12 @@ are open ([scrum.md](../scrum.md) → Work in progress).
 acceptance check is met, the tests of the changed code pass, you have read your own whole
 diff once against the task, and no commit is still planned. Otherwise open with `--draft`.
 After that only review findings and CI repairs change the branch; new scope is a new issue.
+
+It also refuses a body without a `## Decisions not in the ask` section. While you
+build, note each choice of taste or design that the task did not settle, one line
+each: what you decided, the other options, why this one. Write `None` when there
+was none. Repeat the list in your last message to the person who asked, so they
+can change a choice while it is still cheap.
 
 The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
 on `pull_request_target`, and GitHub runs that trigger from the repository's
@@ -205,6 +211,8 @@ check run a body edit (such as `attest.mjs`) re-triggers, and re-reads GitHub's
 live required checks; a raw `gh pr merge` has no such wait. The hook allows
 `--disable-auto` only on a PR into dev.
 
+`land-ready.mjs` says why each finished PR is not landed yet: [merge-queue.md](merge-queue.md).
+
 **Landing checklist** (lessons from the Sprint 2 framework review):
 
 - Every PR gets a `security-reviewer` pass, not only `risk:high`: see step 2
@@ -214,7 +222,8 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
   `Head: <40-char sha>`, the findings, then `Verdict: ...`. Reviewer briefs are
   read-only, so the lead posts the reviewer's report as that comment, unchanged,
   with a last line saying the lead posted it (owner, 18 Dec 2026). The lead
-  never writes or edits the content of a review record.
+  never writes or edits the content of a review record. One record per comment:
+  a comment that names two reviewers gives no verdict for either.
 - The risk tier comes from paths and is broader than the label. For example
   `apps/web/hr` and `opspicture` come out `risk:high`, so they need the `risk:high`
   security review set in [roles.md](roles.md).
@@ -256,7 +265,7 @@ an App-authored PR that touches one cannot merge until the owner does.
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 
-**Before the merge command.** `land.mjs` works out the merge result itself and prints `BLOCKED` when it would have two Alembic heads or stale generated files: run `merge-dev.mjs` (after a clean merge also the generators, when both sides changed the API), push, review again. `EJECTED` means the queue removed the PR: read the failed run, fix and push. Details: [merge-queue.md](merge-queue.md).
+**Before the merge command.** `land.mjs` works out the merge result itself and prints `BLOCKED` when it would have two Alembic heads or stale generated files: run `merge-dev.mjs` (after a clean merge also the generators, when both sides changed the API), push, review again. `EJECTED` means the queue removed the PR: read the failed run, fix and push. `RETRY` means only a service broke its run: `--merge` queues the same head once more. Details: [merge-queue.md](merge-queue.md).
 
 **Merge queue on dev (#3268).** The command of step 3 queues the PR; never use `--auto` or `--admin`. `QUEUED` (exit 4) is not merged: run `land.mjs <num> --head <reviewed sha>` later until it prints `MERGED`. `NOT MERGED` (exit 5): read the queue run, fix, queue again. `NOT CONFIRMED`: the merged or queued head is not the reviewed one.
 

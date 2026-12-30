@@ -650,8 +650,8 @@ are served behind sign-in at `gms.barrels.gd/docs` by `apps/web/gaa-admin`; `pub
 sends every old docs.barrels.gd path there with a 301 (`apps/web/docs/scripts/redirects.test.mjs`
 keeps the two in step). The redirects only help once the GMS portal's `/docs` is in production.
 The docs app is a static export (`output: "export"`), like Elections.
-Cloudflare Pages serves it: `barrels-docs` since 28 Dec 2026 and `barrels-docs-staging`. The
-DigitalOcean `web-docs` container still runs as the way back
+Cloudflare Pages serves it: `barrels-docs` since 28 Dec 2026 and `barrels-docs-staging`. Its
+container on the server is retired
 ([`operations/pages-cutover.md`](operations/pages-cutover.md)).
 
 | Setting | Value |
@@ -671,10 +671,6 @@ overrides both.
 
 Known gaps, accepted for the interim:
 
-- **Feedback on the staging DigitalOcean container** (`docs.staging`) is built with the
-  production API address by default (the image's `NEXT_PUBLIC_API_URL` build argument), so
-  it reaches `api.barrels.gd`, which does not list the staging docs origin in CORS. The
-  answer is refused until the container is removed. Accepted for the interim.
 - **Pages preview hosts (`*.pages.dev`) are not on any CORS list** (production or staging),
   so feedback fails on previews. Production (`docs.barrels.gd`) works.
 
@@ -699,11 +695,11 @@ pull request's file list (never from the artifact), allows only the projects `ba
 `commit`, refuses an artifact with `_worker.js`, `_routes.json`, a `functions` folder,
 `wrangler.*` files or symlinks (`scripts/ci/pages-preview/check-artifact.mjs`), installs a
 pinned wrangler with `npm install --ignore-scripts`, and deploys with `--branch
-pr-<number>`: a branch preview at `https://pr-<number>.<project>.pages.dev`, never
+pr-<number>`: a branch preview at `https://pr-<number>.<subdomain>.pages.dev`, never
 production (the production branch is `main`). Fork and Dependabot pull requests are skipped.
 One comment per pull request carries the address and the result of the UI smoke, which runs
 against the preview (`UI_SMOKE_BASE_URL`). The deploy workflow is on `main`, so previews work. To add an app, add it to `PREVIEW_APPS` in `scripts/ci/pages-preview/plan.mjs`, to the
-allowlist in the deploy workflow and to the build workflow's artifacts, once its Pages
+allowlist and download steps in the deploy workflow and to the build workflow's artifacts, once its Pages
 project name and build variables are checked. Docs, Elections, Babydoll, Shop Keeper and
 Salesbus are listed there as not yet.
 Cleanup: nothing needs to run for previews to work. Pages keeps every preview deployment;
@@ -713,7 +709,7 @@ delete old ones in the dashboard or through the Pages deployments API if the lis
 
 `apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
 above, served by Cloudflare Pages (ADR-0073 phase 1, #2658): `barrels-signal` since
-27 Dec 2026 and `barrels-signal-staging`. The `web-signal` container still runs as the way back
+27 Dec 2026 and `barrels-signal-staging`. Its container on the server is retired
 ([`operations/pages-cutover.md`](operations/pages-cutover.md)).
 
 | Setting | Value |
@@ -749,27 +745,19 @@ Known gaps, accepted for the interim:
 - **Sign-in is removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
   `SIGNAL_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
 - **Run-time settings.** The page loads `/runtime-env.js` like the other apps, and
-  `src/lib/env.ts` prefers it over the value inlined at build time. The container writes it
-  at start-up from its own `NEXT_PUBLIC_*` environment (API origin, PostHog key and host,
-  release, Turnstile key, Sentry), served `no-store`, so one image serves staging and
-  production and no API build argument is needed. The Pages build writes a static copy from
+  `src/lib/env.ts` prefers it over the value inlined at build time. The Pages build writes it from
   its build variables (`scripts/pages-headers.mjs`), so add `NEXT_PUBLIC_POSTHOG_KEY` and
   `NEXT_PUBLIC_POSTHOG_HOST` (and `NEXT_PUBLIC_RELEASE`) to the Pages build variables to keep
   analytics on. Only the listed public keys are written, never another setting.
-- **Security headers in the container.** Traefik's `secure-headers` middleware sets HSTS,
-  `X-Frame-Options`, nosniff, referrer and permissions policy on every response, so
-  `serve-out.mjs` sends only the report-only CSP from `_headers`. Pages sends all of them from
-  `_headers`.
 
 **Cutover:** done on 27 Dec 2026; the way back is in the
-[cutover guide](operations/pages-cutover.md#rollback). The `web-signal` service stays on for at
-least one release after that date.
+[cutover guide](operations/pages-cutover.md#rollback).
 
 ## MBIA static export (Cloudflare Pages)
 
 `apps/web/mbia` (mbia.barrels.gd) is a static export (`output: "export"`), like Signal above
 (ADR-0073 phase 1, #2658), served by Cloudflare Pages: `barrels-mbia` since 27 Dec 2026 and
-`barrels-mbia-staging`. The `web-mbia` container still runs as the way back. Steps and rollback:
+`barrels-mbia-staging`. Its container on the server is retired. Steps and way back:
 [`operations/pages-cutover.md`](operations/pages-cutover.md).
 
 | Setting | Value |
@@ -803,8 +791,8 @@ What changed from the container build, all accepted for Pages:
   which now sees the visitor's own address. `/api/contact`, `TRUSTED_WEB_SECRET` and
   `VISITOR_IP_PROXY_HOPS` are no longer used by this site. The form needs scripts on (it
   already did).
-- **Run-time settings** work as for Signal: the container writes `/runtime-env.js` from its
-  environment; the Pages build writes a static copy from its build variables.
+- **Run-time settings** work as for Signal: the Pages build writes `/runtime-env.js` from its
+  build variables.
 - `sitemap`, `robots` and `llms.txt` are prerendered (`force-static`) from
   `NEXT_PUBLIC_SITE_URL`, so a Pages preview lists its own build-time address.
 - Headers live in `apps/web/mbia/public/_headers` (Traefik's security headers and the shared

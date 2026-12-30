@@ -16,7 +16,7 @@ from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import service_taf, service_taf_watch, taf_in_force, taf_schedule
+from . import service, service_taf, service_taf_watch, taf_in_force, taf_schedule
 from .models import Taf, TafMessageType, TafStatus
 from .schemas_taf import (
     TafAmend,
@@ -30,6 +30,7 @@ from .schemas_taf import (
     TafPublic,
     TafUpdate,
 )
+from .signers import names_of_signers
 
 router = APIRouter()
 
@@ -65,15 +66,24 @@ async def _public(
         taf for taf in tafs if places.get(taf.id) is taf_in_force.TafPlace.IN_FORCE
     ]
     checks = await service_taf_watch.checks(running) if watch else {}
+    rules = await service_taf.code_rules_on(session)
+    issue_time = await service.taf_issue_time(session, org.organisation_id)
+    names = await names_of_signers(
+        session, tafs, ("drafted_by", "checked_by", "issued_by")
+    )
     shown = []
-    for taf in tafs:
-        text = service_taf.text_of(taf)
+    for taf, signers in zip(tafs, names, strict=True):
+        text = service_taf.text_of(taf, legacy_calm=not rules)
+        findings = service_taf.findings_of(taf, text, code_rules=rules)
         worked_out = {
             "forecast": taf.forecast or None,
             "text": text,
-            "findings": service_taf.findings_of(taf, text),
+            "findings": findings,
+            "stopped": rules and bool(service_taf.errors_of(findings)),
+            "issue_from": service_taf.opens_at(taf, issue_time) if rules else None,
             "report_check": checks.get(taf.id),
             "place": places.get(taf.id),
+            **signers,
         }
         stored = {
             name: getattr(taf, name)
@@ -141,14 +151,15 @@ async def list_tafs(
     summary="Next routine TAF window",
     description=(
         "The next routine TAF to issue: valid 24 hours from 00, 06, 12 or 18Z, "
-        "issued two hours before it starts (22, 04, 10, 16Z)."
+        "issued from `issue_from` and by `issue_at`, which follow the organisation's "
+        "`taf_issue_time`."
     ),
     operation_id="aviationmetNextTafWindow",
     responses=READ_ERRORS,
-    dependencies=[Depends(require_org_permission("aviationmet.tafs.read"))],
 )
-async def next_taf_window() -> Any:
-    return TafNextWindow.model_validate(taf_schedule.next_window(utc_now()))
+async def next_taf_window(*, session: SessionDep, org: Reader) -> Any:
+    issue_time = await service_taf.issue_time_in_use(session, org.organisation_id)
+    return TafNextWindow.model_validate(taf_schedule.next_window(utc_now(), issue_time))
 
 
 @router.post(
@@ -251,7 +262,8 @@ async def update_taf(
     summary="Check a draft TAF",
     description=(
         "Send the `revision` you read; an edit since answers 409. The drafter "
-        "cannot check their own TAF (403)."
+        "cannot check their own TAF (403). A TAF with a coding error is refused (422) "
+        "and the answer names it."
     ),
     operation_id="aviationmetCheckTaf",
     responses=WRITE_ERRORS,
@@ -279,7 +291,8 @@ async def check_taf(
         "checker). Records the issue time and the lead time; issuing an AMD "
         "supersedes the TAF it amends and records the delta. An AMD is refused "
         "(409) once a newer TAF was issued for the same aerodrome and period, or the "
-        "next TAF has begun."
+        "next TAF has begun. A coding error, or a routine TAF before `issue_from`, is "
+        "refused (422)."
     ),
     operation_id="aviationmetIssueTaf",
     responses=WRITE_ERRORS,
@@ -359,7 +372,7 @@ async def cancel_taf(
     description=(
         "Sets a draft aside; the record is kept as `discarded`. Only its "
         "drafter may (403), and only while it is a draft (409), or a checked "
-        "amendment that can no longer be issued (`overtaken`)."
+        "TAF that cannot be issued (`stopped`, or an amendment that is `overtaken`)."
     ),
     operation_id="aviationmetDiscardTaf",
     responses=WRITE_ERRORS,

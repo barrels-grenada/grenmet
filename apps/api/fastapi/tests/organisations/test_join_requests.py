@@ -365,6 +365,11 @@ async def test_many_accounts_cannot_flood_one_organisation(
         .where(JoinRequest.organisation_id == org.id)
         .values(created_at=utc_now() - timedelta(days=2))
     )
+    await db_async.execute(
+        update(OutboundEmail)
+        .where(OutboundEmail.organisation_id == org.id)
+        .values(created_at=utc_now() - timedelta(days=2))
+    )
     await db_async.commit()
     await _ask(async_client, await make_user(db_async), "Busy Co")
     assert len(await _mails(db_async, owner)) == 3
@@ -385,6 +390,42 @@ async def test_one_person_cannot_use_up_the_emails_of_a_day(
     assert len(await _mails(db_async, owner)) == 1
     await _ask(async_client, await make_user(db_async), "Quiet Co")
     assert len(await _mails(db_async, owner)) == 2
+
+
+async def test_a_request_without_an_email_leaves_the_limit_to_others(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(join_requests, "MAX_MAILS_A_DAY", 2)
+    # Two people answer: one request is still one of the two for today.
+    owner, second = await make_user(db_async), await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Open Co",
+        members=((owner, MembershipRole.OWNER), (second, MembershipRole.ADMIN)),
+    )
+    guests = [await make_user(db_async) for _ in range(2)]
+    for guest in guests:
+        asked = (await _ask(async_client, guest, "Open Co")).json()["id"]
+        await async_client.delete(f"{MINE}/{asked}", headers=headers_for(guest))
+    assert len(await _mails(db_async, owner)) == 2
+    assert len(await _mails(db_async, second)) == 2
+
+    two_days_ago = utc_now() - timedelta(days=2)
+    for table in (JoinRequest, OutboundEmail):
+        await db_async.execute(
+            update(table)
+            .where(table.organisation_id == org.id)
+            .values(created_at=two_days_ago)
+        )
+    await db_async.commit()
+    # The same people again: within a week they send nothing, and so count for nothing.
+    for guest in guests:
+        await _ask(async_client, guest, "Open Co")
+    assert len(await _mails(db_async, owner)) == 2
+    await _ask(async_client, await make_user(db_async), "Open Co")
+    assert len(await _mails(db_async, owner)) == 3
 
 
 async def test_a_name_never_reaches_the_subject_line(

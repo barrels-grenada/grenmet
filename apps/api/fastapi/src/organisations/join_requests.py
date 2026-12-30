@@ -212,23 +212,26 @@ async def _may_send(
     session: AsyncSession, user: User, organisation: PlatformOrganisation
 ) -> bool:
     """Whether a new request may send an email: not when this person asked lately, and
-    not when many people asked today. Counted before the new request is added. A
-    person counts once a day: asking and cancelling again sent no email, and must not
-    use up what is left for others."""
+    not when enough of these emails went out today. Counted before the new request is
+    added. Only emails count, not requests: one that sent nothing must not use up what
+    is left for others."""
     now = utc_now()
-    asked = select(func.count()).where(JoinRequest.organisation_id == organisation.id)
     lately = await session.scalar(
-        asked.where(
-            JoinRequest.user_id == user.id, JoinRequest.created_at > now - QUIET_FOR
-        )
-    )
-    today = await session.scalar(
-        select(func.count(JoinRequest.user_id.distinct())).where(
+        select(func.count()).where(
             JoinRequest.organisation_id == organisation.id,
-            JoinRequest.created_at > now - timedelta(days=1),
+            JoinRequest.user_id == user.id,
+            JoinRequest.created_at > now - QUIET_FOR,
         )
     )
-    return not lately and (today or 0) < MAX_MAILS_A_DAY
+    if lately:
+        return False
+    today = await notification_service.emails_queued(
+        session=session,
+        organisation_id=organisation.id,
+        subject=join_emails.asked_subject(organisation.name),
+        since=now - timedelta(days=1),
+    )
+    return today < MAX_MAILS_A_DAY
 
 
 async def ask(

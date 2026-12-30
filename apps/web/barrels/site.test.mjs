@@ -193,7 +193,7 @@ test("every page is built from the shared partials and exists in dist", () => {
 });
 
 test("work with us page says who Barrels is and keeps the client boundary accurate", () => {
-  const html = read("work-with-us/index.html");
+  const html = read("work-with-us/index.html").split(WHITESPACE).join(" ");
   assert.ok(html.includes("software-led technology company"));
   assert.ok(html.includes("Grenada Airports Authority"));
   assert.ok(html.includes("Grenada Meteorological Service"));
@@ -201,39 +201,38 @@ test("work with us page says who Barrels is and keeps the client boundary accura
   assert.ok(!OVERCLAIM.test(html));
 });
 
-const SERVICE_CARD = /<li class="card">([\s\S]*?)<\/li>/gu;
-const CARD_HEADING = /<h2>([^<]+)<\/h2>/u;
-const SUITED = /<span>Suited to:<\/span>/u;
+const SERVICE_NAME =
+  /<li class="service">\s*<h3>([^<]+)<\/h3>\s*<p>[^<]+<\/p>/gu;
+const PARENTHETICAL = / \(.*\)$/u;
+const OFFER = /<section aria-labelledby="([\w-]+)" class="offer \w+">/gu;
 const EXPECTED_SERVICES = [
   "Web and Software",
   "Website Care",
   "Business Software (Barrels Business)",
   "Systems and Payment Integrations",
   "Digital Marketing and Design",
-  "Data and Business Analysis",
-  "Consulting and Digital Strategy",
-  "AI and Automation",
   "Managed IT",
   "Cloud and Security",
   "Backup and Disaster Recovery",
   "Networking, Wi-Fi and CCTV",
-  "Training and Workshops (Barrels Academy)",
+  "Data and Business Analysis",
+  "AI and Automation",
   "Weather, Aviation and Climate Data",
   "Research and Reports",
+  "Consulting and Digital Strategy",
+  "Training and Workshops (Barrels Academy)",
 ];
 
-test("services page lists the service catalogue, each with a Suited to line", () => {
+test("services page starts with our apps, then the catalogue in three groups, each service once", () => {
   const html = read("services/index.html");
-  const cards = [...html.matchAll(SERVICE_CARD)].map(([, body]) => body);
-  assert.equal(cards.length, EXPECTED_SERVICES.length, "service cards");
-  const headings = cards.map((body) => body.match(CARD_HEADING)?.[1]);
-  assert.deepEqual(headings, EXPECTED_SERVICES);
-  for (const body of cards)
-    assert.match(
-      body,
-      SUITED,
-      `card has a Suited to line: ${body.slice(0, 60)}`
-    );
+  assert.deepEqual(
+    [...html.matchAll(OFFER)].map(([, id]) => id),
+    ["apps-title", "built-title", "it-title", "data-title"]
+  );
+  assert.deepEqual(
+    [...html.matchAll(SERVICE_NAME)].map(([, name]) => name),
+    EXPECTED_SERVICES.map((name) => name.replace(PARENTHETICAL, ""))
+  );
   assert.ok(html.includes("DRAFT COPY"), "services copy is marked as draft");
   assert.ok(!OVERCLAIM.test(html));
 });
@@ -1443,7 +1442,7 @@ test("the business sections lead with self-serve bookings signup (#3348)", () =>
   const at = html.indexOf('id="business-title"');
   assert.ok(at > 0, "business section");
   assert.ok(
-    html.slice(at).indexOf("studio/signup") < 700,
+    html.slice(at, html.indexOf("</section>", at)).includes("studio/signup"),
     "signup sits in the business section"
   );
   assert.match(
@@ -1502,16 +1501,6 @@ test("structured data parses and describes the company and services", () => {
   assert.equal(catalog["@type"], "OfferCatalog");
   const names = catalog.itemListElement.map((offer) => offer.itemOffered.name);
   assert.deepEqual(names, [...EXPECTED_SERVICES]);
-  const headings = [
-    ...read("services/index.html").matchAll(/<h2>([^<]+)<\/h2>/gu),
-  ]
-    .map(([, name]) => name)
-    .filter((name) => EXPECTED_SERVICES.includes(name));
-  assert.deepEqual(
-    names,
-    headings,
-    "structured data matches the visible service names"
-  );
 });
 
 test("titles and descriptions are unique and every page sets Open Graph and Twitter tags", () => {
@@ -1786,9 +1775,6 @@ test("every indexable page has a title, description and its own barrels.gd canon
 const CSS_RULE = /([^{}]+)\{([^{}]*)\}/gu;
 const CLASS_SELECTOR = /\.[\w-]+/gu;
 const TYPE_SELECTOR = /(?:^|\s)[a-z][\w-]*/giu;
-const CHIPS_LIST = /<ul class="chips">([\s\S]*?)<\/ul>/u;
-const CHIP_ITEM = /<li>([^<]+)<\/li>/gu;
-const PARENTHETICAL = / \(.*\)$/u;
 
 // Specificity as classes times 10 plus type selectors (enough for these rules).
 const specificity = (selector) =>
@@ -1818,15 +1804,10 @@ test("the live and coming-soon pills win the cascade over the panel paragraph ru
   }
 });
 
-test("the same services in the same order on the work with us chips, its JSON-LD and services page", () => {
-  const home = read("work-with-us/index.html");
-  const chips = [
-    ...(home.match(CHIPS_LIST)?.[1] ?? "").matchAll(CHIP_ITEM),
-  ].map(([, name]) => name);
-  const short = EXPECTED_SERVICES.map((name) =>
-    name.replace(PARENTHETICAL, "")
-  );
-  assert.deepEqual(chips, short, "home chips follow the services order");
+test("the work with us page does not repeat the services, and its JSON-LD keeps their order", () => {
+  const visible = read("work-with-us/index.html").split("<main")[1];
+  for (const name of EXPECTED_SERVICES)
+    assert.ok(!visible.includes(name.replace(PARENTHETICAL, "")), name);
   const [homeGraph] = jsonLd("work-with-us/index.html");
   const org = homeGraph["@graph"].find(
     (node) => node["@id"] === "https://barrels.gd/#organization"
@@ -2183,7 +2164,9 @@ test("keyboard focus stays visible on links, buttons and fields", () => {
   assert.ok(focusRules.length >= 4, "focus rules exist");
   for (const [, selector, body] of focusRules)
     assert.ok(
-      body.includes("var(--barrels-focus)"),
+      body.includes("var(--barrels-focus)") ||
+        // On a coloured block the focus blue can vanish: its text colour.
+        (selector.includes(".offer ") && body.includes("var(--text)")),
       `${selector.trim()} draws the focus ring in the focus colour`
     );
   assert.ok(!css.includes("outline: none"), "no rule removes the outline");

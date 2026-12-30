@@ -128,6 +128,11 @@ so nothing stays hidden behind it; Read more opens inside the card, which
 scrolls if it is taller than the screen (#2636). Browser opt-out disables
 analytics without counting as an explicit saved choice.
 
+**Work with us and Services.** Both use blocks in the home page's colours
+(`.offer` with a tone class). Services has four: our own apps first, then apps
+and websites, IT support, and data, AI and training. Every service is named once,
+there; Work with us shows the two ways to start and the client work.
+
 **Notify me (#2495).** Each coming-soon entry's "Notify me" link opens an inline
 form in the entry: a visible "Email address" label, the Turnstile check (it
 appears only when the form opens), a "Notify me" submit and a "Close" button.

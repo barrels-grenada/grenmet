@@ -619,21 +619,6 @@ button:disabled {
   background: var(--barrels-ground);
   border: thin solid var(--barrels-line);
 }
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--line-height-caption);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.chips li {
-  padding: var(--line-height-caption) var(--line-height-body-base);
-  color: var(--barrels-ink);
-  background: var(--barrels-mist);
-  border: thin solid var(--barrels-line);
-  border-radius: var(--line-height-heading-lg);
-}
 .subhead {
   margin: calc(var(--line-height-heading-lg) * 2) 0 0;
   font-size: var(--font-size-heading-sm);
@@ -652,12 +637,115 @@ button:disabled {
 .section > .subhead {
   max-width: calc(var(--line-height-heading-lg) * 18);
 }
-.suited {
+/* What we offer, in blocks of the home page's colours (a tone class gives the
+   fill and its text). */
+.offers {
+  display: grid;
+  gap: var(--barrels-space-3);
+  margin-top: 2rem;
+}
+.offer {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  padding: 1.75rem;
+  color: var(--text);
+  background: var(--fill);
+  border-radius: 2.5rem;
+}
+.offer h2,
+.offer h3,
+.offer p {
+  margin: 0;
+}
+.offer-head {
+  display: grid;
+  gap: var(--barrels-space-4);
+  align-content: start;
+}
+.offer h2 {
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-weight: var(--barrels-weight-heading);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.offer h3 {
+  font-size: var(--font-size-heading-sm);
+  font-weight: var(--barrels-weight-heading);
+  line-height: var(--line-height-heading-sm);
+}
+.offer-icons {
+  display: flex;
+}
+.offer-icons .icon {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.offer-icons .icon + .icon {
+  margin-left: -0.5rem;
+}
+.offer-list {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.offer-list li {
+  display: grid;
+  gap: var(--barrels-space-1);
+  align-content: start;
+}
+.offer .button-link {
+  justify-self: start;
+  color: var(--fill);
+  background: var(--text);
+}
+.offer-list .button-link {
+  margin-top: var(--barrels-space-2);
+}
+.offer .button-link:hover {
+  text-decoration: underline;
+}
+.offer .button-link:focus-visible {
+  outline-color: var(--text);
+}
+ul.work {
+  margin: 0;
+}
+.work .icon {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.work-note {
+  margin: 0;
   font-size: var(--font-size-body-sm);
   color: var(--barrels-muted);
 }
-.suited span {
-  font-weight: var(--barrels-weight-semibold);
+@media (min-width: 40rem) {
+  .offer {
+    padding: 2.25rem;
+  }
+  .offer-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.75rem 2rem;
+  }
+}
+@media (min-width: 48rem) {
+  .cards.work {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .offers-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .offers:not(.offers-pair) .offer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 3rem;
+    padding: 3rem;
+  }
 }
 .form {
   display: grid;

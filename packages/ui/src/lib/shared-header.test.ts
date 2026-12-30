@@ -28,7 +28,13 @@ describe("headerBrandText (ADR-0087 naming)", () => {
 describe("renderSharedHeaderHtml", () => {
   const html = renderSharedHeaderHtml({
     accountHref: "https://account.test",
-    apps: [{ name: "Weather <b>", url: "https://weather.test" }],
+    apps: [
+      {
+        iconHtml: "<svg></svg>",
+        name: "Weather <b>",
+        url: "https://weather.test",
+      },
+    ],
     brand: { kind: "barrels" },
     homeHref: "/",
     signInHref: "https://auth.test",
@@ -41,6 +47,12 @@ describe("renderSharedHeaderHtml", () => {
     expect(html).toContain("<details");
     expect(html).toContain(
       'data-account="https://account.test" href="https://auth.test">Sign in</a>'
+    );
+  });
+
+  it("shows each app's picture beside its name", () => {
+    expect(html).toContain(
+      '<a href="https://weather.test"><svg></svg><span>Weather'
     );
   });
 

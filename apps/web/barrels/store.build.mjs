@@ -231,6 +231,24 @@ export const AREAS = [
   },
 ];
 
+// Live apps the header lists and no band names.
+const HEADER_ONLY = {
+  account: { icon: "person", tone: "deep" },
+  commit: { icon: "commit", tone: "night" },
+  docs: { icon: "pages", tone: "sky" },
+  printix: { icon: "scan", tone: "sun" },
+};
+
+/** An app's round picture for the header's app list, the same as on its tile. */
+export function appIcon(id) {
+  const entry =
+    AREAS.flatMap((area) => area.entries).find(
+      ({ app, path }) => app === id && !path
+    ) ?? HEADER_ONLY[id];
+  if (!entry) throw new Error(`${id} is in the header but has no picture`);
+  return iconHtml(entry);
+}
+
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const ESCAPABLE = /[&<>"]/gu;
 const escapeHtml = (text) => String(text).replace(ESCAPABLE, (c) => ESCAPES[c]);
@@ -307,10 +325,12 @@ ${text}</a>
 </${element}>`;
 };
 
+const iconHtml = ({ icon, tone }) =>
+  `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
 const peek = (entries) =>
   `<span aria-hidden="true" class="peek">${entries
     .slice(0, 3)
-    .map(({ icon, tone }) => `<span class="icon ${tone}">${ICONS[icon]}</span>`)
+    .map(iconHtml)
     .join("")}</span>`;
 
 // A band is a native details, so it opens with scripts off. The shared name

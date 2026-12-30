@@ -55,6 +55,8 @@ export const BRAND_MARK_BARS = [
 export const SIGN_IN_LABEL = "Sign in";
 
 export interface SharedHeaderAppLink {
+  /** The app's picture, already HTML and decorative: the name says it all. */
+  readonly iconHtml: string;
   readonly name: string;
   readonly url: string;
 }
@@ -112,8 +114,8 @@ export function renderSharedHeaderHtml(
     : "";
   const links = options.apps
     .map(
-      ({ name: appName, url }) =>
-        `<li><a href="${escapeHtml(url)}">${escapeHtml(appName)}</a></li>`
+      ({ iconHtml, name: appName, url }) =>
+        `<li><a href="${escapeHtml(url)}">${iconHtml}<span>${escapeHtml(appName)}</span></a></li>`
     )
     .join("");
   return `<header class="site-header shared-header">

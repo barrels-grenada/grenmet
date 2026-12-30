@@ -5,6 +5,7 @@ import { withStagingAddresses } from "../../../packages/ui/src/lib/staging-addre
 import { withCspReporting } from "../../../scripts/ops/csp-report-headers.mjs";
 import { apiOriginFor, cspForApi, isTestBuild } from "./api-origin.mjs";
 import {
+  appIcon,
   assertStoreCatalogue,
   homeSoonApps,
   loadCatalogue,
@@ -88,7 +89,7 @@ ${renderSharedHeaderHtml({
         app.id !== SELF_ID &&
         new URL(app.url).hostname.endsWith("barrels.gd")
     )
-    .map(({ name, url }) => ({ name, url })),
+    .map(({ id, name, url }) => ({ iconHtml: appIcon(id), name, url })),
   brand: { kind: "barrels" },
   homeHref: "/",
   navHtml:

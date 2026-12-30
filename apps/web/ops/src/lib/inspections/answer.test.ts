@@ -23,7 +23,7 @@ const surface = point({
   kind: "choice",
 });
 const form = (extra: object) =>
-  answerSchema.parse({ criterion: "p1", ...extra });
+  answerSchema.parse({ criterion: "p1", seen: "", ...extra });
 
 describe("whether an answer is a fault", () => {
   it.each([

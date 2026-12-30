@@ -410,6 +410,7 @@ async def answer(
     criterion = (await _criteria(session, inspection)).get(body.criterion_key)
     if criterion is None:
         raise AppValidationError("The checklist has no such criterion")
+    await _check_seen(session, inspection.id, body)
     result = _evaluate(criterion, body)
     await _check_fault(session, organisation_id, criterion, result, body)
     now = utc_now()
@@ -422,7 +423,7 @@ async def answer(
         answered_by=user_id,
         received_at=now,
         severity=body.severity.value if body.severity else None,
-        **body.model_dump(exclude={"result", "photo_ids", "severity"}),
+        **body.model_dump(exclude={"result", "photo_ids", "severity", "seen_key"}),
     )
     session.add(row)
     try:
@@ -435,6 +436,22 @@ async def answer(
     ):
         await _raise_at_once(session, inspection, criterion, row)
     return row
+
+
+async def _check_seen(
+    session: AsyncSession, inspection_id: str, body: AnswerSend
+) -> None:
+    """An old page must not put its answer over one that it never showed."""
+    if body.seen_key is None:
+        return
+    there = {
+        row.criterion_key: row.client_key
+        for row in await current_answers(session, inspection_id)
+    }
+    if there.get(body.criterion_key, "") != body.seen_key:
+        raise InspectionConflictError(
+            "This point has another answer by now", "newer_answer"
+        )
 
 
 async def _check_fault(

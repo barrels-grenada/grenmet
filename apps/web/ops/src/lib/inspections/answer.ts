@@ -69,6 +69,8 @@ export const answerSchema = z.object({
     .optional()
     .transform((ticked) => ticked === "on"),
   request: requestId,
+  /** The key of the answer the page showed at this point; empty for none. */
+  seen: z.string(STALE_FORM).max(100, STALE_FORM),
   // Without scripts the empty choice always goes along.
   severity: z
     .union([z.literal(""), z.enum(LEVELS)], STALE_FORM)
@@ -158,6 +160,10 @@ export type Shown = Pick<
   | "severity_reason"
   | "text"
 >;
+
+/** The answer that stands at a point, with whose it is and the key it went under. */
+export type Standing = Shown &
+  Partial<Pick<AnswerPublic, "answered_by" | "client_key">>;
 
 /** The same answer as the page shows it, once it is saved. */
 export function answerShown(criterion: Criterion, form: AnswerForm): Shown {

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BESIDE } from "@/components/controls";
 import { PointForm } from "@/components/inspections/point-form";
 import { useWriter } from "@/components/writer";
-import type { Shown } from "@/lib/inspections/answer";
+import type { Standing } from "@/lib/inspections/answer";
 import { shortDay } from "@/lib/report-format";
 
 /** The faults an earlier round reported for this point and nobody solved. */
@@ -35,7 +35,7 @@ export function AnswerSheet({
 }: Readonly<{
   action: string;
   /** The answers so far, by the key of their point. */
-  answers: Record<string, Shown & { answered_by?: string }>;
+  answers: Record<string, Standing>;
   known: OpenFinding[];
   /** The server's clock when the page was made. */
   now: number;
@@ -47,7 +47,7 @@ export function AnswerSheet({
   sections: Section[];
 }>) {
   const me = useWriter();
-  const [given, setGiven] = useState<Record<string, Shown>>(answers);
+  const [given, setGiven] = useState<Record<string, Standing>>(answers);
   // The order of answers is by time, and the clock of a phone can be wrong.
   const behind = useRef(0);
   useEffect(() => {
@@ -107,10 +107,10 @@ export function AnswerSheet({
                       criterion={criterion}
                       known={open}
                       once={once[criterion.key] ?? ""}
-                      onSaved={(shown) =>
-                        setGiven((now) => ({ ...now, [criterion.key]: shown }))
+                      onStands={(answer) =>
+                        setGiven((now) => ({ ...now, [criterion.key]: answer }))
                       }
-                      own={answers[criterion.key]?.answered_by === me}
+                      own={given[criterion.key]?.answered_by === me}
                       photos={photos}
                       place={place}
                       saved={given[criterion.key]}

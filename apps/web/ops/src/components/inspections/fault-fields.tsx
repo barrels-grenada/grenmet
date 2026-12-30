@@ -14,7 +14,7 @@ export function FaultFields({
   known,
   plain,
   place,
-  saved,
+  saved: from,
 }: Readonly<{
   criterion: Criterion;
   /** Faults of this point that an earlier round reported. */
@@ -25,6 +25,8 @@ export function FaultFields({
   plain?: boolean;
   saved: Shown | undefined;
 }>) {
+  // Somebody else's answer can arrive under what is typed here: it changes nothing.
+  const [saved] = useState(from);
   const own = criterion.severity ?? "medium";
   const [level, setLevel] = useState<Severity>(saved?.severity ?? own);
   const lower = criterion.severity ? isBelow(level, own) : false;

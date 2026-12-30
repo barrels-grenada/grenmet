@@ -5,7 +5,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { answerWords } from "@/components/inspections/record";
+import { answerWords, valueWords } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Needs } from "@/lib/inspections/answer";
@@ -59,12 +59,18 @@ function PointLink({
   );
 }
 
+/** A line of its own: the words of a person end as that person ended them. */
+function Line({ children }: Readonly<{ children: ReactNode }>) {
+  return children ? <p className="whitespace-pre-wrap">{children}</p> : null;
+}
+
 function Faults({ here, points }: { here: string; points: Point[] }) {
   return points.length === 0 ? null : (
     <Part title="Faults">
       {points.map(({ answer, criterion }) =>
         answer ? (
           <PointLink criterion={criterion} here={here} key={criterion.key}>
+            <Line>{valueWords(criterion, answer)}</Line>
             <p>
               {
                 SEVERITY_WORDS[
@@ -72,9 +78,9 @@ function Faults({ here, points }: { here: string; points: Point[] }) {
                 ]
               }
               {answer.location ? `, ${answer.location}` : ""}
-              {answer.known_finding_id ? ". Reported before." : ""}
             </p>
-            {answer.note ? <p>{answer.note}</p> : null}
+            <Line>{answer.known_finding_id ? "Reported before" : null}</Line>
+            <Line>{answer.note}</Line>
           </PointLink>
         ) : null
       )}
@@ -95,8 +101,10 @@ function Others({
     <Part title={title}>
       {points.map(({ answer, criterion }) => (
         <PointLink criterion={criterion} here={here} key={criterion.key}>
-          {answer ? answerWords(criterion, answer) : "Not answered"}
-          {answer?.note ? `. ${answer.note}` : ""}
+          <Line>
+            {answer ? answerWords(criterion, answer) : "Not answered"}
+          </Line>
+          <Line>{answer?.note}</Line>
         </PointLink>
       ))}
     </Part>

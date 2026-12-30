@@ -9,6 +9,8 @@ import {
 } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WriterProvider } from "@/components/writer";
+import type { Standing } from "@/lib/inspections/answer";
 import { unsaved } from "@/lib/unsaved";
 import { AnswerSheet } from "./answer-sheet";
 import { PointForm } from "./point-form";
@@ -35,6 +37,25 @@ const NOTE_OR_WHY = /^(?:Note|Why)/u;
 const EGRETS = /Ten egrets/u;
 const AT_ONCE = /^What you did at once/u;
 
+/** An answer as FastAPI gives it: by default a friction of 0.6. */
+const stands = (extra: Partial<Standing>): Standing => ({
+  answered_by: "u-ben",
+  choice: null,
+  client_key: "k-ben",
+  immediate_action: null,
+  known_finding_id: null,
+  location: null,
+  note: null,
+  number: 0.6,
+  photo_ids: [],
+  raise_now: false,
+  result: "pass",
+  severity: null,
+  severity_reason: null,
+  text: null,
+  ...extra,
+});
+
 function reply(status: number, body: object) {
   post.mockImplementationOnce(() =>
     Promise.resolve(Response.json(body, { status }))
@@ -43,10 +64,10 @@ function reply(status: number, body: object) {
 const sent = (call: number) =>
   JSON.parse(post.mock.calls[call]?.[1].body as string);
 
-const sheet = (now: number) => (
+const sheet = (now: number, answers: Record<string, Standing> = {}) => (
   <AnswerSheet
     action="/api/org/gaa/inspections/ins_1/answer"
-    answers={{}}
+    answers={answers}
     known={[
       {
         criterion_key: "lights",
@@ -545,7 +566,7 @@ describe("the answer of somebody else", () => {
         criterion={{ key: "birds", kind: "text", label: "Birds" }}
         known={[]}
         once=""
-        onSaved={vi.fn()}
+        onStands={vi.fn()}
         own={false}
         photos="/api/photos/gaa"
         place={null}
@@ -577,7 +598,7 @@ describe("the answer of somebody else", () => {
         criterion={LIGHTS}
         known={[]}
         once=""
-        onSaved={vi.fn()}
+        onStands={vi.fn()}
         own={false}
         photos="/api/photos/gaa"
         place={null}
@@ -608,6 +629,118 @@ describe("the answer of somebody else", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByLabelText(NOTE)).toHaveValue("");
+  });
+});
+
+describe("an answer of somebody else that the page did not show", () => {
+  const ANN = stands({ answered_by: "u-ann", client_key: "k-ann" });
+  const BEN = stands({
+    note: "Closed for works",
+    number: null,
+    result: "not_applicable",
+  });
+  const OVERTAKEN = {
+    again: { answer: BEN },
+    kind: "conflict",
+    message: "Nothing was saved",
+  };
+
+  function open(answers: Record<string, Standing>) {
+    render(
+      <WriterProvider id="u-ann">{sheet(Date.now(), answers)}</WriterProvider>
+    );
+    const [lights, friction] = screen.getAllByRole("listitem");
+    return {
+      friction: within(friction as HTMLElement),
+      lights: within(lights as HTMLElement),
+    };
+  }
+
+  it("stays when only the note is changed on an old page, and both are shown", async () => {
+    const { friction } = open({ friction: ANN });
+    fireEvent.input(friction.getByLabelText(NOTE), {
+      target: { value: "By the gate" },
+    });
+    reply(409, OVERTAKEN);
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    expect(await friction.findByRole("alert")).toHaveTextContent(
+      "Nothing was saved"
+    );
+    expect(sent(0)).toMatchObject({ seen: "k-ann", value: "0.6" });
+    // Ben's answer with its reason, and what Ann typed.
+    expect(friction.getByText("Closed for works")).toBeVisible();
+    expect(friction.getByText(SOMEBODY)).toBeVisible();
+    expect(friction.getByLabelText(NOTE)).toHaveValue("By the gate");
+    expect(friction.getByRole("spinbutton")).toHaveValue(0.6);
+    expect(unsaved.size).toBe(1);
+    // Only a second press puts hers in its place, as a new answer.
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await friction.findByText("Saved.");
+    expect(sent(1)).toMatchObject({ note: "By the gate", seen: "k-ben" });
+    expect(sent(1).request).not.toBe(sent(0).request);
+    expect(friction.queryByText("Closed for works")).toBeNull();
+    // The next one names hers.
+    fireEvent.input(friction.getByLabelText(NOTE), {
+      target: { value: "By the north gate" },
+    });
+    reply(201, { kind: "ok" });
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    expect(sent(2).seen).toBe(sent(1).request);
+  });
+
+  it("can be left as it is: nothing of one's own stays behind", async () => {
+    const { friction } = open({ friction: ANN });
+    fireEvent.input(friction.getByLabelText(NOTE), {
+      target: { value: "By the gate" },
+    });
+    reply(409, OVERTAKEN);
+    fireEvent.click(friction.getByRole("button", { name: "Save" }));
+    await friction.findByRole("alert");
+    fireEvent.click(friction.getByRole("button", { name: "Cancel" }));
+    expect(friction.getByText("Closed for works")).toBeVisible();
+    expect(friction.getByLabelText(NOTE)).toHaveValue("");
+    expect(friction.getByRole("spinbutton")).toHaveValue(null);
+    await waitFor(() => expect(unsaved.size).toBe(0));
+  });
+
+  it("is shown when a point that looked empty was answered with one press", async () => {
+    const { lights } = open({});
+    const other = stands({
+      location: "Light 14",
+      number: null,
+      result: "fail",
+    });
+    reply(409, { ...OVERTAKEN, again: { answer: other } });
+    fireEvent.click(lights.getByRole("button", { name: "In order" }));
+    await lights.findByRole("alert");
+    expect(sent(0)).toMatchObject({ answer: "pass", seen: "" });
+    expect(lights.getByRole("button", { name: "In order" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(unsaved.size).toBe(1);
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights.getByRole("button", { name: "Save" }));
+    await lights.findByText("Saved.");
+    expect(sent(1)).toMatchObject({ answer: "pass", seen: "k-ben" });
+  });
+
+  it("changes nothing in the details of a fault that are open", async () => {
+    const { lights } = open({});
+    fireEvent.click(lights.getByRole("button", { name: "Fault" }));
+    const other = stands({
+      location: "Light 14",
+      number: null,
+      result: "fail",
+      severity: "low",
+    });
+    reply(409, { ...OVERTAKEN, again: { answer: other } });
+    fireEvent.click(lights.getByRole("button", { name: "Save the fault" }));
+    await lights.findByRole("alert");
+    expect(lights.getByDisplayValue("Runway 10/28")).toBeVisible();
+    expect(lights.getByLabelText("How serious")).toHaveValue("high");
   });
 });
 

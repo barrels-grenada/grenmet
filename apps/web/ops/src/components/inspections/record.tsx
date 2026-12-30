@@ -9,16 +9,20 @@ import type { Shown } from "@/lib/inspections/answer";
 import { RESULT_WORDS, SEVERITY_WORDS } from "@/lib/inspections/words";
 import { shortDay, when } from "@/lib/report-format";
 
+/** The number with its unit, the choice or the text; null for a plain judgement. */
+export function valueWords(criterion: Criterion, answer: Shown) {
+  return answer.number == null
+    ? (answer.choice ?? answer.text)
+    : [String(answer.number), criterion.unit].filter(Boolean).join(" ");
+}
+
 /** What was answered, in words: the value where the point asks for one. */
 export function answerWords(criterion: Criterion, answer: Shown) {
   const judged = RESULT_WORDS[answer.result];
   if (answer.result === "not_applicable" || answer.result === "not_checked") {
     return judged;
   }
-  const value =
-    answer.number === null
-      ? (answer.choice ?? answer.text)
-      : [String(answer.number), criterion.unit].filter(Boolean).join(" ");
+  const value = valueWords(criterion, answer);
   if (!value) return judged;
   return answer.result === "fail" ? `${value}, ${judged.toLowerCase()}` : value;
 }

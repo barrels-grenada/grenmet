@@ -4,6 +4,7 @@ import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { useEffect, useRef, useState } from "react";
 import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
 import { WriterField } from "@/components/writer";
+import type { Again } from "@/lib/actions";
 import { goTo, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
@@ -20,6 +21,11 @@ interface Said {
 
 /** For a form that is one of many on its page: saving it leaves the page open. */
 export interface Stay {
+  /**
+   * Called when somebody else was first, with what stands now and what was sent.
+   * The page then shows both, so no link to a new tab is needed.
+   */
+  overtaken?: (again: Again, data: FormData, form: HTMLFormElement) => void;
   /** Puts in what is only known at the moment of sending. */
   prepare: (data: FormData) => void;
   /** Called once it is saved, with what was sent; returns the words to show. */
@@ -27,6 +33,7 @@ export interface Stay {
 }
 
 interface Answer {
+  again?: Again;
   kind?: string;
   message?: string;
   to?: string;
@@ -245,6 +252,20 @@ export function KeptForm({
     if (said) words.current?.focus({ preventScroll: said.good });
   }, [said]);
 
+  function notSaved(
+    status: number,
+    answer: Answer | null,
+    data: FormData,
+    form: HTMLFormElement
+  ): Said {
+    if (answer?.again && stay?.overtaken) {
+      stay.overtaken(answer.again, data, form);
+      return { text: answer.message ?? "" };
+    }
+    if (once && answer?.kind === "unsure") return { text: SEND_AGAIN };
+    return refused(status, answer);
+  }
+
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current) return;
@@ -274,8 +295,7 @@ export function KeptForm({
       if (answer?.kind === "partial" && same) unsaved.delete(form);
       if (answer?.kind === "ok" && stay) savedHere(form, data, same);
       else if (answer?.kind === "ok") setSaid(TYPED_SINCE);
-      else if (once && answer?.kind === "unsure") setSaid({ text: SEND_AGAIN });
-      else setSaid(refused(status, answer));
+      else setSaid(notSaved(status, answer, data, form));
     } catch {
       setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
     }

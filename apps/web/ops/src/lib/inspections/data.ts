@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { InspectionDetail } from "@barrelsgd/api-client";
 import {
   answerPublicSchema,
   correctionPublicSchema,
@@ -22,6 +23,7 @@ import {
   todaySchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
+import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type { AnswerForm } from "@/lib/inspections/answer";
 import { answerBody, answerProblem } from "@/lib/inspections/answer";
@@ -159,6 +161,10 @@ export function startInspection(
 const KEY_USED = "This client_key sent a different answer";
 export const ANSWER_CONFLICT =
   "This inspection changed since you opened it. Look at it as it is now.";
+/** FastAPI's words when the page did not show the answer that counts now. */
+const NEWER_THERE = "This point has another answer by now";
+export const NOT_YOURS =
+  "Nothing was saved: this point has another answer by now. It is shown above, and yours is still here. Save again only if yours should count instead.";
 const NEWER_COUNTS =
   "Saved, but somebody gave this point a later answer, and that one counts. Look at it as it is now.";
 
@@ -173,6 +179,18 @@ function answeredAt(at: string | undefined): string {
     : new Date(now).toISOString();
 }
 
+/** Nothing was saved, also when the answer that stands there cannot be read. */
+async function overtaken(
+  read: () => Promise<InspectionDetail>,
+  point: string
+): Promise<ActionResult> {
+  const now = await read().catch(() => null);
+  const answer = now?.answers.find((one) => one.criterion_key === point);
+  return answer
+    ? { again: { answer }, kind: "conflict", message: NOT_YOURS }
+    : { kind: "conflict", message: ANSWER_CONFLICT };
+}
+
 export function recordAnswer(
   token: string,
   slug: string,
@@ -181,13 +199,11 @@ export function recordAnswer(
 ) {
   return write(token, slug, ANSWER_CONFLICT, async (orgId) => {
     const path = { inspection_id: safeId(id) };
-    const { sections } = await orgRequest(
-      token,
-      orgId,
-      inspectionDetailSchema,
-      (client) => inspectionsGetInspection({ client, path }).unwrap()
-    );
-    const criterion = sections
+    const read = () =>
+      orgRequest(token, orgId, inspectionDetailSchema, (client) =>
+        inspectionsGetInspection({ client, path }).unwrap()
+      );
+    const criterion = (await read()).sections
       .flatMap((section) => section.criteria)
       .find((point) => point.key === input.criterion);
     if (!criterion) return { kind: "failed", message: STALE_FORM };
@@ -197,6 +213,7 @@ export function recordAnswer(
       ...answerBody(criterion, input),
       client_key: input.request ?? crypto.randomUUID(),
       client_time: answeredAt(input.at),
+      seen_key: input.seen,
     };
     try {
       const saved = await orgRequest(
@@ -209,9 +226,11 @@ export function recordAnswer(
         ? { kind: "conflict", message: NEWER_COUNTS }
         : { kind: "ok", message: "The answer is saved." };
     } catch (error) {
-      if (error instanceof OpsApiError && error.detail === KEY_USED) {
+      const said = error instanceof OpsApiError ? error.detail : undefined;
+      if (said === KEY_USED) {
         return { kind: "conflict", message: SAVED_ALREADY };
       }
+      if (said === NEWER_THERE) return overtaken(read, criterion.key);
       throw error;
     }
   });

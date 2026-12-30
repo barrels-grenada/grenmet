@@ -81,7 +81,11 @@ times already missed stay missed.
   `client_time`, and `result` (pass or fail), `number`, `text` or `choice`, or
   `result: "not_applicable"` for any kind; `note`, `photo_ids`. Each request
   replaces the criterion's answer whole. The newest `client_time` wins; one more
-  than 5 minutes in the future counts as the time of arrival.
+  than 5 minutes in the future counts as the time of arrival. A page that shows
+  the answers sends `seen_key`: the `client_key` of the answer it showed at that point,
+  or `""` for none. When another answer counts by then, nothing is saved (409
+  `newer_answer`): show both, and send again with the new key only if the person says
+  so. A queue of offline answers leaves it out.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
   same `client_key` until answered. A 409 on finish names what is still needed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo` (needs `findings.write`); the
@@ -233,7 +237,7 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   history. Only the original check can close the version the checker saw.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
-  `version_changed`, `draft_changed`, `finding_changed`.
+  `version_changed`, `draft_changed`, `finding_changed`, `newer_answer`.
 
 ## The starter checklist
 

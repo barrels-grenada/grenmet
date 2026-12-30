@@ -909,6 +909,37 @@ async def test_a_replaced_answer_and_what_the_signer_saw(org: Org) -> None:
     assert (await org.finish(inspection))["status"] == "finished"
 
 
+async def test_an_old_page_does_not_answer_over_what_it_never_showed(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "depth", key="ann", seen_key="", number=3)
+    await org.answer(
+        inspection,
+        "depth",
+        key="ben",
+        seen_key="ann",
+        result="not_checked",
+        note="Flooded",
+    )
+    # Ann's page still shows her own answer; only her note is new.
+    stale = {"number": 3, "note": "By the gate"}
+    for seen in ("ann", ""):
+        refused = await org.answer(
+            inspection, "depth", seen_key=seen, status=409, **stale
+        )
+        assert refused["code"] == "newer_answer"
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    assert [a["client_key"] for a in detail["answers"]] == ["ben"]
+    assert [a["client_key"] for a in detail["replaced_answers"]] == ["ann"]
+    # She sees Ben's answer now, and still wants hers.
+    await org.answer(inspection, "depth", key="again", seen_key="ben", **stale)
+    # The same answer again, after its reply was lost.
+    await org.answer(inspection, "depth", key="again", seen_key="ben", **stale)
+    # One that waited offline names nothing, and the newest time wins.
+    await org.answer(inspection, "depth", key="queued", number=4)
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    assert [a["client_key"] for a in detail["answers"]] == ["queued"]
+
+
 async def test_missed_and_unfinished_stay_marked(
     org: Org, monkeypatch: pytest.MonkeyPatch
 ) -> None:

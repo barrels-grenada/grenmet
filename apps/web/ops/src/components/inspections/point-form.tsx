@@ -9,7 +9,9 @@ import { Answered } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { PhotoField } from "@/components/photo-field";
 import { holdUnsaved } from "@/components/use-unsent-photo";
-import type { Shown } from "@/lib/inspections/answer";
+import { useWriter } from "@/components/writer";
+import type { Again } from "@/lib/actions";
+import type { Shown, Standing } from "@/lib/inspections/answer";
 import {
   answerOf,
   answerSchema,
@@ -378,7 +380,7 @@ export function PointForm({
   action,
   criterion,
   known,
-  onSaved,
+  onStands,
   once,
   own,
   photos: photosAt,
@@ -389,7 +391,8 @@ export function PointForm({
   action: string;
   criterion: Criterion;
   known: OpenFinding[];
-  onSaved: (shown: Shown) => void;
+  /** Called with the answer that counts now: the saved one, or somebody else's. */
+  onStands: (answer: Standing) => void;
   once: string;
   /**
    * Whether this person gave the saved answer: FastAPI takes a photo only from
@@ -399,7 +402,7 @@ export function PointForm({
   /** `/api/photos/<org>`. */
   photos: string;
   place: string | null;
-  saved: Shown | undefined;
+  saved: Standing | undefined;
   /** What the device's clock is behind the server, in milliseconds. */
   skew: () => number;
 }>) {
@@ -408,8 +411,6 @@ export function PointForm({
   const [value, setValue] = useState(savedValue(wordsOf(own, saved)));
   const [note, setNote] = useState(wordsOf(own, saved)?.note ?? "");
   const [photos, setPhotos] = useState(photosOf(own, saved));
-  /** Saved from this page, so its photos are this person's. */
-  const [answeredHere, setAnsweredHere] = useState(false);
   const [sending, setSending] = useState(false);
   /** A photo did not go out: saving now would leave it behind. */
   const [unsent, setUnsent] = useState(false);
@@ -418,8 +419,8 @@ export function PointForm({
   /** Counts up to empty the photo field. */
   const [emptied, setEmptied] = useState(0);
   const field = useRef<HTMLInputElement>(null);
-  const mine = own || answeredHere;
-  const earlier = wordsOf(mine, saved);
+  const me = useWriter();
+  const earlier = wordsOf(own, saved);
   const send = useSameSend(() => Date.now() + skew());
   const measured = criterion.kind === "number" || criterion.kind === "text";
   const fault = draft !== null && fails(criterion, { answer: draft, value });
@@ -475,7 +476,7 @@ export function PointForm({
     setDraft(null);
     setValue(savedValue(earlier));
     setNote(earlier?.note ?? "");
-    setPhotos(photosOf(mine, saved));
+    setPhotos(photosOf(own, saved));
     setUnsent(false);
     setNotesOpen(false);
     setEmptied((times) => times + 1);
@@ -491,7 +492,6 @@ export function PointForm({
       send.wentIn();
       setDraft(null);
       setNotesOpen(false);
-      setAnsweredHere(true);
       const form = answerSchema.safeParse(Object.fromEntries(data));
       if (form.success) {
         const shown = answerShown(criterion, form.data);
@@ -499,9 +499,16 @@ export function PointForm({
         setValue((now) =>
           now === (data.get("value") ?? "") ? savedValue(shown) : now
         );
-        onSaved(shown);
+        onStands({ ...shown, answered_by: me, client_key: form.data.request });
       }
       return "Saved.";
+    },
+    /** What was typed stays, under the answer it would replace. */
+    overtaken({ answer }: Again, data: FormData, form: HTMLFormElement) {
+      if (!answer) return;
+      onStands(answer);
+      setDraft((now) => now ?? String(data.get("answer")));
+      holdUnsaved(form);
     },
   };
 
@@ -517,6 +524,7 @@ export function PointForm({
           type="hidden"
           value={criterion.key}
         />
+        <input name="seen" type="hidden" value={saved?.client_key ?? ""} />
         {measured ? (
           <ValueField
             criterion={criterion}
@@ -552,7 +560,7 @@ export function PointForm({
           }}
           onToggle={setNotesOpen}
         >
-          <OthersWords shown={drafting && saved !== undefined && !mine} />
+          <OthersWords shown={drafting && saved !== undefined && !own} />
           <PhotoField
             about={criterion.label}
             address={photosAt}

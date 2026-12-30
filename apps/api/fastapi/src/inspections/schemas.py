@@ -34,6 +34,8 @@ Key = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,40}$")]
 ClientKey = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
 ]
+#: A ``client_key`` that was shown, or "" when there was none.
+SeenKey = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
 ]
@@ -332,6 +334,14 @@ class AnswerSend(TextInput):
     raise_now: bool = False
     #: The fault is one already recorded: no new finding.
     known_finding_id: str | None = Field(default=None, max_length=40)
+    seen_key: SeenKey | None = Field(
+        default=None,
+        description=(
+            "The client_key of the answer that the sender saw at this point, empty "
+            "when it had none. Refuses this one (409 `newer_answer`) when another "
+            "answer counts now. Leave it out for answers that waited offline."
+        ),
+    )
 
 
 class AnswerPublic(BaseModel):

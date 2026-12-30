@@ -311,6 +311,70 @@ describe("finishing an inspection of a person's work", () => {
   });
 });
 
+describe("looking an inspection over before signing", () => {
+  it("shows the reading or the choice of a fault, and ends each line once", async () => {
+    const point = (key: string, extra: object) => ({
+      ...criterion,
+      key,
+      label: key,
+      ...extra,
+    });
+    const answer = (key: string, extra: object) => ({
+      choice: null,
+      client_key: key,
+      criterion_key: key,
+      location: null,
+      note: null,
+      number: null,
+      photo_ids: [],
+      result: "pass",
+      text: null,
+      ...extra,
+    });
+    loads.loadInspection.mockResolvedValue(
+      ok({
+        inspection: {
+          ...inspection,
+          answers: [
+            answer("pressure", {
+              known_finding_id: "fnd_1",
+              location: "Gate 2.",
+              note: "Too high.",
+              number: 9,
+              result: "fail",
+              severity: "medium",
+            }),
+            answer("surface", { choice: "Cracked", result: "fail" }),
+            answer("birds", { note: "Near the gate.", text: "Ten egrets." }),
+          ],
+          sections: [
+            {
+              criteria: [
+                point("pressure", { kind: "number", unit: "bar" }),
+                point("surface", { kind: "choice" }),
+                point("birds", { kind: "text" }),
+              ],
+              key: "all",
+              title: "All",
+            },
+          ],
+        },
+        may: ALL,
+      })
+    );
+    await show(FinishPage({ params }));
+    const faults = within(screen.getByRole("region", { name: "Faults" }));
+    expect(faults.getByText("9 bar")).toBeVisible();
+    expect(faults.getByText("Medium, Gate 2.")).toBeVisible();
+    expect(faults.getByText("Reported before")).toBeVisible();
+    expect(faults.getByText("Cracked")).toBeVisible();
+    const rest = screen.getByRole("region", { name: "In order" });
+    expect(within(rest).getByText("Ten egrets.")).toBeVisible();
+    expect(within(rest).getByText("Near the gate.")).toBeVisible();
+    expect(document.body.textContent).not.toContain("..");
+  });
+});
+
 describe("a finished inspection", () => {
   const open = async (finding: object, extra: object = {}) => {
     const solved = {

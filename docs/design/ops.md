@@ -175,6 +175,9 @@ it waits for text that is not saved yet.
      open faults of earlier rounds. Every point saves by itself, under a key and time
      that stay the same when the same answer goes again; a wrong device clock is put
      right with the server's.
+   - *Two people at one point:* each answer names the one its page showed. When another
+     counts by then, also after only a note or photo was changed, nothing is saved: the
+     page shows that answer, keeps what was typed below it, and a second save replaces it.
    - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser
      (1600 px, 2 MB at most), and the answer carries its id. One that did not go out stays
      on the page to be sent again; until it is sent or left out, the answer cannot be
@@ -182,8 +185,8 @@ it waits for text that is not saved yet.
      policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
      would cut a body at the 64 KB of the forms, and the Worker entry gives it 2 MB; the route checks origin, session, type
      and size itself. A photo is read through the same address and never cached.
-   - *Finishing (`/finish`):* first what is still needed, then faults, points not checked,
-     and the rest, each a link to its point. The signature is never filled in. It covers
+   - *Finishing (`/finish`):* first what is still needed, then faults (with the
+     reading or the chosen answer), points not checked, and the rest, each a link to its point. The signature is never filled in. It covers
      the answers that were on the page: a newer one refuses it.
    - *Pausing:* a paused inspection keeps its answers and shows them without the form,
      until somebody who may fill it in goes on. FastAPI has no reason and no name for a

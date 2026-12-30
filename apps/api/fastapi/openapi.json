@@ -143739,7 +143739,7 @@
           "inspections"
         ],
         "summary": "Send one answer",
-        "description": "Safe to send again with the same client_key. The newest client_time wins; one more than 5 minutes in the future counts as its time of arrival. A finished inspection takes nothing new.",
+        "description": "Safe to send again with the same client_key. The newest client_time wins; one more than 5 minutes in the future counts as its time of arrival. With `seen_key` it is refused when the sender did not see the answer that counts now (409 `newer_answer`). A finished inspection takes nothing new.",
         "operationId": "inspectionsSendAnswer",
         "security": [
           {
@@ -152591,6 +152591,19 @@
               }
             ],
             "title": "Known Finding Id"
+          },
+          "seen_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Key",
+            "description": "The client_key of the answer that the sender saw at this point, empty when it had none. Refuses this one (409 `newer_answer`) when another answer counts now. Leave it out for answers that waited offline."
           }
         },
         "type": "object",

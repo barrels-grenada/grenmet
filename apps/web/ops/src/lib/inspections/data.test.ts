@@ -39,6 +39,7 @@ import {
   FINISH_CONFLICT,
   finishInspection,
   loadToday,
+  NOT_YOURS,
   PAUSE_CONFLICT,
   recordAnswer,
   setPaused,
@@ -145,7 +146,13 @@ describe("recording an answer", () => {
       "tok",
       "gaa",
       ID,
-      answerSchema.parse({ at, criterion: key, request: KEY, ...extra })
+      answerSchema.parse({
+        at,
+        criterion: key,
+        request: KEY,
+        seen: "",
+        ...extra,
+      })
     );
   function api(answer: () => unknown) {
     request.mockImplementation(({ method }) =>
@@ -167,6 +174,7 @@ describe("recording an answer", () => {
         criterion_key: "lights",
         photo_ids: [],
         result: "pass",
+        seen_key: "",
       },
       method: "POST",
       path: `/inspections/org/inspections/${ID}/answers`,
@@ -195,6 +203,44 @@ describe("recording an answer", () => {
       kind: "conflict",
       message: SAVED_ALREADY,
     });
+  });
+
+  it("gives back the answer that the page did not show", async () => {
+    const theirs = { client_key: "k-ben", criterion_key: "lights" };
+    let reads = 0;
+    const answers = (last: () => unknown) =>
+      request.mockImplementation(({ method }) => {
+        if (method !== "GET") {
+          throw new OpsApiError(409, "This point has another answer by now");
+        }
+        reads += 1;
+        if (reads > 1) return last();
+        return { sections: [{ criteria: [lights], key: "s", title: "S" }] };
+      });
+    answers(() => ({ answers: [theirs] }));
+    await expect(
+      record({ answer: "pass", seen: "k-ann" })
+    ).resolves.toMatchObject({
+      again: { answer: theirs },
+      kind: "conflict",
+      message: NOT_YOURS,
+    });
+    const [, [write]] = request.mock.calls as [unknown, [{ body: object }]];
+    expect(write.body).toMatchObject({ seen_key: "k-ann" });
+    // Still "not saved", never "we do not know", when that read fails.
+    reads = 0;
+    answers(() => {
+      throw new OpsApiError(503);
+    });
+    const outcome = await record({ answer: "pass", seen: "k-ann" });
+    expect(outcome).toMatchObject({ kind: "conflict" });
+    expect(outcome).not.toHaveProperty("again");
+  });
+
+  it("refuses a form that does not say what its page showed", () => {
+    expect(
+      answerSchema.safeParse({ answer: "pass", criterion: "lights" }).success
+    ).toBe(false);
   });
 
   it("writes nothing without a reason or for a point that is not there", async () => {

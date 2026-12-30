@@ -624,7 +624,8 @@ async def read_inspection(
     description=(
         "Safe to send again with the same client_key. The newest client_time wins; one "
         "more than 5 minutes in the future counts as its time of arrival. "
-        "A finished inspection takes nothing new."
+        "With `seen_key` it is refused when the sender did not see the answer that "
+        "counts now (409 `newer_answer`). A finished inspection takes nothing new."
     ),
     responses=WRITE_ERRORS,
 )

@@ -5,6 +5,7 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
+import { jobRolesOffered } from "@/lib/hr-job-roles";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadOrganisationStaff } from "@/lib/hr-staff";
 import type { SetupSection } from "@/lib/setup-sections";
@@ -37,10 +38,11 @@ export default async function SetupPage({ params }: SetupProps) {
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const [departments, grades, staff] = await Promise.all([
+  const [departments, grades, staff, jobRoles] = await Promise.all([
     loadSetupDepartments(accessToken, organisation.id),
     loadOrganisationGrades(accessToken, organisation.id),
     loadOrganisationStaff(accessToken, organisation.id),
+    jobRolesOffered(accessToken),
   ]);
 
   if (!departments.ok && departments.reason === "not-found") {
@@ -104,17 +106,19 @@ export default async function SetupPage({ params }: SetupProps) {
             {group.label}
           </h2>
           <ul className="space-y-4">
-            {group.sections.map((section) => (
-              <li className="space-y-1" key={section.id}>
-                <SectionLink orgSlug={organisation.slug} section={section} />
-                <p className="text-muted-foreground text-sm">
-                  {section.description}
-                </p>
-                {status[section.id] ? (
-                  <p className="text-sm">{status[section.id]}</p>
-                ) : null}
-              </li>
-            ))}
+            {group.sections
+              .filter((section) => jobRoles || section.id !== "job-roles")
+              .map((section) => (
+                <li className="space-y-1" key={section.id}>
+                  <SectionLink orgSlug={organisation.slug} section={section} />
+                  <p className="text-muted-foreground text-sm">
+                    {section.description}
+                  </p>
+                  {status[section.id] ? (
+                    <p className="text-sm">{status[section.id]}</p>
+                  ) : null}
+                </li>
+              ))}
           </ul>
         </section>
       ))}

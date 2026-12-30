@@ -5,6 +5,8 @@ import { Button, buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { UserPlus } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useActionState, useId } from "react";
 import { addStaffAction } from "@/app/[orgSlug]/staff/actions";
 import { AccountForm } from "@/components/account-form";
@@ -21,9 +23,12 @@ const SELECT_CLASS =
  */
 export function AddStaff({
   grades,
+  jobRoles = false,
   orgSlug,
 }: {
   grades: GradeSetup[];
+  /** Offer the roles of the job as the next step (`jobRolesOffered`). */
+  jobRoles?: boolean;
   orgSlug: string;
 }) {
   const id = useId();
@@ -89,8 +94,10 @@ export function AddStaff({
           </select>
         </label>
         <p className="text-muted-foreground text-sm">
-          The person gets the staff role and an email. Other roles are granted
-          in GMS Admin for now.
+          The person gets the staff role and an email.{" "}
+          {jobRoles
+            ? "You confirm the other roles of their job in the next step."
+            : "Other roles are given by a Barrels administrator."}
         </p>
         <div>
           <Button disabled={pending} type="submit">
@@ -103,6 +110,14 @@ export function AddStaff({
               ? state.message
               : `Done. ${state.message}`}
           </p>
+        ) : null}
+        {jobRoles && state.addedId ? (
+          <Link
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+            href={`/${orgSlug}/staff/${state.addedId}/roles` as Route}
+          >
+            Next: see the roles of their job
+          </Link>
         ) : null}
       </AccountForm>
     </details>

@@ -34,6 +34,13 @@ export const SETUP_GROUPS: readonly SetupGroup[] = [
         label: "Grades",
         nativePath: "setup/grades",
       },
+      {
+        description:
+          "The roles that each grade suggests. A person confirms them.",
+        id: "job-roles",
+        label: "Job roles",
+        nativePath: "setup/job-roles",
+      },
     ],
   },
   {

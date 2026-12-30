@@ -21,6 +21,8 @@ import {
 interface StaffRecordDetails {
   departments: DepartmentSetup[];
   grades: GradeSetup[];
+  /** Offer the roles of the person's job (`jobRolesOffered`). */
+  jobRoles?: boolean;
   orgSlug: string;
   standalone?: boolean;
   today: string;
@@ -79,6 +81,7 @@ export function StaffRecordBody({
 function RecordDetails({
   departments,
   grades,
+  jobRoles,
   member,
   orgSlug,
   standalone,
@@ -135,6 +138,14 @@ function RecordDetails({
             value={member.employee_number ?? NOT_SET}
           />
         </dl>
+        {jobRoles && !member.registration_pending ? (
+          <Link
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+            href={`/${orgSlug}/staff/${member.user_id}/roles` as Route}
+          >
+            Roles for this job
+          </Link>
+        ) : null}
       </section>
       <section>
         <SectionHeading className="mb-1 font-semibold">Account</SectionHeading>

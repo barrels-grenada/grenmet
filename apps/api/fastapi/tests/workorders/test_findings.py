@@ -696,8 +696,12 @@ async def test_who_finished_an_older_order_last_does_not_check_the_finding(
     await org.call("POST", f"{path}/solve", note, by=org.viewer)
 
 
-async def test_work_that_came_back_frees_nobody(org: Org, pair: Pair) -> None:
+@pytest.mark.parametrize("closed", [False, True])
+async def test_work_that_came_back_frees_nobody(
+    org: Org, pair: Pair, closed: bool
+) -> None:
     await _checkers(org)
+    await grant(org.db, org.id, org.inspector, "workorders-manager")
     path, note = f"/findings/{pair.finding}", {"note": "Dry"}
     await pair.drain()
     order = await _step(pair, await pair.order(), "take", org.plain)
@@ -706,7 +710,11 @@ async def test_work_that_came_back_frees_nobody(org: Org, pair: Pair) -> None:
     await org.call("POST", f"{path}/work-order")
     order = await _done(pair)
     assert (await org.call("GET", path, by=org.plain))["can_solve"] is True
-    order = await _step(pair, order, "resume", reason="Still wet")
+    if closed:
+        order = await _step(pair, order, "close", org.inspector)
+        order = await _step(pair, order, "reopen")
+    else:
+        order = await _step(pair, order, "resume", reason="Still wet")
     await _step(pair, order, "cancel", reason="Not needed")
     await pair.drain()
 

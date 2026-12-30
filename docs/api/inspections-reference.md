@@ -143,7 +143,7 @@ reply cannot put a deleted account back as the assignee.
 - `cancelled` puts the finding back to `open` with the reason and clears the
   order's id and number; ask again. Whoever had that order at the end, started,
   resumed or finished work on it, ticked a check or wrote time or parts on it, cannot
-  solve the finding until later work for it is finished and not sent back. A comment or a
+  solve the finding until later work for it is finished and not sent back or opened again. A comment or a
   photo does not count, and a team that never started bars nobody.
 - An older order can be opened again after a newer one. Until it is closed or cancelled
   the finding cannot be solved (409); whoever finished it last cannot solve it either.

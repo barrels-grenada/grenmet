@@ -1,3 +1,10 @@
+"use client";
+
+import {
+  useMaybePassed,
+  usePassed,
+  useWithoutEnded,
+} from "@/components/in-force";
 import type { AlertsResult } from "@/lib/cap-alerts";
 import {
   alertsLevel,
@@ -5,6 +12,7 @@ import {
   laterWarnings,
   onlyGroups,
 } from "@/lib/cap-alerts";
+import { startsOf } from "@/lib/stopped-clock";
 
 /**
  * Shown when a message on the page carries a status other than `Actual`. `only`
@@ -25,20 +33,28 @@ export function ExerciseBanner({
   result: AlertsResult;
 }) {
   const shown = onlyGroups(result, only);
+  const known = onlyGroups(useWithoutEnded(result), only);
   const statuses = exerciseStatuses(shown);
+  const started = usePassed(startsOf(shown)) > 0;
+  const mayHaveStarted = useMaybePassed(startsOf(shown)) > 0;
 
   if (statuses.length === 0) {
     return null;
   }
 
   const marked = <span className="font-bold">{statuses.join(" / ")}</span>;
-  const inEffect = alertsLevel(shown) !== "none";
-  if (inEffect || laterWarnings(shown).length > 0) {
+  const listed = alertsLevel(shown) !== "none";
+  if (listed || laterWarnings(shown).length > 0) {
+    let state = "starts later";
+    if (mayHaveStarted) state = "may be in effect";
+    if (started) state = "was due to start";
+    // Without an answer, past the end shown: other areas may still be under it.
+    if (listed) state = "may still be in effect";
+    if (alertsLevel(known) !== "none") state = "is in effect";
     return (
       <div className="ui-note mb-6 border-2 p-4 lg:p-5" role="status">
         <p className="text-gm-text-primary text-heading-sm leading-heading-sm font-bold">
-          A real warning {inEffect ? "is in effect" : "starts later"}. An
-          exercise is also running.
+          A real warning {state}. An exercise is also running.
         </p>
         <p className="text-body-base text-gm-text-primary leading-body-base mt-1">
           Only the messages marked {marked} below are a test. Follow the advice

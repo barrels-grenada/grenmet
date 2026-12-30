@@ -17,9 +17,8 @@ CMS yet), a newsletter sign-up form that posts from the browser to FastAPI
 ## Where it runs
 
 Cloudflare Pages: production `signal.barrels.gd` (project `barrels-signal`, since 27 Dec 2026),
-staging `signal.staging.barrels.gd` (`barrels-signal-staging`), local port 3004. The
-DigitalOcean service `web-signal` (the same `out/` served by `serve-out.mjs`) stays one release
-behind the `rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.md).
+staging `signal.staging.barrels.gd` (`barrels-signal-staging`), local port 3004. Its
+container on the server is retired. History and way back: [pages-cutover.md](pages-cutover.md).
 
 ## Health check
 
@@ -43,11 +42,10 @@ behind the `rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.m
 ## Roll back
 
 Pages serves this site. For a bad page, open the `barrels-signal` project in Cloudflare, Deployments,
-"Rollback to this deployment". If Pages itself is the problem and the `rollback` profile is on,
-follow the [way back to the container](pages-cutover.md#rollback): delete the `signal` `CNAME`, then
-remove the custom domain from the project.
+"Rollback to this deployment". If Pages itself is the problem, the
+[cutover guide](pages-cutover.md#rollback) has the slower way back through a release.
 A redeploy of the previous release's images through the **Deploy** workflow
-([release runbook](release-runbook.md#rollback--redeploy)) changes the API and the container, not
+([release runbook](release-runbook.md#rollback--redeploy)) changes the API, not
 the site on Pages. It never undoes database migrations (see the same section). Tell the owner before and after:
 production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).

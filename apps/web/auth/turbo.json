@@ -11,6 +11,13 @@
         "AUTH_ALLOWED_RETURN_HOSTS",
         "EMAIL_RENDER_SECRET"
       ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/web/barrels/**",
+        "$TURBO_ROOT$/scripts/ops/csp-report-headers.mjs"
+      ]
     }
   }
 }

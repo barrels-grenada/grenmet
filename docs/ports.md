@@ -136,10 +136,7 @@ entry there or its image build fails.
 | auth (Barrels ID) | `localhost:3000` | 3000 | `auth.staging.barrels.gd` | `auth.barrels.gd` | `/` |
 | admin (Barrels staff / superuser console) | `localhost:3012` | 3012 | `admin.staging.barrels.gd` | `admin.barrels.gd` | `/api/health` |
 | gaa-admin (GMS Admin, Met office) | `localhost:3001` | 3001 | `gms.staging.barrels.gd` | `gms.barrels.gd` | `/` (redirects to sign-in) |
-| docs (on Pages; container is the way back only) | `localhost:3002` | 3002 | `docs.staging.barrels.gd` | `docs.barrels.gd` | `/` |
 | gms (public weather site) | `localhost:3003` | 3003 | `weather.staging.barrels.gd` | `weather.barrels.gd` | `/` |
-| signal (on Pages; container is the way back only) | `localhost:3004` | 3004 | `signal.staging.barrels.gd` | `signal.barrels.gd` | `/` |
-| mbia (on Pages; container is the way back only) | `localhost:3005` | 3005 | `mbia.staging.barrels.gd` | `mbia.barrels.gd` | `/` |
 | cms (Payload) | `localhost:3006` | 3006 | `cms.staging.barrels.gd` | `cms.barrels.gd` | `/admin` |
 | events | `localhost:3009` | 3009 | `events.staging.barrels.gd` | `events.barrels.gd` | `/` |
 | cap (public CAP alert hub) | `localhost:3010` | 3010 | `cap.staging.barrels.gd` | `cap.barrels.gd` | `/api/health` |
@@ -265,8 +262,8 @@ the Status says so.
 - **Sign-in return hosts:** exact registry origins only; the app is passed
   explicitly, not guessed from the hostname label. Built (P1): the auth app
   (`apps/web/auth/src/lib/return-to.ts`) ignores `.`-prefixed and wildcard
-  entries. Compose gives `web-auth` exact `https://` origins; `web-docs` and
-  `web-gms` still pass the ignored `.${BASE_DOMAIN}`, so for them only the
+  entries. Compose gives `web-auth` exact `https://` origins; `web-gms` still
+  passes the ignored `.${BASE_DOMAIN}`, so for it only the
   configured `*_APP_URL` origins count (see `docs/env.md`).
 - **Second registrable domain:** required before any of uploads served from a
   Barrels hostname, tenants authoring HTML/themes/scripts, a client gaining DNS
@@ -437,5 +434,5 @@ These live in `.env.local` / `.env.local.example` and reference `localhost:<port
 
 In staging/production these use real `*.barrels.gd` hosts, not localhost ports.
 Compose gives `web-auth` exact origins (ADR-0043); the `.${BASE_DOMAIN}` suffix
-that `web-docs` and `web-gms` still pass is ignored by the code. The full list is
+that `web-gms` still passes is ignored by the code. The full list is
 in [env.md](env.md) (section "`AUTH_ALLOWED_RETURN_HOSTS` — how it works").

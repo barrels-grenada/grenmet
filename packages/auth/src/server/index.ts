@@ -39,9 +39,12 @@ export {
   logoutSession,
   readSessionState,
   refreshSession,
+  releaseSession,
   requestPasswordRecovery,
   resetPassword,
+  type SignOutOfBrowser,
   sessionAccountId,
+  signOutOfBrowser,
 } from "./session";
 export {
   isLockedAnswer,

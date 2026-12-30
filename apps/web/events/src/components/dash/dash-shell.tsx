@@ -21,6 +21,7 @@ export function DashShell({
   event = null,
   eventName,
   organisers = [],
+  viewerAccount,
   viewerName,
 }: {
   children: React.ReactNode;
@@ -32,6 +33,8 @@ export function DashShell({
   eventName: string;
   /** Everything the member manages; a switcher shows when there are several. */
   organisers?: readonly OrganiserOption[];
+  /** Whose page this is: sign-out from an old page then ends nobody else's sign-in. */
+  viewerAccount: string | undefined;
   /** The signed-in viewer's display name, from the server. */
   viewerName: string;
 }) {
@@ -76,7 +79,10 @@ export function DashShell({
               icon: <LifeBuoy />,
             },
           ],
-          signOut: { action: "/auth/logout" },
+          signOut: {
+            action: "/auth/logout",
+            fields: viewerAccount ? { account: viewerAccount } : undefined,
+          },
         }}
       >
         <div className="space-y-6">

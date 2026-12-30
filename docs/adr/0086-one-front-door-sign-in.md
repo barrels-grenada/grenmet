@@ -354,19 +354,26 @@ amendment on the front door and widens item 7 above to every app.
    ends every session on every device.
 3. **The API is told that a person pressed it** (`this_device` on
    `POST /auth/sessions/logout`). An app that lets a session go by itself (a refresh it
-   does not keep, a sign-in that was replaced) does not send it, so nothing else closes.
+   does not keep, a sign-in that was replaced, "Sign in again" by the same person) does not send
+   it, so their other everyday apps stay open.
 4. **How the API knows the browser.** Sessions of one sign-in share its time. A person who
    signs in again each day in the same browser has older everyday apps open from an
    earlier sign-in, so each session also has a `browser_id`: a new sign-in gets a new one,
    the hand-off and a refresh carry it on, and a new sign-in of the same person joins the
    one it replaces (`next_session_token`). It is a random number on the server: no cookie
    holds it, and it says nothing about the device. For another person, everything of the
-   replaced sign-in ends.
+   replaced sign-in ends. The joined sessions get a new number together, so the secret of
+   a sign-in that has ended can sign nobody out again and again.
 5. **Limits.** An everyday app from a sign-in before this release has no `browser_id`; the
    signed-out page says how to check, and the session ends by its own time. A home-screen
    app with storage of its own signs in through its own account session, so its Sign out
    reaches the apps opened there. Without a connection only the app itself is closed, and
    `prompt=login` still guards the next sign-in on a phone.
+
+6. **A sign-out never fails in silence, and never ends somebody else's sign-in.** When the
+   API does not confirm it, the person is told that they may still be signed in and can
+   try again (`/signed-out?done=not-ended`). Every sign-out form names the account its
+   page was drawn for; when another person is signed in now, nothing ends and the app says so.
 
 Rejected: a sign-out that depends on whose device it is (the person has to know and to
 choose); ending every device from the everyday button (signing out of the computer at

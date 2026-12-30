@@ -23,3 +23,11 @@ export function getAuthConfig(): AuthConfig {
     sessionCookieName: env.BOOKINGS_SESSION_COOKIE_NAME,
   };
 }
+
+/** Auth's page for a sign-out that was not confirmed: it says so and offers it again. */
+export function getSignOutFailedUrl(): string {
+  const url = new URL("/signed-out", getAuthConfig().authAppUrl);
+  url.searchParams.set("app", APP_NAME);
+  url.searchParams.set("done", "not-ended");
+  return url.toString();
+}

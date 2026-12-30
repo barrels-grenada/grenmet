@@ -37,6 +37,7 @@ export default async function OutletPage({
       event={listing ? shellEventOf(listing) : null}
       eventName={outlet.title}
       organisers={managed.organisers}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     >
       <div className="mx-auto max-w-4xl space-y-6">

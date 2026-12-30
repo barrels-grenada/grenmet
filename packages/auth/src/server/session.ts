@@ -106,6 +106,54 @@ export async function logoutSession(
   });
 }
 
+/** The API knows no open session by this secret: there is nothing left to end. */
+const ALREADY_ENDED = new Set([401, 404, 422]);
+const QUICK_FAILURE_MS = 2000;
+
+export type SignOutOfBrowser =
+  | { readonly ended: true }
+  | { readonly ended: false; readonly error: unknown };
+
+/**
+ * `logoutSession` for a route that tells the person when it did not work: an unanswered
+ * sign-out leaves the other apps of this browser open for the next person. A quick
+ * failure is tried once more; after a slow one the person has waited long enough.
+ */
+export async function signOutOfBrowser(
+  config: AuthConfig,
+  sessionToken: string
+): Promise<SignOutOfBrowser> {
+  const startedAt = Date.now();
+  const end = () => logoutSession(config, sessionToken);
+  try {
+    await end().catch((error: unknown) => {
+      if (Date.now() - startedAt > QUICK_FAILURE_MS) throw error;
+      return end();
+    });
+    return { ended: true };
+  } catch (error) {
+    if (isAuthApiError(error) && ALREADY_ENDED.has(error.status)) {
+      return { ended: true };
+    }
+    return { ended: false, error };
+  }
+}
+
+/**
+ * For a session that an app lets go itself (it no longer works, or the same person is
+ * about to sign in again). Nobody pressed "Sign out", so the person's other everyday
+ * apps in this browser stay open.
+ */
+export async function releaseSession(
+  config: AuthConfig,
+  sessionToken: string
+): Promise<void> {
+  await authApiFetch(config, "/auth/sessions/logout", messageSchema, {
+    body: { session_token: sessionToken },
+    method: "POST",
+  });
+}
+
 /**
  * For the account session that a new sign-in took the place of in this browser. The
  * API keeps the same person's everyday apps with the new sign-in, and ends everything

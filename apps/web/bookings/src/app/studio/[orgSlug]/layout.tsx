@@ -77,7 +77,11 @@ export default async function OrganisationLayout({
       paused={data.paused}
       pendingCount={data.pendingCount}
       publicHref={data.publicSlug ? `/${data.publicSlug}` : null}
-      user={{ email: session.email, name: session.name }}
+      user={{
+        email: session.email,
+        id: session.userId,
+        name: session.name,
+      }}
     >
       {children}
     </StudioShell>

@@ -428,6 +428,7 @@ export function OrganiserOverview({
   organiser,
   organisers = [],
   settlement = [],
+  viewerAccount,
   viewerName,
 }: {
   door?: DoorTeam | null;
@@ -440,6 +441,7 @@ export function OrganiserOverview({
   organiser: Organiser;
   organisers?: readonly OrganiserOption[];
   settlement?: readonly SettlementSummary[];
+  viewerAccount: string | undefined;
   viewerName: string;
 }) {
   const counts = countListings(listings, now);
@@ -456,6 +458,7 @@ export function OrganiserOverview({
       event={event}
       eventName={organiser.name}
       organisers={organisers}
+      viewerAccount={viewerAccount}
       viewerName={viewerName}
     >
       <div className="mx-auto max-w-6xl space-y-6">

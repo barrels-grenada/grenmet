@@ -11,11 +11,15 @@ async function revokeSession(path: string): Promise<void> {
   }
 }
 
+/**
+ * For a session that answers no longer: nobody pressed "Sign out", so the route lets go
+ * of this app's session only (`session=ended`) and the person signs in again.
+ */
 export function signOut(signInPath = "/signin"): void {
   if (typeof window === "undefined") return;
 
   // revokeSession() swallows its own failure, so the redirect always runs.
-  void revokeSession("/auth/logout").finally(() => {
+  void revokeSession("/auth/logout?session=ended").finally(() => {
     window.location.replace(signInPath);
   });
 }

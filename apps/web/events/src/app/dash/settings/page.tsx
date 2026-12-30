@@ -31,6 +31,7 @@ export default async function SettingsPage() {
       event={await rememberedEvent(managed.listings)}
       eventName={organiser.name}
       organisers={managed.organisers}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     >
       <div className="mx-auto max-w-4xl space-y-6">

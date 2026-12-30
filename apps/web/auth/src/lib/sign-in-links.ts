@@ -32,5 +32,8 @@ export function signInPath(
   return (text ? `${path}?${text}` : path) as Route;
 }
 
+/** The browser could not be signed out: the page says so and offers it again. */
+export const SIGN_OUT_NOT_ENDED_PATH = "/signed-out?done=not-ended" as Route;
+
 /** "Sign in" links: a person who follows one is asked who it is when a session exists. */
 export const SIGN_IN_HREF = signInPath("/", { ask: true });

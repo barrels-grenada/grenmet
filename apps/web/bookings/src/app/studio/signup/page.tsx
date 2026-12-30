@@ -30,7 +30,7 @@ export default async function StartBusinessPage() {
 
   if (!status.enabled) {
     return (
-      <StudioPlainFrame userName={session.name}>
+      <StudioPlainFrame user={session}>
         <div className="space-y-6">
           <PageHeader title="Start your business" />
           <BarrelsSetsYouUp />
@@ -50,7 +50,7 @@ export default async function StartBusinessPage() {
   }
 
   return (
-    <StudioPlainFrame userName={session.name}>
+    <StudioPlainFrame user={session}>
       <div className="space-y-6">
         <PageHeader
           description={`Free for ${status.trialDays} days. Nothing is public until you open your booking page.`}

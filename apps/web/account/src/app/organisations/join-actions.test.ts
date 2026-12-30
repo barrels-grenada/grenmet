@@ -26,8 +26,10 @@ vi.mock("next/navigation", () => ({
 const { answerJoinRequestAction, askToJoinAction, withdrawJoinRequestAction } =
   await import("./join-actions");
 
-const ask = (data: FormData) =>
-  askToJoinAction({ notice: "", organisation: "" }, data);
+const ask = (data: FormData, account = "user_a") => {
+  if (account) data.set("account", account);
+  return askToJoinAction({ notice: "", organisation: "" }, data);
+};
 
 const ID = "jreq_0123456789abcdef01234567";
 
@@ -44,7 +46,10 @@ const refusal = (status: number, code?: string) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  session.getSession.mockResolvedValue({ accessToken: "tok" });
+  session.getSession.mockResolvedValue({
+    accessToken: "tok",
+    userId: "user_a",
+  });
 });
 
 describe("askToJoinAction", () => {
@@ -90,6 +95,18 @@ describe("askToJoinAction", () => {
     });
     expect(report.reportError).toHaveBeenCalledOnce();
   });
+
+  it.each(["user_b", ""])(
+    "sends nothing for a page opened for another account (%#)",
+    async (account) => {
+      await expect(
+        ask(form({ app: "shopkeeper", organisation: "Spice Shop" }), account)
+      ).rejects.toThrow(
+        "REDIRECT:/organisations/join?app=shopkeeper&notice=other-account"
+      );
+      expect(api.askToJoin).not.toHaveBeenCalled();
+    }
+  );
 
   it("goes to sign-in when signed out", async () => {
     session.getSession.mockResolvedValue(null);

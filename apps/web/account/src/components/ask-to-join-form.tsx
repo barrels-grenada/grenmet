@@ -8,6 +8,7 @@ import {
   inputClass,
   labelClass,
 } from "@/components/form-styles";
+import { PageAccountField } from "@/components/page-account";
 import { PendingButton } from "@/components/pending-button";
 
 const NOTHING_YET: AskToJoinState = { notice: "", organisation: "" };
@@ -38,6 +39,7 @@ export function AskToJoinForm({
     : undefined;
   return (
     <form action={action} className="max-w-md space-y-5">
+      <PageAccountField />
       {appKey ? <input name="app" type="hidden" value={appKey} /> : null}
       {problem ? (
         <p className={errorBoxClass} id="join-problem" role="alert">

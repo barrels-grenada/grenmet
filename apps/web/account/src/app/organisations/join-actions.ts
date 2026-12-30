@@ -11,6 +11,11 @@ import {
   withdrawJoinRequest,
 } from "@/lib/join-requests";
 import { errorStatus } from "@/lib/org-rewards-errors";
+import {
+  ACCOUNT_FIELD,
+  accountRefusal,
+  OTHER_ACCOUNT,
+} from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-path";
@@ -77,12 +82,17 @@ export async function askToJoinAction(
 ): Promise<AskToJoinState> {
   const app = joinApp(field(formData, "app"))?.key ?? null;
   const organisation = field(formData, "organisation");
-  const token = await tokenOrSignIn(joinPath(app));
+  const session = await getSession();
+  if (!session) redirect(signInPath(joinPath(app)));
+  // The page names the email that the organisation will see.
+  if (accountRefusal(formData.get(ACCOUNT_FIELD), session.userId)) {
+    redirect(joinPath(app, OTHER_ACCOUNT));
+  }
   if (organisation.length < 2 || organisation.length > MAX_NAME) {
     return { notice: "invalid", organisation };
   }
   const failure = await outcomeOf(
-    () => askToJoin(token, organisation, app),
+    () => askToJoin(session.accessToken, organisation, app),
     describeAskFailure,
     joinPath(app),
     "organisations-ask-to-join"

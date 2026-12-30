@@ -6,6 +6,7 @@ const askToJoinAction = vi.hoisted(() => vi.fn());
 vi.mock("@/app/organisations/join-actions", () => ({ askToJoinAction }));
 
 import { AskToJoinForm } from "./ask-to-join-form";
+import { PageAccountProvider } from "./page-account";
 
 const FIVE_OPEN = /five open requests/u;
 
@@ -16,7 +17,11 @@ it("keeps the typed name when the request was refused", async () => {
     notice: "too-many",
     organisation: "Spice Shop",
   });
-  render(<AskToJoinForm appKey="bus" email="kim@example.com" />);
+  render(
+    <PageAccountProvider account="user_a">
+      <AskToJoinForm appKey="bus" email="kim@example.com" />
+    </PageAccountProvider>
+  );
   const field = screen.getByLabelText("Organisation name or code");
   fireEvent.change(field, { target: { value: "Spice Shop" } });
   fireEvent.click(screen.getByRole("button", { name: "Send request" }));
@@ -25,4 +30,5 @@ it("keeps the typed name when the request was refused", async () => {
   expect(field).toHaveValue("Spice Shop");
   const sent = askToJoinAction.mock.calls[0]?.[1] as FormData;
   expect(sent.get("app")).toBe("bus");
+  expect(sent.get("account")).toBe("user_a");
 });

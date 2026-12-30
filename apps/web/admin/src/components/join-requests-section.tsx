@@ -47,7 +47,9 @@ export async function JoinRequestsSection({
         </h2>
         <p className="text-muted-foreground text-sm">
           An organisation&apos;s own administrators can answer too. Accepting
-          makes a plain member; it switches no app on.
+          makes a member, who sees what the organisation&apos;s apps share with
+          every member, such as the customer list in Bookings. Other access is
+          given separately.
         </p>
       </div>
       <ul className="divide-y rounded-md border">
@@ -73,7 +75,7 @@ function AskedFor({
 }) {
   const { organisation } = request;
   if (!organisation) {
-    return `Typed “${request.typed_name}”, which matches no organisation, or more than one`;
+    return `Typed “${request.typed_name}”, which matches no verified organisation, or more than one`;
   }
   const href = `/organisations/${encodeURIComponent(organisation.id)}` as Route;
   return (
@@ -162,7 +164,7 @@ function AcceptAnswer({
       description={
         request.already_member
           ? `Closes the request. Give ${who} access to ${request.app_label ?? "the app"} first; this does not do it.`
-          : `${who} becomes a member of ${organisation}. Check first that this address belongs to a person who works there.`
+          : `${who} becomes a member of ${organisation} and sees what every member sees. Check first that this address belongs to a person who works there.`
       }
       destructive={false}
       fields={{ request_id: request.id, answer: "accept" }}

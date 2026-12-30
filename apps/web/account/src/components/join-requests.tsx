@@ -65,6 +65,12 @@ export function JoinRequestsTo({
   if (requests.length === 0) return null;
   return (
     <SettingsSection title={`Asking to join ${organisation.name}`}>
+      <p className="text-muted-foreground py-4 text-sm">
+        Accept makes a person a member. Every member sees what your
+        organisation&apos;s apps share with all members: the customer list and
+        private notes in Bookings, the contact book in Contacts and the activity
+        in Rewards. You give any other access separately.
+      </p>
       {requests.map((request) => {
         const who = request.full_name || request.email;
         return (

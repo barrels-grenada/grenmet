@@ -16,8 +16,9 @@ def asked(
     card = layout.EmailCard(
         title=subject,
         paragraphs=(
-            "They have no access until you say yes. If you do not know this person, "
-            "decline the request.",
+            "They have no access until you say yes. Then they are a member, and see "
+            "what every member sees, such as the customer list where you use Bookings. "
+            "If you do not know this person, decline the request.",
         ),
         rows=tuple(rows),
         primary=layout.Action("Answer the request", url),

@@ -3,6 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const signedInPerson = vi.hoisted(() => vi.fn());
+const readSessionCookie = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session", () => ({ readSessionCookie }));
 vi.mock("@/lib/signed-in-person", () => ({ signedInPerson }));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -23,6 +25,7 @@ const open = (returnTo?: string) =>
 
 afterEach(cleanup);
 beforeEach(() => {
+  readSessionCookie.mockResolvedValue("account-session");
   signedInPerson.mockResolvedValue({
     email: "keisha@example.com",
     id: "account-id",
@@ -51,5 +54,19 @@ it("goes back only to a known address", async () => {
 
 it("has nothing to ask when nobody is signed in", async () => {
   signedInPerson.mockResolvedValue(null);
+  readSessionCookie.mockResolvedValue(null);
   await expect(open()).rejects.toThrow("redirect /signed-out");
+});
+
+it("offers to end a locked sign-in, which answers like nobody", async () => {
+  signedInPerson.mockResolvedValue(null);
+  const { container } = render(await open("https://barrels.gd/"));
+  expect(
+    screen.getByRole("button", { name: "Sign out on this browser" })
+  ).toBeTruthy();
+  // Nobody can say whose it is, so the form names nobody: this browser only.
+  expect(container.querySelector('input[name="account"]')).toBeNull();
+  expect(
+    container.querySelector<HTMLInputElement>('input[name="returnTo"]')?.value
+  ).toBe("/signed-out");
 });

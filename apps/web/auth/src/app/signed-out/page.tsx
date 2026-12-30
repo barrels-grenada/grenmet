@@ -41,7 +41,8 @@ const NO_LIVE_SESSION = new Set([401, 403, 422]);
 
 /**
  * The account that is signed in here, or null. A cookie can outlive its session
- * (revoked by "sign out of all apps"). `unknown` in an outage.
+ * (revoked by "sign out of all apps"). `unknown` in an outage, and for a work
+ * sign-in that is locked after its hour.
  */
 async function liveAccount(): Promise<
   { id: string; name: string } | "unknown" | null
@@ -52,6 +53,10 @@ async function liveAccount(): Promise<
     const { user } = await exchangeSessionForAccessToken(token);
     return { id: user.id, name: user.full_name.trim() || user.email };
   } catch (error) {
+    // Locked, not ended: an unlock in a staff app would bring it back.
+    if (isAuthApiError(error) && error.code === "session_idle") {
+      return "unknown";
+    }
     if (isAuthApiError(error) && NO_LIVE_SESSION.has(error.status)) return null;
     reportError(error, "auth-session");
     return "unknown";

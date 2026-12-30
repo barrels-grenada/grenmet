@@ -459,12 +459,28 @@
     },
     "skip": [
       {
+        "path": "/api/v1/eregister/org/old-hours",
+        "reason": "lists who entered each waiting hour, so no monitoring account reads it"
+      },
+      {
         "path": "/api/v1/carpark/me/organisations",
         "reason": "new product, not reviewed for the nightly sweep yet"
       },
       {
         "path": "/api/v1/carpark/org/car-parks",
         "reason": "new product, not reviewed for the nightly sweep yet"
+      },
+      {
+        "path": "/api/v1/hr/setup/job-import",
+        "reason": "superusers only, and 404 until the job-roles release switch is on"
+      },
+      {
+        "path": "/api/v1/hr/setup/job-roles",
+        "reason": "superusers only, and 404 until the job-roles release switch is on"
+      },
+      {
+        "path": "/api/v1/hr/setup/job-roles/plan",
+        "reason": "superusers only, needs a grade id, and 404 until the job-roles release switch is on"
       },
       {
         "path": "/api/v1/inspections/org/occurrences",

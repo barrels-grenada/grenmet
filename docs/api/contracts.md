@@ -947,7 +947,11 @@ registration approval) is open to holders of `hr.setup.manage` for the organisat
 they administer only (offboarding needs `hr.staff.offboard`, registration approval `hr.staff.approve_registration` and the catalogue import `hr.catalogue.apply`, split from it in #3424; `hr-admin` holds all of them). `GET /api/v1/hr/org/staff?organisation_id=` and `GET /api/v1/hr/org/staff/{user_id}?organisation_id=` (`hr.staff.read`, #3790) read the staff list and one staff record for hr.barrels.gd under the same per-organisation rule (the list takes `limit`, default 1000, max 2000, and `offset`, ordered by user id; hr.barrels.gd reads every page); a person outside the organisation is a 404. `GET /api/v1/auth/org/roles?organisation_id=` (`auth.roles.read`) lists the ordinary roles the caller may assign there, capped by their own delegation ceiling: the request names that organisation (`organisation_id`, or the
 department or employee it acts on), and anything else gets 404, while a missing
 organisation gets 403 (the OpenAPI 403 and 404 descriptions on these operations say the same).
-Superusers keep every organisation. Role bundles
+Superusers keep every organisation. The roles that a job suggests (`/hr/setup/job-roles*` and
+`POST /hr/setup/staff/{user_id}/job-roles`, ADR-0055) are superuser-only, answer 404 until the `job-roles`
+release switch is on, and every write needs a recent step-up. Saving a grade or a list changes nobody's
+access; the confirmation is all or nothing, answers 409 when the job or a role changed since the page was
+read, and refuses the caller's own roles. Role bundles
 (`/hr/setup/roles`) stay superuser-only because they are shared across organisations
 (issue #1080), and changing one needs a recent step-up (#4203); product-access policies need `wxproducts.access.manage` (#3424).
 `POST /auth/token` (machine clients) still requires staff approval.
@@ -1960,7 +1964,7 @@ worker jobs) and to how they signed in: `actor_session` (`account` or `app`) and
 
 HR `entity_type` values: `employee` (user id; profile, address, employment, approval
 authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
-`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`,
+`timesheet` (incl. entries), `parking_permit`, `training_record`, `training_requirement`, `training_lesson`, `training_path`, `training_level_entry`,
 `read_sign_document` (incl. versions and confirmations), `employee_document`,
 `department`, `grade`, `workflow_template` (incl. steps), `calendar_event`,
 `public_holiday`.
@@ -2702,6 +2706,22 @@ Certificate files remain in Employee Documents; a record does not grant document
 - `POST /api/v1/hr/training-requirements`: requires `hr.training_requirements.set` for the department (403 otherwise, also for an unknown one). Sending a course already required for the same department and position changes `valid_months` (1 to 120, or null).
 - `DELETE /api/v1/hr/training-requirements/{requirement_id}`: requires `hr.training_requirements.remove`; ends the requirement and keeps the row. 404 outside the scope.
 
+### HR lessons
+
+One department has one course: numbered lessons and paths through them. A path is for everybody in the department or for chosen people. Levels are `seen`, `with_help`, `alone` and `can_teach`; the newest entry (by `taught_on`, then time of recording) that is not withdrawn counts. Separate from training records and required training.
+
+- `GET /api/v1/hr/training-course` (`organisation_id`, optional `department_id`): lessons and paths for whoever works in the department or may read its training. `member_ids` and `people` are empty without `hr.training_course.set`. 403 for another department.
+- `POST /api/v1/hr/training-lessons`, `PUT .../{lesson_id}` and `POST /api/v1/hr/training-paths`, `PUT .../{path_id}`: `hr.training_course.set`. PUT replaces the whole path, and of a lesson everything but its number and its text: a number never changes and an ended lesson keeps it (`next_number` of the course was never used). 400 for a lesson or person outside the department, 409 for a number or name in use. `link_url` and `recording_url` are https only; `has_text` says whether the lesson has a text.
+- `GET /api/v1/hr/training-lessons/{lesson_id}` (`organisation_id`): one lesson with `body`, for whoever works in its department or may read its training; 404 otherwise, also when it belongs to another organisation.
+- `PUT /api/v1/hr/training-lessons/{lesson_id}/text`: `hr.training_course.set`. Replaces `body` (at most 20,000 characters; empty clears it). Plain text with marks for headings, lists, bold and italics, never HTML.
+- `POST /api/v1/hr/training-lessons/{lesson_id}/answers`: for people who work in the lesson's department (403 for other readers). Every question once, with `organisation_id` and the `questions_version` of the lesson that was read, else 409. Keeps how many were right and returns the answers; `GET` of the lesson gives the questions without them. Gives no level. `questions_changed` of a result says whether the questions, options or right answers are no longer the ones answered.
+- `POST /api/v1/hr/training-course/load`: `hr.training_course.set`. Lessons matched by `number`, at most 200, with their questions; what is left out stays. `save` false (the default) only reports; `problems` not empty means that nothing was saved. The number of an ended lesson is a problem, and so is another title for a number unless `new_titles` is true.
+- `DELETE /api/v1/hr/training-lessons/{lesson_id}` and `DELETE /api/v1/hr/training-paths/{path_id}`: `hr.training_course.remove`; ended, never deleted.
+- `GET /api/v1/hr/training-progress` (`organisation_id`, optional `department_id`, `behind_only`, `own_only`, `page`, `size`): people who work in the department now, furthest behind first. `left` counts the lessons not yet `alone` or `can_teach`. Everything with training access, the lessons they can teach for a trainer, otherwise only the caller's row. `may_give` names the levels the caller may record. An explicitly requested department outside the caller’s scope returns 403.
+- `GET /api/v1/hr/training-lesson-record` (`organisation_id`, optional `user_id`, left out the caller): everything recorded about one person's lessons, for an audit. Ended lessons, earlier levels and withdrawn entries (without the reason) are in it. For the person, and for `hr.training.read.department` or `hr.training.manage` in the lesson's department; `covers` names those departments, null means all. One 403 for a person outside the scope and one who does not exist. Somebody who works for another organisation now may still read their own. `can_open_record` in the progress list says who can be opened.
+- `POST /api/v1/hr/training-levels`: `hr.training_levels.record` in the department, or an own level `can_teach` in this lesson while working there; never for oneself (403), and only with the `organisation_id` of the lesson. Only the key gives or replaces `can_teach` and names another `trained_by`. 422 before 1900-01-01. 400 for a future date or a day before the newest entry that counts. An entry about oneself cannot be withdrawn (404).
+- `POST /api/v1/hr/training-levels/{entry_id}/withdraw`: `hr.training_levels.withdraw`, with `organisation_id` and a reason; the entry is kept.
+
 ### HR read and sign
 
 A document has versions; each version has a file, a date to confirm by and an audience (`everyone`, or departments). The audience is compared with live employment on every read. A document outside the caller's reach answers 404.
@@ -3271,6 +3291,11 @@ the replaced observation (status stays `queued`, `last_error` "Held while a corr
 is pending"): accepting the correction drops the held file (`failed`, "Replaced by a
 correction before it was delivered"); rejecting the correction releases it so the
 original reading is retried as before.
+
+`POST /api/v1/eregister/observations` answers 422 (`needs_second_person`) for a new
+SYNOP of before 1 January 2027 00 UTC that is more than 7 days old: such an hour is
+entered as an old hour (`/api/v1/eregister/org/old-hours`). A draft that the register
+has already can still be saved.
 
 `POST .../{id}/bufr-override` (`eregister.bufr.override`, never the observer of the observation or
 of any observation it corrects) records a reviewer
@@ -4008,6 +4033,20 @@ permission checks (a caller without the right gets 403, never the 409), under th
 person, on rows read fresh. Without it nothing changes. `StaffSetup.grade_id` counts a grade only
 in its own department: the employment's grade when it belongs to the employment's department,
 else the credential's when it belongs to it, else empty.
+
+`StaffAddInput.organisation_wide_role_ids` (optional, ADR-0055) names the `role_ids` that the
+page showed with `wider_than_department` for the chosen job. A superuser only, with the
+`job-roles` switch on; a role that the ready-made list of that job does not mark is a 409 and
+nothing is written. Left out, each role works in the department, as before.
+
+The job roles plan returns a short `revision`. Confirmation requires it as
+`revision`, and Add Staff accepts it as `suggestions_revision`.
+Add Staff can also send `suggested_role_ids` from among the selected roles.
+Only those IDs record that a role came with the job, and they need the
+revision. A changed review returns 409 before any grant or staff change.
+A save without both adds the person as before. The job list also returns a `revision`
+per job. An optional `revision` on a list save returns 409 if that list
+changed before the save.
 
 `unassigned=true` on staff setup returns eligible accounts with neither employment
 nor staff credentials and cannot be combined with `organisation_id`. Assigning

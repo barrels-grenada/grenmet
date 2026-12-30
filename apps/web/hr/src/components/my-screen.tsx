@@ -83,7 +83,7 @@ export function MyScreenHeader({
 }: {
   count: number;
   organisationName: string;
-  title: string;
+  title: ReactNode;
   children?: ReactNode;
 }) {
   return (

@@ -91,6 +91,7 @@ POST_VERBS: dict[str, str] = {
     "confirm": "approve",
     "decline": "approve",
     "reject": "approve",
+    "refuse": "approve",  # the other answer to an old hour that waits for approval
     "live-approval": "approve",
     "publish": "publish",
     "issue": "publish",
@@ -304,6 +305,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "sending",
             "settings",
             "summary-subscription",
+            "text",
             "assignment",
             "username",
             "weather",
@@ -313,6 +315,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
     **dict.fromkeys(
         (
             "action",
+            "job-roles",
             "paused",
             "state",
             "status",
@@ -1292,7 +1295,12 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/dependencies.py", "get_current_role_assigner", "user.roles.assign"): GUARD,
     ("src/dependencies.py", "get_current_user_manager", "user.manage"): GUARD,
     ("src/dependencies.py", "is_user_manager", "user.manage"): GUARD,
-    ("src/eregister/router.py", "_require_register_access", "eregister.observe"): GUARD,
+    ("src/eregister/dependencies.py", "_register_staff", "eregister.observe"): GUARD,
+    (
+        "src/eregister/dependencies.py",
+        "require_register_access",
+        "eregister.observe",
+    ): GUARD,
     (
         "src/eregister/router.py",
         "correct_register_observation",

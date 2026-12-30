@@ -10,6 +10,10 @@ Both importers are in `apps/api/fastapi/scripts/`. Their rules live in
 `apps/api/fastapi/src/eregister/cl1_import.py` and `daily_import.py`; the
 design notes are in `docs/api/eregister-reference.md` (Hourly sheet import).
 
+Register staff can also upload an hourly sheet, as Excel or CSV, in GMS Admin under
+wxRegister, **Old observations** (`/wxproducts/hourly/old`). A second person approves the
+hours there and they become archive records. That page does not take the daily values.
+
 ## Before you start
 
 - First set all columns of the sheet to the format "General". Excel writes to the CSV what

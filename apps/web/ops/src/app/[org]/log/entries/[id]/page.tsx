@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { COMPACT_FIELD, COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
@@ -76,10 +77,7 @@ export default async function LogEntryPage({
       org={org}
       title={`${result.organisationName}, ops log`}
     >
-      <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
-        href={`${base}/log`}
-      >
+      <a className={`hover:bg-muted ${COMPACT_LINK}`} href={`${base}/log`}>
         Back to the log
       </a>
       <FlashNotice notice={notice} />
@@ -131,10 +129,10 @@ export default async function LogEntryPage({
             <ol className="space-y-1 text-sm">
               {entry.comments.map((c) => (
                 <li className="flex gap-3" key={c.id}>
-                  <span className="text-muted-foreground tabular-nums">
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
                     {when(c.created_at)}
                   </span>
-                  <span className="whitespace-pre-wrap">
+                  <span className="min-w-0 whitespace-pre-wrap">
                     {c.text}
                     {c.author_name ? ` (${c.author_name})` : ""}
                   </span>
@@ -153,7 +151,7 @@ export default async function LogEntryPage({
           <label className="block text-sm">
             Update
             <textarea
-              className="bg-background w-full rounded-md border px-2 py-1.5 text-sm"
+              className={`${COMPACT_FIELD} w-full`}
               maxLength={5000}
               name="text"
               required

@@ -18,7 +18,7 @@ import {
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest, safeId } from "@/lib/api";
 import { onceHeaders } from "@/lib/once";
-import { load, write } from "@/lib/reports";
+import { load, write } from "@/lib/org-calls";
 import type { ChangeItem, NewItem } from "@/lib/requests/found-inputs";
 
 export const ITEMS_ON_PAGE = 25;

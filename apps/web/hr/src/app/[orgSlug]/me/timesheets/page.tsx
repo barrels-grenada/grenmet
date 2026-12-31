@@ -1,11 +1,14 @@
 import type { TimesheetPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
+import { DeleteDraftForm } from "@/components/timesheet-forms";
 import { loadMyTimesheets } from "@/lib/hr-my-timesheets";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
 
@@ -17,7 +20,17 @@ export const dynamic = "force-dynamic";
 
 interface MyTimesheetsProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams?: Promise<{ done?: string | string[] }>;
 }
+
+const LINK_CLASS =
+  "inline-flex min-h-11 items-center font-medium underline underline-offset-4";
+
+/** Fixed wording for `?done=`; anything else in the address is ignored. */
+const DONE: Record<string, string> = {
+  deleted: "Draft deleted.",
+  sent: "Your time sheet was sent for approval.",
+};
 
 const STATUS: Record<
   string,
@@ -31,17 +44,25 @@ const STATUS: Record<
 };
 
 /**
- * The signed-in person's own timesheets at `/<orgSlug>/me/timesheets`
- * (read only). The API route has no organisation filter and returns the
+ * The signed-in person's own timesheets at `/<orgSlug>/me/timesheets`, with the ways
+ * to a new one and to the times of each shift. A draft can be deleted. The API route has no organisation filter and returns the
  * caller's own records only.
  */
-export default async function MyTimesheetsPage({ params }: MyTimesheetsProps) {
+export default async function MyTimesheetsPage({
+  params,
+  searchParams,
+}: MyTimesheetsProps) {
   const { orgSlug } = await params;
   const gate = await openMyScreen(orgSlug, "me/timesheets");
   if (!gate.ready) {
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
+  const asked = (await searchParams)?.done;
+  const done =
+    typeof asked === "string" && Object.hasOwn(DONE, asked)
+      ? DONE[asked]
+      : null;
   const load = await loadMyTimesheets(accessToken);
 
   if (!load.ok && load.reason === "not-granted") {
@@ -58,9 +79,29 @@ export default async function MyTimesheetsPage({ params }: MyTimesheetsProps) {
         count={organisations.length}
         organisationName={organisation.name}
         title="My timesheets"
-      />
+      >
+        <div className="flex flex-wrap gap-x-4">
+          <Link
+            className={LINK_CLASS}
+            href={`/${organisation.slug}/me/attendance` as Route}
+          >
+            Record my shifts
+          </Link>
+          <Link
+            className={LINK_CLASS}
+            href={`/${organisation.slug}/me/timesheets/new` as Route}
+          >
+            New time sheet
+          </Link>
+        </div>
+      </MyScreenHeader>
+      {done ? <DoneMessage>{done}</DoneMessage> : null}
       {load.ok ? (
-        <Timesheets count={load.list.count} timesheets={load.list.data} />
+        <Timesheets
+          count={load.list.count}
+          orgSlug={organisation.slug}
+          timesheets={load.list.data}
+        />
       ) : (
         <p className="text-muted-foreground" role="alert">
           We could not load your timesheets just now. Refresh the page to try
@@ -73,9 +114,11 @@ export default async function MyTimesheetsPage({ params }: MyTimesheetsProps) {
 
 function Timesheets({
   count,
+  orgSlug,
   timesheets,
 }: {
   count: number;
+  orgSlug: string;
   timesheets: TimesheetPublic[];
 }) {
   return (
@@ -104,16 +147,23 @@ function Timesheets({
               label: codeLabel(sheet.status),
               variant: "solid-light" as const,
             };
+            const dates = `${formatRecordDate(sheet.period_start)} to ${formatRecordDate(sheet.period_end)}`;
             return (
               <li
                 className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                 key={sheet.id}
               >
-                <p className="font-medium">
-                  {formatRecordDate(sheet.period_start)} to{" "}
-                  {formatRecordDate(sheet.period_end)}
-                </p>
-                <Badge variant={status.variant}>{status.label}</Badge>
+                <p className="font-medium">{dates}</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge variant={status.variant}>{status.label}</Badge>
+                  {sheet.status === "DRAFT" ? (
+                    <DeleteDraftForm
+                      label={dates}
+                      orgSlug={orgSlug}
+                      timesheetId={sheet.id}
+                    />
+                  ) : null}
+                </div>
               </li>
             );
           })}

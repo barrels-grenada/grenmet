@@ -142,6 +142,8 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "sign-out": "write",
+    "owner-corrections": "write",  # corrects who an action was given to
+    "take": "write",  # an open work order, by the person who will do it; like start
     "checks": "write",
     "defects": "write",
     "work-order": "write",
@@ -1301,6 +1303,7 @@ UNCLASSIFIED: dict[Call, str] = {
         "require_register_access",
         "eregister.observe",
     ): GUARD,
+    ("src/inspections/holds.py", "is_held", "inspections.persons.read"): READ_ONLY,
     (
         "src/eregister/router.py",
         "correct_register_observation",
@@ -1712,11 +1715,6 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/stores/service.py", "_authority", "stores.manage"): GUARD,
     ("src/stores/service.py", "_load", "stores.view"): GUARD,
     (
-        "src/stores/service.py",
-        "record_movement",
-        "stores.manage",
-    ): "record a stock movement (a write)",
-    (
         "src/subscriptions/router.py",
         "send_newsletter_test",
         "newsletter.send_test",
@@ -1795,7 +1793,6 @@ _ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "pull",
             "send_notice",
             "bulk_assignments",
-            "record_movement",
             "clock_checked",
             "admin_change_username",
             "resend_verification",

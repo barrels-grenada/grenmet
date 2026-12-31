@@ -113,7 +113,7 @@ staff app also admit holders of one permission key while a feature flag is on. O
 
 Tests: `tests/auth/test_console_admission.py`.
 
-Printix is switched on in `src/auth/apps.py` with `require_authenticator=True, privileged_members=True` (enrolment rules only; its sessions use the everyday lifetime, #3757) (tests:
+Scanner is switched on in `src/auth/apps.py` with `require_authenticator=True, privileged_members=True` (enrolment rules only; its sessions use the everyday lifetime, #3757) (tests:
 `test_printix_*` in `tests/auth/test_app_session_safeguards.py`). Every other app keeps the
 defaults.
 

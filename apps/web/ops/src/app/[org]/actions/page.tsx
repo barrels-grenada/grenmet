@@ -255,13 +255,13 @@ function ActionRow({
         </p>
         <p className="text-lg font-semibold break-words whitespace-pre-wrap">
           <a
-            className="underline-offset-2 hover:underline"
+            className="underline-offset-2 hover:underline max-lg:inline-block max-lg:min-h-11 max-lg:max-w-full max-lg:content-center"
             href={`${base}/log/entries/${encodeURIComponent(action.id)}`}
           >
             {action.text}
           </a>
         </p>
-        <p className="text-muted-foreground flex flex-wrap gap-x-4 break-words">
+        <p className="text-muted-foreground flex flex-wrap gap-x-4">
           <span>{who || "Nobody named"}</span>
           {action.airport ? <span>{airportName(action.airport)}</span> : null}
           {action.location ? <span>{action.location}</span> : null}

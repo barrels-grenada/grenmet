@@ -7,7 +7,7 @@ import * as z from "zod";
 
 /**
  * TicketingOrganiserOrganisation
- * An organisation the signed-in person may run Printix organiser routes for.
+ * An organisation the signed-in person may run Scanner organiser routes for.
  */
 export const ticketingOrganiserOrganisationSchema = z.object({
   /**

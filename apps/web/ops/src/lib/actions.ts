@@ -1,6 +1,7 @@
 import "server-only";
 
 import type {
+  AnswerPublic,
   CaseRiskGridPublic,
   IncidentCheckUpdate,
   IncidentDetail,
@@ -32,6 +33,8 @@ import {
 import { findMembership } from "@/lib/organisations";
 
 export interface Again {
+  /** The answer that a point of an inspection has now. */
+  answer?: AnswerPublic;
   /** The risk grid as it is now, when that is what changed. */
   grid?: CaseRiskGridPublic;
   now?: { label: string; text: string }[];

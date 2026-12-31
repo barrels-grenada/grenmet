@@ -7,7 +7,7 @@ import {
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest } from "@/lib/api";
-import { load, write } from "@/lib/reports";
+import { load, write } from "@/lib/org-calls";
 import type { SaveSettings } from "@/lib/requests/settings-inputs";
 import { settingsPrint } from "@/lib/requests/settings-inputs";
 

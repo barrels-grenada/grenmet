@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsCreateTemplate } from "../clients/inspectionsCreateTemplate.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { TemplateCreate } from "../models/TemplateCreate.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -22,6 +23,7 @@ type InspectionsCreateTemplateOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -40,7 +42,12 @@ export function inspectionsCreateTemplateMutationOptions<TContext = unknown>(
   return mutationOptions<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateTemplateOptions,
     TContext
@@ -67,7 +74,12 @@ export function useInspectionsCreateTemplate<TContext>(
     mutation?: UseMutationOptions<
       TemplateDetail,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | InspectionConflict
+        | ValidationErrorResponse
       >,
       InspectionsCreateTemplateOptions,
       TContext
@@ -96,7 +108,12 @@ export function useInspectionsCreateTemplate<TContext>(
   ) as UseMutationOptions<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateTemplateOptions,
     TContext
@@ -105,7 +122,12 @@ export function useInspectionsCreateTemplate<TContext>(
   return useMutation<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateTemplateOptions,
     TContext
@@ -119,7 +141,12 @@ export function useInspectionsCreateTemplate<TContext>(
   ) as UseMutationResult<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateTemplateOptions,
     TContext

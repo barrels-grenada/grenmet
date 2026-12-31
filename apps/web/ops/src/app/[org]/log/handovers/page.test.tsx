@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -78,8 +78,25 @@ async function shownNote(
 }
 
 describe("the handover list page", () => {
+  it("shows one page heading even when there are no handovers", async () => {
+    await shownNote("olg_1", "");
+    const main = within(screen.getByRole("main"));
+    const headings = main.getAllByRole("heading", { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent("Shift handover");
+    expect(
+      main.getByRole("heading", { level: 2, name: "Hand over Operations" })
+    ).toBeVisible();
+    expect(main.getByText("No handovers yet.")).toBeVisible();
+  });
+
   it("fills the form from this log's refused post", async () => {
     expect(await shownNote("olg_1")).toBe("Kept note");
+    expect(screen.getByRole("textbox", { name: NOTE_LABEL })).toHaveClass(
+      "min-h-11",
+      "text-base",
+      "lg:text-sm"
+    );
     expect(
       document.querySelector('form[method="post"] [name="writer"]')
     ).toHaveValue("user-a");
@@ -116,7 +133,9 @@ describe("the handover list page", () => {
       "signed-out.post",
       "Your session ended. Sign in again."
     );
-    expect(screen.getByText("Hand over Maintenance")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Hand over Maintenance" })
+    ).toBeVisible();
     expect(note).toBe("Kept note");
   });
 

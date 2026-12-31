@@ -14,7 +14,7 @@ import {
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest, safeId } from "@/lib/api";
-import { write } from "@/lib/reports";
+import { write } from "@/lib/org-calls";
 import type { ChangeRequest } from "@/lib/requests/inputs";
 import { seenOf } from "@/lib/requests/inputs";
 import { readRequest } from "@/lib/requests/load";

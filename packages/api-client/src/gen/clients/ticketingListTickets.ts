@@ -26,7 +26,7 @@ type TicketingListTicketsResponses = {
 /**
  * `GET /api/v1/ticketing/admin/events/{event_id}/tickets`
  * @description Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.
- * @summary List Printix tickets
+ * @summary List Scanner tickets
  */
 export function ticketingListTickets<ThrowOnError extends boolean = true>(
   options: Options<

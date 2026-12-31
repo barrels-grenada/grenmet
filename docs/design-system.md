@@ -52,7 +52,7 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   typography-free — colors only, by the file's own design) are out of scope.
 
   **Phone apps:** an earlier exploration floated one shared "PWA lane" font treatment;
-  it was not adopted. The phone apps under `apps/pwa` (Printix, Shop Keeper, Salesbus,
+  it was not adopted. The phone apps under `apps/pwa` (Scanner, Shop Keeper, Salesbus,
   Janitor) are built on `packages/pwa-kit` and each has its own lane spec in
   `docs/design/`.
 
@@ -71,7 +71,7 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   `monoColumns` prop for this; `gaa-admin`'s `eregister.tsx` already used bare
   `font-mono` throughout and now resolves through the deliberate token instead of the
   browser's generic system-mono stack.
-- Official PDFs, bulletins, forms, and fixed-output documents use Noto Sans through `--brand-font-document` and `font-document`. Forecast, bulletin and outlook PDFs are
+- Official PDFs, bulletins, forms, and fixed-output documents use Noto Sans through `--brand-font-document` and `font-document`; the weather PDFs, except the Climate Bulletin, set their headings in Cabin. Forecast, bulletin and outlook PDFs are
   rendered by FastAPI (WeasyPrint, Noto Sans, `--gm-*` tokens mirrored in
   `src/wxproducts/forecast_pdf.py`); gaa-admin has no in-browser wxproducts print
   layouts left.

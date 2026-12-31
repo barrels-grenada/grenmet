@@ -2,7 +2,7 @@
 
 They send the outbox message ``workorders.open``, read here only, and hear the
 integration event ``workorders.order_changed`` (ADR-0078, ADR-0079): once when the order
-opens and at every later status. ``version`` only rises, so a reader ignores a
+opens, at every later status and whenever somebody else gets the work. ``version`` only rises, so a reader ignores a
 message whose version is not higher than the one it has. ``refused`` means no order
 was made; the order fields and the version are then null and ``reason`` says why.
 
@@ -15,10 +15,11 @@ arrives after a newer one is kept and changes nothing.
 
 import uuid
 
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events
-from src.models import BaseModel
+from src.models import BaseModel, UtcDateTime
 
 from .register import ORDER_CHANGED, PUBLISHER
 
@@ -26,6 +27,13 @@ OPEN_TOPIC = "workorders.open"
 REFUSED = "refused"
 #: The organisation does not have work orders switched on.
 PRODUCT_OFF = "product_off"
+
+
+class WorkOrderCompletion(BaseModel):
+    by: uuid.UUID
+    at: UtcDateTime
+    #: When the server heard of it. ``at`` can come from the clock of a phone.
+    recorded_at: UtcDateTime | None = None
 
 
 class WorkOrderChanged(BaseModel):
@@ -41,6 +49,14 @@ class WorkOrderChanged(BaseModel):
     reason: str | None = None
     #: Account id of the person who completed the work, and nothing else of them.
     repaired_by: uuid.UUID | None = None
+    #: Who has the work: the account id of one member, or a team, or neither.
+    assigned_to: uuid.UUID | None = None
+    team: str | None = None
+    #: When that person completed it. The message itself can arrive much later.
+    repaired_at: UtcDateTime | None = None
+    #: Everybody who ever completed this order, also before it was sent back. Every
+    #: message carries all of them, so a reader never depends on an earlier one.
+    completions: list[WorkOrderCompletion] = Field(default_factory=list)
 
 
 async def publish(session: AsyncSession, change: WorkOrderChanged, *, key: str) -> None:

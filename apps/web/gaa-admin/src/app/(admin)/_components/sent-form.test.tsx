@@ -132,6 +132,18 @@ it("says that something is typed only while it is on screen", () => {
   expect(typed()).toBe(false);
 });
 
+it("lets the browser ask before a typed time is lost", () => {
+  render(<SentForm reports={[METAR]} sent={[]} />);
+  const asks = () =>
+    !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(asks()).toBe(false);
+  choose(`METAR ${METAR.forAt}`);
+  fireEvent.change(screen.getByLabelText("Time it was sent"), {
+    target: { value: "14:05" },
+  });
+  expect(asks()).toBe(true);
+});
+
 it("is empty again after a SPECI is recorded, so the page refreshes", async () => {
   render(<SentForm reports={[METAR]} sent={[]} />);
   choose("SPECI");

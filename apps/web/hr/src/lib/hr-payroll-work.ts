@@ -49,7 +49,8 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import { requestApiClient } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { loadPayroll } from "@/lib/hr-payroll-config";
-import { sendHr } from "@/lib/hr-setup-write";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { sendHr, writeFailureMessage } from "@/lib/hr-setup-write";
 import { STEP_UP_MESSAGES } from "@/lib/hr-step-up";
 import type { PayFile, PayFileReason } from "@/lib/pay-period-shared";
 import { reportError } from "@/lib/report-error";
@@ -66,8 +67,25 @@ export const PAY_LINES_PER_PAGE = 50;
 
 const NEEDS_TWO_STEP = /two-step verification|sign in again/iu;
 
-/** The API's sentence, or what to do when the sign-in lacks the second step. */
-export function payRefusal(message: string): string {
+export const CODE_RAN_OUT =
+  "Not saved: your confirmation has run out. Load the page again and enter a new code first.";
+
+/** Whether the API refused because the last confirmation is too old. */
+export function wantsCode(outcome: WriteOutcome<unknown>): boolean {
+  return (
+    !outcome.ok && outcome.reason === "refused" && outcome.needsCode === true
+  );
+}
+
+/** The API's sentence, or what to do when the sign-in lacks the second step or a fresh code. */
+export function payFailure(
+  outcome: Exclude<WriteOutcome<unknown>, { ok: true }>,
+  noun: string
+): string {
+  if (wantsCode(outcome)) {
+    return CODE_RAN_OUT;
+  }
+  const message = writeFailureMessage(outcome, noun);
   return NEEDS_TWO_STEP.test(message)
     ? STEP_UP_MESSAGES["sign-in-again"]
     : message;

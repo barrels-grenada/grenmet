@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import suppress
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -19,6 +20,8 @@ from src.eregister.registry import StationNotFoundError
 from src.exceptions import AppException
 from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
+from src.organisations import push_agents
+from src.organisations.push_agents_router import confirm_upload_device
 from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
 from src.utils import export_stream
@@ -46,6 +49,7 @@ from . import (
     registry,
     rules,
     sends,
+    station_readings,
     stations,
 )
 from .dependencies import (
@@ -56,6 +60,7 @@ from .dependencies import (
     QcLimitsSetter,
     QmsReader,
     RegisterSession,
+    StationDevice,
     require_register_access,
 )
 from .gmspro_router import router as gmspro_router
@@ -94,6 +99,7 @@ from .schemas import (
     ReviewRequest,
     SendObservationBody,
     StationCreate,
+    StationReadingReceipt,
     StationRecord,
     StationRecordList,
     StationSendingUpdate,
@@ -106,6 +112,7 @@ from .schemas import (
     WmoDeliveryDay,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/eregister", tags=["eregister"])
 router.include_router(gmspro_router)
 router.include_router(old_hours_router)
@@ -1469,6 +1476,75 @@ async def put_station_sending(
             app_session, station_id=station, actor_id=actor_id
         )
     return saved
+
+
+@router.post(
+    "/public/station-readings/{binding_id}",
+    response_model=StationReadingReceipt,
+    status_code=200,
+    summary="Store raw readings from a paired station",
+    description=(
+        "Send up to 500 readings (256 KiB) with the station's device token. "
+        "Each station of an organisation, instant and tag keeps its first content. Repeats count as "
+        "duplicates and changed content counts as a conflict. No register entry "
+        "or message is created. A device may store 32 MiB in a UTC day, about "
+        "150,000 readings. The batch that reaches it is stored whole; after it "
+        "429 until the next day."
+    ),
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/StationReadingBatch"}
+                }
+            },
+        }
+    },
+    responses={
+        401: {"model": ApiError, "description": "Missing or invalid device token"},
+        403: {
+            "model": ApiError,
+            "description": "Wrong purpose, suspended owner or station out of use",
+        },
+        404: {"model": ApiError, "description": "Wrong binding or uploads disabled"},
+        413: {"model": ApiError, "description": "Too many readings or bytes"},
+        422: {
+            "model": ValidationErrorResponse,
+            "description": "Invalid batch or reading",
+        },
+        429: {"model": RateLimitedBody, "description": "Wait for Retry-After"},
+        503: {"model": ApiError, "description": "Database unavailable, retry later"},
+    },
+)
+async def upload_station_readings(
+    *,
+    request: Request,
+    binding_id: str,
+    device: StationDevice,
+    register: RegisterSession,
+    session: SessionDep,
+) -> Any:
+    batch = await station_readings.read_batch(request)
+    await confirm_upload_device(session, device)
+    await station_readings.require_in_use(register, binding_id)
+    receipt = await station_readings.store(register, device, binding_id, batch)
+    # Decision: devices and readings are in two databases, and no lock is held across
+    # them. Storing can wait for another upload, so the device is looked at once more;
+    # one removed between this look and the commit still stores this batch.
+    await confirm_upload_device(session, device)
+    await register.commit()
+    # The device list is best effort. Its database cannot undo this receipt.
+    try:
+        async with session.begin():
+            await push_agents.record_upload(session, device.id, receipt.received_at)
+    except Exception as exc:
+        logger.warning(
+            "Could not stamp station upload device_id=%s",
+            device.id,
+            extra={"error_type": type(exc).__name__},
+        )
+    return receipt
 
 
 @router.get(

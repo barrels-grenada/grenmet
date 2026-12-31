@@ -6,7 +6,6 @@ said to be missing or left off the map, and no fact is dropped: those without a 
 the row are listed under it. Coast: Natural Earth (public domain), rounded to 0.1 degree.
 """
 
-import base64
 import json
 import math
 import re
@@ -14,9 +13,9 @@ from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from markupsafe import Markup
-
 from src.guidance_schemas import GuidanceFact, GuidanceSystem
+
+from .weather_sheet import svg_image
 
 COAST = Path(__file__).parent / "assets" / "atlantic.json"
 # The part of the world on the map, in degrees, and its size on paper in mm.
@@ -77,10 +76,10 @@ STAGES = {
     "subtropical cyclone": "subcyclone",
 }
 # What a system was, or will be, says nothing of what it is: left out up to the next
-# comma, semicolon or bracket.
+# comma, semicolon, bracket or "now".
 OTHER_TIMES = re.compile(
     r"\b(?:formerly|former|previously|ex|was|downgraded from"
-    r"|becoming|to become|transitioning|turning)\b[^,;()\[\]]*"
+    r"|becoming|to become|transitioning|turning)\b(?:(?!\bnow\b)[^,;()\[\]])*"
 )
 ONLY_FORMER = re.compile(r"\W*(?:the )?(?:formerly|former|previously|ex)\b")
 PAST = re.compile(r"\b(?:post-?\s?tropical|extra-?\s?tropical|remnants?|dissipated)\b")
@@ -247,7 +246,9 @@ def _toward(facts: _Facts) -> str:
     if not _changed(fact):
         if heading is None:
             # Other words stay in the list under the row.
-            facts.left.append(fact.model_copy(update={"value": None}))
+            facts.left.append(
+                fact.model_copy(update={"value": None, "qualifier": None})
+            )
         elif abs((fact.value - heading + 180) % 360 - 180) <= 22.5:
             return word
     return fact_text(fact.model_copy(update={"description": ""}))
@@ -535,15 +536,6 @@ def _labels(table: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], _Box]:
     return labels, home
 
 
-def _image(width: float, height: float, body: str, alt: str) -> Markup:
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-        f'width="{width}mm" height="{height}mm">{body}</svg>'
-    )
-    data = base64.b64encode(svg.encode()).decode()
-    return Markup('<img alt="{}" src="data:image/svg+xml;base64,{}">').format(alt, data)
-
-
 def sea_map(table: list[dict[str, Any]], colours: Colours) -> dict[str, Any] | None:
     """The map with its numbers and key, or None when no system has a place on it."""
     placed = [row for row in table if row["spot"]]
@@ -554,7 +546,7 @@ def sea_map(table: list[dict[str, Any]], colours: Colours) -> dict[str, Any] | N
     )
     kinds = [row["kind"] for row in placed]
     key = [
-        (_image(7, 7, _symbol(kind, 3.5, 3.5, colours, 1.9), "Symbol"), KINDS[kind])
+        (svg_image(7, 7, _symbol(kind, 3.5, 3.5, colours, 1.9), "Symbol"), KINDS[kind])
         for kind in KINDS
         if kind in kinds
     ]
@@ -564,11 +556,11 @@ def sea_map(table: list[dict[str, Any]], colours: Colours) -> dict[str, Any] | N
             f'fill-opacity=".16" stroke="{colours.area}" stroke-width=".45" '
             'stroke-dasharray="1.2 .8"/>'
         )
-        key.append((_image(7, 7, area, "Symbol"), "May form here"))
+        key.append((svg_image(7, 7, area, "Symbol"), "May form here"))
     labels, home = _labels(placed)
     body = _background(colours) + "".join(_drawn(row, colours) for row in placed)
     return {
-        "image": _image(WIDTH, HEIGHT, body, alt),
+        "image": svg_image(WIDTH, HEIGHT, body, alt),
         "labels": labels,
         "key": key,
         "absent": [row["number"] for row in table if not row["spot"]],

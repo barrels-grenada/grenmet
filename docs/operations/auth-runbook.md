@@ -75,5 +75,10 @@ production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).
 
 Do not roll back the API image to a release from before encrypted TOTP support without
-reading the warning in the incident runbook (Rollback). To end all sessions, use
-**Sign out of all apps** in Auth or **Log out on every device** in GMS Admin.
+reading the warning in the incident runbook (Rollback).
+
+In every browser app, **Sign out** ends the account session and the apps opened
+in that browser. A phone app ends only its own session and offers **Sign out of
+Barrels on this phone**. To end all sessions on all devices, use **Sign out
+everywhere** under Your devices in the account, on auth's `/sign-out` page or
+in the GMS Admin menu.

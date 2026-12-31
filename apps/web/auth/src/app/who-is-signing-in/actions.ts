@@ -2,12 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { getSafeReturnTo } from "@/lib/return-to";
-import {
-  clearSessionCookie,
-  logoutSession,
-  readSessionCookie,
-} from "@/lib/session";
-import { signInPath } from "@/lib/sign-in-links";
+import { clearForNextPerson } from "@/lib/session";
+import { SIGN_OUT_NOT_ENDED_PATH, signInPath } from "@/lib/sign-in-links";
 import {
   formIsForThisPerson,
   whoIsSigningInPath,
@@ -34,8 +30,8 @@ export async function continueAsSignedIn(formData: FormData): Promise<void> {
 }
 
 /**
- * "Use another account": ends this browser's account session only, then signs in.
- * Ends only the session of the account the question named; for another one, the
+ * "Use another account": signs this browser out, every app included, then signs in.
+ * Ends only the sessions of the account the question named; for another one, the
  * question comes again.
  */
 export async function signInAsAnotherPerson(formData: FormData): Promise<void> {
@@ -43,14 +39,6 @@ export async function signInAsAnotherPerson(formData: FormData): Promise<void> {
   if (!(await formIsForThisPerson(formData.get("account")))) {
     redirect(whoIsSigningInPath(returnTo));
   }
-  const sessionToken = await readSessionCookie();
-  if (sessionToken) {
-    try {
-      await logoutSession(sessionToken);
-    } catch {
-      // The cookie is cleared below either way.
-    }
-  }
-  await clearSessionCookie();
+  if (!(await clearForNextPerson())) redirect(SIGN_OUT_NOT_ENDED_PATH);
   redirect(signInPath("/", { returnTo }));
 }

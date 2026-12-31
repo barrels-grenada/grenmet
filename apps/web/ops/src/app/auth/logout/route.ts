@@ -1,7 +1,5 @@
 import {
-  clearSessionCookieOnResponse,
-  logoutSession,
-  readSessionCookie,
+  browserSignOutResponse,
   refuseSignOutOfOther,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
@@ -28,19 +26,12 @@ export async function POST(request: Request): Promise<NextResponse> {
   const config = getAuthConfig();
   const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
-  const sessionToken = await readSessionCookie(config);
-
-  if (sessionToken) {
-    try {
-      await logoutSession(config, sessionToken);
-    } catch {
-      // Clearing the local cookie still signs the browser out when the session
-      // has already expired or been revoked upstream.
-    }
-  }
-
-  const response = NextResponse.redirect(getSignedOutUrl(), 303);
-  clearSessionCookieOnResponse(config, response);
+  const response = await browserSignOutResponse(config, {
+    // Ops has no Sentry client. Keep the session and response body out of the log.
+    reportError: (_error, area) =>
+      process.stderr.write(`${area} sign-out was not confirmed\n`),
+    signedOutUrl: getSignedOutUrl(),
+  });
   try {
     clearDraft(request, response);
   } catch {

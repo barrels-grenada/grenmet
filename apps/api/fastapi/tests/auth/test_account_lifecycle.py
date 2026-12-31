@@ -272,6 +272,7 @@ async def test_mfa_recovery_and_disable_api_journey(
 
 
 @pytest.mark.usefixtures("db_async")
+@pytest.mark.usefixtures("deletes_at_once")
 async def test_account_with_rewards_history_can_be_deleted(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

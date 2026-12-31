@@ -2,7 +2,7 @@ import { AuthApiError } from "@barrelsgd/auth";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const server = vi.hoisted(() => ({
-  logoutSession: vi.fn(),
+  endReplacedSession: vi.fn(),
   readSessionCookie: vi.fn(),
   writeSessionCookie: vi.fn(),
 }));
@@ -16,7 +16,7 @@ import { writeSessionCookie } from "./session";
 
 beforeEach(() => {
   vi.resetAllMocks();
-  server.logoutSession.mockResolvedValue(undefined);
+  server.endReplacedSession.mockResolvedValue(undefined);
 });
 
 it("ends the sign-in that a new one replaces, once the new one is in", async () => {
@@ -27,16 +27,20 @@ it("ends the sign-in that a new one replaces, once the new one is in", async () 
     "after",
     "2027-01-01T00:00:00Z"
   );
-  expect(server.logoutSession).toHaveBeenCalledWith("config", "before");
+  expect(server.endReplacedSession).toHaveBeenCalledWith(
+    "config",
+    "before",
+    "after"
+  );
   expect(
     server.writeSessionCookie.mock.invocationCallOrder[0] ?? 0
-  ).toBeLessThan(server.logoutSession.mock.invocationCallOrder[0] ?? 0);
+  ).toBeLessThan(server.endReplacedSession.mock.invocationCallOrder[0] ?? 0);
 });
 
 it.each([null, "after"])("ends nothing when there was %s", async (before) => {
   server.readSessionCookie.mockResolvedValue(before);
   await writeSessionCookie("after", "2027-01-01T00:00:00Z");
-  expect(server.logoutSession).not.toHaveBeenCalled();
+  expect(server.endReplacedSession).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -47,11 +51,13 @@ it.each([
   async (failures, reports) => {
     server.readSessionCookie.mockResolvedValue("before");
     for (let count = 0; count < failures; count += 1) {
-      server.logoutSession.mockRejectedValueOnce(new AuthApiError(503, "down"));
+      server.endReplacedSession.mockRejectedValueOnce(
+        new AuthApiError(503, "down")
+      );
     }
-    server.logoutSession.mockResolvedValue(undefined);
+    server.endReplacedSession.mockResolvedValue(undefined);
     await writeSessionCookie("after", "2027-01-01T00:00:00Z");
-    expect(server.logoutSession).toHaveBeenCalledTimes(2);
+    expect(server.endReplacedSession).toHaveBeenCalledTimes(2);
     expect(reportError).toHaveBeenCalledTimes(reports);
   }
 );

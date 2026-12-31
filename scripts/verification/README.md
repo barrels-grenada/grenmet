@@ -27,8 +27,8 @@ Lint+types (`ruff check`/`ruff format --check` over `src scripts tests`, then
 | `pyproject.toml`, `uv.lock` (repo root or API) | Full suite |
 
 `main.py` is also a contract file, so API-client drift runs. The domain selection
-is a local fast path: CI (`ci-api.yml`) still runs the full suite on every push,
-and the schemathesis fuzz test (`test_api_fuzz.py`) runs there in its own job.
+is a local fast path: CI (`ci-api.yml`) runs the affected tests on a pull request and
+the full suite in the merge queue, and the schemathesis fuzz test (`test_api_fuzz.py`) runs there in its own job.
 Run `pnpm verify:changed --dry-run` to see the exact plan, and `--full` to run
 everything locally before a risky merge. Unit tests for this selection are in
 `changed.test.mjs`.

@@ -1,16 +1,20 @@
 import type { AuthStrategy } from "payload";
 import { getEnv } from "../env";
+import { isFromAnotherSite } from "./another-site";
 import { getAuthConfig } from "./auth-config";
 import { lookForDeletedAccounts } from "./deleted-accounts";
 import { readFastApiIdentity } from "./fastapi-identity";
+
 export const fastApiStrategy: AuthStrategy = {
   name: "fastapi-session",
-  authenticate: async ({ headers, payload }) => {
-    const env = getEnv();
-    const origin = headers.get("origin");
+  authenticate: async ({ headers, payload, req }) => {
+    // REST and GraphQL have their own request. Never take an API path from a header.
+    const path =
+      req && req.payloadAPI !== "local"
+        ? req.pathname
+        : headers.get("x-cms-page");
     if (
-      (origin && origin !== new URL(env.CMS_URL).origin) ||
-      headers.get("sec-fetch-site") === "cross-site"
+      isFromAnotherSite(headers, new URL(getEnv().CMS_URL).origin, path ?? "")
     )
       return { user: null };
     const identity = await readFastApiIdentity(headers, getAuthConfig());

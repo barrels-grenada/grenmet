@@ -54,7 +54,7 @@ interface AccountPageProps {
 
 /**
  * The frame of every inner account page: the shell (left navigation, header
- * menus) and the page title. "Sign out" (every Barrels app, ADR-0017) is in
+ * menus) and the page title. "Sign out" (this device, ADR-0086) is in
  * the avatar menu.
  */
 export async function AccountPage({

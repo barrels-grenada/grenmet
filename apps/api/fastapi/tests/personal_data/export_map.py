@@ -94,6 +94,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
         "hr",
         "incidents",
         "opslog",
+        "staff_tickets",
         "stores",
         "eregister_send",
         "notification_setting",
@@ -137,6 +138,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
     ),
     "usernames that were given back": ("held_username",),
     "Security and audit records": (
+        "account_closure",
         "audit_entry",
         "baseline_audit",
         "events.activity",

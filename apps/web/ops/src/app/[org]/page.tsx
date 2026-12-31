@@ -6,6 +6,7 @@ import { FlashNotice } from "@/components/flash-notice";
 import { NowView } from "@/components/now-view";
 import { SafetyCard, SafetyCardWaiting } from "@/components/safety/now-card";
 import { Shell } from "@/components/shell";
+import { ReportCard } from "@/components/tickets/report-link";
 import { WriterProvider } from "@/components/writer";
 import { loadFormChoices } from "@/lib/actions";
 import { env } from "@/lib/env";
@@ -97,6 +98,11 @@ export default async function NowPage({
           <SafetyCard accessToken={session.accessToken} org={org} />
         </Suspense>
       ) : null}
+      {wall ? null : (
+        <Suspense fallback={null}>
+          <ReportCard />
+        </Suspense>
+      )}
     </Shell>
   );
 }

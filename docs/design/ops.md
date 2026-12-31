@@ -323,6 +323,23 @@ from GMS Admin, which keeps Met Office work only.
 - **Not here:** Resources (all Met Office material) and the IT tickets page (advice only,
   it files nothing) stay in GMS Admin.
 
+## Tickets
+
+What staff report as broken, missing or unclear (#5245), at `/tickets`, behind the release
+switch `ops-tickets`. Contract: [staff tickets](../api/staff-tickets-reference.md).
+
+- **One button.** "Report something" leads the home page and the Tickets page, and stands
+  under the picture on the Now view, which is the first page of somebody with one
+  organisation. The form asks three things: what it is about, where, and what is wrong.
+- **Words, not colours.** Received, Being handled, Done, No longer needed: each with a sign
+  of its own shape. What the team wrote when it finished stands above the ticket.
+- **A team's list** opens with what is new, the oldest first. "Take it" is one press. The
+  other steps (give, pass on, finish) fold open, and only those the API allows are shown.
+- **Not a safety report.** The form says so first, and links to the safety report of the
+  person's organisation when they have one.
+- **A kind that nobody looks after** stays in the form, greyed out, with the reason.
+- **Private.** The browser title is "Ticket", never what somebody typed.
+
 ## States
 
 The view re-reads the picture every 15 seconds. A failed refresh keeps the last

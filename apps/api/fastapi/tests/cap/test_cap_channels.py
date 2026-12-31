@@ -36,12 +36,13 @@ from src.cap.models import (
     CapUrgency,
 )
 from src.cap.publish import in_force
-from src.cap.publish.content import format_time
+from src.cap.publish.content import EVERY_AREA_CANCELLED, format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.schemas import CapAlertAction
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
 from src.email_config import email_settings
 from src.hazard_library.cap_codes import CapSeverity
+from src.notifications import dispatch as notification_dispatch
 from src.notifications import service as notification_service
 from src.notifications.dispatch import _render_outbound
 from src.notifications.models import OutboundEmail, SuppressionReason
@@ -53,7 +54,7 @@ from src.storage.service import storage_service
 from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
-from tests.cap.parts import add_part, message, now_and_later, refer
+from tests.cap.parts import add_part, cancel_of_two, message, now_and_later, refer
 from tests.cap.test_cap_lineage import (
     cancel_message_for,
     publish_new,
@@ -699,6 +700,158 @@ async def test_a_late_cancellation_names_what_was_in_effect_when_it_was_cancelle
     whole = "The warning is cancelled for all its areas."
     assert mail.props["otherParts"] == whole
     assert json.loads(sent[0]["data"])["body"] == f"Cancelled. North. {whole}"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_cancellation_of_two_warnings_names_both(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cancel = await cancel_of_two(db_async)
+    identifier = cancel.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    both = "Severe rain in the South; Moderate rain in the North"
+    assert mail.subject == f"2 weather alerts cancelled: {both}"
+    assert mail.props["headline"] == both
+    # The strongest in the first line, each other one with its own area.
+    assert (mail.props["event"], mail.props["areas"]) == ("Heavy rain", "South")
+    assert mail.props["otherParts"] == "Also cancelled: Heavy rain for North."
+    assert mail.props["reason"] == "Issued in error"
+    # Neither page tells both; the list of past warnings does.
+    assert mail.props["alertLink"].endswith("/alerts/past")
+    pushed = json.loads(sent[0]["data"])
+    assert pushed["title"] == "2 weather alerts cancelled"
+    assert pushed["body"] == "Heavy rain for South; Heavy rain for North"
+    assert pushed["url"] == mail.props["alertLink"]
+    assert "East" not in str(mail.props) + str(pushed)
+
+
+async def test_cancellation_mail_refresh_keeps_both_headlines(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    cancel = await message(db_async, CapMessageType.CANCEL)
+    south = await message(db_async)
+    north = await message(db_async)
+    await add_part(db_async, south, "South", CapSeverity.SEVERE, -1, 6)
+    await add_part(db_async, north, "North", CapSeverity.MODERATE, -1, 6)
+    await refer(db_async, cancel, south, hours_ago=0)
+    await refer(db_async, cancel, north, hours_ago=0, sequence=1)
+    identifier = cancel.identifier
+    await _subscriber(db_async)
+    await _run(db_async, cancel, "publish.email")
+
+    headlines = ("South warning ".ljust(150, "S"), "North warning ".ljust(150, "N"))
+    for warning, headline in zip((south, north), headlines, strict=True):
+        await db_async.execute(
+            update(CapInfo)
+            .where(CapInfo.alert_id == warning.id)
+            .values(headline=headline)
+        )
+    await db_async.commit()
+
+    rendered_headlines: list[str] = []
+    sent: list[str] = []
+
+    async def render(row: OutboundEmail) -> tuple[str, str, str | None]:
+        rendered_headlines.append(row.props["headline"])
+        return await _render_outbound(row)
+
+    def accept(**kwargs: Any) -> None:
+        sent.append(kwargs["subject"])
+
+    monkeypatch.setattr(notification_dispatch, "_render_outbound", render)
+    monkeypatch.setattr(email_module, "send_email", accept)
+    await outbox.drain(
+        db_async,
+        now=utc_now() + timedelta(seconds=1),
+        only_topics=[notification_service.EMAIL_DELIVER],
+    )
+
+    [mail] = await _mails(db_async, identifier)
+    await db_async.refresh(mail)
+    both = "; ".join(headlines)
+    full_subject = f"2 weather alerts cancelled: {both}"
+    assert mail.status == "sent"
+    assert mail.subject == f"{full_subject[:299]}…"
+    assert sent == [mail.subject]
+    assert rendered_headlines == [both]
+
+
+@pytest.mark.parametrize("long_hazards", [False, True])
+@pytest.mark.usefixtures("push_on")
+async def test_browser_cancellation_of_two_warnings_covers_every_area(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, long_hazards: bool
+) -> None:
+    cancel = await message(db_async, CapMessageType.CANCEL)
+    north = await message(db_async)
+    south = await message(db_async)
+    await add_part(db_async, north, "North", CapSeverity.MODERATE, -1, 6)
+    await add_part(db_async, north, "East", CapSeverity.MINOR, -2, 6)
+    await add_part(db_async, south, "South", CapSeverity.SEVERE, -1, 6)
+    if long_hazards:
+        for warning, hazard in (
+            (north, "Flooding " * 10),
+            (south, "Heavy rain " * 8),
+        ):
+            await db_async.execute(
+                update(CapInfo)
+                .where(CapInfo.alert_id == warning.id)
+                .values(event=hazard)
+            )
+    await refer(db_async, cancel, north, hours_ago=0)
+    await refer(db_async, cancel, south, hours_ago=0, sequence=1)
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+
+    body = json.loads(sent[0]["data"])["body"]
+    assert len(body) <= 140
+    assert body.endswith(EVERY_AREA_CANCELLED)
+    assert "Also cancelled:" not in body
+    if long_hazards:
+        assert body.startswith("Heavy rain ")
+        assert "…" in body
+    else:
+        assert (
+            body
+            == f"Heavy rain for South; Heavy rain for North. {EVERY_AREA_CANCELLED}"
+        )
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_browser_alert_too_small_for_every_area_still_names_every_hazard(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    for sequence in range(3):
+        warning = await message(db_async)
+        area = f"Area {sequence} " + "with a long name " * 5
+        await add_part(db_async, warning, area, CapSeverity.SEVERE, -1, 6)
+        await refer(db_async, cancel, warning, hours_ago=0, sequence=sequence)
+        info = await db_async.scalar(
+            select(CapInfo).where(CapInfo.alert_id == warning.id)
+        )
+        assert info is not None
+        info.event = f"Hazard {sequence}"
+        await db_async.commit()
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+
+    body = json.loads(sent[0]["data"])["body"]
+    # Equally strong warnings have no fixed order.
+    assert sorted(body.split("; ")) == ["Hazard 0", "Hazard 1", "Hazard 2"]
 
 
 NOT_PUBLIC = [

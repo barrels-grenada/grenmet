@@ -19,7 +19,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from itertools import zip_longest
 from typing import Any
 
@@ -36,6 +36,9 @@ from src.cap.images import (
     render_area_map,
     render_social_image,
 )
+from src.cap.leading import is_all_clear, strongest_first
+from src.cap.levels import matrix_place, read_level
+from src.cap.mapping import _as_name_values
 from src.cap.models import (
     CapAlert,
     CapArea,
@@ -44,11 +47,16 @@ from src.cap.models import (
     CapJobEvent,
     CapJobStatus,
     CapMessageType,
+    CapSettings,
     CapWebhook,
 )
-from src.cap.pdf import render_alert_pdf
+from src.cap.pdf import render_warning_pdf
 from src.cap.picture import Part, Standing
-from src.cap.publish.content import cancelled_warning
+from src.cap.publish.content import (
+    cancelled_warnings,
+    joined_headlines,
+    withdrawn_by,
+)
 from src.cap.publish.in_force import stop_if_withdrawn
 from src.cap.publish.pictures import state_of
 from src.db_io import end_transaction
@@ -56,6 +64,7 @@ from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
 from src.utils.signing import sign_body, sign_timestamped_event
+from src.warning_sheets import Issuer, PublishedWarning, WarningPart
 from src.webhooks_out import pinned_post
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
@@ -444,6 +453,72 @@ def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
     ]
 
 
+async def _infos_in_order(session: AsyncSession, alert_id: uuid.UUID) -> list[CapInfo]:
+    found = await session.scalars(
+        select(CapInfo).where(CapInfo.alert_id == alert_id).order_by(CapInfo.sequence)
+    )
+    return list(found.all())
+
+
+def _aware(moment: datetime) -> datetime:
+    """The database keeps naive UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def _pdf_part(
+    info: CapInfo, block: InfoBlock, *, advice: bool, imported: bool
+) -> WarningPart:
+    parameters = _as_name_values(info.parameters or [])
+    product, colour = read_level(parameters)
+    likelihood, impact = matrix_place(
+        parameters, info.certainty.value, info.severity.value
+    )
+    return WarningPart(
+        event=info.event,
+        headline=info.headline,
+        description=info.description,
+        instruction=(info.instruction or "") if advice else "",
+        product=product.value if product else "",
+        colour=colour.value if colour else "",
+        likelihood=likelihood,
+        impact=impact,
+        severity=info.severity.value,
+        urgency=info.urgency.value,
+        certainty=info.certainty.value,
+        language=info.language,
+        effective=_aware(info.effective) if info.effective else None,
+        starts=_aware(block.starts) if block.starts else None,
+        ends=_aware(block.expires) if block.expires else None,
+        areas=tuple(area.area_desc for area in block.areas),
+        all_clear=block.all_clear,
+        contact=(info.contact or "") if imported else "",
+        web=(info.web or "") if imported else "",
+    )
+
+
+async def _issuer(
+    session: AsyncSession, alert: CapAlert, infos: list[CapInfo]
+) -> Issuer | None:
+    """Who wrote an imported warning; None for our own."""
+    if alert.import_source is None:
+        return None
+    if name := next((i.sender_name for i in infos if i.sender_name), None):
+        return Issuer(name=name)
+    ours = await session.scalar(
+        select(CapSettings.sender).order_by(CapSettings.created_at).limit(1)
+    )
+    if alert.sender == ours and not alert.schema_conformant:
+        # The import fills in our own sender when the file has none.
+        return Issuer(name="Sender not given")
+    return Issuer(name=alert.sender)
+
+
+# On an Alert or Update the note is for the desk; on these it is what the message says.
+_NOTE_IS_PUBLIC = frozenset(
+    {CapMessageType.CANCEL, CapMessageType.ACK, CapMessageType.ERROR}
+)
+
+
 async def publish_pdf(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
@@ -452,32 +527,51 @@ async def publish_pdf(
     alert = await _resolve_alert(session=session, job=job)
     alert_id = alert.id
 
-    info_result = await session.execute(
-        select(CapInfo).where(CapInfo.alert_id == alert_id).order_by(CapInfo.sequence)
-    )
-    info_blocks = [
-        {
-            "headline": info.headline,
-            "event": info.event,
-            "severity": info.severity.value,
-            "urgency": info.urgency.value,
-            "certainty": info.certainty.value,
-            "description": info.description,
-            "instruction": info.instruction,
-        }
-        for info in info_result.scalars().all()
+    infos = await _infos_in_order(session, alert_id)
+    sources = [] if infos else await cancelled_warnings(session, alert)
+    withdrawn = await withdrawn_by(session, alert)
+    ended = withdrawn if infos else []
+    for source in sources:
+        # A Cancel without a text tells what it ended, never the advice.
+        infos += await _infos_in_order(session, source.id)
+    areas = [
+        area
+        for one in [source.id for source in sources] or [alert_id]
+        for area in await _alert_areas(session=session, alert_id=one)
     ]
+    # The desk's Cancel is not marked imported itself; what it ended is.
+    imported = sources and all(source.import_source for source in sources)
+    origin = sources[0] if imported else alert
+    # The strongest part is on the first page.
+    infos = strongest_first(infos)
+    blocks = map_blocks(infos, areas)
+    warning = PublishedWarning(
+        identifier=alert.identifier,
+        sent=_aware(alert.sent),
+        status=alert.status.value,
+        message=alert.msg_type.value,
+        reason=(alert.note or "") if alert.msg_type in _NOTE_IS_PUBLIC else "",
+        ended=tuple(one.hazard for one in ended),
+        borrowed=bool(sources),
+        withdraws_all_clear=bool(withdrawn)
+        and all(is_all_clear(one.info) for one in withdrawn),
+        parts=tuple(
+            _pdf_part(
+                info,
+                block,
+                advice=not sources,
+                imported=origin.import_source is not None,
+            )
+            for info, block in zip(infos, blocks, strict=True)
+        ),
+        issuer=await _issuer(session, origin, infos),
+    )
 
     # Everything read is in hand: end the transaction before the drawing and the
     # storage write, which take as long as they take (#2842).
-    identifier, sent = alert.identifier, alert.sent
+    identifier = alert.identifier
     await end_transaction(session)
-    pdf_bytes = await run_in_threadpool(
-        render_alert_pdf,
-        identifier=identifier,
-        sent=sent,
-        info_blocks=info_blocks,
-    )
+    pdf_bytes = await run_in_threadpool(render_warning_pdf, warning, blocks)
 
     key = f"cap/{identifier}.pdf"
     try:
@@ -503,7 +597,7 @@ _PICTURED = frozenset(
 async def _picture_source(
     *, session: AsyncSession, alert: CapAlert
 ) -> tuple[list[CapInfo], list[CapArea]]:
-    """The blocks to draw; a Cancel without any borrows the cancelled warning's."""
+    """The blocks to draw; a Cancel without any borrows those of what it ended."""
 
     async def blocks(alert_id: uuid.UUID) -> list[CapInfo]:
         result = await session.scalars(
@@ -514,11 +608,13 @@ async def _picture_source(
         return list(result.all())
 
     infos = await blocks(alert.id)
-    source = alert.id
-    if not infos and (warning := await cancelled_warning(session, alert)):
-        source = warning.id
-        infos = await blocks(source)
-    return infos, await _alert_areas(session=session, alert_id=source)
+    if infos:
+        return infos, await _alert_areas(session=session, alert_id=alert.id)
+    areas: list[CapArea] = []
+    for warning in await cancelled_warnings(session, alert):
+        infos += await blocks(warning.id)
+        areas += await _alert_areas(session=session, alert_id=warning.id)
+    return infos, areas
 
 
 async def _not_drawn(
@@ -595,13 +691,20 @@ async def publish_social_image(
         # The card is decoration built from the info blocks; with none there is
         # nothing to draw, so skip rather than retry and report a failure.
         return {"skipped": True, "reason": "no info block", "kind": job.kind}
+    # The card has room for one headline, so it is that of all the warnings together.
+    ended = (
+        await withdrawn_by(session, alert)
+        if len({info.alert_id for info in infos}) > 1
+        else []
+    )
+    together = joined_headlines(ended)
     names: dict[uuid.UUID, list[str]] = {}
     for area in areas:
         names.setdefault(area.info_id, []).append(area.area_desc)
     parts = [
         Part(
             severity=info.severity.value,
-            headline=info.headline,
+            headline=together or info.headline,
             areas=tuple(names.get(info.id, ())),
             expires=info.expires,
             all_clear="AllClear" in (info.response_types or ()),

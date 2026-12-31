@@ -80,8 +80,11 @@ describe("GmsAdminShell", () => {
       "/auth/logout",
       "/auth/logout-all",
     ]);
-    // Signing out everywhere is for the person this page was drawn for.
-    expect(user.signOut[1]?.fields).toEqual({ account: "ann" });
+    // Both are for the person this page was drawn for.
+    expect(user.signOut.map((entry) => entry.fields)).toEqual([
+      { account: "ann" },
+      { account: "ann" },
+    ]);
     expect(captured.props?.notifications).toBeTruthy();
     expect(captured.props?.layoutControls).toEqual({
       fontOptions: [{ key: "inter", label: "Inter" }],

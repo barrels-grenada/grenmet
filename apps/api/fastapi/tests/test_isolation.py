@@ -220,6 +220,7 @@ def test_pytest_configure_registers_the_matching_order_plugin(
     from tests import conftest
 
     monkeypatch.setattr(conftest, "register_endpoint_ledger", lambda _config: None)
+    monkeypatch.setattr(conftest, "_stop_broad_run", lambda _config: None)
     for name, value in (("TEST_REVERSE_ORDER", reverse), ("TEST_SHUFFLE_SEED", seed)):
         if value is None:
             monkeypatch.delenv(name, raising=False)

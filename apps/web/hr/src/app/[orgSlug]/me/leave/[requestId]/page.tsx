@@ -1,5 +1,6 @@
 import type { LeaveRequestPublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import { DeleteDraftForm } from "@/components/form-parts";
 import { leaveFormBody } from "@/components/leave-form-body";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -54,6 +55,13 @@ export default async function ChangeLeavePage({ params }: ChangeLeaveProps) {
               session: { accessToken, userId: gate.account },
             })
           }
+          {request.status === "DRAFT" ? (
+            <DeleteDraftForm
+              formId={request.id}
+              kind="leave"
+              orgSlug={organisation.slug}
+            />
+          ) : null}
         </>
       ) : (
         <NotHere failed={!load.ok && load.reason === "unavailable"} />

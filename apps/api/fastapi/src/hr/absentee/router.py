@@ -1,7 +1,7 @@
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from src.dependencies import CurrentUser, SessionDep
 from src.hr.filenames import preview_filename
@@ -193,7 +193,7 @@ async def delete_absentee_report(
     "/absentee-reports",
     response_model=AbsenteeReportListPublic,
     summary="List absentee reports",
-    description="List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access.",
+    description="List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access. organisation_id keeps only the forms filed in that organisation.",
     responses={
         status.HTTP_200_OK: {"description": "Absentee reports returned"},
         status.HTTP_403_FORBIDDEN: {
@@ -207,11 +207,16 @@ async def read_absentee_reports(
     current_user: CurrentUser,
     pagination: PaginationDep,
     department_id: str | None = None,
+    organisation_id: Annotated[
+        str | None,
+        Query(description="Only forms filed in this organisation's departments"),
+    ] = None,
 ) -> Any:
     rows, total = await service.list_absentee_reports(
         session=session,
         current_user=current_user,
         department_id=department_id,
+        organisation_id=organisation_id,
         skip=pagination.skip,
         limit=pagination.limit,
     )

@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
+import { TICKET_SUBJECT } from "@/lib/tickets/pages";
 import { WORK_SUBJECT, WORK_TYPED } from "@/lib/work/pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
@@ -64,6 +65,7 @@ const SUBJECT = {
   "handover-withdraw": "Handover withdrawn.",
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
+  ...TICKET_SUBJECT,
   ...REQUEST_SUBJECT,
   ...INSPECTION_SUBJECT,
   ...WORK_SUBJECT,

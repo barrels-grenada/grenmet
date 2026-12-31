@@ -25,6 +25,10 @@ const LABELS: Record<string, string> = {
   why5: "Question 5",
   answer5: "Answer 5",
   root_cause: "Root cause",
+  // Tickets.
+  place: "Where it is",
+  what: "What is wrong",
+  text: "Text",
 };
 
 const labelled = (name: string) =>

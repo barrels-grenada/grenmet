@@ -623,7 +623,7 @@ async def list_rates(
     response_model=PayItemRatePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a dated pay item rate",
-    description="Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. An open-ended earlier rate ends the day before.",
+    description="Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required). An open-ended earlier rate ends the day before.",
     operation_id="hrCreatePayItemRate",
     responses=ERRORS,
 )
@@ -679,7 +679,7 @@ async def list_basic_pay(
     response_model=EmployeeBasicPayPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record dated basic pay",
-    description="Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.",
+    description="Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required). Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.",
     operation_id="hrCreateEmployeeBasicPay",
     responses=ERRORS,
 )
@@ -726,7 +726,7 @@ async def read_pay_summary(
     response_model=PayPeriodDetail,
     status_code=status.HTTP_200_OK,
     summary="Approve a pay period's money figures for issue",
-    description="Needs organisation-wide hr.payroll.approve and two-step verification; never the preparer. Refused (409) while an income tax or social insurance table used is provisional, or a line is unpriced.",
+    description="Needs organisation-wide hr.payroll.approve and a fresh step-up (403 code step_up_required); never the preparer. Refused (409) while an income tax or social insurance table used is provisional, or a line is unpriced.",
     operation_id="hrApprovePayPeriodForIssue",
     responses=ERRORS,
 )
@@ -746,7 +746,7 @@ async def approve_for_issue(
     response_model=PayPeriodDetail,
     status_code=status.HTTP_200_OK,
     summary="Refresh a period's table states before issue",
-    description="After a table is confirmed, copies the current state of each table onto an approved period's deduction lines (state only, no figures change) so it can be approved for issue. Audited. Needs organisation-wide hr.payroll.approve and hr.payroll.read.amounts and two-step verification; never someone excluded from approving the period; only for an approved, unclosed period before issue approval. Returns quantities only.",
+    description="After a table is confirmed, copies the current state of each table onto an approved period's deduction lines (state only, no figures change) so it can be approved for issue. Audited. Needs organisation-wide hr.payroll.approve and hr.payroll.read.amounts and a fresh step-up (403 code step_up_required); never someone excluded from approving the period; only for an approved, unclosed period before issue approval. Returns quantities only.",
     operation_id="hrRefreshPayPeriodTableState",
     responses=ERRORS,
 )
@@ -789,7 +789,7 @@ async def list_statutory_tables(
     response_model=TaxTablePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a dated income tax table",
-    description="Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+    description="Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
     operation_id="hrCreateTaxTable",
     responses=ERRORS,
 )
@@ -816,7 +816,7 @@ async def create_tax_table(
     response_model=SocialInsuranceSchemePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a dated social insurance scheme",
-    description="Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+    description="Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
     operation_id="hrCreateSocialInsuranceScheme",
     responses=ERRORS,
 )
@@ -838,7 +838,7 @@ async def create_scheme(
     response_model=DeductionTypePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a dated deduction type",
-    description="Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+    description="Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
     operation_id="hrCreateDeductionType",
     responses=ERRORS,
 )
@@ -860,7 +860,7 @@ async def create_deduction_type(
     response_model=TableStatePublic,
     status_code=status.HTTP_200_OK,
     summary="Confirm or reopen a table",
-    description="Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and two-step verification; never the table's creator.",
+    description="Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and a fresh step-up (403 code step_up_required); never the table's creator.",
     operation_id="hrSetStatutoryTableState",
     responses=ERRORS,
 )
@@ -914,7 +914,7 @@ async def list_employee_deductions(
     response_model=EmployeeDeductionPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Enrol an employee in a deduction",
-    description="A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+    description="A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
     operation_id="hrCreateEmployeeDeduction",
     responses=ERRORS,
 )
@@ -1157,7 +1157,7 @@ async def read_export_settings(
     response_model=PayrollExportSettingsPublic,
     status_code=status.HTTP_200_OK,
     summary="Set bank and GL export settings",
-    description="Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+    description="Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
     operation_id="hrUpdatePayrollExportSettings",
     responses=ERRORS,
 )

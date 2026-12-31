@@ -8,7 +8,7 @@ masked. An edit that changes nothing writes nothing.
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from src.audit import service as audit_service
 from src.audit.models import AuditEntry
@@ -19,6 +19,7 @@ from src.auth.schemas import AccountProfileUpdate, UserUpdate, UserUpdateMe
 from src.auth.service import update_account_profile, update_user_me
 from src.auth.utils import create_access_token
 from src.exceptions import AppException
+from src.utils.datetime import utc_now
 from tests.email_change_proof import code_for
 from tests.factories import make_user
 from tests.utils.utils import random_email
@@ -402,3 +403,36 @@ def test_edit_routes_declare_the_deleted_account_409():
         responses = spec["paths"][path][method]["responses"]
         assert "409" in responses, path
         assert "deleted" in responses["409"]["description"], path
+
+
+async def test_an_edit_reads_the_confirmation_together_with_the_address(
+    db_async,
+):
+    """A new address starts unconfirmed, whatever the row said when it was first read."""
+    user = await make_user(db_async, verified=False)
+    user.email_verification_required = True
+    await db_async.commit()
+    await db_async.refresh(user)
+    assert user.email_verified_at is None
+    # Written to the row only; the loaded object keeps its earlier values.
+    await db_async.execute(
+        update(User)
+        .where(User.id == user.id)
+        .values(email_verified_at=utc_now(), email_verification_required=False)
+        .execution_options(synchronize_session=False)
+    )
+
+    await service.update_user(
+        session=db_async,
+        db_user=user,
+        user_in=UserUpdate(email=random_email()),
+    )
+
+    stored = (
+        await db_async.execute(
+            select(User.email_verified_at, User.email_verification_required).where(
+                User.id == user.id
+            )
+        )
+    ).one()
+    assert tuple(stored) == (None, True)

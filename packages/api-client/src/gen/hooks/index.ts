@@ -245,6 +245,11 @@ export {
   useAuthBrowserSession,
 } from "./useAuthBrowserSession.js";
 export {
+  authCheckClosedAccountMutationKey,
+  authCheckClosedAccountMutationOptions,
+  useAuthCheckClosedAccount,
+} from "./useAuthCheckClosedAccount.js";
+export {
   authCheckDeletedAccountsMutationKey,
   authCheckDeletedAccountsMutationOptions,
   useAuthCheckDeletedAccounts,
@@ -379,6 +384,12 @@ export {
   authGetAppSignInOptionsQueryOptions,
   useAuthGetAppSignInOptions,
 } from "./useAuthGetAppSignInOptions.js";
+export type { AuthGetDeletionTermsQueryKey } from "./useAuthGetDeletionTerms.js";
+export {
+  authGetDeletionTermsQueryKey,
+  authGetDeletionTermsQueryOptions,
+  useAuthGetDeletionTerms,
+} from "./useAuthGetDeletionTerms.js";
 export type { AuthGetEffectiveAccessQueryKey } from "./useAuthGetEffectiveAccess.js";
 export {
   authGetEffectiveAccessQueryKey,
@@ -656,6 +667,11 @@ export {
   useAuthResetPasswordAndSignIn,
 } from "./useAuthResetPasswordAndSignIn.js";
 export {
+  authRestoreClosedAccountMutationKey,
+  authRestoreClosedAccountMutationOptions,
+  useAuthRestoreClosedAccount,
+} from "./useAuthRestoreClosedAccount.js";
+export {
   authRevokeActivationMutationKey,
   authRevokeActivationMutationOptions,
   useAuthRevokeActivation,
@@ -695,6 +711,11 @@ export {
   authSendAddPasswordCodeMutationOptions,
   useAuthSendAddPasswordCode,
 } from "./useAuthSendAddPasswordCode.js";
+export {
+  authSendClosedAccountCodeMutationKey,
+  authSendClosedAccountCodeMutationOptions,
+  useAuthSendClosedAccountCode,
+} from "./useAuthSendClosedAccountCode.js";
 export {
   authSendConfirmIdentityCodeMutationKey,
   authSendConfirmIdentityCodeMutationOptions,
@@ -811,6 +832,11 @@ export {
   authUpdateUserMeMutationOptions,
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
+export {
+  authWipeClosedAccountMutationKey,
+  authWipeClosedAccountMutationOptions,
+  useAuthWipeClosedAccount,
+} from "./useAuthWipeClosedAccount.js";
 export {
   aviationmetAcceptHandoverMutationKey,
   aviationmetAcceptHandoverMutationOptions,
@@ -2743,6 +2769,11 @@ export {
   eregisterTakeBackOldHourMutationOptions,
   useEregisterTakeBackOldHour,
 } from "./useEregisterTakeBackOldHour.js";
+export {
+  eregisterUploadStationReadingsMutationKey,
+  eregisterUploadStationReadingsMutationOptions,
+  useEregisterUploadStationReadings,
+} from "./useEregisterUploadStationReadings.js";
 export {
   eregisterValidateSynopObservationMutationKey,
   eregisterValidateSynopObservationMutationOptions,
@@ -5695,6 +5726,11 @@ export {
   useOrganisationsAskToJoin,
 } from "./useOrganisationsAskToJoin.js";
 export {
+  organisationsCancelPushAgentPairingCodeMutationKey,
+  organisationsCancelPushAgentPairingCodeMutationOptions,
+  useOrganisationsCancelPushAgentPairingCode,
+} from "./useOrganisationsCancelPushAgentPairingCode.js";
+export {
   organisationsCreateAdminSiteMutationKey,
   organisationsCreateAdminSiteMutationOptions,
   useOrganisationsCreateAdminSite,
@@ -5870,6 +5906,12 @@ export {
   organisationsListPushAgentDevicesQueryOptions,
   useOrganisationsListPushAgentDevices,
 } from "./useOrganisationsListPushAgentDevices.js";
+export type { OrganisationsListPushAgentPairingCodesQueryKey } from "./useOrganisationsListPushAgentPairingCodes.js";
+export {
+  organisationsListPushAgentPairingCodesQueryKey,
+  organisationsListPushAgentPairingCodesQueryOptions,
+  useOrganisationsListPushAgentPairingCodes,
+} from "./useOrganisationsListPushAgentPairingCodes.js";
 export type { OrganisationsListRoleBundlesQueryKey } from "./useOrganisationsListRoleBundles.js";
 export {
   organisationsListRoleBundlesQueryKey,
@@ -6623,6 +6665,71 @@ export {
   rewardsWithdrawFromLeaderboardMutationOptions,
   useRewardsWithdrawFromLeaderboard,
 } from "./useRewardsWithdrawFromLeaderboard.js";
+export {
+  staffTicketsAssignMutationKey,
+  staffTicketsAssignMutationOptions,
+  useStaffTicketsAssign,
+} from "./useStaffTicketsAssign.js";
+export {
+  staffTicketsFinishMutationKey,
+  staffTicketsFinishMutationOptions,
+  useStaffTicketsFinish,
+} from "./useStaffTicketsFinish.js";
+export type { StaffTicketsGetQueryKey } from "./useStaffTicketsGet.js";
+export {
+  staffTicketsGetQueryKey,
+  staffTicketsGetQueryOptions,
+  useStaffTicketsGet,
+} from "./useStaffTicketsGet.js";
+export type { StaffTicketsGetOptionsQueryKey } from "./useStaffTicketsGetOptions.js";
+export {
+  staffTicketsGetOptionsQueryKey,
+  staffTicketsGetOptionsQueryOptions,
+  useStaffTicketsGetOptions,
+} from "./useStaffTicketsGetOptions.js";
+export type { StaffTicketsListMineQueryKey } from "./useStaffTicketsListMine.js";
+export {
+  staffTicketsListMineQueryKey,
+  staffTicketsListMineQueryOptions,
+  useStaffTicketsListMine,
+} from "./useStaffTicketsListMine.js";
+export type { StaffTicketsListTeamQueryKey } from "./useStaffTicketsListTeam.js";
+export {
+  staffTicketsListTeamQueryKey,
+  staffTicketsListTeamQueryOptions,
+  useStaffTicketsListTeam,
+} from "./useStaffTicketsListTeam.js";
+export type { StaffTicketsListTeamPeopleQueryKey } from "./useStaffTicketsListTeamPeople.js";
+export {
+  staffTicketsListTeamPeopleQueryKey,
+  staffTicketsListTeamPeopleQueryOptions,
+  useStaffTicketsListTeamPeople,
+} from "./useStaffTicketsListTeamPeople.js";
+export {
+  staffTicketsPassOnMutationKey,
+  staffTicketsPassOnMutationOptions,
+  useStaffTicketsPassOn,
+} from "./useStaffTicketsPassOn.js";
+export {
+  staffTicketsReopenMutationKey,
+  staffTicketsReopenMutationOptions,
+  useStaffTicketsReopen,
+} from "./useStaffTicketsReopen.js";
+export {
+  staffTicketsReportMutationKey,
+  staffTicketsReportMutationOptions,
+  useStaffTicketsReport,
+} from "./useStaffTicketsReport.js";
+export {
+  staffTicketsWithdrawMutationKey,
+  staffTicketsWithdrawMutationOptions,
+  useStaffTicketsWithdraw,
+} from "./useStaffTicketsWithdraw.js";
+export {
+  staffTicketsWriteMutationKey,
+  staffTicketsWriteMutationOptions,
+  useStaffTicketsWrite,
+} from "./useStaffTicketsWrite.js";
 export {
   storageCompleteUploadMutationKey,
   storageCompleteUploadMutationOptions,

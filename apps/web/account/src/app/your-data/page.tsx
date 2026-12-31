@@ -22,7 +22,7 @@ const IN_FILE = [
 
 const NOT_IN_FILE = [
   "Passwords, sign-in codes, authenticator secrets, recovery codes and session tokens. They are secrets, so they are never given out.",
-  "Records your employer keeps, such as staff files, leave, pay, signed forms, read-and-sign receipts, staff training, the operations log, incident reports, safety cases and the hazard register. Staff: ask your HR team.",
+  "Records your employer keeps, such as staff files, leave, pay, signed forms, read-and-sign receipts, staff training, the operations log, tickets about broken things, incident reports, safety cases and the hazard register. Staff: ask your HR team.",
   "A business's private notes about you, and the remarks its staff wrote about your bookings. Ask the business.",
   "Notes, names and reasons typed with a booking, and the name, phone and address a business has for you. The booking does not show which account typed them. Ask the business.",
   "Messages and data requests sent through a contact form, and request forms such as lost property or assistance. A form does not prove who typed the address, and a request is the record of the organisation asked. Ask Barrels Grenada, or the organisation you wrote to.",

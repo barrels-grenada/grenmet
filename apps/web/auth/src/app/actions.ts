@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { ASK_WHEN_SIGNED_IN } from "@/components/ask-when-signed-in";
+import { isAccountClosed } from "@/lib/closed-account";
 import { reportError } from "@/lib/report-error";
 import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
 import { returnForAccount } from "@/lib/return-for-account";
@@ -11,14 +12,19 @@ import type { SessionLoginResponse } from "@/lib/session";
 import {
   clearSessionCookie,
   createSession,
+  endedOnThisDevice,
   isAuthApiError,
   logoutAllSessions,
-  logoutSession,
   readSessionCookie,
   requestPasswordRecovery,
   resetPassword,
   writeSessionCookie,
 } from "@/lib/session";
+import { markOfSession, SESSION_MARK_FIELD } from "@/lib/session-mark";
+import {
+  SIGN_OUT_NOT_ENDED_PATH,
+  signOutEverywhereNotEndedPath,
+} from "@/lib/sign-in-links";
 import type { SignedInPerson } from "@/lib/signed-in-person";
 import {
   askWhenSomeoneIsSignedIn,
@@ -55,6 +61,14 @@ function describeSignInError(
         : null,
       email,
       next: "mfa",
+    };
+  }
+  if (isAccountClosed(error)) {
+    return {
+      closed: true,
+      error: "This account is closed. You can still bring it back.",
+      email,
+      next: null,
     };
   }
   return {
@@ -101,7 +115,8 @@ export async function signInAction(
       appName,
     });
   } catch (error) {
-    reportError(error, "auth-sign-in");
+    // A closed account is an answer for its owner, not a fault.
+    if (!isAccountClosed(error)) reportError(error, "auth-sign-in");
     return describeSignInError(error, email, totpCode);
   }
 
@@ -122,11 +137,8 @@ export async function signInAction(
   redirect(returnForAccount(returnTo, response.user.id) ?? "/");
 }
 
-/** Where "Sign out of Barrels on this phone" lands: its own page, never `all=1`. */
+/** Where "Sign out" lands: its own page, never `all=1`. */
 const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone" as Route;
-/** The same when the API did not confirm it: the page then claims less. */
-const SIGNED_OUT_UNCONFIRMED_PATH =
-  "/signed-out?done=phone-unconfirmed" as Route;
 const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 
 /**
@@ -136,52 +148,78 @@ const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
  *   signing in;
  * - nobody is: this browser's session. It can be past its hour without activity, and
  *   is then kept for an unlock until it is ended here (ADR-0086);
- * - unknown (an outage), or the form names no account (a page from before an
- *   update): this browser's session only, whoever it belongs to, so a sign-out is
- *   never refused and never reaches another device.
+ * - the form names no account: this browser's session only, so it never reaches
+ *   another device;
+ * - unknown (an outage): the same for "Sign out". For "Sign out everywhere" none yet:
+ *   the person tries again, and does not take the smaller sign-out for the one they
+ *   asked for.
+ *
+ * Whenever nobody confirms whose session it is, it must be the session the form was
+ * drawn for. Another one can belong to somebody who signed in since: none ends, and
+ * the person is asked. A form without a mark is of a page from before the update.
  */
-async function sessionsToEnd(
-  account: string,
-  wanted: "all" | "one"
-): Promise<"all" | "one" | "ask"> {
-  if (!account) return "one";
+async function sessionsToEnd({
+  account,
+  drawnFor,
+  sessionToken,
+  wanted,
+}: {
+  account: string;
+  drawnFor: string;
+  sessionToken: string;
+  wanted: "all" | "one";
+}): Promise<"all" | "one" | "ask" | "unknown"> {
+  const isAnother = drawnFor !== "" && drawnFor !== markOfSession(sessionToken);
+  const thisBrowser = isAnother ? "ask" : "one";
+  if (!account) return thisBrowser;
   let person: SignedInPerson | null;
   try {
     person = await signedInPerson();
   } catch (error) {
     reportError(error, "auth-session");
-    return "one";
+    // 403: the API answered, and refuses this account. There is nothing to wait for.
+    const refused = isAuthApiError(error) && error.status === 403;
+    return wanted === "one" || refused || isAnother ? thisBrowser : "unknown";
   }
-  if (!person) return "one";
+  if (!person) return thisBrowser;
   return person.id === account ? wanted : "ask";
 }
 
 async function endSession({
   account,
+  drawnFor,
   returnTo,
   wanted,
 }: {
   account: string;
+  /** The mark of the session that the form was drawn for; empty when it has none. */
+  drawnFor: string;
   returnTo: Route | null;
   wanted: "all" | "one";
 }): Promise<never> {
-  const sessions = await sessionsToEnd(account, wanted);
-  if (sessions === "ask") redirect(whoIsSigningInPath(null));
-
   const sessionToken = await readSessionCookie();
+  let sessions: Awaited<ReturnType<typeof sessionsToEnd>> = "one";
   let ended = false;
 
   if (sessionToken) {
-    try {
-      if (sessions === "all") {
-        await logoutAllSessions(sessionToken);
-      } else {
-        await logoutSession(sessionToken);
-      }
-      ended = true;
-    } catch {
-      // Clearing the local cookie still signs the browser out even if the upstream
-      // session is already gone.
+    sessions = await sessionsToEnd({ account, drawnFor, sessionToken, wanted });
+    if (sessions === "ask") redirect(whoIsSigningInPath(null));
+    if (sessions === "all") {
+      ended = await logoutAllSessions(sessionToken).then(
+        () => true,
+        () => false
+      );
+    } else if (sessions === "one") {
+      ended = await endedOnThisDevice(sessionToken);
+    }
+    // Nobody confirmed the end, so the apps opened with this sign-in may still be open.
+    // The cookie stays: without it the person could not try again.
+    if (!ended) {
+      redirect(
+        wanted === "all" && account
+          ? signOutEverywhereNotEndedPath(account)
+          : SIGN_OUT_NOT_ENDED_PATH
+      );
     }
   }
 
@@ -191,27 +229,25 @@ async function endSession({
   if (returnTo === SIGNED_OUT_ALL_PATH && !(ended && sessions === "all")) {
     redirect("/signed-out");
   }
-  if (returnTo === SIGNED_OUT_THIS_DEVICE_PATH && !ended) {
-    redirect(SIGNED_OUT_UNCONFIRMED_PATH);
-  }
   redirect(returnTo ?? "/");
 }
 
 /**
- * Signing out of the Barrels account signs out of every app (ADR-0017). Counts
- * for the account the form was drawn for.
+ * "Sign out everywhere": every session on every device (ADR-0017). Counts for the
+ * account the form was drawn for.
  */
 export async function signOutAction(formData: FormData): Promise<never> {
   return await endSession({
     account: readString(formData, "account"),
+    drawnFor: readString(formData, SESSION_MARK_FIELD),
     returnTo: getSafeReturnTo(readString(formData, "returnTo")),
     wanted: "all",
   });
 }
 
 /**
- * "Sign out of Barrels on this phone" (ADR-0086): ends this browser's account
- * session only. Other devices and other sign-ins of the person are untouched.
+ * "Sign out" (ADR-0086): ends this browser's account session and every app the person
+ * opened here. Their other devices are untouched.
  */
 export async function signOutThisDeviceAction(
   formData: FormData
@@ -220,6 +256,7 @@ export async function signOutThisDeviceAction(
   // page that says every session ended.
   return await endSession({
     account: readString(formData, "account"),
+    drawnFor: readString(formData, SESSION_MARK_FIELD),
     returnTo: SIGNED_OUT_THIS_DEVICE_PATH,
     wanted: "one",
   });

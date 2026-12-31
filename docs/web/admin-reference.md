@@ -62,8 +62,10 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   the row and never redirects, so an open code survives it, unless a passkey confirmation leaves the page. A pairing code
   is the return value of `createPairingCodeAction` and lives only in
   `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
-  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API
-  has no purpose field: the label says what the device is.
+  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The form
+  asks what the device sends: for weather station readings also the station number, and
+  the code is made for both (`purpose` with `binding_id`). The other choice makes a
+  device that can only report contact.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,
   owners, history), linked from the console nav. Reads and decisions proxy
@@ -128,6 +130,7 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   to keys for the sidebar, Overview, `requireGate(path)` and `getSectionGate(path)`.
   FastAPI re-checks every call. Moderation and payments remain superuser-only
   in the console. No console role grants `bookings.listing.approve`.
+- **Restoring a deleted account (#5140).** `/people/[id]` shows "Deleted by its owner" while `closed_until` is set. The form restores the account and can take a new email address and remove the authenticator; both need this console's step-up, so GMS Admin links here for them. A refusal keeps what was typed (`src/lib/restore-account-form.ts`).
 - **Mailing lists (#2646).** `/mailing-lists` lists every mailing and Notify me list with counts; `/mailing-lists/[key]` shows the people (status filter, paged). Read only, `subscriptions.read`; the API audits every people read and never returns an unsubscribed address (`src/lib/mailing-lists-api.ts`).
 - **Access reviews (#2274, moved from the GMS portal).** `/access-reviews` (the page is superuser-only; `GET /auth/access-reviews` itself needs `auth.access_reviews.read`, follow-up #2442) lists assignments with permissions, scope, expiry and review history; Retain and Revoke are plain forms posting to `access-reviews/actions.ts` (reason 5-1000 characters, fixed `?notice=` codes). The API needs `auth.access_reviews.decide`, refuses self-review (403 `review-refused`) and asks a step-up for a revoke (`StepUpPrompt`).
 - **Audit log (ADR-0070).** `/audit` lists `GET /audit/admin/entries` (`audit.entries.read`); render changes exactly as the API masks them.
@@ -148,8 +151,8 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   `GET /auth/staff/me` for non-superusers to check their console keys.
   Each page calls `requireGate` itself because layouts and pages render in
   parallel. A refused account sees `<StaffOnly />`.
-- Session cookie `barrels_admin_session` (host-only). Logout ends only this
-  app's session (`POST /auth/logout`).
+- Session cookie `barrels_admin_session` (host-only). Sign out
+  (`POST /auth/logout`) ends the account session and every browser app opened here.
 
 ## API consumption
 

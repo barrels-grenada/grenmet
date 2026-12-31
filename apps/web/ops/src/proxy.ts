@@ -22,6 +22,7 @@ import {
   wantsJson,
 } from "@/lib/request-guards";
 import { REQUEST_PAGE } from "@/lib/requests/pages";
+import { TICKET_PAGE } from "@/lib/tickets/pages";
 import { WORK_PAGE } from "@/lib/work/pages";
 
 /** A page: at the top it would take the address of an organisation with that name. */
@@ -122,6 +123,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     INSPECTION_PAGE,
     WORK_PAGE,
     REQUEST_PAGE,
+    TICKET_PAGE,
   ];
   if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.

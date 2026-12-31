@@ -15,8 +15,8 @@ from src.auth.models import User
 from src.organisations import verification
 from src.utils.datetime import utc_now
 
+from .. import member_names, schemas
 from .. import refund_policy as rp
-from .. import schemas
 from ..exceptions import EventsNotFound
 from ..models import (
     Announcement,
@@ -85,7 +85,7 @@ async def _cards(
         (
             await db.execute(
                 select(Rsvp.listing_id, func.count())
-                .where(Rsvp.listing_id.in_(ids))
+                .where(Rsvp.listing_id.in_(ids), member_names.is_shown(Rsvp.user_id))
                 .group_by(Rsvp.listing_id)
             )
         ).all()
@@ -94,7 +94,7 @@ async def _cards(
         await db.execute(
             select(Rsvp.listing_id, Rsvp.user_id)
             .join(MemberProfile, MemberProfile.user_id == Rsvp.user_id)
-            .where(Rsvp.listing_id.in_(ids))
+            .where(Rsvp.listing_id.in_(ids), member_names.is_shown(Rsvp.user_id))
             .order_by(Rsvp.created_at)
         )
     ).all()
@@ -460,6 +460,7 @@ async def _group_summaries(
                 .where(
                     GroupMember.group_id.in_(ids),
                     GroupMember.status == GroupMemberStatus.ACTIVE.value,
+                    member_names.is_shown(GroupMember.user_id),
                 )
                 .group_by(GroupMember.group_id)
             )
@@ -538,6 +539,7 @@ async def get_group(
             .where(
                 GroupMember.group_id == group.id,
                 GroupMember.status == GroupMemberStatus.ACTIVE.value,
+                member_names.is_shown(GroupMember.user_id),
             )
         )
     ).all()

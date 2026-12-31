@@ -16,8 +16,10 @@ const heard = (last: string) => ({
   revoked_at: null,
 });
 
-function fields(label: string, minutes: string) {
+function fields(label: string, minutes: string, use = "other", station = "") {
   const data = new FormData();
+  data.set("use", use);
+  data.set("station", station);
   data.set("label", label);
   data.set("minutes", minutes);
   return parsePairingFields(data);
@@ -43,6 +45,20 @@ describe("parsePairingFields", () => {
     expect(fields("a".repeat(120), "60").ok).toBe(true);
     expect(fields("a".repeat(121), "60").ok).toBe(false);
     expect(fields("   ", "60").ok).toBe(false);
+  });
+
+  it("needs to know what the device sends, and a station for readings", () => {
+    const readings = (station: string) =>
+      fields("a", "60", "station_readings", station);
+    expect(fields("a", "60", "").ok).toBe(false);
+    expect(readings(" AWS-1.b ")).toMatchObject({
+      ok: true,
+      station: "AWS-1.b",
+    });
+    expect(readings("a".repeat(64)).ok).toBe(true);
+    for (const bad of ["", ".a", "a/b", "a b", "a".repeat(65)]) {
+      expect(readings(bad).ok).toBe(false);
+    }
   });
 
   it("takes only the offered times, at most 24 hours", () => {

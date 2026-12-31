@@ -283,7 +283,7 @@ function CodeScreen({
         options={
           <>
             <OrDivider />
-            <GoogleSignInLink agreement={false} returnTo={returnTo} />
+            <GoogleSignInLink returnTo={returnTo} />
             <MoreWaysToSignIn
               passkey={
                 <PasskeySignIn

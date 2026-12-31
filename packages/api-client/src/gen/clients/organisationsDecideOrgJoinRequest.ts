@@ -27,7 +27,7 @@ type OrganisationsDecideOrgJoinRequestResponses = {
 
 /**
  * `POST /api/v1/organisations/{organisation_id}/join-requests/{request_id}/decision`
- * @description Owners and admins only. Accepting makes the person a plain member; app access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.
+ * @description Owners and admins only. Accepting makes the person a plain member, who sees what the organisation's apps share with every member; other access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.
  * @summary Accept or decline a request to join
  */
 export function organisationsDecideOrgJoinRequest<

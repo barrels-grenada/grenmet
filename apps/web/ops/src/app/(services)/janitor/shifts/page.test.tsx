@@ -22,6 +22,7 @@ import {
   managerAccess,
   shiftBoard,
   staffList,
+  viewerAccess,
 } from "@/lib/janitorial/test-fixtures";
 import JanitorShiftsPage from "./page";
 
@@ -75,6 +76,22 @@ describe("JanitorShiftsPage", () => {
     expect(
       screen.queryByRole("button", { name: "Add zone" })
     ).not.toBeInTheDocument();
+  });
+
+  it("does not infer missing access from an empty board", async () => {
+    queries.getJanitorialAccess.mockResolvedValueOnce(viewerAccess);
+    queries.getJanitorialShiftBoard.mockResolvedValueOnce({
+      assignments: [],
+      patterns: [],
+      zones: [],
+    });
+    await renderPage({});
+    expect(
+      screen.getByText("No zones yet, so there is no roster.")
+    ).toBeVisible();
+    expect(
+      screen.getAllByText("Nothing to show for your buildings.")
+    ).toHaveLength(2);
   });
 
   it("shows scheduled assignments in the week roster", async () => {

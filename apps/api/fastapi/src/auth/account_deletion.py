@@ -14,6 +14,12 @@ so auth imports no product. A step is
 
 Steps run in ``DOMAINS`` order, inside the deletion's transaction; they flush and
 never commit. A step that raises stops the deletion, which rolls back.
+
+An account its owner closed can be restored for a time first (``closures.py``, #5140),
+and nothing may be destroyed then. A product that must stop something meanwhile gives
+two functions (``Domain.account_closure``): ``pause(session, user_id) -> dict | None``
+switches it off and returns what ``resume(session, user_id, paused) -> None`` needs to
+switch the same things on again. The account's memberships still exist in both.
 """
 
 import uuid

@@ -50,9 +50,9 @@ describe("advanced (/<orgSlug>/advanced)", () => {
     expect(
       screen.getByRole("link", { name: "More HR setup tools" })
     ).toHaveAttribute("href", "http://localhost:3001/hr-setup");
-    expect(screen.getByRole("link", { name: "Payroll" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute(
       "href",
-      "http://localhost:3001/hr/payroll"
+      "http://localhost:3001/hr/reports"
     );
   });
 
@@ -66,7 +66,7 @@ describe("advanced (/<orgSlug>/advanced)", () => {
     expect(
       screen.getByText("No access to this organisation")
     ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Payroll" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Reports" })).toBeNull();
   });
 
   it("shows names without links when the portal address is unset or invalid", async () => {
@@ -77,8 +77,8 @@ describe("advanced (/<orgSlug>/advanced)", () => {
     for (const value of [undefined, "not a url"]) {
       envMock.GAA_ADMIN_APP_URL = value;
       const { unmount } = render(await AdvancedPage(params("gaa")));
-      expect(screen.getByText("Payroll").tagName).toBe("SPAN");
-      expect(screen.queryByRole("link", { name: "Payroll" })).toBeNull();
+      expect(screen.getByText("Reports").tagName).toBe("SPAN");
+      expect(screen.queryByRole("link", { name: "Reports" })).toBeNull();
       unmount();
     }
   });

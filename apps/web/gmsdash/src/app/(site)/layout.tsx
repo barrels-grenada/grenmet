@@ -21,6 +21,7 @@ export default async function SiteLayout({
     const organisations = await listMyOrganisations(session.accessToken);
     return (
       <AppShell
+        accountId={session.userId}
         email={session.email}
         entitled={organisations.some((org) => org.entitled)}
         name={session.name}

@@ -81,6 +81,18 @@ JOB_ROLES = ReleaseSwitch(
     staging=True,
 )
 
+#: "Delete my account" closes the account and keeps it for 30 days, in which the person
+#: can restore it, instead of wiping it at once. It decides only what a new deletion does:
+#: restoring, the reminder and the wipe go on for accounts that are already closed.
+#: Before it is on in production: the Privacy Notice must say so, and every API server and
+#: worker must run the release that has it: an older server wipes at once, and can switch a
+#: closed account on without ending its closure.
+ACCOUNT_RESTORE = ReleaseSwitch(
+    key="account-restore",
+    issue=5140,
+    remove_by=date(2027, 3, 26),
+)
+
 #: Bus, Janitor and SalesBus are in Operations: GMS Admin sends their addresses there and
 #: takes Janitor out of its menu. Not on live in the first days of the eRegister trial.
 OPS_AIRPORT_SERVICES = ReleaseSwitch(
@@ -91,6 +103,14 @@ OPS_AIRPORT_SERVICES = ReleaseSwitch(
     screen_only=True,
 )
 
+#: Tickets: staff report what is broken and follow it in Operations. Not at staging yet:
+#: Cleaning and Building and equipment are missing.
+STAFF_TICKETS = ReleaseSwitch(
+    key="ops-tickets",
+    issue=5245,
+    remove_by=date(2027, 3, 26),
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
@@ -98,7 +118,9 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     MET_SHIFT_PAGE,
     MET_TAF_CODE_RULES,
     JOB_ROLES,
+    ACCOUNT_RESTORE,
     OPS_AIRPORT_SERVICES,
+    STAFF_TICKETS,
 )
 
 

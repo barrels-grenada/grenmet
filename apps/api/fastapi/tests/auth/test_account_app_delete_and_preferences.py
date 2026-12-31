@@ -121,6 +121,7 @@ async def test_account_app_cannot_mute_an_urgent_bell(async_client, db_async, se
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("deletes_at_once")
 async def test_account_app_deletes_its_own_account(async_client, db_async, seeded):
     _ = seeded
     email = "leaver@example.com"
@@ -272,6 +273,7 @@ async def test_delete_needs_a_sign_in_from_the_last_ten_minutes(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("deletes_at_once")
 async def test_delete_within_ten_minutes_of_sign_in_succeeds(
     async_client, db_async, seeded
 ):

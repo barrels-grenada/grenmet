@@ -34,6 +34,8 @@ SENDERS = {
 ASKED_FOR = {
     "auth/account_security.py": {"new_recovery_codes"},
     "auth/app_service.py": {"_deliver_code_email", "_deliver_newsletter_email"},
+    "auth/closed_accounts.py": {"_deliver"},
+    "auth/closures.py": {"_mail"},
     "auth/devices.py": {"_deliver_alert"},
     "auth/email_change.py": {"notify_old_address"},
     "auth/modern_service.py": {"_deliver_setup_email", "email_confirm"},
@@ -111,6 +113,7 @@ WRITES_TO_NOBODY = {
     "eregister/awc.py",
     "eregister/crosscheck.py",
     "eregister/network_seen.py",
+    "eregister/station_watch.py",
     "eregister/wis2_replay.py",
     "flights/providers.py",
     "forecast_verification/open_meteo.py",

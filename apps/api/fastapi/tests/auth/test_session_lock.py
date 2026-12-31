@@ -33,6 +33,7 @@ from src.auth.models import Session as LoginSession
 from src.auth.models import User
 from src.auth.passkeys.models import PasskeyCredential
 from src.auth.utils import get_password_hash
+from src.database import async_session_factory
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
 from src.feature_flags.models import FeatureFlag
@@ -424,6 +425,10 @@ async def test_the_list_of_devices_marks_what_belongs_to_the_sign_in_that_asks(
     away = Browser(db_async, person)
     await away.open("ops")
     advance(clock, seconds=5)
+    earlier = Browser(db_async, person)
+    earlier.browser_id = here.browser_id
+    earlier.signed_in_at = here.signed_in_at - timedelta(days=1)
+    await earlier.open("bookings")
     await here.open("hr")  # the newest, so it stands before the other device
     token = (await exchange(async_client, account)).json()["access_token"]
 
@@ -435,7 +440,13 @@ async def test_the_list_of_devices_marks_what_belongs_to_the_sign_in_that_asks(
     marked = {
         row["app_name"]: row["current_sign_in"] for row in answer.json()["sessions"]
     }
-    assert marked == {None: True, "events": True, "hr": True, "ops": False}
+    assert marked == {
+        None: True,
+        "bookings": True,
+        "events": True,
+        "hr": True,
+        "ops": False,
+    }
 
 
 async def test_ending_an_everyday_app_from_another_device_ends_only_that_app(
@@ -647,6 +658,85 @@ async def test_sign_out_reaches_an_app_opened_from_an_earlier_sign_in_here(
 
     assert not await is_open(db_async, events)
     assert await is_open(db_async, phone)
+
+
+async def opened_before(db: Any, person: User) -> tuple[str, str]:
+    """An earlier sign-in in this browser, with an everyday app opened from it."""
+    source, secret = await sessions.create_session(
+        session=db, user=person, enforce_approval=False
+    )
+    _, events = await sessions.create_session(
+        session=db,
+        user=person,
+        app_name="events",
+        enforce_approval=False,
+        mfa_source_session=source,
+        signed_in_at=source.signed_in_at,
+    )
+    return secret, events
+
+
+async def test_sign_out_reaches_what_a_sign_in_brought_along_since_it_was_read(
+    async_client, db_async, clock, person
+):
+    before, events = await opened_before(db_async, person)
+    advance(clock, minutes=1)
+    _, now = await sessions.create_session(
+        session=db_async, user=person, enforce_approval=False
+    )
+    async with async_session_factory() as other:
+        read_early = await sessions.get_session_by_secret(
+            session=other, session_secret=now
+        )
+        assert read_early is not None
+        await async_client.post(
+            f"{SESSIONS}/logout",
+            json={"session_token": before, "next_session_token": now},
+        )
+        assert await is_open(db_async, events)
+
+        await sessions.end_sign_in(
+            session=other, db_session=read_early, this_device=True
+        )
+        await other.commit()
+
+    assert not await is_open(db_async, now)
+    assert not await is_open(db_async, events)
+
+
+async def test_a_new_sign_in_keeps_the_apps_that_two_earlier_ones_opened(
+    async_client, db_async, clock, person
+):
+    first, first_events = await opened_before(db_async, person)
+    advance(clock, minutes=1)
+    second, second_events = await opened_before(db_async, person)
+    advance(clock, minutes=1)
+    _, now = await sessions.create_session(
+        session=db_async, user=person, enforce_approval=False
+    )
+    async with async_session_factory() as other:
+        replaced = await sessions.get_session_by_secret(
+            session=other, session_secret=second
+        )
+        read_early = await sessions.get_session_by_secret(
+            session=other, session_secret=now
+        )
+        assert replaced is not None
+        await async_client.post(
+            f"{SESSIONS}/logout",
+            json={"session_token": first, "next_session_token": now},
+        )
+
+        await sessions.replace_sign_in(
+            session=other, db_session=replaced, successor=read_early
+        )
+        await other.commit()
+
+    assert await is_open(db_async, first_events)
+    assert await is_open(db_async, second_events)
+    await sign_out_here(async_client, now)
+    assert not await is_open(db_async, first_events)
+    assert not await is_open(db_async, second_events)
 
 
 async def test_an_ended_sign_in_cannot_sign_out_the_one_that_replaced_it(

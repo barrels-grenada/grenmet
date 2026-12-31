@@ -538,6 +538,8 @@ async def end_sign_in(
     await session.execute(
         select(User.id).where(User.id == db_session.user_id).with_for_update()
     )
+    # The caller read the row before the lock; a sign-in may have changed it since.
+    await session.refresh(db_session)
     await revoke_session(session=session, db_session=db_session, commit=False)
     scope = _same_sign_in(db_session)
     opened: ColumnElement[bool]
@@ -574,6 +576,12 @@ async def replace_sign_in(
     new sign-in, so its "Sign out" reaches them. For another person nothing of the old
     one stays. They get a new browser id together, so that the secret of an ended
     session, which still knows the old one, can end nothing here. The route commits."""
+    if successor is not None:
+        # Both rows are read again behind the lock that changes of them take.
+        await session.execute(
+            select(User.id).where(User.id == db_session.user_id).with_for_update()
+        )
+        await session.refresh(successor)
     if successor is None or not is_session_active(successor):
         return await end_sign_in(session=session, db_session=db_session)
     other = successor.user_id != db_session.user_id

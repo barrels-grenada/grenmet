@@ -3688,6 +3688,22 @@
       "audit_reads": false,
       "description": "Create own shift swap request"
     },
+    "staff_tickets.computers.handle": {
+      "binding": "global",
+      "entitlement": "staff_tickets",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Tickets: handle what staff report about computers and phones"
+    },
+    "staff_tickets.other.handle": {
+      "binding": "global",
+      "entitlement": "staff_tickets",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Tickets: sort what staff report under Something else"
+    },
     "status.report.create": {
       "binding": "global",
       "entitlement": "status",
@@ -5362,6 +5378,18 @@
         "timesheet.submit.self",
         "workflow.instance.action",
         "workflow.instance.view"
+      ]
+    },
+    "staff-tickets-duty-manager": {
+      "description": "Duty Manager: sorts the tickets that have no team of their own",
+      "keys": [
+        "staff_tickets.other.handle"
+      ]
+    },
+    "staff-tickets-it": {
+      "description": "IT Services: handles tickets about computers and phones",
+      "keys": [
+        "staff_tickets.computers.handle"
       ]
     },
     "stores-approver": {

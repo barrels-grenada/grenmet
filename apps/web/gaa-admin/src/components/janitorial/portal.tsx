@@ -61,6 +61,10 @@ export function JanitorHeader({
   );
 }
 
+export const NO_BUILDING =
+  "No building is assigned to you. Ask a Janitorial administrator to assign you one.";
+export const NOTHING_TO_SHOW = "Nothing to show for your buildings.";
+
 const SITE_NAMES: Record<SiteCode, string> = {
   GND: "MBIA",
   CRU: "Lauriston",

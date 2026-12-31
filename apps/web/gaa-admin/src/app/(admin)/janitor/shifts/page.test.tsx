@@ -22,6 +22,7 @@ import {
   managerAccess,
   shiftBoard,
   staffList,
+  viewerAccess,
 } from "@/lib/janitorial/test-fixtures";
 import JanitorShiftsPage from "./page";
 
@@ -55,6 +56,48 @@ describe("JanitorShiftsPage", () => {
       "href",
       "/janitor/shifts?site=GND&week=2026-10-12"
     );
+  });
+
+  it("explains a missing building without telling the viewer to add a zone", async () => {
+    queries.getJanitorialAccess.mockResolvedValueOnce({
+      ...viewerAccess,
+      buildingIds: [],
+    });
+    queries.getJanitorialCatalogue.mockResolvedValueOnce({
+      ...catalogue,
+      buildings: [],
+    });
+    queries.getJanitorialShiftBoard.mockResolvedValueOnce({
+      assignments: [],
+      patterns: [],
+      zones: [],
+    });
+    await renderPage({});
+
+    expect(
+      screen.getByText(
+        "No building is assigned to you at this airport. Ask a Janitorial administrator to assign you one."
+      )
+    ).toBeVisible();
+    expect(
+      screen.queryByText("Add a zone below to start the roster.")
+    ).toBeNull();
+    expect(
+      screen.getAllByText("Nothing to show for your buildings.")
+    ).toHaveLength(2);
+  });
+
+  it("does not infer missing access from an empty board", async () => {
+    queries.getJanitorialAccess.mockResolvedValueOnce(viewerAccess);
+    queries.getJanitorialShiftBoard.mockResolvedValueOnce({
+      assignments: [],
+      patterns: [],
+      zones: [],
+    });
+    await renderPage({});
+    expect(
+      screen.getAllByText("Nothing to show for your buildings.")
+    ).toHaveLength(3);
   });
 
   it("shows scheduled assignments in the week roster", async () => {

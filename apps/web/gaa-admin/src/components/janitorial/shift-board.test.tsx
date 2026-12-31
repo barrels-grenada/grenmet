@@ -45,6 +45,7 @@ function renderBoard(canManage = true) {
         buildings={catalogue.buildings}
         canManage={canManage}
         days={weekDays("2026-10-05")}
+        hasBuilding
         patterns={shiftBoard.patterns}
         siteId={1}
         staff={staffList.staff}
@@ -66,6 +67,41 @@ describe("cellAssignments", () => {
 });
 
 describe("ShiftBoard", () => {
+  it("labels all seven days inside the zone and lets the name wrap", () => {
+    renderBoard();
+    const table = screen.getByRole("table");
+    expect(table).toHaveClass("table-fixed", "@max-4xl:[&_tbody_tr]:grid");
+    expect(table).not.toHaveClass("min-w-[56rem]");
+    expect(
+      Array.from(table.querySelectorAll("td time"), (date) => date.textContent)
+    ).toEqual([
+      "Mon 5 Oct",
+      "Tue 6 Oct",
+      "Wed 7 Oct",
+      "Thu 8 Oct",
+      "Fri 9 Oct",
+      "Sat 10 Oct",
+      "Sun 11 Oct",
+    ]);
+    const name = screen.getByText("Maria Joseph");
+    expect(name).toHaveClass("wrap-anywhere");
+    expect(name).not.toHaveClass("truncate");
+  });
+
+  it("gives every roster action a 44px touch target", () => {
+    renderBoard();
+    for (const name of [
+      "Cancel Maria Joseph, Morning, Mon 5 Oct",
+      "Assign to Terminal restrooms on Sun 11 Oct",
+      "Edit Morning",
+      "Edit Terminal restrooms",
+    ]) {
+      expect(screen.getByRole("button", { name })).toHaveClass(
+        "any-pointer-coarse:size-11"
+      );
+    }
+  });
+
   it("assigns a staff member to a zone and day", async () => {
     server.use(
       http.post(

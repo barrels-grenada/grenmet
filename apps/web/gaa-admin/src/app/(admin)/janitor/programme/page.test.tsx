@@ -17,6 +17,7 @@ import {
   catalogue,
   managerAccess,
   noAccess,
+  viewerAccess,
 } from "@/lib/janitorial/test-fixtures";
 import JanitorProgrammePage from "./page";
 
@@ -45,6 +46,37 @@ describe("JanitorProgrammePage", () => {
     // Restrooms 96/day + terrazzo 0.6/day + tower 1/day; the inactive kiosk is excluded.
     expect(within(figures).getByText("98")).toBeInTheDocument();
     expect(within(figures).getByText("3")).toBeInTheDocument();
+  });
+
+  it("explains a missing building instead of reporting zero programme figures", async () => {
+    queries.getJanitorialCatalogue.mockResolvedValueOnce({
+      ...catalogue,
+      buildings: [],
+    });
+    await renderPage(
+      {},
+      { ...viewerAccess, buildingIds: [], canManageStaff: true }
+    );
+    expect(
+      screen.getByText(
+        "No building is assigned to you. Ask a Janitorial administrator to assign you one."
+      )
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "Programme figures" })
+    ).toBeNull();
+    expect(screen.getByRole("tab", { name: LAURISTON })).toBeVisible();
+  });
+
+  it("does not say there are no grants if another site has buildings", async () => {
+    queries.getJanitorialCatalogue.mockResolvedValueOnce({
+      ...catalogue,
+      buildings: [],
+    });
+    await renderPage({}, viewerAccess);
+    expect(
+      screen.getByText("Nothing to show for your buildings.")
+    ).toBeVisible();
   });
 
   it("switches airport with the site parameter", async () => {

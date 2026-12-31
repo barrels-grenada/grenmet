@@ -15,7 +15,6 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -42,7 +41,8 @@ import {
   saveContractor,
   saveStaff,
 } from "./api";
-import { InactiveBadge } from "./portal";
+import { InactiveBadge, NO_BUILDING, NOTHING_TO_SHOW } from "./portal";
+import { DetailCell, RecordTable } from "./record-table";
 import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 import { SaveProblem, saveFailure } from "./save-failure";
 
@@ -97,6 +97,8 @@ export function StaffManager({
   canManageStaff,
   contractors,
   grants,
+  hasBuilding,
+  shiftsOnly,
   staff,
 }: {
   buildings: JanitorialBuilding[];
@@ -104,10 +106,13 @@ export function StaffManager({
   canManageStaff: boolean;
   contractors: JanitorialContractor[];
   grants: JanitorialGrant[] | null;
+  hasBuilding: boolean;
+  shiftsOnly: boolean;
   staff: JanitorialStaffMember[];
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const close = () => setEditing(null);
+  const emptyList = hasBuilding ? NOTHING_TO_SHOW : NO_BUILDING;
   const contractorName = (id: string) =>
     contractors.find((contractor) => contractor.id === id)?.name ?? "—";
 
@@ -118,7 +123,11 @@ export function StaffManager({
         title="Contractor"
       >
         {contractors.length === 0 ? (
-          <PanelEmpty>No contractor registered yet.</PanelEmpty>
+          <PanelEmpty>
+            {canManageStaff || canManageScope
+              ? "No contractor registered yet."
+              : emptyList}
+          </PanelEmpty>
         ) : (
           <ul className="divide-border divide-y">
             {contractors.map((contractor) => (
@@ -126,7 +135,7 @@ export function StaffManager({
                 className="flex items-center justify-between gap-2 py-2 text-sm"
                 key={contractor.id}
               >
-                <span className="flex items-center gap-2 font-medium">
+                <span className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
                   {contractor.name}
                   <InactiveBadge active={contractor.active} />
                   {canManageScope ? (
@@ -140,6 +149,7 @@ export function StaffManager({
                 {canManageStaff ? (
                   <Button
                     aria-label={`Edit ${contractor.name}`}
+                    className="max-xl:size-11 any-pointer-coarse:size-11"
                     onClick={() =>
                       setEditing({ type: "contractor", contractor })
                     }
@@ -167,6 +177,7 @@ export function StaffManager({
       </Panel>
 
       <Panel
+        className="@container"
         description="Cleaners and contractor supervisors. Each needs a Barrels Login account and the janitorial-cleaner (or janitorial-contractor-supervisor) role, assigned under Roles."
         title="Cleaning staff"
       >
@@ -183,21 +194,29 @@ export function StaffManager({
             </Button>
           </div>
         ) : null}
+        {shiftsOnly ? (
+          <p className="text-muted-foreground mb-3 text-sm">
+            This list shows people with shifts in your buildings, including past
+            and cancelled shifts.
+          </p>
+        ) : null}
         {staff.length === 0 ? (
-          <PanelEmpty>No staff added yet.</PanelEmpty>
+          <PanelEmpty>
+            {canManageStaff || canManageScope
+              ? "No staff added yet."
+              : emptyList}
+          </PanelEmpty>
         ) : (
-          <Table>
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead className="w-28">Badge</TableHead>
-                <TableHead className="hidden lg:table-cell">
-                  Contractor
-                </TableHead>
+                <TableHead>Contractor</TableHead>
                 <TableHead className="w-32">Status</TableHead>
                 {canManageStaff ? (
-                  <TableHead className="w-12">
+                  <TableHead className="w-16">
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 ) : null}
@@ -205,8 +224,11 @@ export function StaffManager({
             </TableHeader>
             <TableBody>
               {staff.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell>
+                <TableRow
+                  className="@max-4xl:relative @max-4xl:py-2"
+                  key={member.id}
+                >
+                  <TableCell className="@max-4xl:py-1 @max-4xl:pr-14">
                     <span className="block font-medium">
                       {member.name ?? "Unknown account"}
                     </span>
@@ -214,20 +236,23 @@ export function StaffManager({
                       {member.email}
                     </span>
                   </TableCell>
-                  <TableCell>{ROLE_LABELS[member.role]}</TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <DetailCell label="Role">
+                    {ROLE_LABELS[member.role]}
+                  </DetailCell>
+                  <DetailCell className="font-mono text-xs" label="Badge">
                     {member.badgeNo ?? "—"}
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
+                  </DetailCell>
+                  <DetailCell label="Contractor">
                     {contractorName(member.contractorId)}
-                  </TableCell>
-                  <TableCell>
+                  </DetailCell>
+                  <DetailCell label="Status">
                     <StaffStatus member={member} />
-                  </TableCell>
+                  </DetailCell>
                   {canManageStaff ? (
-                    <TableCell>
+                    <TableCell className="@max-4xl:absolute @max-4xl:top-1 @max-4xl:right-0 @max-4xl:p-1">
                       <Button
                         aria-label={`Edit ${member.name ?? member.email ?? "staff member"}`}
+                        className="max-xl:size-11 any-pointer-coarse:size-11"
                         onClick={() => setEditing({ type: "staff", member })}
                         size="icon-sm"
                         variant="ghost"
@@ -239,7 +264,7 @@ export function StaffManager({
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </RecordTable>
         )}
       </Panel>
 

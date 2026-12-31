@@ -85,9 +85,9 @@ times already missed stay missed.
   the answers sends `seen_key`: the `client_key` of the answer it showed at that point,
   or `""` for none. When another answer counts by then, nothing is saved (409
   `newer_answer`): show both, and send again with the new key only if the person says
-  so. An answer that names the one it saw counts at once: when the phone's time is
-  before that one, it is stored with the time of that one. A queue of offline answers
-  leaves `seen_key` out.
+  so. An answer that names the one it saw takes its place at once, whatever the two
+  clocks say; each keeps its time as it was sent. Against an answer that arrived after
+  the one it names, the times decide. A queue of offline answers leaves `seen_key` out.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
   same `client_key` until answered. A 409 on finish names what is still needed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo` (needs `findings.write`); the
@@ -183,7 +183,7 @@ reply cannot put a deleted account back as the assignee.
   `client_started_at` (else now). A planned round counts as started 12 hours before its
   due time at the earliest, so it needs the version of that time or a later one. Publishing names the draft's `version` and
   `revision`.
-- Answers are ordered by the phone's own time (see Answer). `replaced` says an answer lost;
+- Answers are ordered by the phone's own time, except over one that was seen (see Answer). `replaced` says an answer lost;
   `replaced_answers` keeps them. Finishing sends `answer_keys`, the current
   answers the signer saw (409 if they changed).
 - `missed` stays on an occurrence started after `missed_after` by the phone's

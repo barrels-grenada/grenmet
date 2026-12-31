@@ -35,6 +35,7 @@ from .messages import MAX_PHOTOS
 from .models import (
     ANSWERED,
     CLOCK_SLACK,
+    STANDS,
     Answer,
     Correction,
     Finding,
@@ -48,7 +49,6 @@ from .models import (
     Template,
     TemplateVersion,
     VersionStatus,
-    answered_at,
 )
 from .readers import readable, shows_person
 from .schedule import EARLY_START, occurrences
@@ -393,10 +393,13 @@ async def answer(
     inspection = await get_inspection(
         session, organisation_id, inspection_id, lock=True
     )
-    said = body.model_dump(mode="json")
+    said = {"inspection_id": inspection_id, **body.model_dump(mode="json")}
+    hashes = [hash_request(said)]
     if body.seen_key is None:
+        # The hash of before this field came first; an answer that waited on a phone
+        # during the update can have been stored under either.
         del said["seen_key"]
-    request_hash = hash_request({"inspection_id": inspection_id, **said})
+        hashes.insert(0, hash_request(said))
     sent = await session.scalar(
         select(Answer).where(
             Answer.organisation_id == organisation_id,
@@ -404,7 +407,7 @@ async def answer(
         )
     )
     if sent is not None:
-        if sent.request_hash != request_hash:
+        if sent.request_hash not in hashes:
             raise InspectionConflictError("This client_key sent a different answer")
         return sent
     if inspection.status == InspectionStatus.FINISHED.value:
@@ -412,23 +415,20 @@ async def answer(
     criterion = (await _criteria(session, inspection)).get(body.criterion_key)
     if criterion is None:
         raise AppValidationError("The checklist has no such criterion")
-    seen = await _seen(session, inspection.id, body)
+    await _check_seen(session, inspection.id, body)
     result = _evaluate(criterion, body)
     await _check_fault(session, organisation_id, criterion, result, body)
     now = utc_now()
     row = Answer(
         organisation_id=organisation_id,
         inspection_id=inspection.id,
-        request_hash=request_hash,
+        request_hash=hashes[0],
         result=result.value,
         photo_ids=await findings.keep_photos(session, organisation_id, body.photo_ids),
         answered_by=user_id,
         received_at=now,
         severity=body.severity.value if body.severity else None,
-        client_time=_after(seen, body.client_time, now),
-        **body.model_dump(
-            exclude={"result", "photo_ids", "severity", "seen_key", "client_time"}
-        ),
+        **body.model_dump(exclude={"result", "photo_ids", "severity"}),
     )
     session.add(row)
     try:
@@ -443,29 +443,18 @@ async def answer(
     return row
 
 
-async def _seen(
+async def _check_seen(
     session: AsyncSession, inspection_id: str, body: AnswerSend
-) -> Answer | None:
-    """The answer that the sender saw at this point. An old page must not put its
-    answer over one that it never showed."""
+) -> None:
+    """An old page must not put its answer over one that it never showed."""
     if body.seen_key is None:
-        return None
+        return
     current = await current_answers(session, inspection_id)
     there = next((a for a in current if a.criterion_key == body.criterion_key), None)
     if (there.client_key if there else "") != body.seen_key:
         raise InspectionConflictError(
             "This point has another answer by now", "newer_answer"
         )
-    return there
-
-
-def _after(seen: Answer | None, claimed: datetime, now: datetime) -> datetime:
-    """The phone's time, but never before the answer it saw: whoever saw that one
-    answered later, whatever the two clocks say. On the same time the arrival decides."""
-    if seen is None:
-        return claimed
-    before = answered_at(seen.client_time, seen.received_at)
-    return claimed if answered_at(claimed, now) >= before else before
 
 
 async def _check_fault(
@@ -650,7 +639,7 @@ async def current_answers(
     return (
         await session.scalars(
             select(Answer)
-            .where(Answer.inspection_id == inspection_id)
+            .where(Answer.inspection_id == inspection_id, STANDS)
             .distinct(Answer.criterion_key)
             .order_by(
                 Answer.criterion_key,
@@ -1077,6 +1066,7 @@ async def results_by_criterion(
             Inspection.status == InspectionStatus.FINISHED.value,
             Inspection.finished_at >= start_at,
             Inspection.finished_at < end_at,
+            STANDS,
         )
         .distinct(Answer.inspection_id, Answer.criterion_key)
         .order_by(

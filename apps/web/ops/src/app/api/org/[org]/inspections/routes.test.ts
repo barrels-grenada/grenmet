@@ -21,14 +21,14 @@ const FIELDS = {
   writer: "u-me",
 };
 
-function send(json: boolean) {
+function send(json: boolean, fields: Record<string, string> = FIELDS) {
   const headers = {
     host: "ops.test",
     origin: "https://ops.test",
     "x-forwarded-proto": "https",
     ...(json ? { "content-type": "application/json" } : {}),
   };
-  const body = json ? JSON.stringify(FIELDS) : new URLSearchParams(FIELDS);
+  const body = json ? JSON.stringify(fields) : new URLSearchParams(fields);
   return POST(
     new Request("https://ops.test/api/org/gaa/inspections/ins_1/answer", {
       body,
@@ -66,6 +66,20 @@ describe("a refused answer", () => {
       expect(page).toContain(words);
     }
     expect(page).not.toContain("shown above");
+    expect(page).not.toContain("What you chose");
+  });
+
+  it.each([
+    ["pass", "In order"],
+    ["not_checked", "Not checked"],
+    ["choice:Wet <patches>", "Wet &lt;patches&gt;"],
+  ])("shows the button %s that was pressed", async (answer, words) => {
+    const { value: _none, ...fields } = FIELDS;
+    const response = await send(false, { ...fields, answer });
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain(
+      `What you chose<textarea readonly rows="4">\n${words}</textarea>`
+    );
   });
 
   it("gives a script the other answer to show in place", async () => {

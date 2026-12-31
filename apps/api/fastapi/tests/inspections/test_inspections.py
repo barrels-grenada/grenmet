@@ -17,8 +17,10 @@ from src.auth import service as auth_service
 from src.auth.models import User
 from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
+from src.idempotency import hash_request
 from src.inspections import execution, findings, handlers, service
-from src.inspections.models import Finding, FindingStatus, Inspection
+from src.inspections.models import Answer, Finding, FindingStatus, Inspection
+from src.inspections.schemas import AnswerSend
 from src.organisations import grants, product_hooks
 from src.organisations.models import Membership, MembershipRole, OrganisationApp
 from src.storage import uploads
@@ -942,26 +944,94 @@ async def test_an_old_page_does_not_answer_over_what_it_never_showed(org: Org) -
 
 
 @pytest.mark.parametrize("ahead", [4, 180])
-@pytest.mark.parametrize("own", [-60, 0, 180])
+@pytest.mark.parametrize("own", [-60, 1])
 async def test_an_answer_over_one_that_was_seen_counts_at_once(
     org: Org, ahead: int, own: int
 ) -> None:
     inspection = await org.start(await org.template())
     now = utc_now()
+    # An answer that lost before must not come back when the one it lost to does.
+    await org.answer(inspection, "depth", key="lost", at=now, number=5)
     fast = now + timedelta(minutes=ahead)
     await org.answer(inspection, "depth", key="fast", at=fast, number=9)
     at = now + timedelta(minutes=own)
-    mine = await org.answer(
-        inspection, "depth", key="mine", at=at, seen_key="fast", number=1
-    )
-    assert mine["replaced"] is False
+    mine = {"key": "mine", "at": at, "seen_key": "fast", "number": 3}
+    first = await org.answer(inspection, "depth", **mine)
+    assert first["replaced"] is False
     # Sent again after its reply was lost.
-    again = await org.answer(
-        inspection, "depth", key="mine", at=at, seen_key="fast", number=1
-    )
-    assert again["id"] == mine["id"]
+    assert (await org.answer(inspection, "depth", **mine))["id"] == first["id"]
     detail = await org.call("GET", f"/inspections/{inspection}")
     assert [a["client_key"] for a in detail["answers"]] == ["mine"]
+    # Every phone's own time stays as it was sent.
+    times = {
+        a["client_key"]: a["client_time"]
+        for a in (*detail["answers"], *detail["replaced_answers"])
+    }
+    for key, sent in (("lost", now), ("fast", fast), ("mine", at)):
+        assert times[key].startswith(sent.isoformat(timespec="seconds"))
+
+
+async def test_a_later_offline_fault_counts_over_a_seen_answer(org: Org) -> None:
+    template = await org.template()
+    inspection = await org.start(template)
+    now = utc_now()
+
+    def at(minute: int) -> datetime:
+        return now + timedelta(minutes=minute)
+
+    # The first phone is four minutes fast; the second person saw its answer.
+    await org.answer(inspection, "depth", key="a", at=at(4), number=3)
+    await org.answer(inspection, "depth", key="b", at=at(1), seen_key="a", number=2)
+    seen = await org.seen(inspection)
+    # Noted offline after b and before the time that a claims.
+    c = await org.answer(inspection, "depth", key="c", at=at(2), number=9)
+    assert c["replaced"] is False
+    await org.answer(inspection, "surface", result="pass")
+    await org.finish(inspection, status=409, seen=seen)
+    done = await org.finish(inspection)
+    assert done["failed_count"] == 1
+    assert len(done["findings"]) == 1
+    # One noted offline before b stays behind it.
+    second = await org.start(template)
+    await org.answer(second, "depth", key="a2", at=at(4), number=3)
+    await org.answer(second, "depth", key="b2", at=at(1), seen_key="a2", number=2)
+    late = await org.answer(second, "depth", key="c2", at=at(0), number=9)
+    assert late["replaced"] is True
+    # One that arrived between the two, which b's page did not show, counts too.
+    third = await org.start(template)
+    await org.answer(third, "depth", key="a3", at=at(4), number=3)
+    await org.answer(third, "depth", key="c3", at=at(2), number=9)
+    mine = await org.answer(third, "depth", key="b3", at=at(1), seen_key="a3", number=2)
+    assert mine["replaced"] is True
+    assert await org.seen(third) == ["c3"]
+
+
+@pytest.mark.parametrize("null", [True, False])
+async def test_an_answer_stored_before_the_update_can_be_sent_again(
+    org: Org, null: bool
+) -> None:
+    """The hash was made without ``seen_key`` first, then with a null."""
+    inspection = await org.start(await org.template())
+    waited = {"key": "waited", "at": utc_now(), "number": 2}
+    first = await org.answer(inspection, "depth", **waited)
+    body = AnswerSend(
+        client_key="waited",
+        criterion_key="depth",
+        client_time=first["client_time"],
+        number=2,
+    )
+    said = {"inspection_id": inspection, **body.model_dump(mode="json")}
+    if not null:
+        del said["seen_key"]
+    await org.db.execute(
+        update(Answer)
+        .where(Answer.id == first["id"])
+        .values(request_hash=hash_request(said))
+    )
+    await org.db.commit()
+    again = await org.answer(inspection, "depth", **waited)
+    assert again["id"] == first["id"]
+    await org.answer(inspection, "depth", **{**waited, "number": 1}, status=409)
 
 
 async def test_missed_and_unfinished_stay_marked(

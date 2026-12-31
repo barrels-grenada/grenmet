@@ -16,7 +16,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy import String, Text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, aliased, mapped_column
 
 from src.orm import Base
 from src.utils.datetime import utc_now
@@ -264,7 +264,8 @@ class Inspection(Base):
 
 class Answer(Base):
     """One thing a phone said. The current answer of a criterion is the newest by
-    ``ANSWERED``, then by arrival; the others stay readable."""
+    ``ANSWERED``, then by arrival, of those that ``STANDS`` leaves; the others stay
+    readable."""
 
     __tablename__ = "answer"
     __table_args__ = (
@@ -304,6 +305,9 @@ class Answer(Base):
     raise_now: Mapped[bool] = mapped_column(default=False)
     known_finding_id: Mapped[str | None] = mapped_column(String(40))
     answered_by: Mapped[uuid.UUID]
+    #: The ``client_key`` of the answer the sender saw at this point, "" for none;
+    #: null when the sender did not say.
+    seen_key: Mapped[str | None] = mapped_column(String(100))
     client_time: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(default=utc_now)
 
@@ -315,10 +319,22 @@ ANSWERED = sa.case(
     else_=Answer.client_time,
 )
 
-
-def answered_at(client_time: datetime, received_at: datetime) -> datetime:
-    """``ANSWERED`` for one answer."""
-    return received_at if client_time > received_at + CLOCK_SLACK else client_time
+_over, _seen = aliased(Answer), aliased(Answer)
+#: Whether an answer can still count. One that names the answer its sender saw takes
+#: the place of that answer and of all that had arrived before it, whatever the clocks
+#: say. Every other pair is compared by time, so what the sender never saw still counts.
+STANDS = ~(
+    sa.exists()
+    .where(
+        _over.inspection_id == Answer.inspection_id,
+        _over.criterion_key == Answer.criterion_key,
+        _seen.inspection_id == _over.inspection_id,
+        _seen.criterion_key == _over.criterion_key,
+        _seen.client_key == _over.seen_key,
+        _seen.received_at >= Answer.received_at,
+    )
+    .correlate(Answer)
+)
 
 
 class Correction(Base):

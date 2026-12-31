@@ -1,18 +1,34 @@
 import { handleAction } from "@/lib/action-route";
 import { answerSchema } from "@/lib/inspections/answer";
 import { NOT_YOURS_PLAIN, recordAnswer } from "@/lib/inspections/data";
+import { RESULT_WORDS } from "@/lib/inspections/words";
 import { keptTextPage } from "@/lib/kept-text";
 import { wantsJson } from "@/lib/request-guards";
 
 export const dynamic = "force-dynamic";
 
 const LABELS = new Map([
+  ["answer", "What you chose"],
   ["value", "Answer"],
   ["note", "Note"],
   ["severity_reason", "Why it is lower than the checklist says"],
   ["location", "Where"],
   ["immediate_action", "What you did at once"],
 ]);
+
+const CHOICE = "choice:";
+const PRESSED = new Map<unknown, string>(Object.entries(RESULT_WORDS));
+
+/** The form with its pressed button in words. A typed value has its own field. */
+function inWords(raw: unknown) {
+  const form = (raw ?? {}) as Record<string, unknown>;
+  const { answer } = form;
+  const chosen =
+    typeof answer === "string" && answer.startsWith(CHOICE)
+      ? answer.slice(CHOICE.length)
+      : PRESSED.get(answer);
+  return { ...form, answer: chosen };
+}
 
 /** Save one answer. FastAPI checks `inspections.inspections.write`. */
 export async function POST(
@@ -33,8 +49,10 @@ export async function POST(
     wantsJson(request)
       ? undefined
       : (refusal) =>
-          refusedPage(
-            refusal.now ? { ...refusal, message: NOT_YOURS_PLAIN } : refusal
-          )
+          refusedPage({
+            ...refusal,
+            message: refusal.now ? NOT_YOURS_PLAIN : refusal.message,
+            raw: inWords(refusal.raw),
+          })
   );
 }

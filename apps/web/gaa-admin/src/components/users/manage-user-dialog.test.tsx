@@ -1056,6 +1056,23 @@ describe("superuser status", () => {
     );
   });
 
+  it("offers no reactivation for an account that was deleted for good", () => {
+    renderDialog(ROLES, {
+      ...USER,
+      email: "deleted-0f3a@example.com",
+      is_active: false,
+      username: "deleted-0f3a",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Reactivate account" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This account was deleted for good and cannot be opened again."
+      )
+    ).toBeInTheDocument();
+  });
+
   it("offers plain reactivation for an account that was switched off", () => {
     renderDialog(ROLES, { ...USER, closed_until: null, is_active: false });
     expect(

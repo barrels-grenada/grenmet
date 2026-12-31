@@ -6,6 +6,8 @@ import { adminConsoleHref } from "@/lib/admin-console-link";
 
 export const RESTORE_CLOSED_LABEL = "Restore closed account";
 
+const DELETED_EMAIL = /^deleted-[^@]*@example\.com$/u;
+
 const WHEN = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "long",
   timeZone: "America/Grenada",
@@ -16,6 +18,20 @@ export function isClosedByOwner(
   user: Pick<UserPublic, "closed_until" | "is_active">
 ): boolean {
   return !user.is_active && Boolean(user.closed_until);
+}
+
+/**
+ * Wiped for good: the API keeps the row under this reserved name and address, which
+ * nobody can take, and refuses to switch it on again (`auth/placeholders.py`).
+ */
+export function isDeletedForGood(
+  user: Pick<UserPublic, "email" | "is_active" | "username">
+): boolean {
+  return (
+    !user.is_active &&
+    DELETED_EMAIL.test(user.email) &&
+    user.username.startsWith("deleted-")
+  );
 }
 
 /** What a restore sends, so that it is this closing that ends. */

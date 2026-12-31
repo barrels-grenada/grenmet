@@ -665,6 +665,11 @@ async def save_grade(
     return grade
 
 
+STAFF_OFFBOARD_CLOSED = (
+    "The owner deleted this account, and its staff access ended then. If the person was "
+    "hired again since, end the employment instead."
+)
+
 # Shown on the HR route instead of the auth route's last-superuser text (#1491): an HR
 # manager must not learn that the target is the only superuser.
 STAFF_OFFBOARD_CONFLICT = "Offboarding conflicts with the current account state. Ask an administrator to review it."
@@ -728,6 +733,11 @@ async def offboard(
         await staff_organisation_id(session, user_id),
         key=HR_OFFBOARD_KEY,
     )
+    from src.auth import closures
+
+    if await closures.pending(session, user_id) is not None:
+        # Ending it here would not hold: its owner can still restore the account.
+        raise AppException(STAFF_OFFBOARD_CLOSED, 409)
     if user.is_superuser:
         # Deactivating a superuser needs what PATCH /auth/users/{id} needs: a superuser
         # with an authenticator whose session passed two-step sign-in (#1491). Anyone

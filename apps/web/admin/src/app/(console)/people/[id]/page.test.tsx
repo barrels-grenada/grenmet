@@ -35,6 +35,7 @@ const { default: PersonPage } = await import("./page");
 const PATTERN_GRANT_REVOKE = /Grant|Revoke/u;
 const PATTERN_CLOSED_UNTIL = /29 January 2027/u;
 const PATTERN_SUPERUSER_CAN = /A superuser can restore it/u;
+const PATTERN_NOT_IN_ROLE = /Your role does not show this section/u;
 const PATTERN_CONSOLE_STAFF = /console-staff/u;
 
 const ROW_PATTERN_0 = PATTERN_CONSOLE_STAFF;
@@ -143,6 +144,25 @@ describe("person page", () => {
     ).toBeNull();
     expect(screen.getByText(PATTERN_SUPERUSER_CAN)).toBeTruthy();
   });
+
+  it.each([
+    [false, 0, 2],
+    [true, 2, 0],
+  ])(
+    "asks only a superuser (%s) to sign in again when the role lists are refused",
+    async (isSuperuser, alerts, quiet) => {
+      gate.requireGate.mockResolvedValueOnce({ ...STAFF, isSuperuser });
+      const refused = Object.assign(new Error("api"), {
+        detail: "Not enough permissions",
+        status: 403,
+      });
+      api.listRoles.mockRejectedValueOnce(refused);
+      api.listRoleAssignments.mockRejectedValueOnce(refused);
+      render(await PersonPage(params(ID)));
+      expect(screen.queryAllByRole("alert")).toHaveLength(alerts);
+      expect(screen.queryAllByText(PATTERN_NOT_IN_ROLE)).toHaveLength(quiet);
+    }
+  );
 
   it("offers no restore for an account that was switched off", async () => {
     api.getUser.mockResolvedValue({

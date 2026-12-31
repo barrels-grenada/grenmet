@@ -28,6 +28,7 @@ import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import {
   isClosedByOwner,
+  isDeletedForGood,
   RESTORE_CLOSED_LABEL,
   restoredClosing,
 } from "./closed-account-notice";
@@ -117,7 +118,7 @@ export function UserRowActions({
               Manage roles &amp; access
             </DropdownMenuItem>
           </DropdownMenuGroup>
-          {actor?.is_superuser && (
+          {actor?.is_superuser && !isDeletedForGood(user) && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>

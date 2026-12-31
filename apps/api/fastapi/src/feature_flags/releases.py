@@ -84,7 +84,9 @@ JOB_ROLES = ReleaseSwitch(
 #: "Delete my account" closes the account and keeps it for 30 days, in which the person
 #: can restore it, instead of wiping it at once. It decides only what a new deletion does:
 #: restoring, the reminder and the wipe go on for accounts that are already closed.
-#: Before it is on in production: the Privacy Notice must say so.
+#: Before it is on in production: the Privacy Notice must say so, and every API server and
+#: worker must run the release that has it: an older server wipes at once, and can switch a
+#: closed account on without ending its closure.
 ACCOUNT_RESTORE = ReleaseSwitch(
     key="account-restore",
     issue=5140,

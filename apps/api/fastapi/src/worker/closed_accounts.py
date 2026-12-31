@@ -136,6 +136,14 @@ async def _wipe(session: AsyncSession, user_id: UUID, now: datetime) -> bool:
         await closures.mark_wiped(session, user_id, now)
         await session.commit()  # commit: one account per transaction
         return True
+    if user.is_active:
+        # Only a restore opens a closed account, and it ends the closure. Something else
+        # opened this one: somebody may be using it, so a person decides.
+        logger.error(
+            "A closed account is active again without a restore; not wiped",
+            extra={"user_id": str(user_id)},
+        )
+        return False
     # Hired while the account was closed: refuses, and HR ends the employment first.
     await service.require_no_live_employment(session, user)
     await service.delete_user(

@@ -68,10 +68,12 @@ function restoreFocus(opener: Element | null) {
  */
 function StepUpCodeForm({
   offerPasskey,
+  onAgain,
   onDismiss,
   onVerified,
   opener,
 }: {
+  readonly onAgain: () => void;
   readonly offerPasskey: boolean;
   readonly onDismiss: () => void;
   readonly onVerified?: () => void;
@@ -182,9 +184,14 @@ function StepUpCodeForm({
           </form>
         </>
       )}
-      <div>
+      <div className="grid justify-items-start gap-2">
         <p role="status">{verified ? message : null}</p>
         <p role="alert">{problem ? `Problem: ${problem}` : null}</p>
+        {verified ? (
+          <button className={BUTTON} onClick={onAgain} type="button">
+            Enter another code
+          </button>
+        ) : null}
       </div>
     </section>
   );
@@ -194,8 +201,10 @@ function StepUpCodeForm({
  * A six-digit authenticator code for a step-up. It verifies the code and stays on
  * the page. It never repeats the action that needed the step-up: the user submits
  * that form again once the result says "Verified for N minutes" (the window the
- * API granted). The code field is gone by then, and focus is back where it was. Focus moves to the code input when it opens and on every new
- * refusal. The status and alert regions are always on the page and only filled
+ * API granted). The code field is gone by then, and focus is back where it was.
+ * "Enter another code" brings it back: a page that is redirected to its own address
+ * for the next refusal looks the same, so this form cannot see that the window ended.
+ * Focus moves to the code input when it opens and on every new refusal. The status and alert regions are always on the page and only filled
  * after a result, so screen readers announce it. Cancel hides the form and
  * returns focus to where it was.
  */
@@ -227,10 +236,18 @@ export function StepUpForm({
     onCancel?.();
   }
 
+  function again() {
+    setCurrent((previous) => ({
+      ...previous,
+      generation: previous.generation + 1,
+    }));
+  }
+
   return (
     <StepUpCodeForm
       key={current.generation}
       offerPasskey={passkey}
+      onAgain={again}
       onDismiss={dismiss}
       onVerified={onVerified}
       opener={opener}

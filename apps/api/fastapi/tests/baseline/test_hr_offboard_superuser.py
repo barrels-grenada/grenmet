@@ -16,7 +16,7 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import service, totp
+from src.auth import closures, service, totp
 from src.auth import superuser_invitation as invitations
 from src.auth.config import auth_settings
 from src.auth.exceptions import LastSuperuserError
@@ -242,3 +242,22 @@ async def test_auth_route_keeps_specific_last_superuser_message(
 
     assert response.status_code == 409, response.text
     assert SPECIFIC_AUTH_CONFLICT in response.json()["detail"]
+
+
+async def test_an_account_its_owner_closed_is_refused(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """Its staff access ended at the closing, and its owner can still restore it (#5140)."""
+    admin = await _hr_admin(db_async)
+    headers = await _headers(db_async, admin, mfa_verified=False)
+    target = await make_user(db_async)
+    await _staff_with_credential(db_async, target)
+    await closures.close(db_async, user_id=target.id, erase_business_contacts=False)
+    await db_async.commit()
+
+    response = await async_client.post(_url(target.id), headers=headers)
+
+    assert response.status_code == 409, response.text
+    assert "owner deleted this account" in response.json()["detail"]
+    credential = await db_async.get_one(StaffCredential, target.id)
+    assert credential.revoked_at is not None

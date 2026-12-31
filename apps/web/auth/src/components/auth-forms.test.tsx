@@ -205,7 +205,7 @@ describe("what the sign-in forms send about asking who is signing in", () => {
 });
 
 describe("ForgotPasswordForm", () => {
-  it("says to check your email once the reset link is sent", () => {
+  it("says to check your email once the email is sent", () => {
     setState({ email: "jane@example.com", error: null, success: true });
     render(<ForgotPasswordForm />);
 

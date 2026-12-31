@@ -206,6 +206,24 @@ describe("UserRowActions reactivation", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it("offers no way back for an account that was deleted for good", async () => {
+    const deleted = {
+      ...INACTIVE,
+      email: "deleted-0f3a@example.com",
+      username: "deleted-0f3a",
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UserRowActions row={{ name: "Deleted user", user: deleted }} />
+      </QueryClientProvider>
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: OPEN_ACTIONS }));
+    expect(await screen.findByText("Manage roles & access")).toBeVisible();
+    expect(screen.queryByText("Reactivate account")).toBeNull();
+  });
+
   it("opens Manage for an account that its owner closed, and restores nothing yet", async () => {
     const onManage = vi.fn();
     const closed = { ...INACTIVE, closed_until: "2027-01-30T01:00:00Z" };

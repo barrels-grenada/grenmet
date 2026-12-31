@@ -18,7 +18,7 @@ import {
   listRoles,
 } from "@/lib/roles-api";
 import { unreadable } from "@/lib/roles-errors";
-import { isUuid, roleNoticeFor } from "@/lib/roles-form";
+import { isUuid, roleNoticeFor, SIGN_IN_AGAIN_MESSAGE } from "@/lib/roles-form";
 import { requireGate } from "@/lib/staff-gate";
 
 export const metadata: Metadata = { title: "Person" };
@@ -30,18 +30,44 @@ function one(value: string | string[] | undefined): string | undefined {
   return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
 }
 
-type Section<T> = { ok: true; value: T } | { message: string; ok: false };
+type Section<T> =
+  | { ok: true; value: T }
+  | { message: string; notAllowed: boolean; ok: false };
 
-/** One read that may fail on its own. API refusals become a message for that section. */
-async function section<T>(work: Promise<T>): Promise<Section<T>> {
+const NOT_IN_YOUR_ROLE =
+  "Your role does not show this section. A superuser can open it.";
+
+/**
+ * One read that may fail on its own. API refusals become a message for that section. To
+ * a limited administrator a refusal is no fault: signing in again would change nothing.
+ */
+async function section<T>(
+  work: Promise<T>,
+  isSuperuser: boolean
+): Promise<Section<T>> {
   try {
     return { ok: true, value: await work };
   } catch (error) {
-    return { message: unreadable(error, "admin-people"), ok: false };
+    const message = unreadable(error, "admin-people");
+    const notAllowed = !isSuperuser && message === SIGN_IN_AGAIN_MESSAGE;
+    return {
+      message: notAllowed ? NOT_IN_YOUR_ROLE : message,
+      notAllowed,
+      ok: false,
+    };
   }
 }
 
-function Unavailable({ message }: { message: string }) {
+function Unavailable({
+  message,
+  notAllowed = false,
+}: {
+  message: string;
+  notAllowed?: boolean;
+}) {
+  if (notAllowed) {
+    return <p className="text-muted-foreground text-sm">{message}</p>;
+  }
   return (
     <p className="text-destructive text-sm" role="alert">
       {message}
@@ -132,15 +158,16 @@ export default async function PersonPage({
   }
 
   const [roles, assignments, listing] = await Promise.all([
-    section(listRoles(token)),
-    section(listRoleAssignments(token, id)),
+    section(listRoles(token), gate.isSuperuser),
+    section(listRoleAssignments(token, id), gate.isSuperuser),
     section(
       listPeople(token, { page: 1, search: user.email, size: 50 }).then(
         (page) =>
           page.data.find(
             (row) => row.email.toLowerCase() === user.email.toLowerCase()
           ) ?? null
-      )
+      ),
+      gate.isSuperuser
     ),
   ]);
   const noticeCode = one((await searchParams).notice);
@@ -191,7 +218,10 @@ export default async function PersonPage({
         {listing.ok ? (
           <OrganisationList organisations={row?.organisations ?? []} />
         ) : (
-          <Unavailable message={listing.message} />
+          <Unavailable
+            message={listing.message}
+            notAllowed={listing.notAllowed}
+          />
         )}
       </section>
 
@@ -207,7 +237,7 @@ export default async function PersonPage({
             userId={id}
           />
         ) : (
-          <Unavailable message={roles.message} />
+          <Unavailable message={roles.message} notAllowed={roles.notAllowed} />
         )}
       </section>
 
@@ -223,7 +253,10 @@ export default async function PersonPage({
             userId={id}
           />
         ) : (
-          <Unavailable message={assignments.message} />
+          <Unavailable
+            message={assignments.message}
+            notAllowed={assignments.notAllowed}
+          />
         )}
       </section>
     </>

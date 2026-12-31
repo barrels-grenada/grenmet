@@ -50,6 +50,7 @@ import { AccountActivation } from "./account-activation";
 import {
   ClosedAccountNotice,
   isClosedByOwner,
+  isDeletedForGood,
   RESTORE_CLOSED_LABEL,
   restoredClosing,
 } from "./closed-account-notice";
@@ -1049,7 +1050,12 @@ function ManageUser({
           <div className="flex flex-col gap-4 md:col-span-2">
             <Separator />
             {isSuperuser && <ClosedAccountNotice user={user} />}
-            {isSuperuser && (
+            {isDeletedForGood(user) ? (
+              <p className="text-muted-foreground text-sm">
+                This account was deleted for good and cannot be opened again.
+              </p>
+            ) : null}
+            {isSuperuser && !isDeletedForGood(user) && (
               <DialogFooter>
                 <Button
                   disabled={locked}

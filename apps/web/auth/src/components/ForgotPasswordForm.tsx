@@ -88,7 +88,7 @@ export function ForgotPasswordForm({
       ) : null}
 
       <button className={primaryButtonClass} disabled={pending} type="submit">
-        {pending ? "Sending…" : "Send reset link"}
+        {pending ? "Sending…" : "Send the email"}
       </button>
 
       <p className="text-body-sm text-muted-foreground text-center">

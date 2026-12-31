@@ -119,3 +119,48 @@ async def test_one_failure_does_not_stop_the_others(
     assert not service.is_anonymised(hired)
     assert service.is_anonymised(other)
     assert "past its final date" in caplog.text
+
+
+async def test_it_never_wipes_or_reminds_an_account_that_is_active_again(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A server on an older release can switch one on without ending the closure."""
+    user = await make_user(db_async)
+    await close(async_client, user)
+    await db_async.refresh(user)
+    user.is_active = True
+    await db_async.commit()
+
+    await _due_in(db_async, user, timedelta(days=2))
+    await jobs.sweep_closed_accounts({})
+    assert await mails(db_async, REMINDER) == []
+
+    await _due_in(db_async, user, -timedelta(hours=1))
+    with caplog.at_level(logging.ERROR, logger=jobs.logger.name):
+        assert await jobs.sweep_closed_accounts({}) == 0
+
+    await db_async.refresh(user)
+    assert user.is_active
+    assert not service.is_anonymised(user)
+    assert (await closure_of(db_async, user)).ended_at is None
+    assert "active again without a restore" in caplog.text
+
+
+async def test_a_restore_after_the_final_date_still_sends_its_mail(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from src.auth import closures
+    from src.notifications import usefulness
+
+    user, admin = await make_user(db_async), await make_user(db_async)
+    await close(async_client, user)
+    await _due_in(db_async, user, -timedelta(minutes=5))
+    await closures.restore(db_async, user_id=user.id, actor_id=admin.id)
+    await db_async.commit()
+
+    [mail] = await mails(db_async, "account-closure-restored:")
+    until = usefulness.from_payload(mail.payload)
+    assert until is not None
+    assert until > utc_now() + timedelta(days=1)

@@ -55,6 +55,8 @@ WIPED: Final = "wiped"
 #: The reminder goes out this long before the wipe.
 REMINDER_BEFORE = timedelta(days=3)
 REMINDER_PREFIX = "account-closure-reminder:"
+#: A restore is worth hearing of at least this long.
+RESTORED_MAIL_LASTS = timedelta(days=7)
 
 
 class ClosedAccountError(AppException):
@@ -629,8 +631,11 @@ async def _mail(
         subject=card.subject,
         dedupe_key=f"account-closure-{step}:{closure.id}"
         + (":new" if address not in (None, user.email) else ""),
-        # Worth reading late: it holds the way back, or tells of a restore.
-        useless_after=closure.wipe_at,
+        # Worth reading late: it holds the way back, or tells of a restore. That one can
+        # come after the final date, while the wipe still waits.
+        useless_after=max(closure.wipe_at, utc_now() + RESTORED_MAIL_LASTS)
+        if step == "restored"
+        else closure.wipe_at,
         kind="requested",
         transactional=True,
         template=layout.CARD_TEMPLATE,
@@ -644,7 +649,8 @@ async def queue_reminder(session: AsyncSession, closure: AccountClosure) -> None
     from src.notifications import outbox_handlers
 
     user = await session.get(User, closure.user_id)
-    if user is None:
+    if user is None or user.is_active:
+        # Active without a restore: the wipe refuses it, so no date to announce.
         return
     card = closure_emails.reminder(closure.wipe_at)
     await outbox_handlers.enqueue_email(

@@ -313,6 +313,26 @@ async def test_a_device_removed_while_its_body_is_sent_stores_nothing(
     assert not (await register_db.execute(ROWS)).all()
 
 
+async def test_a_device_removed_while_its_batch_waits_stores_nothing(
+    upload, device, register_db, db_async, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = station_readings.store
+
+    async def slow(*args: Any) -> Any:
+        receipt = await store(*args)
+        await db_async.execute(
+            update(PushAgentDevice)
+            .where(PushAgentDevice.id == device["device_id"])
+            .values(revoked_at=utc_now())
+        )
+        await db_async.commit()
+        return receipt
+
+    monkeypatch.setattr(station_readings, "store", slow)
+    assert (await upload(_reading())).status_code == 401
+    assert not (await register_db.execute(ROWS)).all()
+
+
 async def test_only_device_tokens_work_and_they_cannot_access_staff_or_me_routes(
     async_client, register_db, device, normal_user_token_headers_async
 ) -> None:
@@ -533,6 +553,16 @@ def test_station_readings_migration_up_down_up(fresh_weather_engine: Engine) -> 
         config.attributes["connection"] = connection
         command.upgrade(config, "eregister_0017")
         assert connection.scalar(exists)
+        with connection.begin_nested() as kept:
+            connection.execute(
+                text(
+                    "INSERT INTO station_readings VALUES"
+                    " ('org', 'AWS-1', now(), 'T', '1', '{}', 'T 1', 'device', now())"
+                )
+            )
+            with pytest.raises(RuntimeError, match="would be lost"):
+                command.downgrade(config, "eregister_0016")
+            kept.rollback()
         command.downgrade(config, "eregister_0016")
         assert not connection.scalar(exists)
         command.upgrade(config, "eregister_0017")

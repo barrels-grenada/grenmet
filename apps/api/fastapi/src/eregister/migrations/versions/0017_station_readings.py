@@ -5,6 +5,8 @@ Organisation and device ids belong to the application database. None of the thre
 a row in the manual register.
 """
 
+import sqlalchemy as sa
+
 from alembic import op
 
 revision = "eregister_0017"
@@ -34,4 +36,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("LOCK TABLE station_readings IN ACCESS EXCLUSIVE MODE")
+    if op.get_bind().scalar(sa.text("SELECT EXISTS (SELECT 1 FROM station_readings)")):
+        # A station forgets what it has a receipt for.
+        raise RuntimeError("Stored station readings would be lost: copy them first")
     op.execute("DROP TABLE station_readings")

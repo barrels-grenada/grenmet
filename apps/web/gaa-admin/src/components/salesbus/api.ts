@@ -74,18 +74,39 @@ export const recordStockMovement = (body: unknown, idempotencyKey: string) =>
     headers: { "Idempotency-Key": idempotencyKey },
   }).unwrap();
 
+const statusOf = (error: unknown) =>
+  (error as { status?: unknown } | null)?.status;
+
+/** The key was used before with another amount: the first attempt was booked. */
+export function isKeyConflict(error: unknown): boolean {
+  const data = (error as { data?: { detail?: unknown } | null } | null)?.data;
+  return (
+    statusOf(error) === 409 &&
+    data?.detail ===
+      "This Idempotency-Key was already used with a different request"
+  );
+}
+
+/** No clear yes or no came back, so it may be saved. A form error was never sent. */
+export function isUnanswered(error: unknown): boolean {
+  if (error && typeof error === "object" && "issues" in error) return false;
+  const status = statusOf(error);
+  return !(
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408
+  );
+}
+
 export function errorMessage(error: unknown, fallback: string): string {
+  if (isKeyConflict(error)) {
+    return "Your first attempt may already be booked. Close this form and check the stock before trying again.";
+  }
   if (error && typeof error === "object") {
-    const { data, status } = error as { data?: unknown; status?: unknown };
+    const { data } = error as { data?: unknown };
     if (data && typeof data === "object") {
       const detail = (data as { detail?: unknown }).detail;
-      if (
-        status === 409 &&
-        detail ===
-          "This Idempotency-Key was already used with a different request"
-      ) {
-        return "Your first attempt may already be booked. Close this form and check the stock before trying again.";
-      }
       if (typeof detail === "string") return detail;
     }
     const issues = (error as { issues?: { message?: unknown }[] }).issues;

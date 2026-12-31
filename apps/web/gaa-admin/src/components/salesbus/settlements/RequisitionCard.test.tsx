@@ -79,6 +79,10 @@ function requisition(overrides: Partial<RequisitionPublic> = {}) {
   } as RequisitionPublic;
 }
 
+const LOCATIONS = [
+  { id: LOCATION_ID, code: "MAIN", name: "Main store", is_active: true },
+];
+
 let received: unknown;
 const server = setupServer(
   http.post(
@@ -110,17 +114,7 @@ afterAll(() => server.close());
 function renderCard(value: RequisitionPublic) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RequisitionCard
-        locations={[
-          {
-            id: LOCATION_ID,
-            code: "MAIN",
-            name: "Main store",
-            is_active: true,
-          },
-        ]}
-        requisition={value}
-      />
+      <RequisitionCard locations={LOCATIONS} requisition={value} />
     </QueryClientProvider>
   );
 }
@@ -194,7 +188,8 @@ describe("RequisitionCard", () => {
           keys.push(request.headers.get("Idempotency-Key"));
           return HttpResponse.json({ detail: "Try again" }, { status: 503 });
         }
-      )
+      ),
+      http.get(`${BASE}/api/v1/stores/access`, () => HttpResponse.json({}))
     );
     renderCard(
       requisition({
@@ -210,7 +205,9 @@ describe("RequisitionCard", () => {
       fireEvent.click(screen.getByRole("button", { name: "Record delivery" }));
       await waitFor(() => {
         expect(keys).toHaveLength(count);
-        expect(screen.getByRole("alert")).toHaveTextContent("Try again");
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "We don't know if this was saved."
+        );
       });
     };
     await open();
@@ -240,5 +237,52 @@ describe("RequisitionCard", () => {
     expect(
       screen.queryByRole("button", { name: "Cancel" })
     ).not.toBeInTheDocument();
+  });
+
+  it("lets the same delivery be sent again after a lost answer", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post(
+        `${BASE}/api/v1/stores/requisitions/${REQUISITION_ID}/deliver`,
+        async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.error();
+        }
+      ),
+      http.get(`${BASE}/api/v1/stores/access`, () => HttpResponse.json({}))
+    );
+    const before = requisition({
+      status: "APPROVED",
+      can_deliver: true,
+      lines: [line({ approved_quantity: 10 })],
+    });
+    const card = (value: RequisitionPublic) => (
+      <QueryClientProvider client={client}>
+        <RequisitionCard locations={LOCATIONS} requisition={value} />
+      </QueryClientProvider>
+    );
+    const client = new QueryClient();
+    const view = render(card(before));
+    fireEvent.click(screen.getByRole("button", { name: "Deliver" }));
+    fireEvent.change(screen.getByLabelText(PENS_LABEL), {
+      target: { value: "6" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Record delivery" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We don't know if this was saved. Press again here, or check the stock before you enter it anew."
+    );
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+
+    view.rerender(
+      card({
+        ...before,
+        lines: [line({ approved_quantity: 10, delivered_quantity: 6 })],
+      })
+    );
+    const amount = screen.getByLabelText("Pens (4 box to go)");
+    expect(amount).toHaveAttribute("max", "10");
+    fireEvent.click(screen.getByRole("button", { name: "Record delivery" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
   });
 });

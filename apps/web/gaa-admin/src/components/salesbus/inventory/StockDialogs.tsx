@@ -16,36 +16,9 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
-import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { toast } from "sonner";
-import {
-  createItem,
-  createLocation,
-  errorMessage,
-  recordStockMovement,
-} from "../api";
-
-function useSave(onClose: () => void, success: string, failure: string) {
-  const router = useRouter();
-  const [error, setError] = useState("");
-  const mutation = useMutation({
-    mutationFn: (run: () => Promise<unknown>) => run(),
-  });
-  async function save(run: () => Promise<unknown>) {
-    setError("");
-    try {
-      await mutation.mutateAsync(run);
-      toast.success(success);
-      onClose();
-      router.refresh();
-    } catch (caught) {
-      setError(errorMessage(caught, failure));
-    }
-  }
-  return { error, pending: mutation.isPending, save };
-}
+import { createItem, createLocation, recordStockMovement } from "../api";
+import { useCutNotice, useSave } from "../use-save";
 
 function FormError({ message }: { message: string }) {
   return message ? (
@@ -71,16 +44,17 @@ export function AddItemDialog({
     category: defaultCategory,
     unit: "each",
   });
-  const { error, pending, save } = useSave(
+  const { close, error, pending, save } = useSave({
+    check: "the items",
+    failure: "Could not add the item",
     onClose,
-    "Item added",
-    "Could not add the item"
-  );
+    success: "Item added",
+  });
 
   return (
     <Dialog
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
       open
     >
@@ -149,7 +123,7 @@ export function AddItemDialog({
           </Field>
           <FormError message={error} />
           <DialogFooter>
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={close} type="button" variant="outline">
               Cancel
             </Button>
             <Button disabled={pending} type="submit">
@@ -179,6 +153,7 @@ export function StockDialog({
 }) {
   const id = useId();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const reason = useCutNotice(500);
   const active = locations.filter((location) => location.is_active);
   const [form, setForm] = useState({
     kind: "RECEIPT" as (typeof MOVEMENTS)[number]["value"],
@@ -186,16 +161,17 @@ export function StockDialog({
     quantity: "",
     reason: "",
   });
-  const { error, pending, save } = useSave(
+  const { close, error, pending, save } = useSave({
+    check: "the stock",
+    failure: "Could not update the stock",
     onClose,
-    "Stock updated",
-    "Could not update the stock"
-  );
+    success: "Stock updated",
+  });
 
   return (
     <Dialog
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
       open
     >
@@ -296,16 +272,18 @@ export function StockDialog({
                   id={`${id}-reason`}
                   maxLength={500}
                   onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                  onPaste={reason.onPaste}
                   placeholder="e.g. Delivery note 4411, annual stock count"
                   required={form.kind !== "RECEIPT"}
                   value={form.reason}
                 />
+                {reason.notice}
               </Field>
             </>
           )}
           <FormError message={error} />
           <DialogFooter>
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={close} type="button" variant="outline">
               Cancel
             </Button>
             <Button disabled={pending || active.length === 0} type="submit">
@@ -321,16 +299,17 @@ export function StockDialog({
 export function AddLocationDialog({ onClose }: { onClose: () => void }) {
   const id = useId();
   const [form, setForm] = useState({ code: "", name: "" });
-  const { error, pending, save } = useSave(
+  const { close, error, pending, save } = useSave({
+    check: "the locations",
+    failure: "Could not add the location",
     onClose,
-    "Store location added",
-    "Could not add the location"
-  );
+    success: "Store location added",
+  });
 
   return (
     <Dialog
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
       open
     >
@@ -371,7 +350,7 @@ export function AddLocationDialog({ onClose }: { onClose: () => void }) {
           </Field>
           <FormError message={error} />
           <DialogFooter>
-            <Button onClick={onClose} type="button" variant="outline">
+            <Button onClick={close} type="button" variant="outline">
               Cancel
             </Button>
             <Button disabled={pending} type="submit">

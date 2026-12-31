@@ -288,6 +288,9 @@ ORGANISATION = frozenset(
         "rewards.review_flag",
         "rewards.trail",
         "rewards.venue",
+        # What staff report and answer; nothing about the person is asked. It goes two
+        # years after the ticket closes (`staff_tickets/jobs.py`).
+        "staff_tickets.ticket_event",
         "stores.budget_request",
         "stores.budget_request_decision",
         "stores.item",

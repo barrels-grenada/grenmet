@@ -291,6 +291,7 @@ KNOWN_COLUMNS: tuple[str, ...] = (
     "rewards.venue.name",
     "role.description",
     "role.name",
+    "staff_tickets.ticket_event.text",
     "stores.budget_request.details",
     "stores.budget_request.receipt_note",
     "stores.budget_request.substitute_reason",

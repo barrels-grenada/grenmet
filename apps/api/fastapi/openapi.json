@@ -98877,7 +98877,7 @@
           "staff-setup"
         ],
         "summary": "Choose the roles a job suggests",
-        "description": "Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up; audited.",
+        "description": "Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrSaveJobRoles",
         "security": [
           {
@@ -98985,7 +98985,7 @@
           "staff-setup"
         ],
         "summary": "Use the ready-made list of a department",
-        "description": "Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up; audited.",
+        "description": "Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrUseJobRolesStarter",
         "requestBody": {
           "content": {
@@ -99072,7 +99072,7 @@
           "staff-setup"
         ],
         "summary": "Confirm the roles of a person's job",
-        "description": "Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up; audited.",
+        "description": "Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrConfirmJobRoles",
         "security": [
           {

@@ -21,6 +21,8 @@ import {
 interface StaffRecordDetails {
   departments: DepartmentSetup[];
   grades: GradeSetup[];
+  /** Offer the roles of the person's job (`jobRolesOffered`). */
+  jobRoles?: boolean;
   orgSlug: string;
   standalone?: boolean;
   today: string;
@@ -40,7 +42,18 @@ export function StaffRecordBody({
     );
   }
 
-  if (load.reason === "not-admin") {
+  return <StaffRecordProblem orgSlug={details.orgSlug} reason={load.reason} />;
+}
+
+/** Why no record is shown. A foreign person and an unknown one read the same. */
+export function StaffRecordProblem({
+  orgSlug,
+  reason,
+}: {
+  orgSlug: string;
+  reason: Exclude<StaffRecordLoad, { ok: true }>["reason"];
+}) {
+  if (reason === "not-admin") {
     return (
       <p className="text-muted-foreground">
         Staff records are for HR administrators of this organisation. If you
@@ -49,7 +62,7 @@ export function StaffRecordBody({
     );
   }
 
-  if (load.reason === "unavailable") {
+  if (reason === "unavailable") {
     return (
       <p className="text-muted-foreground" role="alert">
         We could not load this staff record just now. Refresh the page to try
@@ -68,7 +81,7 @@ export function StaffRecordBody({
       </p>
       <Link
         className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-        href={`/${details.orgSlug}/staff` as Route}
+        href={`/${orgSlug}/staff` as Route}
       >
         Back to the staff list
       </Link>
@@ -79,6 +92,7 @@ export function StaffRecordBody({
 function RecordDetails({
   departments,
   grades,
+  jobRoles,
   member,
   orgSlug,
   standalone,
@@ -135,6 +149,23 @@ function RecordDetails({
             value={member.employee_number ?? NOT_SET}
           />
         </dl>
+        <Link
+          className="me-6 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+          href={`/${orgSlug}/staff/${member.user_id}/manage` as Route}
+          prefetch={false}
+        >
+          {member.registration_pending
+            ? "Approve staff access"
+            : "Supervisor and staff access"}
+        </Link>
+        {jobRoles && !member.registration_pending ? (
+          <Link
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+            href={`/${orgSlug}/staff/${member.user_id}/roles` as Route}
+          >
+            Roles for this job
+          </Link>
+        ) : null}
       </section>
       <section>
         <SectionHeading className="mb-1 font-semibold">Account</SectionHeading>

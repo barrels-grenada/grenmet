@@ -31,6 +31,9 @@ router = APIRouter(prefix="/hr/setup", tags=["staff-setup"])
 # The last parameter of each route, so that the sign-in answers first.
 JobRolesOn = Annotated[None, Depends(require_flag(JOB_ROLES.key))]
 
+# These screens live in Barrels HR, so a fresh code on its session counts here too.
+_SCREENS = (step_up.HR_APP_KEY,)
+
 _NOT_FOUND: ResponseMap = {
     404: {
         "model": ApiError,
@@ -88,7 +91,7 @@ async def read_job_roles_plan(
     response_model=Message,
     status_code=200,
     summary="Choose the roles a job suggests",
-    description="Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up; audited.",
+    description="Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
     responses={**AUTHENTICATED, **BAD_REQUEST, **_STEP_UP, **_NOT_FOUND, **CONFLICT},
 )
 async def save_job_roles(
@@ -100,7 +103,9 @@ async def save_job_roles(
     body: JobRolesInput,
     _on: JobRolesOn,
 ) -> Message:
-    await step_up.require_step_up_on_console(session, current_user, token)
+    await step_up.require_step_up_on_console(
+        session, current_user, token, also=_SCREENS
+    )
     await job_roles.save(session, current_user, grade_id, body)
     await session.commit()
     return Message(message="Saved. Nobody's access has changed.")
@@ -111,7 +116,7 @@ async def save_job_roles(
     response_model=Message,
     status_code=200,
     summary="Use the ready-made list of a department",
-    description="Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up; audited.",
+    description="Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
     responses={**AUTHENTICATED, **_STEP_UP, **_NOT_FOUND, **CONFLICT},
 )
 async def use_job_roles_starter(
@@ -122,7 +127,9 @@ async def use_job_roles_starter(
     body: JobRolesStarter,
     _on: JobRolesOn,
 ) -> Message:
-    await step_up.require_step_up_on_console(session, current_user, token)
+    await step_up.require_step_up_on_console(
+        session, current_user, token, also=_SCREENS
+    )
     await job_roles.use_starter(session, current_user, body.department_id)
     await session.commit()
     return Message(message="Ready-made roles added. Nobody's access has changed.")
@@ -133,7 +140,7 @@ async def use_job_roles_starter(
     response_model=JobRolesConfirmed,
     status_code=200,
     summary="Confirm the roles of a person's job",
-    description="Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up; audited.",
+    description="Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
     responses={**AUTHENTICATED, **BAD_REQUEST, **_STEP_UP, **_NOT_FOUND, **CONFLICT},
 )
 async def confirm_job_roles(
@@ -145,7 +152,9 @@ async def confirm_job_roles(
     body: JobRolesConfirm,
     _on: JobRolesOn,
 ) -> JobRolesConfirmed:
-    await step_up.require_step_up_on_console(session, current_user, token)
+    await step_up.require_step_up_on_console(
+        session, current_user, token, also=_SCREENS
+    )
     await step_up.require_step_up_for_console_roles(
         session,
         current_user,

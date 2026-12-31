@@ -221,6 +221,17 @@ async def test_an_access_change_goes_through_after_the_code(
     assert await portal.state() == {**before, **WRITES[name]}
 
 
+async def test_a_code_in_barrels_hr_opens_no_janitor_access(
+    portal: Portal, db_async: AsyncSession
+) -> None:
+    before = await portal.state()
+    admin = await make_admin(db_async, app_name="hr", stepped_up=True)
+    for name in WRITES:
+        response = await portal.write(name, admin.headers)
+        assert _needs_step_up(response), f"{name}: {response.text}"
+    assert await portal.state() == before
+
+
 async def test_operations_asks_for_the_code_and_takes_it(
     portal: Portal, db_async: AsyncSession
 ) -> None:

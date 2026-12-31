@@ -20,7 +20,7 @@ interface SetupDepartmentsProps {
 
 /**
  * Departments at `/<orgSlug>/setup/departments`: the list and a one-field
- * form to add one. Renaming stays in the staff portal for now.
+ * form to add one. Each opens to its own page, where it can be renamed.
  */
 export default async function SetupDepartmentsPage({
   params,
@@ -90,9 +90,18 @@ function DepartmentsBody({
           No departments yet. Add the first one above.
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul>
           {load.departments.map((department) => (
-            <li key={department.id}>{department.name}</li>
+            <li key={department.id}>
+              <Link
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
+                href={
+                  `/${orgSlug}/setup/departments/${encodeURIComponent(department.id)}` as Route
+                }
+              >
+                {department.name}
+              </Link>
+            </li>
           ))}
         </ul>
       )}

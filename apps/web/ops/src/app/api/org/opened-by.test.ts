@@ -104,7 +104,7 @@ beforeEach(() => {
 
 it("finds the write routes", () => {
   expect(routes.length).toBeGreaterThanOrEqual(21);
-  expect(all).toHaveLength(routes.length + NO_FORM.length + 1);
+  expect(all).toHaveLength(routes.length + NO_FORM.length + 2);
 });
 
 it("knows no other way to write", () => {

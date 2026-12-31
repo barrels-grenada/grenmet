@@ -9,10 +9,13 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
+import { formDone } from "@/lib/filed-form-shared";
 import { loadMyLeaveRequests } from "@/lib/hr-my-leave";
 import { canChangeLeave } from "@/lib/leave-request-state";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import type { QueryValue } from "@/lib/page-query";
+import { first } from "@/lib/page-query";
 import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -23,7 +26,7 @@ export const dynamic = "force-dynamic";
 
 interface MyLeaveProps {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ sent?: string | string[] }>;
+  searchParams: Promise<{ done?: QueryValue; sent?: QueryValue }>;
 }
 
 const STATUS: Record<
@@ -64,6 +67,8 @@ export default async function MyLeavePage({
   searchParams,
 }: MyLeaveProps) {
   const { orgSlug } = await params;
+  const query = await searchParams;
+  const done = formDone(first(query.done), "leave request");
   const session = await requireSession(`/${orgSlug}/me/leave`);
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
 
@@ -128,7 +133,8 @@ export default async function MyLeavePage({
           ) : null}
         </div>
       </header>
-      {(await searchParams).sent === "1" ? (
+      {done ? <DoneMessage>{done}</DoneMessage> : null}
+      {query.sent === "1" ? (
         <DoneMessage>
           Your leave request was sent and is waiting for approval.
         </DoneMessage>

@@ -23,7 +23,7 @@ type HrGetAbsenteeReportsResponses = {
 
 /**
  * `GET /api/v1/hr/absentee-reports`
- * @description List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access.
+ * @description List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access. organisation_id keeps only the forms filed in that organisation.
  * @summary List absentee reports
  */
 export function hrGetAbsenteeReports<ThrowOnError extends boolean = true>(
@@ -33,6 +33,7 @@ export function hrGetAbsenteeReports<ThrowOnError extends boolean = true>(
       path?: never;
       query?: {
         department_id?: string | null;
+        organisation_id?: string | null;
         page?: number;
         size?: number;
       };

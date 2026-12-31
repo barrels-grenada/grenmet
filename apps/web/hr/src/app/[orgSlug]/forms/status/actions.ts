@@ -1,221 +1,255 @@
 "use server";
 
-import type { PersonnelStatus } from "@barrelsgd/api-client";
+import type {
+  StatusReportCreate,
+  StatusReportEntryInput,
+} from "@barrelsgd/api-client";
 import { personnelStatusSchema } from "@barrelsgd/api-client";
+import type { Route } from "next";
 import { revalidatePath } from "next/cache";
-import type { DailyStatusState, StatusShift } from "@/lib/daily-status-state";
+import { redirect } from "next/navigation";
+import { isClockTime } from "@/lib/absentee-report-state";
+import type { StatusPerson } from "@/lib/daily-status-state";
 import {
   checkDailyStatusAnswers,
   checkStatusPick,
-  isStatusShift,
+  currentShift,
+  NOT_ON_SHIFT,
+  STATUS_NOTES_MAX_LENGTH,
   STATUS_REMARKS_MAX_LENGTH,
   STATUS_TEXT_MAX_LENGTH,
+  statusPeople,
 } from "@/lib/daily-status-state";
-import { loadStatusStaffing, submitDailyStatus } from "@/lib/hr-daily-status";
-import { loadMyEmployment } from "@/lib/hr-me-employment";
-import { isUuid } from "@/lib/leave-request-state";
-import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requirePageSession } from "@/lib/page-session";
+import { FILED_KINDS } from "@/lib/filed-form-shared";
+import {
+  formToChange,
+  ownDepartment,
+  readSigning,
+  saveForm,
+} from "@/lib/form-save";
+import { loadStatusStaffing } from "@/lib/hr-daily-status";
+import { loadStatusReport, statusWrites } from "@/lib/hr-filed-forms";
+import { formText, openAction, refused } from "@/lib/organisation-action";
+import type { SetupFormState } from "@/lib/setup-form-state";
 
+const WORDS = FILED_KINDS.status;
 const NO_ACCESS = "You cannot file a daily status report in this organisation.";
-const TRY_AGAIN =
-  "We could not send your daily status report just now. Try again.";
-
-function text(data: FormData, key: string): string {
-  const value = data.get(key);
-  return typeof value === "string" ? value.trim() : "";
-}
-
-type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
-
-const fail = (message: string): { ok: false; message: string } => ({
-  ok: false,
-  message,
-});
 
 function readAnswers(data: FormData) {
   return {
-    affectedOperations: text(data, "affected_operations"),
-    affectedOperationsExplanation: text(
+    affectedOperations: formText(data, "affected_operations"),
+    affectedOperationsExplanation: formText(
       data,
       "affected_operations_explanation"
     ),
-    allEquipmentOperational: text(data, "all_equipment_operational"),
-    allPersonnelReportedOnTime: text(data, "all_personnel_reported_on_time"),
-    equipmentIssueReason: text(data, "equipment_issue_reason"),
-    equipmentRemedyAction: text(data, "equipment_remedy_action"),
-    incidentExplanation: text(data, "incident_explanation"),
-    incidentReportsSubmitted: text(data, "incident_reports_submitted"),
-    personnelExplanation: text(data, "personnel_explanation"),
+    allEquipmentOperational: formText(data, "all_equipment_operational"),
+    allPersonnelReportedOnTime: formText(
+      data,
+      "all_personnel_reported_on_time"
+    ),
+    equipmentIssueReason: formText(data, "equipment_issue_reason"),
+    equipmentRemedyAction: formText(data, "equipment_remedy_action"),
+    incidentExplanation: formText(data, "incident_explanation"),
+    incidentReportsSubmitted: formText(data, "incident_reports_submitted"),
+    personnelExplanation: formText(data, "personnel_explanation"),
   };
 }
 
-/** The shape checks that need no read: day, shift, answers, lengths, signing. */
-function checkForm(data: FormData): Checked<{
-  answers: ReturnType<typeof readAnswers>;
-  generalRemarks: string;
-  reportDate: string;
-  shiftCode: StatusShift;
-  signatureVersion: string;
-}> {
-  const reportDate = text(data, "report_date");
-  const shiftCode = text(data, "shift_code");
-  const pickProblem = checkStatusPick(reportDate, shiftCode);
-  if (pickProblem || !isStatusShift(shiftCode)) {
-    return fail(pickProblem ?? "Choose the shift: M, E or N.");
-  }
+/** Yes, no, or not answered yet, which only a draft may be. */
+function yesNo(answer: string): boolean | null {
+  return answer === "Yes" || answer === "No" ? answer === "Yes" : null;
+}
+
+type Report = Omit<StatusReportCreate, "department_id" | "entries">;
+
+/** The report without its people. A draft may leave questions open. */
+function readReport(data: FormData, sending: boolean): Report | string {
+  const reportDate = formText(data, "report_date");
+  const shift = formText(data, "shift_code");
   const answers = readAnswers(data);
-  const answerProblem = checkDailyStatusAnswers(answers);
-  if (answerProblem) {
-    return fail(answerProblem);
+  const problem =
+    checkStatusPick(reportDate, shift) ??
+    (sending ? checkDailyStatusAnswers(answers) : null);
+  if (problem) {
+    return problem;
   }
-  const generalRemarks = text(data, "general_remarks");
+  const remarks = formText(data, "general_remarks");
+  const absences = formText(data, "personnel_summary");
   if (
-    generalRemarks.length > STATUS_REMARKS_MAX_LENGTH ||
-    Object.values(answers).some(
+    remarks.length > STATUS_REMARKS_MAX_LENGTH ||
+    [absences, ...Object.values(answers)].some(
       (value) => value.length > STATUS_TEXT_MAX_LENGTH
     )
   ) {
-    return fail("One of the answers is too long.");
+    return "One of the answers is too long.";
   }
-  const signatureVersion = text(data, "signature_version");
-  if (!signatureVersion) {
-    return fail("Save your signature before you send a daily status report.");
-  }
-  if (!isUuid(signatureVersion) || data.get("sign_consent") !== "on") {
-    return fail("Tick the box to sign this report with your saved signature.");
-  }
+  const onTime = yesNo(answers.allPersonnelReportedOnTime);
+  const affected = yesNo(answers.affectedOperations);
+  const equipment = yesNo(answers.allEquipmentOperational);
+  const incidents = yesNo(answers.incidentReportsSubmitted);
+  // An explanation is left out only when the answer says that there is none to give.
   return {
-    ok: true,
-    value: { answers, generalRemarks, reportDate, shiftCode, signatureVersion },
+    affected_operations: affected,
+    affected_operations_explanation:
+      affected === false ? null : answers.affectedOperationsExplanation || null,
+    all_equipment_operational: equipment,
+    all_personnel_reported_on_time: onTime,
+    equipment_issue_reason: equipment
+      ? null
+      : answers.equipmentIssueReason || null,
+    equipment_remedy_action: equipment
+      ? null
+      : answers.equipmentRemedyAction || null,
+    general_remarks: remarks || null,
+    incident_explanation: incidents
+      ? null
+      : answers.incidentExplanation || null,
+    incident_reports_submitted: incidents,
+    personnel_explanation: onTime ? null : answers.personnelExplanation || null,
+    personnel_summary: absences || null,
+    report_date: reportDate,
+    shift_code: shift,
   };
 }
 
-/** The person's own department, read again here, never taken from the form. */
-async function ownDepartment(
-  accessToken: string,
-  organisationId: string
-): Promise<Checked<string>> {
-  const employment = await loadMyEmployment(accessToken, organisationId);
-  if (!employment.ok) {
-    if (employment.reason === "unavailable") {
-      return fail(TRY_AGAIN);
+/** What is said about exactly the people the report lists; anyone else is ignored. */
+function readPeople(
+  data: FormData,
+  people: readonly StatusPerson[]
+): StatusReportEntryInput[] | string {
+  const entries: StatusReportEntryInput[] = [];
+  for (const { name, offRoster, userId } of people) {
+    const picked = formText(data, `status_${userId}`);
+    if (offRoster && picked === NOT_ON_SHIFT) {
+      continue;
     }
-    if (employment.reason === "not-employed") {
-      return fail(
-        "You have no current employment record in this organisation."
-      );
+    const status = personnelStatusSchema.safeParse(picked || "UNCONFIRMED");
+    const arrival = formText(data, `arrival_${userId}`);
+    const departure = formText(data, `departure_${userId}`);
+    const notes = formText(data, `notes_${userId}`);
+    if (!status.success) {
+      return `Choose a status for ${name}.`;
     }
-    return fail(NO_ACCESS);
+    if ([arrival, departure].some((time) => time && !isClockTime(time))) {
+      return `Enter the times of ${name} as hours and minutes, for example 08:30.`;
+    }
+    if (notes.length > STATUS_NOTES_MAX_LENGTH) {
+      return `The note about ${name} is too long.`;
+    }
+    entries.push({
+      arrival_time: arrival || null,
+      departure_time: departure || null,
+      notes: notes || null,
+      personnel_status: status.data,
+      user_id: userId,
+    });
   }
-  const departmentId = employment.employment.department_id;
-  return departmentId
-    ? { ok: true, value: departmentId }
-    : fail("Your employment record has no department yet. Ask HR to add one.");
+  return entries;
 }
 
-/** Statuses for exactly the people the roster returned; anyone else is ignored. */
-function pickEntries(
-  data: FormData,
-  people: { user_id: string }[]
-): Checked<{ personnelStatus: PersonnelStatus; userId: string }[]> {
-  const entries: { personnelStatus: PersonnelStatus; userId: string }[] = [];
-  for (const person of people) {
-    const picked = personnelStatusSchema.safeParse(
-      text(data, `status_${person.user_id}`) || "UNCONFIRMED"
-    );
-    if (!picked.success) {
-      return fail("Choose a status for each person.");
-    }
-    entries.push({ userId: person.user_id, personnelStatus: picked.data });
-  }
-  return { ok: true, value: entries };
+/** The saved report with its people, flat, as `formToChange` checks it. */
+async function findReport(accessToken: string, id: string) {
+  const load = await loadStatusReport(accessToken, id);
+  return load.ok
+    ? {
+        ok: true as const,
+        value: { ...load.value.report, entries: load.value.entries },
+      }
+    : load;
 }
 
 /**
- * File the daily status report. The organisation comes from the slug and is
- * checked against the person's own list; the department comes from their own
- * employment read again here. The people listed are the ones the roster read
- * returns for that department, day and shift: a status for anyone else in the
- * form is ignored. The API decides who may report and that every person is
- * confirmed.
+ * Save a daily status report as a draft, or sign and send it; `intent` is the button. The
+ * department comes from the person's own employment, and the people are the ones the
+ * roster of that day and shift lists, or the saved report already named, all read here.
+ * The API decides who may report and that everybody is confirmed.
  */
-export async function fileDailyStatusAction(
-  orgSlug: string,
-  _previous: DailyStatusState,
+export async function saveStatusAction(
+  _previous: SetupFormState,
   data: FormData
-): Promise<DailyStatusState> {
-  const { refusal, session } = await requirePageSession(
-    `/${orgSlug}/forms/status`,
-    data
+): Promise<SetupFormState> {
+  const opened = await openAction(
+    formText(data, "org_slug"),
+    "forms/status",
+    data,
+    NO_ACCESS
   );
-  if (refusal) {
-    return { status: "error", message: refusal };
+  if (!opened.ok) {
+    return opened.state;
   }
-  const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
-  if (access.state !== "granted") {
-    return { status: "error", message: NO_ACCESS };
+  const { accessToken, organisation, userId } = opened;
+  const sending = data.get("intent") !== "draft";
+  const report = readReport(data, sending);
+  if (typeof report === "string") {
+    return refused(report);
   }
-  const form = checkForm(data);
-  if (!form.ok) {
-    return { status: "error", message: form.message };
+  const signing = sending ? readSigning(data, userId, WORDS) : null;
+  if (signing && !signing.ok) {
+    return refused(signing.message);
   }
-  const { answers, generalRemarks, reportDate, shiftCode, signatureVersion } =
-    form.value;
-  const department = await ownDepartment(
-    session.accessToken,
-    access.organisation.id
-  );
+  const department = await ownDepartment(accessToken, organisation.id, WORDS);
   if (!department.ok) {
-    return { status: "error", message: department.message };
+    return refused(department.message);
   }
-  const departmentId = department.value;
+  const existing = await formToChange({
+    data,
+    departmentId: department.value,
+    find: (id) => findReport(accessToken, id),
+    author: (saved) => saved.submitted_by_user_id,
+    userId,
+    words: WORDS,
+  });
+  if (!existing.ok) {
+    return refused(existing.message);
+  }
+  const saved = existing.value;
   const roster = await loadStatusStaffing(
-    session.accessToken,
-    departmentId,
-    reportDate,
-    shiftCode
+    accessToken,
+    department.value,
+    report.report_date,
+    report.shift_code
   );
   if (!roster.ok) {
-    return {
-      status: "error",
-      message: roster.reason === "refused" ? roster.message : TRY_AGAIN,
-    };
+    return refused(
+      roster.reason === "refused"
+        ? roster.message
+        : "We could not save your daily status report just now. Try again."
+    );
   }
-  const entries = pickEntries(data, roster.staffing.entries);
-  if (!entries.ok) {
-    return { status: "error", message: entries.message };
+  const sameShift =
+    saved?.report_date === report.report_date &&
+    currentShift(saved.shift_code) === report.shift_code;
+  const entries = readPeople(
+    data,
+    statusPeople(roster.staffing.entries, sameShift ? saved.entries : [])
+  );
+  if (typeof entries === "string") {
+    return refused(entries);
   }
-
-  const outcome = await submitDailyStatus(session.accessToken, {
-    affectedOperations: answers.affectedOperations === "Yes",
-    affectedOperationsExplanation: answers.affectedOperationsExplanation,
-    allEquipmentOperational: answers.allEquipmentOperational === "Yes",
-    allPersonnelReportedOnTime: answers.allPersonnelReportedOnTime === "Yes",
-    departmentId,
-    entries: entries.value,
-    equipmentIssueReason: answers.equipmentIssueReason,
-    equipmentRemedyAction: answers.equipmentRemedyAction,
-    generalRemarks,
-    incidentExplanation: answers.incidentExplanation,
-    incidentReportsSubmitted: answers.incidentReportsSubmitted === "Yes",
-    personnelExplanation: answers.personnelExplanation,
-    reportDate,
-    shiftCode,
-    signatureVersion,
+  const failure = await saveForm({
+    body: {
+      ...report,
+      department_id: department.value,
+      entries,
+      // Not asked here, so they go back as they were.
+      ...(saved && {
+        communications_status: saved.communications_status,
+        equipment_summary: saved.equipment_summary,
+        navaids_status: saved.navaids_status,
+        runway_status: saved.runway_status,
+        shift_period: saved.shift_period,
+        weather_summary: saved.weather_summary,
+      }),
+    },
+    exists: saved !== null,
+    signed: signing?.value ?? null,
+    words: WORDS,
+    writes: statusWrites(accessToken, saved?.id ?? ""),
   });
-  if (outcome.ok) {
-    revalidatePath(`/${orgSlug}/forms/status`);
-    return {
-      status: "done",
-      message: "Your daily status report was sent and is waiting for approval.",
-    };
-  }
-  if (outcome.reason === "refused") {
-    return { status: "error", message: outcome.message };
-  }
-  if (outcome.reason === "invalid") {
-    return { status: "error", message: "Check the answers and statuses." };
-  }
-  return { status: "error", message: TRY_AGAIN };
+  const path = `/${organisation.slug}/forms/status`;
+  // Also after a refusal: the change may be saved although it was not sent.
+  revalidatePath(path, "layout");
+  return failure
+    ? refused(failure)
+    : redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
 }

@@ -1,71 +1,63 @@
 "use client";
 
-import { Button } from "@barrelsgd/ui/components/ui/button";
+import type { ShiftSwapRequestPublic } from "@barrelsgd/api-client";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import type { Route } from "next";
-import Link from "next/link";
 import type { FormEvent } from "react";
-import { useActionState, useId, useState } from "react";
-import { fileShiftExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
+import { useId, useState } from "react";
+import { saveExchangeAction } from "@/app/[orgSlug]/forms/shift-exchange/actions";
 import { AccountForm } from "@/components/account-form";
-import type { CoApproverChoice } from "@/lib/hr-co-approvers";
-import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
+import { FormButtons } from "@/components/form-parts";
+import type {
+  CoApproverChoices,
+  SignatureChoice,
+} from "@/components/leave-request-form";
+import {
+  CoApproverField,
+  SignatureField,
+} from "@/components/leave-request-form";
+import {
+  HiddenFields,
+  SELECT_CLASS,
+  SetupMessage,
+} from "@/components/setup-field";
+import { FILED_KINDS } from "@/lib/filed-form-shared";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import {
   checkShiftExchangeFields,
   SHIFT_CODE_MAX_LENGTH,
-  SHIFT_EXCHANGE_IDLE,
   SHIFT_EXCHANGE_REASON_MAX_LENGTH,
 } from "@/lib/shift-exchange-state";
-import type { SignatureChoice } from "./leave-request-form";
-import { SignatureField } from "./leave-request-form";
+import { useKeptForm } from "@/lib/use-kept-form";
 
-const FIELD_CLASS =
-  "border-input bg-background block min-h-11 w-full rounded-md border px-3";
+const { noun } = FILED_KINDS["shift-exchange"];
 
 /**
- * The shift exchange form. A plain form with a server action, so it submits
- * with scripts off; with scripts on it checks the days first. The requester is
- * the signed-in user and the department is their own, so neither is a field.
- * The colleague is picked from the same department. Signing is a consent
- * checkbox that sends the saved signature version.
+ * A shift exchange, new or one to finish. The person who asks is the signed-in one and
+ * the department is their own, so neither is a field. The colleague works in the same
+ * department.
  */
 export function ShiftExchangeForm({
+  coApprovers,
   colleagues,
   departmentName,
+  exchange,
   orgSlug,
   signature,
-  signatureHref,
 }: {
-  colleagues: CoApproverChoice[];
+  coApprovers: CoApproverChoices;
+  colleagues: { name: string; userId: string }[];
   departmentName: string;
+  /** The exchange that is changed; absent for a new one. */
+  exchange?: ShiftSwapRequestPublic;
   orgSlug: string;
   signature: SignatureChoice;
-  /** The screen where the person saves a signature. */
-  signatureHref?: string;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState<ShiftExchangeState, FormData>(
-    fileShiftExchangeAction.bind(null, orgSlug),
-    SHIFT_EXCHANGE_IDLE
+  const { form, pending, state } = useKeptForm(
+    saveExchangeAction,
+    SETUP_FORM_IDLE
   );
   const [problem, setProblem] = useState<string | null>(null);
-
-  if (state.status === "done") {
-    return (
-      <section aria-labelledby={`${id}-done`} className="space-y-2">
-        <h2 className="text-lg font-semibold" id={`${id}-done`}>
-          Exchange sent
-        </h2>
-        <p role="status">{state.message}</p>
-        <Link
-          className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
-          href={`/${orgSlug}/forms` as Route}
-        >
-          Back to HR forms
-        </Link>
-      </section>
-    );
-  }
 
   function check(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget);
@@ -76,36 +68,44 @@ export function ShiftExchangeForm({
     setProblem(found);
     if (found) {
       event.preventDefault();
+    } else {
+      form.onSubmit(event);
     }
   }
 
-  const message = problem ?? (state.status === "error" ? state.message : "");
-
-  if (colleagues.length === 0) {
-    return (
-      <p className="text-muted-foreground">
-        There is no one else in {departmentName} to swap with.
-      </p>
-    );
-  }
+  // A colleague who left the department since is chosen again, not kept silently.
+  const chosen = colleagues.some(
+    (colleague) => colleague.userId === exchange?.counterpart_user_id
+  )
+    ? exchange?.counterpart_user_id
+    : "";
 
   return (
     <AccountForm
-      action={action}
-      aria-describedby={message ? `${id}-message` : undefined}
-      className="grid max-w-md gap-4"
+      action={form.action}
+      aria-label="Shift exchange"
+      className="grid max-w-md gap-4 text-sm"
       onSubmit={check}
+      ref={form.ref}
       state={state}
     >
-      <div className="space-y-1">
-        <p className="text-sm font-medium">Department</p>
-        <p>{departmentName}</p>
+      <HiddenFields
+        values={{
+          form_id: exchange?.id ?? "",
+          org_slug: orgSlug,
+          shown_at: exchange?.updated_at ?? "",
+        }}
+      />
+      <div>
+        <p>Department</p>
+        <p className="font-medium">{departmentName}</p>
       </div>
-      <label className="grid gap-1" htmlFor={`${id}-colleague`}>
-        Swap with
+      <label className="space-y-1" htmlFor={`${id}-colleague`}>
+        <span>Swap with</span>
         <select
-          className={FIELD_CLASS}
-          defaultValue=""
+          aria-describedby={`${id}-colleague-hint`}
+          className={SELECT_CLASS}
+          defaultValue={chosen}
           id={`${id}-colleague`}
           name="counterpart_user_id"
           required
@@ -117,77 +117,90 @@ export function ShiftExchangeForm({
             </option>
           ))}
         </select>
+        <span className="text-muted-foreground" id={`${id}-colleague-hint`}>
+          They are asked first, before anybody else approves.
+        </span>
       </label>
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-1 text-sm font-medium">Your duty</legend>
-        <label className="grid gap-1" htmlFor={`${id}-source-date`}>
-          Day
-          <Input
-            id={`${id}-source-date`}
-            name="source_date"
-            required
-            type="date"
-          />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-source-shift`}>
-          Shift code
-          <Input
-            id={`${id}-source-shift`}
-            maxLength={SHIFT_CODE_MAX_LENGTH}
-            name="source_shift_code"
-            required
-          />
-        </label>
-      </fieldset>
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-1 text-sm font-medium">
-          Your colleague&apos;s duty
-        </legend>
-        <label className="grid gap-1" htmlFor={`${id}-target-date`}>
-          Day
-          <Input
-            id={`${id}-target-date`}
-            name="target_date"
-            required
-            type="date"
-          />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-target-shift`}>
-          Shift code
-          <Input
-            id={`${id}-target-shift`}
-            maxLength={SHIFT_CODE_MAX_LENGTH}
-            name="target_shift_code"
-            required
-          />
-        </label>
-      </fieldset>
-      <label className="grid gap-1" htmlFor={`${id}-reason`}>
-        Reason (optional)
+      <Duty
+        date={exchange?.source_date}
+        id={id}
+        legend="Your duty"
+        name="source"
+        shift={exchange?.source_shift_code}
+      />
+      <Duty
+        date={exchange?.target_date}
+        id={id}
+        legend="Your colleague's duty"
+        name="target"
+        shift={exchange?.target_shift_code}
+      />
+      <label className="space-y-1" htmlFor={`${id}-reason`}>
+        <span>Reason (optional)</span>
         <textarea
-          className={`${FIELD_CLASS} py-2`}
+          className={`${SELECT_CLASS} py-2`}
+          defaultValue={exchange?.reason ?? ""}
           id={`${id}-reason`}
           maxLength={SHIFT_EXCHANGE_REASON_MAX_LENGTH}
           name="reason"
           rows={3}
         />
       </label>
+      <CoApproverField choices={coApprovers} id={id} />
       <SignatureField
-        href={signatureHref}
+        href={`/${orgSlug}/me/signature`}
         id={id}
         signature={signature}
-        subject="shift exchange"
+        subject={noun}
       />
-      <div>
-        <Button disabled={pending || signature.state !== "saved"} type="submit">
-          {pending ? "Sending…" : "Sign and send shift exchange"}
-        </Button>
-      </div>
-      {message ? (
-        <p id={`${id}-message`} role="alert">
-          {message}
-        </p>
-      ) : null}
+      <FormButtons
+        canSign={signature.state === "saved"}
+        noun={noun}
+        pending={pending}
+      />
+      {problem ? <p role="alert">{problem}</p> : <SetupMessage state={state} />}
     </AccountForm>
+  );
+}
+
+function Duty({
+  date,
+  id,
+  legend,
+  name,
+  shift,
+}: {
+  date?: string;
+  id: string;
+  legend: string;
+  name: "source" | "target";
+  shift?: string;
+}) {
+  return (
+    <fieldset className="grid gap-4 sm:grid-cols-2">
+      <legend className="mb-1 font-medium">{legend}</legend>
+      <label className="space-y-1" htmlFor={`${id}-${name}-date`}>
+        <span>Day</span>
+        <Input
+          className="min-h-11"
+          defaultValue={date}
+          id={`${id}-${name}-date`}
+          name={`${name}_date`}
+          required
+          type="date"
+        />
+      </label>
+      <label className="space-y-1" htmlFor={`${id}-${name}-shift`}>
+        <span>Shift code</span>
+        <Input
+          className="min-h-11"
+          defaultValue={shift}
+          id={`${id}-${name}-shift`}
+          maxLength={SHIFT_CODE_MAX_LENGTH}
+          name={`${name}_shift_code`}
+          required
+        />
+      </label>
+    </fieldset>
   );
 }

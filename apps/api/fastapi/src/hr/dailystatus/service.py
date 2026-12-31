@@ -3,11 +3,11 @@ import uuid
 from datetime import date
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.auth.policy import require_permission
+from src.auth.policy import has_permission, require_permission
 from src.hr.attendance.models import AttendanceRecord
 from src.hr.constants import (
     ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED,
@@ -20,7 +20,12 @@ from src.hr.exceptions import (
     StatusReportNotFoundError,
 )
 from src.hr.models import EDITABLE_STATUSES, EmploymentRecord, RequestStatus
-from src.hr.organisations import department_for, permitted_departments
+from src.hr.organisations import (
+    department_for,
+    filed_in_organisation,
+    permitted_departments,
+    works_where_filed,
+)
 from src.hr.roster import service as roster_service
 from src.hr.roster.models import (
     ROSTER_VISIBLE_PERIOD_STATUSES,
@@ -304,15 +309,38 @@ async def delete_status_report(
     await session.commit()
 
 
+def _written_by(actor: User) -> ColumnElement[bool]:
+    """Reports the actor wrote, while they work for the organisation they are for."""
+    return and_(
+        StatusReport.submitted_by_user_id == actor.id,
+        works_where_filed(actor, StatusReport.department_id),
+    )
+
+
 async def read_status_report_details(
     *, session: AsyncSession, current_user: User, report_id: uuid.UUID
 ) -> tuple[StatusReport, list[StatusReportEntry]]:
-    require_permission(current_user=current_user, permission_key="status.report.read")
+    reads = has_permission(
+        current_user=current_user, permission_key="status.report.read"
+    )
+    if not reads:
+        # Whoever writes reports can open their own again, to finish or correct it.
+        require_permission(
+            current_user=current_user, permission_key="status.report.create"
+        )
     report = await get_status_report_or_404(
         session=session,
         report_id=report_id,
     )
-    if report.submitted_by_user_id != current_user.id:
+    if not reads:
+        own = await session.scalar(
+            select(StatusReport.id).where(
+                StatusReport.id == report_id, _written_by(current_user)
+            )
+        )
+        if own is None:
+            raise HRPermissionDeniedError(ERROR_STATUS_REPORT_ACTION_NOT_ALLOWED)
+    elif report.submitted_by_user_id != current_user.id:
         # A SELF grant covers the holder's own reports only.
         await require_report_scope(
             session, current_user, report.department_id, "status.report.read"
@@ -339,12 +367,19 @@ async def list_status_reports(
     session: AsyncSession,
     current_user: User,
     department_id: str | None = None,
+    organisation_id: str | None = None,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[StatusReport], int]:
-    require_permission(current_user=current_user, permission_key="status.report.read")
     statement = select(StatusReport)
-    if not current_user.is_superuser:
+    if not has_permission(
+        current_user=current_user, permission_key="status.report.read"
+    ):
+        require_permission(
+            current_user=current_user, permission_key="status.report.create"
+        )
+        statement = statement.where(_written_by(current_user))
+    elif not current_user.is_superuser:
         from src.hr.organisations import organisation_choices
 
         allowed: set[str] = set()
@@ -365,6 +400,10 @@ async def list_status_reports(
             session, current_user, department_id, "status.report.read"
         )
         statement = statement.where(StatusReport.department_id == department_id)
+    if organisation_id is not None:
+        statement = statement.where(
+            filed_in_organisation(StatusReport.department_id, organisation_id)
+        )
     total = await session.scalar(select(func.count()).select_from(statement.subquery()))
     result = await session.execute(
         statement.order_by(StatusReport.created_at.desc()).offset(skip).limit(limit)

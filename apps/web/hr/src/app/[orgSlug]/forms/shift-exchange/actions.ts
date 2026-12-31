@@ -1,192 +1,152 @@
 "use server";
 
+import type { ShiftSwapRequestCreate } from "@barrelsgd/api-client";
+import type { Route } from "next";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { FILED_KINDS } from "@/lib/filed-form-shared";
+import {
+  formToChange,
+  ownDepartment,
+  readSigning,
+  saveForm,
+} from "@/lib/form-save";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
-import { loadMyEmployment } from "@/lib/hr-me-employment";
-import type { ShiftExchangeFields } from "@/lib/hr-shift-exchange";
-import { submitShiftExchange } from "@/lib/hr-shift-exchange";
-import { isUuid } from "@/lib/leave-request-state";
-import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requirePageSession } from "@/lib/page-session";
-import type { ShiftExchangeState } from "@/lib/shift-exchange-state";
+import { exchangeWrites, findExchange } from "@/lib/hr-filed-forms";
+import { formText, openAction, refused } from "@/lib/organisation-action";
+import { isUuid } from "@/lib/page-query";
+import type { SetupFormState } from "@/lib/setup-form-state";
 import {
   checkShiftExchangeFields,
   SHIFT_CODE_MAX_LENGTH,
   SHIFT_EXCHANGE_REASON_MAX_LENGTH,
 } from "@/lib/shift-exchange-state";
 
+const WORDS = FILED_KINDS["shift-exchange"];
 const NO_ACCESS = "You cannot file a shift exchange in this organisation.";
-const TRY_AGAIN = "We could not send your shift exchange just now. Try again.";
 
-type ExchangeInput = Omit<
-  ShiftExchangeFields,
-  "departmentId" | "signatureVersion"
->;
+type Fields = Omit<ShiftSwapRequestCreate, "department_id">;
 
-function text(data: FormData, key: string): string {
-  const value = data.get(key);
-  return typeof value === "string" ? value.trim() : "";
-}
-
-/** The shape checks that need nothing from the API: the first problem wins. */
-function readExchange(
-  data: FormData,
-  selfUserId: string
-): { ok: true; input: ExchangeInput } | { ok: false; message: string } {
-  const counterpartUserId = text(data, "counterpart_user_id");
-  if (!isUuid(counterpartUserId)) {
-    return { ok: false, message: "Choose the colleague to swap with." };
+function readFields(data: FormData, userId: string): Fields | string {
+  const colleague = formText(data, "counterpart_user_id");
+  if (!isUuid(colleague)) {
+    return "Choose the colleague to swap with.";
   }
-  if (counterpartUserId === selfUserId) {
-    return { ok: false, message: "Choose a colleague, not yourself." };
+  if (colleague === userId) {
+    return "Choose a colleague, not yourself.";
   }
-  const input: ExchangeInput = {
-    counterpartUserId,
-    reason: text(data, "reason"),
-    sourceDate: text(data, "source_date"),
-    sourceShiftCode: text(data, "source_shift_code"),
-    targetDate: text(data, "target_date"),
-    targetShiftCode: text(data, "target_shift_code"),
-  };
-  const fieldProblem = checkShiftExchangeFields(input);
-  if (fieldProblem) {
-    return { ok: false, message: fieldProblem };
+  const sourceDate = formText(data, "source_date");
+  const targetDate = formText(data, "target_date");
+  const problem = checkShiftExchangeFields({ sourceDate, targetDate });
+  if (problem) {
+    return problem;
   }
-  if (!(input.sourceShiftCode && input.targetShiftCode)) {
-    return { ok: false, message: "Enter both shift codes." };
+  const sourceShift = formText(data, "source_shift_code");
+  const targetShift = formText(data, "target_shift_code");
+  if (!(sourceShift && targetShift)) {
+    return "Enter both shift codes.";
   }
+  const reason = formText(data, "reason");
   if (
-    input.sourceShiftCode.length > SHIFT_CODE_MAX_LENGTH ||
-    input.targetShiftCode.length > SHIFT_CODE_MAX_LENGTH ||
-    input.reason.length > SHIFT_EXCHANGE_REASON_MAX_LENGTH
+    sourceShift.length > SHIFT_CODE_MAX_LENGTH ||
+    targetShift.length > SHIFT_CODE_MAX_LENGTH ||
+    reason.length > SHIFT_EXCHANGE_REASON_MAX_LENGTH
   ) {
-    return { ok: false, message: "One of the answers is too long." };
+    return "One of the answers is too long.";
   }
-  return { ok: true, input };
+  return {
+    counterpart_user_id: colleague,
+    reason: reason || null,
+    source_date: sourceDate,
+    source_shift_code: sourceShift,
+    swap_type: "TEMPORARY",
+    target_date: targetDate,
+    target_shift_code: targetShift,
+  };
 }
 
-/** The saved signature version the person agreed to apply, or the message to show. */
-function readSignature(
-  data: FormData
-): { ok: true; version: string } | { ok: false; message: string } {
-  const version = text(data, "signature_version");
-  if (!version) {
-    return {
-      ok: false,
-      message: "Save your signature before you send a shift exchange.",
-    };
+/** Why the colleague cannot be chosen, or null when they work in the department. */
+async function colleagueProblem(
+  accessToken: string,
+  departmentId: string,
+  userId: string,
+  colleague: string
+): Promise<string | null> {
+  const load = await loadCoApproverChoices(accessToken, departmentId, userId);
+  if (!load.ok) {
+    return load.reason === "unavailable"
+      ? "We could not save your shift exchange just now. Try again."
+      : NO_ACCESS;
   }
-  if (!isUuid(version) || data.get("sign_consent") !== "on") {
-    return {
-      ok: false,
-      message: "Tick the box to sign this exchange with your saved signature.",
-    };
-  }
-  return { ok: true, version };
+  return load.choices.some((choice) => choice.userId === colleague)
+    ? null
+    : "Choose a colleague from your own department.";
 }
 
 /**
- * File a shift exchange for the signed-in person. The organisation comes from
- * the slug and is checked against the person's own list; the requester is the
- * session user, the department comes from their own employment read again
- * here, and the colleague must be on that department's own member list, never
- * taken on trust from the form. The signing consent sends the saved signature
- * version the page showed. The API decides every rule beyond these shapes.
+ * Save a shift exchange of the signed-in person as a draft, or sign and send it; `intent`
+ * is the button. The department comes from their own employment and the colleague must be
+ * on that department's own list, both read here, never taken on trust from the form. The
+ * API checks the duties, and asks the colleague first.
  */
-export async function fileShiftExchangeAction(
-  orgSlug: string,
-  _previous: ShiftExchangeState,
+export async function saveExchangeAction(
+  _previous: SetupFormState,
   data: FormData
-): Promise<ShiftExchangeState> {
-  const { refusal, session } = await requirePageSession(
-    `/${orgSlug}/forms/shift-exchange`,
-    data
+): Promise<SetupFormState> {
+  const opened = await openAction(
+    formText(data, "org_slug"),
+    "forms/shift-exchange",
+    data,
+    NO_ACCESS
   );
-  if (refusal) {
-    return { status: "error", message: refusal };
+  if (!opened.ok) {
+    return opened.state;
   }
-  const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
-  if (access.state !== "granted") {
-    return { status: "error", message: NO_ACCESS };
+  const { accessToken, organisation, userId } = opened;
+  const fields = readFields(data, userId);
+  if (typeof fields === "string") {
+    return refused(fields);
   }
-
-  const read = readExchange(data, session.userId);
-  if (!read.ok) {
-    return { status: "error", message: read.message };
+  const sending = data.get("intent") !== "draft";
+  const signing = sending ? readSigning(data, userId, WORDS) : null;
+  if (signing && !signing.ok) {
+    return refused(signing.message);
   }
-  const signature = readSignature(data);
-  if (!signature.ok) {
-    return { status: "error", message: signature.message };
+  const department = await ownDepartment(accessToken, organisation.id, WORDS);
+  if (!department.ok) {
+    return refused(department.message);
   }
-
-  const employment = await loadMyEmployment(
-    session.accessToken,
-    access.organisation.id
+  const problem = await colleagueProblem(
+    accessToken,
+    department.value,
+    userId,
+    fields.counterpart_user_id
   );
-  if (!employment.ok) {
-    if (employment.reason === "unavailable") {
-      return { status: "error", message: TRY_AGAIN };
-    }
-    if (employment.reason === "not-employed") {
-      return {
-        status: "error",
-        message: "You have no current employment record in this organisation.",
-      };
-    }
-    return { status: "error", message: NO_ACCESS };
+  if (problem) {
+    return refused(problem);
   }
-  const departmentId = employment.employment.department_id;
-  if (!departmentId) {
-    return {
-      status: "error",
-      message:
-        "Your employment record has no department yet. Ask HR to add one.",
-    };
-  }
-
-  const colleagues = await loadCoApproverChoices(
-    session.accessToken,
-    departmentId,
-    session.userId
-  );
-  if (!colleagues.ok) {
-    return {
-      status: "error",
-      message: colleagues.reason === "unavailable" ? TRY_AGAIN : NO_ACCESS,
-    };
-  }
-  if (
-    !colleagues.choices.some(
-      (choice) => choice.userId === read.input.counterpartUserId
-    )
-  ) {
-    return {
-      status: "error",
-      message: "Choose a colleague from your own department.",
-    };
-  }
-
-  const outcome = await submitShiftExchange(session.accessToken, {
-    ...read.input,
-    departmentId,
-    signatureVersion: signature.version,
+  const existing = await formToChange({
+    data,
+    departmentId: department.value,
+    find: (id) => findExchange(accessToken, organisation.id, id),
+    author: (exchange) => exchange.requesting_user_id,
+    userId,
+    words: WORDS,
   });
-  if (outcome.ok) {
-    revalidatePath(`/${orgSlug}/forms/shift-exchange`);
-    return {
-      status: "done",
-      message:
-        "Your shift exchange was sent. Your colleague and the approvers must agree before it takes effect.",
-    };
+  if (!existing.ok) {
+    return refused(existing.message);
   }
-  if (outcome.reason === "refused") {
-    return { status: "error", message: outcome.message };
-  }
-  if (outcome.reason === "invalid") {
-    return {
-      status: "error",
-      message: "Check the days, shifts and colleague.",
-    };
-  }
-  return { status: "error", message: TRY_AGAIN };
+  const failure = await saveForm({
+    body: { ...fields, department_id: department.value },
+    exists: existing.value !== null,
+    signed: signing?.value ?? null,
+    words: WORDS,
+    writes: exchangeWrites(accessToken, existing.value?.id ?? ""),
+  });
+  const path = `/${organisation.slug}/forms/shift-exchange`;
+  // Also after a refusal: the change may be saved although it was not sent.
+  revalidatePath(path, "layout");
+  return failure
+    ? refused(failure)
+    : redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
 }

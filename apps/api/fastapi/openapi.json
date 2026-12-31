@@ -40342,7 +40342,7 @@
           "hr-absentee"
         ],
         "summary": "List absentee reports",
-        "description": "List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access.",
+        "description": "List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access. organisation_id keeps only the forms filed in that organisation.",
         "operationId": "hrGetAbsenteeReports",
         "security": [
           {
@@ -40365,6 +40365,24 @@
               ],
               "title": "Department Id"
             }
+          },
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only forms filed in this organisation's departments",
+              "title": "Organisation Id"
+            },
+            "description": "Only forms filed in this organisation's departments"
           },
           {
             "name": "page",
@@ -40816,7 +40834,7 @@
           "hr-exchange"
         ],
         "summary": "List my shift swap requests",
-        "description": "Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only.",
+        "description": "Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only. organisation_id keeps only the requests filed in that organisation.",
         "operationId": "hrListMyShiftSwaps",
         "security": [
           {
@@ -40824,6 +40842,24 @@
           }
         ],
         "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only forms filed in this organisation's departments",
+              "title": "Organisation Id"
+            },
+            "description": "Only forms filed in this organisation's departments"
+          },
           {
             "name": "page",
             "in": "query",
@@ -41731,7 +41767,7 @@
           "hr-dailystatus"
         ],
         "summary": "List status reports",
-        "description": "List status reports. Requires status.report.read permission. Optionally filter by department_id.",
+        "description": "List status reports. Requires status.report.read permission; with status.report.create alone the list holds the caller's own reports. Optionally filter by department_id (needs status.report.read) or organisation_id.",
         "operationId": "hrGetStatusReports",
         "security": [
           {
@@ -41754,6 +41790,24 @@
               ],
               "title": "Department Id"
             }
+          },
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only forms filed in this organisation's departments",
+              "title": "Organisation Id"
+            },
+            "description": "Only forms filed in this organisation's departments"
           },
           {
             "name": "page",
@@ -42110,7 +42164,7 @@
           "hr-dailystatus"
         ],
         "summary": "Get status report details",
-        "description": "Return a status report with its personnel entries. Requires status.report.read permission.",
+        "description": "Return a status report with its personnel entries. Requires status.report.read permission; the author may read it with status.report.create.",
         "operationId": "hrGetStatusReport",
         "security": [
           {

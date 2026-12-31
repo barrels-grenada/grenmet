@@ -2013,6 +2013,12 @@ fails if a key used in code is missing from the catalog). Routers:
 `profile`, `rosters`, `calendar`, `timesheets`, `attendance`, `leave-requests`, `shift-swaps`,
 `absentee-reports`, `status-reports`, `parking-permits`, `documents`, `workflows`.
 
+`GET /absentee-reports`, `GET /shift-swaps/me` and `GET /status-reports` take
+`organisation_id` and then hold only the forms filed in that organisation's departments;
+it never adds rows. `GET /status-reports` and `GET /status-reports/{id}` need
+`status.report.read`; somebody with only `status.report.create` gets the reports they
+wrote themselves, in organisations they work for.
+
 ### Roster periods and their actions
 
 Every roster period (`RosterPeriodPublic`) carries `allowed_actions`: `edit` (draft or published), `publish` (draft only) and `close` (published only). It is computed from the status alone; the department scope, the roster rule warnings and the override reason are still checked when the action is taken. The duty roster reads it, so the screen and the API cannot disagree.

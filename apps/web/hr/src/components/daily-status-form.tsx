@@ -1,55 +1,298 @@
 "use client";
 
-import type { StatusStaffingEntry } from "@barrelsgd/api-client";
-import { Button } from "@barrelsgd/ui/components/ui/button";
-import type { Route } from "next";
-import Link from "next/link";
-import { useActionState, useId } from "react";
-import { fileDailyStatusAction } from "@/app/[orgSlug]/forms/status/actions";
+import type { StatusReportPublic } from "@barrelsgd/api-client";
+import { Input } from "@barrelsgd/ui/components/ui/input";
+import { useId } from "react";
+import { saveStatusAction } from "@/app/[orgSlug]/forms/status/actions";
 import { AccountForm } from "@/components/account-form";
-import type { DailyStatusState } from "@/lib/daily-status-state";
+import { FormButtons } from "@/components/form-parts";
+import type {
+  CoApproverChoices,
+  SignatureChoice,
+} from "@/components/leave-request-form";
 import {
-  DAILY_STATUS_IDLE,
+  CoApproverField,
+  SignatureField,
+} from "@/components/leave-request-form";
+import {
+  HiddenFields,
+  SELECT_CLASS,
+  SetupMessage,
+} from "@/components/setup-field";
+import type { StatusPerson, StatusShift } from "@/lib/daily-status-state";
+import {
+  NOT_ON_SHIFT,
   PERSONNEL_STATUS_LABELS,
   PERSONNEL_STATUSES,
+  SHIFT_LABELS,
+  STATUS_NOTES_MAX_LENGTH,
   STATUS_REMARKS_MAX_LENGTH,
   STATUS_TEXT_MAX_LENGTH,
 } from "@/lib/daily-status-state";
-import type { SignatureChoice } from "./leave-request-form";
-import { SignatureField } from "./leave-request-form";
+import { FILED_KINDS } from "@/lib/filed-form-shared";
+import { formatRecordDate } from "@/lib/my-record-format";
+import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
+import { useKeptForm } from "@/lib/use-kept-form";
 
-const FIELD_CLASS =
-  "border-input bg-background block min-h-11 w-full rounded-md border px-3";
+const { noun } = FILED_KINDS.status;
+
+/**
+ * A daily status report, new or one to finish, for a day and shift that are already
+ * chosen. The people come from the published roster, not from attendance, so whoever is
+ * not known to be away starts as not confirmed. Each explanation is always shown and only
+ * the one that goes with an answer is needed.
+ */
+export function DailyStatusForm({
+  coApprovers,
+  date,
+  departmentName,
+  orgSlug,
+  people,
+  report,
+  shift,
+  signature,
+}: {
+  coApprovers: CoApproverChoices;
+  date: string;
+  departmentName: string;
+  orgSlug: string;
+  people: StatusPerson[];
+  /** The report that is changed; absent for a new one. */
+  report?: StatusReportPublic;
+  shift: StatusShift;
+  signature: SignatureChoice;
+}) {
+  const id = useId();
+  const { form, pending, state } = useKeptForm(
+    saveStatusAction,
+    SETUP_FORM_IDLE
+  );
+  return (
+    <AccountForm
+      {...form}
+      aria-label="Daily status report"
+      className="grid max-w-xl gap-5 text-sm"
+      state={state}
+    >
+      <HiddenFields
+        values={{
+          form_id: report?.id ?? "",
+          org_slug: orgSlug,
+          report_date: date,
+          shift_code: shift,
+          shown_at: report?.updated_at ?? "",
+        }}
+      />
+      <div>
+        <p>{departmentName}</p>
+        <p className="font-medium">
+          {formatRecordDate(date)}, {SHIFT_LABELS[shift]}
+        </p>
+      </div>
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 font-medium">People on this shift</legend>
+        {people.length === 0 ? (
+          <p className="text-muted-foreground">
+            No one is rostered on this shift.
+          </p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {people.map((person) => (
+              <Person id={id} key={person.userId} person={person} />
+            ))}
+          </ul>
+        )}
+      </fieldset>
+      <Explain
+        id={id}
+        label="Absenteeism (optional)"
+        name="personnel_summary"
+        value={report?.personnel_summary}
+      />
+      <YesNo
+        id={id}
+        label="Did all personnel report on time?"
+        name="all_personnel_reported_on_time"
+        value={report?.all_personnel_reported_on_time}
+      />
+      <Explain
+        id={id}
+        label="If not, who and why"
+        name="personnel_explanation"
+        value={report?.personnel_explanation}
+      />
+      <YesNo
+        id={id}
+        label="Were operations affected?"
+        name="affected_operations"
+        value={report?.affected_operations}
+      />
+      <Explain
+        id={id}
+        label="If so, how"
+        name="affected_operations_explanation"
+        value={report?.affected_operations_explanation}
+      />
+      <YesNo
+        id={id}
+        label="Is all equipment operational?"
+        name="all_equipment_operational"
+        value={report?.all_equipment_operational}
+      />
+      <Explain
+        id={id}
+        label="If not, the issue"
+        name="equipment_issue_reason"
+        value={report?.equipment_issue_reason}
+      />
+      <Explain
+        id={id}
+        label="Remedy or action pending"
+        name="equipment_remedy_action"
+        value={report?.equipment_remedy_action}
+      />
+      <YesNo
+        id={id}
+        label="Are all incident or accident reports submitted?"
+        name="incident_reports_submitted"
+        value={report?.incident_reports_submitted}
+      />
+      <Explain
+        id={id}
+        label="If not, why"
+        name="incident_explanation"
+        value={report?.incident_explanation}
+      />
+      <Explain
+        id={id}
+        label="General remarks (optional)"
+        maxLength={STATUS_REMARKS_MAX_LENGTH}
+        name="general_remarks"
+        value={report?.general_remarks}
+      />
+      <CoApproverField choices={coApprovers} id={id} />
+      <SignatureField
+        href={`/${orgSlug}/me/signature`}
+        id={id}
+        signature={signature}
+        subject={noun}
+      />
+      <FormButtons
+        canSign={signature.state === "saved"}
+        noun={noun}
+        pending={pending}
+      />
+      <SetupMessage state={state} />
+    </AccountForm>
+  );
+}
+
+function Person({ id, person }: { id: string; person: StatusPerson }) {
+  const { arrival, departure, name, notes, offRoster, status, userId } = person;
+  const field = `${id}-${userId}`;
+  return (
+    <li className="grid gap-1 px-4 py-3">
+      <div className="grid gap-1 sm:grid-cols-2 sm:items-center">
+        <label className="wrap-anywhere" htmlFor={field}>
+          {name}
+        </label>
+        <select
+          className={SELECT_CLASS}
+          defaultValue={status}
+          id={field}
+          name={`status_${userId}`}
+        >
+          {PERSONNEL_STATUSES.map((item) => (
+            <option key={item} value={item}>
+              {PERSONNEL_STATUS_LABELS[item]}
+            </option>
+          ))}
+          {offRoster ? (
+            <option value={NOT_ON_SHIFT}>Not on this shift, take off</option>
+          ) : null}
+        </select>
+      </div>
+      {offRoster ? (
+        <p className="text-muted-foreground">Not on the published roster.</p>
+      ) : null}
+      <details>
+        <summary className="flex min-h-11 w-fit cursor-pointer items-center underline underline-offset-4">
+          <span>
+            Times and note<span className="sr-only"> of {name}</span>
+          </span>
+        </summary>
+        <div className="grid grid-cols-2 gap-4 pb-1">
+          <label className="space-y-1" htmlFor={`${field}-arrival`}>
+            <span>Arrived</span>
+            <Input
+              className="min-h-11"
+              defaultValue={arrival}
+              id={`${field}-arrival`}
+              name={`arrival_${userId}`}
+              type="time"
+            />
+          </label>
+          <label className="space-y-1" htmlFor={`${field}-departure`}>
+            <span>Left</span>
+            <Input
+              className="min-h-11"
+              defaultValue={departure}
+              id={`${field}-departure`}
+              name={`departure_${userId}`}
+              type="time"
+            />
+          </label>
+          <label className="col-span-2 space-y-1" htmlFor={`${field}-notes`}>
+            <span>Note</span>
+            <Input
+              className="min-h-11"
+              defaultValue={notes}
+              id={`${field}-notes`}
+              maxLength={STATUS_NOTES_MAX_LENGTH}
+              name={`notes_${userId}`}
+            />
+          </label>
+        </div>
+      </details>
+    </li>
+  );
+}
 
 function YesNo({
   id,
   label,
   name,
+  value,
 }: {
   id: string;
   label: string;
   name: string;
+  value?: boolean | null;
 }) {
   return (
     <fieldset className="grid gap-1">
-      <legend className="text-sm font-medium">{label}</legend>
+      <legend className="font-medium">{label}</legend>
       <div className="flex gap-6">
-        {["Yes", "No"].map((answer) => (
-          <label
-            className="flex min-h-11 items-center gap-2"
-            htmlFor={`${id}-${name}-${answer}`}
-            key={answer}
-          >
-            <input
-              id={`${id}-${name}-${answer}`}
-              name={name}
-              required
-              type="radio"
-              value={answer}
-            />
-            {answer}
-          </label>
-        ))}
+        {[true, false].map((answer) => {
+          const word = answer ? "Yes" : "No";
+          return (
+            <label
+              className="flex min-h-11 items-center gap-2"
+              htmlFor={`${id}-${name}-${word}`}
+              key={word}
+            >
+              <input
+                defaultChecked={value === answer}
+                id={`${id}-${name}-${word}`}
+                name={name}
+                required
+                type="radio"
+                value={word}
+              />
+              {word}
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );
@@ -58,189 +301,27 @@ function YesNo({
 function Explain({
   id,
   label,
+  maxLength = STATUS_TEXT_MAX_LENGTH,
   name,
+  value,
 }: {
   id: string;
   label: string;
+  maxLength?: number;
   name: string;
+  value?: string | null;
 }) {
   return (
-    <label className="grid gap-1" htmlFor={`${id}-${name}`}>
-      {label}
+    <label className="space-y-1" htmlFor={`${id}-${name}`}>
+      <span>{label}</span>
       <textarea
-        className={`${FIELD_CLASS} py-2`}
+        className={`${SELECT_CLASS} py-2`}
+        defaultValue={value ?? ""}
         id={`${id}-${name}`}
-        maxLength={STATUS_TEXT_MAX_LENGTH}
+        maxLength={maxLength}
         name={name}
         rows={2}
       />
     </label>
-  );
-}
-
-/**
- * The daily status report form (step 2: the day and shift are already picked
- * and the roster read). A plain form with a server action, so it works with
- * scripts off. Each explanation box is always shown and only the one that goes
- * with an answer is needed; the action checks that. The people listed come
- * from the planned roster, not attendance, so each status starts unconfirmed
- * unless attendance already confirmed it.
- */
-export function DailyStatusForm({
-  date,
-  departmentName,
-  entries,
-  orgSlug,
-  shift,
-  signature,
-  signatureHref,
-}: {
-  date: string;
-  departmentName: string;
-  entries: StatusStaffingEntry[];
-  orgSlug: string;
-  shift: string;
-  signature: SignatureChoice;
-  signatureHref?: string;
-}) {
-  const id = useId();
-  const [state, action, pending] = useActionState<DailyStatusState, FormData>(
-    fileDailyStatusAction.bind(null, orgSlug),
-    DAILY_STATUS_IDLE
-  );
-
-  if (state.status === "done") {
-    return (
-      <section aria-labelledby={`${id}-done`} className="space-y-2">
-        <h2 className="text-lg font-semibold" id={`${id}-done`}>
-          Report sent
-        </h2>
-        <p role="status">{state.message}</p>
-        <Link
-          className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
-          href={`/${orgSlug}/forms` as Route}
-        >
-          Back to HR forms
-        </Link>
-      </section>
-    );
-  }
-
-  return (
-    <AccountForm
-      action={action}
-      aria-describedby={state.status === "error" ? `${id}-message` : undefined}
-      className="grid max-w-xl gap-4"
-      state={state}
-    >
-      <input name="report_date" type="hidden" value={date} />
-      <input name="shift_code" type="hidden" value={shift} />
-      <div className="space-y-1">
-        <p className="text-sm font-medium">Department</p>
-        <p>
-          {departmentName}, {date}, shift {shift}
-        </p>
-      </div>
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Personnel on this shift</legend>
-        {entries.length === 0 ? (
-          <p className="text-muted-foreground">
-            No one is rostered on this shift.
-          </p>
-        ) : (
-          <ul className="grid gap-2">
-            {entries.map((person) => (
-              <li
-                className="grid gap-1 sm:grid-cols-2 sm:items-center"
-                key={person.user_id}
-              >
-                <label htmlFor={`${id}-${person.user_id}`}>
-                  {person.employee_name}
-                </label>
-                <select
-                  className={FIELD_CLASS}
-                  defaultValue={person.personnel_status}
-                  id={`${id}-${person.user_id}`}
-                  name={`status_${person.user_id}`}
-                >
-                  {PERSONNEL_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {PERSONNEL_STATUS_LABELS[status]}
-                    </option>
-                  ))}
-                </select>
-              </li>
-            ))}
-          </ul>
-        )}
-      </fieldset>
-      <YesNo
-        id={id}
-        label="Did all personnel report on time?"
-        name="all_personnel_reported_on_time"
-      />
-      <Explain
-        id={id}
-        label="If not, who and why"
-        name="personnel_explanation"
-      />
-      <YesNo
-        id={id}
-        label="Were operations affected?"
-        name="affected_operations"
-      />
-      <Explain
-        id={id}
-        label="If so, how"
-        name="affected_operations_explanation"
-      />
-      <YesNo
-        id={id}
-        label="Is all equipment operational?"
-        name="all_equipment_operational"
-      />
-      <Explain
-        id={id}
-        label="If not, the issue"
-        name="equipment_issue_reason"
-      />
-      <Explain
-        id={id}
-        label="Remedy or action pending"
-        name="equipment_remedy_action"
-      />
-      <YesNo
-        id={id}
-        label="Are all incident or accident reports submitted?"
-        name="incident_reports_submitted"
-      />
-      <Explain id={id} label="If not, why" name="incident_explanation" />
-      <label className="grid gap-1" htmlFor={`${id}-remarks`}>
-        General remarks (optional)
-        <textarea
-          className={`${FIELD_CLASS} py-2`}
-          id={`${id}-remarks`}
-          maxLength={STATUS_REMARKS_MAX_LENGTH}
-          name="general_remarks"
-          rows={3}
-        />
-      </label>
-      <SignatureField
-        href={signatureHref}
-        id={id}
-        signature={signature}
-        subject="daily status report"
-      />
-      <div>
-        <Button disabled={pending || signature.state !== "saved"} type="submit">
-          {pending ? "Sending…" : "Sign and send daily status report"}
-        </Button>
-      </div>
-      {state.status === "error" ? (
-        <p id={`${id}-message`} role="alert">
-          {state.message}
-        </p>
-      ) : null}
-    </AccountForm>
   );
 }

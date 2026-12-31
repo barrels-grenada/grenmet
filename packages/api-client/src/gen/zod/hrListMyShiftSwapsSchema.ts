@@ -9,6 +9,14 @@ import { shiftSwapRequestsPublicSchema } from "./shiftSwapRequestsPublicSchema.j
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Organisation Id
+ * Only forms filed in this organisation's departments
+ */
+export const hrListMyShiftSwapsQueryOrganisationIdSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -63,6 +71,7 @@ export const hrListMyShiftSwapsErrorSchema = z.union([
 ]);
 
 export const hrListMyShiftSwapsQuerySchema = z.object({
+  organisation_id: hrListMyShiftSwapsQueryOrganisationIdSchema,
   page: hrListMyShiftSwapsQueryPageSchema,
   size: hrListMyShiftSwapsQuerySizeSchema,
 });

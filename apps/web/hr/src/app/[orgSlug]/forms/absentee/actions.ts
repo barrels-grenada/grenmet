@@ -1,138 +1,136 @@
 "use server";
 
+import type { AbsenteeReportCreate } from "@barrelsgd/api-client";
 import { absenceReasonSchema } from "@barrelsgd/api-client";
+import type { Route } from "next";
 import { revalidatePath } from "next/cache";
-import type { AbsenteeReportState } from "@/lib/absentee-report-state";
+import { redirect } from "next/navigation";
 import {
   ABSENTEE_NOTES_MAX_LENGTH,
   CONTACT_METHOD_MAX_LENGTH,
   checkAbsenteeFields,
   SHIFT_CODE_MAX_LENGTH,
 } from "@/lib/absentee-report-state";
-import { submitAbsenteeReport } from "@/lib/hr-absentee-report";
-import { loadMyEmployment } from "@/lib/hr-me-employment";
-import { isUuid } from "@/lib/leave-request-state";
-import { resolveOrganisationAccess } from "@/lib/organisation-access";
-import { requirePageSession } from "@/lib/page-session";
+import { FILED_KINDS } from "@/lib/filed-form-shared";
+import {
+  formToChange,
+  ownDepartment,
+  readSigning,
+  saveForm,
+} from "@/lib/form-save";
+import { absenceWrites, findAbsence } from "@/lib/hr-filed-forms";
+import { formText, openAction, refused } from "@/lib/organisation-action";
+import { isUuid } from "@/lib/page-query";
+import type { SetupFormState } from "@/lib/setup-form-state";
 
+const WORDS = FILED_KINDS.absentee;
 const NO_ACCESS = "You cannot file an absentee report in this organisation.";
-const TRY_AGAIN = "We could not send your absentee report just now. Try again.";
+type Fields = Omit<AbsenteeReportCreate, "department_id" | "user_id">;
 
-function text(data: FormData, key: string): string {
-  const value = data.get(key);
-  return typeof value === "string" ? value.trim() : "";
+function readFields(data: FormData): Fields | string {
+  const reason = absenceReasonSchema.safeParse(formText(data, "reason"));
+  if (!reason.success) {
+    return "Choose a reason.";
+  }
+  const reportDate = formText(data, "report_date");
+  const startTime = formText(data, "start_time");
+  const endTime = formText(data, "end_time");
+  const problem = checkAbsenteeFields({ endTime, reportDate, startTime });
+  if (problem) {
+    return problem;
+  }
+  const notes = formText(data, "notes");
+  const shift = formText(data, "expected_shift_code");
+  const method = formText(data, "contact_method");
+  if (
+    notes.length > ABSENTEE_NOTES_MAX_LENGTH ||
+    shift.length > SHIFT_CODE_MAX_LENGTH ||
+    method.length > CONTACT_METHOD_MAX_LENGTH
+  ) {
+    return "One of the answers is too long.";
+  }
+  const contacted = data.get("contact_attempted") === "on";
+  return {
+    absence_end_time: endTime || null,
+    absence_start_time: startTime || null,
+    contact_attempted: contacted,
+    contact_method: contacted ? method || null : null,
+    expected_shift_code: shift || null,
+    notes: notes || null,
+    reason: reason.data,
+    report_date: reportDate,
+  };
 }
 
 /**
- * File an absentee report for the signed-in person. The organisation comes from
- * the slug and is checked against the person's own list; the person is the
- * session user and the department comes from their own employment read again
- * here, never from the form. The signing consent sends the saved signature
- * version the page showed. The API decides every rule beyond these shapes.
+ * Save an absentee report as a draft, or sign and send it; `intent` is the button. It is
+ * about the signed-in person, or a colleague they choose: the API decides for whom they
+ * may report. The department comes from their own employment, read here, never from the
+ * form.
  */
-export async function fileAbsenteeReportAction(
-  orgSlug: string,
-  _previous: AbsenteeReportState,
+export async function saveAbsenteeAction(
+  _previous: SetupFormState,
   data: FormData
-): Promise<AbsenteeReportState> {
-  const { refusal, session } = await requirePageSession(
-    `/${orgSlug}/forms/absentee`,
-    data
+): Promise<SetupFormState> {
+  const opened = await openAction(
+    formText(data, "org_slug"),
+    "forms/absentee",
+    data,
+    NO_ACCESS
   );
-  if (refusal) {
-    return { status: "error", message: refusal };
+  if (!opened.ok) {
+    return opened.state;
   }
-  const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
-  if (access.state !== "granted") {
-    return { status: "error", message: NO_ACCESS };
+  const { accessToken, organisation, userId } = opened;
+  const fields = readFields(data);
+  if (typeof fields === "string") {
+    return refused(fields);
   }
-
-  const reason = absenceReasonSchema.safeParse(text(data, "reason"));
-  if (!reason.success) {
-    return { status: "error", message: "Choose a reason." };
+  const absent = formText(data, "user_id") || userId;
+  if (!isUuid(absent)) {
+    return refused("Choose who was absent.");
   }
-  const reportDate = text(data, "report_date");
-  const startTime = text(data, "start_time");
-  const endTime = text(data, "end_time");
-  const fieldProblem = checkAbsenteeFields({ endTime, reportDate, startTime });
-  if (fieldProblem) {
-    return { status: "error", message: fieldProblem };
+  const sending = data.get("intent") !== "draft";
+  const signing = sending ? readSigning(data, userId, WORDS) : null;
+  if (signing && !signing.ok) {
+    return refused(signing.message);
   }
-  const notes = text(data, "notes");
-  const expectedShiftCode = text(data, "expected_shift_code");
-  const contactMethod = text(data, "contact_method");
-  if (
-    notes.length > ABSENTEE_NOTES_MAX_LENGTH ||
-    expectedShiftCode.length > SHIFT_CODE_MAX_LENGTH ||
-    contactMethod.length > CONTACT_METHOD_MAX_LENGTH
-  ) {
-    return { status: "error", message: "One of the answers is too long." };
+  const department = await ownDepartment(accessToken, organisation.id, WORDS);
+  if (!department.ok) {
+    return refused(department.message);
   }
-
-  const signatureVersion = text(data, "signature_version");
-  if (!signatureVersion) {
-    return {
-      status: "error",
-      message: "Save your signature before you send an absentee report.",
-    };
-  }
-  if (!isUuid(signatureVersion) || data.get("sign_consent") !== "on") {
-    return {
-      status: "error",
-      message: "Tick the box to sign this report with your saved signature.",
-    };
-  }
-
-  const employment = await loadMyEmployment(
-    session.accessToken,
-    access.organisation.id
-  );
-  if (!employment.ok) {
-    if (employment.reason === "unavailable") {
-      return { status: "error", message: TRY_AGAIN };
-    }
-    if (employment.reason === "not-employed") {
-      return {
-        status: "error",
-        message: "You have no current employment record in this organisation.",
-      };
-    }
-    return { status: "error", message: NO_ACCESS };
-  }
-  const departmentId = employment.employment.department_id;
-  if (!departmentId) {
-    return {
-      status: "error",
-      message:
-        "Your employment record has no department yet. Ask HR to add one.",
-    };
-  }
-
-  const outcome = await submitAbsenteeReport(session.accessToken, {
-    contactAttempted: data.get("contact_attempted") === "on",
-    contactMethod,
-    departmentId,
-    endTime,
-    expectedShiftCode,
-    notes,
-    reason: reason.data,
-    reportDate,
-    signatureVersion,
-    startTime,
-    userId: session.userId,
+  const existing = await formToChange({
+    data,
+    departmentId: department.value,
+    find: (id) => findAbsence(accessToken, organisation.id, id),
+    author: (report) => report.submitted_by_user_id,
+    userId,
+    words: WORDS,
   });
-  if (outcome.ok) {
-    revalidatePath(`/${orgSlug}/forms/absentee`);
-    return {
-      status: "done",
-      message: "Your absentee report was sent and is waiting for approval.",
-    };
+  if (!existing.ok) {
+    return refused(existing.message);
   }
-  if (outcome.reason === "refused") {
-    return { status: "error", message: outcome.message };
-  }
-  if (outcome.reason === "invalid") {
-    return { status: "error", message: "Check the date, times and reason." };
-  }
-  return { status: "error", message: TRY_AGAIN };
+  const report = existing.value;
+  const failure = await saveForm({
+    body: {
+      ...fields,
+      department_id: department.value,
+      user_id: absent,
+      // Not asked here, so it goes back as it was.
+      ...(report?.user_id === absent && {
+        replacement_arranged: report.replacement_arranged,
+        replacement_user_id: report.replacement_user_id,
+      }),
+    },
+    exists: report !== null,
+    signed: signing?.value ?? null,
+    words: WORDS,
+    writes: absenceWrites(accessToken, report?.id ?? ""),
+  });
+  const path = `/${organisation.slug}/forms/absentee`;
+  // Also after a refusal: the change may be saved although it was not sent.
+  revalidatePath(path, "layout");
+  return failure
+    ? refused(failure)
+    : redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
 }

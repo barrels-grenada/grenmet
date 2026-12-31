@@ -79,7 +79,11 @@ export function useCutNotice(maxLength: number) {
     ) : null,
     /** The notice goes once most of the pasted text is gone, not at the first correction. */
     onInput(event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) {
-      if (event.currentTarget.value.length < maxLength / 2) setCut(false);
+      const undone =
+        (event.nativeEvent as InputEvent).inputType === "historyUndo";
+      if (undone || event.currentTarget.value.length < maxLength / 2) {
+        setCut(false);
+      }
     },
     onPaste(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
       const field = event.currentTarget;

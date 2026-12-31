@@ -247,6 +247,7 @@ export function DeliverDialog({
     )
   );
   const [note, setNote] = useState("");
+  // The stock record holds 500 characters, with the requisition number in front.
   const cut = useCutNotice(400);
   const { close, error, pending, save } = useAction(
     onClose,

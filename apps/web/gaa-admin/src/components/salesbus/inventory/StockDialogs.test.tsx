@@ -175,6 +175,14 @@ it("says when a pasted reason does not fit", () => {
   expect(screen.getByRole("status")).toBeInTheDocument();
   fireEvent.input(reason, { target: { value: "Delivery note 4411" } });
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+  paste("a".repeat(501));
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  fireEvent.input(reason, {
+    inputType: "historyUndo",
+    target: { value: "a".repeat(300) },
+  });
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
 it.each([

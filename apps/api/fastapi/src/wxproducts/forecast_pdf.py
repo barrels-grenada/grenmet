@@ -28,7 +28,7 @@ from src.product_values import optional_number, period_values
 from src.sectors import SECTORS, parse_sectors
 from src.sheet_format import clock, moment, period_end
 from src.sheet_format import when as _when
-from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX
+from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX, colour_for
 
 from . import tropical_sheet, weather_sheet
 from .exceptions import UnsupportedSheetKind
@@ -269,6 +269,20 @@ def _stylesheet(name: str = "sheet.css") -> CSS:
 
 
 def _matrix(items: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """The squares, each with the numbers of its alerts.
+
+    The likelihood and impact of a warning can be read from its CAP words, and then
+    their square can have another colour than the one the warning was issued with. That
+    colour counts: such an alert gets no mark, and `unmarked` lets the page say so.
+    """
+    for item in items:
+        likelihood, impact = item.get("likelihood"), item.get("impact")
+        item["unmarked"] = bool(
+            item.get("colour")
+            and likelihood in LIKELIHOODS
+            and impact in IMPACTS
+            and colour_for(likelihood, impact) != item["colour"]
+        )
     rows = []
     for likelihood_index in reversed(range(4)):
         row = []
@@ -276,7 +290,8 @@ def _matrix(items: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
             marks = [
                 number
                 for number, item in enumerate(items, start=1)
-                if item.get("likelihood") == LIKELIHOODS[likelihood_index]
+                if not item["unmarked"]
+                and item.get("likelihood") == LIKELIHOODS[likelihood_index]
                 and item.get("impact") == IMPACTS[impact_index]
             ]
             row.append({"colour": colour, "marks": marks})

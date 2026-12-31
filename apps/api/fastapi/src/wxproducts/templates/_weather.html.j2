@@ -63,13 +63,19 @@
       <div class="legend">
         {% if alerts | length == 1 %}
         {% set item = alerts[0] %}
-        <p><span class="key risk-{{ item.colour or 'grey' }}">{% if item.likelihood and item.impact %}{{ picture("tick", "this alert", tone_for(item.colour)) }}{% endif %}</span><span>{% if item.likelihood and item.impact %}{{ item.likelihood }} likelihood of {{ item.impact | lower }} impact{% else %}{{ item.rating }}{% endif %}</span></p>
+        <p><span class="key risk-{{ item.colour or 'grey' }}">{% if item.likelihood and item.impact and not item.unmarked %}{{ picture("tick", "this alert", tone_for(item.colour)) }}{% endif %}</span><span>{% if item.likelihood and item.impact %}{{ item.likelihood }} likelihood of {{ item.impact | lower }} impact{% else %}{{ item.rating }}{% endif %}{% if item.unmarked %}. No square is marked: the alert has another colour{% endif %}</span></p>
         {% elif alerts | length == 2 %}
         {% for item in alerts %}
         <p><span class="key risk-{{ item.colour or 'grey' }}">{{ item.number }}</span><span><b>{{ item.title }}:</b> {{ item.rating | lower }}</span></p>
         {% endfor %}
-        {% elif alerts %}
+        {% elif alerts and not alerts | selectattr("unmarked") | list %}
         <p>Each number is an alert in the list of alerts.</p>
+        {% endif %}
+        {% set unmarked = alerts | selectattr("unmarked") | map(attribute="number") | join(", ") %}
+        {% if alerts | length > 1 and unmarked %}
+        <p>Not marked (square of another colour): {{ unmarked }}</p>
+        {% endif %}
+        {% if alerts %}
         {% elif none_in_force %}
         <p>No alert in force, so no square is marked.</p>
         {% else %}

@@ -2,12 +2,17 @@
 
 import json
 from datetime import UTC, datetime
+from functools import partial
 from uuid import uuid4
 
 import pytest
 
 from src import advisory_snapshot
 from src.cap.catalogue import HAZARD_GROUPS
+from src.forecasts.advisories import (
+    IMPACT_FROM_SEVERITY,
+    LIKELIHOOD_FROM_CERTAINTY,
+)
 from src.wxproducts import forecast_pdf, weather_sheet
 from src.wxproducts.schemas import PublicPublishedProduct
 from tests.wxproducts.test_one_page_sheets import (
@@ -414,3 +419,71 @@ def test_many_short_lines_lose_no_word():
     }
     text = printed(render("flood", values))
     assert all(line in text for line in lines)
+
+
+def marked(context) -> list[tuple[str, list[int]]]:
+    return [
+        (square["colour"], square["marks"])
+        for row in context["matrix"]
+        for square in row
+        if square["marks"]
+    ]
+
+
+@pytest.mark.parametrize("kind", ["morning", "midday", "evening", "marine-forecast"])
+@pytest.mark.parametrize(
+    ("colour", "certainty", "severity", "agrees"),
+    [
+        ("red", "Observed", "Extreme", True),
+        ("orange", "Likely", "Severe", True),
+        ("yellow", "Possible", "Moderate", True),
+        # The words of these warnings lead to an orange square.
+        ("red", "Likely", "Extreme", False),
+        ("yellow", "Likely", "Moderate", False),
+    ],
+)
+def test_a_warning_is_never_marked_on_another_colour(
+    kind, colour, certainty, severity, agrees
+):
+    warning = alert(
+        "Flood",
+        colour,
+        likelihood=LIKELIHOOD_FROM_CERTAINTY[certainty],
+        impact=IMPACT_FROM_SEVERITY[severity],
+    )
+    values = sheet_values(kind, long=False, items=[warning])
+    build = (
+        forecast_pdf.marine_forecast_context
+        if kind == "marine-forecast"
+        else partial(forecast_pdf.forecast_context, kind)
+    )
+    context = build(values, status="", revision="r")
+    assert marked(context) == ([(colour, [1])] if agrees else [])
+    text = printed(render(kind, values))
+    assert f"{colour} warning: flood" in text.lower()
+    assert ("No square is marked" in text) is not agrees
+
+
+@pytest.mark.parametrize(("impact", "agrees"), [("Minimal", True), ("Minor", False)])
+def test_a_green_alert_is_never_marked_on_yellow(impact, agrees):
+    values = sheet_values("flood", long=False, items=[]) | {
+        "level": "Green",
+        "likelihood": "Medium",
+        "impact": impact,
+    }
+    context = forecast_pdf.bulletin_context("flood", values, status="", revision="r")
+    assert marked(context) == ([("green", [1])] if agrees else [])
+    assert ("No square is marked" in printed(render("flood", values))) is not agrees
+
+
+@pytest.mark.parametrize("others", [1, 2, 3])
+def test_an_unmarked_alert_among_others_is_named(others):
+    items = [alert("Flood", "red", likelihood="Medium", impact="Severe")] + [
+        alert(f"Wind {n}", "orange") for n in range(others)
+    ]
+    values = sheet_values("morning", long=False, items=items)
+    context = forecast_pdf.forecast_context("morning", values, status="", revision="r")
+    assert marked(context) == [("orange", list(range(2, others + 2)))]
+    assert "Not marked (square of another colour): 1" in printed(
+        render("morning", values)
+    )

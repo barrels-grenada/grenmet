@@ -5,15 +5,10 @@ import { DailyStatusForm } from "@/components/daily-status-form";
 import type { SignatureChoice } from "@/components/leave-request-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import { checkStatusPick, STATUS_SHIFTS } from "@/lib/daily-status-state";
 import { loadStatusStaffing } from "@/lib/hr-daily-status";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMySignature } from "@/lib/hr-my-signature";
-
-/** Where the person saves a signature until this app has its own screen. */
-const SIGNATURE_PORTAL_PATH = "/profile?tab=signature";
 
 export const metadata: Metadata = {
   title: "Daily status report",
@@ -138,7 +133,7 @@ async function renderBody(
       orgSlug={pick.orgSlug}
       shift={pick.shift}
       signature={signatureChoice(signatureLoad)}
-      signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}
+      signatureHref={`/${pick.orgSlug}/me/signature`}
     />
   );
 }

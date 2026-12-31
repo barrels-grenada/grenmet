@@ -13,11 +13,12 @@ import {
   Landmark,
   ReceiptText,
   Settings,
+  Smartphone,
   Timer,
   Users,
   Wallet,
 } from "lucide-react";
-import { LEAVE_APPROVAL_KEY } from "@/lib/leave-approval-shared";
+import { APPROVAL_KEY, PUNCH_KEYS } from "@/lib/approval-shared";
 
 /**
  * Permission keys that open a link, checked against what the API already
@@ -147,11 +148,18 @@ export function hrNavigation({
           tab: true,
         },
         {
-          id: "leave-approvals",
-          title: "Leave approvals",
-          url: `${base}/leave/approvals`,
+          id: "approvals",
+          title: "Approvals",
+          url: `${base}/approvals`,
           icon: <CircleCheckBig />,
-          requires: LEAVE_APPROVAL_KEY,
+          requires: APPROVAL_KEY,
+        },
+        {
+          id: "phone-punches",
+          title: "Phone punches",
+          url: `${base}/approvals/punches`,
+          icon: <Smartphone />,
+          requires: PUNCH_KEYS.join(ANY),
         },
         {
           id: "forms",

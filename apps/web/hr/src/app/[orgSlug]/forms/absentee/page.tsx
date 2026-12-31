@@ -4,13 +4,8 @@ import { AbsenteeReportForm } from "@/components/absentee-report-form";
 import type { SignatureChoice } from "@/components/leave-request-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMySignature } from "@/lib/hr-my-signature";
-
-/** Where the person saves a signature until this app has its own screen. */
-const SIGNATURE_PORTAL_PATH = "/profile?tab=signature";
 
 export const metadata: Metadata = {
   title: "Absentee report",
@@ -101,7 +96,7 @@ function renderBody(
       departmentName={employment.employment.department_name}
       orgSlug={orgSlug}
       signature={signatureChoice(signatureLoad)}
-      signatureHref={portalHref(env.GAA_ADMIN_APP_URL, SIGNATURE_PORTAL_PATH)}
+      signatureHref={`/${orgSlug}/me/signature`}
     />
   );
 }

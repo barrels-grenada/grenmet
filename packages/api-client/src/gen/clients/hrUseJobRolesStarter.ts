@@ -26,7 +26,7 @@ type HrUseJobRolesStarterResponses = {
 
 /**
  * `POST /api/v1/hr/setup/job-roles/starter`
- * @description Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up; audited.
+ * @description Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.
  * @summary Use the ready-made list of a department
  */
 export function hrUseJobRolesStarter<ThrowOnError extends boolean = true>(

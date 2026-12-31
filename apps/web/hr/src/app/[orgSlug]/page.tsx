@@ -13,8 +13,6 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import {
   loadLeaveWaiting,
   loadPayrollSection,
@@ -101,7 +99,7 @@ export default async function OrganisationHomePage({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <LeaveToApprove
             load={leave}
-            reviewHref={portalHref(env.GAA_ADMIN_APP_URL, "/hr/approvals")}
+            reviewHref={`/${organisation.slug}/approvals`}
           />
           <PayrollPeriod
             load={payroll}

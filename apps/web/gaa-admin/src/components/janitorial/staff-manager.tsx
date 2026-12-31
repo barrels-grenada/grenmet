@@ -403,13 +403,15 @@ function GrantsPanel({
                     return (
                       <li key={grant.id}>
                         <Badge
-                          className="h-auto gap-1 pr-0.5"
+                          className="h-auto max-w-full gap-1 pr-0.5 whitespace-normal"
                           variant="light-light"
                         >
-                          {buildingName(grant.buildingId)}
+                          <span className="min-w-0 wrap-anywhere">
+                            {buildingName(grant.buildingId)}
+                          </span>
                           <button
                             aria-label={`Remove ${what}`}
-                            className="hover:bg-background focus-visible:ring-ring grid size-4 place-items-center rounded-full outline-none focus-visible:ring-2 any-pointer-coarse:size-11"
+                            className="hover:bg-background focus-visible:ring-ring grid size-4 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 any-pointer-coarse:size-11"
                             disabled={revoke.isPending || stepUp.waiting}
                             onClick={() => onRevoke(grant, what)}
                             type="button"

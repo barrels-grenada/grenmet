@@ -1,6 +1,7 @@
 """Core climate indices (#992): pure definitions and the public year route."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
@@ -943,3 +944,201 @@ async def test_a_waiting_day_outside_an_incomplete_year_marks_nothing(register_d
     )
     assert summary is not None
     assert (summary.annual.cdd, summary.provisional) == (None, False)
+
+
+SEASON_URL = "/api/v1/eregister/public/season-summary"
+SEASON_END_MONTH = date(2025, 1, 1)
+SEASON_FIRST = date(2024, 11, 1)
+
+
+def season_days():
+    days = []
+    for offset in range(92):
+        day = SEASON_FIRST + timedelta(days=offset)
+        november = day.month == 11
+        days.append(
+            ci.DailyValue(
+                day,
+                tx=12.0 if november else 41.0,
+                tn=8.0 if november else 20.0,
+                rain_mm=1.0 if offset == 0 else 0.4,
+            )
+        )
+    return days
+
+
+def test_season_totals_and_daily_temperature_means():
+    summary = ci.compute_season(season_days(), SEASON_END_MONTH)
+    assert summary.rainfall_mm == 37.4
+    assert summary.wet_days == 1
+    assert summary.mean_tmax_c == 31.5
+    assert summary.mean_tmin_c == 16.1
+    assert summary.expected_days == 92
+    assert (summary.rain_days_reported, summary.tx_days, summary.tn_days) == (
+        92,
+        92,
+        92,
+    )
+
+
+@pytest.mark.parametrize("missing_days", [3, 4])
+@pytest.mark.parametrize(
+    ("field", "count", "incomplete", "withheld"),
+    [
+        (
+            "rain_mm",
+            "rain_days_reported",
+            "incomplete_rain_months",
+            ("rainfall_mm", "wet_days"),
+        ),
+        ("tx", "tx_days", "incomplete_tx_months", ("mean_tmax_c",)),
+        ("tn", "tn_days", "incomplete_tn_months", ("mean_tmin_c",)),
+    ],
+)
+def test_season_withholds_only_variables_missing_more_than_three_days(
+    field, count, incomplete, withheld, missing_days
+):
+    days = season_days()
+    for index in range(30, 30 + missing_days):
+        days[index] = replace(days[index], **{field: None})
+    summary = ci.compute_season(days, SEASON_END_MONTH)
+    assert getattr(summary, count) == 92 - missing_days
+    assert getattr(summary, incomplete) == (["2024-12"] if missing_days == 4 else [])
+    for name in ("rainfall_mm", "wet_days", "mean_tmax_c", "mean_tmin_c"):
+        assert (getattr(summary, name) is None) == (
+            missing_days == 4 and name in withheld
+        )
+
+
+@pytest.mark.parametrize(
+    ("end_month", "months", "expected_days"),
+    [
+        (date(2024, 1, 1), ("2023-11", "2023-12", "2024-01"), 92),
+        (date(2024, 2, 1), ("2023-12", "2024-01", "2024-02"), 91),
+    ],
+)
+def test_empty_season_covers_three_calendar_months(end_month, months, expected_days):
+    summary = ci.compute_season([], end_month)
+    assert summary.expected_days == expected_days
+    assert summary.rain_days_reported == summary.tx_days == summary.tn_days == 0
+    assert summary.rainfall_mm is summary.wet_days is None
+    assert summary.mean_tmax_c is summary.mean_tmin_c is None
+    assert summary.incomplete_rain_months == list(months)
+    assert summary.incomplete_tx_months == list(months)
+    assert summary.incomplete_tn_months == list(months)
+
+
+@pytest.fixture
+async def season_client():
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        yield client
+
+
+@pytest.fixture
+def season_session():
+    def use(session):
+        async def override():
+            yield session
+
+        app.dependency_overrides[get_public_session] = override
+
+    yield use
+    app.dependency_overrides.pop(get_public_session, None)
+
+
+async def test_season_route_uses_the_public_register_days(
+    register_db, season_client, season_session
+):
+    put = public_tests.put
+    await put(
+        register_db,
+        datetime(2024, 11, 1, tzinfo=UTC),
+        s3_max_temp="300",
+        s3_min_temp="225",
+        s3_rainfall_24h="0004",
+    )
+    await put(
+        register_db,
+        datetime(2024, 11, 1, 12, tzinfo=UTC),
+        s3_max_temp="312",
+        s3_rainfall_24h="0010",
+    )
+    await put(
+        register_db,
+        datetime(2025, 1, 31, 23, tzinfo=UTC),
+        state="draft",
+        notes=public_tests.IMPORTED,
+        s3_rainfall_24h="0000",
+    )
+    await put(
+        register_db,
+        datetime(2025, 1, 30, tzinfo=UTC),
+        state="draft",
+        s3_max_temp="310",
+    )
+    await put(register_db, datetime(2025, 2, 1, tzinfo=UTC), s3_min_temp="235")
+    season_session(register_db)
+
+    result = await season_client.get(SEASON_URL, params={"month": "2025-01"})
+    assert result.status_code == 200
+    assert (
+        result.headers["cache-control"]
+        == "public, max-age=900, stale-while-revalidate=3600"
+    )
+    months = ["2024-11", "2024-12", "2025-01"]
+    assert result.json() == {
+        "summary": {
+            "station_id": "78958",
+            "period_start": "2024-11-01",
+            "period_end": "2025-01-31",
+            "rainfall_mm": None,
+            "wet_days": None,
+            "mean_tmax_c": None,
+            "mean_tmin_c": None,
+            "expected_days": 92,
+            "rain_days_reported": 2,
+            "tx_days": 1,
+            "tn_days": 1,
+            "incomplete_rain_months": months,
+            "incomplete_tx_months": months,
+            "incomplete_tn_months": months,
+            "provisional": True,
+        }
+    }
+
+
+@pytest.mark.parametrize("month", ["2025-13", "0000-01", "2025-1"])
+async def test_season_route_validates_month(season_client, season_session, month):
+    season_session(None)
+    result = await season_client.get(SEASON_URL, params={"month": month})
+    assert result.status_code == 422
+
+
+@pytest.mark.parametrize("month", [datetime.now(UTC).strftime("%Y-%m"), "2099-02"])
+async def test_season_route_leaves_open_periods_empty(
+    season_client, season_session, month
+):
+    season_session(object())
+    result = await season_client.get(SEASON_URL, params={"month": month})
+    assert result.status_code == 200
+    assert result.json() == {"summary": None}
+
+
+async def test_season_route_remembers_an_unavailable_register(
+    monkeypatch, season_client, season_session
+):
+    calls = []
+
+    async def down(*_args):
+        calls.append(1)
+        raise OperationalError("SELECT", {}, OSError("down"))
+
+    monkeypatch.setattr(climate_public, "_rows", down)
+    season_session(object())
+    for _ in range(2):
+        result = await season_client.get(SEASON_URL, params={"month": "2025-02"})
+        assert result.status_code == 503
+        assert result.headers["cache-control"] == "no-store"
+    assert len(calls) == 1

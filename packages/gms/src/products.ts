@@ -816,8 +816,7 @@ export const CLIMATE_SECTOR_IMPACTS = [
 ] as const;
 /**
  * Looking-back rows: the previous season's outlook against what Point Salines
- * recorded. Observations are typed for now; issue #991 will fill them from the
- * eRegister (as `ClimateFigures` already does for the monitoring month).
+ * recorded. The desk can fill the four seasonal observations from the eRegister.
  */
 export const CLIMATE_VERIFICATION_ROWS = [
   { prefix: "verifyRainfall", label: "Rainfall (mm)" },

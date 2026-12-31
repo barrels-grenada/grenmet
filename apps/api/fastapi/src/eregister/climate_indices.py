@@ -36,6 +36,7 @@ indices), ``tx`` (TXx, TXge30, TXge35), ``tn`` (TNn), ``tm`` (TMm, days with
 both). A withheld value is ``None`` and the variable is named in ``incomplete``.
 """
 
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
@@ -76,6 +77,73 @@ class DailyValue:
     tx: float | None = None
     tn: float | None = None
     rain_mm: float | None = None
+
+
+@dataclass(frozen=True)
+class SeasonSummary:
+    rainfall_mm: float | None
+    wet_days: int | None
+    mean_tmax_c: float | None
+    mean_tmin_c: float | None
+    expected_days: int
+    rain_days_reported: int
+    tx_days: int
+    tn_days: int
+    incomplete_rain_months: list[str]
+    incomplete_tx_months: list[str]
+    incomplete_tn_months: list[str]
+
+
+def season_months(end_month: date) -> tuple[date, date, date]:
+    last = end_month.replace(day=1)
+    middle = (last - timedelta(days=1)).replace(day=1)
+    first = (middle - timedelta(days=1)).replace(day=1)
+    return first, middle, last
+
+
+def compute_season(days: list[DailyValue], end_month: date) -> SeasonSummary:
+    coverage = {
+        month: monthrange(month.year, month.month)[1]
+        for month in season_months(end_month)
+    }
+    by_month: dict[date, list[DailyValue]] = {month: [] for month in coverage}
+    for day in days:
+        month = day.day.replace(day=1)
+        if month in by_month:
+            by_month[month].append(day)
+
+    def reported(
+        field: Literal["rain_mm", "tx", "tn"],
+    ) -> tuple[list[float], list[str]]:
+        values = []
+        incomplete = []
+        for month, rows in by_month.items():
+            seen = [value for row in rows if (value := getattr(row, field)) is not None]
+            values.extend(seen)
+            if coverage[month] - len(seen) > MAX_MISSING_MONTH:
+                incomplete.append(month.isoformat()[:7])
+        return values, incomplete
+
+    rain, missing_rain = reported("rain_mm")
+    tx, missing_tx = reported("tx")
+    tn, missing_tn = reported("tn")
+    return SeasonSummary(
+        rainfall_mm=round(sum(rain), ROUND_DIGITS)
+        if rain and not missing_rain
+        else None,
+        wet_days=sum(value >= WET_DAY_MM for value in rain)
+        if rain and not missing_rain
+        else None,
+        mean_tmax_c=round(sum(tx) / len(tx), 1) if tx and not missing_tx else None,
+        mean_tmin_c=round(sum(tn) / len(tn), 1) if tn and not missing_tn else None,
+        expected_days=sum(coverage.values()),
+        rain_days_reported=len(rain),
+        tx_days=len(tx),
+        tn_days=len(tn),
+        incomplete_rain_months=missing_rain,
+        incomplete_tx_months=missing_tx,
+        incomplete_tn_months=missing_tn,
+    )
 
 
 @dataclass(frozen=True)

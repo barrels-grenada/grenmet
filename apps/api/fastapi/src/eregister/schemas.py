@@ -664,6 +664,28 @@ class PublicMonthSummaryResponse(BaseModel):
     summary: PublicMonthSummary | None = None
 
 
+class PublicSeasonSummary(BaseModel):
+    station_id: str
+    period_start: CalendarDate
+    period_end: CalendarDate
+    rainfall_mm: float | None
+    wet_days: int | None
+    mean_tmax_c: float | None
+    mean_tmin_c: float | None
+    expected_days: int
+    rain_days_reported: int
+    tx_days: int
+    tn_days: int
+    incomplete_rain_months: list[str]
+    incomplete_tx_months: list[str]
+    incomplete_tn_months: list[str]
+    provisional: bool
+
+
+class PublicSeasonSummaryResponse(BaseModel):
+    summary: PublicSeasonSummary | None = None
+
+
 class ClimateIndices(BaseModel):
     """Core ETCCDI / Climpact indices for one period; null when not reported."""
 

@@ -495,6 +495,7 @@ export { eregisterOverrideRegisterObservationBufr } from "./eregisterOverrideReg
 export { eregisterPublicClimateIndices } from "./eregisterPublicClimateIndices.js";
 export { eregisterPublicCurrentConditions } from "./eregisterPublicCurrentConditions.js";
 export { eregisterPublicMonthSummary } from "./eregisterPublicMonthSummary.js";
+export { eregisterPublicSeasonSummary } from "./eregisterPublicSeasonSummary.js";
 export { eregisterPublishRegisterObservation } from "./eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./eregisterPutQcLimits.js";
 export { eregisterPutStationSending } from "./eregisterPutStationSending.js";

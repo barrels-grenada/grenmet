@@ -11,7 +11,7 @@ keyed draft, a rejected hour and a correction not yet accepted do not count.
 
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,8 +27,15 @@ from .climate_indices import (
     DailyValue,
     Indices,
     compute,
+    compute_season,
+    season_months,
 )
-from .schemas import ClimateIndices, ClimateIndicesRecordYear, ClimateIndicesYear
+from .schemas import (
+    ClimateIndices,
+    ClimateIndicesRecordYear,
+    ClimateIndicesYear,
+    PublicSeasonSummary,
+)
 
 _ROWS_SQL = public.public_query(
     """
@@ -178,6 +185,23 @@ def _daily(records: list[Any]) -> list[DailyValue]:
             )
             for r in records
         ]
+    )
+
+
+async def season_summary(
+    session: AsyncSession, month: str, now: datetime
+) -> PublicSeasonSummary | None:
+    _, last_month, stop = public.month_bounds(month, now)
+    if stop > now:
+        return None
+    first, _, _ = season_months(last_month.date())
+    records = await _rows(session, datetime.combine(first, time.min, UTC), stop)
+    return PublicSeasonSummary(
+        station_id=public.MBIA_STATION,
+        period_start=first,
+        period_end=stop.date() - ONE_DAY,
+        provisional=any(row["pending"] for row in records),
+        **compute_season(_daily(records), last_month.date()).__dict__,
     )
 
 

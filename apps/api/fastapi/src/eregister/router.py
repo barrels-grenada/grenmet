@@ -76,6 +76,7 @@ from .schemas import (
     ObservationSendList,
     PublicCurrentConditions,
     PublicMonthSummaryResponse,
+    PublicSeasonSummaryResponse,
     QcDecisionBody,
     QcDecisionRequest,
     QcFlaggedList,
@@ -1616,6 +1617,60 @@ async def public_climate_indices(
         else "public, max-age=15"
     )
     return ClimateIndicesResponse(climate=climate, years=years)
+
+
+@router.get(
+    "/public/season-summary",
+    response_model=PublicSeasonSummaryResponse,
+    status_code=200,
+    summary="MBIA observed climate for three months",
+    description=(
+        "Anonymous. Daily SYNOP values for station 78958 over the three UTC "
+        "calendar months ending in month. Rainfall includes every reported "
+        "daily total. Wet days have at least 1 mm. Temperatures are means of "
+        "the reported daily maxima and minima. More than three missing days "
+        "in any month withhold that variable for the season. Summary is null "
+        "until the last month ends. Returns 503 when the register is unavailable."
+    ),
+    responses={
+        429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
+        503: {"description": "Register unavailable"},
+    },
+)
+@limiter.limit("60/minute")
+async def public_season_summary(
+    *,
+    request: Request,
+    session: PublicRegisterSession,
+    response: Response,
+    month: Annotated[
+        str,
+        Query(
+            pattern=r"^(19[0-9]{2}|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$",
+            examples=["2026-09"],
+        ),
+    ],
+) -> PublicSeasonSummaryResponse | JSONResponse:
+    _ = request
+    unavailable = JSONResponse(
+        {"error": "Season summary is unavailable"},
+        status_code=503,
+        headers={"Cache-Control": "no-store"},
+    )
+    if session is None or climate_cache.register_down():
+        return unavailable
+    try:
+        async with asyncio.timeout(climate_cache.REQUEST_SECONDS):
+            summary = await climate_public.season_summary(
+                session, month, datetime.now(UTC)
+            )
+    except SQLAlchemyError, OSError, TimeoutError:
+        climate_cache.remember_register_down()
+        return unavailable
+    response.headers["Cache-Control"] = (
+        "public, max-age=900, stale-while-revalidate=3600"
+    )
+    return PublicSeasonSummaryResponse(summary=summary)
 
 
 @router.get(

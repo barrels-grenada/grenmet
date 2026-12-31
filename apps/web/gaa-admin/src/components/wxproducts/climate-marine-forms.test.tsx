@@ -21,6 +21,7 @@ import { ProductDesk } from "./product-desk";
 
 const USER_ID = "7d517fe0-a25b-4f12-a2b4-eaaed8116010";
 const monthSummary = vi.hoisted(() => vi.fn());
+const seasonSummary = vi.hoisted(() => vi.fn());
 const tides = vi.hoisted(() => vi.fn());
 vi.mock("./eregister-access", () => ({
   useEregisterCan: () => () => true,
@@ -37,6 +38,7 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
     unwrap: async () => ({ observation: null }),
   }),
   eregisterPublicMonthSummary: monthSummary,
+  eregisterPublicSeasonSummary: seasonSummary,
   useAuthGetEffectiveAccess: () => ({
     data: {
       is_superuser: false,
@@ -56,6 +58,31 @@ const START_FROM = /^Start from /u;
 const EARLIER_NIGHT = /Tonight's text was written for an earlier night/u;
 const TIDE_FILLED = /^Filled from the tide table/u;
 const LEFT_OUT = /Tide.+left out/u;
+const FILL_SEASON = "Fill from the register";
+const RAIN_OBSERVED = "Rainfall (mm), observed *";
+const WET_DAYS_OBSERVED = "Wet days, observed *";
+const TMAX_OBSERVED = "Tmax (°C), observed *";
+const TMIN_OBSERVED = "Tmin (°C), observed *";
+const MONTH_REVIEWED = "Month reviewed (YYYY-MM) *";
+const SEASON_SOURCE =
+  "From the eRegister, station 78958, July to September 2026.";
+const season = {
+  station_id: "78958",
+  period_start: "2026-07-01",
+  period_end: "2026-09-30",
+  rainfall_mm: 280.6,
+  wet_days: 41,
+  mean_tmax_c: 30.2,
+  mean_tmin_c: 23.6,
+  expected_days: 92,
+  rain_days_reported: 92,
+  tx_days: 92,
+  tn_days: 92,
+  incomplete_rain_months: [],
+  incomplete_tx_months: [],
+  incomplete_tn_months: [],
+  provisional: true,
+};
 
 interface SentProduct {
   action: string;
@@ -153,6 +180,9 @@ beforeEach(() => {
   tides.mockReset().mockReturnValue({ unwrap: async () => ({ events: [] }) });
   monthSummary.mockReset();
   monthSummary.mockResolvedValue({ data: { summary: null } });
+  seasonSummary.mockReset().mockReturnValue({
+    unwrap: async () => ({ summary: season }),
+  });
   vi.stubGlobal("fetch", vi.fn(server));
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-15T16:00:00Z"));
@@ -308,6 +338,135 @@ it("sends untouched and cleared climate figures as empty, never as zero", async 
     "verifyRainfallObserved",
   ])
     expect(values[key]).toBe("");
+});
+
+it("fills empty observations while keeping typed rainfall and manual fields", async () => {
+  await open("climate-bulletin");
+  type(MONTH_REVIEWED, "2026-09");
+  type(RAIN_OBSERVED, "0");
+  expect(seasonSummary).not.toHaveBeenCalled();
+  fireEvent.click(button(FILL_SEASON));
+  expect(
+    await screen.findByText(`${SEASON_SOURCE} Provisional.`)
+  ).toBeInTheDocument();
+  expect(seasonSummary).toHaveBeenCalledWith(
+    expect.objectContaining({ query: { month: "2026-09" } })
+  );
+  expect(
+    screen.getByText(
+      "Enter the 7-day wet spell observation and all normal ranges by hand."
+    )
+  ).toBeInTheDocument();
+  const { values } = await saveDraft();
+  expect(values).toMatchObject({
+    verifyRainfallObserved: "0",
+    verifyRainfallRangeMin: "",
+    verifyTmaxObserved: "30.2",
+    verifyTminObserved: "23.6",
+    verifyWetDaysObserved: "41",
+    verifyWetSpellObserved: "",
+  });
+});
+
+it("names each empty observation with its incomplete months", async () => {
+  seasonSummary.mockReturnValue({
+    unwrap: async () => ({
+      summary: {
+        ...season,
+        rainfall_mm: null,
+        wet_days: null,
+        mean_tmax_c: null,
+        incomplete_rain_months: ["2026-08"],
+        incomplete_tx_months: ["2026-07", "2026-09"],
+        provisional: false,
+      },
+    }),
+  });
+  await open("climate-bulletin");
+  type(MONTH_REVIEWED, "2026-09");
+  fireEvent.click(button(FILL_SEASON));
+  expect(
+    await screen.findByText(
+      "Wet days: rainfall is missing for more than 3 days in August."
+    )
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "Rainfall: rainfall is missing for more than 3 days in August."
+    )
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "Tmax: daily maximum temperature is missing for more than 3 days in July and September."
+    )
+  ).toBeInTheDocument();
+  expect(screen.getByText(SEASON_SOURCE)).toBeInTheDocument();
+  expect(field(RAIN_OBSERVED)).toHaveDisplayValue("");
+  expect(field(WET_DAYS_OBSERVED)).toHaveDisplayValue("");
+  expect(field(TMAX_OBSERVED)).toHaveDisplayValue("");
+  expect(field(TMIN_OBSERVED)).toHaveDisplayValue("23.6");
+});
+
+it("identifies the previous period after the month changes and the form fills again", async () => {
+  await open("climate-bulletin");
+  type(MONTH_REVIEWED, "2026-09");
+  fireEvent.click(button(FILL_SEASON));
+  await screen.findByText(`${SEASON_SOURCE} Provisional.`);
+  type(MONTH_REVIEWED, "2026-10");
+  type(TMAX_OBSERVED, "");
+  seasonSummary.mockReturnValue({
+    unwrap: async () => ({
+      summary: {
+        ...season,
+        period_start: "2026-08-01",
+        period_end: "2026-10-31",
+        rainfall_mm: 190,
+        mean_tmax_c: 31.2,
+      },
+    }),
+  });
+  fireEvent.click(button(FILL_SEASON));
+  await screen.findByText(
+    "From the eRegister, station 78958, August to October 2026. Provisional."
+  );
+  expect(
+    screen.getByText(
+      "Rainfall, Wet days, and Tmin still from July to September 2026. Review these values for the new month."
+    )
+  ).toBeInTheDocument();
+  expect(field(RAIN_OBSERVED)).toHaveDisplayValue("280.6");
+  expect(field(TMAX_OBSERVED)).toHaveDisplayValue("31.2");
+});
+
+it("ignores a seasonal reply that arrives after the month changes", async () => {
+  const reply = Promise.withResolvers<{ summary: typeof season }>();
+  seasonSummary.mockReturnValue({ unwrap: () => reply.promise });
+  await open("climate-bulletin");
+  type(MONTH_REVIEWED, "2026-09");
+  fireEvent.click(button(FILL_SEASON));
+  type(MONTH_REVIEWED, "2026-10");
+  await act(async () => reply.resolve({ summary: season }));
+  expect(field(RAIN_OBSERVED)).toHaveDisplayValue("");
+  expect(button(FILL_SEASON)).toBeEnabled();
+});
+
+it("keeps manual entry available when the seasonal register read fails", async () => {
+  seasonSummary.mockReturnValue({
+    unwrap: () => Promise.reject(new Error("Unavailable")),
+  });
+  await open("climate-bulletin");
+  type(MONTH_REVIEWED, "2026-09");
+  type(TMIN_OBSERVED, "23");
+  fireEvent.click(button(FILL_SEASON));
+  expect(
+    await screen.findByText(
+      "The register could not be read. Nothing was filled."
+    )
+  ).toBeInTheDocument();
+  expect(field(TMIN_OBSERVED)).toHaveDisplayValue("23");
+  expect(field(RAIN_OBSERVED)).toHaveDisplayValue("");
+  type(RAIN_OBSERVED, "210");
+  expect((await saveDraft()).values.verifyRainfallObserved).toBe("210");
 });
 
 /** Marine numbers are entered in knots and metres: nothing is converted. */

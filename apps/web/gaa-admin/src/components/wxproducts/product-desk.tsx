@@ -105,6 +105,7 @@ import { useCanRaiseToWarning } from "./raise-access";
 import type { WarningLevel } from "./raise-to-warning-dialog";
 import { RaiseToWarningDialog } from "./raise-to-warning-dialog";
 import { RegisterFillButton } from "./register-fill-button";
+import { SeasonFillButton } from "./season-fill-button";
 import { isSeaGroup, SectionHints } from "./section-hints";
 import { WarningRaisedNote } from "./warning-raised-note";
 
@@ -716,6 +717,13 @@ function ProductEditor({
     );
     if (automatic && date && keys.some((key) => tidePeriod(key) !== null))
       tideSource.current.set(prefix, { corrected: false, date });
+    return keys;
+  }
+  function applySeasonFill(patch: ProductValues, month: string): string[] {
+    const current = form.state.values;
+    if (current.month !== month) return [];
+    const keys = emptyKeys(patch, (key) => current[key]);
+    for (const key of keys) form.setFieldValue(key, patch[key] ?? "");
     return keys;
   }
   /**
@@ -1510,6 +1518,15 @@ function ProductEditor({
                                     }
                                     prefix={prefix}
                                     source="tides"
+                                    values={values}
+                                  />
+                                ) : null}
+                                {kind === "climate-bulletin" &&
+                                section === "Looking back" ? (
+                                  <SeasonFillButton
+                                    disabled={pending || disabled}
+                                    month={values.month ?? ""}
+                                    onFill={applySeasonFill}
                                     values={values}
                                   />
                                 ) : null}

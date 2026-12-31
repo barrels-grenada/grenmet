@@ -1770,6 +1770,8 @@ export type { PublicReportForm } from "./PublicReportForm.js";
 export type { PublicReportPlaceInfo } from "./PublicReportPlaceInfo.js";
 export type { PublicSatelliteImage } from "./PublicSatelliteImage.js";
 export type { PublicSatelliteLatest } from "./PublicSatelliteLatest.js";
+export type { PublicSeasonSummary } from "./PublicSeasonSummary.js";
+export type { PublicSeasonSummaryResponse } from "./PublicSeasonSummaryResponse.js";
 export type { PublicSiteAdmin } from "./PublicSiteAdmin.js";
 export type { PublicSiteCreate } from "./PublicSiteCreate.js";
 export type { PublicSiteListPublic } from "./PublicSiteListPublic.js";

@@ -2683,6 +2683,12 @@ export {
   eregisterPublicMonthSummaryQueryOptions,
   useEregisterPublicMonthSummary,
 } from "./useEregisterPublicMonthSummary.js";
+export type { EregisterPublicSeasonSummaryQueryKey } from "./useEregisterPublicSeasonSummary.js";
+export {
+  eregisterPublicSeasonSummaryQueryKey,
+  eregisterPublicSeasonSummaryQueryOptions,
+  useEregisterPublicSeasonSummary,
+} from "./useEregisterPublicSeasonSummary.js";
 export {
   eregisterPublishRegisterObservationMutationKey,
   eregisterPublishRegisterObservationMutationOptions,

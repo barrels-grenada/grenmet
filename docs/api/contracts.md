@@ -665,9 +665,10 @@ Fields follow the owner's example bulletins (issues 08 to 10, 2026). Header:
 `tempMaxOutlook` and `tempMinOutlook` carry the daytime and night-time outlook.
 Looking back at Point Salines: for each of `verifyRainfall`, `verifyWetDays`,
 `verifyWetSpell`, `verifyTmax` and `verifyTmin`, `<row>Outlook`, `<row>RangeMin`,
-`<row>RangeMax` and `<row>Observed` (typed for now; observations will come from the
-eRegister, issue #991). Optional parts: `heatStress` and `extremeHeat` turn the
-temperature block into a table (the earlier issues printed two paragraphs
+`<row>RangeMax` and `<row>Observed`. The desk can fill empty rainfall, wet days,
+Tmax and Tmin observations from the eRegister season summary. The 7-day wet
+spell and normal ranges are entered by hand. The optional `heatStress` and
+`extremeHeat` fields turn the temperature block into a table (the earlier issues printed two paragraphs
 instead); the eight `impact*` sector rows and `generalImplications` give the
 sector table or free text (publishing needs at least one); `triviaAnswer` and
 `triviaQuestion`. A range whose "from" exceeds its "to" is refused. The SPI
@@ -3039,7 +3040,7 @@ imported archive record; weather.gd labels it so. Staff fields
 (actor, QC notes, raw TAC, WIS2 data) never leave `src/eregister/public.py`. No
 reading returns `{"observation": null}`; an unavailable register returns 503.
 
-### Public month summary
+### Public climate indices
 
 `GET /api/v1/eregister/public/climate-indices?year=YYYY` is anonymous (public zone,
 ADR-0025; the same station 78958 data as `/public/month-summary`), rate limited
@@ -3077,6 +3078,27 @@ remembered for 15 s), and the answer is then cached `public, max-age=15`. The AP
 skips a reading it can't parse. The API caches the yearly values for up to 15 minutes, so `years` can lag
 a newly accepted or corrected reading by that long (plus the page's own cache).
 Readings dated before 1900 are not read. No 1991-2020 baseline or percentile indices yet (#992).
+
+### Public season summary
+
+`GET /api/v1/eregister/public/season-summary?month=YYYY-MM` is anonymous and
+limited to 60 requests per minute per IP. It requires a month in 1900–2100.
+Responses are cached for 900 seconds with 3600 seconds of stale revalidation.
+Register failures return 503 with `Cache-Control: no-store`.
+
+`summary` covers station 78958 over the three UTC calendar months ending in
+`month`, with inclusive ISO dates `period_start` and `period_end`. It uses the
+same daily SYNOP readings as climate indices. `rainfall_mm` sums every
+reported daily total and `wet_days` counts totals of at least 1 mm.
+`mean_tmax_c` and `mean_tmin_c` average the reported daily maxima and minima
+respectively, in °C to one decimal place. `expected_days`, `rain_days_reported`,
+`tx_days` and `tn_days` show coverage. The `incomplete_rain_months`,
+`incomplete_tx_months` and `incomplete_tn_months` lists name UTC months as
+`YYYY-MM` with more than three missing days for that variable. Any such month
+makes the corresponding season values null. `provisional` flags imported
+readings awaiting acceptance. `summary` is null until the requested month ends.
+
+### Public month summary
 
 `GET /api/v1/eregister/public/month-summary[?month=YYYY-MM]` is anonymous, rate
 limited (60/minute per IP) and cached (`public, max-age=300,

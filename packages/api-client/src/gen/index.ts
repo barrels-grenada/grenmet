@@ -508,6 +508,7 @@ export { eregisterOverrideRegisterObservationBufr } from "./clients/eregisterOve
 export { eregisterPublicClimateIndices } from "./clients/eregisterPublicClimateIndices.js";
 export { eregisterPublicCurrentConditions } from "./clients/eregisterPublicCurrentConditions.js";
 export { eregisterPublicMonthSummary } from "./clients/eregisterPublicMonthSummary.js";
+export { eregisterPublicSeasonSummary } from "./clients/eregisterPublicSeasonSummary.js";
 export { eregisterPublishRegisterObservation } from "./clients/eregisterPublishRegisterObservation.js";
 export { eregisterPutQcLimits } from "./clients/eregisterPutQcLimits.js";
 export { eregisterPutStationSending } from "./clients/eregisterPutStationSending.js";
@@ -4155,6 +4156,12 @@ export {
   eregisterPublicMonthSummaryQueryOptions,
   useEregisterPublicMonthSummary,
 } from "./hooks/useEregisterPublicMonthSummary.js";
+export type { EregisterPublicSeasonSummaryQueryKey } from "./hooks/useEregisterPublicSeasonSummary.js";
+export {
+  eregisterPublicSeasonSummaryQueryKey,
+  eregisterPublicSeasonSummaryQueryOptions,
+  useEregisterPublicSeasonSummary,
+} from "./hooks/useEregisterPublicSeasonSummary.js";
 export {
   eregisterPublishRegisterObservationMutationKey,
   eregisterPublishRegisterObservationMutationOptions,
@@ -11135,6 +11142,8 @@ export type { PublicReportForm } from "./models/PublicReportForm.js";
 export type { PublicReportPlaceInfo } from "./models/PublicReportPlaceInfo.js";
 export type { PublicSatelliteImage } from "./models/PublicSatelliteImage.js";
 export type { PublicSatelliteLatest } from "./models/PublicSatelliteLatest.js";
+export type { PublicSeasonSummary } from "./models/PublicSeasonSummary.js";
+export type { PublicSeasonSummaryResponse } from "./models/PublicSeasonSummaryResponse.js";
 export type { PublicSiteAdmin } from "./models/PublicSiteAdmin.js";
 export type { PublicSiteCreate } from "./models/PublicSiteCreate.js";
 export type { PublicSiteListPublic } from "./models/PublicSiteListPublic.js";
@@ -19102,6 +19111,16 @@ export {
   eregisterPublicMonthSummaryStatus429Schema,
   eregisterPublicMonthSummaryStatus503Schema,
 } from "./zod/eregisterPublicMonthSummarySchema.js";
+export {
+  eregisterPublicSeasonSummaryErrorSchema,
+  eregisterPublicSeasonSummaryQueryMonthSchema,
+  eregisterPublicSeasonSummaryQuerySchema,
+  eregisterPublicSeasonSummaryResponseSchema,
+  eregisterPublicSeasonSummaryStatus200Schema,
+  eregisterPublicSeasonSummaryStatus422Schema,
+  eregisterPublicSeasonSummaryStatus429Schema,
+  eregisterPublicSeasonSummaryStatus503Schema,
+} from "./zod/eregisterPublicSeasonSummarySchema.js";
 export {
   eregisterPublishRegisterObservationBodySchema,
   eregisterPublishRegisterObservationErrorSchema,
@@ -28351,6 +28370,8 @@ export { publicReportFormSchema } from "./zod/publicReportFormSchema.js";
 export { publicReportPlaceInfoSchema } from "./zod/publicReportPlaceInfoSchema.js";
 export { publicSatelliteImageSchema } from "./zod/publicSatelliteImageSchema.js";
 export { publicSatelliteLatestSchema } from "./zod/publicSatelliteLatestSchema.js";
+export { publicSeasonSummaryResponseSchema } from "./zod/publicSeasonSummaryResponseSchema.js";
+export { publicSeasonSummarySchema } from "./zod/publicSeasonSummarySchema.js";
 export { publicSiteAdminSchema } from "./zod/publicSiteAdminSchema.js";
 export { publicSiteCreateSchema } from "./zod/publicSiteCreateSchema.js";
 export { publicSiteListPublicSchema } from "./zod/publicSiteListPublicSchema.js";

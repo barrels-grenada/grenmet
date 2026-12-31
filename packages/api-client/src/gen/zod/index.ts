@@ -6945,6 +6945,16 @@ export {
   eregisterPublicMonthSummaryStatus503Schema,
 } from "./eregisterPublicMonthSummarySchema.js";
 export {
+  eregisterPublicSeasonSummaryErrorSchema,
+  eregisterPublicSeasonSummaryQueryMonthSchema,
+  eregisterPublicSeasonSummaryQuerySchema,
+  eregisterPublicSeasonSummaryResponseSchema,
+  eregisterPublicSeasonSummaryStatus200Schema,
+  eregisterPublicSeasonSummaryStatus422Schema,
+  eregisterPublicSeasonSummaryStatus429Schema,
+  eregisterPublicSeasonSummaryStatus503Schema,
+} from "./eregisterPublicSeasonSummarySchema.js";
+export {
   eregisterPublishRegisterObservationBodySchema,
   eregisterPublishRegisterObservationErrorSchema,
   eregisterPublishRegisterObservationPathObservationIdSchema,
@@ -16193,6 +16203,8 @@ export { publicReportFormSchema } from "./publicReportFormSchema.js";
 export { publicReportPlaceInfoSchema } from "./publicReportPlaceInfoSchema.js";
 export { publicSatelliteImageSchema } from "./publicSatelliteImageSchema.js";
 export { publicSatelliteLatestSchema } from "./publicSatelliteLatestSchema.js";
+export { publicSeasonSummaryResponseSchema } from "./publicSeasonSummaryResponseSchema.js";
+export { publicSeasonSummarySchema } from "./publicSeasonSummarySchema.js";
 export { publicSiteAdminSchema } from "./publicSiteAdminSchema.js";
 export { publicSiteCreateSchema } from "./publicSiteCreateSchema.js";
 export { publicSiteListPublicSchema } from "./publicSiteListPublicSchema.js";

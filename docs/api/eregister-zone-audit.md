@@ -5,14 +5,14 @@
 **Last updated:** 2026-12-22
 
 **Audited 22 December 2026** against the eRegister routers and their dependencies.
-Of 41 operations, 24 lack a zone immediately after `/api/v1/eregister`.
+Of 42 operations, 24 lack a zone immediately after `/api/v1/eregister`.
 The [route catalogue](routes.md#eregister) finds zone words anywhere in the path.
 This audit uses [ADR-0025](../adr/0025-api-conventions.md) and the caller each
 handler admits. It changes no paths or permissions.
 
 ## How to read the inventory
 
-- **Keep** the three anonymous `public` reads.
+- **Keep** the four anonymous `public` reads.
 - **Migrate** the 23 unzoned staff operations to `admin` in later slices.
   A named permission qualifies for `admin` even when ordinary staff hold it.
   In `src/eregister/router.py`, **Register access** means `BrowserUser` with
@@ -36,6 +36,7 @@ No operation serves only the caller's own records (`me`).
 | Operation ID | Method | Current path | Audience | Access | Disposition |
 | --- | --- | --- | --- | --- | --- |
 | `eregisterPublicClimateIndices` | GET | `/api/v1/eregister/public/climate-indices` | public | Anonymous | Keep |
+| `eregisterPublicSeasonSummary` | GET | `/api/v1/eregister/public/season-summary` | public | Anonymous | Keep |
 | `eregisterPublicCurrentConditions` | GET | `/api/v1/eregister/public/current` | public | Anonymous | Keep |
 | `eregisterPublicMonthSummary` | GET | `/api/v1/eregister/public/month-summary` | public | Anonymous | Keep |
 | `eregisterGmsProLatestMetar` | GET | `/api/v1/eregister/gmspro/metar/latest` | org or admin | `GmsProReader` | Review |

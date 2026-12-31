@@ -70601,6 +70601,74 @@
         }
       }
     },
+    "/api/v1/eregister/public/season-summary": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "MBIA observed climate for three months",
+        "description": "Anonymous. Daily SYNOP values for station 78958 over the three UTC calendar months ending in month. Rainfall includes every reported daily total. Wet days have at least 1 mm. Temperatures are means of the reported daily maxima and minima. More than three missing days in any month withhold that variable for the season. Summary is null until the last month ends. Returns 503 when the register is unavailable.",
+        "operationId": "eregisterPublicSeasonSummary",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$",
+              "examples": [
+                "2026-09"
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSeasonSummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisterpublicseasonsummary"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Register unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/eregister/awc-crosscheck": {
       "get": {
         "tags": [
@@ -216658,6 +216726,144 @@
         ],
         "title": "PublicSatelliteLatest",
         "description": "The newest picture per public product; empty when nothing has been ingested."
+      },
+      "PublicSeasonSummary": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "title": "Station Id"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "rainfall_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rainfall Mm"
+          },
+          "wet_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wet Days"
+          },
+          "mean_tmax_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Tmax C"
+          },
+          "mean_tmin_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Tmin C"
+          },
+          "expected_days": {
+            "type": "integer",
+            "title": "Expected Days"
+          },
+          "rain_days_reported": {
+            "type": "integer",
+            "title": "Rain Days Reported"
+          },
+          "tx_days": {
+            "type": "integer",
+            "title": "Tx Days"
+          },
+          "tn_days": {
+            "type": "integer",
+            "title": "Tn Days"
+          },
+          "incomplete_rain_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Incomplete Rain Months"
+          },
+          "incomplete_tx_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Incomplete Tx Months"
+          },
+          "incomplete_tn_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Incomplete Tn Months"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "period_start",
+          "period_end",
+          "rainfall_mm",
+          "wet_days",
+          "mean_tmax_c",
+          "mean_tmin_c",
+          "expected_days",
+          "rain_days_reported",
+          "tx_days",
+          "tn_days",
+          "incomplete_rain_months",
+          "incomplete_tx_months",
+          "incomplete_tn_months",
+          "provisional"
+        ],
+        "title": "PublicSeasonSummary"
+      },
+      "PublicSeasonSummaryResponse": {
+        "properties": {
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicSeasonSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PublicSeasonSummaryResponse"
       },
       "PublicSiteAdmin": {
         "properties": {

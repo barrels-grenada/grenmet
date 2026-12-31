@@ -27,7 +27,7 @@ type HrUpdatePayrollExportSettingsResponses = {
 
 /**
  * `PUT /api/v1/hr/payroll/export-settings`
- * @description Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
+ * @description Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).
  * @summary Set bank and GL export settings
  */
 export function hrUpdatePayrollExportSettings<

@@ -117,6 +117,7 @@ async def create_session(
     step_up_action: str | None = None,
     sign_in_credential_id: uuid.UUID | None = None,
     privileged_floor: bool = False,
+    browser_id: uuid.UUID | None = None,
     commit: bool = True,
 ) -> tuple[AuthSession, str]:
     """Create and persist a new opaque session for a user.
@@ -133,6 +134,9 @@ async def create_session(
     (rotation; a handoff takes it from ``mfa_source_session``): the successor is
     privileged when the person is now or the old session was, so removing a role
     cannot lengthen a session that already runs on the privileged lifetimes.
+
+    ``browser_id`` is carried the same way. A new sign-in gets a new one, which
+    ``replace_sign_in`` changes when the browser held the same person's session.
 
     ``commit=False`` only flushes, so ``rotate_session`` can link the old row and
     commit both in one transaction (#2193). The caller then owns the commit.
@@ -174,6 +178,7 @@ async def create_session(
             mfa_credential_id = source.mfa_credential_id
             sign_in_credential_id = source.sign_in_credential_id
             privileged_floor = privileged_floor or source.privileged
+            browser_id = source.browser_id
     # The columns are timestamptz: a naive stamp would be read in the database
     # session's zone, not UTC, so it is made aware here (a caller meant UTC).
     if mfa_verified_at is not None and mfa_verified_at.tzinfo is None:
@@ -232,6 +237,11 @@ async def create_session(
     # its original time, so the window still counts from the confirmation (#3192).
     db_session.identity_confirmed_at = identity_confirmed_at
     db_session.sign_in_credential_id = sign_in_credential_id
+    # A row from before the column is found by its sign-in time (``_same_browser``), so
+    # what continues it stays without one too.
+    if browser_id is None and signed_in_at is None:
+        browser_id = uuid.uuid4()
+    db_session.browser_id = browser_id
     session.add(db_session)
     if not commit:
         await session.flush()
@@ -426,6 +436,22 @@ def _same_sign_in(db_session: AuthSession) -> ColumnElement[bool]:
     )
 
 
+def _same_browser(db_session: AuthSession) -> ColumnElement[bool]:
+    """The person's sessions in the browser of ``db_session``, from this sign-in and
+    from the earlier ones it took the place of (``replace_sign_in``)."""
+    same = _same_sign_in(db_session)
+    if db_session.browser_id is None:
+        return same
+    return or_(
+        same,
+        and_(
+            AuthSession.user_id == db_session.user_id,
+            AuthSession.browser_id == db_session.browser_id,
+            AuthSession.revoked_at.is_(None),
+        ),
+    )
+
+
 def _staff_app_keys() -> list[str]:
     return [app.key for app in all_apps() if app.scope == "staff"]
 
@@ -490,35 +516,86 @@ async def share_activity(
         )
 
 
-async def end_sign_in(*, session: AsyncSession, db_session: AuthSession) -> None:
+async def end_sign_in(
+    *, session: AsyncSession, db_session: AuthSession, this_device: bool = False
+) -> int:
     """Log out of a session, and of what its sign-in opened in this browser.
+
+    Returns how many other sessions ended with it.
 
     One sign-in opens every staff app (ADR-0086, amended 27 Dec 2026), so an account
     session left behind would open them for the next person at the computer. A staff app
     therefore ends the whole sign-in. The account session ends its staff apps with it,
     also when a new sign-in replaces it: nothing would end them later. Any other app
-    ends alone, and other browsers and devices keep their sessions. The route commits."""
+    ends alone, and other browsers and devices keep their sessions. The route commits.
+
+    ``this_device`` is the person's own "Sign out", in any app: it ends everything they
+    opened in this browser, everyday apps and earlier sign-ins included, so that the
+    next person at a shared computer finds nothing open. An app that lets a session go
+    by itself never sends it."""
     # Account before session (src/auth/AGENTS.md, Lock order). A refresh that is under
     # way finishes first, and its new session is ended here too.
     await session.execute(
         select(User.id).where(User.id == db_session.user_id).with_for_update()
     )
+    # The caller read the row before the lock; a sign-in may have changed it since.
+    await session.refresh(db_session)
     await revoke_session(session=session, db_session=db_session, commit=False)
-    if can_unlock(db_session):
-        opened: ColumnElement[bool] = true()
+    scope = _same_sign_in(db_session)
+    opened: ColumnElement[bool]
+    if this_device:
+        scope, opened = _same_browser(db_session), true()
+    elif can_unlock(db_session):
+        opened = true()
     elif not is_registered(db_session.app_name):
         opened = or_(_account_session(), AuthSession.app_name.in_(_staff_app_keys()))
     else:
         await session.flush()
-        return
+        return 0
     now = utc_now()
+    # The session itself is written first, so that it is not counted.
+    await session.flush()
+    ended = await session.scalars(
+        update(AuthSession)
+        .where(scope, opened)
+        .values(revoked_at=now, updated_at=now)
+        .returning(AuthSession.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(ended.all())
+
+
+async def replace_sign_in(
+    *, session: AsyncSession, db_session: AuthSession, successor: AuthSession | None
+) -> int:
+    """End the sign-in that ``successor`` took the place of in this browser.
+
+    Returns how many other sessions ended with it.
+
+    The same person keeps their everyday apps: these now belong to the browser of the
+    new sign-in, so its "Sign out" reaches them. For another person nothing of the old
+    one stays. They get a new browser id together, so that the secret of an ended
+    session, which still knows the old one, can end nothing here. The route commits."""
+    if successor is not None:
+        # Both rows are read again behind the lock that changes of them take.
+        await session.execute(
+            select(User.id).where(User.id == db_session.user_id).with_for_update()
+        )
+        await session.refresh(successor)
+    if successor is None or not is_session_active(successor):
+        return await end_sign_in(session=session, db_session=db_session)
+    other = successor.user_id != db_session.user_id
+    ended = await end_sign_in(session=session, db_session=db_session, this_device=other)
+    if other:
+        return ended
     await session.execute(
         update(AuthSession)
-        .where(_same_sign_in(db_session), opened)
-        .values(revoked_at=now, updated_at=now)
+        .where(or_(_same_browser(db_session), _same_browser(successor)))
+        .values(browser_id=uuid.uuid4())
         .execution_options(synchronize_session=False)
     )
     await session.flush()
+    return ended
 
 
 async def revoke_session(
@@ -784,6 +861,7 @@ async def rotate_session(
         sign_in_credential_id=db_session.sign_in_credential_id,
         signed_in_at=original_sign_in,
         privileged_floor=db_session.privileged,
+        browser_id=db_session.browser_id,
         app_name=db_session.app_name,
         user_agent=user_agent or db_session.user_agent,
         ip_address=ip_address or db_session.ip_address,

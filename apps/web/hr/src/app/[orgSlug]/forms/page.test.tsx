@@ -36,20 +36,35 @@ describe("forms (/<orgSlug>/forms)", () => {
     render(await FormsPage({ params: Promise.resolve({ orgSlug: "gaa" }) }));
     expect(
       screen.getByRole("link", { name: "Absentee report" })
-    ).toHaveAttribute("href", "/gaa/forms/absentee");
+    ).toHaveAttribute("href", "/gaa/forms/absentee/new");
     expect(
       screen.getByRole("link", { name: "Leave application" })
     ).toHaveAttribute("href", "/gaa/me/leave/new");
     expect(
       screen.getByRole("link", { name: "Shift exchange" })
-    ).toHaveAttribute("href", "/gaa/forms/shift-exchange");
+    ).toHaveAttribute("href", "/gaa/forms/shift-exchange/new");
   });
 
   it("links the daily status report to this app", async () => {
     render(await FormsPage({ params: Promise.resolve({ orgSlug: "gaa" }) }));
     expect(
       screen.getByRole("link", { name: "Daily status report" })
-    ).toHaveAttribute("href", "/gaa/forms/status");
+    ).toHaveAttribute("href", "/gaa/forms/status/new");
+  });
+
+  it("links the lists where drafts and sent forms are found again", async () => {
+    render(await FormsPage({ params: Promise.resolve({ orgSlug: "gaa" }) }));
+    for (const [name, path] of [
+      ["My leave", "me/leave"],
+      ["My shift exchanges", "forms/shift-exchange"],
+      ["My absentee reports", "forms/absentee"],
+      ["Daily status reports", "forms/status"],
+    ] as const) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        `/gaa/${path}`
+      );
+    }
   });
 
   it("links time sheets and parking to this app", async () => {

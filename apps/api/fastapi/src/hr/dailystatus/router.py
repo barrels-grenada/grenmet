@@ -1,7 +1,7 @@
 from datetime import date
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from src.dependencies import CurrentUser, SessionDep
 from src.hr.dependencies import StatusReportDep
@@ -223,7 +223,7 @@ async def delete_status_report(
     "/status-reports",
     response_model=StatusReportListPublic,
     summary="List status reports",
-    description="List status reports. Requires status.report.read permission. Optionally filter by department_id.",
+    description="List status reports. Requires status.report.read permission; with status.report.create alone the list holds the caller's own reports. Optionally filter by department_id (needs status.report.read) or organisation_id.",
     responses={
         status.HTTP_200_OK: {"description": "Status reports returned"},
         status.HTTP_403_FORBIDDEN: {
@@ -237,11 +237,16 @@ async def read_status_reports(
     current_user: CurrentUser,
     pagination: PaginationDep,
     department_id: str | None = None,
+    organisation_id: Annotated[
+        str | None,
+        Query(description="Only forms filed in this organisation's departments"),
+    ] = None,
 ) -> Any:
     rows, total = await service.list_status_reports(
         session=session,
         current_user=current_user,
         department_id=department_id,
+        organisation_id=organisation_id,
         skip=pagination.skip,
         limit=pagination.limit,
     )
@@ -257,7 +262,7 @@ async def read_status_reports(
     "/status-reports/{report_id}",
     response_model=StatusReportDetails,
     summary="Get status report details",
-    description="Return a status report with its personnel entries. Requires status.report.read permission.",
+    description="Return a status report with its personnel entries. Requires status.report.read permission; the author may read it with status.report.create.",
     responses={
         status.HTTP_200_OK: {"description": "Status report and entries returned"},
         status.HTTP_404_NOT_FOUND: {

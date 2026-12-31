@@ -602,6 +602,23 @@ class SessionTokenRequest(BaseModel):
     session_token: str = Field(min_length=32, max_length=500)
 
 
+class SessionLogoutRequest(SessionTokenRequest):
+    this_device: bool = Field(
+        default=False,
+        description="The person pressed Sign out: end the account session and every "
+        "app they opened in this browser. Left out, only what a staff app's or the "
+        "account session's end takes with it.",
+    )
+    next_session_token: str | None = Field(
+        default=None,
+        min_length=32,
+        max_length=500,
+        description="The session that took this one's place in the browser. For the "
+        "same person the everyday apps stay open and belong to the new sign-in; for "
+        "another person everything of the old one ends.",
+    )
+
+
 class SessionLockRequest(SessionTokenRequest):
     account: uuid.UUID = Field(description="The account the page was opened for.")
 

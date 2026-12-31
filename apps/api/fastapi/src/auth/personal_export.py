@@ -46,7 +46,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Nothing to ask: they are never given out, to anyone.",
     },
     {
-        "what": "Records kept by your employer, including staff files, leave, attendance, duty rosters, pay, signed forms, read-and-sign receipts, staff training, the operations log, incident reports, safety cases, the hazard register, staff credentials and the names on weather products",
+        "what": "Records kept by your employer, including staff files, leave, attendance, duty rosters, pay, signed forms, read-and-sign receipts, staff training, the operations log, tickets about broken things, incident reports, safety cases, the hazard register, staff credentials and the names on weather products",
         "why": "Your employer controls these records, not Barrels Grenada. For airport and weather staff that is Grenada Airports Authority and the Grenada Meteorological Service.",
         "ask": "Staff: ask your HR team.",
     },

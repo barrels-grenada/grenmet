@@ -41,6 +41,7 @@ export default async function DoorPage({
       event={listing ? shellEventOf(listing) : null}
       eventName={manifest.title}
       organisers={managed.organisers}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     >
       <div className="mx-auto max-w-3xl space-y-6">

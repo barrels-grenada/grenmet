@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
-import { signOutAction } from "@/app/actions";
+import { signOutThisDeviceAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import {
   errorBoxClass,
@@ -12,6 +12,7 @@ import { accountPageUrlFor } from "@/lib/account-links";
 import { accountOfReturn } from "@/lib/return-for-account";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
+import { SESSION_MARK_FIELD, sessionMark } from "@/lib/session-mark";
 import { signInPath } from "@/lib/sign-in-links";
 import { signedInPerson, whoIsSigningInPath } from "@/lib/signed-in-person";
 import { PRIVACY_URL, TERMS_URL } from "@/lib/terms";
@@ -47,6 +48,7 @@ export default async function AgreePage({ searchParams }: PageProps) {
     redirect(returnTo ?? "/");
   }
 
+  const mark = await sessionMark();
   // Unknown leaves the field empty, which the action answers with the question.
   const person = await signedInPerson().catch(() => null);
   const account = accountOfReturn(returnTo);
@@ -120,8 +122,9 @@ export default async function AgreePage({ searchParams }: PageProps) {
           Not ready to agree? You can sign out without agreeing.
         </p>
       )}
-      <form action={signOutAction}>
+      <form action={signOutThisDeviceAction}>
         <input name="account" type="hidden" value={person?.id ?? ""} />
+        <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
         <button className={`${textLinkClass} text-body-sm`} type="submit">
           Sign out instead
         </button>

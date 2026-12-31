@@ -216,8 +216,9 @@ async def list_org_join_requests(
     status_code=204,
     summary="Accept or decline a request to join",
     description=(
-        "Owners and admins only. Accepting makes the person a plain member; app access "
-        "and roles are given separately. The person gets an email. 409 when the "
+        "Owners and admins only. Accepting makes the person a plain member, who sees "
+        "what the organisation's apps share with every member; other access and roles "
+        "are given separately. The person gets an email. 409 when the "
         "request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business "
         "has no paid login for another person."
     ),

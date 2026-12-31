@@ -17,6 +17,7 @@ import {
   returnPayPeriodAction,
 } from "@/app/[orgSlug]/payroll/actions";
 import { AccountForm } from "@/components/account-form";
+import { ConfirmField } from "@/components/pay-setup-fields";
 import {
   CheckboxField,
   HiddenFields,
@@ -242,6 +243,7 @@ export function PeriodChangeForm({
           {tick}
         </CheckboxField>
       ) : null}
+      <ConfirmField state={state} />
       <Button
         className={BUTTON_CLASS}
         disabled={pending}

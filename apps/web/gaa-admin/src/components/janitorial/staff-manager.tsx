@@ -15,7 +15,6 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -42,7 +41,13 @@ import {
   saveContractor,
   saveStaff,
 } from "./api";
-import { ASK_FOR_BUILDING, InactiveBadge, NO_BUILDING } from "./portal";
+import {
+  ASK_FOR_BUILDING,
+  InactiveBadge,
+  NO_BUILDING,
+  NOTHING_TO_SHOW,
+} from "./portal";
+import { DetailCell, RecordTable } from "./record-table";
 import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 import { SaveProblem, saveFailure } from "./save-failure";
 
@@ -98,6 +103,7 @@ export function StaffManager({
   contractors,
   grants,
   hasBuilding,
+  shiftsOnly,
   staff,
 }: {
   buildings: JanitorialBuilding[];
@@ -107,11 +113,14 @@ export function StaffManager({
   grants: JanitorialGrant[] | null;
   /** False when the reader sees nobody because no building is assigned to them. */
   hasBuilding: boolean;
+  shiftsOnly: boolean;
   staff: JanitorialStaffMember[];
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const close = () => setEditing(null);
-  const noBuilding = `${NO_BUILDING}. ${ASK_FOR_BUILDING}`;
+  const emptyList = hasBuilding
+    ? NOTHING_TO_SHOW
+    : `${NO_BUILDING}. ${ASK_FOR_BUILDING}`;
   const contractorName = (id: string) =>
     contractors.find((contractor) => contractor.id === id)?.name ?? "—";
 
@@ -123,7 +132,9 @@ export function StaffManager({
       >
         {contractors.length === 0 ? (
           <PanelEmpty>
-            {hasBuilding ? "No contractor registered yet." : noBuilding}
+            {canManageStaff || canManageScope
+              ? "No contractor registered yet."
+              : emptyList}
           </PanelEmpty>
         ) : (
           <ul className="divide-border divide-y">
@@ -132,7 +143,7 @@ export function StaffManager({
                 className="flex items-center justify-between gap-2 py-2 text-sm"
                 key={contractor.id}
               >
-                <span className="flex items-center gap-2 font-medium">
+                <span className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
                   {contractor.name}
                   <InactiveBadge active={contractor.active} />
                   {canManageScope ? (
@@ -146,6 +157,7 @@ export function StaffManager({
                 {canManageStaff ? (
                   <Button
                     aria-label={`Edit ${contractor.name}`}
+                    className="max-xl:size-11 any-pointer-coarse:size-11"
                     onClick={() =>
                       setEditing({ type: "contractor", contractor })
                     }
@@ -161,7 +173,7 @@ export function StaffManager({
         )}
         {canManageStaff ? (
           <Button
-            className="mt-3"
+            className="mt-3 any-pointer-coarse:h-11"
             onClick={() => setEditing({ type: "contractor", contractor: null })}
             size="sm"
             variant="outline"
@@ -173,12 +185,14 @@ export function StaffManager({
       </Panel>
 
       <Panel
+        className="@container"
         description="Cleaners and contractor supervisors. Each needs a Barrels Login account and the janitorial-cleaner (or janitorial-contractor-supervisor) role, assigned under Roles."
         title="Cleaning staff"
       >
         {canManageStaff ? (
           <div className="mb-3 flex justify-end">
             <Button
+              className="any-pointer-coarse:h-11"
               disabled={contractors.every((contractor) => !contractor.active)}
               onClick={() => setEditing({ type: "staff", member: null })}
               size="sm"
@@ -189,23 +203,29 @@ export function StaffManager({
             </Button>
           </div>
         ) : null}
+        {shiftsOnly ? (
+          <p className="text-muted-foreground mb-3 text-sm">
+            This list shows people with shifts in your buildings, including past
+            and cancelled shifts.
+          </p>
+        ) : null}
         {staff.length === 0 ? (
           <PanelEmpty>
-            {hasBuilding ? "No staff added yet." : noBuilding}
+            {canManageStaff || canManageScope
+              ? "No staff added yet."
+              : emptyList}
           </PanelEmpty>
         ) : (
-          <Table>
+          <RecordTable>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead className="w-28">Badge</TableHead>
-                <TableHead className="hidden lg:table-cell">
-                  Contractor
-                </TableHead>
+                <TableHead>Contractor</TableHead>
                 <TableHead className="w-32">Status</TableHead>
                 {canManageStaff ? (
-                  <TableHead className="w-12">
+                  <TableHead className="w-16">
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 ) : null}
@@ -213,8 +233,11 @@ export function StaffManager({
             </TableHeader>
             <TableBody>
               {staff.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell>
+                <TableRow
+                  className="@max-4xl:relative @max-4xl:py-2"
+                  key={member.id}
+                >
+                  <TableCell className="@max-4xl:py-1 @max-4xl:pr-14">
                     <span className="block font-medium">
                       {member.name ?? "Unknown account"}
                     </span>
@@ -222,20 +245,23 @@ export function StaffManager({
                       {member.email}
                     </span>
                   </TableCell>
-                  <TableCell>{ROLE_LABELS[member.role]}</TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <DetailCell label="Role">
+                    {ROLE_LABELS[member.role]}
+                  </DetailCell>
+                  <DetailCell className="font-mono text-xs" label="Badge">
                     {member.badgeNo ?? "—"}
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
+                  </DetailCell>
+                  <DetailCell label="Contractor">
                     {contractorName(member.contractorId)}
-                  </TableCell>
-                  <TableCell>
+                  </DetailCell>
+                  <DetailCell label="Status">
                     <StaffStatus member={member} />
-                  </TableCell>
+                  </DetailCell>
                   {canManageStaff ? (
-                    <TableCell>
+                    <TableCell className="@max-4xl:absolute @max-4xl:top-1 @max-4xl:right-0 @max-4xl:p-1">
                       <Button
                         aria-label={`Edit ${member.name ?? member.email ?? "staff member"}`}
+                        className="max-xl:size-11 any-pointer-coarse:size-11"
                         onClick={() => setEditing({ type: "staff", member })}
                         size="icon-sm"
                         variant="ghost"
@@ -247,7 +273,7 @@ export function StaffManager({
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </RecordTable>
         )}
       </Panel>
 
@@ -336,6 +362,7 @@ function GrantsPanel({
     >
       <div className="mb-3 flex justify-end">
         <Button
+          className="any-pointer-coarse:h-11"
           disabled={revoke.isPending}
           onClick={() => {
             // One change at a time: a removal still waiting for its code ends here.
@@ -375,11 +402,16 @@ function GrantsPanel({
                     const what = `${buildingName(grant.buildingId)} from ${holder.name ?? holder.email}`;
                     return (
                       <li key={grant.id}>
-                        <Badge className="gap-1 pr-0.5" variant="light-light">
-                          {buildingName(grant.buildingId)}
+                        <Badge
+                          className="h-auto max-w-full gap-1 pr-0.5 whitespace-normal"
+                          variant="light-light"
+                        >
+                          <span className="min-w-0 wrap-anywhere">
+                            {buildingName(grant.buildingId)}
+                          </span>
                           <button
                             aria-label={`Remove ${what}`}
-                            className="hover:bg-background focus-visible:ring-ring rounded-full p-0.5 outline-none focus-visible:ring-2"
+                            className="hover:bg-background focus-visible:ring-ring grid size-4 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 any-pointer-coarse:size-11"
                             disabled={revoke.isPending || stepUp.waiting}
                             onClick={() => onRevoke(grant, what)}
                             type="button"

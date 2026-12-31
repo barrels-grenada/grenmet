@@ -6,7 +6,6 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -19,12 +18,15 @@ import Link from "next/link";
 import { NeedsAccess } from "@/components/access/needs-access";
 import {
   AppaBadge,
+  ASK_FOR_BUILDING,
   CadenceBadge,
   InactiveBadge,
   JanitorHeader,
+  NO_BUILDING,
   SiteSwitcher,
   SpaceTypeLabel,
 } from "@/components/janitorial/portal";
+import { DetailCell, RecordTable } from "@/components/janitorial/record-table";
 import {
   getJanitorialAccess,
   getJanitorialCatalogue,
@@ -192,9 +194,12 @@ export default async function JanitorAreasPage({
             </NativeSelectOption>
           </NativeSelect>
         </div>
-        <Button type="submit">Apply</Button>
+        <Button className="any-pointer-coarse:h-11" type="submit">
+          Apply
+        </Button>
         {filtered ? (
           <Button
+            className="any-pointer-coarse:h-11"
             render={<Link href={`/janitor/areas?site=${site}`} />}
             variant="ghost"
           >
@@ -203,20 +208,18 @@ export default async function JanitorAreasPage({
         ) : null}
       </form>
 
-      <div className="bg-card rounded-xl border">
-        <Table>
+      <div className="bg-card @container rounded-xl border">
+        <RecordTable>
           <TableHeader>
             <TableRow>
               <TableHead className="w-28">Code</TableHead>
               <TableHead>Area</TableHead>
               <TableHead>Building</TableHead>
-              <TableHead className="hidden xl:table-cell">Section</TableHead>
+              <TableHead>Section</TableHead>
               <TableHead>Space type</TableHead>
               <TableHead>Target</TableHead>
               <TableHead className="text-right">Tasks/day</TableHead>
-              <TableHead className="hidden lg:table-cell">
-                Most frequent
-              </TableHead>
+              <TableHead>Most frequent</TableHead>
               <TableHead>Cadence</TableHead>
             </TableRow>
           </TableHeader>
@@ -227,15 +230,19 @@ export default async function JanitorAreasPage({
                   className="text-muted-foreground py-8 text-center"
                   colSpan={9}
                 >
-                  No areas match these filters.
+                  {access.buildingIds?.length === 0
+                    ? `${NO_BUILDING}. ${ASK_FOR_BUILDING}`
+                    : "No areas match these filters."}
                 </TableCell>
               </TableRow>
             ) : null}
             {rows.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell className="font-mono text-xs">{row.code}</TableCell>
-                <TableCell>
-                  <span className="flex items-center gap-2">
+              <TableRow className="@max-4xl:py-2" key={row.id}>
+                <DetailCell className="font-mono text-xs" label="Code">
+                  {row.code}
+                </DetailCell>
+                <DetailCell label="Area">
+                  <span className="flex flex-wrap items-center gap-2">
                     <Link
                       className="font-medium hover:underline"
                       href={`/janitor/areas/${row.id}`}
@@ -254,30 +261,36 @@ export default async function JanitorAreasPage({
                       + {row.bundleNames.join(", ")}
                     </span>
                   ) : null}
-                </TableCell>
-                <TableCell>{row.buildingName}</TableCell>
-                <TableCell className="text-muted-foreground hidden xl:table-cell">
+                </DetailCell>
+                <DetailCell label="Building">{row.buildingName}</DetailCell>
+                <DetailCell className="text-muted-foreground" label="Section">
                   {row.sectionName ?? "—"}
-                </TableCell>
-                <TableCell>
+                </DetailCell>
+                <DetailCell label="Space type">
                   <SpaceTypeLabel spaceType={row.spaceType} />
-                </TableCell>
-                <TableCell>
+                </DetailCell>
+                <DetailCell label="Target">
                   <AppaBadge level={row.cleanlinessLevel} />
-                </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                </DetailCell>
+                <DetailCell
+                  className="font-mono tabular-nums @4xl:text-right"
+                  label="Tasks/day"
+                >
                   {formatPerDay(row.perDay)}
-                </TableCell>
-                <TableCell className="text-muted-foreground hidden font-mono text-xs lg:table-cell">
+                </DetailCell>
+                <DetailCell
+                  className="text-muted-foreground font-mono text-xs"
+                  label="Most frequent"
+                >
                   {row.fastest ? formatFrequency(row.fastest) : "—"}
-                </TableCell>
-                <TableCell>
+                </DetailCell>
+                <DetailCell label="Cadence">
                   <CadenceBadge cadence={row.cadence} />
-                </TableCell>
+                </DetailCell>
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </RecordTable>
       </div>
     </div>
   );

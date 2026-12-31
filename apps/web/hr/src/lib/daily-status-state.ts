@@ -1,16 +1,11 @@
-import type { PersonnelStatus } from "@barrelsgd/api-client";
+import type {
+  PersonnelStatus,
+  StatusReportEntryPublic,
+  StatusStaffingEntry,
+} from "@barrelsgd/api-client";
 import { personnelStatusSchema } from "@barrelsgd/api-client";
 import { isIsoDate } from "@/lib/absentee-report-state";
-
-export interface DailyStatusState {
-  message: string;
-  status: "idle" | "done" | "error";
-}
-
-export const DAILY_STATUS_IDLE: DailyStatusState = {
-  message: "",
-  status: "idle",
-};
+import { localField } from "@/lib/grenada-week";
 
 /** The roster shifts a daily status report covers: morning, evening, night. */
 export const STATUS_SHIFTS = ["M", "E", "N"] as const;
@@ -33,6 +28,17 @@ export const PERSONNEL_STATUS_LABELS: Record<PersonnelStatus, string> = {
 
 export function isStatusShift(value: string): value is StatusShift {
   return (STATUS_SHIFTS as readonly string[]).includes(value);
+}
+
+export const SHIFT_LABELS: Record<StatusShift, string> = {
+  M: "Morning (M)",
+  E: "Evening (E)",
+  N: "Night (N)",
+};
+
+/** Older reports named the morning and the evening AM and PM. */
+export function currentShift(code: string): string {
+  return { AM: "M", PM: "E" }[code] ?? code;
 }
 
 /** Checks the day and shift the person picks before the roster is read. */
@@ -100,4 +106,75 @@ export function checkDailyStatusAnswers(
     return "Explain why incident reports are outstanding.";
   }
   return null;
+}
+
+export const STATUS_NOTES_MAX_LENGTH = 500;
+
+/** One person on the report, with what is filled in for them. */
+export interface StatusPerson {
+  arrival: string;
+  departure: string;
+  name: string;
+  notes: string;
+  /** Not on the published roster of this shift, so they can be taken off the report. */
+  offRoster: boolean;
+  status: PersonnelStatus;
+  userId: string;
+}
+
+/** The answer that takes somebody who is not rostered off the report. */
+export const NOT_ON_SHIFT = "NOT_ON_SHIFT";
+
+/** The Grenada time of day of a moment, or an empty field. */
+function clock(moment: string | null | undefined): string {
+  return localField(moment).slice(11);
+}
+
+/**
+ * Who the report lists: everybody on the published roster of the shift, and whoever the
+ * saved report already names. What was saved wins over the roster. `saved` is only given
+ * when the saved report is for the same day and shift.
+ */
+export function statusPeople(
+  roster: readonly StatusStaffingEntry[],
+  saved: readonly StatusReportEntryPublic[]
+): StatusPerson[] {
+  const known = new Map(saved.map((entry) => [entry.user_id, entry]));
+  const people = roster.map((entry): StatusPerson => {
+    const earlier = known.get(entry.user_id);
+    known.delete(entry.user_id);
+    return earlier
+      ? savedPerson(earlier, entry.employee_name, false)
+      : {
+          arrival: clock(entry.arrived_at),
+          departure: clock(entry.departed_at),
+          name: entry.employee_name,
+          notes: "",
+          offRoster: false,
+          status: entry.personnel_status,
+          userId: entry.user_id,
+        };
+  });
+  return [
+    ...people,
+    ...[...known.values()].map((entry) =>
+      savedPerson(entry, entry.employee_name ?? "A colleague", true)
+    ),
+  ];
+}
+
+function savedPerson(
+  entry: StatusReportEntryPublic,
+  name: string,
+  offRoster: boolean
+): StatusPerson {
+  return {
+    arrival: entry.arrival_time ?? "",
+    departure: entry.departure_time ?? "",
+    name,
+    notes: entry.notes ?? "",
+    offRoster,
+    status: entry.personnel_status,
+    userId: entry.user_id,
+  };
 }

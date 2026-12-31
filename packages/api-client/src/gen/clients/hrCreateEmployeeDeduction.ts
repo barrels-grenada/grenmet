@@ -27,7 +27,7 @@ type HrCreateEmployeeDeductionResponses = {
 
 /**
  * `POST /api/v1/hr/payroll/employee-deductions`
- * @description A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
+ * @description A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).
  * @summary Enrol an employee in a deduction
  */
 export function hrCreateEmployeeDeduction<ThrowOnError extends boolean = true>(

@@ -7,13 +7,15 @@ licence: ideas only, no code copied).
 
 - **Pairing code:** ``bpc_<random>``, made by a platform administrator for one
   organisation, shown once, stored as SHA-256. Short-lived (default one hour, at
-  most 48 hours) and single-use. The exchange locks the code row, so of two
-  concurrent exchanges exactly one gets a device.
+  most 48 hours) and single-use. Exchange and cancellation lock the same row.
+  With a purpose the code starts with ``bpcs_``, so a release from before purposes
+  refuses it as unknown instead of spending it on a device without its binding.
+  Only the issuer can set the device's purpose and binding.
 - **Device token:** ``bdt_<8 hex prefix>_<32 random bytes, urlsafe>``, returned once
   by the exchange, stored as SHA-256 (the ADR-0029 key shape). It expires after a
   year (ADR-0080: new keys need an expiry) and stops at once when revoked; nothing
   is cached, so revocation takes effect on the next call.
-- **Heartbeat:** a conditional ``UPDATE`` of ``last_heartbeat_at`` (no audit noise).
+- **Heartbeat:** one conditional update of last contact and reported backlog.
 
 Functions flush but never commit; the caller owns the transaction.
 """
@@ -23,10 +25,11 @@ import hmac
 import logging
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from src.audit import service as audit_service
 from src.auth.models import User
@@ -37,8 +40,11 @@ from .exceptions import (
     DeviceTokenInvalidError,
     OrganisationNotFoundError,
     OrganisationSuspendedError,
+    PairingCodeCancelledError,
     PairingCodeExpiredError,
+    PairingCodeForOtherUseError,
     PairingCodeInvalidError,
+    PairingCodeNotFoundError,
     PairingCodeUsedError,
     PushAgentDeviceNotFoundError,
     PushAgentsOffError,
@@ -48,13 +54,16 @@ from .models import (
     PlatformOrganisation,
     PushAgentDevice,
     PushAgentPairingCode,
+    PushAgentPurpose,
     new_push_agent_device_id,
     new_push_agent_pairing_code_id,
 )
+from .schemas import PushAgentHeartbeatRequest
 
 logger = logging.getLogger(__name__)
 
 CODE_PREFIX = "bpc_"
+PURPOSE_CODE_PREFIX = "bpcs_"
 TOKEN_PREFIX = "bdt_"
 TOKEN_PREFIX_LENGTH = 8
 MAX_SECRET_LENGTH = 128
@@ -73,10 +82,11 @@ def require_enabled() -> None:
 
 
 def looks_like_code(value: str) -> bool:
+    prefix, separator, secret = value.partition("_")
     return (
-        value.startswith(CODE_PREFIX)
+        prefix + separator in (CODE_PREFIX, PURPOSE_CODE_PREFIX)
         and len(value) <= MAX_SECRET_LENGTH
-        and len(value) > len(CODE_PREFIX)
+        and bool(secret)
     )
 
 
@@ -108,6 +118,8 @@ async def create_pairing_code(
     organisation_id: str,
     label: str,
     expires_in_minutes: int,
+    purpose: PushAgentPurpose | None = None,
+    binding_id: str | None = None,
 ) -> tuple[PushAgentPairingCode, str]:
     """Issue a code for an active organisation; returns the row and the one-time code."""
     organisation = await session.get(PlatformOrganisation, organisation_id)
@@ -116,11 +128,14 @@ async def create_pairing_code(
     if organisation.status != OrganisationStatus.ACTIVE.value:
         raise OrganisationSuspendedError()
     audit_service.set_actor(session, actor.id)
-    code = f"{CODE_PREFIX}{secrets.token_urlsafe(24)}"
+    prefix = CODE_PREFIX if purpose is None else PURPOSE_CODE_PREFIX
+    code = f"{prefix}{secrets.token_urlsafe(24)}"
     row = PushAgentPairingCode(
         id=new_push_agent_pairing_code_id(),
         organisation_id=organisation_id,
         label=label,
+        purpose=purpose.value if purpose is not None else None,
+        binding_id=binding_id,
         code_hash=hash_secret(code),
         created_by_user_id=actor.id,
         expires_at=utc_now() + timedelta(minutes=expires_in_minutes),
@@ -134,13 +149,71 @@ async def create_pairing_code(
     return row, code
 
 
+async def list_pairing_codes(
+    session: AsyncSession, *, organisation_id: str | None, skip: int, limit: int
+) -> tuple[list[PushAgentPairingCode], int]:
+    filters = [
+        PushAgentPairingCode.used_at.is_(None),
+        PushAgentPairingCode.cancelled_at.is_(None),
+        PushAgentPairingCode.expires_at > utc_now(),
+    ]
+    if organisation_id is not None:
+        filters.append(PushAgentPairingCode.organisation_id == organisation_id)
+    total = await session.scalar(
+        select(func.count()).select_from(PushAgentPairingCode).where(*filters)
+    )
+    rows = await session.scalars(
+        select(PushAgentPairingCode)
+        .options(defer(PushAgentPairingCode.code_hash, raiseload=True))
+        .where(*filters)
+        .order_by(PushAgentPairingCode.created_at.desc(), PushAgentPairingCode.id)
+        .offset(skip)
+        .limit(limit)
+    )
+    return list(rows), total or 0
+
+
+async def cancel_pairing_code(
+    session: AsyncSession, actor: User, *, code_id: str
+) -> PushAgentPairingCode:
+    row = await session.scalar(
+        select(PushAgentPairingCode)
+        .where(PushAgentPairingCode.id == code_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None:
+        raise PairingCodeNotFoundError()
+    if row.used_at is not None:
+        raise PairingCodeUsedError()
+    if row.cancelled_at is None:
+        audit_service.set_actor(session, actor.id)
+        now = utc_now()
+        row.cancelled_at = now
+        # The release before this one knows no cancellation. It checks the expiry.
+        row.expires_at = min(row.expires_at, now)
+        await session.flush()
+        logger.info(
+            "Push agent pairing code cancelled",
+            extra={"organisation_id": row.organisation_id, "target_id": row.id},
+        )
+    return row
+
+
 async def pair(
-    session: AsyncSession, *, code: str, agent_version: str | None
+    session: AsyncSession,
+    *,
+    code: str,
+    agent_version: str | None,
+    purpose: PushAgentPurpose | None = None,
+    organisation_id: str | None = None,
+    binding_id: str | None = None,
 ) -> tuple[PushAgentDevice, str]:
     """Spend a pairing code and create the device; returns the row and its token.
 
-    Order: an unknown or malformed code is 401; a used code 409; an expired code
-    410; a suspended organisation 403 (the code is not spent)."""
+    Order: an unknown or malformed code is 401; a used code 409; expired or cancelled
+    410; a suspended organisation 403; a code for something else than the agent
+    expects 412. Only a device that is made spends the code."""
     if not looks_like_code(code):
         raise PairingCodeInvalidError()
     digest = hash_secret(code)
@@ -153,6 +226,7 @@ async def pair(
             )
             .where(PushAgentPairingCode.code_hash == digest)
             .with_for_update(of=PushAgentPairingCode)
+            .execution_options(populate_existing=True)
         )
     ).first()
     if row is None:
@@ -162,11 +236,17 @@ async def pair(
         raise PairingCodeInvalidError()
     if pairing.used_at is not None:
         raise PairingCodeUsedError()
+    if pairing.cancelled_at is not None:
+        raise PairingCodeCancelledError()
     now = utc_now()
     if pairing.expires_at <= now:
         raise PairingCodeExpiredError()
     if organisation.status != OrganisationStatus.ACTIVE.value:
         raise OrganisationSuspendedError()
+    expected = (purpose.value if purpose else None, organisation_id, binding_id)
+    actual = (pairing.purpose, pairing.organisation_id, pairing.binding_id)
+    if any(e is not None and e != a for e, a in zip(expected, actual, strict=True)):
+        raise PairingCodeForOtherUseError()
 
     audit_service.set_actor(session, None)
     token = new_token()
@@ -174,6 +254,8 @@ async def pair(
         id=new_push_agent_device_id(),
         organisation_id=pairing.organisation_id,
         label=pairing.label,
+        purpose=pairing.purpose,
+        binding_id=pairing.binding_id,
         token_prefix=token.prefix,
         token_hash=token.token_hash,
         pairing_code_id=pairing.id,
@@ -225,29 +307,80 @@ async def authenticate(session: AsyncSession, token: str | None) -> PushAgentDev
     return device
 
 
+async def require_still_active(session: AsyncSession, device_id: str) -> None:
+    """The checks of ``authenticate`` once more, for a device it already accepted."""
+    row = (
+        await session.execute(
+            select(
+                PushAgentDevice.revoked_at,
+                PushAgentDevice.expires_at,
+                PlatformOrganisation.status,
+            )
+            .join(
+                PlatformOrganisation,
+                PlatformOrganisation.id == PushAgentDevice.organisation_id,
+            )
+            .where(PushAgentDevice.id == device_id)
+        )
+    ).first()
+    if row is None or row.revoked_at is not None or row.expires_at <= utc_now():
+        raise DeviceTokenInvalidError()
+    if row.status != OrganisationStatus.ACTIVE.value:
+        raise OrganisationSuspendedError()
+
+
+async def record_upload(
+    session: AsyncSession, device_id: str, received_at: datetime
+) -> None:
+    """Overlapping uploads may finish out of order. Keep the latest receipt."""
+    stamp = received_at.astimezone(UTC).replace(tzinfo=None)
+    await session.execute(
+        update(PushAgentDevice)
+        .where(PushAgentDevice.id == device_id)
+        .values(last_upload_at=func.greatest(PushAgentDevice.last_upload_at, stamp))
+    )
+
+
 async def record_heartbeat(
-    session: AsyncSession, device: PushAgentDevice, *, agent_version: str | None
-) -> datetime:
+    session: AsyncSession,
+    device: PushAgentDevice,
+    body: PushAgentHeartbeatRequest,
+    received_at: datetime,
+) -> None:
     """Stamp the heartbeat with one conditional ``UPDATE``.
 
     The ``revoked_at IS NULL`` condition means a revocation committed after the
-    token was checked still wins: such a heartbeat writes nothing and is refused."""
-    now = utc_now()
-    values: dict[str, object] = {"last_heartbeat_at": now}
-    if agent_version is not None:
-        values["agent_version"] = agent_version
+    token was checked still wins: such a heartbeat writes nothing and is refused.
+    Overlapping heartbeats may finish out of order: the older one is accepted and
+    leaves the newer one's values, because each value looks at the stored time.
+    ``received_at`` is when the request arrived, so one that is held up in the token
+    or limit check stays the older one. The expiry is judged by the time now."""
+    values = body.model_dump(
+        include={"pending_count", "oldest_pending_at"}, exclude_unset=True
+    )
+    values["last_heartbeat_at"] = received_at
+    if body.agent_version is not None:
+        values["agent_version"] = body.agent_version
+    newer_stored = func.coalesce(PushAgentDevice.last_heartbeat_at > received_at, False)
     result = await session.execute(
         update(PushAgentDevice)
         .where(
             PushAgentDevice.id == device.id,
             PushAgentDevice.revoked_at.is_(None),
-            PushAgentDevice.expires_at > now,
+            PushAgentDevice.expires_at > utc_now(),
         )
-        .values(**values)
+        .values(
+            {
+                name: case(
+                    (newer_stored, getattr(PushAgentDevice, name)),
+                    else_=literal(value, getattr(PushAgentDevice, name).type),
+                )
+                for name, value in values.items()
+            }
+        )
     )
     if not getattr(result, "rowcount", 0):
         raise DeviceTokenInvalidError()
-    return now
 
 
 async def list_devices(

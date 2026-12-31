@@ -3,7 +3,7 @@
 import { storesGetAccess } from "@barrelsgd/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import type { ClipboardEvent } from "react";
+import type { ClipboardEvent, FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { errorMessage, isKeyConflict, isUnanswered } from "./api";
@@ -77,6 +77,14 @@ export function useCutNotice(maxLength: number) {
         Only the first {maxLength} characters fit, so the end was left out.
       </p>
     ) : null,
+    /** The notice goes once most of the pasted text is gone, not at the first correction. */
+    onInput(event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) {
+      const undone =
+        (event.nativeEvent as InputEvent).inputType === "historyUndo";
+      if (undone || event.currentTarget.value.length < maxLength / 2) {
+        setCut(false);
+      }
+    },
     onPaste(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
       const field = event.currentTarget;
       const replaced = (field.selectionEnd ?? 0) - (field.selectionStart ?? 0);

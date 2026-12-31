@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { pushAgentPurposeSchema } from "./pushAgentPurposeSchema.js";
 
 /**
  * PushAgentPairingRequest
@@ -23,6 +24,29 @@ export const pushAgentPairingRequestSchema = z.object({
         .min(1)
         .max(40)
         .regex(/^[\w.+-]+$/),
+      z.null().nullable(),
+    ])
+    .optional(),
+  /**
+   * What the agent can do. A code for anything else is refused (412) and stays unused. `organisation_id` and `binding_id` work the same way.
+   */
+  purpose: z.union([pushAgentPurposeSchema, z.null().nullable()]).optional(),
+  /**
+   * Organisation Id
+   */
+  organisation_id: z
+    .union([z.string().max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Binding Id
+   */
+  binding_id: z
+    .union([
+      z
+        .string()
+        .min(1)
+        .max(64)
+        .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
       z.null().nullable(),
     ])
     .optional(),

@@ -71,6 +71,15 @@ def works_where_filed(
     )
 
 
+def filed_in_organisation(
+    filed_in: InstrumentedAttribute[str], organisation_id: str
+) -> ColumnElement[bool]:
+    """The department ``filed_in`` belongs to the organisation."""
+    return filed_in.in_(
+        select(Department.id).where(Department.organisation_id == organisation_id)
+    )
+
+
 async def organisation_choices(
     session: AsyncSession, actor: User
 ) -> list[Organisation]:

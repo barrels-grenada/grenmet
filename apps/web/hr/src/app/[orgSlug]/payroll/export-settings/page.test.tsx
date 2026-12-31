@@ -1,12 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadExportSettings } from "@/lib/hr-payroll-config";
 import ExportSettingsPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({ accessToken: "tok-1", userId: "me" })),
+}));
+vi.mock("@/lib/hr-access", async (original) => ({
+  ...(await original<typeof import("@/lib/hr-access")>()),
+  loadMyPermissionKeys: vi.fn(),
 }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-payroll-config", () => ({ loadExportSettings: vi.fn() }));
@@ -20,7 +25,17 @@ const GAA = {
 };
 const params = (orgSlug: string) => ({ params: Promise.resolve({ orgSlug }) });
 
+function holds(...keys: string[]) {
+  vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    forEveryone: new Set(keys),
+    keys: new Set(keys),
+    ok: true,
+    superuser: false,
+  });
+}
+
 beforeEach(() => {
+  holds();
   vi.mocked(loadMyOrganisations).mockReset();
   vi.mocked(loadExportSettings).mockReset();
   vi.mocked(loadMyOrganisations).mockResolvedValue({
@@ -46,6 +61,54 @@ describe("export settings (/<orgSlug>/payroll/export-settings)", () => {
     expect(screen.getByText("mystery_key")).toBeInTheDocument();
     expect(screen.getByText("2100")).toBeInTheDocument();
     expect(screen.getAllByText("Not set").length).toBeGreaterThan(0);
+  });
+
+  it("offers the form only to somebody who may change them", async () => {
+    vi.mocked(loadExportSettings).mockResolvedValue({
+      ok: true,
+      data: {
+        organisation_id: "gaa-id",
+        bank_columns: ["employee_name"],
+        gl_accounts: { NET_PAY_PAYABLE: "2100" },
+        available_bank_columns: ["employee_name", "currency"],
+      },
+    });
+    const { unmount } = render(await ExportSettingsPage(params("gaa")));
+    expect(screen.queryByRole("form")).not.toBeInTheDocument();
+    unmount();
+    holds("hr.payroll.rates.manage");
+    render(await ExportSettingsPage(params("gaa")));
+    expect(
+      screen.getByRole("checkbox", { name: "Employee name" })
+    ).toBeChecked();
+    expect(
+      screen.getByRole("checkbox", { name: "Currency" })
+    ).not.toBeChecked();
+    expect(screen.getByLabelText("Net pay payable")).toHaveValue("2100");
+  });
+
+  it("keeps the order of the bank file when something else is saved", async () => {
+    holds("hr.payroll.rates.manage");
+    vi.mocked(loadExportSettings).mockResolvedValue({
+      ok: true,
+      data: {
+        organisation_id: "gaa-id",
+        bank_columns: ["reference", "employee_name"],
+        gl_accounts: {},
+        available_bank_columns: ["employee_name", "currency", "reference"],
+      },
+    });
+    render(await ExportSettingsPage(params("gaa")));
+    // The form sends the ticked boxes from the top down.
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>("checkbox")
+        .map((box) => [box.value, box.checked])
+    ).toEqual([
+      ["reference", true],
+      ["employee_name", true],
+      ["currency", false],
+    ]);
   });
 
   it("explains a refusal without an alert", async () => {

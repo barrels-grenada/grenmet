@@ -733,11 +733,15 @@ async def account_security(
         .scalars()
         .all()
     )
-    # What began with the sign-in that asks. Ending one staff app ends all of these
-    # (``sessions.end_sign_in``), so the page keeps them apart from other devices.
+    # What this browser opened: with the sign-in that asks, or with an earlier one here.
+    # "Sign out" ends all of these (``sessions.end_sign_in``), so the page keeps them
+    # apart from other devices.
     here = session_id_of(token) if token else None
     this_sign_in = {
         row.signed_in_at or row.created_at for row in sessions if row.id == here
+    }
+    this_browser = {
+        row.browser_id for row in sessions if row.id == here and row.browser_id
     }
     return AccountSecurityPublic(
         privileged_mfa_required=await service.holds_user_admin_key(session, user),
@@ -766,7 +770,8 @@ async def account_security(
                 ip_address=row.ip_address,
                 last_used_at=row.last_used_at,
                 expires_at=row.expires_at,
-                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in,
+                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in
+                or row.browser_id in this_browser,
             )
             for row in sessions
         ],

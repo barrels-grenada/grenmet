@@ -91,6 +91,14 @@ OPS_AIRPORT_SERVICES = ReleaseSwitch(
     screen_only=True,
 )
 
+#: Tickets: staff report what is broken and follow it in Operations. Not at staging yet:
+#: Cleaning and Building and equipment are missing.
+STAFF_TICKETS = ReleaseSwitch(
+    key="ops-tickets",
+    issue=5245,
+    remove_by=date(2027, 3, 26),
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
@@ -99,6 +107,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     MET_TAF_CODE_RULES,
     JOB_ROLES,
     OPS_AIRPORT_SERVICES,
+    STAFF_TICKETS,
 )
 
 

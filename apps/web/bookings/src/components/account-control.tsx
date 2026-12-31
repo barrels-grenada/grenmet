@@ -31,7 +31,10 @@ export async function AccountControl({
     <AccountMenu
       accountUrl={env.ACCOUNT_APP_URL}
       className={className}
-      signOut={{ href: SIGN_OUT_ACTION }}
+      signOut={{
+        href: SIGN_OUT_ACTION,
+        fields: { account: session.userId },
+      }}
       user={{ email: session.email, name: session.fullName || null }}
     />
   );

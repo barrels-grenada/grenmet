@@ -197,6 +197,7 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.wxproducts.register"),
     *_product("src.requests.register"),
     *_product("src.carpark.register"),
+    *_product("src.staff_tickets.register"),
 )
 
 if TYPE_CHECKING:
@@ -338,6 +339,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "carpark.org",
     "carpark.public",
     "carpark.admin",
+    "staff_tickets.staff_tickets",
 )
 
 

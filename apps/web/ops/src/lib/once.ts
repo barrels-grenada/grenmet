@@ -10,7 +10,7 @@ export const SEND_AGAIN =
 
 export const SAVED_ALREADY =
   "This was saved already, with what you sent the first time. Look for it in a new tab and change it there.";
-const STILL_SAVING =
+export const STILL_SAVING =
   "Your first try is still being saved. Wait a moment, then send it again.";
 
 /** FastAPI's words (`src/idempotency.py`) and ours. */

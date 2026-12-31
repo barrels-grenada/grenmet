@@ -6,7 +6,7 @@
 import type { Options, RequestResult, Unwrappable } from "../.kubb/client.js";
 import { client, resolveThrowOnError, withUnwrap } from "../.kubb/client.js";
 import type { Message } from "../models/Message.js";
-import type { SessionTokenRequest } from "../models/SessionTokenRequest.js";
+import type { SessionLogoutRequest } from "../models/SessionLogoutRequest.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AuthLogoutSessionResponses = {
@@ -16,13 +16,13 @@ type AuthLogoutSessionResponses = {
 
 /**
  * `POST /api/v1/auth/sessions/logout`
- * @description Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. Other browsers and devices stay signed in.
+ * @description Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. With `this_device` it ends everything the person opened in this browser. Other browsers and devices stay signed in.
  * @summary Revoke a persisted session
  */
 export function authLogoutSession<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: SessionTokenRequest;
+      body: SessionLogoutRequest;
       path?: never;
       query?: never;
       headers?: never;

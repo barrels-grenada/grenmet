@@ -16,7 +16,7 @@ import { reportError } from "@/lib/report-error";
 import type { StudioSession } from "@/lib/session";
 import { getSession } from "@/lib/session";
 
-/** Where the booking page's "Sign out" button posts (ends this app's session only). */
+/** Where the booking page's "Sign out" button posts (signs out of this device). */
 export const SIGN_OUT_ACTION = "/auth/logout";
 
 export interface Visitor {
@@ -63,6 +63,7 @@ export async function loadVisitor(slug: string): Promise<Visitor | null> {
   return {
     bookAgain,
     signedIn: {
+      accountId: session.userId,
       email: session.email,
       name: session.fullName,
       phone,

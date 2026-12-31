@@ -1,6 +1,6 @@
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from src.dependencies import CurrentUser, SessionDep
 from src.hr.dependencies import ShiftSwapDep
@@ -62,7 +62,8 @@ async def preview_shift_swap(
     description=(
         "Return shift swap requests the current user created and those sent to them "
         "as the colleague, newest first. A request still being written (draft or "
-        "returned) is shown to its author only."
+        "returned) is shown to its author only. organisation_id keeps only the "
+        "requests filed in that organisation."
     ),
     responses={
         **AUTHENTICATED,
@@ -70,11 +71,18 @@ async def preview_shift_swap(
     },
 )
 async def list_my_shift_swaps(
-    session: SessionDep, current_user: CurrentUser, pagination: PaginationDep
+    session: SessionDep,
+    current_user: CurrentUser,
+    pagination: PaginationDep,
+    organisation_id: Annotated[
+        str | None,
+        Query(description="Only forms filed in this organisation's departments"),
+    ] = None,
 ) -> Any:
     swaps, total = await service.list_my_shift_swap_requests(
         session=session,
         current_user=current_user,
+        organisation_id=organisation_id,
         skip=pagination.skip,
         limit=pagination.limit,
     )

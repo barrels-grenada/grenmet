@@ -15,7 +15,10 @@ vi.mock("@/lib/session", () => ({
   })),
 }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
-vi.mock("@/lib/hr-access", () => ({ loadMyPermissionKeys: vi.fn() }));
+vi.mock("@/lib/hr-access", async (original) => ({
+  ...(await original<typeof import("@/lib/hr-access")>()),
+  loadMyPermissionKeys: vi.fn(),
+}));
 vi.mock("@/lib/hr-payroll-periods", () => ({
   loadPayPeriods: vi.fn(),
   PAY_PERIODS_PER_PAGE: 50,

@@ -9,7 +9,7 @@ import {
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { formText, openAction, refused } from "@/lib/organisation-action";
 import type { SetupFormState } from "@/lib/setup-form-state";
-import { signatureProblem } from "@/lib/signature-image";
+import { SIGNATURE_MAX_BYTES, signatureProblem } from "@/lib/signature-image";
 
 const NO_ACCESS = "You cannot save a signature in this organisation.";
 
@@ -30,6 +30,25 @@ async function outdated(accessToken: string, data: FormData) {
     : CHANGED;
 }
 
+/**
+ * The picture to save: the one the page prepared, or with scripts off the chosen file.
+ * Empty for a file that is no PNG or is too large, which `signatureProblem` refuses.
+ */
+async function pictureOf(data: FormData): Promise<string> {
+  const image = formText(data, "image");
+  const file = data.get("file");
+  if (
+    image ||
+    !(file instanceof File) ||
+    file.type !== "image/png" ||
+    file.size > SIGNATURE_MAX_BYTES
+  ) {
+    return image;
+  }
+  const bytes = Buffer.from(await file.arrayBuffer());
+  return `data:image/png;base64,${bytes.toString("base64")}`;
+}
+
 /** Save the signed-in person's own signature. The API takes no user id, so it is nobody else's. */
 export async function saveSignatureAction(
   orgSlug: string,
@@ -40,7 +59,7 @@ export async function saveSignatureAction(
   if (!opened.ok) {
     return opened.state;
   }
-  const image = formText(data, "image");
+  const image = await pictureOf(data);
   const problem = signatureProblem(image);
   if (problem) {
     return refused(problem);

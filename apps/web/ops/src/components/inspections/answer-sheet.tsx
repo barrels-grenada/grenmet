@@ -1,6 +1,6 @@
 "use client";
 
-import type { OpenFinding, Section } from "@barrelsgd/api-client";
+import type { AnswerPublic, OpenFinding, Section } from "@barrelsgd/api-client";
 import { useEffect, useRef, useState } from "react";
 import { BESIDE } from "@/components/controls";
 import { PointForm } from "@/components/inspections/point-form";
@@ -26,6 +26,7 @@ function Known({ findings }: { findings: OpenFinding[] }) {
 export function AnswerSheet({
   action,
   answers,
+  faults,
   known,
   now,
   once,
@@ -36,6 +37,8 @@ export function AnswerSheet({
   action: string;
   /** The answers so far, by the key of their point. */
   answers: Record<string, Standing>;
+  /** The faults behind those answers that need a decision, by point. */
+  faults?: Record<string, AnswerPublic[]>;
   known: OpenFinding[];
   /** The server's clock when the page was made. */
   now: number;
@@ -48,6 +51,7 @@ export function AnswerSheet({
 }>) {
   const me = useWriter();
   const [given, setGiven] = useState<Record<string, Standing>>(answers);
+  const [behindThem, setBehindThem] = useState(faults ?? {});
   // The order of answers is by time, and the clock of a phone can be wrong.
   const behind = useRef(0);
   useEffect(() => {
@@ -67,11 +71,15 @@ export function AnswerSheet({
   }, [now]);
   const points = sections.flatMap((section) => section.criteria);
   const done = points.filter((point) => given[point.key]).length;
+  const waiting = points.filter((p) => behindThem[p.key]?.length).length;
   return (
     <>
       <p aria-live="polite">
         {done} of {points.length} points answered. Each answer is saved when you
         press it.
+        {waiting > 0
+          ? ` ${waiting} ${waiting === 1 ? "has a fault" : "have faults"} to decide about.`
+          : ""}
       </p>
       {sections.map((section) => (
         <section aria-labelledby={`part-${section.key}`} key={section.key}>
@@ -105,11 +113,14 @@ export function AnswerSheet({
                     <PointForm
                       action={action}
                       criterion={criterion}
+                      faults={behindThem[criterion.key]}
                       known={open}
                       once={once[criterion.key] ?? ""}
-                      onStands={(answer) =>
-                        setGiven((now) => ({ ...now, [criterion.key]: answer }))
-                      }
+                      onStands={(answer, behind) => {
+                        const { key } = criterion;
+                        setGiven((now) => ({ ...now, [key]: answer }));
+                        setBehindThem((now) => ({ ...now, [key]: behind }));
+                      }}
                       own={given[criterion.key]?.answered_by === me}
                       photos={photos}
                       place={place}

@@ -143779,7 +143779,7 @@
           "inspections"
         ],
         "summary": "Send one answer",
-        "description": "Safe to send again with the same client_key. The newest client_time wins; one more than 5 minutes in the future counts as its time of arrival. With `seen_key` it is refused when the sender did not see the answer that counts now (409 `newer_answer`). A finished inspection takes nothing new.",
+        "description": "Safe to send again with the same client_key. The newest client_time wins; one more than 5 minutes in the future counts as its time of arrival. With `seen_key` it is refused when the sender did not see the answer that counts now (409 `newer_answer`). A fault behind another answer keeps `needs_decision` until an answer names it in `seen_faults`. A finished inspection takes nothing new.",
         "operationId": "inspectionsSendAnswer",
         "security": [
           {
@@ -152796,6 +152796,32 @@
             "type": "string",
             "format": "date-time",
             "title": "Received At"
+          },
+          "seen_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Key",
+            "description": "The client_key of the answer that the sender saw and replaced, empty for none, null when the sender did not say. It explains why an answer with a later time can be replaced."
+          },
+          "seen_faults": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Seen Faults",
+            "description": "The faults the sender saw and decided about."
+          },
+          "needs_decision": {
+            "type": "boolean",
+            "title": "Needs Decision",
+            "description": "A fault behind the answer that counts, which nobody who saw it has answered. The inspection cannot be finished before somebody does.",
+            "default": false
           }
         },
         "type": "object",
@@ -153022,6 +153048,17 @@
             ],
             "title": "Seen Key",
             "description": "The client_key of the answer that the sender saw at this point, empty when it had none. Refuses this one (409 `newer_answer`) when another answer counts now. Leave it out for answers that waited offline."
+          },
+          "seen_faults": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Seen Faults",
+            "description": "The client_key of each answer with `needs_decision` that the sender saw at this point. This answer then decides about them."
           }
         },
         "type": "object",
@@ -259371,7 +259408,8 @@
         "enum": [
           "answer",
           "photo",
-          "note"
+          "note",
+          "decision"
         ]
       },
       "NewsletterStatusPropertiesStatusEnum": {

@@ -1,6 +1,10 @@
 import "server-only";
 
-import type { Criterion, InspectionDetail } from "@barrelsgd/api-client";
+import type {
+  AnswerPublic,
+  Criterion,
+  InspectionDetail,
+} from "@barrelsgd/api-client";
 import {
   answerPublicSchema,
   correctionPublicSchema,
@@ -26,7 +30,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import type { AnswerForm } from "@/lib/inspections/answer";
-import { answerBody, answerProblem } from "@/lib/inspections/answer";
+import { answerBody, answerProblem, undecided } from "@/lib/inspections/answer";
 import type {
   CorrectionInput,
   FinishInspection,
@@ -195,11 +199,19 @@ async function overtaken(
   const answer = now?.answers.find(
     (one) => one.criterion_key === criterion.key
   );
-  if (!answer) return { kind: "conflict", message: NOT_SHOWN };
-  const said = [answerWords(criterion, answer), answer.note];
-  const text = said.filter(Boolean).join("\n");
+  if (!(now && answer)) return { kind: "conflict", message: NOT_SHOWN };
+  const faults = undecided(now, criterion.key);
+  const said = (one: AnswerPublic) =>
+    [answerWords(criterion, one), one.note].filter(Boolean).join("\n");
   return {
-    again: { answer, now: [{ label: criterion.label, text }] },
+    again: {
+      answer,
+      faults,
+      now: [
+        { label: criterion.label, text: said(answer) },
+        ...faults.map((one) => ({ label: "Reported too", text: said(one) })),
+      ],
+    },
     kind: "conflict",
     message: NOT_YOURS,
   };
@@ -230,6 +242,7 @@ export function recordAnswer(
       client_key: input.request ?? crypto.randomUUID(),
       client_time: answeredAt(input.at),
       seen_key: input.seen,
+      ...(input.seen_faults?.length ? { seen_faults: input.seen_faults } : {}),
     };
     try {
       const saved = await orgRequest(
@@ -258,7 +271,7 @@ const STILL_NEEDED = "Still needed";
 export const FINISH_CONFLICT =
   "An answer was added or changed since you opened this page. Read it again before you sign.";
 const NEEDS_MORE =
-  "Some points still need an answer, a note or a photo. Read this page again to see which.";
+  "Some points still need an answer, a note, a photo or a decision about a fault. Read this page again to see which.";
 
 export function finishInspection(
   token: string,

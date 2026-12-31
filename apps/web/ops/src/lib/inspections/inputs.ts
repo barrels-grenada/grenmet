@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { shownKeys } from "@/lib/inspections/answer";
 import { requestId, STALE_FORM } from "@/lib/once";
 
 const recordId = z.string(STALE_FORM).regex(/^[a-z]{3}_[0-9a-f]{16}$/u, {
@@ -33,18 +34,8 @@ export const startInspectionSchema = z.object({
 export type StartInspection = z.output<typeof startInspectionSchema>;
 
 export const finishInspectionSchema = z.object({
-  /** The answers the signer saw, as JSON: one field for all of them. */
-  answer_keys: z
-    .string(STALE_FORM)
-    .transform((sent, context) => {
-      try {
-        return JSON.parse(sent) as unknown;
-      } catch {
-        context.addIssue({ code: "custom", message: STALE_FORM });
-        return z.NEVER;
-      }
-    })
-    .pipe(z.array(z.string().min(1).max(100), STALE_FORM).max(3000)),
+  /** The answers the signer saw. */
+  answer_keys: shownKeys(3000),
   signature_name: z
     .string("Type your name to sign")
     .trim()

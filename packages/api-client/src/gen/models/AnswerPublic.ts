@@ -38,4 +38,17 @@ export type AnswerPublic = {
    * Format: `date-time`
    */
   received_at: string;
+  /**
+   * @description The client_key of the answer that the sender saw and replaced, empty for none, null when the sender did not say. It explains why an answer with a later time can be replaced.
+   */
+  seen_key?: string | null;
+  /**
+   * @description The faults the sender saw and decided about.
+   */
+  seen_faults?: string[];
+  /**
+   * @description A fault behind the answer that counts, which nobody who saw it has answered. The inspection cannot be finished before somebody does.
+   * @default false
+   */
+  needs_decision?: boolean;
 };

@@ -1,4 +1,5 @@
 import type {
+  AnswerPublic,
   Criterion,
   FindingPublic,
   InspectionDetail,
@@ -42,6 +43,40 @@ export function Answered({
       ) : null}
       <Photos about={criterion.label} address={photos} ids={answer.photo_ids} />
     </div>
+  );
+}
+
+/**
+ * Faults that lost to another answer without anybody deciding it: the clock of a
+ * phone can do that. They stand beside the answer that counts until somebody does.
+ */
+export function Undecided({
+  criterion,
+  faults,
+  photos,
+}: Readonly<{ criterion: Criterion; faults: AnswerPublic[]; photos: string }>) {
+  return faults.length === 0 ? null : (
+    <section
+      aria-label={`Fault to decide about: ${criterion.label}`}
+      className="space-y-2 border-l-2 pl-3"
+    >
+      {faults.map((fault) => (
+        <div className="space-y-1" key={fault.client_key}>
+          <p>
+            Reported too, {when(fault.client_time)}
+            {fault.answered_by_name ? ` by ${fault.answered_by_name}` : ""}:
+          </p>
+          <Answered answer={fault} criterion={criterion} photos={photos} />
+          {fault.location ? (
+            <p className="break-words">{fault.location}</p>
+          ) : null}
+        </div>
+      ))}
+      <p>
+        The other answer counts now, but nobody has decided about this. Look at
+        both and answer the point again, also when the other answer is right.
+      </p>
+    </section>
   );
 }
 

@@ -814,14 +814,15 @@ async def test_delayed_closing_news_cannot_restore_a_deleted_assignee(
 async def test_a_new_photo_or_level_from_the_round_reaches_the_order(org: Org) -> None:
     inspection = await org.start(await org.template())
     fail = {"result": "fail", "raise_now": True}
-    await org.answer(inspection, "surface", **fail, photo_ids=[await org.photo()])
+    photos = [await org.photo()]
+    await org.answer(inspection, "surface", key="one", **fail, photo_ids=photos)
     (finding,) = (await org.call("GET", "/findings"))["data"]
     await org.call("POST", f"/findings/{finding['id']}/work-order")
     pair = Pair(org, finding["id"])
     await pair.drain()
     order = await pair.order()
     assert (order["priority"], len(order["lines"])) == ("normal", 1)
-    more = {"severity": "critical", "photo_ids": [await org.photo()]}
+    more = {"seen_key": "one", "severity": "critical", "photo_ids": [await org.photo()]}
     await org.answer(inspection, "surface", **fail, **more)
     await pair.drain()
     order = await pair.order()

@@ -259,10 +259,14 @@ async def test_offline_answers_twice_late_and_out_of_order(org: Org) -> None:
     again = await org.answer(inspection, "depth", key="k-new", at=now, number=2)
     assert again["id"] == first["id"]
     await org.answer(inspection, "depth", key="k-new", at=now, number=1, status=409)
-    await org.answer(inspection, "depth", at=now - timedelta(minutes=5), number=9)
+    earlier = now - timedelta(minutes=5)
+    await org.answer(inspection, "depth", key="k-old", at=earlier, number=9)
     detail = await org.call("GET", f"/inspections/{inspection}")
     assert [a["number"] for a in detail["answers"]] == [2]
     await org.answer(inspection, "surface", result="pass")
+    # The late fault is kept, and somebody has to say that the other answer is right.
+    await org.finish(inspection, status=409)
+    await org.answer(inspection, "depth", seen_faults=["k-old"], number=2)
     await org.finish(inspection)
     # A replay of what was recorded is answered; anything new is refused.
     await org.answer(inspection, "depth", key="k-new", at=now, number=2)
@@ -291,7 +295,7 @@ async def test_answer_kinds_and_pause(org: Org) -> None:
 
 async def test_required_photo_missing_then_finding_and_correction(org: Org) -> None:
     inspection = await org.start(await org.template())
-    await org.answer(inspection, "surface", result="fail")
+    await org.answer(inspection, "surface", key="bare", result="fail")
     refused = await org.finish(inspection, status=409)
     assert "surface (photo)" in refused["detail"]
     assert "depth (answer)" in refused["detail"]
@@ -299,8 +303,9 @@ async def test_required_photo_missing_then_finding_and_correction(org: Org) -> N
     await org.answer(
         inspection, "surface", result="fail", photo_ids=foreign, status=422
     )
+    photos = [await org.photo()]
     await org.answer(
-        inspection, "surface", result="fail", photo_ids=[await org.photo()]
+        inspection, "surface", result="fail", photo_ids=photos, seen_key="bare"
     )
     await org.answer(inspection, "depth", number=1)
     done = await org.finish(inspection)
@@ -908,6 +913,10 @@ async def test_a_replaced_answer_and_what_the_signer_saw(org: Org) -> None:
         "new",
         "old",
     ]
+    # The older one was a fault that nobody answered.
+    await org.answer(
+        inspection, "depth", seen_key="newest", seen_faults=["old"], number=1
+    )
     assert (await org.finish(inspection))["status"] == "finished"
 
 
@@ -1006,6 +1015,109 @@ async def test_a_later_offline_fault_counts_over_a_seen_answer(org: Org) -> None
     assert await org.seen(third) == ["c3"]
 
 
+#: Three phones at one point: "ann" is four minutes fast, "ben" saw her answer, and
+#: "cy" was offline. Each is the key, the minute its phone says, and what it sends;
+#: then the answer that counts, and the fault behind it.
+HIDDEN = {
+    "an unseen answer beats the fault of a slow phone": (
+        [
+            ("ann", 4, {"number": 1}),
+            ("ben", -2, {"number": 9, "seen_key": "ann"}),
+            ("cy", 1, {"number": 1}),
+        ],
+        "cy",
+        "ben",
+    ),
+    "a fault that the last one never saw": (
+        [
+            ("cy", 1, {"number": 9}),
+            ("ann", 4, {"number": 1}),
+            ("ben", 2, {"number": 1, "seen_key": "ann"}),
+        ],
+        "ben",
+        "cy",
+    ),
+    "a fast phone beats a fault that comes later": (
+        [("ann", 4, {"number": 1}), ("cy", 1, {"number": 9})],
+        "ann",
+        "cy",
+    ),
+    "another fault counts": (
+        [("ann", 4, {"number": 8}), ("cy", 1, {"number": 9})],
+        "ann",
+        "cy",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", HIDDEN)
+@pytest.mark.parametrize("says", [1, 9])
+async def test_nobody_signs_over_a_fault_that_nobody_answered(
+    org: Org, case: str, says: int
+) -> None:
+    sent, counts, fault = HIDDEN[case]
+    inspection = await org.start(await org.template())
+    now = utc_now()
+    await org.answer(inspection, "surface", result="pass")
+    for key, minute, body in sent:
+        at = now + timedelta(minutes=minute)
+        last = await org.answer(inspection, "depth", key=key, at=at, **body)
+    assert last["needs_decision"] is (last["client_key"] == fault)
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    depth = [a for a in detail["answers"] if a["criterion_key"] == "depth"]
+    assert [a["client_key"] for a in depth] == [counts]
+    assert depth[0]["needs_decision"] is False
+    behind = {a["client_key"]: a for a in detail["replaced_answers"]}
+    assert [k for k, a in behind.items() if a["needs_decision"]] == [fault]
+    refused = await org.finish(inspection, status=409)
+    assert refused["code"] == "still_needed"
+    assert refused["needed"] == [{"criterion_key": "depth", "needs": "decision"}]
+    # An answer that does not say it saw the fault leaves it open.
+    at = now + timedelta(minutes=3)
+    await org.answer(inspection, "depth", key="blind", at=at, seen_key=counts, number=1)
+    await org.finish(inspection, status=409)
+    # Whoever saw both decides, also with a phone that runs behind.
+    decided = await org.answer(
+        inspection,
+        "depth",
+        key="decided",
+        at=now - timedelta(minutes=30),
+        seen_key="blind",
+        seen_faults=[fault],
+        number=says,
+    )
+    assert (decided["replaced"], decided["seen_faults"]) == (False, [fault])
+    assert decided["seen_key"] == "blind"
+    # Another fault that counted was seen by "blind".
+    done = await org.finish(inspection)
+    assert done["failed_count"] == (1 if says == 9 else 0)
+
+
+async def test_a_fault_is_answered_only_at_its_own_point(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "depth", key="fault", number=9)
+    await org.answer(
+        inspection, "surface", result="pass", seen_faults=["fault"], status=422
+    )
+
+
+async def test_a_server_clock_that_is_set_back_leaves_no_point_empty(
+    org: Org, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inspection = await org.start(await org.template())
+    now = utc_now()
+    seen = ""
+    for key, minutes in (("a", 0), ("b", 0), ("c", -60), ("d", -120)):
+        clock = now + timedelta(minutes=minutes)
+        monkeypatch.setattr(execution, "utc_now", lambda clock=clock: clock)
+        sent = await org.answer(
+            inspection, "depth", key=key, at=now, seen_key=seen, number=1
+        )
+        assert sent["replaced"] is False
+        assert await org.seen(inspection) == [key]
+        seen = key
+
+
 @pytest.mark.parametrize("null", [True, False])
 async def test_an_answer_stored_before_the_update_can_be_sent_again(
     org: Org, null: bool
@@ -1021,6 +1133,7 @@ async def test_an_answer_stored_before_the_update_can_be_sent_again(
         number=2,
     )
     said = {"inspection_id": inspection, **body.model_dump(mode="json")}
+    del said["seen_faults"]
     if not null:
         del said["seen_key"]
     await org.db.execute(
@@ -1901,10 +2014,10 @@ async def test_a_point_that_fails_again_after_its_finding_was_solved(org: Org) -
     inspection = await org.start(await org.template())
     photos = [await org.photo()]
     fail: dict[str, Any] = {"result": "fail", "photo_ids": photos}
-    await org.answer(inspection, "surface", raise_now=True, **fail)
+    await org.answer(inspection, "surface", key="one", raise_now=True, **fail)
     (first,) = await _open_of(org)
     await org.call("POST", f"/findings/{first}/solve", {"note": "Swept"})
-    await org.answer(inspection, "surface", severity="critical", **fail)
+    await org.answer(inspection, "surface", seen_key="one", severity="critical", **fail)
     (second,) = await _open_of(org)
     await org.answer(inspection, "depth", number=1)
     shown = (await org.finish(inspection))["findings"]
@@ -1993,10 +2106,12 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     said = "J. Example skipped it"
     where: dict[str, Any] = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
     photos = [await org.photo()]
-    for _ in range(2):  # the first one is replaced
+    for key, seen in (("one", ""), ("two", "one")):  # the first one is replaced
         await org.answer(
             inspection,
             "surface",
+            key=key,
+            seen_key=seen,
             result="fail",
             note=said,
             photo_ids=photos,

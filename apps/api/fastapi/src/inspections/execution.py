@@ -36,6 +36,7 @@ from .models import (
     ANSWERED,
     CLOCK_SLACK,
     STANDS,
+    UNANSWERED_FAULT,
     Answer,
     Correction,
     Finding,
@@ -366,7 +367,11 @@ _WORDS: dict[str, object] = {
 
 
 def answer_public(
-    row: Answer, *, replaced: bool = False, words: bool = True
+    row: Answer,
+    *,
+    replaced: bool = False,
+    needs_decision: bool = False,
+    words: bool = True,
 ) -> AnswerPublic:
     """``words=False`` leaves out what follows the rule of the subject."""
     return AnswerPublic.model_validate(
@@ -374,10 +379,11 @@ def answer_public(
             **{
                 name: getattr(row, name)
                 for name in AnswerPublic.model_fields
-                if name not in ("replaced", "answered_by_name")
+                if name not in ("replaced", "needs_decision", "answered_by_name")
             },
             **({} if words else _WORDS),
             "replaced": replaced,
+            "needs_decision": needs_decision,
         }
     )
 
@@ -394,9 +400,12 @@ async def answer(
         session, organisation_id, inspection_id, lock=True
     )
     said = {"inspection_id": inspection_id, **body.model_dump(mode="json")}
+    if not body.seen_faults:
+        # As it was hashed before this field came.
+        del said["seen_faults"]
     hashes = [hash_request(said)]
     if body.seen_key is None:
-        # The hash of before this field came first; an answer that waited on a phone
+        # The same for this one, but its null was hashed for a while: an answer that waited on a phone
         # during the update can have been stored under either.
         del said["seen_key"]
         hashes.insert(0, hash_request(said))
@@ -418,7 +427,6 @@ async def answer(
     await _check_seen(session, inspection.id, body)
     result = _evaluate(criterion, body)
     await _check_fault(session, organisation_id, criterion, result, body)
-    now = utc_now()
     row = Answer(
         organisation_id=organisation_id,
         inspection_id=inspection.id,
@@ -426,7 +434,7 @@ async def answer(
         result=result.value,
         photo_ids=await findings.keep_photos(session, organisation_id, body.photo_ids),
         answered_by=user_id,
-        received_at=now,
+        received_at=await _arrival(session, inspection.id),
         severity=body.severity.value if body.severity else None,
         **body.model_dump(exclude={"result", "photo_ids", "severity"}),
     )
@@ -443,10 +451,32 @@ async def answer(
     return row
 
 
+async def _arrival(session: AsyncSession, inspection_id: str) -> datetime:
+    """Now, but always after the answers that are there, also when the clock of the
+    server was set back: what an answer replaces goes by the order of arrival."""
+    last = await session.scalar(
+        select(func.max(Answer.received_at)).where(
+            Answer.inspection_id == inspection_id
+        )
+    )
+    now = utc_now()
+    return now if last is None else max(now, last + timedelta(microseconds=1))
+
+
 async def _check_seen(
     session: AsyncSession, inspection_id: str, body: AnswerSend
 ) -> None:
     """An old page must not put its answer over one that it never showed."""
+    if body.seen_faults:
+        known = await session.scalars(
+            select(Answer.client_key).where(
+                Answer.inspection_id == inspection_id,
+                Answer.criterion_key == body.criterion_key,
+                Answer.client_key.in_(body.seen_faults),
+            )
+        )
+        if set(body.seen_faults) - set(known):
+            raise AppValidationError("seen_faults names an answer of another point")
     if body.seen_key is None:
         return
     current = await current_answers(session, inspection_id)
@@ -650,9 +680,28 @@ async def current_answers(
     ).all()
 
 
-async def is_replaced(session: AsyncSession, row: Answer) -> bool:
+async def undecided(
+    session: AsyncSession, inspection_id: str, current: Sequence[Answer]
+) -> list[Answer]:
+    """The faults behind the ``current`` answers that nobody who saw them answered."""
+    counted = {a.id for a in current}
+    faults = await session.scalars(
+        select(Answer)
+        .where(Answer.inspection_id == inspection_id, UNANSWERED_FAULT)
+        .order_by(Answer.received_at)
+    )
+    return [fault for fault in faults if fault.id not in counted]
+
+
+async def sent_public(session: AsyncSession, row: Answer) -> AnswerPublic:
+    """An answer just sent, with what became of it."""
     current = await current_answers(session, row.inspection_id)
-    return row.id not in {a.id for a in current}
+    open_faults = await undecided(session, row.inspection_id, current)
+    return answer_public(
+        row,
+        replaced=row.id not in {a.id for a in current},
+        needs_decision=row.id in {a.id for a in open_faults},
+    )
 
 
 async def set_paused(
@@ -711,12 +760,17 @@ async def finish(
     if inspection.status == InspectionStatus.FINISHED.value:
         return
     criteria = await _criteria(session, inspection)
-    given = {a.criterion_key: a for a in await current_answers(session, inspection.id)}
+    current = await current_answers(session, inspection.id)
+    given = {a.criterion_key: a for a in current}
     if {a.client_key for a in given.values()} != set(answer_keys):
         raise InspectionConflictError(
             "The answers are not the ones that were seen", "answers_changed"
         )
-    if missing := _missing(criteria, given):
+    missing = _missing(criteria, given)
+    faults = await undecided(session, inspection.id, current)
+    hidden = {fault.criterion_key for fault in faults}
+    missing += [(key, "decision") for key in criteria if key in hidden]
+    if missing:
         raise InspectionConflictError(
             f"Still needed: {', '.join(f'{k} ({w})' for k, w in missing)}",
             "still_needed",
@@ -910,6 +964,7 @@ async def detail(
         )
         .order_by(Answer.criterion_key, ANSWERED, Answer.received_at)
     )
+    faults = {a.id for a in await undecided(session, inspection.id, answers)}
     shown = shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
     return InspectionDetail(
         **public(
@@ -918,7 +973,8 @@ async def detail(
         sections=await _sections(session, inspection),
         answers=[answer_public(a, words=shown) for a in answers],
         replaced_answers=[
-            answer_public(a, replaced=True, words=shown) for a in replaced
+            answer_public(a, replaced=True, needs_decision=a.id in faults, words=shown)
+            for a in replaced
         ],
         findings=await findings.shown(
             session,

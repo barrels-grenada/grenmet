@@ -1,11 +1,15 @@
 "use client";
 
-import type { Criterion, OpenFinding } from "@barrelsgd/api-client";
+import type {
+  AnswerPublic,
+  Criterion,
+  OpenFinding,
+} from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
 import { useId, useRef, useState } from "react";
 import { BUTTON, FIELD, LINK } from "@/components/controls";
 import { FaultFields } from "@/components/inspections/fault-fields";
-import { Answered } from "@/components/inspections/record";
+import { Answered, Undecided } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { PhotoField } from "@/components/photo-field";
 import { holdUnsaved } from "@/components/use-unsent-photo";
@@ -22,6 +26,8 @@ import {
   VALUE,
 } from "@/lib/inspections/answer";
 import { useSameSend } from "@/lib/same-send";
+
+const NO_FAULTS: AnswerPublic[] = [];
 
 interface Option {
   answer: string;
@@ -379,6 +385,7 @@ function OthersWords({ shown }: Readonly<{ shown: boolean }>) {
 export function PointForm({
   action,
   criterion,
+  faults = NO_FAULTS,
   known,
   onStands,
   once,
@@ -390,9 +397,14 @@ export function PointForm({
 }: Readonly<{
   action: string;
   criterion: Criterion;
+  /** The faults behind the saved answer that nobody decided about. */
+  faults?: AnswerPublic[];
   known: OpenFinding[];
-  /** Called with the answer that counts now: the saved one, or somebody else's. */
-  onStands: (answer: Standing) => void;
+  /**
+   * Called with the answer that counts now, the saved one or somebody else's, and
+   * the faults behind it.
+   */
+  onStands: (answer: Standing, faults: AnswerPublic[]) => void;
   once: string;
   /**
    * Whether this person gave the saved answer: FastAPI takes a photo only from
@@ -499,14 +511,19 @@ export function PointForm({
         setValue((now) =>
           now === (data.get("value") ?? "") ? savedValue(shown) : now
         );
-        onStands({ ...shown, answered_by: me, client_key: form.data.request });
+        const mine = { answered_by: me, client_key: form.data.request };
+        onStands({ ...shown, ...mine }, []);
       }
       return "Saved.";
     },
     /** What was typed stays, under the answer it would replace. */
-    overtaken({ answer }: Again, data: FormData, form: HTMLFormElement) {
+    overtaken(
+      { answer, faults: behind }: Again,
+      data: FormData,
+      form: HTMLFormElement
+    ) {
       if (!answer) return;
-      onStands(answer);
+      onStands(answer, behind ?? []);
       setDraft((now) => now ?? String(data.get("answer")));
       holdUnsaved(form);
     },
@@ -517,6 +534,7 @@ export function PointForm({
       {saved ? (
         <Answered answer={saved} criterion={criterion} photos={photosAt} />
       ) : null}
+      <Undecided criterion={criterion} faults={faults} photos={photosAt} />
       <KeptForm action={action} className="space-y-3" once={once} stay={stay}>
         <input
           name="criterion"
@@ -525,6 +543,11 @@ export function PointForm({
           value={criterion.key}
         />
         <input name="seen" type="hidden" value={saved?.client_key ?? ""} />
+        <input
+          name="seen_faults"
+          type="hidden"
+          value={JSON.stringify(faults.map((fault) => fault.client_key))}
+        />
         {measured ? (
           <ValueField
             criterion={criterion}

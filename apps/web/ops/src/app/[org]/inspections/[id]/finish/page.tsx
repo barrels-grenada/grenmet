@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Needs } from "@/lib/inspections/answer";
-import { stillNeeded } from "@/lib/inspections/answer";
+import { stillNeeded, undecided } from "@/lib/inspections/answer";
 import { FINISH_CONFLICT, loadInspection } from "@/lib/inspections/data";
 import {
   answerWords,
@@ -16,6 +16,7 @@ import {
   SEVERITY_WORDS,
   valueWords,
 } from "@/lib/inspections/words";
+import { when } from "@/lib/report-format";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export const metadata: Metadata = { title: "Finish the inspection" };
 
 const NEEDS_WORDS: Record<Needs, string> = {
   answer: "an answer",
+  decision: "a decision",
   note: "a note",
   photo: "a photo",
 };
@@ -66,6 +68,34 @@ function PointLink({
 /** A line of its own: the words of a person end as that person ended them. */
 function Line({ children }: Readonly<{ children: ReactNode }>) {
   return children ? <p className="whitespace-pre-wrap">{children}</p> : null;
+}
+
+/** Two answers to one point, and nobody who saw the fault has decided. */
+function BothAnswers({
+  answer,
+  criterion,
+  faults,
+}: {
+  answer: AnswerPublic | undefined;
+  criterion: Criterion;
+  faults: AnswerPublic[];
+}) {
+  return (
+    <>
+      {answer ? (
+        <Line>{`It counts as: ${answerWords(criterion, answer)}`}</Line>
+      ) : null}
+      {faults.map((fault) => (
+        <div key={fault.client_key}>
+          <Line>
+            {`Reported too, ${when(fault.client_time)}${fault.answered_by_name ? ` by ${fault.answered_by_name}` : ""}: ${answerWords(criterion, fault)}`}
+          </Line>
+          <Line>{fault.note}</Line>
+        </div>
+      ))}
+      <p>Open the point, look at both and answer it again.</p>
+    </>
+  );
 }
 
 function Faults({ here, points }: { here: string; points: Point[] }) {
@@ -184,8 +214,12 @@ function Review({
   }));
   const of = (result: AnswerPublic["result"] | undefined) =>
     points.filter(({ answer }) => answer?.result === result);
-  const needed = stillNeeded(criteria, inspection.answers).filter(
-    ({ needs }) => needs === "answer" || !withheld
+  const needed = stillNeeded(
+    criteria,
+    inspection.answers,
+    (key) => undecided(inspection, key).length > 0
+  ).filter(
+    ({ needs }) => needs === "answer" || needs === "decision" || !withheld
   );
   const missing = new Set(needed.map(({ criterion }) => criterion.key));
   return (
@@ -214,6 +248,13 @@ function Review({
               key={`${criterion.key} ${needs}`}
             >
               Needs {NEEDS_WORDS[needs]}
+              {needs === "decision" ? (
+                <BothAnswers
+                  answer={answers.get(criterion.key)}
+                  criterion={criterion}
+                  faults={undecided(inspection, criterion.key)}
+                />
+              ) : null}
             </PointLink>
           ))}
         </Part>

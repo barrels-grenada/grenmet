@@ -9,4 +9,5 @@ export const neededPropertiesNeedsEnumSchema = z.enum([
   "answer",
   "photo",
   "note",
+  "decision",
 ]);

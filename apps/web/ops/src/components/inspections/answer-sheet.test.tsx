@@ -1,4 +1,4 @@
-import type { Criterion } from "@barrelsgd/api-client";
+import type { AnswerPublic, Criterion } from "@barrelsgd/api-client";
 import {
   cleanup,
   fireEvent,
@@ -31,6 +31,7 @@ const FRICTION: Criterion = {
 const PHOTO = "00000000-0000-4000-8000-0000000000bb";
 const HOUR = 3_600_000;
 const COUNT = /1 of 2 points answered/u;
+const TO_DECIDE = /1 has a fault to decide about/u;
 const NOTE = /^Note/u;
 const SOMEBODY = /^Somebody else gave the answer/u;
 const NOTE_OR_WHY = /^(?:Note|Why)/u;
@@ -64,10 +65,15 @@ function reply(status: number, body: object) {
 const sent = (call: number) =>
   JSON.parse(post.mock.calls[call]?.[1].body as string);
 
-const sheet = (now: number, answers: Record<string, Standing> = {}) => (
+const sheet = (
+  now: number,
+  answers: Record<string, Standing> = {},
+  faults: Record<string, AnswerPublic[]> = {}
+) => (
   <AnswerSheet
     action="/api/org/gaa/inspections/ins_1/answer"
     answers={answers}
+    faults={faults}
     known={[
       {
         criterion_key: "lights",
@@ -629,6 +635,46 @@ describe("the answer of somebody else", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByLabelText(NOTE)).toHaveValue("");
+  });
+});
+
+describe("a fault behind the answer that counts", () => {
+  const fault = {
+    ...stands({ client_key: "k-cy", note: "Two lights out", result: "fail" }),
+    client_time: "2026-12-24T10:00:00Z",
+    needs_decision: true,
+    number: null,
+  } as AnswerPublic;
+  const inOrder = stands({ client_key: "k-ann", number: null });
+  const lights = () =>
+    within(screen.getAllByRole("listitem")[0] as HTMLElement);
+
+  it("is decided by one press on either answer, and then gone", async () => {
+    render(sheet(Date.now(), { lights: inOrder }, { lights: [fault] }));
+    expect(screen.getByText(TO_DECIDE)).toBeVisible();
+    expect(lights().getByText("Two lights out")).toBeVisible();
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights().getByRole("button", { name: "In order" }));
+    await lights().findByText("Saved.");
+    expect(sent(0)).toMatchObject({ seen: "k-ann", seen_faults: '["k-cy"]' });
+    expect(lights().queryByText("Two lights out")).toBeNull();
+    expect(screen.queryByText(TO_DECIDE)).toBeNull();
+  });
+
+  it("comes with an answer that the page did not show", async () => {
+    render(sheet(Date.now(), { lights: inOrder }));
+    const again = {
+      answer: { ...inOrder, client_key: "k-b" },
+      faults: [fault],
+    };
+    reply(409, { again, kind: "conflict", message: "Nothing was saved" });
+    fireEvent.click(lights().getByRole("button", { name: "In order" }));
+    expect(await lights().findByText("Two lights out")).toBeVisible();
+    expect(sent(0).seen_faults).toBe("[]");
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights().getByRole("button", { name: "Save" }));
+    await lights().findByText("Saved.");
+    expect(sent(1)).toMatchObject({ seen: "k-b", seen_faults: '["k-cy"]' });
   });
 });
 

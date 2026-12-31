@@ -49,6 +49,7 @@ const UNKNOWN = /so nobody knows who did it/u;
 const SAME = /^The same person did the repair/u;
 const NO_PLACE = /Your role does not show its place/u;
 const NOT_SHOWN = /you sign without seeing them/u;
+const BY_CY = /^Reported too, .* by Cy: Fault$/u;
 const NO_ACCESS = /or Inspections is not/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -205,6 +206,7 @@ const inspection = {
   not_applicable: null,
   not_checked: null,
   open_findings: [],
+  replaced_answers: [] as object[],
   result: null,
   sections: [{ criteria: [criterion], key: "lighting", title: "Lighting" }],
   signature_name: null,
@@ -307,6 +309,73 @@ describe("finishing an inspection of a person's work", () => {
     await open(true);
     expect(screen.queryByText(NOT_SHOWN)).toBeNull();
     expect(sign()).toBeNull();
+  });
+});
+
+describe("a fault behind another answer", () => {
+  const said = (key: string, result: string, extra: object) => ({
+    choice: null,
+    client_key: key,
+    client_time: DUE,
+    criterion_key: "lights",
+    note: null,
+    number: null,
+    photo_ids: [],
+    result,
+    text: null,
+    ...extra,
+  });
+  const both = {
+    ...inspection,
+    answers: [said("k-ann", "pass", {})],
+    replaced_answers: [
+      said("k-old", "fail", { note: "Answered before" }),
+      said("k-cy", "fail", {
+        answered_by_name: "Cy",
+        needs_decision: true,
+        note: "Two lights out",
+      }),
+    ],
+  };
+  const sign = () => screen.queryByRole("button", { name: "Sign and finish" });
+
+  it("keeps the inspection from being signed, and shows both", async () => {
+    loads.loadInspection.mockResolvedValue(
+      ok({ inspection: both, may: { ...ALL, persons: true } })
+    );
+    await show(FinishPage({ params }));
+    const needed = within(
+      screen.getByRole("region", { name: "Still needed before you can finish" })
+    );
+    expect(needed.getByText("It counts as: In order")).toBeVisible();
+    expect(needed.getByText(BY_CY)).toBeVisible();
+    expect(needed.getByText("Two lights out")).toBeVisible();
+    expect(screen.queryByText("Answered before")).toBeNull();
+    expect(sign()).toBeNull();
+    cleanup();
+    loads.loadInspection.mockResolvedValue(
+      ok({ inspection: { ...both, replaced_answers: [] }, may: ALL })
+    );
+    await show(FinishPage({ params }));
+    expect(sign()).toBeVisible();
+  });
+
+  it("stands beside the answer, also for who only reads", async () => {
+    const name = "Fault to decide about: Edge lights";
+    for (const write of [true, false]) {
+      loads.loadInspection.mockResolvedValue(
+        ok({ inspection: both, may: { ...ALL, write } })
+      );
+      await show(InspectionPage({ params }));
+      const fault = within(screen.getByRole("region", { name }));
+      expect(fault.getByText("Two lights out")).toBeVisible();
+      cleanup();
+    }
+    loads.loadInspection.mockResolvedValue(
+      ok({ inspection: { ...both, status: "finished" }, may: ALL })
+    );
+    await show(InspectionPage({ params }));
+    expect(screen.queryByRole("region", { name })).toBeNull();
   });
 });
 

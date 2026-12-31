@@ -7,9 +7,15 @@ import {
   CorrectedNote,
   Corrections,
 } from "@/components/inspections/corrections";
-import { Answered, Findings, Outcome } from "@/components/inspections/record";
+import {
+  Answered,
+  Findings,
+  Outcome,
+  Undecided,
+} from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
+import { undecided } from "@/lib/inspections/answer";
 import {
   CORRECTION_CONFLICT,
   loadInspection,
@@ -61,6 +67,13 @@ function Points({
                   ) : (
                     <p className="text-muted-foreground">Not answered</p>
                   )}
+                  {inspection.status === "finished" ? null : (
+                    <Undecided
+                      criterion={criterion}
+                      faults={undecided(inspection, criterion.key)}
+                      photos={photosAt(org)}
+                    />
+                  )}
                   <CorrectedNote shown={corrected.has(criterion.key)} />
                 </div>
               </div>
@@ -85,6 +98,9 @@ function Sheet({
       action={`/api/org/${encodeURIComponent(org)}/inspections/${encodeURIComponent(inspection.id)}/answer`}
       answers={Object.fromEntries(
         inspection.answers.map((answer) => [answer.criterion_key, answer])
+      )}
+      faults={Object.fromEntries(
+        points.map(({ key }) => [key, undecided(inspection, key)])
       )}
       known={inspection.open_findings}
       now={Date.now()}

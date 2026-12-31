@@ -7,6 +7,7 @@ export const neededPropertiesNeedsEnum = {
   answer: "answer",
   photo: "photo",
   note: "note",
+  decision: "decision",
 } as const;
 
 export type NeededPropertiesNeedsEnum =

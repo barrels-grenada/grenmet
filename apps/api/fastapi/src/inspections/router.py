@@ -625,7 +625,9 @@ async def read_inspection(
         "Safe to send again with the same client_key. The newest client_time wins; one "
         "more than 5 minutes in the future counts as its time of arrival. "
         "With `seen_key` it is refused when the sender did not see the answer that "
-        "counts now (409 `newer_answer`). A finished inspection takes nothing new."
+        "counts now (409 `newer_answer`). A fault behind another answer keeps "
+        "`needs_decision` until an answer names it in `seen_faults`. A finished "
+        "inspection takes nothing new."
     ),
     responses=WRITE_ERRORS,
 )
@@ -640,9 +642,7 @@ async def send_answer(
         session, context.organisation_id, inspection_id, context.user.id, body
     )
     await session.commit()
-    sent = execution.answer_public(
-        row, replaced=await execution.is_replaced(session, row)
-    )
+    sent = await execution.sent_public(session, row)
     await fill_names(session, (sent,))
     return sent
 

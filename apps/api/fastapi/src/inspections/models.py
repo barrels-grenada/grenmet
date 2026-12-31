@@ -308,6 +308,8 @@ class Answer(Base):
     #: The ``client_key`` of the answer the sender saw at this point, "" for none;
     #: null when the sender did not say.
     seen_key: Mapped[str | None] = mapped_column(String(100))
+    #: The ``client_key`` of each fault behind that answer that the sender saw too.
+    seen_faults: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
     client_time: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(default=utc_now)
 
@@ -320,20 +322,37 @@ ANSWERED = sa.case(
 )
 
 _over, _seen = aliased(Answer), aliased(Answer)
-#: Whether an answer can still count. One that names the answer its sender saw takes
-#: the place of that answer and of all that had arrived before it, whatever the clocks
-#: say. Every other pair is compared by time, so what the sender never saw still counts.
+
+
+def _names(key: Any) -> sa.ColumnElement[bool]:
+    return sa.or_(_over.seen_key == key, _over.seen_faults.has_key(key))
+
+
+_same_point = (
+    _over.inspection_id == Answer.inspection_id,
+    _over.criterion_key == Answer.criterion_key,
+    # Never by itself: an answer that strikes itself out would leave the point empty.
+    _over.id != Answer.id,
+)
+#: Whether an answer can still count. One that names the answers its sender saw takes
+#: the place of those and of all that had arrived before them, whatever the clocks
+#: say. Every other pair is compared by time.
 STANDS = ~(
     sa.exists()
     .where(
-        _over.inspection_id == Answer.inspection_id,
-        _over.criterion_key == Answer.criterion_key,
+        *_same_point,
         _seen.inspection_id == _over.inspection_id,
         _seen.criterion_key == _over.criterion_key,
-        _seen.client_key == _over.seen_key,
+        _names(_seen.client_key),
         _seen.received_at >= Answer.received_at,
     )
     .correlate(Answer)
+)
+#: A fault that no later answer names. When another answer counts at its point, that
+#: may be only because of a clock, so a person has to decide before anybody signs.
+UNANSWERED_FAULT = sa.and_(
+    Answer.result == "fail",
+    ~sa.exists().where(*_same_point, _names(Answer.client_key)).correlate(Answer),
 )
 
 

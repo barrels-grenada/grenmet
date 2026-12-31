@@ -41,4 +41,8 @@ export type AnswerSend = {
    * @description The client_key of the answer that the sender saw at this point, empty when it had none. Refuses this one (409 `newer_answer`) when another answer counts now. Leave it out for answers that waited offline.
    */
   seen_key?: string | null;
+  /**
+   * @description The client_key of each answer with `needs_decision` that the sender saw at this point. This answer then decides about them.
+   */
+  seen_faults?: string[];
 };

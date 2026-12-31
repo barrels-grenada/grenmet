@@ -3,6 +3,7 @@ import type {
   AnswerResult,
   AnswerSend,
   Criterion,
+  InspectionDetail,
   Severity,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
@@ -49,6 +50,20 @@ const words = (most: number) =>
     .optional()
     .transform((given) => given || undefined);
 
+/** Keys of answers that a page showed, as JSON: one field for all of them. */
+export const shownKeys = (most: number) =>
+  z
+    .string(STALE_FORM)
+    .transform((sent, context) => {
+      try {
+        return JSON.parse(sent) as unknown;
+      } catch {
+        context.addIssue({ code: "custom", message: STALE_FORM });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(z.string().min(1).max(100), STALE_FORM).max(most));
+
 export const answerSchema = z.object({
   answer: z.string("Choose an answer").min(1, "Choose an answer").max(90),
   /** When the person answered, by the clock of their device put right. */
@@ -71,6 +86,8 @@ export const answerSchema = z.object({
   request: requestId,
   /** The key of the answer the page showed at this point; empty for none. */
   seen: z.string(STALE_FORM).max(100, STALE_FORM),
+  /** The faults behind that answer, which this one decides about. */
+  seen_faults: shownKeys(100).optional(),
   // Without scripts the empty choice always goes along.
   severity: z
     .union([z.literal(""), z.enum(LEVELS)], STALE_FORM)
@@ -165,6 +182,16 @@ export type Shown = Pick<
 export type Standing = Shown &
   Partial<Pick<AnswerPublic, "answered_by" | "client_key">>;
 
+/** The faults that lost to another answer, and that nobody who saw them answered. */
+export function undecided(
+  inspection: Pick<InspectionDetail, "replaced_answers">,
+  criterion: string
+): AnswerPublic[] {
+  return inspection.replaced_answers.filter(
+    (one) => one.needs_decision && one.criterion_key === criterion
+  );
+}
+
 /** The same answer as the page shows it, once it is saved. */
 export function answerShown(criterion: Criterion, form: AnswerForm): Shown {
   const body = answerBody(criterion, form);
@@ -199,7 +226,7 @@ export function isAsked(
   return when === "always" || (when === "on_fail" && fault);
 }
 
-export type Needs = "answer" | "note" | "photo";
+export type Needs = "answer" | "decision" | "note" | "photo";
 
 interface Need {
   criterion: Criterion;
@@ -212,7 +239,9 @@ export function stillNeeded(
   answers: Pick<
     AnswerPublic,
     "criterion_key" | "note" | "photo_ids" | "result"
-  >[]
+  >[],
+  /** Whether a fault at this point waits for somebody to decide. */
+  waits: (criterion: string) => boolean = () => false
 ): Need[] {
   const given = new Map(answers.map((a) => [a.criterion_key, a]));
   return criteria.flatMap((criterion): Need[] => {
@@ -222,12 +251,16 @@ export function stillNeeded(
         ? []
         : [{ criterion, needs: "answer" }];
     }
-    if (UNJUDGED.has(answer.result)) return [];
+    const decide = waits(criterion.key)
+      ? [{ criterion, needs: "decision" as const }]
+      : [];
+    if (UNJUDGED.has(answer.result)) return decide;
     const fault = answer.result === "fail";
     const photo =
       isAsked(criterion.require_photo, fault) && !answer.photo_ids.length;
     const note = isAsked(criterion.require_note, fault) && !answer.note;
     return [
+      ...decide,
       ...(photo ? [{ criterion, needs: "photo" as const }] : []),
       ...(note ? [{ criterion, needs: "note" as const }] : []),
     ];

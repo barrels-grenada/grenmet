@@ -342,6 +342,14 @@ class AnswerSend(TextInput):
             "answer counts now. Leave it out for answers that waited offline."
         ),
     )
+    seen_faults: list[ClientKey] = Field(
+        default_factory=list,
+        max_length=100,
+        description=(
+            "The client_key of each answer with `needs_decision` that the sender saw "
+            "at this point. This answer then decides about them."
+        ),
+    )
 
 
 class AnswerPublic(BaseModel):
@@ -368,6 +376,24 @@ class AnswerPublic(BaseModel):
     answered_by_name: str | None = None
     client_time: UtcDateTime
     received_at: UtcDateTime
+    seen_key: str | None = Field(
+        default=None,
+        description=(
+            "The client_key of the answer that the sender saw and replaced, empty for "
+            "none, null when the sender did not say. It explains why an answer with a "
+            "later time can be replaced."
+        ),
+    )
+    seen_faults: list[str] = Field(
+        default_factory=list, description="The faults the sender saw and decided about."
+    )
+    needs_decision: bool = Field(
+        default=False,
+        description=(
+            "A fault behind the answer that counts, which nobody who saw it has "
+            "answered. The inspection cannot be finished before somebody does."
+        ),
+    )
 
 
 class PauseChange(BaseModel):
@@ -690,7 +716,7 @@ class CriterionResults(BaseModel):
 
 class Needed(BaseModel):
     criterion_key: str
-    needs: Literal["answer", "photo", "note"]
+    needs: Literal["answer", "photo", "note", "decision"]
 
 
 class InspectionConflict(BaseModel):

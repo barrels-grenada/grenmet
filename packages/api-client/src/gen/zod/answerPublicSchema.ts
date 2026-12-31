@@ -96,4 +96,19 @@ export const answerPublicSchema = z.object({
    * Received At
    */
   received_at: z.iso.datetime(),
+  /**
+   * Seen Key
+   * The client_key of the answer that the sender saw and replaced, empty for none, null when the sender did not say. It explains why an answer with a later time can be replaced.
+   */
+  seen_key: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Seen Faults
+   * The faults the sender saw and decided about.
+   */
+  seen_faults: z.array(z.string()).optional(),
+  /**
+   * Needs Decision
+   * A fault behind the answer that counts, which nobody who saw it has answered. The inspection cannot be finished before somebody does.
+   */
+  needs_decision: z.boolean().optional().default(false),
 });

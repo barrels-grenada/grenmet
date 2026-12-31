@@ -226,17 +226,27 @@ describe("recording an answer", () => {
         if (reads > 1) return last();
         return { sections: [{ criteria: [lights], key: "s", title: "S" }] };
       });
-    answers(() => ({ answers: [theirs] }));
+    const fault = {
+      ...theirs,
+      client_key: "k-cy",
+      needs_decision: true,
+      note: "Two lights out",
+      result: "fail",
+    };
+    const old = { ...fault, client_key: "k-old", needs_decision: false };
+    answers(() => ({ answers: [theirs], replaced_answers: [old, fault] }));
     await expect(
       record({ answer: "pass", seen: "k-ann" })
     ).resolves.toMatchObject({
       again: {
         answer: theirs,
+        faults: [fault],
         now: [
           {
             label: "Edge lights",
             text: "Does not apply here\nClosed for works",
           },
+          { label: "Reported too", text: "Fault\nTwo lights out" },
         ],
       },
       kind: "conflict",
@@ -255,6 +265,15 @@ describe("recording an answer", () => {
       message: expect.stringMatching(NOTHING_SAVED),
     });
     expect(outcome).not.toHaveProperty("again");
+  });
+
+  it("names the faults that its page showed", async () => {
+    api(() => ({ replaced: false }));
+    await record({ answer: "pass", seen: "k-ann", seen_faults: '["k-cy"]' });
+    expect(request.mock.lastCall?.[0].body).toMatchObject({
+      seen_faults: ["k-cy"],
+      seen_key: "k-ann",
+    });
   });
 
   it("refuses a form that does not say what its page showed", () => {

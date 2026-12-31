@@ -88,8 +88,16 @@ times already missed stay missed.
   so. An answer that names the one it saw takes its place at once, whatever the two
   clocks say; each keeps its time as it was sent. Against an answer that arrived after
   the one it names, the times decide. A queue of offline answers leaves `seen_key` out.
+- **A fault behind another answer.** A fault that lost, and that no later answer names,
+  has `needs_decision: true` in `replaced_answers` (and in the reply to an offline one):
+  a wrong clock may have hidden it. Show it beside the answer that counts. The next
+  answer to the point names it in `seen_faults` (a list of `client_key`) and so decides
+  about it; an answer that is still right is sent again. Until then finishing answers
+  409 `still_needed` with `needs: "decision"`. Every answer gives back its `seen_key`
+  and `seen_faults`, which say why one with a later time can be replaced.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
-  same `client_key` until answered. A 409 on finish names what is still needed.
+  same `client_key` until answered. When the person changed a fault of their own before
+  it was sent, the later answer names it in `seen_faults`. A 409 on finish names what is still needed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo` (needs `findings.write`); the
   uploader must be the person who sends the answer or finding. Reading one needs
   `findings.read`; one about a person's work follows the rule of that inspection (404).

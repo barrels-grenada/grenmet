@@ -145,6 +145,42 @@ describe("RequisitionCard", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("gives draft links and buttons the same touch minimum", () => {
+    renderCard(
+      requisition({ status: "DRAFT", can_edit: true, can_cancel: true })
+    );
+    const footer = screen.getByRole("link", { name: "Edit" }).closest("footer");
+    expect(footer).toContainElement(
+      screen.getByRole("button", { name: "Submit" })
+    );
+    expect(footer).toHaveClass(
+      "pointer-coarse:*:min-h-11",
+      "pointer-coarse:*:min-w-11"
+    );
+  });
+
+  it.each(["Approve", "Reject", "Deliver"])(
+    "enlarges the controls of %s for touch",
+    (action) => {
+      renderCard(
+        requisition(
+          action === "Deliver"
+            ? {
+                status: "APPROVED",
+                can_deliver: true,
+                lines: [line({ approved_quantity: 10 })],
+              }
+            : { can_approve: true }
+        )
+      );
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      expect(screen.getByRole("dialog")).toHaveClass(
+        "pointer-coarse:[&_:is(button,input,select)]:min-h-11",
+        "pointer-coarse:[&_button]:min-w-11"
+      );
+    }
+  );
+
   it("approves with per-line quantities", async () => {
     renderCard(requisition({ can_approve: true }));
 

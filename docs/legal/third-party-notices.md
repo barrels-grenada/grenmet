@@ -72,7 +72,7 @@ A failure blocks the whole pull request, a grouped or security update included, 
 
 A new licence goes on the list, and a new package goes on the exceptions, only with the owner's decision. An exception covers every version of the package in every manifest, so re-check it on a major upgrade. A test keeps `satpy` and `django-celery-beat`, excepted because of where they are used, out of the deployed Python members.
 
-Allowed identifiers: `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `Artistic-1.0-Perl`, `BlueOak-1.0.0`, `BSD-2-Clause`, `BSD-2-Clause-Views`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `CECILL-B`, `CNRI-Python`, `EUPL-1.2`, `HPND-Markus-Kuhn`, `ISC`, `LGPL-2.0-or-later`, `LGPL-2.1-only`, `LGPL-2.1-or-later`, `LGPL-3.0`, `LGPL-3.0-only`, `LGPL-3.0-or-later`, `MIT`, `MIT-0`, `MIT-CMU`, `MPL-1.1`, `MPL-2.0`, `OFL-1.1`, `PSF-2.0`, `Python-2.0`, `Python-2.0.1`, `Ruby`, `Unlicense`, `WTFPL`, `Zlib`, `ZPL-2.1`. EUPL-1.2 counts making software available over a network as distribution (legal review: #934).
+Allowed identifiers: `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `Artistic-1.0-Perl`, `BlueOak-1.0.0`, `BSD-2-Clause`, `BSD-2-Clause-Views`, `BSD-3-Clause`, `CC0-1.0`, `CC-BY-4.0`, `CECILL-B`, `CNRI-Python`, `EUPL-1.2`, `HPND-Markus-Kuhn`, `ISC`, `LGPL-2.0`, `LGPL-2.0-only`, `LGPL-2.0-or-later`, `LGPL-2.1-only`, `LGPL-2.1-or-later`, `LGPL-3.0`, `LGPL-3.0-only`, `LGPL-3.0-or-later`, `MIT`, `MIT-0`, `MIT-CMU`, `MPL-1.1`, `MPL-2.0`, `OFL-1.1`, `PSF-2.0`, `Python-2.0`, `Python-2.0.1`, `Ruby`, `Unlicense`, `WTFPL`, `Zlib`, `ZPL-2.1`. EUPL-1.2 counts making software available over a network as distribution (legal review: #934).
 
 | Excepted package | What GitHub reports | Why it is excepted |
 | --- | --- | --- |

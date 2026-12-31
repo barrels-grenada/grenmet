@@ -36,6 +36,6 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
-          allow-licenses: 0BSD, Apache-2.0, Apache-2.0 WITH LLVM-exception, Artistic-1.0-Perl, BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC0-1.0, CC-BY-4.0, CECILL-B, CNRI-Python, EUPL-1.2, HPND-Markus-Kuhn, ISC, LGPL-2.0-or-later, LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0, LGPL-3.0-only, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-1.1, MPL-2.0, OFL-1.1, PSF-2.0, Python-2.0, Python-2.0.1, Ruby, Unlicense, WTFPL, Zlib, ZPL-2.1
+          allow-licenses: 0BSD, Apache-2.0, Apache-2.0 WITH LLVM-exception, Artistic-1.0-Perl, BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC0-1.0, CC-BY-4.0, CECILL-B, CNRI-Python, EUPL-1.2, HPND-Markus-Kuhn, ISC, LGPL-2.0, LGPL-2.0-only, LGPL-2.0-or-later, LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0, LGPL-3.0-only, LGPL-3.0-or-later, MIT, MIT-0, MIT-CMU, MPL-1.1, MPL-2.0, OFL-1.1, PSF-2.0, Python-2.0, Python-2.0.1, Ruby, Unlicense, WTFPL, Zlib, ZPL-2.1
           allow-dependencies-licenses: pkg:npm/%40apidevtools/json-schema-ref-parser, pkg:npm/json-schema-typed, pkg:npm/robust-predicates, pkg:npm/sentry, pkg:npm/unicode-match-property-value-ecmascript, pkg:pypi/aiohappyeyeballs, pkg:pypi/arcosparse, pkg:pypi/django-celery-beat, pkg:pypi/matplotlib, pkg:pypi/mmh3, pkg:pypi/protobuf, pkg:pypi/pycryptodome, pkg:pypi/pymetdecoder, pkg:pypi/satpy, pkg:pypi/windrose
           comment-summary-in-pr: never

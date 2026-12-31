@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
+  CarFront,
   CircleCheckBig,
   ClipboardList,
   FilePenLine,
@@ -19,6 +20,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { APPROVAL_KEY, PUNCH_KEYS } from "@/lib/approval-shared";
+import { PARKING_ISSUE_KEY, PARKING_READ_KEY } from "@/lib/parking-shared";
 
 /**
  * Permission keys that open a link, checked against what the API already
@@ -41,6 +43,8 @@ const DOCUMENT_KEYS = [
   "hr.document.read.department",
   "hr.document.manage",
 ].join(ANY);
+
+const PARKING_KEYS = [PARKING_READ_KEY, PARKING_ISSUE_KEY].join(ANY);
 
 const READ_SIGN_KEYS = [
   "hr.read_sign.read",
@@ -128,6 +132,12 @@ export function hrNavigation({
           icon: <FileText />,
         },
         {
+          id: "my-parking",
+          title: "My parking",
+          url: `${base}/me/parking`,
+          icon: <CarFront />,
+        },
+        {
           id: "my-training",
           title: "My training",
           url: `${base}/me/training`,
@@ -211,6 +221,13 @@ export function hrNavigation({
           url: `${base}/documents`,
           icon: <FileText />,
           requires: DOCUMENT_KEYS,
+        },
+        {
+          id: "parking",
+          title: "Parking permits",
+          url: `${base}/parking`,
+          icon: <CarFront />,
+          requires: PARKING_KEYS,
         },
         {
           id: "payroll",

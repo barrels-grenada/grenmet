@@ -67,7 +67,7 @@ export async function leaveFormBody({
   );
 }
 
-function coApproverChoices(load: CoApproverLoad) {
+export function coApproverChoices(load: CoApproverLoad) {
   if (load.ok) {
     return { state: "ready" as const, choices: load.choices };
   }

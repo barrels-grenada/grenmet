@@ -31,11 +31,6 @@ export const ADVANCED_LINKS: readonly AdvancedLink[] = [
     path: "/hr/forms",
   },
   {
-    description: "Parking allocations.",
-    label: "Parking",
-    path: "/hr/parking",
-  },
-  {
     description: "HR reports.",
     label: "Reports",
     path: "/hr/reports",

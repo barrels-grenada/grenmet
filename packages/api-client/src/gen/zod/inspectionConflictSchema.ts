@@ -36,6 +36,10 @@ export const inspectionConflictSchema = z.object({
    */
   version: z.union([z.int(), z.null().nullable()]).optional(),
   /**
+   * Revision
+   */
+  revision: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
    * Points Added
    */
   points_added: z.union([z.int(), z.null().nullable()]).optional(),

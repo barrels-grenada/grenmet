@@ -8,8 +8,10 @@ from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-#: ``(session, organisation_id, file_id)`` to whether the file is held back.
-Hold = Callable[[AsyncSession, str, uuid.UUID], Awaitable[bool]]
+from src.organisations.models import Membership
+
+#: ``(session, reader, file_id)`` to whether the file is held back from this member.
+Hold = Callable[[AsyncSession, Membership, uuid.UUID], Awaitable[bool]]
 
 _HOLDS: dict[str, Hold] = {}
 
@@ -22,7 +24,7 @@ def register(purpose: str, hold: Hold) -> None:
 
 
 async def is_held(
-    session: AsyncSession, purpose: str, organisation_id: str, file_id: uuid.UUID
+    session: AsyncSession, purpose: str, reader: Membership, file_id: uuid.UUID
 ) -> bool:
     hold = _HOLDS.get(purpose)
-    return hold is not None and await hold(session, organisation_id, file_id)
+    return hold is not None and await hold(session, reader, file_id)

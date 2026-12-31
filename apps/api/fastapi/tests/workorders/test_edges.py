@@ -11,9 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.auth import service as auth_service
+from src.auth.models import User
 from src.database import async_session_factory
 from src.workorders import schedules
 from src.workorders.models import WorkOrder
+from tests.utils.lock_waits import wait_until_blocked
 from tests.workorders.conftest import TOPIC
 from tests.workorders.test_routes import (
     API,
@@ -172,7 +175,7 @@ async def test_the_job_running_twice_at_once_opens_one_order(
     assert [o.scheduled_for for o in orders] == [date(2028, 1, 31)]
 
 
-async def test_an_assignment_can_be_corrected_and_the_source_hears_once(
+async def test_an_assignment_can_be_corrected_and_the_source_hears_who_has_it(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     w = await world(db_async, async_client)
@@ -199,7 +202,51 @@ async def test_an_assignment_can_be_corrected_and_the_source_hears_once(
         )
         .order_by(outbox.Outbox.payload["data"]["version"].as_integer())
     )
-    assert [m.payload["data"]["status"] for m in sent] == ["open", "assigned"]
+    assert [
+        (m.payload["data"]["status"], m.payload["data"]["assigned_to"]) for m in sent
+    ] == [("open", None), ("assigned", None), ("assigned", str(w.officer.id))]
+
+
+async def test_assignment_waits_for_a_pending_assignee_deletion(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    opened = await create(async_client, w, "orders", **ORDER)
+    url = f"{API}/orders/{opened['id']}"
+    deleting, finish = asyncio.Event(), asyncio.Event()
+    async with async_session_factory() as other:
+        user = await other.get_one(User, w.officer.id)
+        commit = other.commit
+
+        async def hold_deletion() -> None:
+            deleting.set()
+            await finish.wait()
+            await commit()
+
+        monkeypatch.setattr(other, "commit", hold_deletion)
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(auth_service.delete_user(session=other, user=user))
+            try:
+                await asyncio.wait_for(deleting.wait(), timeout=10)
+                assign = tasks.create_task(
+                    async_client.patch(
+                        url,
+                        headers=w.headers(),
+                        json={
+                            "version": opened["version"],
+                            "assigned_to": str(w.officer.id),
+                        },
+                    )
+                )
+                await wait_until_blocked()
+            finally:
+                finish.set()
+    assert assign.result().status_code == 404, assign.result().text
+    assert (await async_client.get(url, headers=w.headers())).json()[
+        "assigned_to"
+    ] is None
 
 
 async def test_a_closed_order_refuses_every_write_but_reopening(

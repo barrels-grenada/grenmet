@@ -13,3 +13,26 @@
 @source "../../node_modules/@barrelsgd/ui/src";
 @source "../../node_modules/@barrelsgd/gms/src";
 @source "../../node_modules/@barrelsgd/admin-kit/src";
+
+#main-content {
+  overflow-wrap: anywhere;
+}
+
+#main-content table {
+  overflow-wrap: normal;
+}
+
+#main-content select {
+  max-inline-size: 100%;
+}
+
+#main-content fieldset {
+  min-inline-size: 0;
+}
+
+/* Match the phone tab bar and the clearance in the admin shell. */
+@media (width < 48rem) {
+  html:has([data-slot="admin-tab-bar"]) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}

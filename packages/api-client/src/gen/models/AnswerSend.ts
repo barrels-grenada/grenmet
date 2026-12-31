@@ -37,4 +37,8 @@ export type AnswerSend = {
    */
   raise_now?: boolean;
   known_finding_id?: string | null;
+  /**
+   * @description The client_key of the answer that the sender saw at this point, empty when it had none. Refuses this one (409 `newer_answer`) when another answer counts now. Leave it out for answers that waited offline.
+   */
+  seen_key?: string | null;
 };

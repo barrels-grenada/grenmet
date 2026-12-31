@@ -217,7 +217,8 @@ class WorkOrderCheckUpdate(PhoneTime):
         default=None,
         ge=1,
         description="`opening` of the order as the page showed it. A tick made before "
-        "the order was opened again is refused with 409",
+        "the order was opened again is refused with 409, whatever the clock of the "
+        "phone says",
     )
 
 

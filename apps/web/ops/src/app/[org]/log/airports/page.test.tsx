@@ -103,7 +103,7 @@ describe("the airports of the logs", () => {
     cleanup();
     await show({ kind: "no-access" });
     expect(screen.getByRole("alert").textContent).toContain(
-      "The logs are not part of your role"
+      "Your role does not include the logs"
     );
   });
 

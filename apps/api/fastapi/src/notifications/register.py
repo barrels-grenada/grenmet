@@ -14,6 +14,7 @@ DOMAIN = Domain(
         "src.notifications.gms",
         "src.notifications.notices",
         "src.notifications.baseline_setup",
+        "src.notifications.aviationmet_handlers",
     ),
     mounts=(Mount("notifications.notifications", "src.notifications.router:router"),),
     consumes=(
@@ -21,6 +22,14 @@ DOMAIN = Domain(
         EventConsumer(
             "janitorial.problem_reported",
             "src.notifications.janitorial_handlers:on_problem_reported",
+        ),
+        *(
+            EventConsumer(
+                f"aviationmet.{kind}_warning_{step}",
+                "src.notifications.aviationmet_handlers:on_warning",
+            )
+            for kind in ("aerodrome", "wind_shear")
+            for step in ("issued", "amended", "cancelled")
         ),
     ),
     permissions=(

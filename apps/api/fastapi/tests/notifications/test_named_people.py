@@ -55,6 +55,7 @@ NOT_A_PERSON = {
     "end_date",
     "expires",
     "expiry_date",
+    "heading",
     "headline",
     "hour",
     "identifier",

@@ -29,7 +29,7 @@ from src.outbox import Outbox, OutboxStatus
 from src.subscriptions.constants import NEWSLETTER_KEY_PREFIX, NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
 
-from . import events, retry, service, transitions, usefulness
+from . import aviationmet_handlers, events, retry, service, transitions, usefulness
 from .config import notification_settings
 from .models import (
     Notification,
@@ -382,10 +382,22 @@ async def _deliver(
         return
     assert notification is not None
     assert user is not None
+
+    async def warning_still_wanted() -> bool:
+        if await aviationmet_handlers.email_still_wanted(session, notification):
+            return True
+        transitions.mark_skipped(delivery, "Warning or recipient no longer current")
+        return False
+
     try:
         subject, html = await render_email(notification)
         await email_module.run_send(
             sender,
+            before_send=(
+                warning_still_wanted
+                if notification.event_key == aviationmet_handlers.EVENT_KEY
+                else None
+            ),
             email_to=user.email,
             kind=kind,
             subject=subject,
@@ -414,7 +426,8 @@ async def _deliver(
         else:
             _log_failed("Notification email failed", exc, delivery_id=str(delivery.id))
         return
-    transitions.mark_sent(delivery)
+    if transitions.is_waiting(delivery):
+        transitions.mark_sent(delivery)
 
 
 async def process_due_deliveries(

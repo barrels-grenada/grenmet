@@ -140,12 +140,13 @@ class Network:
             and all(
                 feature["properties"][name] == params[name]
                 for name in ("topic", "wigos_station_identifier")
+                if name in params
             )
         ]
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        pulse = "topic" not in request.url.params
+        pulse = "wigos_station_identifier" not in request.url.params
         if self.answer is not None and not (pulse and self.answer_reports_only):
             return self.answer()
         if pulse:
@@ -384,7 +385,10 @@ async def test_one_message_names_every_hour_that_is_newly_not_seen(
     assert second.title == "Not seen on WMO's network: 15 UTC"
 
 
-def test_a_message_has_room_for_every_hour_of_a_window() -> None:
+@pytest.mark.parametrize("kinds_of_other", [["position"], ["position", "values"]])
+def test_a_message_has_room_for_every_hour_of_a_window(
+    kinds_of_other: list[Any],
+) -> None:
     kinds: list[Any] = ["none", "queued", "failed", "done"]
     hours = [
         network_seen.Hour(
@@ -402,7 +406,13 @@ def test_a_message_has_room_for_every_hour_of_a_window() -> None:
     assert len({hour.code for hour in hours}) == 21
     key = "wis2:" + ",".join(hour.code for hour in hours) + f":{uuid4()}"
     assert len(key) <= Notification.dedupe_key.type.length
-    detail = network_seen._detail("78958", [(hour, True) for hour in hours])
+    detail = network_seen._detail(
+        "78958",
+        [
+            (hour, kinds_of_other[n % len(kinds_of_other)])
+            for n, hour in enumerate(hours)
+        ],
+    )
     assert len(detail) <= Notification.body.type.length
     # The bell and the email show no line breaks, so each part is a sentence.
     assert "\n" not in detail
@@ -612,7 +622,12 @@ async def test_our_hour_with_one_other_value_is_not_ours(
 
     await _look(db_async, network, redis)
 
-    assert len(await _told(db_async, observer)) == 1
+    (told,) = await _told(db_async, observer)
+    assert (
+        "A different report is there for 12 UTC: an earlier version or a second"
+        " sender." in told.body
+    )
+    assert "not from eRegister" not in told.body
 
 
 def test_every_column_that_the_file_fills_is_compared() -> None:
@@ -1377,6 +1392,7 @@ async def test_a_second_look_can_find_the_report_without_an_outage_alert(
         (lambda: httpx.Response(200, text="<html>"), False),
         (_answer(0), False),
         (_answer(9), True),
+        (_answer(-1), True),
         (_answer(1, "x"), True),
         (
             lambda: httpx.Response(200, content=b" " * (wis2_replay.MAX_BYTES + 1)),
@@ -1398,6 +1414,7 @@ async def test_a_second_look_can_find_the_report_without_an_outage_alert(
         "not-json",
         "behind",
         "incomplete",
+        "unknown_count",
         "malformed",
         "too-large",
         "compressed",

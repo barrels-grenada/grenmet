@@ -333,7 +333,7 @@ describe("disabled items and clearance", () => {
   });
 
   it("reserves the safe area and tab height only with phone tabs", () => {
-    const clearance = "max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]";
+    const clearance = "max-md:pb-(--admin-tab-bar-clearance)";
     const { unmount } = renderShell();
     expect(document.getElementById("main-content")).toHaveClass(clearance);
     unmount();

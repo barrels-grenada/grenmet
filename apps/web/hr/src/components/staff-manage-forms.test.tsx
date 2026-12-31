@@ -21,6 +21,7 @@ vi.mock("@/app/[orgSlug]/staff/waiting/actions", () => ({
 }));
 
 const MEMBER = {
+  email: "ada@example.com",
   email_verified: true,
   grade_id: "g-1",
   mailbox_ready: true,
@@ -43,6 +44,7 @@ it("keeps the answer after somebody is approved", async () => {
   const form = { grades: GRADES, orgSlug: "gaa" };
   const { rerender } = render(<ApproveForm {...form} member={MEMBER} />);
   expect(screen.getByRole("combobox")).toHaveValue("g-1");
+  expect(screen.getByText("ada@example.com")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button"));
   await screen.findByText("It is done.");
   expect(vi.mocked(approveStaffAction).mock.calls[0]?.[3].get("version")).toBe(

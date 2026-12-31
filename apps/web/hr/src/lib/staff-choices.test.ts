@@ -7,6 +7,7 @@ const row = (user_id: string, more = {}) =>
     account_active: true,
     department_id: "ops",
     employment_ready: true,
+    employment_status: "ACTIVE",
     name: user_id,
     status: "active",
     user_id,
@@ -23,6 +24,7 @@ it("offers only people the API takes as a supervisor", () => {
       row("other", { department_id: "fin" }),
       row("incomplete", { employment_ready: false }),
       row("off", { account_active: false }),
+      row("suspended", { employment_status: "INACTIVE" }),
       row("left", { status: "inactive" }),
     ]).map(({ name }) => name)
   ).toEqual(["Ann", "Zoe"]);

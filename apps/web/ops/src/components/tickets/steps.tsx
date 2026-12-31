@@ -68,6 +68,7 @@ function StepForm({
     <KeptForm
       action={`/api/tickets/${ticket.id}/${step}`}
       className="space-y-4"
+      comesBack
     >
       <input name="version" type="hidden" value={ticket.version} />
       {children}
@@ -264,6 +265,7 @@ export function Write({ ticket }: { ticket: TicketDetailPublic }) {
     <KeptForm
       action={`/api/tickets/${ticket.id}/write`}
       className="space-y-4"
+      comesBack
       once={randomUUID()}
     >
       <input name="kind" type="hidden" value={ticket.kind} />

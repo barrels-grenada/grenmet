@@ -90,6 +90,7 @@ function Report({ kinds }: { kinds: readonly TicketKindPublic[] }) {
     <KeptForm
       action="/api/tickets/new"
       className="space-y-5"
+      comesBack
       once={randomUUID()}
     >
       <Kinds kinds={kinds} />

@@ -17,11 +17,13 @@ vi.mock("@/lib/next-page", async () => ({
   leaveFor,
 }));
 
+import { dropAllWords } from "@/lib/kept-words";
 import { KeptForm } from "./kept-form";
 import { WriterProvider } from "./writer";
 
 afterEach(() => {
   cleanup();
+  dropAllWords();
   vi.unstubAllGlobals();
 });
 
@@ -419,5 +421,108 @@ describe("a link on an iPhone, which never asks before a page is left", () => {
     fireEvent.input(draw(), { target: { value: "A longer day" } });
     expect(press()).toBe(true);
     link.remove();
+  });
+});
+
+describe("a form that comes back", () => {
+  const KEPT = "What you filled in was kept. It is not sent yet.";
+  const ACTION = "/api/tickets/new";
+
+  function open(who: string, once: string, action = ACTION) {
+    render(
+      <WriterProvider id={who}>
+        <KeptForm action={action} comesBack once={once}>
+          <input name="version" type="hidden" value={once} />
+          <label>
+            Computers
+            <input name="kind" type="radio" value="computers" />
+          </label>
+          <label>
+            Other
+            <input name="kind" type="radio" value="other" />
+          </label>
+          <textarea aria-label="What" name="what" />
+          <select aria-label="Who" defaultValue="" name="who">
+            <option value="">Choose</option>
+            {who === "ana" && once === "2" ? null : (
+              <option value="ben">Ben</option>
+            )}
+          </select>
+          <button type="submit">Send</button>
+        </KeptForm>
+      </WriterProvider>
+    );
+    return screen.getByLabelText<HTMLTextAreaElement>("What");
+  }
+
+  function fill(what: HTMLTextAreaElement) {
+    fireEvent.click(screen.getByLabelText("Other"));
+    fireEvent.input(screen.getByLabelText("Who"), { target: { value: "ben" } });
+    fireEvent.input(what, { target: { value: "No light" } });
+  }
+
+  const sent = (fetchMock: ReturnType<typeof answer>) =>
+    JSON.parse(fetchMock.mock.calls[0]?.[1].body);
+
+  it("shows the words again, and sends them as the same form", async () => {
+    fill(open("ana", "1"));
+    cleanup();
+    expect(leaving()).toBe(false);
+    expect(open("ana", "2")).toHaveValue("No light");
+    expect(screen.getByRole("status")).toHaveTextContent(KEPT);
+    expect(screen.getByLabelText("Other")).toBeChecked();
+    // Ben is no choice any more.
+    expect(screen.getByLabelText("Who")).toHaveValue("");
+    expect(leaving()).toBe(true);
+    expect(JSON.stringify({ ...sessionStorage, ...localStorage })).toBe("{}");
+    const fetchMock = answer(201, { kind: "ok", message: "Done." });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalled());
+    // The page's own field is new; the form's id is the one of the first try.
+    expect(sent(fetchMock)).toMatchObject({
+      kind: "other",
+      request: "1",
+      version: "2",
+      what: "No light",
+    });
+    cleanup();
+    expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("never shows them to somebody else, nor to the first one after that", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    expect(open("ben", "2")).toHaveValue("");
+    expect(screen.queryByRole("status")).toBeNull();
+    cleanup();
+    expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("gives another form nothing", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    expect(open("ana", "2", "/api/tickets/1/write")).toHaveValue("");
+  });
+
+  it("can be emptied", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    const what = open("ana", "2");
+    fireEvent.click(screen.getByRole("button", { name: "Clear the form" }));
+    expect(what).toHaveValue("");
+    expect(screen.getByLabelText("Other")).not.toBeChecked();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(leaving()).toBe(false);
+    cleanup();
+    expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("keeps the words of a refused form", async () => {
+    fill(open("ana", "1"));
+    answer(502, { kind: "unsure", message: UNSURE });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("alert");
+    cleanup();
+    expect(open("ana", "2")).toHaveValue("No light");
   });
 });

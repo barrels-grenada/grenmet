@@ -276,6 +276,7 @@ ORGANISATION = frozenset(
         "org.public_site",
         "org.upload",
         "organisation_position",
+        "passes.conditions",
         "payments.connected_account",
         "payments.dispute",
         "payments.ledger_entry",
@@ -598,6 +599,7 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
         "number",
         "valid_from",
         "valid_to",
+        "previous_valid_to",
     ),
     "inspections.inspection": (
         "id",

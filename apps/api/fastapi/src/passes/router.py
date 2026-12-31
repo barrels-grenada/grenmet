@@ -1,17 +1,19 @@
 """Airport access passes in the organisation named by X-Barrels-Organisation."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import APIRouter, status
 
+from src import idempotency
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext
-from src.pagination import PaginationDep
+from src.pagination import PaginatedResponse, PaginationDep
 
 from . import dependencies as deps
-from . import schemas, service
+from . import people, schemas, service
 from .models import AccessPass, PassStatus
 
 router = APIRouter(prefix="/passes", tags=["passes"])
@@ -24,6 +26,88 @@ async def _committed(session: SessionDep, org: OrgContext, row: AccessPass) -> A
     [answer] = await service.present(session, org, [row])
     await session.commit()
     return answer
+
+
+async def _create_once(
+    session: SessionDep,
+    org: OrgContext,
+    key: str,
+    kind: str,
+    payload: schemas.PassApplication | schemas.VisitorPassCreate,
+    create: Callable[[], Awaitable[uuid.UUID]],
+) -> uuid.UUID:
+    async def handler() -> idempotency.HandlerResult:
+        return status.HTTP_201_CREATED, {"id": str(await create())}
+
+    saved = await idempotency.run_idempotent(
+        session,
+        scope=f"passes:{kind}:{org.user.id}",
+        organisation_id=org.organisation_id,
+        key=key,
+        request_body=payload.model_dump(mode="json"),
+        handler=handler,
+    )
+    return uuid.UUID(saved.body["id"])
+
+
+@router.get(
+    "/org/me",
+    response_model=schemas.PassMe,
+    status_code=status.HTTP_200_OK,
+    summary="What the signed-in person may do here",
+    description="The pass keys held now, and the name and phone of the account to fill in an application.",
+    operation_id="passesGetMe",
+    responses=READ_ERRORS,
+)
+async def read_me(*, session: SessionDep, org: deps.Holder) -> Any:
+    return await people.me(session, org)
+
+
+@router.get(
+    "/org/colleagues",
+    response_model=PaginatedResponse[schemas.PassColleague],
+    status_code=status.HTTP_200_OK,
+    summary="List people who can receive or escort a visitor",
+    description="Active members of the organisation: account id and name only.",
+    operation_id="passesListColleagues",
+    responses=READ_ERRORS,
+)
+async def list_colleagues(
+    *, session: SessionDep, org: deps.IssueVisitor, paging: PaginationDep
+) -> Any:
+    return await people.colleagues(session, org, paging)
+
+
+@router.get(
+    "/org/conditions",
+    response_model=schemas.PassConditionsCurrent,
+    status_code=status.HTTP_200_OK,
+    summary="Read the conditions for a pass",
+    description="The text in force. Null until the first one is published.",
+    operation_id="passesReadConditions",
+    responses=READ_ERRORS,
+)
+async def read_conditions(*, session: SessionDep, org: deps.ListLevels) -> Any:
+    return schemas.PassConditionsCurrent(
+        current=await service.conditions(session, org.organisation_id)
+    )
+
+
+@router.post(
+    "/org/conditions",
+    response_model=schemas.PassConditionsPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Publish the conditions for a pass",
+    description="A new version. It names the version it replaces. Earlier applications keep the version they agreed to.",
+    operation_id="passesPublishConditions",
+    responses=WRITE_ERRORS,
+)
+async def publish_conditions(
+    *, session: SessionDep, org: deps.SaveLevel, payload: schemas.PassConditionsInput
+) -> Any:
+    row = await service.publish_conditions(session, org.organisation_id, payload)
+    await session.commit()
+    return row
 
 
 @router.get(
@@ -49,7 +133,7 @@ async def list_levels(*, session: SessionDep, org: deps.ListLevels) -> Any:
     responses=WRITE_ERRORS,
 )
 async def save_level(
-    *, session: SessionDep, org: deps.SaveLevel, payload: schemas.PassLevelInput
+    *, session: SessionDep, org: deps.SaveLevel, payload: schemas.PassLevelSave
 ) -> Any:
     row = await service.save_level(session, org.organisation_id, payload)
     await session.commit()
@@ -66,9 +150,22 @@ async def save_level(
     responses=WRITE_ERRORS,
 )
 async def submit(
-    *, session: SessionDep, org: deps.Submit, payload: schemas.PassApplication
+    *,
+    session: SessionDep,
+    org: deps.Submit,
+    payload: schemas.PassApplication,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> Any:
-    return await _committed(session, org, await service.submit(session, org, payload))
+    if key is None:
+        row = await service.submit(session, org, payload)
+        return await _committed(session, org, row)
+
+    async def create() -> uuid.UUID:
+        return (await service.submit(session, org, payload)).id
+
+    pass_id = await _create_once(session, org, key, "application", payload, create)
+    row = await service.get_pass(session, org.organisation_id, pass_id)
+    return await _committed(session, org, row)
 
 
 @router.get(
@@ -97,7 +194,7 @@ async def export_own(
     response_model=schemas.AccessPassPage,
     status_code=status.HTTP_200_OK,
     summary="Search pass applications",
-    description="Filter by status, work waiting for you, cards to collect from people who left, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
+    description="Filter by status, work waiting for you, cards that must come back, expiry horizon or literal search text. The desk does not see notes and reasons of refusal.",
     operation_id="passesSearch",
     responses=READ_ERRORS,
 )
@@ -141,9 +238,9 @@ async def resubmit(
     session: SessionDep,
     org: deps.Resubmit,
     pass_id: uuid.UUID,
-    payload: schemas.PassApplication,
+    payload: schemas.PassCorrection,
 ) -> Any:
-    row = await service.submit(session, org, payload, pass_id)
+    row = await service.submit(session, org, payload, pass_id, version=payload.version)
     return await _committed(session, org, row)
 
 
@@ -310,9 +407,20 @@ async def check(
     responses=WRITE_ERRORS,
 )
 async def issue_visitor(
-    *, session: SessionDep, org: deps.IssueVisitor, payload: schemas.VisitorPassCreate
+    *,
+    session: SessionDep,
+    org: deps.IssueVisitor,
+    payload: schemas.VisitorPassCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> Any:
-    row = await service.visit(session, org.organisation_id, payload)
+    async def create() -> uuid.UUID:
+        return (await service.visit(session, org.organisation_id, payload)).id
+
+    if key is None:
+        row = await service.visit(session, org.organisation_id, payload)
+    else:
+        visitor_id = await _create_once(session, org, key, "visitor", payload, create)
+        row = await service.get_visitor(session, org.organisation_id, visitor_id)
     await session.commit()
     return row
 

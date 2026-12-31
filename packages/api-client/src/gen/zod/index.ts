@@ -15438,6 +15438,7 @@ export { paginatedResponseKeyPublicSchema } from "./paginatedResponseKeyPublicSc
 export { paginatedResponseNotificationPublicSchema } from "./paginatedResponseNotificationPublicSchema.js";
 export { paginatedResponseOrgAttendeeSchema } from "./paginatedResponseOrgAttendeeSchema.js";
 export { paginatedResponseOrgOrderRowSchema } from "./paginatedResponseOrgOrderRowSchema.js";
+export { paginatedResponsePassColleagueSchema } from "./paginatedResponsePassColleagueSchema.js";
 export { paginatedResponsePermissionPublicSchema } from "./paginatedResponsePermissionPublicSchema.js";
 export { paginatedResponsePricePublicSchema } from "./paginatedResponsePricePublicSchema.js";
 export { paginatedResponseProductPublicSchema } from "./paginatedResponseProductPublicSchema.js";
@@ -15473,6 +15474,11 @@ export { passActionSchema } from "./passActionSchema.js";
 export { passApplicationSchema } from "./passApplicationSchema.js";
 export { passApprovalSchema } from "./passApprovalSchema.js";
 export { passCheckPublicSchema } from "./passCheckPublicSchema.js";
+export { passColleagueSchema } from "./passColleagueSchema.js";
+export { passConditionsCurrentSchema } from "./passConditionsCurrentSchema.js";
+export { passConditionsInputSchema } from "./passConditionsInputSchema.js";
+export { passConditionsPublicSchema } from "./passConditionsPublicSchema.js";
+export { passCorrectionSchema } from "./passCorrectionSchema.js";
 export {
   passesApproveBodySchema,
   passesApproveErrorSchema,
@@ -15519,6 +15525,18 @@ export {
   passesExportOwnStatus422Schema,
 } from "./passesExportOwnSchema.js";
 export {
+  passesGetMeErrorSchema,
+  passesGetMeHeadersSchema,
+  passesGetMeHeaderXBarrelsOrganisationSchema,
+  passesGetMeResponseSchema,
+  passesGetMeStatus200Schema,
+  passesGetMeStatus400Schema,
+  passesGetMeStatus401Schema,
+  passesGetMeStatus403Schema,
+  passesGetMeStatus404Schema,
+  passesGetMeStatus422Schema,
+} from "./passesGetMeSchema.js";
+export {
   passesIssueBodySchema,
   passesIssueErrorSchema,
   passesIssueHeadersSchema,
@@ -15537,6 +15555,7 @@ export {
 export {
   passesIssueVisitorBodySchema,
   passesIssueVisitorErrorSchema,
+  passesIssueVisitorHeaderIdempotencyKeySchema,
   passesIssueVisitorHeadersSchema,
   passesIssueVisitorHeaderXBarrelsOrganisationSchema,
   passesIssueVisitorResponseSchema,
@@ -15548,6 +15567,21 @@ export {
   passesIssueVisitorStatus409Schema,
   passesIssueVisitorStatus422Schema,
 } from "./passesIssueVisitorSchema.js";
+export {
+  passesListColleaguesErrorSchema,
+  passesListColleaguesHeadersSchema,
+  passesListColleaguesHeaderXBarrelsOrganisationSchema,
+  passesListColleaguesQueryPageSchema,
+  passesListColleaguesQuerySchema,
+  passesListColleaguesQuerySizeSchema,
+  passesListColleaguesResponseSchema,
+  passesListColleaguesStatus200Schema,
+  passesListColleaguesStatus400Schema,
+  passesListColleaguesStatus401Schema,
+  passesListColleaguesStatus403Schema,
+  passesListColleaguesStatus404Schema,
+  passesListColleaguesStatus422Schema,
+} from "./passesListColleaguesSchema.js";
 export {
   passesListLevelsErrorSchema,
   passesListLevelsHeadersSchema,
@@ -15577,6 +15611,20 @@ export {
   passesListVisitorsStatus422Schema,
 } from "./passesListVisitorsSchema.js";
 export {
+  passesPublishConditionsBodySchema,
+  passesPublishConditionsErrorSchema,
+  passesPublishConditionsHeadersSchema,
+  passesPublishConditionsHeaderXBarrelsOrganisationSchema,
+  passesPublishConditionsResponseSchema,
+  passesPublishConditionsStatus201Schema,
+  passesPublishConditionsStatus400Schema,
+  passesPublishConditionsStatus401Schema,
+  passesPublishConditionsStatus403Schema,
+  passesPublishConditionsStatus404Schema,
+  passesPublishConditionsStatus409Schema,
+  passesPublishConditionsStatus422Schema,
+} from "./passesPublishConditionsSchema.js";
+export {
   passesReadApplicationErrorSchema,
   passesReadApplicationHeadersSchema,
   passesReadApplicationHeaderXBarrelsOrganisationSchema,
@@ -15590,6 +15638,18 @@ export {
   passesReadApplicationStatus404Schema,
   passesReadApplicationStatus422Schema,
 } from "./passesReadApplicationSchema.js";
+export {
+  passesReadConditionsErrorSchema,
+  passesReadConditionsHeadersSchema,
+  passesReadConditionsHeaderXBarrelsOrganisationSchema,
+  passesReadConditionsResponseSchema,
+  passesReadConditionsStatus200Schema,
+  passesReadConditionsStatus400Schema,
+  passesReadConditionsStatus401Schema,
+  passesReadConditionsStatus403Schema,
+  passesReadConditionsStatus404Schema,
+  passesReadConditionsStatus422Schema,
+} from "./passesReadConditionsSchema.js";
 export {
   passesRefuseBodySchema,
   passesRefuseErrorSchema,
@@ -15733,6 +15793,7 @@ export {
 export {
   passesSubmitBodySchema,
   passesSubmitErrorSchema,
+  passesSubmitHeaderIdempotencyKeySchema,
   passesSubmitHeadersSchema,
   passesSubmitHeaderXBarrelsOrganisationSchema,
   passesSubmitResponseSchema,
@@ -15757,6 +15818,8 @@ export { passkeyRegisterVerifySchema } from "./passkeyRegisterVerifySchema.js";
 export { passkeyRenameSchema } from "./passkeyRenameSchema.js";
 export { passkeySignInVerifySchema } from "./passkeySignInVerifySchema.js";
 export { passLevelInputSchema } from "./passLevelInputSchema.js";
+export { passLevelSaveSchema } from "./passLevelSaveSchema.js";
+export { passMeSchema } from "./passMeSchema.js";
 export { passNumberSchema } from "./passNumberSchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";

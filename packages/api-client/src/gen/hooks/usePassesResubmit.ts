@@ -13,11 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { passesResubmit } from "../clients/passesResubmit.js";
 import type { AccessPassPublic } from "../models/AccessPassPublic.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { PassApplication } from "../models/PassApplication.js";
+import type { PassCorrection } from "../models/PassCorrection.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type PassesResubmitOptions = {
-  body: PassApplication;
+  body: PassCorrection;
   path: {
     pass_id: string;
   };

@@ -25,8 +25,8 @@ function print_help() {
     echo "  db-shell      Open PostgreSQL shell"
     echo "  migrate       Run database migrations"
     echo "  migration     Create new migration (requires message)"
-    echo "  test          Run tests"
-    echo "  test-cov      Run tests with coverage"
+    echo "  test          Run one domain's tests (requires domain)"
+    echo "  test-cov      Run one domain's tests with coverage (requires domain)"
     echo "  clean         Stop and remove all containers and volumes"
     echo "  rebuild       Rebuild containers from scratch"
     echo "  status        Show status of all services"
@@ -87,12 +87,12 @@ function migration() {
 
 function test() {
     echo -e "${GREEN}Running tests...${NC}"
-    docker compose exec api uv run --frozen --package fast-back pytest tests/
+    docker compose exec api uv run --frozen --package fast-back pytest "tests/${1:-}"
 }
 
 function test_cov() {
     echo -e "${GREEN}Running tests with coverage...${NC}"
-    docker compose exec api uv run --frozen --package fast-back pytest tests/ --cov=src --cov-report=html --cov-report=term
+    docker compose exec api uv run --frozen --package fast-back pytest "tests/${1:-}" --cov=src --cov-report=html --cov-report=term
     echo -e "${GREEN}Coverage report generated in htmlcov/index.html${NC}"
 }
 
@@ -151,10 +151,10 @@ case "$1" in
         migration "$@"
         ;;
     test)
-        test
+        test "${2:-}"
         ;;
     test-cov)
-        test_cov
+        test_cov "${2:-}"
         ;;
     clean)
         clean

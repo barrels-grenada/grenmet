@@ -344,7 +344,10 @@ suite was not needed.
   `API Coverage Floor`, `gaa-admin Tests (shard i/3)`) are aggregated by those jobs and
   need not be added to branch protection; `build` lists `gaa-admin-tests` in its
   `needs`.
-- **Locally.** `pytest --shard 2/8` reproduces a CI slice. The fuzz suite is skipped
+- **Locally.** Run the domain you changed. A run over several large domains, a `--shard`
+  slice or the whole suite stops at the start (`tests/broad_run.py`), because CI runs
+  it on the pull request; `BROAD_API_TESTS="<reason>"` allows it for work that must
+  not be pushed yet. To repeat a CI failure, run the failed file. The fuzz suite is skipped
   by default: run it with `pytest -m fuzz`, or run everything with
   `pnpm verify:changed --full`. `pnpm verify:backend -m fuzz` runs only fuzz.
 

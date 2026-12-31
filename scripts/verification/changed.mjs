@@ -356,7 +356,12 @@ function main() {
     const result = spawnSync(check.command, check.args, {
       cwd: join(root, check.cwd ?? ""),
       stdio: "inherit",
-      env: { ...process.env, TURBO_SCM_BASE: options.base },
+      env: {
+        // This command is the deliberate local run (tests/broad_run.py).
+        BROAD_API_TESTS: "verify:changed",
+        ...process.env,
+        TURBO_SCM_BASE: options.base,
+      },
     });
     results.push({
       name: check.name,

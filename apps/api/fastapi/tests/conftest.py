@@ -13,6 +13,7 @@ from collections.abc import (
     Iterator,
 )
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
 from uuid import uuid4
 
@@ -48,6 +49,7 @@ from tests.database_target import (
 configure_database(os.environ)
 
 from src.feature_flags import service as feature_flag_service
+from tests.broad_run import refusal, seconds_beyond_one_domain
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
 from tests.isolation import (
     is_ignored_sql,
@@ -763,7 +765,23 @@ class _ShardSelector:
         items[:] = kept
 
 
+def _stop_broad_run(config: pytest.Config) -> None:
+    """GitHub CI runs the broad suites, not a developer machine (tests/broad_run.py)."""
+    option = config.option
+    if option.help or option.collectonly or option.keyword or option.markexpr == "fuzz":
+        return
+    seconds = seconds_beyond_one_domain(
+        config.args,
+        config.invocation_params.dir,
+        Path(__file__).parents[1],
+        load_durations(),
+    )
+    if reason := refusal(seconds, os.environ):
+        raise pytest.UsageError(reason)
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    _stop_broad_run(config)
     register_endpoint_ledger(config)
     shard = config.getoption("--shard")
     if shard:

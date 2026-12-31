@@ -10,7 +10,7 @@ anti-pattern table and the long testing notes: `docs/api/fastapi-conventions.md`
 ## Commands (from `apps/api/fastapi`; host stack uses `docker compose exec api …`)
 
 ```bash
-uv run --frozen --package fast-back pytest [tests/<domain>/]  # tests
+uv run --frozen --package fast-back pytest tests/<domain>/  # tests
 uv run --frozen --package fast-back alembic [-c src/<domain>/alembic.ini] upgrade head  # migrations
 ./scripts/lint.sh  # Ruff + format check + mypy
 ```
@@ -64,4 +64,4 @@ Sentry content is minimised by `src/telemetry.py`; only `area`, `digest` and `re
 - Fresh worktree on the host: run through `scripts/agents/api-env.sh` from the repo root; the optional RAM-backed Postgres via `scripts/agents/test-db.sh up` (host only, 127.0.0.1:5433, used automatically while running). The agent dev container has no Docker CLI, so `test-db.sh up` fails there; use the host-database override in `docs/api/fastapi-conventions.md` ("Running from the agent dev container"). Cloud sessions are bootstrapped by `scripts/agents/cloud-bootstrap.sh`; sync both `fast-back` and `gms-ingest`. Env block, worker counts and `pytest --shard i/n`: `docs/api/fastapi-conventions.md`, `docs/api/development.md`.
 - Format only files you own (`ruff format <files>`); a bare `ruff format src alembic` rewrites unrelated migrations.
 - After any `schemas.py` edit run `pytest tests/test_schema_datetime_guard.py -q` (seconds, #4119): a new `dict[str, Any]` or `dict[str, str]` field fails it in CI otherwise. Prefer a typed model; add a `MAP_TYPE_EXEMPTIONS` entry only for genuinely opaque data. More CI-only checks to run locally: `api-change` skill step 7.
-- Run the touched domains' tests (`pytest tests/<domain>/`) before pushing; the pre-push hook does not run pytest. Never point a test database at a development or production database.
+- Run the touched domains' tests (`pytest tests/<domain>/`) before pushing; the pre-push hook does not run pytest. Leave several large domains or the whole suite to CI: such a run stops at the start (`docs/testing.md`, "Locally"). Never point a test database at a development or production database.

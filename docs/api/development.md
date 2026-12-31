@@ -140,7 +140,7 @@ docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec a
 docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back alembic revision --autogenerate -m "message"
 
 # Tests
-docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest
+docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest tests/<domain>
 ```
 
 ## Helper Scripts
@@ -281,7 +281,7 @@ With the host stack running, override the hosts (full list in
 cd apps/api/fastapi
 uv sync --frozen --package fast-back
 POSTGRES_SERVER=host.docker.internal REDIS_URL=redis://host.docker.internal:6379/0 \
-  uv run --frozen --package fast-back pytest -n 2 --dist load
+  uv run --frozen --package fast-back pytest tests/<domain> -n 2 --dist load
 ```
 
 ## Writing code

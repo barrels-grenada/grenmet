@@ -15,6 +15,7 @@ import {
   PaySelect,
   PaySetupForm,
 } from "@/components/pay-setup-fields";
+import { TYPED_AFTER_DATED } from "@/lib/use-kept-form";
 
 const REPLACES =
   "An earlier entry without a last day ends the day before this one starts.";
@@ -35,6 +36,7 @@ export function BasicPayForm({
         label="Save basic pay"
         onReset={() => setBasis("SALARIED")}
         orgSlug={orgSlug}
+        typed={TYPED_AFTER_DATED}
       >
         <PaySelect
           choices={[CHOOSE, ...people]}

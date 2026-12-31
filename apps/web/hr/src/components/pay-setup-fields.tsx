@@ -98,6 +98,7 @@ export function PaySetupForm({
   label,
   onReset,
   orgSlug,
+  typed = keep ? TYPED_ON : TYPED_AFTER_NEW,
 }: {
   action: (state: SetupFormState, data: FormData) => Promise<SetupFormState>;
   children: ReactNode;
@@ -109,10 +110,12 @@ export function PaySetupForm({
   /** After a save the fields go back to how they were: so must what depends on them. */
   onReset?: () => void;
   orgSlug: string;
+  /** Said after a save when somebody typed on meanwhile. */
+  typed?: string;
 }) {
   const { form, pending, state } = useKeptForm(action, SETUP_FORM_IDLE, {
     keep,
-    typed: keep ? TYPED_ON : TYPED_AFTER_NEW,
+    typed,
   });
   return (
     <AccountForm

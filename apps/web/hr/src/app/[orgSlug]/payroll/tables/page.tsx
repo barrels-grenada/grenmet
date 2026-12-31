@@ -22,7 +22,7 @@ import {
   ROW_CLASS,
   RuleStateBadge,
 } from "@/components/payroll-config";
-import { loadMyPermissionKeys, mayDo } from "@/lib/hr-access";
+import { loadMyPermissionKeys, mayDoForOthers } from "@/lib/hr-access";
 import { loadPayTables } from "@/lib/hr-payroll-config";
 import { stepUpNotice } from "@/lib/hr-step-up";
 import { formatRecordDate } from "@/lib/my-record-format";
@@ -96,8 +96,8 @@ export default async function PayTablesPage({
     loadPayTables(accessToken, organisation.id),
     loadMyPermissionKeys(accessToken),
   ]);
-  const canManage = mayDo(access, "hr.payroll.rates.manage");
-  const confirmer = mayDo(access, "hr.payroll.tables.confirm")
+  const canManage = mayDoForOthers(access, "hr.payroll.rates.manage");
+  const confirmer = mayDoForOthers(access, "hr.payroll.tables.confirm")
     ? { orgSlug: organisation.slug, userId: gate.account }
     : null;
   const people = new Map<string, string>(

@@ -180,7 +180,8 @@ async def require_mfa(session: AsyncSession, actor: User, token: str) -> None:
 
 
 async def require_step_up(session: AsyncSession, actor: User, token: str) -> None:
-    """A fresh step-up on top of two-step sign-in, for reading other people's pay.
+    """A fresh step-up on top of two-step sign-in, for reading other people's pay and for
+    changing it: amounts, tables, deductions, pay files and approval for issue.
 
     Called after the permission check, so a person without the key is refused as
     before and never asked to step up for something they could not see (#3934)."""

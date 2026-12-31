@@ -7,7 +7,13 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 export type PermissionLoad =
-  | { ok: true; keys: ReadonlySet<string>; superuser?: boolean }
+  | {
+      ok: true;
+      /** The keys held for everybody in an organisation, not only for oneself or a department. */
+      forEveryone?: ReadonlySet<string>;
+      keys: ReadonlySet<string>;
+      superuser?: boolean;
+    }
   | { ok: false };
 
 /**
@@ -34,6 +40,7 @@ export const loadMyPermissionKeys = cache(
       return {
         ok: true,
         superuser: access.is_superuser,
+        forEveryone: new Set(access.all_scope_permission_keys ?? []),
         keys: new Set([
           ...access.permission_keys,
           ...(access.all_scope_permission_keys ?? []),
@@ -49,4 +56,15 @@ export const loadMyPermissionKeys = cache(
 /** Whether to offer something that needs this permission. The API checks it again. */
 export function mayDo(access: PermissionLoad, key: string): boolean {
   return access.ok && (access.superuser === true || access.keys.has(key));
+}
+
+/**
+ * Whether to offer doing this for somebody else. A role that covers one department is not
+ * told apart from one's own, so its holder is not offered it. The API checks it again.
+ */
+export function mayDoForOthers(access: PermissionLoad, key: string): boolean {
+  return (
+    access.ok &&
+    (access.superuser === true || access.forEveryone?.has(key) === true)
+  );
 }

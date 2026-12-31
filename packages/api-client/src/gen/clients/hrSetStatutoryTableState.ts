@@ -27,7 +27,7 @@ type HrSetStatutoryTableStateResponses = {
 
 /**
  * `PUT /api/v1/hr/payroll/statutory-tables/{kind}/{table_id}/state`
- * @description Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and two-step verification; never the table's creator.
+ * @description Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and a fresh step-up (403 code step_up_required); never the table's creator.
  * @summary Confirm or reopen a table
  */
 export function hrSetStatutoryTableState<ThrowOnError extends boolean = true>(

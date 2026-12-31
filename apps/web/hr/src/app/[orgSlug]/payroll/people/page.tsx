@@ -21,7 +21,7 @@ import {
   PayrollSection,
   ROW_CLASS,
 } from "@/components/payroll-config";
-import { loadMyPermissionKeys, mayDo } from "@/lib/hr-access";
+import { loadMyPermissionKeys, mayDoForOthers } from "@/lib/hr-access";
 import { loadPayProfiles } from "@/lib/hr-payroll-setup";
 import { loadPayCalendars, loadPayDepartments } from "@/lib/hr-payroll-work";
 import type { QueryValue } from "@/lib/page-query";
@@ -76,7 +76,7 @@ export default async function PayPeoplePage({
     loadPayCalendars(accessToken, organisation.id),
     loadMyPermissionKeys(accessToken),
   ]);
-  const canPrepare = mayDo(access, "hr.payroll.prepare");
+  const canPrepare = mayDoForOthers(access, "hr.payroll.prepare");
   const found = profiles.ok ? matching(profiles.data.people, search) : [];
   const path = `/${organisation.slug}/payroll/people`;
 

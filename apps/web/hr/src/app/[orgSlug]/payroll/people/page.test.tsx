@@ -48,6 +48,7 @@ function people(...rows: object[]) {
 
 function holds(...keys: string[]) {
   vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    forEveryone: new Set(keys),
     keys: new Set(keys),
     ok: true,
   });
@@ -127,6 +128,16 @@ describe("people in payroll", () => {
     render(await open());
     expect(screen.queryByText("Change it")).not.toBeInTheDocument();
     expect(screen.getByText("Pat Example")).toBeInTheDocument();
+  });
+
+  it("only reads for somebody who prepares payroll for one department", async () => {
+    vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+      forEveryone: new Set(),
+      keys: new Set(["hr.payroll.prepare"]),
+      ok: true,
+    });
+    render(await open());
+    expect(screen.queryByText("Change it")).not.toBeInTheDocument();
   });
 
   it("offers no form for a person while the calendars are missing", async () => {

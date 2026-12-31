@@ -12,6 +12,7 @@ import {
   TableStateForm,
   TaxTableForm,
 } from "@/components/pay-table-forms";
+import { TYPED_ON } from "@/lib/use-kept-form";
 
 vi.mock("@/app/[orgSlug]/payroll/setup-actions", () => ({
   addDeductionTypeAction: vi.fn(),
@@ -101,5 +102,45 @@ describe("the payroll set-up forms", () => {
         .getAllByRole("option", { hidden: true })
         .map((option) => option.textContent)
     ).toEqual(["Confirmed by the owner", "Provisional again"]);
+  });
+
+  it("asks for a new code in the form, and keeps what was typed", async () => {
+    show(<DeductionTypeForm orgSlug="gaa" />);
+    vi.mocked(addDeductionTypeAction).mockResolvedValueOnce({
+      code: true,
+      message: "Enter a new code below.",
+      status: "error",
+    });
+    type("Name", "Union dues");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    expect(await screen.findByLabelText("Authenticator code")).toBeRequired();
+    expect(screen.getByLabelText("Name")).toHaveValue("Union dues");
+    type("Authenticator code", "123456");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await screen.findByText("Saved.");
+    const data = vi.mocked(addDeductionTypeAction).mock.calls[1]?.[1];
+    expect(data?.get("step_up_code")).toBe("123456");
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  });
+
+  it("keeps what is typed while it saves, and says so", async () => {
+    let answer: (state: typeof SAVED) => void = vi.fn();
+    vi.mocked(addDeductionTypeAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    show(<DeductionTypeForm orgSlug="gaa" />);
+    type("Name", "Union");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await screen.findByText("Saving…");
+    type("Name", "Union dues");
+    // Every answer is a new object, as from the server.
+    answer({ ...SAVED });
+    await screen.findByText(`Saved. ${TYPED_ON}`);
+    expect(screen.getByLabelText("Name")).toHaveValue("Union dues");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await screen.findByText("Saved.");
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(""));
   });
 });

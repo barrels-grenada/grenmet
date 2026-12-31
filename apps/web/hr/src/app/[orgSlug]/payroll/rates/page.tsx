@@ -16,7 +16,7 @@ import {
   ROW_CLASS,
   RuleStateBadge,
 } from "@/components/payroll-config";
-import { loadMyPermissionKeys, mayDo } from "@/lib/hr-access";
+import { loadMyPermissionKeys, mayDoForOthers } from "@/lib/hr-access";
 import { loadPayRates } from "@/lib/hr-payroll-config";
 import { loadPayProfiles } from "@/lib/hr-payroll-setup";
 import { stepUpNotice } from "@/lib/hr-step-up";
@@ -69,7 +69,7 @@ export default async function PayRatesPage({
     loadPayRates(accessToken, organisation.id),
     loadMyPermissionKeys(accessToken),
   ]);
-  const canManage = mayDo(access, "hr.payroll.rates.manage");
+  const canManage = mayDoForOthers(access, "hr.payroll.rates.manage");
   const itemName = new Map<string, PayItemPublic["name"]>(
     items.ok ? items.data.data.map((item) => [item.id, item.name]) : []
   );

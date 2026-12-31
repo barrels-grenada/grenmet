@@ -13,12 +13,11 @@ import {
   isPeriodChange,
   loadPayCalendars,
   openPayPeriod,
-  payRefusal,
+  payFailure,
   removePayLine,
   returnPayPeriod,
 } from "@/lib/hr-payroll-work";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
-import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { formText, openAction, refused } from "@/lib/organisation-action";
 import { hrefWith, isUuid } from "@/lib/page-query";
 import type { PeriodDone } from "@/lib/pay-period-shared";
@@ -106,7 +105,7 @@ function failed(
   outcome: Exclude<WriteOutcome<unknown>, { ok: true }>,
   noun: string
 ): SetupFormState {
-  return refused(payRefusal(writeFailureMessage(outcome, noun)));
+  return refused(payFailure(outcome, noun));
 }
 
 export async function createPayCalendarAction(

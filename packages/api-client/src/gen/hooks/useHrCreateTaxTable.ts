@@ -57,7 +57,7 @@ export function hrCreateTaxTableMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/payroll/tax-tables`
- * @description Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and two-step verification.
+ * @description Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).
  * @summary Add a dated income tax table
  */
 export function useHrCreateTaxTable<TContext>(

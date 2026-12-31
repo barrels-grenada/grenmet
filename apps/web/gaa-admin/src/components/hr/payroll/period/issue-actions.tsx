@@ -9,10 +9,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { reportError } from "@/lib/report-error";
-import { describePayrollFailure } from "../payroll-failure";
+import type { FormProblem } from "../form-problem";
+import { FormNotice, FormStepUp, problemFrom } from "../form-problem";
 import { isPayrollQuery } from "../payroll-format";
-import { PayrollProblem } from "../payroll-states";
 
 /**
  * Refresh table states and approve the period for issue. Both need approval
@@ -35,9 +34,7 @@ export function IssueActions({
   const queryClient = useQueryClient();
   const refresh = useHrRefreshPayPeriodTableState();
   const approve = useHrApprovePayPeriodForIssue();
-  const [problem, setProblem] = useState<{ text: string; mfa: boolean } | null>(
-    null
-  );
+  const [problem, setProblem] = useState<FormProblem>(null);
   const busy = refresh.isPending || approve.isPending;
 
   async function run(action: "refresh" | "approve") {
@@ -55,11 +52,7 @@ export function IssueActions({
       });
       router.refresh();
     } catch (error) {
-      const failure = describePayrollFailure(error);
-      if (failure.kind === "unexpected") {
-        reportError(error, "hr-payroll-issue");
-      }
-      setProblem({ text: failure.message, mfa: failure.kind === "mfa" });
+      setProblem(problemFrom(error, "hr-payroll-issue"));
     }
   }
 
@@ -94,11 +87,8 @@ export function IssueActions({
           Approval is off until every blocker below is cleared.
         </p>
       ) : null}
-      {problem ? (
-        <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
-          {problem.text}
-        </PayrollProblem>
-      ) : null}
+      <FormNotice problem={problem} securityUrl={securityUrl} />
+      <FormStepUp problem={problem} />
     </div>
   );
 }

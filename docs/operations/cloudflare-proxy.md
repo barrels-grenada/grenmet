@@ -145,7 +145,8 @@ changes nothing for visitors.
 3. **Security → Bots:** Bot Fight Mode **Off** (decision 3 above).
 4. **Browser Integrity Check: exempt the machine clients.** It is on by default
    on every plan and challenges requests whose `User-Agent` is missing or looks
-   like a script, which is what the weather collectors, Stripe and Resend send.
+   like a script, which is what the weather collectors, station sender, Stripe
+   and Resend send.
    Keep it on for people, and switch it off only for exactly these paths: Rules → Configuration Rules → Create rule, name
    `GrenMet machine clients (no Browser Integrity Check)`, custom expression
    (production; on staging use `api.staging.barrels.gd`):
@@ -154,6 +155,9 @@ changes nothing for visitors.
      http.request.uri.path eq "/api/v1/wxwatch/ingest"
      or starts_with(http.request.uri.path, "/api/v1/wxwatch/runs")
      or http.request.uri.path eq "/api/v1/wxwatch/derivations"
+     or http.request.uri.path eq "/api/v1/organisations/public/push-agents/pairings"
+     or http.request.uri.path eq "/api/v1/organisations/public/push-agents/heartbeats"
+     or starts_with(http.request.uri.path, "/api/v1/eregister/public/station-readings/")
      or http.request.uri.path eq "/api/v1/webhooks/resend"
      or http.request.uri.path eq "/api/v1/billing/webhooks/stripe"
      or starts_with(http.request.uri.path, "/api/v1/payments/public/webhooks/")))
@@ -161,7 +165,8 @@ changes nothing for visitors.
    then **Browser Integrity Check: Off**, Deploy. (The free plan allows 10
    configuration rules.) Each of these paths checks the caller itself: the
    wxwatch ingest, run and derivation routes require the worker's ingest token
-   (`authenticate_worker`), and the three webhook routes reject a request
+   (`authenticate_worker`). Station sender requests require a pairing code or a
+   device token. The three webhook routes reject a request
    without a valid provider signature (Resend's Svix signature, Stripe's
    `Stripe-Signature`, the payments provider's signature). Uptime probes and
    the deploy smoke test send ordinary page requests; if Security → Events
@@ -570,7 +575,7 @@ WebSockets and no server-sent event streams in the codebase.
 | File and image streams | `GET /storage/assets/{id}`, wxwatch archive assets, the Events scans export | first byte quickly | The API streams them, the general `edge-api` chain's buffering middleware would hold a whole response before sending it, so the scans export has its own Traefik router (`grenmet-api-stream`, GET on exactly `/api/v1/ticketing/org/events/{id}/scans/export`) with the same middlewares minus buffering (#3045). It streams, so rows reach Cloudflare as they are produced; the stream is still cut at 120 s by the entrypoint write timeout (Go applies it to the whole response) and by Cloudflare after 100 s of silence, so an event whose download takes that long uses the background export (#3061): `POST /api/v1/ticketing/org/events/{id}/scans/exports` queues a worker job (`build_scan_exports`) that builds the same CSV into object storage, and `GET .../scans/exports/{export_id}` returns a presigned link that works for five minutes (the file is deleted after an hour). Both are short requests on the main API router. |
 | Publishing and sending | CAP publish, eRegister publish (WIS2, email), notifications | under a second in the request | Side effects are queued to the worker, not done in the request. |
 | Next.js pages | every web host | seconds | Streamed; server-side API calls time out at 5-30 seconds, except the account and gaa-admin `/api/[...path]` proxies, which have no timeout of their own. |
-| Machine clients | weather collectors (`POST /wxwatch/ingest`), Stripe and Resend webhooks, uptime probes, deploy smoke test | seconds | Not user-facing. Keep Bot Fight Mode off and exempt their paths from Browser Integrity Check (zone settings, step 4) so they are not challenged. |
+| Machine clients | weather collectors (`POST /wxwatch/ingest`), station sender (pairings, heartbeats and station readings), Stripe and Resend webhooks, uptime probes, deploy smoke test | seconds | Not user-facing. Keep Bot Fight Mode off and exempt their paths from Browser Integrity Check (zone settings, step 4) so they are not challenged. |
 
 None is user-facing and long-running. Long work belongs in the worker.
 

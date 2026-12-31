@@ -250,7 +250,8 @@ async def update_user(
 ) -> Any:
     """Update user with optional password hashing."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
-    user_data = user_in.model_dump(exclude_unset=True)
+    # ``remove_authenticator`` is for ``closures.before_admin_change``, which ran before.
+    user_data = user_in.model_dump(exclude_unset=True, exclude={"remove_authenticator"})
     if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
         # Deactivating or demoting the last active superuser is refused (#1481). The
         # route already runs demote_superuser for demotion; this covers direct callers.

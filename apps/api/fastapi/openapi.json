@@ -2471,7 +2471,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -233020,6 +233020,19 @@
             "type": "string",
             "title": "Full Name"
           },
+          "closed_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Until",
+            "description": "The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off."
+          },
           "console_keys": {
             "items": {
               "type": "string"
@@ -249655,6 +249668,19 @@
           "full_name": {
             "type": "string",
             "title": "Full Name"
+          },
+          "closed_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Until",
+            "description": "The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off."
           }
         },
         "type": "object",
@@ -250054,6 +250080,12 @@
               }
             ],
             "title": "Is Superuser"
+          },
+          "remove_authenticator": {
+            "type": "boolean",
+            "title": "Remove Authenticator",
+            "description": "Only with `is_active: true` on an account that its owner closed (`closed_until`): also remove the authenticator and its recovery codes. Without it they stay and the owner needs them to sign in. 409 otherwise.",
+            "default": false
           }
         },
         "type": "object",

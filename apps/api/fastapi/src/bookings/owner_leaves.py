@@ -16,11 +16,12 @@ Existing bookings stay manageable by their customers. Nothing is deleted.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.account_deletion import AccountDeletion
+from src.auth.closure_models import AccountClosure
 from src.auth.models import User
 from src.organisations.models import (
     Membership,
@@ -40,12 +41,20 @@ AUDIT_ENTITY = "booking_profile"
 
 _CONFIRMERS = (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
 
+CAN_SIGN_IN = User.is_active.is_(True)
+CLOSED_FOR_NOW = exists().where(
+    AccountClosure.user_id == User.id, AccountClosure.ended_at.is_(None)
+)
+
 
 async def profiles_of_last_owner(
-    session: AsyncSession, *, user_id: uuid.UUID
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    counts: ColumnElement[bool] = CAN_SIGN_IN,
 ) -> list[BookingProfile]:
     """The self-created businesses this account is the last active owner of, locked in
-    organisation-id order."""
+    organisation-id order. ``counts`` says which other owners keep one going."""
     owned = select(Membership.organisation_id).where(
         Membership.user_id == user_id,
         Membership.role == MembershipRole.OWNER.value,
@@ -67,8 +76,12 @@ async def profiles_of_last_owner(
     return [
         profile
         for profile in profiles.all()
-        if not await _has_other_active(
-            session, profile.organisation_id, user_id, (MembershipRole.OWNER.value,)
+        if not await _has_other(
+            session,
+            profile.organisation_id,
+            user_id,
+            (MembershipRole.OWNER.value,),
+            who=counts,
         )
     ]
 
@@ -79,26 +92,33 @@ async def on_owner_leaves(
     """Handle every self-created business this account was the last owner of. Returns
     the organisation ids handled. Flushes; the caller owns the transaction."""
     handled: list[str] = []
-    for profile in await profiles_of_last_owner(session, user_id=user_id):
+    # An owner who closed the account and can still restore it (#5140) has not left: the
+    # business stays paused, and ends when that account is wiped.
+    counts = or_(CAN_SIGN_IN, CLOSED_FOR_NOW)
+    for profile in await profiles_of_last_owner(
+        session, user_id=user_id, counts=counts
+    ):
         await _leave(session, profile, user_id=user_id, now=now)
         handled.append(profile.organisation_id)
     await session.flush()
     return handled
 
 
-async def _has_other_active(
+async def _has_other(
     session: AsyncSession,
     organisation_id: str,
     user_id: uuid.UUID,
     roles: tuple[str, ...],
+    *,
+    who: ColumnElement[bool] = CAN_SIGN_IN,
 ) -> bool:
-    """Somebody else with one of the roles who can sign in: an account that is switched
-    off or closed runs no business."""
+    """Somebody else with one of the roles, by default one who can sign in: an account
+    that is switched off or closed runs no business."""
     found = await session.scalar(
         select(Membership.id)
         .join(User, User.id == Membership.user_id)
         .where(
-            User.is_active.is_(True),
+            who,
             Membership.organisation_id == organisation_id,
             Membership.user_id != user_id,
             Membership.role.in_(roles),
@@ -130,7 +150,7 @@ async def _leave(
         if provider is not None:
             changes["owner_provider_name"] = (provider.name, STAFF_PROVIDER_NAME)
             provider.name = STAFF_PROVIDER_NAME
-    if not await _has_other_active(session, organisation_id, user_id, _CONFIRMERS):
+    if not await _has_other(session, organisation_id, user_id, _CONFIRMERS):
         await _decline_pending(session, organisation_id, now=now)
     await audit_service.record_change(
         session,

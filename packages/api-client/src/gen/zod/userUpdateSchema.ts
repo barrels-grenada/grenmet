@@ -54,4 +54,9 @@ export const userUpdateSchema = z.object({
    * Is Superuser
    */
   is_superuser: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Remove Authenticator
+   * Only with `is_active: true` on an account that its owner closed (`closed_until`): also remove the authenticator and its recovery codes. Without it they stay and the owner needs them to sign in. 409 otherwise.
+   */
+  remove_authenticator: z.boolean().optional().default(false),
 });

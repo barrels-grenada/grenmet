@@ -20,6 +20,7 @@ route or the job commits.
 import logging
 import secrets
 import uuid
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Final
 
@@ -27,7 +28,8 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
-from src.auth import closure_emails, service, usernames
+from src.audit.models import AuditEntry
+from src.auth import account_notices, closure_emails, service, usernames
 from src.auth.account_security import record_security
 from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
@@ -51,6 +53,9 @@ WIPED: Final = "wiped"
 #: The reminder goes out this long before the wipe.
 REMINDER_BEFORE = timedelta(days=3)
 REMINDER_PREFIX = "account-closure-reminder:"
+
+#: Audited when an administrator restores and leaves the authenticator on.
+AUTHENTICATOR_KEPT: Final = "totp_kept"
 
 
 class ClosedAccountError(AppException):
@@ -89,6 +94,17 @@ class ClosedByOwnerError(AppException):
         )
 
 
+class AuthenticatorNotRemovableError(AppException):
+    """409: only the restore of a closed account can remove an authenticator."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "An authenticator can only be removed while restoring an account that "
+            "its owner closed.",
+            409,
+        )
+
+
 async def pending(session: AsyncSession, user_id: uuid.UUID) -> AccountClosure | None:
     """The open closure of an account, also when its final date has passed."""
     closure: AccountClosure | None = await session.scalar(
@@ -105,6 +121,18 @@ async def restorable(session: AsyncSession, user: User | None) -> AccountClosure
         return None
     closure = await pending(session, user.id)
     return closure if closure and utc_now() < closure.wipe_at else None
+
+
+async def closed_until(
+    session: AsyncSession, user_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, datetime]:
+    """The final date of each account that its owner closed, for the people screens."""
+    rows = await session.execute(
+        select(AccountClosure.user_id, AccountClosure.wipe_at).where(
+            AccountClosure.user_id.in_(set(user_ids)), AccountClosure.ended_at.is_(None)
+        )
+    )
+    return dict(rows.tuples().all())
 
 
 async def refuse_if_closed(session: AsyncSession, user: User | None) -> None:
@@ -195,14 +223,16 @@ async def restore(
     closure_id: uuid.UUID | None = None,
     actor_id: uuid.UUID | None = None,
     not_me: bool = False,
+    remove_authenticator: bool = False,
+    new_email: str | None = None,
 ) -> AccountClosure:
     """Open the account again; the caller has checked who asks. Signs nobody in.
 
     ``not_me``: somebody else closed it. That person knew a way in, so the password,
     passkeys and Google sign-in go too and the owner sets new ones after an emailed
-    code. The authenticator stays when the owner restores, because they have just used
-    it, and goes when an administrator does: the owner could not pass it, and nobody
-    else can switch it off."""
+    code. The authenticator stays: without it the mailbox alone would be enough. Only an
+    administrator can ask for its removal. ``new_email`` is told too: the caller moves
+    the account there."""
     from src.domains import account_closure_steps
     from src.organisations import grants as organisation_grants
 
@@ -227,7 +257,17 @@ async def restore(
         user.email_verified_at = user.email_verified_at or now
         user.registration_pending = True
     if not_me:
-        await _retire_sign_in_methods(session, user, authenticator=actor_id is not None)
+        await _retire_sign_in_methods(session, user, actor_id=actor_id or user_id)
+    addresses = [user.email]
+    if new_email is not None and new_email.lower() != user.email.lower():
+        addresses.append(new_email)
+    if user.totp_enabled and actor_id is not None:
+        if remove_authenticator:
+            await _remove_authenticator(
+                session, user, actor_id=actor_id, addresses=addresses
+            )
+        elif user.email_verified_at is not None:
+            await record_security(session, user, AUTHENTICATOR_KEPT, actor_id=actor_id)
     steps = account_closure_steps()
     for domain, state in closure.paused.items():
         if domain in steps:
@@ -245,8 +285,27 @@ async def restore(
         actor_id=actor_id or user_id,
         changes={"account": ("closed", "open"), "not_me": (None, not_me)},
     )
-    await _mail(session, user, closure, closure_emails.restored(), "restored")
+    for address in addresses:
+        await _mail(
+            session, user, closure, closure_emails.restored(), "restored", address
+        )
     return closure
+
+
+async def authenticator_was_kept(session: AsyncSession, user: User) -> bool:
+    """An administrator restored this account and left its authenticator on. The address
+    may be a new one by then, and the first code sent there must not clear what
+    protects the account (``app_service._retire_unverified_password``)."""
+    found = await session.scalar(
+        select(AuditEntry.id)
+        .where(
+            AuditEntry.record_type == "account_security",
+            AuditEntry.record_id == str(user.id),
+            AuditEntry.action == AUTHENTICATOR_KEPT,
+        )
+        .limit(1)
+    )
+    return found is not None
 
 
 async def lock_pending(
@@ -277,24 +336,42 @@ async def mark_wiped(
 
 
 async def before_admin_change(
-    session: AsyncSession, *, user: User, active: bool | None, actor: User
+    session: AsyncSession,
+    *,
+    user: User,
+    active: bool | None,
+    actor: User,
+    new_email: str | None = None,
+    remove_authenticator: bool = False,
 ) -> None:
     """An administrator sets ``is_active``. On is a restore, the way back for an owner
-    who lost the mailbox or authenticator to a thief; off is refused on a closed
-    account, because its owner could undo it. The old ways in go, the authenticator too:
-    whoever closed the account may hold them. What is left is a code to the account's
-    address, so an address that a thief reads is changed in the same request."""
+    who lost the mailbox to a thief; off is refused on a closed account, because its
+    owner could undo it. The old password, passkeys and Google link go: whoever closed
+    the account may hold them. What is left is a code to the account's address, plus the
+    authenticator unless the administrator asks for its removal. An address that a
+    thief reads is changed in the same request."""
     from src.organisations import grants as organisation_grants
 
+    if remove_authenticator and not active:
+        raise AuthenticatorNotRemovableError()
     if active is None:
         return
     # The lock of a closing: one that is under way is seen, and a later one waits.
     await organisation_grants.lock_user(session, user.id)
     if await pending(session, user.id) is None:
+        if remove_authenticator:
+            raise AuthenticatorNotRemovableError()
         return
     if not active:
         raise ClosedByOwnerError()
-    await restore(session, user_id=user.id, actor_id=actor.id, not_me=True)
+    await restore(
+        session,
+        user_id=user.id,
+        actor_id=actor.id,
+        not_me=True,
+        remove_authenticator=remove_authenticator,
+        new_email=new_email,
+    )
 
 
 def _end(closure: AccountClosure, outcome: str, now: datetime) -> None:
@@ -399,7 +476,7 @@ async def _sign_out_everywhere(
 
 
 async def _retire_sign_in_methods(
-    session: AsyncSession, user: User, *, authenticator: bool
+    session: AsyncSession, user: User, *, actor_id: uuid.UUID
 ) -> None:
     from src.auth.app_service import revoke_access_material
     from src.auth.utils import get_password_hash_async
@@ -409,15 +486,25 @@ async def _retire_sign_in_methods(
     # A number that somebody else may have added would sign them in.
     user.phone_e164 = None
     user.phone_verified_at = None
-    if authenticator and user.totp_enabled:
-        await record_security(session, user, "totp_disabled")
-    if authenticator:
-        user.totp_enabled = False
-        user.totp_secret = None
-        user.totp_last_step = None
-        user.mfa_recovery_hashes = []
     await revoke_access_material(session, user)
-    await record_security(session, user, "pw_retired")
+    await record_security(session, user, "pw_retired", actor_id=actor_id)
+
+
+async def _remove_authenticator(
+    session: AsyncSession, user: User, *, actor_id: uuid.UUID, addresses: list[str]
+) -> None:
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_last_step = None
+    user.mfa_recovery_hashes = []
+    await record_security(session, user, "totp_disabled", actor_id=actor_id)
+    for address in addresses:
+        account_notices.notify(
+            session,
+            email=address,
+            change=account_notices.Change.TWO_STEP_OFF,
+            kind="broadcast",
+        )
 
 
 async def _audit(
@@ -448,14 +535,16 @@ async def _mail(
     closure: AccountClosure,
     card: layout.EmailCard,
     step: str,
+    address: str | None = None,
 ) -> None:
     from src.notifications import outbox_handlers
 
     await outbox_handlers.enqueue_email(
         session,
-        to_email=user.email,
+        to_email=address or user.email,
         subject=card.subject,
-        dedupe_key=f"account-closure-{step}:{closure.id}",
+        dedupe_key=f"account-closure-{step}:{closure.id}"
+        + (":new" if address not in (None, user.email) else ""),
         # Worth reading late: it holds the way back, or tells of a restore.
         useless_after=closure.wipe_at,
         kind="requested",

@@ -26,6 +26,7 @@ import { toast } from "sonner";
 
 import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
+import { isClosedByOwner, RESTORE_CLOSED_LABEL } from "./closed-account-notice";
 import {
   describeSuperuserFailure,
   isStepUpRequired,
@@ -112,13 +113,20 @@ export function UserRowActions({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem
-                  disabled={updateUserMutation.isPending}
-                  onClick={() => toggleActive()}
-                  variant={user.is_active ? "destructive" : "default"}
-                >
-                  {user.is_active ? "Deactivate user" : "Reactivate account"}
-                </DropdownMenuItem>
+                {isClosedByOwner(user) ? (
+                  // Manage says first what a restore does (#5140).
+                  <DropdownMenuItem onClick={() => onManage?.(user)}>
+                    {RESTORE_CLOSED_LABEL}…
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    disabled={updateUserMutation.isPending}
+                    onClick={() => toggleActive()}
+                    variant={user.is_active ? "destructive" : "default"}
+                  >
+                    {user.is_active ? "Deactivate user" : "Reactivate account"}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuGroup>
             </>
           )}

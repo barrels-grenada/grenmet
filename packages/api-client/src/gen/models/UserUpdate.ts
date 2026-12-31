@@ -23,4 +23,9 @@ export type UserUpdate = {
   password?: string | null;
   is_active?: boolean | null;
   is_superuser?: boolean | null;
+  /**
+   * @description Only with `is_active: true` on an account that its owner closed (`closed_until`): also remove the authenticator and its recovery codes. Without it they stay and the owner needs them to sign in. 409 otherwise.
+   * @default false
+   */
+  remove_authenticator?: boolean;
 };

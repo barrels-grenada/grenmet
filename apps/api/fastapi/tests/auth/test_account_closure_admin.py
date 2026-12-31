@@ -1,0 +1,223 @@
+"""An administrator brings a closed account back (#5140)."""
+
+import uuid
+
+import httpx
+import pyotp
+import pytest
+from cryptography.fernet import Fernet
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit.models import AuditEntry
+from src.auth import app_service, totp
+from src.auth.config import auth_settings
+from src.auth.models import User
+from src.notifications.models import OutboundEmail
+from src.utils.datetime import utc_now
+from tests.auth.closure_support import (
+    AUTH,
+    CODE,
+    close,
+    closure_of,
+    mails,
+    sign_in,
+)
+from tests.auth.test_step_up import make_admin
+from tests.factories import make_user
+
+NEW_ADDRESS = "new.mailbox@example.com"
+OFF_SUBJECT = "Two-step verification was turned off"
+
+
+@pytest.fixture(autouse=True)
+def _setup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+    monkeypatch.setattr(app_service, "new_code", lambda: CODE)
+
+
+async def _closed(client: httpx.AsyncClient, db: AsyncSession) -> tuple[User, str]:
+    """A closed account that uses an authenticator, and the authenticator's secret."""
+    user = await make_user(db)
+    user.email_verified_at = utc_now()
+    await db.commit()
+    await close(client, user)
+    secret = pyotp.random_base32()
+    user.totp_secret = totp.encrypt_secret(secret)
+    user.totp_enabled = True
+    user.mfa_recovery_hashes = ["hash"]
+    await db.commit()
+    return user, secret
+
+
+async def _change(
+    client: httpx.AsyncClient, db: AsyncSession, user: User, **body: object
+) -> tuple[httpx.Response, User]:
+    admin = await make_admin(db, superuser=True, stepped_up=True)
+    answer = await client.patch(
+        f"{AUTH}/users/{user.id}", headers=admin.headers, json=body
+    )
+    await db.refresh(user)
+    return answer, admin.user
+
+
+async def _code_sign_in(
+    client: httpx.AsyncClient, email: str, **body: object
+) -> httpx.Response:
+    asked = await client.post(f"{AUTH}/email-code/start", json={"email": email})
+    assert asked.status_code == 200, asked.text
+    return await client.post(
+        f"{AUTH}/email-code/verify", json={"email": email, "code": CODE, **body}
+    )
+
+
+async def _told(db: AsyncSession, subject: str) -> set[str]:
+    rows = await db.scalars(
+        select(OutboundEmail.to_email).where(OutboundEmail.subject == subject)
+    )
+    return {str(row) for row in rows}
+
+
+async def test_the_authenticator_stays_unless_the_administrator_asks(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, secret = await _closed(async_client, db_async)
+
+    answer, _ = await _change(async_client, db_async, user, is_active=True)
+
+    assert answer.status_code == 200, answer.text
+    assert (await closure_of(db_async, user)).outcome == "restored"
+    assert (user.totp_enabled, user.mfa_recovery_hashes) == (True, ["hash"])
+    # Whoever closed it may know the password; the mailbox alone is not enough either.
+    assert (await sign_in(async_client, user.email)).status_code == 400
+    assert (await _code_sign_in(async_client, user.email)).status_code != 200
+    code = pyotp.TOTP(secret).now()
+    signed_in = await async_client.post(
+        f"{AUTH}/email-code/verify",
+        json={"email": user.email, "code": CODE, "totp_code": code},
+    )
+    assert signed_in.status_code == 200, signed_in.text
+    assert await _told(db_async, OFF_SUBJECT) == set()
+
+
+async def test_the_authenticator_stays_at_a_new_address_too(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The first code to an address that was never proved clears what an unproved
+    sign-up set (``_retire_unverified_password``): not what an administrator kept."""
+    user, _ = await _closed(async_client, db_async)
+    answer, _ = await _change(
+        async_client, db_async, user, is_active=True, email=NEW_ADDRESS
+    )
+    assert answer.status_code == 200, answer.text
+
+    assert (await _code_sign_in(async_client, NEW_ADDRESS)).status_code != 200
+    await db_async.refresh(user)
+    assert user.totp_enabled
+
+
+async def test_the_authenticator_goes_when_asked_and_the_owner_is_told(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    before = user.email
+
+    answer, admin = await _change(
+        async_client,
+        db_async,
+        user,
+        is_active=True,
+        email=NEW_ADDRESS,
+        remove_authenticator=True,
+    )
+
+    assert answer.status_code == 200, answer.text
+    assert (user.totp_enabled, user.totp_secret) == (False, None)
+    assert (user.mfa_recovery_hashes, user.email) == ([], NEW_ADDRESS)
+    # Both: the new address was typed by the administrator, the old one may be lost.
+    assert await _told(db_async, OFF_SUBJECT) == {before, NEW_ADDRESS}
+    restored = await mails(db_async, "account-closure-restored:")
+    assert {row.payload["to_email"] for row in restored} == {before, NEW_ADDRESS}
+    rows = await db_async.scalars(
+        select(AuditEntry).where(
+            AuditEntry.record_type == "account_security",
+            AuditEntry.record_id == str(user.id),
+        )
+    )
+    actors = {row.action: row.actor_user_id for row in rows}
+    assert actors["totp_disabled"] == admin.id
+    assert actors["pw_retired"] == admin.id
+
+
+@pytest.mark.parametrize("body", [{}, {"is_active": True}, {"first_name": "Ann"}])
+async def test_an_open_account_keeps_its_authenticator(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, body: dict[str, object]
+) -> None:
+    user = await make_user(db_async)
+    user.totp_secret = totp.encrypt_secret(pyotp.random_base32())
+    user.totp_enabled = True
+    await db_async.commit()
+    answer, _ = await _change(
+        async_client, db_async, user, remove_authenticator=True, **body
+    )
+    assert answer.status_code == 409, answer.text
+    assert user.totp_enabled
+
+
+async def test_a_closed_account_must_be_restored_to_lose_its_authenticator(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    answer, _ = await _change(async_client, db_async, user, remove_authenticator=True)
+    assert answer.status_code == 409, answer.text
+    assert user.totp_enabled
+    assert (await closure_of(db_async, user)).ended_at is None
+
+
+@pytest.mark.real_step_up
+async def test_the_portal_cannot_ask_for_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    portal = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    answer = await async_client.patch(
+        f"{AUTH}/users/{user.id}",
+        headers=portal.headers,
+        json={"is_active": True, "remove_authenticator": True},
+    )
+    assert answer.status_code == 403, answer.text
+    assert (await closure_of(db_async, user)).ended_at is None
+
+
+async def test_the_people_screens_say_that_the_owner_closed_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    switched_off = await make_user(db_async)
+    switched_off.is_active = False
+    await db_async.commit()
+    admin = await make_admin(db_async, superuser=True, stepped_up=True)
+
+    async def _until(user_id: uuid.UUID) -> object:
+        one = await async_client.get(f"{AUTH}/users/{user_id}", headers=admin.headers)
+        assert one.status_code == 200, one.text
+        listed = await async_client.get(
+            f"{AUTH}/users?page=1&size=100", headers=admin.headers
+        )
+        (row,) = [r for r in listed.json()["data"] if r["id"] == str(user_id)]
+        assert row["closed_until"] == one.json()["closed_until"]
+        return row["closed_until"]
+
+    assert await _until(user.id) is not None
+    assert await _until(switched_off.id) is None
+    # A corrected name does not make the account look merely switched off.
+    named = await async_client.patch(
+        f"{AUTH}/users/{user.id}", headers=admin.headers, json={"first_name": "Ann"}
+    )
+    assert named.json()["closed_until"] is not None
+    on = await async_client.patch(
+        f"{AUTH}/users/{user.id}", headers=admin.headers, json={"is_active": True}
+    )
+    assert on.json()["closed_until"] is None

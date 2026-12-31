@@ -47,6 +47,11 @@ import {
 import { reportError } from "@/lib/report-error";
 
 import { AccountActivation } from "./account-activation";
+import {
+  ClosedAccountNotice,
+  isClosedByOwner,
+  RESTORE_CLOSED_LABEL,
+} from "./closed-account-notice";
 import { CmsAccessControl } from "./cms-access-control";
 import { EmploymentSection } from "./employment-section";
 import { OneChangeAtATime, useOneChange } from "./one-change";
@@ -70,6 +75,11 @@ import {
 } from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
+
+function accountActionLabel(user: UserPublic): string {
+  if (user.is_active) return "Deactivate account";
+  return isClosedByOwner(user) ? RESTORE_CLOSED_LABEL : "Reactivate account";
+}
 
 /** Shown while the person has no department record: roles cannot be assigned yet. */
 export const NO_EMPLOYMENT_NOTICE =
@@ -1031,8 +1041,9 @@ function ManageUser({
             ) : null}
           </div>
 
-          <div className="md:col-span-2">
+          <div className="flex flex-col gap-4 md:col-span-2">
             <Separator />
+            {isSuperuser && <ClosedAccountNotice user={user} />}
             {isSuperuser && (
               <DialogFooter>
                 <Button
@@ -1042,7 +1053,7 @@ function ManageUser({
                   variant={user.is_active ? "destructive" : "default"}
                 >
                   <ShieldMinus data-icon="inline-start" />
-                  {user.is_active ? "Deactivate account" : "Reactivate account"}
+                  {accountActionLabel(user)}
                 </Button>
               </DialogFooter>
             )}

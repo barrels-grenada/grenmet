@@ -53,6 +53,14 @@ class UserUpdate(BaseModel):
     )
     is_active: bool | None = None
     is_superuser: bool | None = None
+    remove_authenticator: bool = Field(
+        default=False,
+        description=(
+            "Only with `is_active: true` on an account that its owner closed "
+            "(`closed_until`): also remove the authenticator and its recovery codes. "
+            "Without it they stay and the owner needs them to sign in. 409 otherwise."
+        ),
+    )
 
 
 class UserDeleteMe(BaseModel):
@@ -439,6 +447,13 @@ class UserPublic(UserBase):
     updated_at: UtcDateTime
     last_login_at: UtcDateTime | None = None
     full_name: str  # Computed field from first_name and last_name
+    closed_until: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "The owner closed this account and can restore it until then (#5140). Null "
+            "for an open account and for one that an administrator switched off."
+        ),
+    )
 
 
 class StaffMePublic(UserPublic):

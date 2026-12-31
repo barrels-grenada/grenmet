@@ -32,10 +32,17 @@ from src.exceptions import AppException
 from src.utils.datetime import utc_now
 
 
-async def record_security(session: AsyncSession, user: User, action: str) -> None:
+async def record_security(
+    session: AsyncSession,
+    user: User,
+    action: str,
+    *,
+    actor_id: uuid.UUID | None = None,
+) -> None:
+    """``actor_id`` names an administrator who did it; without it the holder did."""
     from src.audit import service as audit
 
-    audit.set_actor(session, user.id)
+    audit.set_actor(session, actor_id or user.id)
     await audit.record_change(
         session,
         entity_type="account",

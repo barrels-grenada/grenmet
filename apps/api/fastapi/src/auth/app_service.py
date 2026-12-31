@@ -628,11 +628,15 @@ async def _retire_unverified_password(session: AsyncSession, user: User) -> None
         return
     if await is_admin_activated(session, user):
         return
+    from src.auth import closures
+
     user.hashed_password = await get_password_hash_async(secrets.token_urlsafe(32))
     user.password_setup_pending = True
-    user.totp_enabled = False
-    user.totp_secret = None
-    user.mfa_recovery_hashes = []
+    # An administrator restored the account and kept its authenticator (#5140).
+    if not (user.totp_enabled and await closures.authenticator_was_kept(session, user)):
+        user.totp_enabled = False
+        user.totp_secret = None
+        user.mfa_recovery_hashes = []
     await revoke_access_material(session, user)
     await record_security(session, user, "pw_retired")
 

@@ -62,7 +62,7 @@ def reminder(wipe_at: datetime) -> layout.EmailCard:
             "If that is what you want, you do not have to do anything. To keep the "
             "account, restore it before then.",
             "Weather warnings and newsletters to this address stop on that date too. If "
-            "you still want the warnings, sign up for them again after it.",
+            "you still want the warnings, sign up for them again, now or after it.",
         ),
         primary=_restore_action(),
         footer=_FOOTER,

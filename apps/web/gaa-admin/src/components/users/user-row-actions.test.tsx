@@ -191,4 +191,23 @@ describe("UserRowActions reactivation", () => {
     );
     expect(toast.error).not.toHaveBeenCalled();
   });
+
+  it("opens Manage for an account that its owner closed, and restores nothing yet", async () => {
+    const onManage = vi.fn();
+    const closed = { ...INACTIVE, closed_until: "2027-01-30T01:00:00Z" };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UserRowActions
+          onManage={onManage}
+          row={{ name: "Hol Der", user: closed }}
+        />
+      </QueryClientProvider>
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: OPEN_ACTIONS }));
+    fireEvent.click(await screen.findByText("Restore closed account…"));
+    expect(onManage).toHaveBeenCalledExactlyOnceWith(closed);
+    expect(screen.queryByText("Reactivate account")).toBeNull();
+  });
 });

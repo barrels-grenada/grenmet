@@ -104,6 +104,8 @@ export const ROLE_NOTICES: Record<string, string> = {
     "The role is still held after this change, so it did not fully take effect. It may also be held through an organisation or another link. Check the lists below.",
   "role-unverified":
     "The change was sent, but the person could not be read back to confirm it. Reload the page to check.",
+  "account-restored":
+    "Account restored. The person signs in with a code sent to the address below.",
   "assignment-revoked": "Organisation role revoked.",
   "person-not-found": "No person has that email address.",
   "set-up-authenticator": SET_UP_AUTHENTICATOR_MESSAGE,

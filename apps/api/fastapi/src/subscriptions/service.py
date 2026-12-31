@@ -222,9 +222,12 @@ async def subscribe(
     if row.email_hash is None:  # legacy row: hash it on first contact
         row.email_hash = address_hash
 
-    if row.status == SubscriptionStatus.CONFIRMED.value:
+    closed_at = await _closed_since(session, row)
+    if row.status == SubscriptionStatus.CONFIRMED.value and closed_at is None:
         await session.commit()
         return
+    if closed_at is not None and row.status == SubscriptionStatus.PENDING.value:
+        row.requested_at = now
     if row.status == SubscriptionStatus.UNSUBSCRIBED.value:
         # A fresh request is fresh consent: start the double opt-in again.
         row.email = email  # plaintext was dropped on unsubscribe; needed to send
@@ -237,6 +240,8 @@ async def subscribe(
     )
     if (
         row.last_confirmation_sent_at is not None
+        # One sent before the closing does not count: this sign-up is a new one.
+        and (closed_at is None or row.last_confirmation_sent_at > closed_at)
         and now - row.last_confirmation_sent_at < resend_after
     ):
         await session.commit()
@@ -292,16 +297,27 @@ async def confirm(*, session: AsyncSession, token: str) -> str:
             session, expired_row.list_key if expired_row else None, "expired"
         )
     row = (
-        await session.get(ListSubscription, subscription_id)
+        # Locked: the deletion of a closed account may be ending this row.
+        await session.get(
+            ListSubscription,
+            subscription_id,
+            with_for_update=True,
+            populate_existing=True,
+        )
         if subscription_id
         else None
     )
     if row is None or row.status == SubscriptionStatus.UNSUBSCRIBED.value:
         return await _status_url(session, row.list_key if row else None, "invalid")
+    now = utc_now()
+    asked_again = await _closed_since(session, row) is not None
+    if asked_again:
+        row.requested_at = now
     if row.status == SubscriptionStatus.PENDING.value:
-        now = utc_now()
         transitions.move_subscription(row, "confirm")
         row.confirmed_at = now
+        asked_again = True
+    if asked_again:
         row.updated_at = now
         await session.commit()
     return await _status_url(session, row.list_key, "confirmed")
@@ -506,6 +522,36 @@ def paused_for_closed_account() -> Any:
     )
 
 
+async def _closed_since(
+    session: AsyncSession, row: ListSubscription
+) -> datetime | None:
+    """When this row's reader closed their account, if that is still open and the row
+    is older. Its deletion ends such a row, so whoever signs up for it now, and proves
+    the mailbox, gets a new date (#5140): nobody loses warnings they asked for again."""
+    if row.email is None:
+        return None
+    closed_at: datetime | None = await session.scalar(
+        select(AccountClosure.closed_at)
+        .join(User, User.id == AccountClosure.user_id)
+        .where(
+            AccountClosure.ended_at.is_(None),
+            func.lower(User.email) == row.email.strip().lower(),
+            AccountClosure.closed_at >= row.requested_at,
+        )
+        .limit(1)
+    )
+    return closed_at
+
+
+async def waits_for_closed_account(session: AsyncSession, row_id: uuid.UUID) -> bool:
+    found = await session.scalar(
+        select(ListSubscription.id).where(
+            ListSubscription.id == row_id, paused_for_closed_account()
+        )
+    )
+    return found is not None
+
+
 async def erase_for_deleted_account(
     session: AsyncSession, *, email: str, asked_before: datetime | None = None
 ) -> int:
@@ -520,7 +566,9 @@ async def erase_for_deleted_account(
     list already holds that hash, the legacy row is cleared without a hash rather than
     deleted, so its dates survive and the deletion transaction does not fail (#2237).
     A row already clean is left alone. With ``asked_before``, so is a row requested after
-    that moment. Returns the number of rows changed."""
+    that moment. A confirmed row whose reader signed up again since, and has not followed
+    the new link yet, waits for it as a pending one: anybody can type an address, but the
+    link in that mail must still work. Returns the number of rows changed."""
     clean = notification_service.normalise_email(email)
     address_hash = hash_email(clean)
     rows = (
@@ -561,6 +609,16 @@ async def erase_for_deleted_account(
                     row.email_hash = await _hash_unless_taken(session, row)
                 row.email = None
                 changed += 1
+        elif (
+            asked_before is not None
+            and row.last_confirmation_sent_at is not None
+            and row.last_confirmation_sent_at > asked_before
+        ):
+            transitions.move_subscription(row, "ask_again")
+            row.requested_at = row.last_confirmation_sent_at
+            row.confirmed_at = None
+            row.updated_at = now
+            changed += 1
         else:
             await _mark_unsubscribed(session, row, now)
             changed += 1
@@ -613,6 +671,9 @@ async def confirm_verified(
         return None
     if row.email_hash is None:
         row.email_hash = address_hash
+    if await _closed_since(session, row) is not None:
+        row.requested_at = now
+        row.updated_at = now
     if row.status == SubscriptionStatus.CONFIRMED.value:
         return SubscriptionStatus.CONFIRMED
     if row.status == SubscriptionStatus.UNSUBSCRIBED.value:

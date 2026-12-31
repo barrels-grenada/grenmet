@@ -111,6 +111,23 @@ export function getUser(accessToken: string, userId: string) {
   );
 }
 
+/**
+ * Restore an account that its owner closed (#5140). A new address and the removal of
+ * the authenticator are only taken here: they need this console's step-up.
+ */
+export function restoreClosedAccount(
+  accessToken: string,
+  userId: string,
+  choices: { email?: string; remove_authenticator?: true }
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/users/${encodeURIComponent(userId)}`,
+    userPublicSchema,
+    { accessToken, body: { is_active: true, ...choices }, method: "PATCH" }
+  );
+}
+
 /** Plain role link: idempotent grant (ADR-0070 section 1). */
 export function grantRoleLink(
   accessToken: string,

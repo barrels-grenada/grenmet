@@ -20,6 +20,7 @@ from src import outbox, recipients
 from src.app_waitlists import app_open, app_waitlist
 from src.app_waitlists import service as app_waitlists_service
 from src.audit.models import AuditEntry
+from src.auth import closures
 from src.database import async_session_factory
 from src.email_config import email_settings
 from src.email_layout import CARD_TEMPLATE
@@ -36,6 +37,7 @@ from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 from src.utils.retry_state import RetryTransitionError
+from tests.factories import make_user
 
 _ADMIN = "/api/v1/subscriptions/admin/app-open"
 APP = "hr"
@@ -436,6 +438,24 @@ async def test_send_time_check_skips_a_row_that_stopped_after_queueing(
     assert mail_gone.status == OutboundEmailStatus.SKIPPED.value
     assert mail_gone.last_error == "No longer subscribed to this list"
     assert mail_kept.last_error != "No longer subscribed to this list"
+
+
+async def test_mail_queued_before_the_reader_closed_the_account_is_not_sent(
+    db_async: AsyncSession,
+) -> None:
+    reader = await make_user(db_async)
+    row = await _seed(db_async, reader.email)
+    row_id = row.id
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+    mail = await _queued_mail(db_async, row_id)
+    assert mail.dedupe_key is not None
+    assert await app_open.still_wanted(db_async, mail.dedupe_key)
+
+    await closures.close(db_async, user_id=reader.id, erase_business_contacts=False)
+    await db_async.commit()
+
+    assert not await app_open.still_wanted(db_async, mail.dedupe_key)
 
 
 async def test_erasure_after_claim_sends_nothing_and_leaves_no_address(

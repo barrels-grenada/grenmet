@@ -58,6 +58,8 @@ const NOT_ASSIGNED = /was not assigned/u;
 const IDENTITY_CONFIRMED = /is here, and I know who they are/u;
 const SETUP_REASON = /^Reason/u;
 
+const CLOSED_UNTIL = /29 January 2027/u;
+
 const ROLES: RolePublic[] = [
   {
     id: "r-staff",
@@ -1025,6 +1027,40 @@ describe("superuser status", () => {
     fireEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({ is_active: false });
+  });
+
+  it("says that the owner deleted the account, and keeps the authenticator", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(USER);
+      })
+    );
+    renderDialog(ROLES, {
+      ...USER,
+      closed_until: "2027-01-30T01:00:00Z",
+      is_active: false,
+    });
+    expect(
+      screen.getByText("The owner deleted this account.")
+    ).toBeInTheDocument();
+    // Grenada's date, not UTC's.
+    expect(screen.getByText(CLOSED_UNTIL)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore closed account" })
+    );
+    await waitFor(() => expect(bodies).toEqual([{ is_active: true }]));
+  });
+
+  it("offers plain reactivation for an account that was switched off", () => {
+    renderDialog(ROLES, { ...USER, closed_until: null, is_active: false });
+    expect(
+      screen.getByRole("button", { name: "Reactivate account" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("The owner deleted this account.")
+    ).not.toBeInTheDocument();
   });
 });
 

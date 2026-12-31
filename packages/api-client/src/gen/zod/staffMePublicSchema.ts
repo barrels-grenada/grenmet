@@ -75,6 +75,11 @@ export const staffMePublicSchema = z.object({
    */
   full_name: z.string(),
   /**
+   * Closed Until
+   * The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off.
+   */
+  closed_until: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Console Keys
    */
   console_keys: z.array(z.string()),

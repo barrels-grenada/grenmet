@@ -567,43 +567,18 @@ async def test_every_step_is_audited_without_personal_details(
 # --- An administrator -----------------------------------------------------------------
 
 
-async def test_an_administrator_restores_but_cannot_switch_off(
+async def test_an_administrator_cannot_switch_a_closed_account_off(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     admin = await make_admin(db_async, superuser=True, stepped_up=True)
     user = await make_user(db_async)
-    user_id = user.id
     await close(async_client, user)
-    await db_async.execute(
-        update(User)
-        .where(User.id == user_id)
-        .values(
-            totp_secret=totp.encrypt_secret(pyotp.random_base32()),
-            totp_enabled=True,
-            mfa_recovery_hashes=["hash"],
-        )
-    )
-    await db_async.commit()
-
     off = await async_client.patch(
-        f"/api/v1/auth/users/{user_id}",
+        f"/api/v1/auth/users/{user.id}",
         headers=admin.headers,
         json={"is_active": False},
     )
     assert off.status_code == 409, off.text
-    on = await async_client.patch(
-        f"/api/v1/auth/users/{user_id}",
-        headers=admin.headers,
-        json={"is_active": True},
-    )
-    assert on.status_code == 200, on.text
-    # The authenticator may be the thief's, and nobody else could switch it off.
-    await db_async.refresh(user)
-    assert (user.totp_enabled, user.totp_secret) == (False, None)
-    assert user.mfa_recovery_hashes == []
-    assert (await closure_of(db_async, user)).outcome == "restored"
-    # Whoever closed it may know the password, so the owner starts with a code.
-    assert (await sign_in(async_client, user.email)).status_code == 400
 
 
 async def test_an_administrator_still_deletes_at_once(

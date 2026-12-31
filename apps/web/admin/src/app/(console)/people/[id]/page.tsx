@@ -8,6 +8,7 @@ import {
   PersonAssignments,
   PersonRoles,
 } from "@/components/people/person-panels";
+import { RestoreAccount } from "@/components/people/restore-account";
 import { StaffOnly } from "@/components/staff-only";
 import { StepUpPrompt } from "@/components/step-up-prompt";
 import {
@@ -71,9 +72,30 @@ function OrganisationList({
   );
 }
 
-function statusOf(user: { is_active: boolean; registration_pending: boolean }) {
-  if (!user.is_active) return "Inactive";
+function statusOf(user: {
+  closed_until?: string | null;
+  is_active: boolean;
+  registration_pending: boolean;
+}) {
+  if (!user.is_active) {
+    return user.closed_until ? "Deleted by its owner" : "Inactive";
+  }
   return user.registration_pending ? "Pending approval" : "Active";
+}
+
+function ClosedAccount({
+  user,
+}: {
+  user: Awaited<ReturnType<typeof getUser>>;
+}) {
+  if (user.is_active || !user.closed_until) return null;
+  return (
+    <RestoreAccount
+      closedUntil={user.closed_until}
+      email={user.email}
+      userId={user.id}
+    />
+  );
 }
 
 export default async function PersonPage({
@@ -148,6 +170,8 @@ export default async function PersonPage({
           {notice}
         </p>
       ) : null}
+
+      <ClosedAccount user={user} />
 
       <section aria-labelledby="orgs-heading" className="space-y-3">
         <h2 className="text-lg font-semibold" id="orgs-heading">

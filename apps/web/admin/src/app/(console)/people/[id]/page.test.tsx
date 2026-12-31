@@ -33,6 +33,7 @@ vi.mock("@/app/(console)/step-up-actions", () => ({
 const { default: PersonPage } = await import("./page");
 
 const PATTERN_GRANT_REVOKE = /Grant|Revoke/u;
+const PATTERN_CLOSED_UNTIL = /29 January 2027/u;
 const PATTERN_CONSOLE_STAFF = /console-staff/u;
 
 const ROW_PATTERN_0 = PATTERN_CONSOLE_STAFF;
@@ -96,6 +97,40 @@ describe("person page", () => {
         },
       ],
     });
+  });
+
+  it("offers to restore an account that its owner deleted", async () => {
+    api.getUser.mockResolvedValue({
+      ...USER,
+      closed_until: "2027-01-30T01:00:00Z",
+      is_active: false,
+    });
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.getByRole("heading", { name: "Deleted by its owner" })
+    ).toBeTruthy();
+    // Grenada's date, not UTC's.
+    expect(screen.getByText(PATTERN_CLOSED_UNTIL)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "Also remove the authenticator",
+      }).checked
+    ).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Restore account" })
+    ).toBeTruthy();
+  });
+
+  it("offers no restore for an account that was switched off", async () => {
+    api.getUser.mockResolvedValue({
+      ...USER,
+      closed_until: null,
+      is_active: false,
+    });
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.queryByRole("button", { name: "Restore account" })
+    ).toBeNull();
   });
 
   it("shows the held role with a revoke control", async () => {

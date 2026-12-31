@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   listRoleAssignments: vi.fn(),
   readRole: vi.fn(),
   revokeRoleLink: vi.fn(),
+  restoreClosedAccount: vi.fn(),
   revokeRoleAssignment: vi.fn(),
   report: vi.fn(),
   revalidate: vi.fn(),
@@ -37,11 +38,17 @@ vi.mock("@/lib/roles-api", () => ({
   listPeople: mocks.listPeople,
   listRoleAssignments: mocks.listRoleAssignments,
   readRole: mocks.readRole,
+  restoreClosedAccount: mocks.restoreClosedAccount,
   revokeRoleLink: mocks.revokeRoleLink,
   revokeRoleAssignment: mocks.revokeRoleAssignment,
 }));
 
-import { revokeAssignmentAction, setPersonRoleAction } from "./actions";
+import { EMPTY_RESTORE } from "@/lib/restore-account-form";
+import {
+  restoreAccountAction,
+  revokeAssignmentAction,
+  setPersonRoleAction,
+} from "./actions";
 
 const USER_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const ROLE_ID = "3f2b8c1e-9a4d-4e7f-8b2a-1c2d3e4f5a6b";
@@ -200,5 +207,78 @@ describe("person role actions", () => {
     ).rejects.toThrow(
       `NEXT_REDIRECT /people/${USER_ID}?notice=role-still-held`
     );
+  });
+});
+
+describe("restoreAccountAction", () => {
+  const RESTORED = `NEXT_REDIRECT /people/${USER_ID}?notice=account-restored`;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.restoreClosedAccount.mockResolvedValue({});
+  });
+
+  it("keeps the address and the authenticator unless asked", async () => {
+    await expect(
+      restoreAccountAction(
+        EMPTY_RESTORE,
+        form({ email: " ", user_id: USER_ID })
+      )
+    ).rejects.toThrow(RESTORED);
+    expect(mocks.restoreClosedAccount).toHaveBeenCalledExactlyOnceWith(
+      "staff-token",
+      USER_ID,
+      {}
+    );
+  });
+
+  it("sends a new address and the removal that was ticked", async () => {
+    await expect(
+      restoreAccountAction(
+        EMPTY_RESTORE,
+        form({
+          email: "ada.new@example.org",
+          remove_authenticator: "yes",
+          user_id: USER_ID,
+        })
+      )
+    ).rejects.toThrow(RESTORED);
+    expect(mocks.restoreClosedAccount).toHaveBeenCalledWith(
+      "staff-token",
+      USER_ID,
+      { email: "ada.new@example.org", remove_authenticator: true }
+    );
+  });
+
+  it("sends nothing for a wrong address and keeps what was typed", async () => {
+    const state = await restoreAccountAction(
+      EMPTY_RESTORE,
+      form({ email: "ada", remove_authenticator: "yes", user_id: USER_ID })
+    );
+    expect(mocks.restoreClosedAccount).not.toHaveBeenCalled();
+    expect(state.message).toContain("not an email address");
+    expect(state.values).toEqual({ email: "ada", removeAuthenticator: true });
+  });
+
+  it("asks for the code and keeps the fields on a step-up refusal", async () => {
+    mocks.restoreClosedAccount.mockRejectedValue(
+      apiError(403, "Step-up required", "step_up_required")
+    );
+    const state = await restoreAccountAction(
+      EMPTY_RESTORE,
+      form({ email: "ada.new@example.org", user_id: USER_ID })
+    );
+    expect(state.stepUp).toBe(true);
+    expect(state.values.email).toBe("ada.new@example.org");
+  });
+
+  it("says what a conflict can mean", async () => {
+    mocks.restoreClosedAccount.mockRejectedValue(apiError(409, "taken"));
+    const state = await restoreAccountAction(
+      EMPTY_RESTORE,
+      form({ user_id: USER_ID })
+    );
+    expect(state.stepUp).toBe(false);
+    expect(state.message).toContain("was not restored");
   });
 });

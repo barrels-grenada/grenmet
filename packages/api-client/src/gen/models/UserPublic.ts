@@ -47,4 +47,8 @@ export type UserPublic = {
   updated_at: string;
   last_login_at?: string | null;
   full_name: string;
+  /**
+   * @description The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off.
+   */
+  closed_until?: string | null;
 };

@@ -23,7 +23,27 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under
+`/api/v1/fleet/org` and one phone request ID per organisation. A return requires
+both `loan_id` and `custody_id`. Send the last `custody_id` for desk handovers,
+losses and recoveries. The reference covers when older clients can omit it.
+A release requires the current `block_id`. Stale key moves and releases return 409.
+
+Vehicle checks may include the last `release_id`. Omission means null, which
+matches only a vehicle that has never been released. Checks for another release
+stay in history and safety faults still block the vehicle. Key and vehicle
+patches may include `seen` with the previous value of every field being changed.
+Conflicting edits return 409. Without `seen`, the API applies the fields sent
+without comparing them with the page.
+
+[Airport tenancies](tenancies-reference.md) accepts an optional `revision` when
+saving handover conditions (0 before the first save). A stale revision returns
+409. Omitting it saves the full list without checking for intervening edits.
+Confirmation and contact updates require a revision. Unit and company updates
+may include the original record in `seen` to merge edits and reject conflicts
+with 409. Without it, the update replaces the record. The `insured` field says
+whether a tenancy is insured today. `GET /api/v1/tenancies/org/me` lists the
+signed-in person's permissions.
 
 ## MBIA forecast verification
 
@@ -55,6 +75,8 @@ A weather model (`reference`, `ecmwf_reference`) is compared on the maximum only
 **Terms agreement (#3419).** `GET /api/v1/auth/terms/current` is public (60 a minute, `no-store`) and answers the two versions in force, `{terms_version, privacy_version}`; the API is the only source of versions. Sign-up and sign-in start (`POST /auth/email-code/start`, `POST /auth/google/start`) take them back as optional `terms_version` and `privacy_version`. A new account needs a version this API has published (current or past): anything else, or nothing, is a 400 and no account is made. A returning account signs in with or without them. A version is recorded only after the second factor passed. `GET` and `POST /auth/users/me/terms` report and record the signed-in account's agreement (409 when the versions posted are not the current ones); an account with no row or an older version is sent to the Agree screen.
 
 **Continue link and newsletter (#3976).** `POST /api/v1/auth/email-code/start` also takes `browser_nonce` and `newsletter_opt_in`; with a nonce the mail carries a Continue link. `POST /api/v1/auth/email-code/link` `{token, browser_nonce?, totp_code?}` finishes the sign-in like `/email-code/verify` (400 for a wrong, used or expired link; 403 `other_device` from another device, nothing spent; 10 a minute). `POST /api/v1/auth/newsletter/subscribe` (public, 5 a minute, Turnstile while configured) takes `{email, turnstile_token?}` and always answers 200 "Check your email"; the mail is a newsletter confirmation. `POST /api/v1/auth/newsletter/confirm/preview` `{token}` (20 a minute) returns `{email}` and changes nothing (a mail scanner opening the link subscribes nobody); `POST /api/v1/auth/newsletter/confirm` `{token}` (10 a minute, one use, 24 hours) subscribes the address to `barrels` and returns `{email}`; it opens no session and makes no account. `GET`/`PUT /api/v1/auth/users/me/newsletter` read and switch the account's own `barrels` newsletter (verified email only). See `docs/api/auth-decisions.md`.
+
+**Restore a deleted account (#5140, switch `account-restore`).** While the switch is on, `DELETE /api/v1/auth/users/me` closes the account and its answer gains `restorable_until` (null when it was wiped at once, as with the switch off). `GET /auth/users/me/deletion-terms` answers `{restore_days}`; sent back as `restore_days` with the deletion it is a promise: 409, and nothing is deleted, when it is another number by now (0 included; leave it out to compare nothing). Four public routes work for an account that is closed: `POST /auth/closed-account/code` `{email}` (5 a minute, the same 200 for every address), `/check` `{email, code, totp_code?}` (400 `second_step_required` when the authenticator is needed, the code stays usable; 200 `{proof, restorable_until}`), then `/restore` `{proof, closed_by_someone_else?}` or `/wipe` `{proof}`. A proof works once, for ten minutes, and signs nobody in; 409 when the account can no longer be restored. A sign-in that proves who asks (password, Google) for a closed account is a 403 with `code: account_closed` and `restorable_until`. Administrators read `closed_until` and `closure_id` on `UserPublic` (null unless the owner closed the account), and `PATCH /auth/users/{id}` takes `remove_authenticator` together with `is_active: true` on such an account (admin console step-up; 409 on any other). `is_active: true` on such an account needs `restore_closure_id`: 409 without it, or when that closing has ended.
 
 **Two-step setup in one step (#3084).** `POST /api/v1/auth/users/me/security/2fa/activate` answers `{enabled, recovery_codes}`: a correct code enables two-step and returns eight recovery codes, shown once and stored only as hashes (a wrong code returns none, and counts on the factor lockout as before). A session under ten minutes old on an ordinary account is also marked two-step verified. A privileged account keeps the emailed code unless its session was opened by an emailed code under ten minutes ago (ADR-0059 rules 2 and 4).
 
@@ -2018,7 +2040,9 @@ authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
 **Notifications.** `notify()` writes in-app rows plus an email outbox inside the
 caller's transaction; the worker sends email every 30 s (React Email `notification`
 template via web-auth, Jinja fallback, delivered through Resend/SMTP) and runs the daily
-reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link.
+reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link. Concurrent
+ungrouped notices with the same recipient and dedupe key create one inbox record and
+at most one email delivery.
 
 **GMS staff notifications** (`src/notifications/gms.py`, no endpoints of their own; people
 choose the bell and email per event through `/notifications/preferences`). Eight events:
@@ -3343,6 +3367,8 @@ All but the Climate Bulletin have the look approved by the owner on 30 December 
 
 An alert is marked on the impact matrix only when its square has the colour the alert was issued with. An alert of another colour, or without a level such as an Outlook, keeps its own colour and name everywhere, no square is marked for it, and the page says why.
 
+A published CAP warning has the same look: `warning_pdf.py` with `warning.html.j2`, one page for each part, the strongest first, with a map of its area. `cap` hands over plain data through `src/warning_sheets.py`, because products never import each other. The impact matrix is marked with the likelihood and impact rated on the source alert, otherwise with those read from certainty and severity, and only when that square has the colour of the warning. A Cancel is grey and gives its reason; without a text of its own it says what every warning it ended said, never their advice. An imported warning carries the name and contacts of its sender, and says that we republished it. If the sheet cannot be drawn, the PDF job logs it and writes the plain page of `src/cap/pdf.py`.
+
 **Forecasts (morning, midday, evening, marine):**
 
 - **Page 1:** navy band with logo, title, area and any status (draft, withdrawal, archive copy); issued and valid times with the days in full; the sentence with the alerts named under it in their colour; Conditions beside the four by four matrix, which carries the percentages; on the evening the next four days, each with its own alerts; then the alert cards. The foot has the reference, forecaster, next update, contacts, revision and page.
@@ -3765,7 +3791,7 @@ the key for a different request in the same organisation and route scope returns
 
 ### Stores budget requests
 
-A department asks to spend from its budget on one item (#1894, API only). Same
+A department asks to spend from its budget on one item (#1894; pages in Ops at `/<org>/budget`). Same
 tenancy as requisitions: organisation and department come from the asker's
 employment record, never from the client. A request is decided in three steps
 in a fixed order (department manager, director, general manager), then the
@@ -3780,7 +3806,13 @@ accounts office receives it. All under `/stores`.
 - `POST /stores/budget-requests`, `PATCH …/{id}` (`stores.budget_request.write`,
   asker only, draft only): amounts are minor units with a three-letter currency;
   balance and `over_budget` are worked out in the answer. A `substitute` needs
-  `replaces_item` and `substitute_reason` (422).
+  `replaces_item` and `substitute_reason` (422). A new request needs the header
+  `Idempotency-Key` (400 without it). The same request sent
+  again with the same key answers the first one as it is now, for as long as it exists;
+  the same key with other content is 409.
+- Every request answers `nobody_can_sign`: it waits for a step, or for the accounts
+  office, that nobody who holds the role may take. The asker and whoever can repair it
+  are told, once each time it happens.
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
   only, until the first yes of the round). A change, a submit and a cancel name the
   `revision` and `round` the asker was looking at (required; every change of the draft moves
@@ -3813,10 +3845,22 @@ accounts office receives it. All under `/stores`.
   `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
   only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
   carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
-  above zero and the currency is XCD, USD, EUR or GBP.
+  above zero and the currency is XCD, USD, EUR or GBP. The deputy answer also says
+  `can_sign`, `waiting_count` (requests that wait for this deputy),
+  `waiting_for_other_count` (those that stay with an earlier deputy who can still sign) and
+  `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
+  the same people are told when the deputy can no longer sign, or can again.
+- `PUT /stores/budget-deputy` accepts two independent checks. The optional
+  `replaces` compares the deputy's user ID. The optional `state_key` compares
+  the appointment and detects a new appointment of the same person. Omit either
+  to skip that check. Null expects no appointment. A mismatch returns 409.
+  `GET /stores/budget-deputy/people` (same
+  key) lists who can be named: name and department of the active employees with the right
+  to read as deputy, without the caller. A second approval of the same step by the same
+  person is 409 with "This was saved already".
 - `GET /stores/access` also answers `can_read_budget_requests`,
   `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
-  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+  `can_receive_budget_requests`, `can_manage_budget_deputy` and `department_name` (additive).
 
 ## OpenAPI and generated-client rules
 
@@ -4478,6 +4522,8 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+The unit and company lists accept an optional exact `unit_id` and `tenant_id`,
+respectively, scoped to the header organisation.
 
 ## Barrels Parking
 
@@ -4493,6 +4539,24 @@ never the last level.
 manager requires an explicit role grant.
 `GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
 past their time.
+Application creation and visitor issue accept an optional `Idempotency-Key` header.
+Corrections accept the optional application `version` that was shown.
+When saving an [access level](passes-reference.md), omit `replaces` to save
+without comparing the previous level. Send the level that was read, or null
+if the code was unused, to reject a conflicting change with 409.
+
+## Security shifts (ADR-0067)
+
+[Posts, patrol rounds, handovers and security reports](guarding-reference.md) use
+`/api/v1/guarding/org/`, an account session, the organisation header and the `guarding`
+entitlement. Every key of the work needs an explicit role grant. An officer reads only
+their own reports (404 for another person's). A shift shows the handover preview
+while it runs and the saved summary afterwards. A new report link requires an open
+incident the caller can read. Closing the incident preserves the link.
+
+A role says what a person may do; the security manager sets at which airports, with
+`PUT /setup/staff/{user_id}`. Records of another airport answer 404, and `GET /people` needs
+`airport`. This product has not been released before, so no client breaks.
 
 ## Operations log (ADR-0067, issue #1874)
 

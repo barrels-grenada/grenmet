@@ -120,6 +120,7 @@ COUNTED_JOBS = JOBS | frozenset(
         "send_invoice_reminders",
         "send_outbound_emails",
         "send_wis2_publications",
+        "sweep_closed_accounts",
     }
 )
 

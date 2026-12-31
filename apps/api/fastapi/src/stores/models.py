@@ -315,6 +315,14 @@ class BudgetRequest(Base):
             "status",
         ),
         sa.Index("ix_stores_budget_request_requester", "requester_user_id"),
+        sa.UniqueConstraint(
+            "requester_user_id",
+            "client_key",
+            name="uq_stores_budget_request_client_key",
+        ),
+        sa.CheckConstraint(
+            "(client_key IS NULL) = (client_hash IS NULL)", name="client_key"
+        ),
         sa.Index("ix_stores_budget_request_received_by", "received_by_user_id"),
         sa.Index("ix_stores_budget_request_deputy", "deputy_user_id"),
         sa.ForeignKeyConstraint(
@@ -356,12 +364,19 @@ class BudgetRequest(Base):
     deputy_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id"), nullable=True
     )
+    #: Since when nobody can take the step the request waits at (``budget_signers``).
+    #: Empty while somebody can, and after every move until it is checked again.
+    nobody_since: Mapped[datetime | None]
     submitted_at: Mapped[datetime | None]
     received_at: Mapped[datetime | None]
     received_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id"), nullable=True
     )
     receipt_note: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    #: The key the person sent with a new request and what they sent with it, so that
+    #: the same request sent again finds the first one.
+    client_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    client_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -446,3 +461,6 @@ class BudgetDeputy(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
     named_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
     named_at: Mapped[datetime] = mapped_column(default=utc_now)
+    #: What the last check found, so that a change is told once.
+    can_sign: Mapped[bool] = mapped_column(default=True, server_default=sa.true())
+    can_sign_changed_at: Mapped[datetime | None]

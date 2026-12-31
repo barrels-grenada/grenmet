@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, Response, status
 
 from src import idempotency
 from src.dependencies import CurrentUser, SessionDep
+from src.idempotency import RequiredIdempotencyKey
 from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import (
     AUTHENTICATED,
@@ -17,11 +18,12 @@ from src.openapi_responses import (
 from src.pagination import PaginationDep
 
 from . import access, budget, service
-from .dependencies import StoresContext
+from .dependencies import BudgetPageOrganisation, StoresContext
 from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
     BudgetApprove,
     BudgetCancel,
+    BudgetDeputyPerson,
     BudgetDeputyPublic,
     BudgetDeputySet,
     BudgetNote,
@@ -683,15 +685,25 @@ async def list_budget_requests(
     response_model=BudgetRequestPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Ask for a budget item",
-    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.",
+    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. The Idempotency-Key header is required: the same request sent again with the same key answers the first one, and the same key with other content is 409. Requires stores.budget_request.write.",
     responses=ERRORS,
 )
 async def create_budget_request(
-    *, session: SessionDep, ctx: StoresContext, payload: BudgetRequestCreate
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: BudgetRequestCreate,
+    idempotency_key: RequiredIdempotencyKey,
+    organisation: BudgetPageOrganisation = None,
 ) -> Any:
-    return await _budget_saved(
-        session, ctx, await budget.create_request(session, ctx, payload)
+    ctx, request = await budget.create_request(
+        session,
+        current_user,
+        payload,
+        idempotency_key,
+        page_organisation=organisation,
     )
+    return await _budget_saved(session, ctx, request)
 
 
 @router.get(
@@ -871,11 +883,25 @@ async def receive_budget_request(
     operation_id="storesGetBudgetDeputy",
     response_model=BudgetDeputyPublic,
     summary="The organisation's budget deputy",
-    description="Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.",
+    description="Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.",
     responses=AUTHENTICATED,
 )
 async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
     return await budget.get_deputy(session, ctx)
+
+
+@router.get(
+    "/budget-deputy/people",
+    operation_id="storesListPossibleBudgetDeputies",
+    response_model=list[BudgetDeputyPerson],
+    summary="Who can be named as budget deputy",
+    description="Active employees of the organisation who hold a role that opens budget requests, without the caller: nobody names themselves. Name and department only. Requires stores.budget_deputy.manage for the whole organisation.",
+    responses=AUTHENTICATED,
+)
+async def list_possible_budget_deputies(
+    *, session: SessionDep, ctx: StoresContext
+) -> Any:
+    return await budget.list_possible_deputies(session, ctx)
 
 
 @router.put(
@@ -889,6 +915,6 @@ async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
 async def set_budget_deputy(
     *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet
 ) -> Any:
-    deputy = await budget.set_deputy(session, ctx, payload.user_id)
+    deputy = await budget.set_deputy(session, ctx, payload)
     await session.commit()
     return deputy

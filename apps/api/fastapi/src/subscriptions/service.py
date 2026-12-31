@@ -14,11 +14,13 @@ from urllib.parse import urlencode
 
 import jwt
 from jwt.exceptions import InvalidTokenError
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import signed_jwt
+from src.auth.closure_models import AccountClosure
+from src.auth.models import User
 from src.config import settings
 from src.email_config import email_settings
 from src.exceptions import AppValidationError
@@ -61,7 +63,9 @@ def _make_token(
         "typ": "subscription",
     }
     if ttl is not None:
-        claims["exp"] = datetime.now(UTC) + ttl
+        now = datetime.now(UTC)
+        claims["exp"] = now + ttl
+        claims["sent"] = now.timestamp()  # read by ``_sent_after``
     return signed_jwt.sign(claims)
 
 
@@ -90,6 +94,15 @@ def _read_token(token: str, *, purpose: str) -> uuid.UUID | None:
         raise
     except InvalidTokenError, KeyError, ValueError:
         return None
+
+
+def _sent_after(token: str, moment: datetime) -> bool:
+    """Whether a valid link was made after ``moment`` (UTC, without a zone). One without
+    the claim is from before #5140."""
+    sent = _verify_token(token).get("sent")
+    return (
+        isinstance(sent, int | float) and sent >= moment.replace(tzinfo=UTC).timestamp()
+    )
 
 
 def _unverified_subscription_id(token: str, *, purpose: str) -> uuid.UUID | None:
@@ -220,9 +233,12 @@ async def subscribe(
     if row.email_hash is None:  # legacy row: hash it on first contact
         row.email_hash = address_hash
 
-    if row.status == SubscriptionStatus.CONFIRMED.value:
+    closed_at = await _closed_since(session, row)
+    if row.status == SubscriptionStatus.CONFIRMED.value and closed_at is None:
         await session.commit()
         return
+    if closed_at is not None and row.status == SubscriptionStatus.PENDING.value:
+        row.requested_at = now
     if row.status == SubscriptionStatus.UNSUBSCRIBED.value:
         # A fresh request is fresh consent: start the double opt-in again.
         row.email = email  # plaintext was dropped on unsubscribe; needed to send
@@ -235,6 +251,8 @@ async def subscribe(
     )
     if (
         row.last_confirmation_sent_at is not None
+        # One sent before the closing does not count: this sign-up is a new one.
+        and (closed_at is None or row.last_confirmation_sent_at > closed_at)
         and now - row.last_confirmation_sent_at < resend_after
     ):
         await session.commit()
@@ -290,16 +308,38 @@ async def confirm(*, session: AsyncSession, token: str) -> str:
             session, expired_row.list_key if expired_row else None, "expired"
         )
     row = (
-        await session.get(ListSubscription, subscription_id)
+        # Locked: the deletion of a closed account may be ending this row.
+        await session.get(
+            ListSubscription,
+            subscription_id,
+            with_for_update=True,
+            populate_existing=True,
+        )
         if subscription_id
         else None
     )
     if row is None or row.status == SubscriptionStatus.UNSUBSCRIBED.value:
         return await _status_url(session, row.list_key if row else None, "invalid")
-    if row.status == SubscriptionStatus.PENDING.value:
-        now = utc_now()
+    pending = row.status == SubscriptionStatus.PENDING.value
+    if (
+        pending
+        # Confirmed before, and put back to waiting by the deletion of the account.
+        and row.confirmed_at is not None
+        and not _sent_after(token, row.requested_at)
+    ):
+        return await _status_url(session, row.list_key, "expired")
+    now = utc_now()
+    closed_at = await _closed_since(session, row)
+    # Somebody on the list already asked again only with a link sent since; the link of
+    # the first sign-up may be opened twice.
+    asked_again = closed_at is not None and (pending or _sent_after(token, closed_at))
+    if asked_again:
+        row.requested_at = now
+    if pending:
         transitions.move_subscription(row, "confirm")
         row.confirmed_at = now
+        asked_again = True
+    if asked_again:
         row.updated_at = now
         await session.commit()
     return await _status_url(session, row.list_key, "confirmed")
@@ -492,7 +532,51 @@ async def _hash_unless_taken(
     return None if taken is not None else address_hash
 
 
-async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int:
+def paused_for_closed_account() -> Any:
+    """SQL condition on ``ListSubscription``: its reader closed their account after
+    joining, and can still restore it (#5140). Optional mail waits; the row stays for a
+    restore. Weather warnings never ask this: they go to whoever signed up for them."""
+    return exists().where(
+        AccountClosure.ended_at.is_(None),
+        User.id == AccountClosure.user_id,
+        func.lower(User.email) == func.lower(func.trim(ListSubscription.email)),
+        ListSubscription.requested_at <= AccountClosure.closed_at,
+    )
+
+
+async def _closed_since(
+    session: AsyncSession, row: ListSubscription
+) -> datetime | None:
+    """When this row's reader closed their account, if that is still open and the row
+    is older. Its deletion ends such a row, so whoever signs up for it now, and proves
+    the mailbox, gets a new date (#5140): nobody loses warnings they asked for again."""
+    if row.email is None:
+        return None
+    closed_at: datetime | None = await session.scalar(
+        select(AccountClosure.closed_at)
+        .join(User, User.id == AccountClosure.user_id)
+        .where(
+            AccountClosure.ended_at.is_(None),
+            func.lower(User.email) == row.email.strip().lower(),
+            AccountClosure.closed_at >= row.requested_at,
+        )
+        .limit(1)
+    )
+    return closed_at
+
+
+async def waits_for_closed_account(session: AsyncSession, row_id: uuid.UUID) -> bool:
+    found = await session.scalar(
+        select(ListSubscription.id).where(
+            ListSubscription.id == row_id, paused_for_closed_account()
+        )
+    )
+    return found is not None
+
+
+async def erase_for_deleted_account(
+    session: AsyncSession, *, email: str, asked_before: datetime | None = None
+) -> int:
     """End every mailing-list subscription of a deleted account's address (#1629,
     owner decision 29 Nov 2026). Runs in the caller's transaction; does not commit.
 
@@ -503,7 +587,10 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
     cleared, and its dates stay as they are (#2093). When a sibling row in the same
     list already holds that hash, the legacy row is cleared without a hash rather than
     deleted, so its dates survive and the deletion transaction does not fail (#2237).
-    A row already clean is left alone. Returns the number of rows changed."""
+    A row already clean is left alone. With ``asked_before``, so is a row requested after
+    that moment. A confirmed row whose reader signed up again since, and has not followed
+    the new link yet, waits for it as a pending one: anybody can type an address, but the
+    link in that mail must still work. Returns the number of rows changed."""
     clean = notification_service.normalise_email(email)
     address_hash = hash_email(clean)
     rows = (
@@ -514,6 +601,11 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
                     ListSubscription.email_hash == address_hash,
                     # Legacy rows may predate the hash and normalisation.
                     func.lower(func.trim(ListSubscription.email)) == clean,
+                ),
+                *(
+                    ()
+                    if asked_before is None
+                    else (ListSubscription.requested_at <= asked_before,)
                 ),
             )
             .with_for_update()
@@ -539,6 +631,16 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
                     row.email_hash = await _hash_unless_taken(session, row)
                 row.email = None
                 changed += 1
+        elif (
+            asked_before is not None
+            and row.last_confirmation_sent_at is not None
+            and row.last_confirmation_sent_at > asked_before
+        ):
+            transitions.move_subscription(row, "ask_again")
+            # ``confirmed_at`` stays: it tells ``confirm`` that older links are spent.
+            row.requested_at = row.last_confirmation_sent_at
+            row.updated_at = now
+            changed += 1
         else:
             await _mark_unsubscribed(session, row, now)
             changed += 1
@@ -591,6 +693,9 @@ async def confirm_verified(
         return None
     if row.email_hash is None:
         row.email_hash = address_hash
+    if await _closed_since(session, row) is not None:
+        row.requested_at = now
+        row.updated_at = now
     if row.status == SubscriptionStatus.CONFIRMED.value:
         return SubscriptionStatus.CONFIRMED
     if row.status == SubscriptionStatus.UNSUBSCRIBED.value:
@@ -681,8 +786,11 @@ async def confirmed_rows(
 async def send_counts(session: AsyncSession, list_key: str) -> SendCounts:
     """What a send to one list would do, read only: confirmed rows with an address,
     split by the notified and set-aside markers and by current suppression."""
-    suppressed = notification_service.suppressed_address(
-        ListSubscription.email_hash, ListSubscription.email
+    suppressed = or_(
+        notification_service.suppressed_address(
+            ListSubscription.email_hash, ListSubscription.email
+        ),
+        paused_for_closed_account(),
     )
     unsent = (
         ListSubscription.notified_at.is_(None),
@@ -734,6 +842,7 @@ async def claim_unsent(
             ~notification_service.suppressed_address(
                 ListSubscription.email_hash, ListSubscription.email
             ),
+            ~paused_for_closed_account(),
         )
         .order_by(ListSubscription.confirmed_at, ListSubscription.id)
         .limit(limit)

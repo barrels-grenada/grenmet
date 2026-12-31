@@ -7,12 +7,14 @@ import smtplib
 import sys
 from collections.abc import (
     AsyncGenerator,
+    AsyncIterator,
     Awaitable,
     Callable,
     Generator,
     Iterator,
 )
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
 from uuid import uuid4
 
@@ -48,6 +50,12 @@ from tests.database_target import (
 configure_database(os.environ)
 
 from src.feature_flags import service as feature_flag_service
+from tests.broad_run import (
+    names_few_tests,
+    refusal,
+    repeats_failures,
+    seconds_beyond_one_domain,
+)
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
 from tests.isolation import (
     is_ignored_sql,
@@ -141,6 +149,7 @@ _test_database_bootstrapped = False
 
 import httpx
 import pytest
+import pytest_asyncio
 import resend
 from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
@@ -161,6 +170,8 @@ from src.database import (
     init_db_async,
 )
 from src.email_config import email_settings
+from src.feature_flags.models import FeatureFlag
+from src.feature_flags.releases import ACCOUNT_RESTORE
 from src.main import app
 from src.orm import Base
 from src.rate_limit import limiter
@@ -763,7 +774,34 @@ class _ShardSelector:
         items[:] = kept
 
 
+def _stop_broad_run(config: pytest.Config) -> None:
+    """GitHub CI runs the broad suites, not a developer machine (tests/broad_run.py)."""
+    option = config.option
+    no_tests = (
+        option.help
+        or option.collectonly
+        or option.markers
+        or option.showfixtures
+        or option.show_fixtures_per_test
+        or option.setupplan
+        # Missing with "-p no:cacheprovider", as is "lf" below.
+        or getattr(option, "cacheshow", None)
+    )
+    if no_tests or names_few_tests(option.keyword, option.markexpr):
+        return
+    where = (config.args, config.invocation_params.dir, Path(__file__).parents[1])
+    if getattr(option, "lf", False):
+        recorded = config.cache.get("cache/lastfailed", {})
+        nothing_to_repeat = not recorded and option.last_failed_no_failures == "none"
+        if nothing_to_repeat or repeats_failures(recorded, *where):
+            return
+    seconds = seconds_beyond_one_domain(*where, load_durations())
+    if reason := refusal(seconds, os.environ):
+        raise pytest.UsageError(reason)
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    _stop_broad_run(config)
     register_endpoint_ledger(config)
     shard = config.getoption("--shard")
     if shard:
@@ -1129,3 +1167,13 @@ async def normal_user_token_headers_async(
         expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest_asyncio.fixture
+async def deletes_at_once(db_async: AsyncSession) -> AsyncIterator[None]:
+    """Turn `account-restore` off: "Delete my account" wipes at once, as on live now."""
+    db_async.add(FeatureFlag(key=ACCOUNT_RESTORE.key, enabled=False))
+    await db_async.flush()
+    feature_flag_service.clear_cache()
+    yield
+    feature_flag_service.clear_cache()

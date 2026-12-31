@@ -15,4 +15,11 @@ export const userDeleteMeSchema = z.object({
    * Also erase your details from the contact list of every business you booked or bought from on Barrels. Without it they keep their own record, unlinked from your account.
    */
   erase_business_contacts: z.boolean().optional().default(false),
+  /**
+   * Restore Days
+   * The days that `GET /auth/users/me/deletion-terms` gave and the person was shown, 0 included. 409, and nothing is deleted, when it is another number by now. Without it nothing is compared.
+   */
+  restore_days: z
+    .union([z.int().min(0).max(365), z.null().nullable()])
+    .optional(),
 });

@@ -119,6 +119,11 @@ export const budgetRequestPublicSchema = z.object({
    */
   waiting_for_deputy: z.boolean(),
   /**
+   * Nobody Can Sign
+   * It waits for a step (or for the accounts office) that nobody who holds the role may take: the organisation gives the role to one more person
+   */
+  nobody_can_sign: z.boolean(),
+  /**
    * Steps
    */
   steps: z.array(budgetStepPublicSchema),

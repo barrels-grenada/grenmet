@@ -36,6 +36,8 @@ Resolver = Callable[
 ]
 
 _RESOLVERS: dict[str, Resolver] = {}
+#: The same kinds, for a link that is being made: only what may be linked now.
+_NEW_LINKS: dict[str, Resolver] = {}
 
 
 def register(kind: str, resolver: Resolver) -> None:
@@ -46,8 +48,34 @@ def register(kind: str, resolver: Resolver) -> None:
     _RESOLVERS[kind] = resolver
 
 
+def register_new_link(kind: str, resolver: Resolver) -> None:
+    """For a kind that not every visible record may be linked to. It is kept apart from
+    ``register``, so it never becomes a kind that a caller can send."""
+    if kind not in _RESOLVERS:
+        raise ValueError(f"Register the kind itself first: {kind}")
+    if kind in _NEW_LINKS and _NEW_LINKS[kind] is not resolver:
+        raise ValueError(f"Record kind already has a resolver for new links: {kind}")
+    _NEW_LINKS[kind] = resolver
+
+
 def is_known(kind: str) -> bool:
     return kind in _RESOLVERS
+
+
+async def resolve_new_link(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    membership: Membership,
+    ref: tuple[str, str],
+) -> RecordLink | None:
+    """The record to link to, or None when it is hidden or may not be linked now."""
+    kind, record_id = ref
+    resolver = _NEW_LINKS.get(kind)
+    if resolver is None:
+        return None
+    links = await resolver(session, organisation_id, membership, [record_id])
+    return links.get(record_id)
 
 
 async def resolve(

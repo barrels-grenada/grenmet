@@ -1,11 +1,12 @@
 import asyncio
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select
 
 from src.fleet import check_lists
+from src.fleet.models import Vehicle, VehicleEvent
 from src.organisations import entitlements, service
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
@@ -67,7 +68,7 @@ async def test_versions_and_safety_upgrade(
 
     brake["remark"] = "Brakes do not engage"
     for _ in range(2):
-        failed = phone(list_version=2, answers=body["answers"])
+        failed = phone(list_version=2, release_id=None, answers=body["answers"])
         assert (await w.call(path + "/checks", failed, code=201))["result"] == "failed"
         assert (await w.call(path))["status"] == "blocked"
     defects = await w.call("/defects")
@@ -222,6 +223,73 @@ async def test_pass_before_release_and_delayed_upload(w: World) -> None:
     row = await w.call(path)
     assert row["status"] == "blocked"
     assert row["result"] == "passed"
+
+
+@pytest.mark.parametrize("clock", [timedelta(hours=1), timedelta(seconds=-5)])
+async def test_a_check_counts_for_the_release_it_was_made_after(
+    w: World, clock: timedelta
+) -> None:
+    """The clock of the phone does not decide: it can be ahead or behind."""
+    path = await w.vehicle()
+    when = (utc_now() + clock).isoformat()
+    before = await w.check(path, client_time=when)
+    blocked = await w.call(path + "/block", phone(reason="Hold"))
+    during = await w.check(path, client_time=when)
+    released = await w.call(path + "/release", await w.release(path))
+    assert released["id"] != blocked["id"]
+    for stale in (before, during):
+        kept = await w.call(path + "/checks", stale, code=201)
+        assert kept["release_id"] is None
+        assert (await w.call(path))["drive"] == "check_first"
+    fresh = await w.check(path, client_time=when)
+    assert fresh["release_id"] == released["id"]
+    await w.call(path + "/checks", fresh, code=201)
+    row = await w.call(path)
+    assert (row["drive"], row["release_id"]) == ("yes", released["id"])
+    # The next release asks for a check again.
+    await w.call(path + "/block", phone(reason="Hold"))
+    await w.call(path + "/release", await w.release(path))
+    assert (await w.call(path))["drive"] == "check_first"
+
+
+async def test_an_old_queued_check_still_records_safety_faults(w: World) -> None:
+    path = await w.vehicle()
+    queued = await w.check(path)
+    del queued["release_id"]
+    await w.call(path + "/block", phone(reason="Hold"))
+    await w.call(path + "/release", await w.release(path))
+
+    saved = await w.call(path + "/checks", queued, code=201)
+    assert saved["release_id"] is None
+    assert saved == await w.call(path + "/checks", queued, code=201)
+    assert (await w.call(path))["drive"] == "check_first"
+
+    queued["answers"][0].update(answer="fault", remark="Flat tyre")
+    queued["client_key"] = str(uuid4())
+    await w.call(path + "/checks", queued, code=201)
+    assert (await w.call(path))["status"] == "blocked"
+
+
+async def test_an_old_api_release_requires_a_new_check(w: World) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/checks", await w.check(path), code=201)
+    assert (await w.call(path))["drive"] == "yes"
+    vehicle_id = UUID((await w.call(path))["id"])
+    vehicle = await w.db.get(Vehicle, vehicle_id, with_for_update=True)
+    assert vehicle is not None
+    vehicle.released_at = utc_now()
+    release = VehicleEvent(
+        organisation_id=w.org,
+        vehicle_id=vehicle_id,
+        recorded_by=w.owner.id,
+        recorded_at=vehicle.released_at,
+        action="released",
+    )
+    w.db.add(release)
+    await w.db.commit()
+
+    row = await w.call(path)
+    assert (row["drive"], row["release_id"]) == ("check_first", str(release.id))
 
 
 async def test_earlier_reading_and_safety_override(w: World) -> None:

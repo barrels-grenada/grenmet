@@ -1,0 +1,74 @@
+{
+  "single": {
+    "email": ["Weather alert cancelled: Minor rain in the North", "Minor rain in the North", "North", null],
+    "push": ["Minor rain in the North", "Cancelled. North"],
+    "staff": ["Warning cancelled: Minor rain in the North", "C was cancelled."],
+    "event": ["Minor rain in the North", "North", "Minor", false],
+    "pdf": ["Weather Warning Cancelled", [], ["Cancelled: Heavy rain", "Minor rain in the North", "North"]],
+    "C social_image": ["CANCELLED", "Minor rain in the North", "North"],
+    "C static_map": ["CANCELLED", "C", "Heavy rain", "North"],
+    "A social_image": ["CANCELLED", "Minor rain in the North", "North"],
+    "A static_map": ["CANCELLED", "A", "Heavy rain", "North"]
+  },
+  "two": {
+    "email": ["2 weather alerts cancelled: Severe rain in the South; Minor rain in the North", "Severe rain in the South; Minor rain in the North", "South", "Also cancelled: Heavy rain for North."],
+    "push": ["2 weather alerts cancelled", "Flood for South; Heavy rain for North"],
+    "staff": ["Warning cancelled: Severe rain in the South; Minor rain in the North", "C was cancelled. Also cancelled: Heavy rain for North."],
+    "event": [null, null, null, false],
+    "pdf": ["Weather Warning Cancelled", [], ["Cancelled: Flood", "Severe rain in the South", "South"], ["Cancelled: Heavy rain", "Minor rain in the North", "North"]],
+    "C social_image": ["CANCELLED", "Severe rain in the South; Minor rain in the North", "South; North"],
+    "C static_map": ["CANCELLED", "C", "Flood, Heavy rain", "South; North"],
+    "A social_image": ["CANCELLED", "Minor rain in the North", "North"],
+    "A static_map": ["CANCELLED", "A", "Heavy rain", "North"],
+    "B social_image": ["CANCELLED", "Severe rain in the South", "South"],
+    "B static_map": ["CANCELLED", "B", "Flood", "South"]
+  },
+  "chain": {
+    "email": ["Weather alert cancelled: Severe rain in the South", "Severe rain in the South", "South", null],
+    "push": ["Severe rain in the South", "Cancelled. South"],
+    "staff": ["Warning cancelled: Severe rain in the South", "C was cancelled."],
+    "event": ["Severe rain in the South", "South", "Severe", false],
+    "pdf": ["Weather Warning Cancelled", [], ["Cancelled: Flood", "Severe rain in the South", "South"]],
+    "C social_image": ["CANCELLED", "Severe rain in the South", "South"],
+    "C static_map": ["CANCELLED", "C", "Flood", "South"],
+    "A social_image": ["CANCELLED", "Minor rain in the North", "North"],
+    "A static_map": ["CANCELLED", "A", "Heavy rain", "North"],
+    "B social_image": ["CANCELLED", "Severe rain in the South", "South"],
+    "B static_map": ["CANCELLED", "B", "Flood", "South"]
+  },
+  "expired": {
+    "email": ["2 weather alerts cancelled: Severe rain in the South; Minor rain in the North", "Severe rain in the South; Minor rain in the North", "South", "Also cancelled: Heavy rain for North."],
+    "push": ["2 weather alerts cancelled", "Flood for South; Heavy rain for North"],
+    "staff": ["Warning cancelled: Severe rain in the South; Minor rain in the North", "C was cancelled. Also cancelled: Heavy rain for North."],
+    "event": [null, null, null, false],
+    "pdf": ["Weather Warning Cancelled", [], ["Cancelled: Flood", "Severe rain in the South", "South"], ["Cancelled: Heavy rain", "Minor rain in the North", "North"]],
+    "C social_image": ["CANCELLED", "Severe rain in the South; Minor rain in the North", "South; North"],
+    "C static_map": ["CANCELLED", "C", "Flood, Heavy rain", "South; North"],
+    "A social_image": ["CANCELLED", "Minor rain in the North", "North"],
+    "A static_map": ["CANCELLED", "A", "Heavy rain", "North"],
+    "B social_image": ["CANCELLED", "Severe rain in the South", "South"],
+    "B static_map": ["CANCELLED", "B", "Flood", "South"]
+  },
+  "parts": {
+    "email": ["Weather alert cancelled: Minor rain in the North", "Minor rain in the North", "North", null],
+    "push": ["Minor rain in the North", "Cancelled. North"],
+    "staff": ["Warning cancelled: Minor rain in the North", "C was cancelled."],
+    "event": ["Minor rain in the North", "North", "Minor", false],
+    "pdf": ["Weather Warning Cancelled", [], ["Cancelled: Heavy rain", "Extreme rain in the East", "East"], ["Cancelled: Heavy rain", "Minor rain in the North", "North"]],
+    "C social_image": ["CANCELLED", "Extreme rain in the East", "East; North"],
+    "C static_map": ["CANCELLED", "C", "Heavy rain", "East; North"],
+    "A social_image": ["CANCELLED", "Extreme rain in the East", "East; North"],
+    "A static_map": ["CANCELLED", "A", "Heavy rain", "East; North"]
+  },
+  "own": {
+    "email": ["Weather alert cancelled: Moderate rain in the West", "Moderate rain in the West", "West", null],
+    "push": ["Moderate rain in the West", "Cancelled. West"],
+    "staff": ["Warning cancelled: Moderate rain in the West", "C was cancelled."],
+    "event": ["Moderate rain in the West", "West", "Moderate", false],
+    "pdf": ["Weather Warning Cancelled", ["Heavy rain for North"], ["Cancelled: Heavy rain", "Moderate rain in the West", "West"]],
+    "C social_image": ["CANCELLED", "Moderate rain in the West", "West"],
+    "C static_map": ["CANCELLED", "C", "Heavy rain", "West"],
+    "A social_image": ["CANCELLED", "Minor rain in the North", "North"],
+    "A static_map": ["CANCELLED", "A", "Heavy rain", "North"]
+  }
+}

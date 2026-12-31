@@ -27,6 +27,12 @@ import { toast } from "sonner";
 import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import {
+  isClosedByOwner,
+  isDeletedForGood,
+  RESTORE_CLOSED_LABEL,
+  restoredClosing,
+} from "./closed-account-notice";
+import {
   describeSuperuserFailure,
   isStepUpRequired,
   notKnownMessage,
@@ -56,7 +62,11 @@ export function UserRowActions({
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
-        body: { is_active: !user.is_active },
+        body: {
+          is_active: !user.is_active,
+          // Refused when the owner's closing it was read with has ended (#5140).
+          ...restoredClosing(user),
+        },
       });
       remember(changed, "is_active");
     } catch (error) {
@@ -108,17 +118,24 @@ export function UserRowActions({
               Manage roles &amp; access
             </DropdownMenuItem>
           </DropdownMenuGroup>
-          {actor?.is_superuser && (
+          {actor?.is_superuser && !isDeletedForGood(user) && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem
-                  disabled={updateUserMutation.isPending}
-                  onClick={() => toggleActive()}
-                  variant={user.is_active ? "destructive" : "default"}
-                >
-                  {user.is_active ? "Deactivate user" : "Reactivate account"}
-                </DropdownMenuItem>
+                {isClosedByOwner(user) ? (
+                  // Manage says first what a restore does (#5140).
+                  <DropdownMenuItem onClick={() => onManage?.(user)}>
+                    {RESTORE_CLOSED_LABEL}…
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    disabled={updateUserMutation.isPending}
+                    onClick={() => toggleActive()}
+                    variant={user.is_active ? "destructive" : "default"}
+                  >
+                    {user.is_active ? "Deactivate user" : "Reactivate account"}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuGroup>
             </>
           )}

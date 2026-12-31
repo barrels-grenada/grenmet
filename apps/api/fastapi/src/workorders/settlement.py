@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Collection
+from datetime import datetime
 
 from sqlalchemy import ColumnElement, and_, cast, exists, or_, select, union
 from sqlalchemy.dialects.postgresql import JSONB
@@ -122,6 +123,44 @@ async def is_settled(
     return settled is not None and settled <= version < order.version
 
 
+async def completed_since(
+    session: AsyncSession,
+    org: str,
+    kind: str,
+    source: str,
+    user_id: uuid.UUID,
+    since: datetime | None,
+    lock: bool,
+) -> bool:
+    """Count every completion, including work that was sent back."""
+    orders = select(WorkOrder.id).where(
+        WorkOrder.organisation_id == org,
+        WorkOrder.source_kind == kind,
+        WorkOrder.source_id == source,
+    )
+    if lock:
+        from . import service
+
+        await service.lock_source(session, org, kind, source)
+        # Completion holds the order row. Read its history after acquiring that lock.
+        await session.execute(
+            orders.where(
+                WorkOrder.status.not_in(("closed", "cancelled"))
+            ).with_for_update()
+        )
+    completed = select(WorkOrderEvent.id).where(
+        WorkOrderEvent.organisation_id == org,
+        WorkOrderEvent.order_id.in_(orders),
+        WorkOrderEvent.what == WorkOrderStep.COMPLETED.value,
+        WorkOrderEvent.by == user_id,
+    )
+    if since is not None:
+        completed = completed.where(
+            or_(WorkOrderEvent.at > since, WorkOrderEvent.created_at > since)
+        )
+    return await session.scalar(completed.limit(1)) is not None
+
+
 def _stands(done: type[WorkOrderEvent]) -> ColumnElement[bool]:
     """Work was reported done, and was neither sent back nor opened again since."""
     back = aliased(WorkOrderEvent)
@@ -223,5 +262,6 @@ async def unnamed_work(
 
 
 def register() -> None:
+    product_hooks.register_order_completion(completed_since)
     product_hooks.register_unnamed_work(unnamed_work)
     product_hooks.register_order_settlement(is_settled)

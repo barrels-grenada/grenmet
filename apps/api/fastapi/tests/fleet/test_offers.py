@@ -137,7 +137,9 @@ async def test_office_and_contractor(w: World) -> None:
     assert immediate["action"] == "handed_over"
     assert (await w.call(path))["offered_to"] is None
     await w.call(path + "/accept", await w.offer(path), by=w.manager, code=409)
-    await w.call(path + "/hand-over", phone(holder_user_id=str(w.driver.id)))
+    await w.call(
+        path + "/hand-over", await w.loan(path, holder_user_id=str(w.driver.id))
+    )
     incoming = (await w.call("/keys/mine", by=w.driver))["data"][0]
     assert incoming["offered_to_me"]
     assert incoming["opens"] is None
@@ -225,9 +227,9 @@ async def test_a_return_is_from_the_person_the_desk_saw(w: World) -> None:
         seen["loan_id"],
         str(w.manager.id),
     )
-    await w.call(path + "/take-back", await w.custody(path))
+    returned = await w.call(path + "/take-back", await w.custody(path))
     row = await w.call(path)
-    assert (row["status"], row["custody_id"]) == ("in", None)
+    assert (row["status"], row["custody_id"]) == ("in", returned["id"])
 
 
 async def test_loss_cancels_offer(w: World) -> None:
@@ -251,10 +253,7 @@ async def test_competing_responses(w: World, other: str) -> None:
         if other == "take-back"
         else w.manager
     )
-    if other == "take-back":
-        rival = await w.custody(path)
-    else:
-        rival = phone(loan_id=reply["loan_id"], offer_id=reply["offer_id"])
+    rival = await (w.custody(path) if other == "take-back" else w.offer(path))
     pending = asyncio.gather(
         w.client.post(
             API + path + "/accept", headers=headers_for(w.manager, w.org), json=reply

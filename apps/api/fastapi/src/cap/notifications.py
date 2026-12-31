@@ -8,16 +8,15 @@ exercises.
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import warning_sheets as words
 from src.auth.models import User
 from src.notifications import gms
 from src.utils.datetime import utc_now
 
-from .common import _as_naive
 from .leading import (
     has_started,
     note_on_other_parts,
     part_to_tell,
-    part_withdrawn,
 )
 from .models import (
     CapAlert,
@@ -25,7 +24,14 @@ from .models import (
     CapScope,
     CapStatus,
 )
-from .publish.content import format_time, infos_of
+from .publish.content import (
+    format_time,
+    infos_of,
+    joined_headlines,
+    note_on_ended,
+    withdrawal,
+    withdrawn_by,
+)
 from .transitions import EVER_PUBLISHED_STATES
 
 ACTIONS = {
@@ -51,26 +57,27 @@ async def headline(session: AsyncSession, alert: CapAlert) -> str:
 
 async def _what_changed(
     session: AsyncSession, alert: CapAlert, about: CapAlert | None
-) -> tuple[str, str]:
+) -> tuple[str, str, str]:
     """The headline of a changed warning, and what the text below it adds: its start when
     that is still to come, and a word on its other parts. A long title is cut, so
     nothing of this stands in it. Of ``about``, the warning a Cancel ended, what was in
     effect at that moment."""
-    infos = await infos_of(session, (about or alert).id)
-    if about is None:
-        now = utc_now()
-        info = part_to_tell(infos, now)
-    else:
-        now = _as_naive(about.expired_at or alert.sent)
-        info = part_withdrawn(infos, now)
+    infos = [] if about else await infos_of(session, alert.id)
+    ended = await withdrawn_by(session, alert, about=about)
+    label = withdrawal(ended)
+    if not infos and ended:
+        note = note_on_ended(ended)
+        return joined_headlines(ended), f" {note}" if note else "", label
+    now = utc_now()
+    info = part_to_tell(infos, now)
     if info is None:
-        return (about or alert).identifier, ""
+        return (about or alert).identifier, "", label
     more = []
-    if about is None and not has_started(info, now):
+    if not has_started(info, now):
         more.append(f" It starts {format_time(info.effective)}.")
-    if note := note_on_other_parts(infos, info, now, cancelled=about is not None):
+    if note := note_on_other_parts(infos, info, now):
         more.append(f" {note}")
-    return info.headline, "".join(more)
+    return f"{label}: {info.headline}" if label else info.headline, "".join(more), label
 
 
 async def notify_schema_mismatch(
@@ -122,7 +129,10 @@ async def notify_warning_changed(
         # Ack and Error messages are protocol traffic, not a warning change.
         return 0
     staff = await gms.gms_staff(session)
-    told, more = await _what_changed(session, alert, about)
+    told, more, label = await _what_changed(session, alert, about)
+    if label:
+        action = "changed"
+        more += f" {words.CHECK}."
     return await gms.tell(
         session,
         gms.WARNING_CHANGED,
@@ -144,12 +154,14 @@ async def notify_warning_changed(
 async def notify_review_requested(
     *, session: AsyncSession, alert: CapAlert, actor: User
 ) -> int:
-    """A warning was submitted: approvers on duty (else every approver) can review."""
+    """Ask other approvers on duty to review, falling back to all other approvers."""
     if alert.status != CapStatus.ACTUAL:
         return 0
     # Approvers, not cap.alert.review holders: this asks the people who can approve
     # (split of review from approve, #3424, keeps today's recipients).
-    reviewers = await gms.duty_or_holders(session, ("cap.alert.approve",))
+    reviewers = await gms.duty_or_holders(
+        session, ("cap.alert.approve",), exclude=(actor.id,)
+    )
     return await gms.tell(
         session,
         gms.REVIEW_REQUESTED,

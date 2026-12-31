@@ -215,10 +215,14 @@ export async function openIncident(
 export async function listIncidents(
   accessToken: string,
   organisationId: string,
-  status?: "draft" | "open" | "closed"
+  status?: "draft" | "open" | "closed",
+  page?: number
 ) {
   const answer = await send(accessToken, organisationId, (client) =>
-    incidentsListIncidents({ client, query: { size: 50, status } }).unwrap()
+    incidentsListIncidents({
+      client,
+      query: { page, size: 50, status },
+    }).unwrap()
   );
   return incidentPageSchema.parse(answer);
 }

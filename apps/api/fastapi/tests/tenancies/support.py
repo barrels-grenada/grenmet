@@ -139,4 +139,6 @@ async def recorded(
         "/handovers",
         {"tenancy_id": lease_id, "kind": "move-in", "template_id": template["id"]},
     )
-    return await put(client, headers, f"/handovers/{check['id']}", {"lines": lines})
+    return await put(
+        client, headers, f"/handovers/{check['id']}", {"revision": 0, "lines": lines}
+    )

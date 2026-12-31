@@ -35,6 +35,13 @@ FREE = re.compile(
 )
 #: Free text whose name says nothing: as a pattern it would match many tables.
 NAMED = frozenset({"staff_tickets.ticket.place"})
+#: Columns whose name says nothing, and that still hold somebody's words or say something
+#: about a person. Named one by one, so the patterns stay narrow.
+ALSO: dict[str, tuple[str, ...]] = {
+    "guarding.report": ("action_taken", "outcome", "closed_alone"),
+    "guarding.shift": ("accepted_alone",),
+    "guarding.workplace": ("airport",),
+}
 #: Columns of these types hold a value; a UUID or integer link does not.
 VALUE_TYPES = (String, Text, JSON, LargeBinary, Date, INET)
 
@@ -61,6 +68,7 @@ def person_columns() -> dict[str, list[str]]:
                 PERSON.search(column.name)
                 or FREE.search(column.name)
                 or f"{table.fullname}.{column.name}" in NAMED
+                or column.name in ALSO.get(table.fullname, ())
             ):
                 found[table.fullname].append(column.name)
     return dict(found)

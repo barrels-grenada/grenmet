@@ -4,7 +4,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="stores",
@@ -13,6 +13,11 @@ DOMAIN = Domain(
     schemas=("stores",),
     model_modules=("src.stores.models",),
     mounts=(Mount("stores.stores", "src.stores.router:router"),),
+    jobs=(
+        WorkerJob(
+            "src.stores.jobs:check_budget_signers", cron={"minute": {7, 22, 37, 52}}
+        ),
+    ),
     permissions=(
         # Stores — internal supplies requisition
         PermissionDef(

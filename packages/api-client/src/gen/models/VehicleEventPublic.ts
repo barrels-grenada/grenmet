@@ -20,9 +20,19 @@ export type VehicleEventPublic = {
   old_date: string | null;
   new_date: string | null;
   /**
+   * @description The changed detail. Null for a change recorded before this was kept.
+   */
+  text_field: string | null;
+  old_text: string | null;
+  new_text: string | null;
+  /**
    * Format: `uuid`
    */
   recorded_by: string;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  recorded_by_name?: string | null;
   /**
    * Format: `date-time`
    */

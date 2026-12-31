@@ -23,10 +23,12 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from src.auth import shown_names
+from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.utils import signed_token
@@ -214,6 +216,25 @@ def shown_member(
     }:
         name = None
     return ShownMember(handle, name)
+
+
+def _closed() -> Select[tuple[UUID]]:
+    """The accounts that their owner closed and can still restore (#5140)."""
+    return select(AccountClosure.user_id).where(AccountClosure.ended_at.is_(None))
+
+
+def is_shown(user_id: InstrumentedAttribute[UUID]) -> ColumnElement[bool]:
+    """SQL condition: other members may see this person. A closed account can come back,
+    so its rows stay; it is left out where people are listed."""
+    return user_id.not_in(_closed())
+
+
+async def hidden_among(db: AsyncSession, user_ids: Collection[UUID]) -> set[UUID]:
+    """The people among these whose account is closed."""
+    if not user_ids:
+        return set()
+    rows = await db.scalars(_closed().where(AccountClosure.user_id.in_(set(user_ids))))
+    return set(rows.all())
 
 
 async def shown_members(

@@ -53,6 +53,23 @@ class UserUpdate(BaseModel):
     )
     is_active: bool | None = None
     is_superuser: bool | None = None
+    remove_authenticator: bool = Field(
+        default=False,
+        description=(
+            "Only with `is_active: true` on an account that its owner closed "
+            "(`closed_until`): also remove the authenticator and its recovery codes. "
+            "Without it they stay and the owner needs them to sign in. 409 otherwise."
+        ),
+    )
+    restore_closure_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "With `is_active: true`: the `closure_id` that the administrator was shown. "
+            "Needed to restore an account that its owner closed. 409, and nothing is "
+            "changed, without it or when that closing has ended meanwhile, for example "
+            "because somebody else restored the account."
+        ),
+    )
 
 
 class UserDeleteMe(BaseModel):
@@ -64,6 +81,16 @@ class UserDeleteMe(BaseModel):
             "Also erase your details from the contact list of every business you "
             "booked or bought from on Barrels. Without it they keep their own record, "
             "unlinked from your account."
+        ),
+    )
+    restore_days: int | None = Field(
+        default=None,
+        ge=0,
+        le=365,
+        description=(
+            "The days that `GET /auth/users/me/deletion-terms` gave and the person was "
+            "shown, 0 included. 409, and nothing is deleted, when it is another number "
+            "by now. Without it nothing is compared."
         ),
     )
 
@@ -429,6 +456,17 @@ class UserPublic(UserBase):
     updated_at: UtcDateTime
     last_login_at: UtcDateTime | None = None
     full_name: str  # Computed field from first_name and last_name
+    closed_until: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "The owner closed this account and can restore it until then (#5140). Null "
+            "for an open account and for one that an administrator switched off."
+        ),
+    )
+    closure_id: uuid.UUID | None = Field(
+        default=None,
+        description="The closing that `closed_until` is about. Send it back to restore.",
+    )
 
 
 class StaffMePublic(UserPublic):

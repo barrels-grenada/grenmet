@@ -990,6 +990,18 @@ def _say_accessible(metadata: DocumentMetadata) -> None:
     metadata.generate_rdf_metadata = both
 
 
+def _bytes(pdf: Any) -> bytes:
+    if not isinstance(pdf, bytes):
+        raise TypeError("WeasyPrint returned no PDF bytes")
+    return pdf
+
+
+def archival_pdf(document: Document) -> bytes:
+    """PDF/A-3a and PDF/UA-1 in one file, for a sheet in the approved look."""
+    _say_accessible(document.metadata)
+    return _bytes(document.write_pdf(pdf_variant="pdf/a-3a"))
+
+
 class RenderedSheet(NamedTuple):
     content: bytes
     pages: int
@@ -1030,13 +1042,10 @@ def render_sheet(
         guidance=guidance,
         graphic_images=graphic_images,
     )
-    accessible = kind in APPROVED_LOOK
-    if archival and accessible:
-        _say_accessible(document.metadata)
-    variant = "pdf/a-3a" if accessible else "pdf/a-3b"
-    pdf = document.write_pdf(pdf_variant=variant if archival else None)
-    if not isinstance(pdf, bytes):
-        raise TypeError("WeasyPrint returned no PDF bytes")
+    if archival and kind in APPROVED_LOOK:
+        pdf = archival_pdf(document)
+    else:
+        pdf = _bytes(document.write_pdf(pdf_variant="pdf/a-3b" if archival else None))
     pages = len(document.pages)
     if sheet_warning(kind, pages):
         logger.warning(

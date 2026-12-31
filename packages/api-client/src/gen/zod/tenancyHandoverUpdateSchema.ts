@@ -11,6 +11,11 @@ import { tenancyObservationSchema } from "./tenancyObservationSchema.js";
  */
 export const tenancyHandoverUpdateSchema = z.strictObject({
   /**
+   * Revision
+   * The revision of the check you read.
+   */
+  revision: z.int().min(0).optional(),
+  /**
    * Lines
    */
   lines: z.array(tenancyObservationSchema).min(1).max(200),

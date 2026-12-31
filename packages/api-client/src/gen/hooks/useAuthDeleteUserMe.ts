@@ -12,7 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authDeleteUserMe } from "../clients/authDeleteUserMe.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { Message } from "../models/Message.js";
+import type { DeletedAccount } from "../models/DeletedAccount.js";
 import type { UserDeleteMe } from "../models/UserDeleteMe.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -36,9 +36,9 @@ export function authDeleteUserMeMutationOptions<TContext = unknown>(
 ) {
   const mutationKey = authDeleteUserMeMutationKey();
   return mutationOptions<
-    Message,
+    DeletedAccount,
     ResponseErrorConfig<
-      ApiError | ApiError | ValidationErrorResponse | ApiError
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthDeleteUserMeOptions,
     TContext
@@ -52,15 +52,15 @@ export function authDeleteUserMeMutationOptions<TContext = unknown>(
 
 /**
  * `DELETE /api/v1/auth/users/me`
- * @description Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
+ * @description Delete currently authenticated user account. While `GET /auth/users/me/deletion-terms` says `restore_days` above 0 the account is closed and signed out everywhere, and wiped after that many days unless its owner restores it (`/auth/closed-account`); `restorable_until` says until when. With 0 it is wiped at once. A wiped account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.
  * @summary Delete current user
  */
 export function useAuthDeleteUserMe<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      Message,
+      DeletedAccount,
       ResponseErrorConfig<
-        ApiError | ApiError | ValidationErrorResponse | ApiError
+        ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
       >,
       AuthDeleteUserMeOptions,
       TContext
@@ -87,18 +87,18 @@ export function useAuthDeleteUserMe<TContext>(
   const baseOptions = authDeleteUserMeMutationOptions(
     config
   ) as UseMutationOptions<
-    Message,
+    DeletedAccount,
     ResponseErrorConfig<
-      ApiError | ApiError | ValidationErrorResponse | ApiError
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthDeleteUserMeOptions,
     TContext
   >;
 
   return useMutation<
-    Message,
+    DeletedAccount,
     ResponseErrorConfig<
-      ApiError | ApiError | ValidationErrorResponse | ApiError
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthDeleteUserMeOptions,
     TContext
@@ -110,9 +110,9 @@ export function useAuthDeleteUserMe<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    Message,
+    DeletedAccount,
     ResponseErrorConfig<
-      ApiError | ApiError | ValidationErrorResponse | ApiError
+      ApiError | ApiError | ApiError | ValidationErrorResponse | ApiError
     >,
     AuthDeleteUserMeOptions,
     TContext

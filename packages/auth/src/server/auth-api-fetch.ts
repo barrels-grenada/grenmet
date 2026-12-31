@@ -209,6 +209,9 @@ function readValidationErrors(value: unknown): ValidationErrorItem[] {
   });
 }
 
+const TOO_MANY_REQUESTS =
+  "Too many attempts. Wait a few minutes and try again.";
+
 interface AuthApiErrorBody {
   /** The parsed JSON error body, when there was one. Callers validate what they read. */
   body?: unknown;
@@ -248,6 +251,11 @@ async function readErrorBody(
         Array.isArray(payload.detail) ? payload.detail : payload.errors
       );
       if (sentence) return { body: payload, code, detail: sentence, errors };
+      // The shared limit answers `{ error: "Rate limit exceeded: ..." }`, which is
+      // not a sentence for a person.
+      if (response.status === 429 && "error" in payload) {
+        return { body: payload, code, detail: TOO_MANY_REQUESTS, errors };
+      }
     } catch {
       // Fall back to raw text below.
     }

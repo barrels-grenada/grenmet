@@ -24,5 +24,10 @@ export const lossSchema = z.strictObject({
   /**
    * Loan Id
    */
-  loan_id: z.union([z.uuid(), z.null().nullable()]),
+  loan_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Custody Id
+   * As the key showed it, including in storage. Null before its first recorded move.
+   */
+  custody_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

@@ -66,7 +66,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Ask Barrels Grenada, or the organisation you wrote to.",
     },
     {
-        "what": "The organisation's own records of its work: work orders, inspections and their findings, vehicles, keys and checks, tenant handovers, records of how full a car park was and visitor passes",
+        "what": "The organisation's own records of its work: work orders, inspections and their findings, vehicles, keys and checks, tenant handovers, records of how full a car park was, visitor passes, and security shifts and reports",
         "why": "They are records of the organisation or the employer. Your name can be in them because of the work, a key or a signature. Who recorded how full a car park was is removed after 90 days. Your own pass requests, with the reason given for each, are in this file.",
         "ask": "Staff: ask your HR team. Others: ask the organisation.",
     },
@@ -126,7 +126,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "You can read your notices and show your tickets in the app.",
     },
     {
-        "what": "Security and audit records, such as the history of who did what, the browsers we have seen you sign in from before, the log of mail we sent, addresses that mail could not reach, and the queue of mail waiting to be sent",
+        "what": "Security and audit records, such as the history of who did what, the days an account was closed or restored, the browsers we have seen you sign in from before, the log of mail we sent, addresses that mail could not reach, and the queue of mail waiting to be sent",
         "why": "They record how the platform was used and kept safe.",
         "ask": "Ask Barrels Grenada.",
     },

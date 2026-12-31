@@ -21,6 +21,8 @@ from src.auth import (
     app_consent,
     apps,
     breached_passwords,
+    closed_accounts,
+    closures,
     modern_service,
     service,
     sessions,
@@ -210,6 +212,7 @@ async def login_access_token(
         )
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     if not user.is_active:
+        await closures.refuse_if_closed(session, user)
         raise AppException(ERROR_INACTIVE_USER, 400)
     service.require_approved_account(user)
     if user.password_setup_pending:
@@ -289,6 +292,7 @@ async def login_session(
         )
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     if not user.is_active:
+        await closures.refuse_if_closed(session, user)
         raise AppException(ERROR_INACTIVE_USER, 400)
     # Any account may hold an account session (ADR-0017); staff approval is
     # checked by staff routes and the staff-app handoff, not at sign-in.
@@ -700,6 +704,8 @@ async def recover_password(
             email=email,
             token=password_reset_token,
         )
+    elif user:
+        await closed_accounts.answer_sign_in_request(session, user, new_password=True)
     return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
 
 

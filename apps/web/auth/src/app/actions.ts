@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { ASK_WHEN_SIGNED_IN } from "@/components/ask-when-signed-in";
+import { isAccountClosed } from "@/lib/closed-account";
 import { reportError } from "@/lib/report-error";
 import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
 import { returnForAccount } from "@/lib/return-for-account";
@@ -62,6 +63,14 @@ function describeSignInError(
       next: "mfa",
     };
   }
+  if (isAccountClosed(error)) {
+    return {
+      closed: true,
+      error: "This account is closed. You can still bring it back.",
+      email,
+      next: null,
+    };
+  }
   return {
     error: error.detail,
     email,
@@ -106,7 +115,8 @@ export async function signInAction(
       appName,
     });
   } catch (error) {
-    reportError(error, "auth-sign-in");
+    // A closed account is an answer for its owner, not a fault.
+    if (!isAccountClosed(error)) reportError(error, "auth-sign-in");
     return describeSignInError(error, email, totpCode);
   }
 

@@ -49,7 +49,12 @@ from tests.database_target import (
 configure_database(os.environ)
 
 from src.feature_flags import service as feature_flag_service
-from tests.broad_run import refusal, seconds_beyond_one_domain
+from tests.broad_run import (
+    names_few_tests,
+    refusal,
+    repeats_failures,
+    seconds_beyond_one_domain,
+)
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
 from tests.isolation import (
     is_ignored_sql,
@@ -774,19 +779,19 @@ def _stop_broad_run(config: pytest.Config) -> None:
         or option.markers
         or option.showfixtures
         or option.show_fixtures_per_test
+        or option.setupplan
+        # Missing with "-p no:cacheprovider", as is "lf" below.
+        or getattr(option, "cacheshow", None)
     )
-    named = option.keyword and not option.keyword.lstrip().startswith("not ")
-    # With nothing recorded, --last-failed runs everything. The option is missing
-    # with "-p no:cacheprovider".
-    failed = getattr(option, "lf", False) and config.cache.get("cache/lastfailed", {})
-    if no_tests or named or failed or option.markexpr in {"fuzz", "unit"}:
+    if no_tests or names_few_tests(option.keyword, option.markexpr):
         return
-    seconds = seconds_beyond_one_domain(
-        config.args,
-        config.invocation_params.dir,
-        Path(__file__).parents[1],
-        load_durations(),
-    )
+    where = (config.args, config.invocation_params.dir, Path(__file__).parents[1])
+    if getattr(option, "lf", False):
+        recorded = config.cache.get("cache/lastfailed", {})
+        nothing_to_repeat = not recorded and option.last_failed_no_failures == "none"
+        if nothing_to_repeat or repeats_failures(recorded, *where):
+            return
+    seconds = seconds_beyond_one_domain(*where, load_durations())
     if reason := refusal(seconds, os.environ):
         raise pytest.UsageError(reason)
 

@@ -357,9 +357,9 @@ function main() {
       cwd: join(root, check.cwd ?? ""),
       stdio: "inherit",
       env: {
-        // This command is the deliberate local run (tests/broad_run.py).
-        BROAD_API_TESTS: "verify:changed",
         ...process.env,
+        // This command is the deliberate local run (tests/broad_run.py).
+        BROAD_API_TESTS: process.env.BROAD_API_TESTS || "verify:changed",
         TURBO_SCM_BASE: options.base,
       },
     });

@@ -24,6 +24,10 @@ DURATIONS = {
 }
 
 
+HERE = "tests/test_broad_run.py::test_a_symlinked_checkout_is_measured_too"
+BROAD = ["tests/auth", "tests/bookings", "tests/events", "tests/cap"]
+
+
 def beyond(*args: str, start: Path = API) -> float:
     return seconds_beyond_one_domain(args, start, API, DURATIONS)
 
@@ -110,12 +114,25 @@ def test_pytest_itself_stops_the_whole_suite() -> None:
         ({"collectonly": True}, True),
         ({"show_fixtures_per_test": True}, True),
         ({"keyword": "rain"}, True),
+        ({"keyword": "rain and not slow"}, True),
         ({"keyword": "not slow"}, False),
+        ({"keyword": "(not slow)"}, False),
+        ({"keyword": "rain or not slow"}, False),
+        ({"keyword": "test"}, False),
+        ({"keyword": "rain and"}, True),
+        ({"setupplan": True}, True),
+        ({"cacheshow": ["*"]}, True),
         ({"markexpr": "fuzz"}, True),
         ({"markexpr": "unit"}, True),
+        ({"markexpr": "unit and not fuzz"}, True),
         ({"markexpr": "not fuzz"}, False),
-        ({"lf": True, "recorded": {"tests/hr/test_b.py::test_one": True}}, True),
+        ({"markexpr": "integration"}, False),
+        ({"lf": True, "recorded": {HERE: True}}, True),
+        ({"lf": True, "recorded": {HERE: True}, "args": ["tests/hr"]}, True),
+        ({"lf": True, "recorded": {HERE: True}, "args": BROAD}, False),
+        ({"lf": True, "recorded": {"tests/test_gone.py::test_one": True}}, False),
         ({"lf": True, "recorded": {}}, False),
+        ({"lf": True, "last_failed_no_failures": "none"}, True),
     ],
 )
 def test_narrow_runs_of_the_whole_folder_start(
@@ -124,21 +141,24 @@ def test_narrow_runs_of_the_whole_folder_start(
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.delenv(ALLOW, raising=False)
     recorded = option.get("recorded", {})
-    plain = dict.fromkeys(
+    plain: dict[str, object] = dict.fromkeys(
         (
             "help",
             "collectonly",
             "markers",
             "showfixtures",
             "show_fixtures_per_test",
+            "setupplan",
+            "cacheshow",
             "lf",
         ),
         False,
     )
+    plain |= {"keyword": "", "markexpr": "not fuzz", "last_failed_no_failures": "all"}
     config: Any = SimpleNamespace(
-        option=SimpleNamespace(**(plain | {"keyword": "", "markexpr": ""} | option)),
+        option=SimpleNamespace(**(plain | option)),
         cache=SimpleNamespace(get=lambda _key, _default: recorded),
-        args=["tests"],
+        args=option.get("args", ["tests"]),
         invocation_params=SimpleNamespace(dir=Path(__file__).parents[1]),
     )
     if starts:

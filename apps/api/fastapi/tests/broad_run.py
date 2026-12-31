@@ -5,10 +5,15 @@ the merge queue. Repeating many domains locally takes 5 to 11 GB of memory for
 up to an hour, and everybody else waits. One domain, however slow, and single files stay
 local. ``BROAD_API_TESTS="<reason>"`` allows a run CI cannot do, such as work that
 must not be pushed yet.
+
+It is a limit for everyday use, not a proof: a test file without a measurement in
+``shard_durations.json`` counts as zero seconds until the measurements are renewed.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+
+from _pytest.mark.expression import Expression
 
 ALLOW = "BROAD_API_TESTS"
 # Measured test seconds (shard_durations.json) allowed on top of the largest domain.
@@ -43,6 +48,44 @@ def seconds_beyond_one_domain(
     return sum(domains.values()) - max(domains.values(), default=0.0)
 
 
+def names_few_tests(keyword: str, markers: str) -> bool:
+    """Whether ``-k`` or ``-m`` picks tests by name, instead of only leaving some out.
+
+    Asked of an ordinary test with no telling name and every marker but ``unit`` and
+    ``fuzz``: when that test is left out, the choice is narrow. A wrong expression
+    counts as narrow, so that pytest itself explains it.
+    """
+    try:
+        by_name = bool(keyword.strip()) and not Expression.compile(keyword).evaluate(
+            lambda name, /, **_: name.casefold() in "tests/test_"
+        )
+        by_marker = bool(markers.strip()) and not Expression.compile(markers).evaluate(
+            lambda name, /, **_: name not in {"unit", "fuzz"}
+        )
+    except SyntaxError:
+        return True
+    return by_name or by_marker
+
+
+def repeats_failures(
+    recorded: Iterable[str],
+    args: Sequence[str],
+    invoked_from: Path,
+    api_root: Path,
+) -> bool:
+    """Whether ``--lf`` finds a recorded failure in the chosen paths.
+
+    Without one, pytest runs everything the paths select.
+    """
+    chosen = [(invoked_from / arg.split("::")[0]).resolve() for arg in args]
+    files = {(api_root / name.split("::")[0]).resolve() for name in recorded}
+    return any(
+        file.is_file() and (file == path or path in file.parents)
+        for file in files
+        for path in chosen
+    )
+
+
 def refusal(seconds: float, environ: Mapping[str, str]) -> str | None:
     """Why this run may not start here, or None when it may."""
     if environ.get("CI") or environ.get(ALLOW, "").strip():
@@ -51,7 +94,8 @@ def refusal(seconds: float, environ: Mapping[str, str]) -> str | None:
         return None
     return (
         f"this run covers several large domains ({seconds / 60:.0f} test minutes on top of "
-        "the largest one), and GitHub CI runs them on the pull request. Run the "
-        "domain you changed here (pytest tests/<domain>), then push the finished "
+        "the largest one). GitHub CI runs the affected tests on the pull request and the "
+        "whole suite in the merge queue. Run the domain you changed here "
+        "(pytest tests/<domain>), then push the finished "
         f'change. For work that must not be pushed: {ALLOW}="<reason>".'
     )

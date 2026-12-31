@@ -27,7 +27,7 @@ type HrConfirmJobRolesResponses = {
 
 /**
  * `POST /api/v1/hr/setup/staff/{user_id}/job-roles`
- * @description Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up; audited.
+ * @description Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.
  * @summary Confirm the roles of a person's job
  */
 export function hrConfirmJobRoles<ThrowOnError extends boolean = true>(

@@ -26,7 +26,7 @@ type TicketingOrgEventSummaryResponses = {
 /**
  * `GET /api/v1/ticketing/org/events/{event_id}/summary`
  * @description The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.
- * @summary Printix event summary for my organisation
+ * @summary Scanner event summary for my organisation
  */
 export function ticketingOrgEventSummary<ThrowOnError extends boolean = true>(
   options: Options<

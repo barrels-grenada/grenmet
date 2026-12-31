@@ -182,6 +182,17 @@ main.home {
     animation-range: 0 45rem;
   }
 }
+/* Work with us and Services: taller, so the pictures stay clear of the text.
+   The lead and the button stand where the home page
+   has its search field. */
+.home-hero:has(> .hero-side) {
+  min-height: 27rem;
+}
+.hero-side {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
 .store-search {
   position: relative;
   width: 100%;
@@ -365,17 +376,21 @@ main.home {
 .band[open] {
   --in: 0px;
 }
-.band-everyone {
+.band-news {
   --band: var(--barrels-sun);
   --band-text: var(--barrels-print);
 }
-.band-airport {
+.band-everyday {
+  --band: var(--barrels-coral);
+  --band-text: var(--barrels-coral-print);
+}
+.band-travel {
   --band: var(--barrels-deep);
   --band-text: var(--barrels-paper);
 }
 .band-business {
-  --band: var(--barrels-coral);
-  --band-text: var(--barrels-coral-print);
+  --band: var(--barrels-sky);
+  --band-text: var(--barrels-sky-print);
 }
 .band > summary {
   display: flex;
@@ -470,11 +485,45 @@ main.home {
 .band[open]::details-content {
   block-size: auto;
 }
-.band .band-note {
+/* Whose services these are, and the links few visitors need. */
+.band-foot {
+  display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
+  gap: var(--barrels-space-2) var(--barrels-space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--barrels-space-2) var(--barrels-space-4);
+}
+.band-foot p {
   max-width: 66ch;
-  padding: 0 var(--barrels-space-4) var(--barrels-space-2);
+}
+.band-foot ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--barrels-space-2);
+}
+.band-foot a {
+  display: flex;
+  gap: var(--barrels-space-2);
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.125rem 0 0.75rem;
   font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-print);
+  text-decoration: none;
+  background: var(--barrels-paper);
+  border-radius: 1.375rem;
+}
+.band-foot a:focus-visible {
+  outline: medium solid var(--band-text);
+  outline-offset: 3px;
+}
+.band-foot .glyph {
+  --icon: var(--barrels-print);
+  --icon-2: var(--barrels-deep);
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 /* Tiles: the whole tile is the link. */
@@ -500,9 +549,6 @@ main.home {
   flex: 1 0
     calc((100% - (var(--across) - 1) * var(--gap)) / var(--across) - 1px);
   min-width: 0;
-}
-.tiles .is-wide {
-  flex-basis: 100%;
 }
 .home .tile {
   position: relative;
@@ -615,23 +661,6 @@ main.home {
       var(--barrels-print) 54px 92px
     )
     0 50% / 100% 7px no-repeat var(--barrels-print);
-}
-.home .is-wide .tile {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: var(--barrels-space-4);
-  align-content: center;
-  min-height: 5.25rem;
-}
-.is-wide .tile > .glyph {
-  grid-row: span 2;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: 0;
-}
-.is-wide .tile b {
-  align-self: end;
-  margin: 0;
 }
 
 /* Coming soon. */
@@ -946,12 +975,6 @@ main.home {
   .band-body:has(> .is-lead) {
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 3.1fr);
   }
-  .tiles {
-    --across: 3;
-  }
-  .band-airport .tiles {
-    --across: 2;
-  }
   .home .is-lead .tile {
     min-height: 24.5rem;
   }
@@ -981,7 +1004,15 @@ main.home {
     grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
   }
 }
+@media (min-width: 64rem) {
+  .home-hero:has(> .hero-side) {
+    min-height: 29.5rem;
+  }
+}
 @media not all and (min-width: 22.5rem) {
+  .home-hero:has(> .hero-side) {
+    min-height: 31rem;
+  }
   .title-backdrop .floater:nth-child(3) {
     display: none;
   }

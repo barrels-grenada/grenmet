@@ -1,0 +1,38 @@
+{# The frame of the weather PDFs in the look approved on 30 December 2026. #}
+<!doctype html>
+<html lang="en-GB"{% if dense %} class="dense"{% endif %} style="--gap: {{ gap }}mm; --row: {{ row_height }}mm">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }}, issued {{ issued }}</title>
+  <meta name="author" content="Grenada Meteorological Service">
+  <meta name="description" content="{{ title }}{% if subtitle %} for {{ subtitle }}{% endif %}. Valid {{ valid }}.">
+</head>
+<body>
+  <div class="running"><b>{{ title }}{% if status %} · {{ status }}{% endif %}</b><span>Issued {{ issued }}</span></div>
+
+  <div class="foot">
+    <div class="foot-facts">
+      {% for label, value in (("Reference", product_code), ("Forecaster", forecaster or "—"), ("Next update", next_update or "As required"), ("Telephone", contact.Phone), ("Email", contact.Email), ("Website", contact.Website)) %}
+      <div><span class="label">{{ label }}</span><b>{{ value }}</b></div>
+      {% endfor %}
+    </div>
+    <div class="foot-bar"><span>Grenada Meteorological Service, Maurice Bishop International Airport</span><span>{{ revision }} · <span class="page">Page </span></span></div>
+  </div>
+
+  <header>
+    <img src="assets/logo-primary-white.png" alt="Grenada Meteorological Service">
+    <div>
+      <h1{% if title | length > long_title %} class="small"{% endif %}>{{ title }}</h1>
+      {% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
+      {% if status %}<p class="status">{{ status }}</p>{% endif %}
+    </div>
+  </header>
+  <div class="when">
+    <div><span class="label">Issued</span><b>{{ issued }}</b></div>
+    <div><span class="label">Valid</span><b>{{ valid }}</b></div>
+  </div>
+
+  {% block band %}{% endblock %}
+  {% block content %}{% endblock %}
+</body>
+</html>

@@ -26,7 +26,7 @@ type TicketingVoidTicketResponses = {
 /**
  * `POST /api/v1/ticketing/admin/tickets/{ticket_id}/void`
  * @description A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.
- * @summary Void a Printix ticket
+ * @summary Void a Scanner ticket
  */
 export function ticketingVoidTicket<ThrowOnError extends boolean = true>(
   options: Options<

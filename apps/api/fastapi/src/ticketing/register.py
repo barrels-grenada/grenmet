@@ -3,6 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
@@ -37,26 +38,26 @@ DOMAIN = Domain(
         # reach the routes; a role holding this key does not reach them.
         PermissionDef(
             "ticketing.manage",
-            "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)",
+            f"{SCANNER_APP_NAME} ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)",
         ),
         # Printix organiser access (ADR-0060 amendment). The app key lets a person sign
         # in to the Printix app; the two organisation keys are held per organisation.
-        PermissionDef("app.ticketing.access", "Sign in to Printix"),
+        PermissionDef("app.ticketing.access", f"Sign in to {SCANNER_APP_NAME}"),
         PermissionDef(
             "ticketing.events.manage",
-            "Printix: set up events, import tickets, void and restore tickets, close events and read them",
+            f"{SCANNER_APP_NAME}: set up events, import tickets, void and restore tickets, close events and read them",
             binding="organisation",
             entitlement="ticketing",
         ),
         PermissionDef(
             "ticketing.gates.manage",
-            "Printix: make, list and cancel gate QR codes and read the live summary",
+            f"{SCANNER_APP_NAME}: make, list and cancel gate QR codes and read the live summary",
             binding="organisation",
             entitlement="ticketing",
         ),
         PermissionDef(
             "ticketing.team.manage",
-            "Give organisation members Printix roles you hold yourself",
+            f"Give organisation members {SCANNER_APP_NAME} roles you hold yourself",
             binding="organisation",
             entitlement="ticketing",
         ),

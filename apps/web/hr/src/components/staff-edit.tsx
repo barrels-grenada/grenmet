@@ -14,6 +14,7 @@ import {
   moveStaffAction,
 } from "@/app/[orgSlug]/staff/[userId]/actions";
 import { AccountForm } from "@/components/account-form";
+import { SetupMessage } from "@/components/setup-field";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
@@ -25,15 +26,6 @@ const STATUS_OPTIONS = [
   { value: "INACTIVE", label: "Inactive" },
   { value: "TERMINATED", label: "Ended" },
 ] as const;
-
-function Result({ state }: { state: SetupFormState }) {
-  if (!state.message) {
-    return null;
-  }
-  return (
-    <p role={state.status === "error" ? "alert" : "status"}>{state.message}</p>
-  );
-}
 
 /**
  * Edits on a staff record: status and department/grade. Plain forms with
@@ -80,7 +72,7 @@ export function StaffEdit({
       </summary>
       <section
         aria-label="Change this record"
-        className="border-border mt-4 flex flex-col gap-4 rounded-lg border p-4 max-md:[&_button]:min-h-11"
+        className="border-border mt-4 flex flex-col gap-4 rounded-lg border p-4 [&_button]:min-h-11"
       >
         <AccountForm
           action={statusAction}
@@ -93,6 +85,8 @@ export function StaffEdit({
               className={SELECT_CLASS}
               defaultValue={member.employment_status ?? "ACTIVE"}
               id={`${id}-status`}
+              // The form goes back to its first choice after saving: that is the new one.
+              key={member.employment_status}
               name="status"
             >
               {STATUS_OPTIONS.map((option) => (
@@ -112,7 +106,7 @@ export function StaffEdit({
               {statusPending ? "Saving…" : "Save status"}
             </Button>
           </div>
-          <Result state={statusState} />
+          <SetupMessage state={statusState} />
         </AccountForm>
         {active.length > 0 ? (
           <AccountForm
@@ -126,6 +120,7 @@ export function StaffEdit({
                 className={SELECT_CLASS}
                 defaultValue={member.grade_id}
                 id={`${id}-grade`}
+                key={member.grade_id}
                 name="grade"
               >
                 {active.map((grade) => (
@@ -147,7 +142,7 @@ export function StaffEdit({
                 {movePending ? "Saving…" : "Save department and grade"}
               </Button>
             </div>
-            <Result state={moveState} />
+            <SetupMessage state={moveState} />
           </AccountForm>
         ) : null}
       </section>

@@ -39,7 +39,7 @@ current in the PR that changes the behaviour.
 
 - `listings` is the event table; only `status='published'` + `visibility='public'` appear in lists. Times are stored naive UTC; `when` windows use Grenada days (UTC-4, no DST).
 - Catalogue `events.categories` is reference data (`REFERENCE_TABLES` in `tests/conftest.py`): tests must never change the seed. Organisers cannot set booking mode `slots` or `external` (422).
-- Direction (ADR-0076 amendment 1, #3786): `tickets` becomes the one registry (`source` sold/comp/imported, `external_code`, printed number); the Events Scanner reads and admits through the platform `admissions` `DoorLedger` (Events registers the provider). Not built yet.
+- Direction (ADR-0076 amendment 1, #3786): `tickets` becomes the one registry (`source` sold/comp/imported, `external_code`, printed number); the Scanner reads and admits through the platform `admissions` `DoorLedger` (Events registers the provider). Not built yet.
 
 ### Scan jobs, ticket list and volunteer invites
 

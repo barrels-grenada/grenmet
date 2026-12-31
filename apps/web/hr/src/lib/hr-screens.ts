@@ -1,7 +1,6 @@
 /**
- * The forms and reports hubs. Each form is still a screen in the GMS/GAA staff
- * portal (#2273, slice 4); the hub links there by path and the portal checks
- * access again. Reports point at live registers, here or in the portal.
+ * The forms and reports hubs. Every form is a screen of this app, which decides access
+ * itself. Reports point at live registers, here or in the portal.
  */
 export interface HubLink {
   description: string;
@@ -35,13 +34,13 @@ export const FORM_LINKS: readonly HubLink[] = [
   },
   {
     label: "Timesheet",
-    description: "Hours for the pay period. Filed as a record.",
-    portalPath: "/hr/timesheet",
+    description: "Hours for a period of up to 31 days. Submitted for approval.",
+    ownPath: "/me/timesheets/new",
   },
   {
     label: "Parking application",
-    description: "Parking allocations and applications.",
-    portalPath: "/hr/parking",
+    description: "Apply for a permit or renew one. Submitted for approval.",
+    ownPath: "/me/parking",
   },
 ];
 

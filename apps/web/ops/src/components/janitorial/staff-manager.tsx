@@ -42,7 +42,7 @@ import {
   saveContractor,
   saveStaff,
 } from "./api";
-import { InactiveBadge } from "./portal";
+import { ASK_FOR_BUILDING, InactiveBadge, NO_BUILDING } from "./portal";
 import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 import { SaveProblem, saveFailure } from "./save-failure";
 
@@ -97,6 +97,7 @@ export function StaffManager({
   canManageStaff,
   contractors,
   grants,
+  hasBuilding,
   staff,
 }: {
   buildings: JanitorialBuilding[];
@@ -104,10 +105,13 @@ export function StaffManager({
   canManageStaff: boolean;
   contractors: JanitorialContractor[];
   grants: JanitorialGrant[] | null;
+  /** False when the reader sees nobody because no building is assigned to them. */
+  hasBuilding: boolean;
   staff: JanitorialStaffMember[];
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const close = () => setEditing(null);
+  const noBuilding = `${NO_BUILDING}. ${ASK_FOR_BUILDING}`;
   const contractorName = (id: string) =>
     contractors.find((contractor) => contractor.id === id)?.name ?? "—";
 
@@ -118,7 +122,9 @@ export function StaffManager({
         title="Contractor"
       >
         {contractors.length === 0 ? (
-          <PanelEmpty>No contractor registered yet.</PanelEmpty>
+          <PanelEmpty>
+            {hasBuilding ? "No contractor registered yet." : noBuilding}
+          </PanelEmpty>
         ) : (
           <ul className="divide-border divide-y">
             {contractors.map((contractor) => (
@@ -184,7 +190,9 @@ export function StaffManager({
           </div>
         ) : null}
         {staff.length === 0 ? (
-          <PanelEmpty>No staff added yet.</PanelEmpty>
+          <PanelEmpty>
+            {hasBuilding ? "No staff added yet." : noBuilding}
+          </PanelEmpty>
         ) : (
           <Table>
             <TableHeader>

@@ -4,11 +4,17 @@
  */
 
 import * as z from "zod";
+import { ticketKindSchema } from "./ticketKindSchema.js";
 
 /**
  * TicketMessageCreate
  */
 export const ticketMessageCreateSchema = z.object({
+  /**
+   * TicketKind
+   * The kind the page showed, so that another team never gets the message
+   */
+  kind: ticketKindSchema,
   /**
    * Text
    */

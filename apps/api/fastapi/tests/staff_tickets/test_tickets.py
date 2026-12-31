@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope
@@ -22,6 +22,7 @@ from tests.staff_tickets.support import (
     IT,
     auth,
     form,
+    message,
     reported,
     staff,
     step,
@@ -92,7 +93,7 @@ async def test_people_see_only_their_own_and_a_team_only_its_kind(
         said = await async_client.post(
             f"{API}/{ticket['id']}/messages",
             headers=auth(stranger),
-            json={"text": "hello", "once": str(uuid.uuid4())},
+            json=message("hello"),
         )
         assert said.status_code == 404
         mine = await async_client.get(f"{API}/me", headers=auth(stranger))
@@ -228,7 +229,7 @@ async def test_a_message_sent_twice_is_one(
     ticket = await reported(async_client, reporter)
     url, body = (
         f"{API}/{ticket['id']}/messages",
-        {"text": "It is urgent", "once": str(uuid.uuid4())},
+        message("It is urgent"),
     )
     for _ in range(2):
         said = await async_client.post(url, headers=auth(reporter), json=body)
@@ -236,6 +237,74 @@ async def test_a_message_sent_twice_is_one(
     assert [e["action"] for e in said.json()["events"]] == ["reported", "message"]
     # A message is no step: a colleague's open page stays good.
     assert said.json()["version"] == ticket["version"]
+
+
+async def test_a_message_from_an_old_page_reaches_no_other_team(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    technician, _ = await staff(db_async, IT), await staff(db_async, DUTY)
+    reporter = await staff(db_async)
+    ticket = await reported(async_client, reporter)
+    url = f"{API}/{ticket['id']}/messages"
+    before = message("For IT")
+    assert (
+        await async_client.post(url, headers=auth(reporter), json=before)
+    ).status_code == 201
+    await step(async_client, technician, ticket, "pass-on", kind="other")
+    # Sent again after a lost answer: it went in, so that is what it says.
+    again = await async_client.post(url, headers=auth(reporter), json=before)
+    assert again.status_code == 201
+    late = await async_client.post(url, headers=auth(reporter), json=message("Late"))
+    assert late.status_code == 409
+    new = message("For the duty manager", kind="other")
+    said = await async_client.post(url, headers=auth(reporter), json=new)
+    assert [e["text"] for e in said.json()["events"] if e["action"] == "message"] == [
+        "For IT",
+        "For the duty manager",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [
+        ("finish", {"text": "Done\x00"}),
+        ("reopen", {"text": "Still\x00 dead"}),
+        ("pass-on", {"kind": "other", "text": "A\x00 socket"}),
+        ("messages", message("Hel\x00lo")),
+    ],
+)
+async def test_text_that_cannot_be_stored_is_refused(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    name: str,
+    body: dict[str, str],
+) -> None:
+    technician = await staff(db_async, IT)
+    ticket = await reported(async_client, await staff(db_async))
+    refused = await step(async_client, technician, ticket, name, **body)
+    assert refused.status_code == 422, refused.text
+
+
+async def test_a_ticket_is_read_under_a_lock(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """A step waits for the reader, so the history belongs to the checked team."""
+    await staff(db_async, IT)
+    reporter = await staff(db_async)
+    ticket = await reported(async_client, reporter)
+    sent: list[str] = []
+
+    def note(_c: object, _k: object, statement: str, *_rest: object) -> None:
+        sent.append(statement)
+
+    engine = db_async.get_bind()
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        url = f"{API}/{ticket['id']}"
+        assert (await async_client.get(url, headers=auth(reporter))).is_success
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+    assert [s for s in sent if "FOR SHARE" in s and "staff_tickets.ticket" in s]
 
 
 async def test_an_old_page_cannot_undo_a_newer_step(
@@ -343,6 +412,31 @@ async def test_nobody_in_the_team_refuses_instead_of_losing_it(
     assert refused.status_code == 409
 
 
+async def test_a_ticket_opens_again_only_when_somebody_reads_it(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    technician, reporter = await staff(db_async, IT), await staff(db_async)
+    ticket = await reported(async_client, reporter)
+    done = (
+        await step(async_client, technician, ticket, "finish", text="Restarted it")
+    ).json()
+    assert done["can"]["reopen"] is True
+
+    async def nobody(*_args: object) -> set[uuid.UUID]:
+        return set()
+
+    monkeypatch.setattr(access, "team_of", nobody)
+    url = f"{API}/{ticket['id']}"
+    seen = (await async_client.get(url, headers=auth(reporter))).json()
+    assert seen["can"]["reopen"] is False
+    refused = await step(async_client, reporter, done, "reopen", text="Dead again")
+    assert refused.status_code == 409
+    seen = (await async_client.get(url, headers=auth(reporter))).json()
+    assert seen["state"] == done["state"]
+
+
 async def test_the_counts_of_a_team(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -372,6 +466,8 @@ async def test_the_counts_of_a_team(
         {"place": "x" * 201},
         {"kind": "cleaning"},
         {"once": "no"},
+        {"what": "The printer\x00 is dead"},
+        {"place": "Counter\x00 4"},
     ],
 )
 async def test_a_wrong_form_is_refused(

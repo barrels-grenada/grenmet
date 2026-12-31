@@ -63,6 +63,10 @@ def form(kind: str = "computers", **changes: Any) -> dict[str, Any]:
     }
 
 
+def message(text: str, kind: str = "computers") -> dict[str, str]:
+    return {"kind": kind, "text": text, "once": str(uuid.uuid4())}
+
+
 async def reported(
     client: httpx.AsyncClient, user: User, kind: str = "computers"
 ) -> dict[str, Any]:

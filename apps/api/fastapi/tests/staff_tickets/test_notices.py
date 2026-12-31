@@ -23,6 +23,7 @@ from tests.staff_tickets.support import (
     DUTY,
     IT,
     auth,
+    message,
     reported,
     staff,
     step,
@@ -151,7 +152,7 @@ async def test_a_message_goes_to_the_other_side(
         await async_client.post(
             f"{API}/{ticket['id']}/messages",
             headers=auth(user),
-            json={"text": "A question", "once": str(uuid.uuid4())},
+            json=message("A question"),
         )
 
     await say(one)

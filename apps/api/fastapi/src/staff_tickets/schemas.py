@@ -3,7 +3,7 @@ from typing import Annotated
 
 from pydantic import Field, StringConstraints
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 from .models import TicketAction, TicketKind, TicketState
 
@@ -16,7 +16,7 @@ Place = Annotated[
 Version = Annotated[int, Field(ge=1, le=2_000_000_000)]
 
 
-class TicketCreate(BaseModel):
+class TicketCreate(TextInput):
     kind: TicketKind
     what: What
     place: Place
@@ -30,18 +30,18 @@ class TicketAssign(BaseModel):
     person_id: uuid.UUID = Field(description="Yourself, or somebody of the team")
 
 
-class TicketPassOn(BaseModel):
+class TicketPassOn(TextInput):
     version: Version
     kind: TicketKind
     text: What | None = None
 
 
-class TicketFinish(BaseModel):
+class TicketFinish(TextInput):
     version: Version
     text: What = Field(description="What was done, for the person who reported it")
 
 
-class TicketReopen(BaseModel):
+class TicketReopen(TextInput):
     version: Version
     text: What = Field(description="What is still wrong")
 
@@ -50,7 +50,10 @@ class TicketWithdraw(BaseModel):
     version: Version
 
 
-class TicketMessageCreate(BaseModel):
+class TicketMessageCreate(TextInput):
+    kind: TicketKind = Field(
+        description="The kind the page showed, so that another team never gets the message"
+    )
     text: What
     once: uuid.UUID
 

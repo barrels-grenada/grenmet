@@ -158,12 +158,16 @@ async def team_people(
 
 
 async def load(
-    session: AsyncSession, ctx: Context, ticket_id: uuid.UUID, *, lock: bool = False
+    session: AsyncSession, ctx: Context, ticket_id: uuid.UUID, *, to_change: bool
 ) -> Ticket:
-    query = select(Ticket).where(Ticket.id == ticket_id)
-    if lock:
-        query = query.with_for_update().execution_options(populate_existing=True)
-    ticket = await session.scalar(query)
+    """The ticket under its lock. A reader takes a shared one, so that it cannot go to
+    another team between this check and reading its history."""
+    ticket = await session.scalar(
+        select(Ticket)
+        .where(Ticket.id == ticket_id)
+        .with_for_update(read=not to_change)
+        .execution_options(populate_existing=True)
+    )
     if ticket is None or not access.may_open(ctx, ticket):
         raise TicketNotFoundError
     return ticket
@@ -269,7 +273,7 @@ async def report(session: AsyncSession, ctx: Context, body: TicketCreate) -> Tic
 async def _load_for_step(
     session: AsyncSession, ctx: Context, ticket_id: uuid.UUID, version: int
 ) -> Ticket:
-    ticket = await load(session, ctx, ticket_id, lock=True)
+    ticket = await load(session, ctx, ticket_id, to_change=True)
     if ticket.version != version:
         raise TicketConflictError(CHANGED)
     return ticket
@@ -360,6 +364,8 @@ async def reopen(
         raise TicketConflictError(
             f"Closed more than {REOPEN_DAYS} days ago. Report it as a new ticket."
         )
+    if can_move(ticket, "reopen"):
+        await _require_open(session, ticket.organisation_id, ticket.kind)
     move_ticket(ticket, "reopen")
     ticket.assignee_user_id = None
     event = await _record(session, ctx, ticket, TicketAction.REOPENED, text=text)
@@ -382,7 +388,7 @@ async def write(
     session: AsyncSession, ctx: Context, ticket_id: uuid.UUID, body: TicketMessageCreate
 ) -> Ticket:
     # The lock also puts two sendings of one message in a row.
-    ticket = await load(session, ctx, ticket_id, lock=True)
+    ticket = await load(session, ctx, ticket_id, to_change=True)
     earlier = await session.scalar(
         select(TicketEvent).where(
             TicketEvent.ticket_id == ticket.id,
@@ -394,6 +400,8 @@ async def write(
         if earlier.text != body.text:
             raise TicketConflictError("This form was already sent with other words")
         return ticket
+    if ticket.kind != body.kind:
+        raise TicketConflictError("The ticket went to another team")
     if ticket.state in CLOSED:
         raise TicketConflictError("The ticket is closed")
     if not await hit_within(
@@ -410,14 +418,16 @@ async def write(
 # --- Answers -------------------------------------------------------------------
 
 
-def _rights(ctx: Context, ticket: Ticket) -> TicketRights:
+async def _rights(session: AsyncSession, ctx: Context, ticket: Ticket) -> TicketRights:
     team = access.handles(ctx, ticket)
+    reopen = can_move(ticket, "reopen") and not _too_old_to_reopen(ticket)
     return TicketRights(
         assign=team and can_move(ticket, "assign"),
         pass_on=team and can_move(ticket, "pass_on"),
         finish=team and can_move(ticket, "finish"),
         withdraw=access.is_reporter(ctx, ticket) and can_move(ticket, "withdraw"),
-        reopen=can_move(ticket, "reopen") and not _too_old_to_reopen(ticket),
+        reopen=reopen
+        and bool(await access.team_of(session, ticket.organisation_id, ticket.kind)),
         write=ticket.state in OPEN,
     )
 
@@ -491,5 +501,5 @@ async def to_detail(
             )
             for event in events
         ],
-        can=_rights(ctx, ticket),
+        can=await _rights(session, ctx, ticket),
     )

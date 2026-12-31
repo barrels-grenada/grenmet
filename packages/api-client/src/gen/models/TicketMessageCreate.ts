@@ -3,7 +3,13 @@
  * Do not edit manually.
  */
 
+import type { TicketKind } from "./TicketKind.js";
+
 export type TicketMessageCreate = {
+  /**
+   * @description The kind the page showed, so that another team never gets the message
+   */
+  kind: TicketKind;
   /**
    * @minLength 3
    * @maxLength 2000

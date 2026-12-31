@@ -5,6 +5,7 @@ import type {
   OccurrenceState,
   Severity,
 } from "@barrelsgd/api-client";
+import type { Shown } from "@/lib/inspections/answer";
 
 export const STATE_WORDS: Record<OccurrenceState, string> = {
   done: "Done",
@@ -60,4 +61,22 @@ export function isWithheld(
     !readsPersons &&
     inspection.started_by !== userId
   );
+}
+
+/** The number with its unit, the choice or the text; null for a plain judgement. */
+export function valueWords(criterion: Criterion, answer: Shown) {
+  return answer.number == null
+    ? (answer.choice ?? answer.text)
+    : [String(answer.number), criterion.unit].filter(Boolean).join(" ");
+}
+
+/** What was answered, in words: the value where the point asks for one. */
+export function answerWords(criterion: Criterion, answer: Shown) {
+  const judged = RESULT_WORDS[answer.result];
+  if (answer.result === "not_applicable" || answer.result === "not_checked") {
+    return judged;
+  }
+  const value = valueWords(criterion, answer);
+  if (!value) return judged;
+  return answer.result === "fail" ? `${value}, ${judged.toLowerCase()}` : value;
 }

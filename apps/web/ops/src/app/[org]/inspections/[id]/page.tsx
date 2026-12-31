@@ -11,7 +11,6 @@ import { Answered, Findings, Outcome } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
 import {
-  ANSWER_CONFLICT,
   CORRECTION_CONFLICT,
   loadInspection,
   PAUSE_CONFLICT,
@@ -72,10 +71,6 @@ function Points({
     </section>
   ));
 }
-
-/** A browser without scripts gets one sentence for every refused answer. */
-const NOT_SAVED =
-  "The answer was not saved. A fault needs how serious it is; not checked and does not apply need a note that says why.";
 
 function Sheet({
   inspection,
@@ -179,7 +174,6 @@ export default async function InspectionPage({
       title="inspection"
       what="The inspection"
       words={{
-        "inspection-answer": { conflict: ANSWER_CONFLICT, failed: NOT_SAVED },
         "inspection-correction": { conflict: CORRECTION_CONFLICT },
         "inspection-pause": { conflict: PAUSE_CONFLICT },
         "inspection-resume": { conflict: PAUSE_CONFLICT },

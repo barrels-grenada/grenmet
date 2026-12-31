@@ -333,10 +333,12 @@ export function KeptForm({
       method="post"
       onInput={(event) => holdUnsaved(event.currentTarget)}
       onReset={(event) => {
-        // The form takes its own fields back; here only the warning goes.
+        // The form takes its own fields back; here only the warnings go.
         if (!stay) return;
         event.preventDefault();
         unsaved.delete(event.currentTarget);
+        // What was said is about the text that was just given up.
+        setSaid(null);
       }}
       onSubmit={start}
       ref={own}

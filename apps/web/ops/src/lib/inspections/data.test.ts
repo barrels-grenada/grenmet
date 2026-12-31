@@ -55,6 +55,7 @@ import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { SAVED_ALREADY } from "@/lib/once";
 
 const KEY = "00000000-0000-4000-8000-0000000000aa";
+const NOTHING_SAVED = /^Nothing was saved/u;
 const TEMPLATE = "itp_0123456789abcdef";
 const start = (extra: object = {}) =>
   startInspectionSchema.parse({
@@ -206,7 +207,15 @@ describe("recording an answer", () => {
   });
 
   it("gives back the answer that the page did not show", async () => {
-    const theirs = { client_key: "k-ben", criterion_key: "lights" };
+    const theirs = {
+      choice: null,
+      client_key: "k-ben",
+      criterion_key: "lights",
+      note: "Closed for works",
+      number: null,
+      result: "not_applicable",
+      text: null,
+    };
     let reads = 0;
     const answers = (last: () => unknown) =>
       request.mockImplementation(({ method }) => {
@@ -221,7 +230,15 @@ describe("recording an answer", () => {
     await expect(
       record({ answer: "pass", seen: "k-ann" })
     ).resolves.toMatchObject({
-      again: { answer: theirs },
+      again: {
+        answer: theirs,
+        now: [
+          {
+            label: "Edge lights",
+            text: "Does not apply here\nClosed for works",
+          },
+        ],
+      },
       kind: "conflict",
       message: NOT_YOURS,
     });
@@ -233,7 +250,10 @@ describe("recording an answer", () => {
       throw new OpsApiError(503);
     });
     const outcome = await record({ answer: "pass", seen: "k-ann" });
-    expect(outcome).toMatchObject({ kind: "conflict" });
+    expect(outcome).toMatchObject({
+      kind: "conflict",
+      message: expect.stringMatching(NOTHING_SAVED),
+    });
     expect(outcome).not.toHaveProperty("again");
   });
 

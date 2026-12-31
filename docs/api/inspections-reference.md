@@ -85,7 +85,9 @@ times already missed stay missed.
   the answers sends `seen_key`: the `client_key` of the answer it showed at that point,
   or `""` for none. When another answer counts by then, nothing is saved (409
   `newer_answer`): show both, and send again with the new key only if the person says
-  so. A queue of offline answers leaves it out.
+  so. An answer that names the one it saw counts at once: when the phone's time is
+  before that one, it is stored with the time of that one. A queue of offline answers
+  leaves `seen_key` out.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
   same `client_key` until answered. A 409 on finish names what is still needed.
 - **Photos.** Upload with app `inspections`, purpose `inspection-photo` (needs `findings.write`); the

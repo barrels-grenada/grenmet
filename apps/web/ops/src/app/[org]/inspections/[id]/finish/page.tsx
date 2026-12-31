@@ -5,13 +5,17 @@ import type {
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { answerWords, valueWords } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Needs } from "@/lib/inspections/answer";
 import { stillNeeded } from "@/lib/inspections/answer";
 import { FINISH_CONFLICT, loadInspection } from "@/lib/inspections/data";
-import { isWithheld, SEVERITY_WORDS } from "@/lib/inspections/words";
+import {
+  answerWords,
+  isWithheld,
+  SEVERITY_WORDS,
+  valueWords,
+} from "@/lib/inspections/words";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +85,11 @@ function Faults({ here, points }: { here: string; points: Point[] }) {
             </p>
             <Line>{answer.known_finding_id ? "Reported before" : null}</Line>
             <Line>{answer.note}</Line>
+            <Line>
+              {answer.immediate_action
+                ? `Done at once: ${answer.immediate_action}`
+                : null}
+            </Line>
           </PointLink>
         ) : null
       )}

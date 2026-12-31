@@ -1,8 +1,18 @@
 import { handleAction } from "@/lib/action-route";
 import { answerSchema } from "@/lib/inspections/answer";
-import { recordAnswer } from "@/lib/inspections/data";
+import { NOT_YOURS_PLAIN, recordAnswer } from "@/lib/inspections/data";
+import { keptTextPage } from "@/lib/kept-text";
+import { wantsJson } from "@/lib/request-guards";
 
 export const dynamic = "force-dynamic";
+
+const LABELS = new Map([
+  ["value", "Answer"],
+  ["note", "Note"],
+  ["severity_reason", "Why it is lower than the checklist says"],
+  ["location", "Where"],
+  ["immediate_action", "What you did at once"],
+]);
 
 /** Save one answer. FastAPI checks `inspections.inspections.write`. */
 export async function POST(
@@ -10,12 +20,21 @@ export async function POST(
   { params }: { params: Promise<{ id: string; org: string }> }
 ) {
   const { id, org } = await params;
+  const back = `/${encodeURIComponent(org)}/inspections/${encodeURIComponent(id)}`;
+  const refusedPage = keptTextPage(back, (name) => LABELS.get(name));
   return handleAction(
     request,
     Promise.resolve({ org }),
     answerSchema,
     "inspection-answer",
     (token, slug, input) => recordAnswer(token, slug, id, input),
-    `/${encodeURIComponent(org)}/inspections/${encodeURIComponent(id)}`
+    back,
+    undefined,
+    wantsJson(request)
+      ? undefined
+      : (refusal) =>
+          refusedPage(
+            refusal.now ? { ...refusal, message: NOT_YOURS_PLAIN } : refusal
+          )
   );
 }

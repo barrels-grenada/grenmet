@@ -700,6 +700,7 @@ describe("an answer of somebody else that the page did not show", () => {
     await friction.findByRole("alert");
     fireEvent.click(friction.getByRole("button", { name: "Cancel" }));
     expect(friction.getByText("Closed for works")).toBeVisible();
+    expect(friction.queryByRole("alert")).toBeNull();
     expect(friction.getByLabelText(NOTE)).toHaveValue("");
     expect(friction.getByRole("spinbutton")).toHaveValue(null);
     await waitFor(() => expect(unsaved.size).toBe(0));

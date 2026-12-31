@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { InspectionDetail } from "@barrelsgd/api-client";
+import type { Criterion, InspectionDetail } from "@barrelsgd/api-client";
 import {
   answerPublicSchema,
   correctionPublicSchema,
@@ -33,6 +33,7 @@ import type {
   StartInspection,
 } from "@/lib/inspections/inputs";
 import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
+import { answerWords } from "@/lib/inspections/words";
 import { SAVED_ALREADY, STALE_FORM } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
@@ -165,8 +166,14 @@ export const ANSWER_CONFLICT =
 const NEWER_THERE = "This point has another answer by now";
 export const NOT_YOURS =
   "Nothing was saved: this point has another answer by now. It is shown above, and yours is still here. Save again only if yours should count instead.";
+/** The same for a browser without scripts, on a page of its own. */
+export const NOT_YOURS_PLAIN =
+  "This point has another answer by now. If yours should count instead, go back to the page and enter it again.";
+/** The answer that stands there could not be read; the next save tries again. */
+const NOT_SHOWN =
+  "Nothing was saved: this point has another answer by now, and it could not be shown. Save again to see it here, or look at the page as it is now.";
 const NEWER_COUNTS =
-  "Saved, but somebody gave this point a later answer, and that one counts. Look at it as it is now.";
+  "This was saved already, but somebody gave this point a later answer, and that one counts. Look at it as it is now.";
 
 /** How far ahead a device's time may be before the server's own time counts. */
 const AHEAD_MS = 5 * 60_000;
@@ -182,13 +189,20 @@ function answeredAt(at: string | undefined): string {
 /** Nothing was saved, also when the answer that stands there cannot be read. */
 async function overtaken(
   read: () => Promise<InspectionDetail>,
-  point: string
+  criterion: Criterion
 ): Promise<ActionResult> {
   const now = await read().catch(() => null);
-  const answer = now?.answers.find((one) => one.criterion_key === point);
-  return answer
-    ? { again: { answer }, kind: "conflict", message: NOT_YOURS }
-    : { kind: "conflict", message: ANSWER_CONFLICT };
+  const answer = now?.answers.find(
+    (one) => one.criterion_key === criterion.key
+  );
+  if (!answer) return { kind: "conflict", message: NOT_SHOWN };
+  const said = [answerWords(criterion, answer), answer.note];
+  const text = said.filter(Boolean).join("\n");
+  return {
+    again: { answer, now: [{ label: criterion.label, text }] },
+    kind: "conflict",
+    message: NOT_YOURS,
+  };
 }
 
 export function recordAnswer(
@@ -232,7 +246,7 @@ export function recordAnswer(
       if (said === KEY_USED) {
         return { kind: "conflict", message: SAVED_ALREADY };
       }
-      if (said === NEWER_THERE) return overtaken(read, criterion.key);
+      if (said === NEWER_THERE) return overtaken(read, criterion);
       throw error;
     }
   });

@@ -27,7 +27,6 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/inspections/data", () => ({
   ...loads,
-  ANSWER_CONFLICT: "",
   CORRECTION_CONFLICT: "",
   FINISH_CONFLICT: "",
   PAUSE_CONFLICT: "",
@@ -337,6 +336,7 @@ describe("looking an inspection over before signing", () => {
           ...inspection,
           answers: [
             answer("pressure", {
+              immediate_action: "Closed the valve.",
               known_finding_id: "fnd_1",
               location: "Gate 2.",
               note: "Too high.",
@@ -367,6 +367,7 @@ describe("looking an inspection over before signing", () => {
     expect(faults.getByText("9 bar")).toBeVisible();
     expect(faults.getByText("Medium, Gate 2.")).toBeVisible();
     expect(faults.getByText("Reported before")).toBeVisible();
+    expect(faults.getByText("Done at once: Closed the valve.")).toBeVisible();
     expect(faults.getByText("Cracked")).toBeVisible();
     const rest = screen.getByRole("region", { name: "In order" });
     expect(within(rest).getByText("Ten egrets.")).toBeVisible();

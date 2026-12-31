@@ -941,6 +941,29 @@ async def test_an_old_page_does_not_answer_over_what_it_never_showed(org: Org) -
     assert [a["client_key"] for a in detail["answers"]] == ["queued"]
 
 
+@pytest.mark.parametrize("ahead", [4, 180])
+@pytest.mark.parametrize("own", [-60, 0, 180])
+async def test_an_answer_over_one_that_was_seen_counts_at_once(
+    org: Org, ahead: int, own: int
+) -> None:
+    inspection = await org.start(await org.template())
+    now = utc_now()
+    fast = now + timedelta(minutes=ahead)
+    await org.answer(inspection, "depth", key="fast", at=fast, number=9)
+    at = now + timedelta(minutes=own)
+    mine = await org.answer(
+        inspection, "depth", key="mine", at=at, seen_key="fast", number=1
+    )
+    assert mine["replaced"] is False
+    # Sent again after its reply was lost.
+    again = await org.answer(
+        inspection, "depth", key="mine", at=at, seen_key="fast", number=1
+    )
+    assert again["id"] == mine["id"]
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    assert [a["client_key"] for a in detail["answers"]] == ["mine"]
+
+
 async def test_missed_and_unfinished_stay_marked(
     org: Org, monkeypatch: pytest.MonkeyPatch
 ) -> None:

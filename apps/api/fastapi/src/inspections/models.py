@@ -316,6 +316,11 @@ ANSWERED = sa.case(
 )
 
 
+def answered_at(client_time: datetime, received_at: datetime) -> datetime:
+    """``ANSWERED`` for one answer."""
+    return received_at if client_time > received_at + CLOCK_SLACK else client_time
+
+
 class Correction(Base):
     __tablename__ = "correction"
     __table_args__ = (

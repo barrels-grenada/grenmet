@@ -1,57 +1,85 @@
-{% extends "base.html.j2" %}
+{% extends "weather.html.j2" %}
+{% from "_weather.html.j2" import headline %}
+{% macro bar(percent) %}<div class="bar"><div style="width: {{ [0, [percent, 100] | min] | max }}%"></div></div>{% endmacro %}
 {% block content %}
-<div class="typed">
-    <section class="lead">
-      {{ icon("tornado", "lead-icon", "sky-ink") }}
-      <div>
-        <p class="kicker">Area of special interest</p>
-        <p class="summary">{{ special_interest or "—" }}</p>
+{{ headline(picture("tornado", "Tropical weather symbol", "sky-ink"), period, summary, "", [], "") }}
+{% if map %}
+  <section class="keep">
+    <div class="box">
+      <h2 class="head">Systems on the map</h2>
+      <div class="sea-map">
+        {{ map.image }}
+        {% for label in map.labels %}<span class="number" style="left: {{ label.left }}mm; top: {{ label.top }}mm">{{ label.text }}</span>{% endfor %}
+        <span class="home" style="left: {{ map.home.left }}mm; top: {{ map.home.top }}mm">Grenada</span>
+        {% for text, left in map.degrees %}<span class="degree" style="left: {{ left }}mm">{{ text }}</span>{% endfor %}
       </div>
-    </section>
-
-    {% if guidance and guidance.systems %}
-      {% for system in guidance.systems %}
-      <section class="prose">
-        <h2>{{ system.name }}</h2>
-        <p>{{ system.narrative }}</p>
-        <dl class="details">
-        {% for fact in system.facts %}
-          <dt>{{ fact.key | replace("_", " ") }}{% if fact.horizon_hours %} · {{ fact.horizon_hours }} hours{% endif %}</dt>
-          <dd>{% if fact.key == "formation_probability" and fact.value is none %}{{ fact.source_text or fact.description }}{% else %}{% if fact.qualifier %}{{ fact.qualifier }} {% endif %}{% if fact.value is not none %}{{ fact.value }}{% elif fact.minimum is not none or fact.maximum is not none %}{{ fact.minimum if fact.minimum is not none else "?" }}–{{ fact.maximum if fact.maximum is not none else "?" }}{% endif %}{% if fact.unit %} {{ fact.unit | replace("_", " ") }}{% endif %} {{ fact.description }}{% if fact.value is none and fact.minimum is none and fact.maximum is none and not fact.description %}{{ fact.source_text }}{% endif %}{% endif %}</dd>
+      <div class="map-key">
+        {% for symbol, name in map.key %}<span>{{ symbol }}{{ name }}</span>{% endfor %}
+        {% if map.absent %}<span>Not on this map: {{ map.absent | join(", ") }}</span>{% endif %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% if systems %}
+  <section>
+    <div class="head"><h2>Systems being tracked ({{ systems | length }})</h2>{% if systems | length > 1 %}<span>Strongest first</span>{% endif %}</div>
+    <table class="systems">
+      <thead><tr><th scope="col">System</th><th scope="col" class="where">Position and movement</th><th scope="col" class="chance-column">Chance to form, 48 hours</th><th scope="col" class="chance-column">Chance to form, 7 days</th><th scope="col">Effect on Grenada</th></tr></thead>
+      <tbody>
+        {% for system in systems %}
+        <tr>
+          <th scope="row"><span class="number">{{ system.number }}</span><b>{{ system.name }}</b>{% if system.detail %}<span class="minor">{{ system.detail }}</span>{% endif %}</th>
+          <td>{{ system.position }}{% if system.movement %}<span class="minor">{{ system.movement }}</span>{% endif %}</td>
+          {% if system.formed %}
+          <td colspan="2"><b>{{ system.formed }}</b></td>
+          {% elif not (system.chances[0] or system.chances[1]) %}
+          <td colspan="2">Not given</td>
+          {% else %}
+          {% for chance in system.chances %}
+          <td>{% if not chance %}Not given{% elif chance.percent is none %}{{ chance.text }}{% else %}<span class="percent">{{ chance.text }}</span> {{ formation_category(chance.percent) }}{{ bar(chance.percent) }}{% if chance.note %}<span class="minor">{{ chance.note }}</span>{% endif %}{% endif %}</td>
+          {% endfor %}
+          {% endif %}
+          <td>{{ system.effect or "Not given" }}</td>
+        </tr>
         {% endfor %}
-        </dl>
-        {% if system.local_assessment %}<h3>GMS assessment</h3><p>{{ system.local_assessment }}</p>{% endif %}
-      </section>
-      {% endfor %}
-    {% else %}
-    <section class="prose">
-      <h2>Tropical waves and systems</h2>
-      <p>{{ systems or "—" }}</p>
-    </section>
-    {% endif %}
-
-    <section class="prose">
-      <h2>Formation outlook</h2>
-      {% if chances %}
+      </tbody>
+    </table>
+  </section>
+{% endif %}
+{% if chances %}
+  <section class="keep">
+    <div class="box">
+      <h2 class="head">Chance of a tropical cyclone forming</h2>
       <div class="chances">
         {% for chance in chances %}
-        <div class="chance risk-{{ chance.colour }}">
-          <span class="window">Next {{ chance.window }}</span>
-          <strong>{{ chance.category }} · {{ chance.percent }}</strong>
+        <div><p>Next {{ chance.window }}</p><p><span class="percent">{{ chance.text }}</span> {{ formation_category(chance.percent) }}</p>{{ bar(chance.percent) }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+{% for pair in texts | batch(2) %}
+  <section class="texts{% if pair | string | length > long_summary %} long{% endif %}">
+    {% for heading, text in pair %}<div class="box"><h2 class="head">{{ heading }}</h2><div class="text"><p>{{ text }}</p></div></div>{% endfor %}
+  </section>
+{% endfor %}
+{% set told = [] %}
+{% for system in systems if system.narrative or system.more %}{% set _ = told.append(system) %}{% endfor %}
+{% if told %}
+  <section>
+    <div class="box">
+      <h2 class="head">More about each system</h2>
+      <div class="text">
+        {% for system in told %}
+        <div class="about">
+          <p><b>{{ system.number }}. {{ system.name }}.</b> {{ system.narrative }}</p>
+          {% if system.more %}<p class="minor">{% for name, text in system.more %}{{ name[:1] | upper }}{{ name[1:] }}: {{ text }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
         </div>
         {% endfor %}
       </div>
-      {% endif %}
-      <p>{{ formation or "—" }}</p>
-    </section>
-
-    <section class="word">
-      <dl class="details">
-        <dt>Area covered</dt><dd>{{ area or "—" }}</dd>
-        <dt>Source</dt><dd>{{ source or "—" }}</dd>
-      </dl>
-    </section>
-    <p class="note">Guidance summary for Grenada, Carriacou and Petite Martinique. Official tropical cyclone advisories come from the National Hurricane Center and GMS bulletins.</p>
+    </div>
+  </section>
+{% endif %}
 {% include "guidance.html.j2" %}
-</div>
+  <p class="small-print">Guidance summary for Grenada, Carriacou and Petite Martinique. Official tropical cyclone advisories come from the National Hurricane Center and GMS bulletins.</p>
 {% endblock %}

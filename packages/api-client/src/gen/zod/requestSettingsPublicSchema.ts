@@ -26,4 +26,8 @@ export const requestSettingsPublicSchema = z.object({
    * Retention Days
    */
   retention_days: z.int(),
+  /**
+   * Can Change
+   */
+  can_change: z.boolean(),
 });

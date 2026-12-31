@@ -1,5 +1,6 @@
 import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
 import { useState } from "react";
+import { APP_NAME } from "@/app-name";
 import { env } from "@/env";
 import type { Problem } from "@/organiser/errors";
 import { problemMessage } from "@/organiser/errors";
@@ -44,7 +45,7 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
     <main className={PAGE}>
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">
-          Printix organiser
+          {APP_NAME} organiser
         </h1>
         <p className="text-px-muted text-base">
           Sign in with your Barrels account. You will come back here when you

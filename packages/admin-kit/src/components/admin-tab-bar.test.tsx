@@ -1,4 +1,5 @@
 import { SidebarProvider } from "@barrelsgd/ui/components/ui/sidebar";
+import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,6 +87,40 @@ describe("AdminTabBar", () => {
       </SidebarProvider>
     );
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+  });
+
+  it("gives the document the phone tab bar clearance only with a bar", () => {
+    const shell = (tabBar: boolean, navigation: readonly AdminNavGroup[]) => (
+      <AdminShellFrame
+        brand={{ href: "/", name: "Studio" }}
+        collapsible="icon"
+        defaultOpen
+        navigation={navigation}
+        tabBar={tabBar}
+        user={{
+          user: { email: "ada@example.com", name: "Ada" },
+          signOut: { action: "/auth/logout" },
+        }}
+        variant="inset"
+      >
+        <p>Body</p>
+      </AdminShellFrame>
+    );
+    const { rerender } = render(shell(true, NAVIGATION));
+    const content = document.getElementById(MAIN_CONTENT_ID);
+    const scrollPadding =
+      "max-md:[html:has(&)]:scroll-pb-(--admin-tab-bar-clearance)";
+    expect(content).toHaveClass(
+      scrollPadding,
+      "max-md:pb-(--admin-tab-bar-clearance)",
+      "max-md:[html:has(&)]:[--admin-tab-bar-clearance:calc(5rem+env(safe-area-inset-bottom))]"
+    );
+
+    rerender(shell(false, NAVIGATION));
+    expect(content).not.toHaveClass(scrollPadding);
+
+    rerender(shell(true, []));
+    expect(content).not.toHaveClass(scrollPadding);
   });
 
   it("opens the sidebar sheet from More on a phone", async () => {

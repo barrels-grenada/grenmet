@@ -118,6 +118,14 @@ class WorkflowInstanceDetails(BaseModel):
     steps: list[WorkflowStepInstancePublic]
 
 
+class WorkflowInboxFact(BaseModel):
+    """One line of a form, for the approver. ``code`` is a stored code, ``date`` ISO."""
+
+    label: str
+    value: str
+    kind: Literal["text", "date", "code"] = "text"
+
+
 class WorkflowInboxItem(BaseModel):
     instance_id: uuid.UUID
     workflow_type: WorkflowType
@@ -143,6 +151,9 @@ class WorkflowInboxItem(BaseModel):
     starts_on: date | None = None
     ends_on: date | None = None
     days: Decimal | None = None
+    # What the form says, for a shift exchange, absence report, status report or
+    # parking permit. Empty for every other kind.
+    facts: list[WorkflowInboxFact] = Field(default_factory=list)
 
 
 class WorkflowInboxList(BaseModel):

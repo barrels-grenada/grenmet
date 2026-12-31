@@ -29,7 +29,7 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   manage members and view change history. Plain forms post to server actions
   (`organisations/actions.ts`) that
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
-  a fixed `?notice=` code. Entitlement, suspend, verify, member, Printix access and Parking access
+  a fixed `?notice=` code. Entitlement, suspend, verify, member, Scanner access and Parking access
   writes and moderation approve need step-up (ADR-0070 access rule): a 403
   `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`, which offers the authenticator code and "Use your passkey" (a passkey step-up of non-superuser staff: `startPasskeyStepUpAction` asks the API for a request and sends the person to the auth site's `/step-up`; `PasskeyStepUpReturn` on Overview redeems it once on return, #3095). Disclosures are native `<details>`; no client state.
   Never fake data.
@@ -38,9 +38,9 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   open, and the organisation or the words that matched none. The organisation's own owners and
   admins answer in the account app; Barrels answers here when there is none. Notice codes:
   `lib/join-request-form.ts`. Rules: `docs/api/organisations-reference.md`.
-- **Printix access (#1554).** When the organisation has `printix` on, the detail page shows
-  "Printix access" (`components/printix-access.tsx`): each member's level (none, gate lead,
-  organiser), sign-in state, a save form and "Add person to Printix". Server actions in
+- **Scanner access (#1554).** When the organisation has `printix` on, the detail page shows
+  "Scanner access" (`components/printix-access.tsx`): each member's level (none, gate lead,
+  organiser), sign-in state, a save form and "Add person to Scanner". Server actions in
   `organisations/printix-actions.ts` proxy `/printix/admin/organisations/...`
   (`lib/printix-form.ts` for validation and notice codes). Guide:
   `docs/operations/printix-onboarding.md`.

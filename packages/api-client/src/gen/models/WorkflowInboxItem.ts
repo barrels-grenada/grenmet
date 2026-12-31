@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { WorkflowInboxFact } from "./WorkflowInboxFact.js";
 import type { WorkflowType } from "./WorkflowType.js";
 
 export type WorkflowInboxItem = {
@@ -44,4 +45,5 @@ export type WorkflowInboxItem = {
   starts_on?: string | null;
   ends_on?: string | null;
   days?: string | null;
+  facts?: WorkflowInboxFact[];
 };

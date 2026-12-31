@@ -6,7 +6,7 @@
 import type { TicketingAccess } from "./TicketingAccess.js";
 
 /**
- * @description Add an existing account to the organisation with a Printix access.
+ * @description Add an existing account to the organisation with a Scanner access.
  */
 export type TicketingMemberAdd = {
   user_id?: string | null;

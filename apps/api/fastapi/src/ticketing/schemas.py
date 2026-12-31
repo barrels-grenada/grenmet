@@ -10,6 +10,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, EmailStr, Field, field_validator, model_validator
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.onboarding_schemas import AdminReasonText
 from src.models import ApiError, BaseModel, UtcDateTime
 from src.organisations.models import MembershipRole
@@ -92,7 +93,7 @@ class TicketingEventPublic(BaseModel):
 
 
 class TicketingOrganiserOrganisation(BaseModel):
-    """An organisation the signed-in person may run Printix organiser routes for."""
+    """An organisation the signed-in person may run Scanner organiser routes for."""
 
     id: str
     name: str
@@ -365,7 +366,7 @@ class TicketingOfflineUnavailableBody(ApiError):
 
 
 class TicketingMemberAccess(BaseModel):
-    """One member of an organisation and what they can do in Printix."""
+    """One member of an organisation and what they can do in Scanner."""
 
     membership_id: str
     user_id: uuid.UUID
@@ -374,16 +375,16 @@ class TicketingMemberAccess(BaseModel):
     role: MembershipRole
     access: TicketingAccess = Field(
         description=(
-            "The Printix bundle the member holds: none, gate_lead or organiser. "
-            "Owners and admins hold every Printix permission through their role and "
+            f"The {SCANNER_APP_NAME} bundle the member holds: none, gate_lead or organiser. "
+            f"Owners and admins hold every {SCANNER_APP_NAME} permission through their role and "
             "show none here; see full_access."
         )
     )
     full_access: bool = Field(
-        description="True for owners and admins, who need no Printix bundle."
+        description=f"True for owners and admins, who need no {SCANNER_APP_NAME} bundle."
     )
     can_sign_in: bool = Field(
-        description="True when the account may sign in to the Printix app now."
+        description=f"True when the account may sign in to the {SCANNER_APP_NAME} app now."
     )
 
 
@@ -393,7 +394,7 @@ class TicketingMemberAccessPage(BaseModel):
     page: int
     size: int
     entitled: bool = Field(
-        description="Whether the organisation has the Printix app turned on."
+        description=f"Whether the organisation has the {SCANNER_APP_NAME} app turned on."
     )
 
 
@@ -403,7 +404,7 @@ class TicketingMemberAccessUpdate(BaseModel):
 
 
 class TicketingMemberAdd(BaseModel):
-    """Add an existing account to the organisation with a Printix access."""
+    """Add an existing account to the organisation with a Scanner access."""
 
     user_id: uuid.UUID | None = None
     email: EmailStr | None = None

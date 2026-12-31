@@ -2,15 +2,19 @@
 
 import uuid
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import apps
 from src.auth import service as auth_service
+from src.auth.config import auth_settings
 from src.auth.models import User
 from src.cases import overdue
+from src.cases.case_links import case_link
 from src.cases.models import Case, CaseAction, CaseActionStatus, CaseStatus
 from src.notifications.models import Notification
 from src.organisations.models import (
@@ -141,6 +145,42 @@ async def test_overdue_open_action_is_reminded_once_a_day(
     )
     assert row is not None
     assert row.organisation_id == world.org_id
+
+
+@pytest.mark.parametrize(
+    ("environment", "url", "has_link"),
+    [
+        ("local", "http://localhost:3044", True),
+        ("staging", "https://ops.test", True),
+        ("staging", "http://localhost:3044", False),
+        ("staging", "", False),
+    ],
+)
+async def test_a_reminder_leads_to_the_case_in_the_operations_app(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    url: str,
+    has_link: bool,
+) -> None:
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(apps, "get_app", lambda _key: SimpleNamespace(url=url))
+    world = await _world(db_async)
+    action = await _action(db_async, world, days_overdue=overdue.APPROVER_GRACE_DAYS)
+    await overdue.remind_overdue_actions(db_async, today=TODAY)
+    org = await db_async.get(PlatformOrganisation, world.org_id)
+    assert org is not None
+    links = await db_async.scalars(
+        select(Notification.link_path).where(Notification.entity_id == action.id)
+    )
+    page = f"{url}/{org.slug}/safety/safety/{action.case_id}" if has_link else None
+    assert links.all() == [page, page]
+
+
+async def test_a_programme_without_pages_has_no_link() -> None:
+    assert (
+        case_link("https://ops.test/airport/safety", "aviation_security", "c") is None
+    )
 
 
 async def test_approvers_are_told_after_the_grace_period(

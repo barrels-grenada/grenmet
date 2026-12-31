@@ -23,8 +23,8 @@ type TicketingListEventsResponses = {
 
 /**
  * `GET /api/v1/ticketing/admin/events`
- * @description Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.
- * @summary List Printix events
+ * @description Every Scanner event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.
+ * @summary List Scanner events
  */
 export function ticketingListEvents<ThrowOnError extends boolean = true>(
   options: Options<

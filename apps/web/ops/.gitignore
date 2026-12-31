@@ -2,6 +2,9 @@
 # and temporary-file rules are inherited from the repository .gitignore.
 /next-env.d.ts
 
+# Copied from maplibre-gl by scripts/copy-maplibre-worker.mjs
+/public/maplibre-gl-worker.mjs
+
 # Cloudflare Workers build output (wrangler.jsonc, open-next.config.ts)
 .open-next
 .wrangler

@@ -893,8 +893,11 @@ describe("the enforcing apps send an enforcing policy", () => {
     }
   );
 
-  // HR and ops have no third party: this is the whole enforced policy.
-  it.each(["hr", "ops"] as const)("%s enforces exactly this policy", (app) => {
+  // HR has no third party and ops only the stored photos: the whole enforced policy.
+  it.each([
+    ["hr", ""],
+    ["ops", " https://nyc3.digitaloceanspaces.com"],
+  ] as const)("%s enforces exactly this policy", (app, img) => {
     const [enforcing] = contentSecurityPolicyNonceHeaders({
       app,
       isProduction: true,
@@ -906,7 +909,7 @@ describe("the enforcing apps send an enforcing policy", () => {
         "default-src 'self'",
         "script-src 'self' 'nonce-n' 'strict-dynamic' https://static.cloudflareinsights.com",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob:",
+        `img-src 'self' data: blob:${img}`,
         "font-src 'self'",
         "connect-src 'self' https://cloudflareinsights.com",
         "frame-src 'none'",
@@ -1360,7 +1363,8 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     ],
   },
   gmsdash: NO_HOSTS,
-  ops: NO_HOSTS,
+  // Photos of reported cleaning problems.
+  ops: { ...NO_HOSTS, img: [OBJECT_STORE] },
 };
 
 describe("#2726 each app allows the hosts it uses and nothing broader", () => {

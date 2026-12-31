@@ -57,7 +57,7 @@ both finish successfully.
 | Journeys | Why they skip | What clears them |
 | --- | --- | --- |
 | Admin console: audit, people, sign-in (3) | The staging admin sign-in secrets are not set | The owner sets the secrets and the journeys pass, or the date is renewed |
-| Events Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
+| Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
 
 So setting the secrets is not enough: the rehearsal entry needs a new date too.
 

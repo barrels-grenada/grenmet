@@ -12,6 +12,11 @@ import { planFrequencySchema } from "./planFrequencySchema.js";
  */
 export const planUpdateSchema = z.object({
   /**
+   * State Key
+   * The state_key of the plan as shown
+   */
+  state_key: z.union([z.string().max(64), z.null().nullable()]).optional(),
+  /**
    * Name
    */
   name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),

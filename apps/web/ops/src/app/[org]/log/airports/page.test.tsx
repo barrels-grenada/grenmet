@@ -23,7 +23,9 @@ vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
-vi.mock("@/lib/safety/load", () => ({ hasSafety: () => false }));
+vi.mock("@/lib/menu", () => ({
+  menuFor: () => Promise.resolve({ requests: false, safety: false }),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({ accessToken: "tok", email: "a@example.com" }),
@@ -103,7 +105,7 @@ describe("the airports of the logs", () => {
     cleanup();
     await show({ kind: "no-access" });
     expect(screen.getByRole("alert").textContent).toContain(
-      "The logs are not part of your role"
+      "Your role does not include the logs"
     );
   });
 

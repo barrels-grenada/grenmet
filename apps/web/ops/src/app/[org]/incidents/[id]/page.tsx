@@ -6,13 +6,15 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
 import { IncidentSafety } from "@/components/safety/incident-issues";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
 import { loadIncident } from "@/lib/actions";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
-import { hasSafety, loadIssuesOfIncident } from "@/lib/safety/load";
+import { loadIssuesOfIncident } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 import { IncidentForms, IncidentSubmit } from "./incident-forms";
 
@@ -20,8 +22,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Incident" };
 
-const CARD = "bg-card min-w-0 space-y-2 rounded-md border p-4 wrap-anywhere";
-const FIELD = "bg-background max-h-64 rounded-md";
+const CARD = "bg-card min-w-0 space-y-2 rounded-md border p-4";
+const FIELD = "bg-background max-h-64 rounded-md md:text-base lg:text-sm";
 
 function when(iso: string) {
   return new Date(iso).toLocaleString("en-GB", {
@@ -189,9 +191,9 @@ export default async function IncidentPage({
   const here = `/${org}/incidents/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadIncident(session.accessToken, org, id);
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -233,9 +235,9 @@ export default async function IncidentPage({
       <Shell
         account={session.userId}
         email={session.email}
+        menu={menu}
         name={session.name}
         org={org}
-        safety={safety}
         title="Incident"
       >
         <FlashNotice notice={notice} />
@@ -248,7 +250,7 @@ export default async function IncidentPage({
     );
   }
   const { incident } = result;
-  const issues = safety
+  const issues = menu.safety
     ? await loadIssuesOfIncident(session.accessToken, org, incident.id)
     : null;
   const writable = incident.status === "open";
@@ -257,19 +259,19 @@ export default async function IncidentPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={`${result.organisationName}, ${incident.reference}`}
     >
       <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        className={`hover:bg-muted ${COMPACT_LINK}`}
         href={`${base}/incidents`}
       >
         All incidents
       </a>{" "}
       <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        className={`hover:bg-muted ${COMPACT_LINK}`}
         href={`${base}/actions?kind=incidents.incident&id=${encodeURIComponent(id)}#new`}
       >
         Write an action

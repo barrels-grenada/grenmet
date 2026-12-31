@@ -36,6 +36,8 @@
     "CAP_DESK_URL": "https://cap.barrels.gd/desk",
     // Area QR labels link to the cleaners' app.
     "JANITOR_APP_URL": "https://janitor.barrels.gd",
+    // Where Bus, Janitor and SalesBus move to.
+    "OPS_APP_URL": "https://ops.barrels.gd",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
@@ -69,6 +71,7 @@
         "CAP_DESK_URL": "https://cap.staging.barrels.gd/desk",
         // Area QR labels link to the cleaners' app.
         "JANITOR_APP_URL": "https://janitor.staging.barrels.gd",
+        "OPS_APP_URL": "https://ops.staging.barrels.gd",
         "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }

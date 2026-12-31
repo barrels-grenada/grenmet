@@ -1423,3 +1423,58 @@ async def test_a_mail_with_the_old_key_is_sent_once_and_unchecked(
         await outbox.drain(db_async, now=later, only_topics=topics)
 
     assert sent == [reader.email]
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("case", ["clear", "mixed", "parts", "own", "ordinary"])
+async def test_cancellation_words_in_mail_and_push(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    north = await message(db_async)
+    await add_part(
+        db_async, north, "North", CapSeverity.MINOR, -1, 6, all_clear=case != "ordinary"
+    )
+    await refer(db_async, cancel, north, hours_ago=0)
+    if case == "parts":
+        await add_part(db_async, north, "South", CapSeverity.SEVERE, -2, 6)
+    if case == "mixed":
+        south = await message(db_async)
+        await add_part(db_async, south, "South", CapSeverity.SEVERE, -1, 6)
+        await refer(db_async, cancel, south, hours_ago=0, sequence=1)
+    if case == "own":
+        await add_part(db_async, cancel, "North", CapSeverity.SEVERE, -1, 6)
+    identifier = cancel.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+
+    pushed = json.loads(sent[0]["data"])
+    if case == "ordinary":
+        assert mail.subject == "Weather alert cancelled: Minor rain in the North"
+        assert pushed["body"] == "Cancelled. North"
+        return
+    assert "All Clear withdrawn" in mail.subject
+    assert "All Clear withdrawn" in mail.props["label"]
+    assert "All Clear withdrawn" in str(pushed)
+    assert "Minor rain" not in str(mail.props) + mail.subject + str(pushed)
+    if case == "own":
+        assert mail.props["headline"] == pushed["title"] == "Severe rain in the North"
+        return
+    assert mail.props["instruction"] == "Check the warnings now in force"
+    assert mail.props["advice"] == "What to do"
+    assert "Check the warnings now in force" in pushed["body"]
+    if case in ("mixed", "parts"):
+        assert "Severe rain in the South" in mail.props["headline"]
+        assert "All Clear withdrawn: Heavy rain for North" in mail.props["otherParts"]
+        assert "Also cancelled" not in mail.props["otherParts"]
+        assert "South" in pushed["body"]
+        assert "North" in pushed["body"]
+    else:
+        assert "cancelled" not in mail.subject.lower()
+        assert mail.props["severity"] != "All clear"

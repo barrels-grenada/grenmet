@@ -8,7 +8,7 @@
   <meta name="description" content="{{ title }}{% if subtitle %} for {{ subtitle }}{% endif %}. Valid {{ valid }}.">
 </head>
 <body>
-  <div class="running"><b>{{ title }}{% if status %} · {{ status }}{% endif %}</b><span>Issued {{ issued }}</span></div>
+  <div class="running"><b>{{ running_title or title }}{% if status %} · {{ status }}{% endif %}</b><span>Issued {{ issued }}</span></div>
 
   <div class="foot">
     <div class="foot-facts">

@@ -64,12 +64,23 @@ def render_warning_pdf(
             extra={"error_type": type(exc).__name__},
         )
     title = "CAP Cancellation" if warning.message == "Cancel" else "CAP Alert"
+    title = warning.withdrawal or title
     if warning.status != "Actual":
         title = f"{warning.status.upper()}: {title}"
     return render_alert_pdf(
         identifier=warning.identifier,
         sent=warning.sent,
-        info_blocks=[asdict(part) for part in warning.parts],
+        info_blocks=[
+            {
+                "headline": warning_sheets.withdrawn_headline(part.event),
+                "description": warning_sheets.CHECK,
+            }
+            if warning.borrowed and part.all_clear
+            else {**asdict(part), "headline": f"Cancelled: {part.event}"}
+            if warning.borrowed and warning.mixed
+            else asdict(part)
+            for part in warning.parts
+        ],
         title=title,
         reason=warning.reason,
     )

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src import warning_sheets as words
 from src.cap.common import _as_naive
 from src.cap.leading import (
     ALL_AREAS_CANCELLED,
@@ -78,6 +79,7 @@ class AlertContent:
     # Hazard and areas of each warning, only for a Cancel that ended more than one.
     ended_warnings: tuple[str, ...] = ()
     ended_events: tuple[str, ...] = ()
+    withdrawal_action: str = ""
 
 
 @dataclass(frozen=True)
@@ -92,10 +94,14 @@ class Withdrawn:
     at: datetime
 
     @property
+    def event(self) -> str:
+        event = self.info.event
+        return words.withdrawn_headline(event) if is_all_clear(self.info) else event
+
+    @property
     def hazard(self) -> str:
         areas = _area_names(self.info)
-        named = f"{self.info.event} for {areas}" if areas else self.info.event
-        return f"All Clear withdrawn: {named}" if is_all_clear(self.info) else named
+        return f"{self.event} for {areas}" if areas else self.event
 
 
 def format_time(value: datetime | None) -> str | None:
@@ -182,30 +188,52 @@ async def cancelled_warnings(session: AsyncSession, alert: CapAlert) -> list[Cap
     return list(dict.fromkeys(found.all())) or ([first] if first else [])
 
 
-async def withdrawn_by(session: AsyncSession, alert: CapAlert) -> list[Withdrawn]:
+async def withdrawn_by(
+    session: AsyncSession, alert: CapAlert, *, about: CapAlert | None = None
+) -> list[Withdrawn]:
     """What a Cancel without a text tells: every warning it ended, the strongest first."""
     told: dict[uuid.UUID, Withdrawn] = {}
-    for warning in await cancelled_warnings(session, alert):
+    sources = [about] if about is not None else await cancelled_warnings(session, alert)
+    for warning in sources:
         at = _as_naive(warning.expired_at or alert.sent)
         infos = await infos_of(session, warning.id)
         if info := part_withdrawn(infos, at):
             told[info.id] = Withdrawn(warning, infos, info, at)
+            # One reference can itself cover a warning and an All Clear.
+            if not is_all_clear(info):
+                for part in infos:
+                    if is_all_clear(part) and not has_ended(part, at):
+                        told[part.id] = Withdrawn(warning, infos, part, at)
     return [told[info.id] for info in strongest_first(w.info for w in told.values())]
 
 
+def withdrawal(ended: list[Withdrawn]) -> str:
+    return words.withdrawal_label(is_all_clear(one.info) for one in ended)
+
+
 def joined_headlines(ended: list[Withdrawn]) -> str:
-    return "; ".join(dict.fromkeys(one.info.headline for one in ended))
+    return "; ".join(
+        dict.fromkeys(
+            one.hazard if is_all_clear(one.info) else one.info.headline for one in ended
+        )
+    )
 
 
 def note_on_ended(ended: list[Withdrawn]) -> str | None:
     """What a text about the first warning says of its other parts and of the others."""
-    others = [f"Also cancelled: {one.hazard}." for one in ended[1:]]
+    others = [
+        f"{one.hazard}." if is_all_clear(one.info) else f"Also cancelled: {one.hazard}."
+        for one in ended[1:]
+    ]
     notes = (
         note_on_other_parts(one.infos, one.info, one.at, cancelled=True)
         for one in ended
     )
     if any(notes):
-        others.append(EVERY_AREA_CANCELLED if len(ended) > 1 else ALL_AREAS_CANCELLED)
+        areas = EVERY_AREA_CANCELLED if len(ended) > 1 else ALL_AREAS_CANCELLED
+        if withdrawal(ended):
+            areas = "This applies to all areas of the original messages."
+        others.append(areas)
     return " ".join(others) or None
 
 
@@ -247,7 +275,10 @@ async def load_content(
     infos = await infos_of(session, alert.id)
     info = part_to_tell(infos, now)
     link = alert_link(alert.identifier)
-    ended_here = [] if infos else await withdrawn_by(session, alert)
+    references = await withdrawn_by(session, alert) if cancelled else []
+    label = withdrawal(references)
+    ended_here = [] if infos else references
+    check = bool(label and ended_here)
     if ended_here:
         first = ended_here[0]
         infos, info, now = first.infos, first.info, first.at
@@ -264,15 +295,19 @@ async def load_content(
     return AlertContent(
         identifier=alert.identifier,
         msg_type=alert.msg_type.value,
-        label=(
+        withdrawal_action=words.CHECK if check else label,
+        label=label
+        or (
             f"{len(ended_here)} weather alerts cancelled"
             if several
             else _LABELS.get(alert.msg_type, "Weather alert")
         ),
-        headline=joined_headlines(ended_here) if several else info.headline,
+        headline=joined_headlines(ended_here) if several or check else info.headline,
         event=info.event,
         # Whatever severity it was written with, an All Clear warns of nothing.
-        severity="All clear" if is_all_clear(info) else info.severity.value,
+        severity=(words.WITHDRAWN if label else "All clear")
+        if is_all_clear(info)
+        else info.severity.value,
         urgency=info.urgency.value,
         certainty=info.certainty.value,
         areas=_area_names(info),
@@ -283,13 +318,20 @@ async def load_content(
         other_parts=note_on_ended(ended_here)
         if ended_here
         else note_on_other_parts(infos, info, now, cancelled=cancelled),
-        instruction=None if ended_here else info.instruction,
-        advice=_advice(alert, info, now, ended=ended),
+        instruction=words.CHECK if check else None if ended_here else info.instruction,
+        advice="What to do" if check else _advice(alert, info, now, ended=ended),
         reason=alert.note if cancelled else None,
         alert_link=past_warnings_link() if several else link,
         cap_link=cap_link(alert.identifier),
-        ended_warnings=tuple(one.hazard for one in ended_here) if several else (),
-        ended_events=tuple(one.info.event for one in ended_here) if several else (),
+        ended_warnings=tuple(
+            f"Cancelled: {one.hazard}"
+            if label and not is_all_clear(one.info)
+            else one.hazard
+            for one in ended_here
+        )
+        if several
+        else (),
+        ended_events=tuple(one.event for one in ended_here) if several else (),
     )
 
 

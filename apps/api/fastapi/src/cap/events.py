@@ -11,12 +11,12 @@ identity, wording and validity only, no names of people.
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import integration_events
+from src import integration_events, warning_sheets
 from src.models import BaseModel, UtcDateTime
 from src.utils.datetime import utc_now
 
 from .common import _as_naive
-from .leading import other_parts, part_to_tell, part_withdrawn
+from .leading import is_all_clear, other_parts, part_to_tell, part_withdrawn
 from .models import CapMessageType, CapScope, CapStatus
 from .schemas import CapAlertPublic
 
@@ -72,6 +72,9 @@ async def publish_alert_step(
     if source is None and about is not None:
         infos, at = about.info, _as_naive(about.expired_at or alert.sent)
         source = part_withdrawn(infos, at)
+    headline = source.headline if source else None
+    if not alert.info and source and is_all_clear(source):
+        headline = warning_sheets.withdrawn_headline(source.event)
     area = source.areas[0].area_desc if source and source.areas else None
     reference = (
         alert.references[0].identifier
@@ -87,7 +90,7 @@ async def publish_alert_step(
             identifier=alert.identifier,
             references_identifier=reference,
             event=source.event if source else None,
-            headline=source.headline if source else None,
+            headline=headline,
             severity=source.severity.value if source else None,
             area_desc=area,
             effective=source.effective if source else None,

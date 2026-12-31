@@ -7,9 +7,25 @@ asks this module without knowing who answers. With nobody registered ``cap`` wri
 plain PDF.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
+
+WITHDRAWN = "All Clear withdrawn"
+CHECK = "Check the warnings now in force"
+MIXED = f"Warning cancelled, {WITHDRAWN}"
+
+
+def withdrawal_label(all_clear: Iterable[bool]) -> str:
+    kinds = set(all_clear)
+    if True not in kinds:
+        return ""
+    return MIXED if False in kinds else WITHDRAWN
+
+
+def withdrawn_headline(event: str) -> str:
+    return f"{WITHDRAWN}: {event}"
+
 
 Ring = list[tuple[float, float]]
 
@@ -80,9 +96,25 @@ class PublishedWarning:
     borrowed: bool = False
     # What a Cancel ended was an All Clear, so nothing says the danger is over.
     withdraws_all_clear: bool = False
+    mixed_withdrawal: bool = False
     parts: tuple[WarningPart, ...] = field(default_factory=tuple)
     # Only for an imported warning; ours carries our own name and contacts.
     issuer: Issuer | None = None
+
+    @property
+    def mixed(self) -> bool:
+        return self.mixed_withdrawal or (
+            self.borrowed and withdrawal_label(p.all_clear for p in self.parts) == MIXED
+        )
+
+    @property
+    def withdrawal(self) -> str:
+        if self.mixed:
+            return MIXED
+        return WITHDRAWN if self.withdraws_all_clear else ""
+
+    def withdrawn(self, part: WarningPart) -> bool:
+        return part.all_clear if self.borrowed else self.withdraws_all_clear
 
 
 Draw = Callable[[PublishedWarning], bytes]

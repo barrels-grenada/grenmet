@@ -9,6 +9,7 @@ import textwrap
 from datetime import datetime
 from typing import Any
 
+from src import warning_sheets
 from src.sheet_format import moment, period_end
 from src.utils.timezones import GRENADA
 from src.warning_sheets import PublishedWarning, Ring, WarningMap, WarningPart
@@ -34,7 +35,6 @@ SYMBOLS = (
 # Characters of an identifier that fit in its place in the foot, and in the one line of
 # the bar below it.
 IDENTIFIER_ROOM, BAR_ROOM = 60, 48
-CHECK = "Check the warnings now in force"
 # Messages between systems, which warn of nothing.
 TRAFFIC = {"Ack": "Acknowledgement", "Error": "Error report"}
 PRACTICE = {
@@ -125,7 +125,7 @@ def _whole_reference(warning: PublishedWarning) -> str:
 
 
 def _advice_title(warning: PublishedWarning) -> str:
-    if warning.message in TRAFFIC or warning.ended or warning.withdraws_all_clear:
+    if warning.message in TRAFFIC or warning.ended or warning.withdrawal:
         return "What this message says"
     if warning.message == "Cancel":
         return "What the warning said"
@@ -146,8 +146,13 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
         "impact": part.impact,
     }
     weather_sheet.name_alerts([item])
-    if warning.withdraws_all_clear:
-        item |= {"card": f"All Clear withdrawn: {part.event}", "action": CHECK}
+    if warning.withdrawn(part):
+        item |= {
+            "card": warning_sheets.withdrawn_headline(part.event),
+            "action": warning_sheets.CHECK,
+        }
+    elif warning.mixed and not warning.borrowed:
+        item |= {"card": part.event, "action": warning_sheets.CHECK}
     elif cancelled:
         item |= {"card": f"Cancelled: {part.event}", "action": "No longer in force"}
     elif traffic:
@@ -173,16 +178,17 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
     ]
     headline = part.headline.strip()
     description = part.description.strip()
-    if warning.withdraws_all_clear and warning.borrowed:
+    instruction = part.instruction.strip()
+    if warning.borrowed and part.all_clear:
         # The All Clear's own words say that the danger has passed.
-        headline, description = f"The All Clear is withdrawn. {CHECK}.", ""
-    text = headline + description + part.instruction
+        headline, description, instruction = "The All Clear is withdrawn.", "", ""
+    text = headline + description + instruction
     return {
         "alert": item,
         "symbol": _symbol(part.event),
         "headline": "" if headline == description else headline,
         "description": description,
-        "instruction": part.instruction.strip(),
+        "instruction": instruction,
         "facts": [(label, value) for label, value in facts if value],
         "long": len(text) > LONG_ADVICE,
         "map": _map(part, item["colour"]),
@@ -238,7 +244,11 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
     message = {"Update": "Update of an earlier warning", "Cancel": "Cancellation"}
     contact = forecast_pdf.CONTACT
     issuer = warning.issuer
+    if warning.withdraws_all_clear and not warning.mixed:
+        message["Cancel"] = warning_sheets.WITHDRAWN
     ended_how = "Withdrawn" if warning.withdraws_all_clear else "Cancelled"
+    if warning.mixed:
+        ended_how = "Issued"
     # Questions about a warning of another service go to that service.
     reach = (
         ()
@@ -253,10 +263,16 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
     return {
         "page": "warning.html.j2",
         "plans": [weather_sheet.Plan(0, count)],
-        "title": "All Clear Withdrawn"
-        if warning.withdraws_all_clear
+        "title": warning_sheets.WITHDRAWN.title()
+        if warning.withdraws_all_clear and not warning.mixed
         else _title(warning) + (" Cancelled" if cancelled else ""),
-        "subtitle": "Update" if warning.message == "Update" else "",
+        # Both in one title would run into the name of the service.
+        "subtitle": warning_sheets.WITHDRAWN
+        if warning.mixed
+        else "Update"
+        if warning.message == "Update"
+        else "",
+        "running_title": warning_sheets.MIXED if warning.mixed else "",
         "issued": issued,
         "valid": f"{ended_how} at {moment(sent)}" if cancelled else _valid(warning),
         "status": PRACTICE.get(
@@ -268,7 +284,12 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
         "row_height": 10.5,
         "parts": [_part(warning, part) for part in warning.parts],
         "reason": warning.reason.strip(),
-        "reason_title": f"Why it was {ended_how.lower()}" if cancelled else "Note",
+        "ended_title": "What changed" if warning.withdrawal else "What was cancelled",
+        "reason_title": "Reason"
+        if warning.mixed
+        else f"Why it was {ended_how.lower()}"
+        if cancelled
+        else "Note",
         "ended": warning.ended,
         "advice_title": _advice_title(warning),
         "whole_reference": _whole_reference(warning),

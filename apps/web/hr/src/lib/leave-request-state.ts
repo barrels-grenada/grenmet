@@ -1,4 +1,4 @@
-import type { LeaveType } from "@barrelsgd/api-client";
+import type { LeaveRequestPublic, LeaveType } from "@barrelsgd/api-client";
 import { leaveTypeSchema } from "@barrelsgd/api-client";
 
 export interface LeaveRequestState {
@@ -18,6 +18,11 @@ export const LEAVE_REQUEST_IDLE: LeaveRequestState = {
 export const FORM_LEAVE_TYPES: LeaveType[] = leaveTypeSchema.options.filter(
   (type) => type !== "PROFESSIONAL_APPOINTMENT"
 );
+
+/** Returned or never sent: its author can still change it and send it. */
+export function canChangeLeave(request: LeaveRequestPublic): boolean {
+  return request.status === "RETURNED" || request.status === "DRAFT";
+}
 
 export const NOTE_MAX_LENGTH = 1000;
 

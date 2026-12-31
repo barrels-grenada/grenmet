@@ -16,20 +16,22 @@ export type PayPeriodsLoad =
   /** Any other failure. Never shown as an empty list. */
   | { ok: false; reason: "unavailable" };
 
+export const PAY_PERIODS_PER_PAGE = 50;
+
 /**
- * The pay periods of one organisation, newest first
+ * One page of the pay periods of one organisation, newest first
  * (`GET /hr/payroll/periods`). Any payroll permission in the organisation can
- * list them; the API decides. The list has no money: amounts need
- * `hr.payroll.read.amounts` and stay in the portal until their screen moves.
+ * list them; the API decides. The list has no money.
  */
 export async function loadPayPeriods(
   accessToken: string,
-  organisationId: string
+  organisationId: string,
+  page = 1
 ): Promise<PayPeriodsLoad> {
   try {
     const list = await authApiFetch(
       getAuthConfig(),
-      `/hr/payroll/periods?${new URLSearchParams({ organisation_id: organisationId })}`,
+      `/hr/payroll/periods?${new URLSearchParams({ limit: String(PAY_PERIODS_PER_PAGE), organisation_id: organisationId, skip: String((page - 1) * PAY_PERIODS_PER_PAGE) })}`,
       {
         parse: (payload: unknown) =>
           hrListPayPeriodsStatus200Schema.parse(payload),

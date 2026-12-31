@@ -176,7 +176,7 @@ describe("the guards", () => {
       true,
       "aviation-security"
     );
-    expect(response.status).toBe(502);
+    expect(response.status).toBe(422);
     expect(writes).toEqual([]);
   });
 });
@@ -529,7 +529,7 @@ describe("two people at once", () => {
     const html = await response.text();
     expect(html).toContain("My &lt;b&gt;long&lt;/b&gt; account of the event");
     expect(html).toContain(`href="${PAGE}"`);
-    expect(html).toContain("What the issue says now");
+    expect(html).toContain("What it says now");
     expect(html).toContain("Changed by them");
   });
 

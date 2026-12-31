@@ -15,7 +15,8 @@ here from its manifest's ``registrations``:
   organiser verified and notify the owners).
 """
 
-from collections.abc import Awaitable, Callable
+import uuid
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,9 +44,75 @@ VerificationListener = Callable[[AsyncSession, VerificationDecided], Awaitable[N
 #: ``(session, organisation_id, role)``: raises to refuse an invitation or its acceptance.
 InvitationGuard = Callable[[AsyncSession, str, str], Awaitable[None]]
 
+#: Session, organisation, source kind and id, observed order id and version, lock,
+#: observed request id when the source no longer stores the order id.
+OrderSettlement = Callable[
+    [AsyncSession, str, str, str, str | None, int | None, bool, str | None],
+    Awaitable[bool],
+]
+
+#: Session, organisation, source kind, source ids and account: those sources this person
+#: worked for last, on an order that names no repairer or not the newest one.
+UnnamedWork = Callable[
+    [AsyncSession, str, str, Collection[str], uuid.UUID], Awaitable[set[str]]
+]
+
 _access_watchers: dict[str, AccessWatcher] = {}
 _invitation_guards: dict[str, InvitationGuard] = {}
 _verification_listeners: list[VerificationListener] = []
+_order_settlement: OrderSettlement | None = None
+_unnamed_work: UnnamedWork | None = None
+
+
+def register_order_settlement(check: OrderSettlement) -> None:
+    global _order_settlement
+    _order_settlement = check
+
+
+def register_unnamed_work(find: UnnamedWork) -> None:
+    global _unnamed_work
+    _unnamed_work = find
+
+
+async def did_unnamed_work(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_ids: Collection[str],
+    user_id: uuid.UUID,
+) -> set[str]:
+    """A source knows one repairer, so ask Work orders who else was busy with it."""
+    if _unnamed_work is None or not source_ids:
+        return set()
+    return await _unnamed_work(
+        session, organisation_id, source_kind, source_ids, user_id
+    )
+
+
+async def order_is_settled(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_id: str,
+    order_id: str | None,
+    version: int | None,
+    *,
+    lock: bool,
+    request_id: str | None = None,
+) -> bool:
+    """Ask Work orders to confirm the source's view. An unavailable check refuses."""
+    if _order_settlement is None:
+        return False
+    return await _order_settlement(
+        session,
+        organisation_id,
+        source_kind,
+        source_id,
+        order_id,
+        version,
+        lock,
+        request_id,
+    )
 
 
 def watch_access(app_key: str, watcher: AccessWatcher) -> None:

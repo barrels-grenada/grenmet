@@ -52,6 +52,13 @@ export const DRAFT_REASONS: readonly string[] = [
   "Organisation not found.",
   SIGNED_OUT_REASON,
 ];
+const ENDED = /[.!?]$/u;
+
+/** The API's sentences and those of the field checks come without a full stop. */
+export function sentence(text: string): string {
+  return ENDED.test(text) ? text : `${text}.`;
+}
+
 /** The only typed fields worth keeping; anything else posted is dropped. */
 const KEPT = ["from", "to", "note"];
 const CHUNK = 3500;
@@ -140,7 +147,9 @@ function readDraft(read: ReadCookie, by: string): Draft | null {
       isFields(value.fields)
       ? {
           ...value,
-          reason: DRAFT_REASONS.includes(value.reason) ? value.reason : "",
+          reason: DRAFT_REASONS.includes(value.reason)
+            ? sentence(value.reason)
+            : "",
         }
       : null;
   } catch {

@@ -4,6 +4,7 @@
  */
 
 export type FoundItemHandOver = {
+  matched_request_id?: string | null;
   /**
    * @minLength 2
    * @maxLength 120

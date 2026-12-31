@@ -73,6 +73,9 @@ const ORGANISATION_HEADER_PATHS = [
   "/api/v1/forecast-verification/",
 ] as const;
 
+const STORES_BOOKING_PATH =
+  /^\/api\/v1\/stores\/(?:stock-movements|requisitions\/[^/]+\/deliver)$/u;
+
 function buildUpstreamHeaders(
   request: NextRequest,
   accessToken: string,
@@ -94,6 +97,14 @@ function buildUpstreamHeaders(
     ORGANISATION_HEADER_PATHS.some((prefix) => pathname.startsWith(prefix))
   ) {
     upstreamHeaders.set("x-barrels-organisation", organisation);
+  }
+  const bookingKey = request.headers.get("idempotency-key");
+  if (
+    bookingKey !== null &&
+    request.method === "POST" &&
+    STORES_BOOKING_PATH.test(pathname)
+  ) {
+    upstreamHeaders.set("idempotency-key", bookingKey);
   }
   upstreamHeaders.set("authorization", `Bearer ${accessToken}`);
 

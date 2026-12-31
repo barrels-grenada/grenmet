@@ -58,7 +58,7 @@ function Status({
 
 function elsewhereNote(count: number): string {
   const noun = count === 1 ? "leave request is" : "leave requests are";
-  return `${count} more ${noun} waiting for you that this view cannot place in a department. Review ${count === 1 ? "it" : "them"} in GMS Admin.`;
+  return `${count} more ${noun} waiting for you that this view cannot place in a department.`;
 }
 
 export function LeaveToApprove({
@@ -77,7 +77,7 @@ export function LeaveToApprove({
         <p className="text-sm">{elsewhereNote(elsewhere)}</p>
         {reviewHref ? (
           <a className={LINK_CLASS} href={reviewHref}>
-            Review in GMS Admin
+            Open approvals
           </a>
         ) : null}
       </PageSection>
@@ -92,7 +92,7 @@ export function LeaveToApprove({
       actions={
         reviewHref && items.length > 0 ? (
           <a className={LINK_CLASS} href={reviewHref}>
-            Review in GMS Admin
+            Open approvals
           </a>
         ) : undefined
       }

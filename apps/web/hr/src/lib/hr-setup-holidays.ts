@@ -3,6 +3,7 @@ import type { PublicHolidayPublic } from "@barrelsgd/api-client";
 import {
   hrCreateHolidayStatus201Schema,
   hrListHolidaysStatus200Schema,
+  hrRemoveHoliday,
   hrUpdateHolidayStatus200Schema,
   publicHolidayCreateSchema,
   publicHolidayUpdateSchema,
@@ -11,7 +12,7 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
-import { runWrite } from "@/lib/hr-setup-write";
+import { runWrite, sendHr } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 
 export type HolidaysLoad =
@@ -110,4 +111,15 @@ export function updateHoliday(
       { accessToken, method: "PUT", body }
     )
   );
+}
+
+/** Remove a public holiday (`DELETE /hr/rosters/public-holidays/{id}`, `roster.holidays.remove`). */
+export function removeHoliday(
+  accessToken: string,
+  holidayId: string
+): Promise<WriteOutcome<null>> {
+  return sendHr("hr-setup-holiday-remove", accessToken, async (client) => {
+    await hrRemoveHoliday({ client, path: { holiday_id: holidayId } }).unwrap();
+    return null;
+  });
 }

@@ -123,6 +123,7 @@ async def exchange_rows(
                 .where(RosterPeriod.id.in_(period_ids))
                 .order_by(RosterPeriod.id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
         )
         .scalars()
@@ -145,6 +146,7 @@ async def exchange_rows(
                 )
                 .order_by(RosterAssignment.id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
         )
         .scalars()
@@ -393,6 +395,7 @@ async def reverse_exchange(
             select(RosterPeriod)
             .where(RosterPeriod.id == revision.roster_period_id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if period is None or period.status != RosterPeriodStatus.PUBLISHED:
             raise HRValidationError(
@@ -406,6 +409,7 @@ async def reverse_exchange(
                 select(RosterAssignment)
                 .where(RosterAssignment.id == uuid.UUID(change["id"]))
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
             if (
                 row is None

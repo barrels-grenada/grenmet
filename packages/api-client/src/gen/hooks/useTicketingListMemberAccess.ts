@@ -78,8 +78,8 @@ export function ticketingListMemberAccessQueryOptions(
 
 /**
  * `GET /api/v1/ticketing/admin/organisations/{organisation_id}/members`
- * @description Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.
- * @summary List an organisation's members with their Printix access
+ * @description Active members of any organisation, each with the Scanner bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Scanner now.
+ * @summary List an organisation's members with their Scanner access
  */
 export function useTicketingListMemberAccess<
   TData = TicketingMemberAccessPage,

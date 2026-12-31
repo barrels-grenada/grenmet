@@ -6,8 +6,9 @@ Routers commit; services flush. The public routes are in ``public_router.py``.
 from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
 
+from src import idempotency
 from src.auth import privileged_mfa
 from src.dependencies import SessionDep, TokenDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -30,6 +31,7 @@ from .schemas import (
     FoundItemMatch,
     FoundItemPage,
     FoundItemPublic,
+    FoundItemUnmatch,
     FoundItemUpdate,
     RequestAnswer,
     RequestAnswerRequired,
@@ -42,12 +44,17 @@ from .schemas import (
     RequestReopen,
     RequestSettingsPublic,
     RequestSettingsUpdate,
+    SeenForm,
     SenderRequestDetail,
     SenderRequestPage,
 )
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 router.include_router(public_router)
+
+#: A page of the version before sends no body: it does not say what it showed.
+_NOTHING_SEEN = SeenForm()
+_NO_MATCH_SEEN = FoundItemUnmatch()
 
 Reader = Annotated[OrgContext, Depends(require_org_permission(service.READ_KEY))]
 Progresser = Annotated[
@@ -121,7 +128,7 @@ WRITE_ERRORS: dict[int | str, dict[str, Any]] = {**ITEM_ERRORS, **CONFLICT}
 async def read_request_settings(
     *, session: SessionDep, context: SettingsReader
 ) -> RequestSettingsPublic:
-    return await service.get_settings(session, context.organisation_id)
+    return await service.settings_for(session, context)
 
 
 @router.put(
@@ -129,15 +136,18 @@ async def read_request_settings(
     response_model=RequestSettingsPublic,
     status_code=status.HTTP_200_OK,
     summary="Save the request settings",
-    description="Replaces every setting. A form is public once its kind is open.",
-    responses=READ_ERRORS,
+    description=(
+        "Replaces every setting. A form is public once its kind is open. With `seen`, "
+        "only while the settings are still those."
+    ),
+    responses={**READ_ERRORS, **CONFLICT},
 )
 async def save_request_settings(
     *, session: SessionDep, context: SettingsManager, body: RequestSettingsUpdate
 ) -> RequestSettingsPublic:
     await service.update_settings(session, context.organisation_id, body)
     await session.commit()
-    return await service.get_settings(session, context.organisation_id)
+    return await service.settings_for(session, context)
 
 
 # The inbox
@@ -200,9 +210,13 @@ async def read_request(
     responses=WRITE_ERRORS,
 )
 async def start_request(
-    *, session: SessionDep, context: Progresser, request_id: RequestId
+    *,
+    session: SessionDep,
+    context: Progresser,
+    request_id: RequestId,
+    body: Annotated[SeenForm, Body()] = _NOTHING_SEEN,
 ) -> SenderRequestDetail:
-    await service.start(session, context, request_id)
+    await service.start(session, context, request_id, body)
     await session.commit()
     return await service.detail(session, context, request_id)
 
@@ -226,7 +240,7 @@ async def wait_for_request_sender(
     request_id: RequestId,
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
-    await service.wait_for_sender(session, context, request_id, body.answer)
+    await service.wait_for_sender(session, context, request_id, body)
     await session.commit()
     return await service.detail(session, context, request_id)
 
@@ -242,7 +256,7 @@ async def wait_for_request_sender(
 async def list_request_assignees(
     *, session: SessionDep, context: Assigner, request_id: RequestId
 ) -> RequestAssignees:
-    return RequestAssignees(data=await service.assignees(session, context, request_id))
+    return await service.assignees(session, context, request_id)
 
 
 @router.put(
@@ -311,7 +325,7 @@ async def complete_request(
         context,
         request_id,
         action=RequestAction.COMPLETED,
-        answer=body.answer,
+        body=body,
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -336,7 +350,7 @@ async def decline_request(
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
     await service.finish(
-        session, context, request_id, action=RequestAction.DECLINED, answer=body.answer
+        session, context, request_id, action=RequestAction.DECLINED, body=body
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -362,7 +376,7 @@ async def approve_request(
     body: RequestAnswer,
 ) -> SenderRequestDetail:
     await service.finish(
-        session, context, request_id, action=RequestAction.APPROVED, answer=body.answer
+        session, context, request_id, action=RequestAction.APPROVED, body=body
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -387,7 +401,7 @@ async def reject_request(
     body: RequestAnswerRequired,
 ) -> SenderRequestDetail:
     await service.finish(
-        session, context, request_id, action=RequestAction.REFUSED, answer=body.answer
+        session, context, request_id, action=RequestAction.REFUSED, body=body
     )
     await session.commit()
     return await service.detail(session, context, request_id)
@@ -411,7 +425,7 @@ async def reopen_request(
     request_id: RequestId,
     body: RequestReopen,
 ) -> SenderRequestDetail:
-    await service.reopen(session, context, request_id, body.reason)
+    await service.reopen(session, context, request_id, body)
     await session.commit()
     return await service.detail(session, context, request_id)
 
@@ -436,16 +450,15 @@ async def list_found_items(
     category: PropertyCategory | None = None,
     found_from: date | None = None,
 ) -> FoundItemPage:
-    data, count = await found_items.list_items(
+    return await found_items.list_items(
         session,
-        context.organisation_id,
+        context,
         state=state,
         category=category,
         found_from=found_from,
         skip=page.skip,
         limit=page.size,
     )
-    return FoundItemPage(data=data, count=count)
 
 
 @router.post(
@@ -453,15 +466,42 @@ async def list_found_items(
     response_model=FoundItemPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record a found item",
-    description="Answers the reference to write on the item's label.",
-    responses=READ_ERRORS,
+    description=(
+        "Answers the reference to write on the item's label. With an `Idempotency-Key` "
+        "the same form sent twice records one item."
+    ),
+    responses=WRITE_ERRORS,
 )
 async def create_found_item(
-    *, session: SessionDep, context: ItemWriter, body: FoundItemCreate
+    *,
+    session: SessionDep,
+    response: Response,
+    context: ItemWriter,
+    body: FoundItemCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> FoundItemPublic:
-    item = await found_items.create(session, context, body)
+    async def record() -> idempotency.HandlerResult:
+        # Only the id is kept for a replay: the description can be removed later.
+        made = await found_items.create(session, context, body)
+        return status.HTTP_201_CREATED, {"id": made.id}
+
+    if key is None:
+        _, made = await record()
+    else:
+        result = await idempotency.run_idempotent(
+            session,
+            scope=f"requests.found_item:{context.user.id}",
+            organisation_id=context.organisation_id,
+            key=key,
+            request_body=body.model_dump(mode="json"),
+            handler=record,
+        )
+        made = result.body
+        if result.replayed:
+            response.headers["Idempotency-Replayed"] = "true"
+    item = await found_items.find(session, context.organisation_id, made["id"])
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.get(
@@ -476,7 +516,7 @@ async def read_found_item(
     *, session: SessionDep, context: ItemReader, item_id: ItemId
 ) -> FoundItemPublic:
     item = await found_items.find(session, context.organisation_id, item_id)
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.patch(
@@ -484,7 +524,10 @@ async def read_found_item(
     response_model=FoundItemPublic,
     status_code=status.HTTP_200_OK,
     summary="Edit a found item",
-    description="Only while the item is still held.",
+    description=(
+        "Only while the item is still held. With `seen`, only while those fields are "
+        "still as they were shown."
+    ),
     responses=WRITE_ERRORS,
 )
 async def update_found_item(
@@ -496,7 +539,7 @@ async def update_found_item(
 ) -> FoundItemPublic:
     item = await found_items.update(session, context.organisation_id, item_id, body)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -516,7 +559,7 @@ async def match_found_item(
 ) -> FoundItemPublic:
     item = await found_items.match(session, context, item_id, body.request_id)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -524,15 +567,22 @@ async def match_found_item(
     response_model=FoundItemPublic,
     status_code=status.HTTP_200_OK,
     summary="Undo a match",
-    description="The item goes back to storage.",
+    description=(
+        "The item goes back to storage. With `matched_request_id`, only while it is "
+        "still matched to that request."
+    ),
     responses=WRITE_ERRORS,
 )
 async def unmatch_found_item(
-    *, session: SessionDep, context: ItemMatcher, item_id: ItemId
+    *,
+    session: SessionDep,
+    context: ItemMatcher,
+    item_id: ItemId,
+    body: Annotated[FoundItemUnmatch, Body()] = _NO_MATCH_SEEN,
 ) -> FoundItemPublic:
-    item = await found_items.unmatch(session, context.organisation_id, item_id)
+    item = await found_items.unmatch(session, context, item_id, body)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -540,7 +590,10 @@ async def unmatch_found_item(
     response_model=FoundItemPublic,
     status_code=status.HTTP_200_OK,
     summary="Hand a found item over",
-    description="Records who collected it, after their identity was checked. Final.",
+    description=(
+        "Records who collected it, after their identity was checked. Final. Send the "
+        "match that was shown as `matched_request_id`: another one now is a 409."
+    ),
     responses=WRITE_ERRORS,
 )
 async def hand_over_found_item(
@@ -550,9 +603,9 @@ async def hand_over_found_item(
     item_id: ItemId,
     body: FoundItemHandOver,
 ) -> FoundItemPublic:
-    item = await found_items.hand_over(session, context, item_id, body.handed_over_to)
+    item = await found_items.hand_over(session, context, item_id, body)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 @router.post(
@@ -572,7 +625,7 @@ async def dispose_found_item(
 ) -> FoundItemPublic:
     item = await found_items.dispose(session, context, item_id, body.note)
     await session.commit()
-    return found_items.to_public(item)
+    return await found_items.to_public(session, context, item)
 
 
 # One person's data

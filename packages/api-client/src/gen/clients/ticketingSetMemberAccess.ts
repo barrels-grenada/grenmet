@@ -26,8 +26,8 @@ type TicketingSetMemberAccessResponses = {
 
 /**
  * `PUT /api/v1/ticketing/admin/organisations/{organisation_id}/members/{membership_id}/access`
- * @description Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).
- * @summary Set a member's Printix access (audited)
+ * @description Sets the member's Scanner access to none, gate_lead or organiser, replacing any other Scanner bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Scanner access, and their Scanner sessions end with it. Owners and admins hold every Scanner permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Scanner turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).
+ * @summary Set a member's Scanner access (audited)
  */
 export function ticketingSetMemberAccess<ThrowOnError extends boolean = true>(
   options: Options<

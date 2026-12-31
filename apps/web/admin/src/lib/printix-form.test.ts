@@ -84,7 +84,7 @@ describe("printixNoticeForError", () => {
       printixNoticeForError(
         "set",
         409,
-        "Turn on Printix for this organisation first"
+        "Turn on Scanner for this organisation first"
       )
     ).toEqual({ code: "printix-not-entitled", known: true });
     expect(

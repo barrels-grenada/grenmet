@@ -34,4 +34,8 @@ export const roleBundlePublicSchema = z.object({
    * Grantable
    */
   grantable: z.boolean(),
+  /**
+   * Needs Two Step
+   */
+  needs_two_step: z.boolean(),
 });

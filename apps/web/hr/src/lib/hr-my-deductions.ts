@@ -1,9 +1,15 @@
 import "server-only";
 import type { MyDeductionPublic } from "@barrelsgd/api-client";
-import { hrListMyDeductionsStatus200Schema } from "@barrelsgd/api-client";
+import {
+  hrConfirmMyDeduction,
+  hrConfirmMyDeductionStatus200Schema,
+  hrListMyDeductionsStatus200Schema,
+} from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { sendHr } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 
 export type MyDeductionsLoad =
@@ -16,8 +22,7 @@ export type MyDeductionsLoad =
 /**
  * The signed-in person's own deductions (`GET /hr/payroll/me/deductions`):
  * which are set up and whether each is confirmed. No amounts, so unlike
- * payslips it needs no two-step verification. Confirming one stays in the
- * staff portal until its screen moves.
+ * payslips it needs no two-step verification.
  */
 export async function loadMyDeductions(
   accessToken: string
@@ -40,4 +45,22 @@ export async function loadMyDeductions(
     reportError(error, "hr-my-deductions");
     return { ok: false, reason: "unavailable" };
   }
+}
+
+/** Confirm an own deduction, which is only then taken from the pay. */
+export function confirmMyDeduction(
+  accessToken: string,
+  deductionId: string
+): Promise<WriteOutcome<MyDeductionPublic[]>> {
+  return sendHr(
+    "hr-my-deduction-confirm",
+    accessToken,
+    async (client) =>
+      hrConfirmMyDeductionStatus200Schema.parse(
+        await hrConfirmMyDeduction({
+          client,
+          path: { deduction_id: deductionId },
+        }).unwrap()
+      ).data
+  );
 }

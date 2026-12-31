@@ -61,7 +61,7 @@ describe("confirmPayStepUpAction", () => {
     expect(await destination("gaa", "rates", form("123 456"))).toBe(
       "/gaa/payroll/rates"
     );
-    expect(confirmStepUp).toHaveBeenCalledWith("tok-1", "123456");
+    expect(confirmStepUp).toHaveBeenCalledWith("tok-1", "123456", "view_pay");
   });
 
   it("comes back with a fixed notice when the code is refused", async () => {

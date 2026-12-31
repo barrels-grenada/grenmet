@@ -1,14 +1,14 @@
 # Ticketing domain decisions and specifications
 
 **Status:** Active reference  
-**Owner:** Barrels product (Barrels Events Scanner)  
+**Owner:** Barrels product (Scanner)  
 **Last updated:** 2026-12-09
 
 > Moved from `apps/api/fastapi/src/ticketing/AGENTS.md` (#3145) to keep the Codex instruction budget free. Every
 > rule below is still in force. The short invariants an agent needs before
 > editing stay in that file; the detail and dated decisions live here.
 
-**Owner:** Barrels Grenada, the Barrels Events Scanner (ADR-0076; the Printix brand was
+**Owner:** Barrels Grenada, Scanner (ADR-0076; the Printix brand was
 retired 7 Dec 2026). Barrels Grenada builds and runs the software. Never add GAA or GMS to
 anything a gate or promoter sees. Organiser access for scanner staff (org zone, two role bundles) is the
 amendment of ADR-0060, built. Decision record: `docs/adr/0060-printix-ticket-registry-and-pairing-auth.md`.
@@ -99,7 +99,7 @@ columns.
 - **Audit.** `audit.py` tracks events, pairings and tickets; the acting administrator is
   set in each admin write (`audit.service.set_actor`), and the bulk writes (void, unvoid,
   import) are recorded with `record_change`. History never holds a token hash or a barcode
-  value. Printix history is readable through the audit history API by superusers only
+  value. Scanner history is readable through the audit history API by superusers only
   (`registry.register_entity("printix_event", ...)`).
 - **Retention.** `scan_log` keeps up to 128 characters of each scanned value. The worker
   job `purge_scan_log` (`jobs.py`, nightly at 03:40, registered in `register.py` and in
@@ -202,19 +202,19 @@ Run from `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen
   `None`, which means no filter, and their behaviour is unchanged.
 - **Sign-in safeguards (ADR-0061): on.** The `ticketing` app is registered with
   `require_authenticator=True` and `privileged_members=True`, so a
-  Printix session follows the everyday rule (#3757; a privileged person keeps 12 hours), a person without an
+  Scanner session follows the everyday rule (#3757; a privileged person keeps 12 hours), a person without an
   authenticator cannot sign in (403, body `code` `authenticator_required`), and a
   `ticketing-member` holder follows the privileged enrolment rules (emailed code for the first
   authenticator; a new enrolment ends their other sessions). Tests:
   `tests/auth/test_app_session_safeguards.py`. Details: `docs/api/app-session-safeguards.md`.
 - **Who can use the organiser routes (ADR-0044).** An organisation owner or admin holds every
-  organisation key of every entitled product, so both Printix keys, implicitly. Anyone made
+  organisation key of every entitled product, so both Scanner keys, implicitly. Anyone made
   owner or admin of an entitled organisation who also holds the `ticketing-member` app role can
   therefore use the organiser routes; the app role is still required.
-- **Team key.** `ticketing.team.manage` is the Printix team-management key (organisation-bound,
+- **Team key.** `ticketing.team.manage` is the Scanner team-management key (organisation-bound,
   so `grants.product_keys` includes it, and `team.managed_products` and `_team_manage_keys` pick
   it up). Owners and admins hold it implicitly. A bundle grant needs it: `grants.required_keys`
-  adds `ticketing.team.manage` to every Printix bundle. No staff bundle carries it; Barrels adds
+  adds `ticketing.team.manage` to every Scanner bundle. No staff bundle carries it; Barrels adds
   staff, not this key.
 - **Ineligible target organisation.** Setting or creating an event's organisation needs an
   active organisation entitled to `ticketing`; otherwise `TicketingOrganisationIneligible` (422).
@@ -259,7 +259,7 @@ Run from `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen
 - **Onboarding order (first version, owner decision: Barrels adds people):** an organiser
   gets access in this order, and each step is a separate action by a Barrels superuser or
   the organiser:
-  1. create the Printix organisation (`org.organisation`, kind `client`);
+  1. create the Scanner organisation (`org.organisation`, kind `client`);
   2. turn on its `ticketing` entitlement;
   3. invite the person with a role bundle (`ticketing-organiser` or `ticketing-gate-lead`);
   4. grant the `ticketing-member` role (`app.ticketing.access`) to the person's account. This
@@ -271,13 +271,13 @@ Run from `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen
   /admin/organisations/{id}/members` (admin zone, `PrintixAdmin`, reason, audited) set the
   bundle and give or remove `ticketing-member` in one transaction. The grant has `granted_by` NULL
   (a non-member superuser's grant would otherwise count as inactive, `grants._granter_is_active`);
-  `ticketing-member` goes only when no other Printix access remains. An email with no account is
-  404 (no new invitation flow). Screen: admin `organisations/[id]` "Printix access". Guide:
+  `ticketing-member` goes only when no other Scanner access remains. An email with no account is
+  404 (no new invitation flow). Screen: admin `organisations/[id]` "Scanner access". Guide:
   `docs/operations/printix-onboarding.md`. Tests: `tests/ticketing/test_onboarding.py`.
   **Sign-in role release (#1564, `app_role.py`, `access_watch.py`):** organisations imports no
   Ticketing code (#2873); `access_watch.register()` (manifest `registrations`) installs the
   watcher through `organisations.product_hooks.watch_access`. When a change ended a
-  person's last Printix access (owner/admin or live bundle in an entitled organisation), the
+  person's last Scanner access (owner/admin or live bundle in an entitled organisation), the
   role goes and their `ticketing` sessions end: `members.apply_removal` (also the Barrels admin
   removal), `members.apply_role_change` on demotion, `grants.revoke_grant_detailed` (org-zone
   revoke and its cascade) and `service.set_app_enabled(printix, off)`. Each calls
@@ -291,7 +291,7 @@ Run from `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen
 
 ## Organiser dashboard (#1555, `analytics.py`)
 
-- **Routes (zone `org`, either Printix key, the reader limit; `Cache-Control: no-store`):**
+- **Routes (zone `org`, either Scanner key, the reader limit; `Cache-Control: no-store`):**
   `GET /org/events/{id}/analytics` (arrivals per five minutes, entry rate over ten minutes, busiest
   five and fifteen minutes, per gate and per phone, refusals by reason, offline, totals, no-show
   rate), `GET /org/events/{id}/scans` (newest first, `size` at most 100) and

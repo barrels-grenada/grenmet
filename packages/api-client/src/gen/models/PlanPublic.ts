@@ -18,4 +18,8 @@ export type PlanPublic = {
   grace_minutes: number;
   close_minutes: number;
   active: boolean;
+  /**
+   * @default ''
+   */
+  state_key?: string;
 };

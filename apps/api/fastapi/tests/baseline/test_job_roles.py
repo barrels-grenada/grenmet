@@ -23,6 +23,8 @@ from src.feature_flags import service as flags
 from src.organisations import role_bundles
 from src.staff.models import EmploymentRecord, EmploymentStatus, Grade
 from src.utils.datetime import utc_now
+from tests.auth.test_step_up import make_admin
+from tests.auth.test_step_up import setup as setup
 from tests.factories import (
     assign_role,
     make_department,
@@ -512,6 +514,62 @@ async def test_every_write_needs_a_fresh_step_up(
     ]
 
     assert [a.status_code for a in answers] == [403] * 3
+
+
+@pytest.mark.real_step_up
+@pytest.mark.usefixtures("admin")
+@pytest.mark.parametrize(
+    ("app_name", "stepped_up", "opens"),
+    [
+        ("hr", True, True),
+        ("hr", False, False),
+        ("gaa-admin", True, True),
+        ("bookings", True, False),
+        ("ops", True, False),
+    ],
+)
+async def test_the_fresh_code_counts_on_the_session_of_barrels_hr(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    app_name: str,
+    stepped_up: bool,
+    opens: bool,
+) -> None:
+    role = await _role(db_async)
+    person = await _person(db_async)
+    actor = await make_admin(db_async, app_name=app_name, stepped_up=stepped_up)
+
+    answers = [
+        await async_client.put(
+            f"{JOBS}/{SENIOR}",
+            headers=actor.headers,
+            json={"roles": [{"role_id": str(role.id)}]},
+        ),
+        # No such list: it says so only to somebody whose code was accepted.
+        await async_client.post(
+            f"{JOBS}/starter", headers=actor.headers, json={"department_id": DEPT}
+        ),
+        await _confirm(async_client, actor.headers, person, SENIOR, add=(role.id,)),
+    ]
+
+    refused = [a.json().get("code") == "step_up_required" for a in answers]
+    assert refused == [not opens] * 3, [a.text for a in answers]
+    assert [a.is_success for a in answers] == [opens, False, opens]
+    assert len(await _live(db_async, person)) == int(opens)
+
+
+@pytest.mark.real_step_up
+async def test_a_code_in_barrels_hr_opens_no_other_role_write(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    actor = await make_admin(db_async, app_name="hr", stepped_up=True)
+
+    response = await async_client.delete(
+        f"/api/v1/auth/role-assignments/{uuid.uuid4()}", headers=actor.headers
+    )
+
+    assert response.status_code == 403, response.text
+    assert response.json()["code"] == "step_up_required"
 
 
 async def test_everything_is_missing_while_the_switch_is_off(

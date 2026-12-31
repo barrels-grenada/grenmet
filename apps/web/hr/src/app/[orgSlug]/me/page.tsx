@@ -120,6 +120,12 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
           </Link>
           <Link
             className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/signature` as Route}
+          >
+            My signature and signed forms
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
             href={`/${organisation.slug}/me/payslips` as Route}
           >
             View my payslips

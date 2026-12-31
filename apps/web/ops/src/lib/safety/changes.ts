@@ -435,7 +435,7 @@ export async function changeIssue(
   try {
     const orgId = await organisationId(accessToken, slug);
     if (!(orgId && programmeAt(target.programme)))
-      return { kind: "failed", message: GONE };
+      return { kind: "failed", message: GONE, refused: true };
     const scope = {
       accessToken,
       organisationId: orgId,
@@ -482,7 +482,7 @@ export async function reportIssue(
   try {
     const orgId = await organisationId(accessToken, slug);
     if (!(orgId && programmeAt(input.programme)))
-      return { kind: "failed", message: "Choose a programme." };
+      return { kind: "failed", message: "Choose a programme.", refused: true };
     if (input.incident) await mustSee(accessToken, orgId, input.incident);
     const issue = await createCase(
       { accessToken, organisationId: orgId, programme: input.programme },

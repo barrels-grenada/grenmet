@@ -8,10 +8,11 @@
 
 This guide lists the container commands for the local Docker stack. In a task worktree
 on the host, run the same tools through `scripts/agents/api-env.sh` (disposable test
-database, worker count, `pytest --shard i/n`, `-m fuzz`): see the
+database, worker count, `-m fuzz`): see the
 [API agent guide](../../apps/api/fastapi/AGENTS.md) and
-[API development](development.md). CI runs the full suite on every pull request
-([testing strategy](../testing.md#ci-test-sharding)).
+[API development](development.md). CI runs the affected
+tests on every pull request and the full suite in the merge queue, so a broad run
+stops locally ([testing strategy](../testing.md#ci-test-sharding)).
 
 ## Quick Daily Validation
 
@@ -24,8 +25,8 @@ Run from `apps/api/fastapi`:
 # Lint, format-check, and mypy
 ./scripts/lint.sh
 
-# Full pytest suite
-docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest
+# The domain you changed (GitHub CI runs the rest on the pull request)
+docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest tests/<domain>
 ```
 
 ## Targeted Test Commands
@@ -33,7 +34,6 @@ docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec a
 ### Unit and integration tests
 
 ```bash
-docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest -v
 docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest tests/auth/routers/test_login.py
 docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest tests/hr/test_workflow.py
 ```
@@ -41,7 +41,7 @@ docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec a
 ### Coverage
 
 ```bash
-docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest --cov=src --cov-report=term --cov-report=html
+docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest tests/<domain> --cov=src --cov-report=term --cov-report=html
 ```
 
 Coverage HTML output: `apps/api/fastapi/htmlcov/index.html`
@@ -60,7 +60,7 @@ If you run tools locally instead of in the container:
 
 ```bash
 uv sync --frozen --package fast-back
-uv run --frozen --package fast-back pytest
+uv run --frozen --package fast-back pytest tests/<domain>
 uv run --frozen --package fast-back mypy src
 uv run --frozen --package fast-back ruff check src scripts tests
 ```
@@ -89,7 +89,7 @@ Before promoting an API build:
 
 1. `./scripts/format.sh`
 2. `./scripts/lint.sh`
-3. `docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest --cov=src --cov-report=term`
+3. `CI Success` is green on the exact commit (it holds the whole suite and the coverage floor)
 4. `docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back alembic current`
 
 ## Current Test Layout

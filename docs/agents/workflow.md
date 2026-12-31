@@ -133,7 +133,8 @@ before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
 Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`
 (never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:`
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
-dev moves). The body is the `/commit` recap. It also refuses a new PR while 12
+dev moves). Use `--large "<reason>"` when a change above 500 hand-written lines must stay
+together. The body is the `/commit` recap. It also refuses a new PR while 12
 are open ([scrum.md](../scrum.md) → Work in progress).
 
 **Ready means finished.** Open without `--draft`, or run `gh pr ready`, only when the

@@ -111,6 +111,7 @@ WRITES_TO_NOBODY = {
     "eregister/awc.py",
     "eregister/crosscheck.py",
     "eregister/network_seen.py",
+    "eregister/station_watch.py",
     "eregister/wis2_replay.py",
     "flights/providers.py",
     "forecast_verification/open_meteo.py",

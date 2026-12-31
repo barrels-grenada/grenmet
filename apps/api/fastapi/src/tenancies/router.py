@@ -27,6 +27,12 @@ Search = Annotated[
 ]
 
 
+async def _may_read_leases(session: SessionDep, org: OrgContext) -> bool:
+    return await grants.has_org_permission(
+        session, membership=org.membership, permission_key="tenancies.leases.read"
+    )
+
+
 async def _once[Record: (models.Tenancy, models.IssuedItem)](
     session: SessionDep,
     response: Response,
@@ -62,9 +68,7 @@ async def _once[Record: (models.Tenancy, models.IssuedItem)](
     if (
         result.replayed
         and isinstance(payload, schemas.TenancyCreate)
-        and not await grants.has_org_permission(
-            session, membership=org.membership, permission_key="tenancies.leases.read"
-        )
+        and not await _may_read_leases(session, org)
     ):
         answer = schemas.TenancyPublic(
             **payload.model_dump(),

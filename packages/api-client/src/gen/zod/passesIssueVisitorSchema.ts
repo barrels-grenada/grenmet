@@ -18,6 +18,14 @@ export const passesIssueVisitorHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const passesIssueVisitorHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * VisitorPassPublic
  */
 export const passesIssueVisitorStatus201Schema = visitorPassPublicSchema;
@@ -77,4 +85,5 @@ export const passesIssueVisitorBodySchema = visitorPassCreateSchema;
 
 export const passesIssueVisitorHeadersSchema = z.object({
   "X-Barrels-Organisation": passesIssueVisitorHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": passesIssueVisitorHeaderIdempotencyKeySchema,
 });

@@ -14,6 +14,7 @@ import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 /** The purposes FastAPI keeps photos under (`storage/uploads.py`). */
 export const PHOTO_PURPOSES = {
   inspections: "inspection-photo",
+  tenancies: "tenancy-document",
   workorders: "workorder-photo",
 } as const;
 export type PhotoProduct = keyof typeof PHOTO_PURPOSES;

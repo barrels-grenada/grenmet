@@ -72,6 +72,7 @@ airport authority is simply the first organisation switched on.
 | Bulk email to contact groups | `subscriptions`, newsletter | extend, phase 3 | — |
 | Operations status board | `gmsdash` web app (weather only) | `statusboard`, phase 3 | GAA-13 |
 | Security passes, visitor passes, airside vehicle and driver permits | [Passes API](../api/passes-reference.md): access and visitor passes (#1888); no vehicle or driver permits | `passes`, phase 4 | GAA-15 |
+| Security guards: posts, patrol rounds, handovers, confidential reports | [Security shifts API](../api/guarding-reference.md) with screens in Operations; no equipment checks, certificates or offline rounds | `guarding`, phase 4 | — |
 | Parking permits for non-staff | `hr/parking` (staff) | extend, phase 4 | GAA-04 |
 | Training matrix by position, read-and-sign | `hr/training`, `hr/read_sign` | built except training sessions (#1890) | GAA-11 |
 | Staff documents and announcements | `hr`, account app | extend, phase 4 | GAA-19 |

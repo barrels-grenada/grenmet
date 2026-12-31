@@ -1,10 +1,15 @@
 /** The handover list's path: the one page that keeps a draft. Slug characters only. */
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
+import { BUDGET_SUBJECT } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
+import { FLEET_SUBJECT } from "@/lib/fleet/pages";
+import { SECURITY_SUBJECT } from "@/lib/guarding/pages";
 import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
+import { PASS_SUBJECT } from "@/lib/passes/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
+import { TENANCY_SUBJECT } from "@/lib/tenancies/pages";
 import { TICKET_SUBJECT } from "@/lib/tickets/pages";
 import { WORK_SUBJECT, WORK_TYPED } from "@/lib/work/pages";
 
@@ -67,7 +72,12 @@ const SUBJECT = {
   ...REPORT_SUBJECT,
   ...TICKET_SUBJECT,
   ...REQUEST_SUBJECT,
+  ...BUDGET_SUBJECT,
   ...INSPECTION_SUBJECT,
+  ...FLEET_SUBJECT,
+  ...PASS_SUBJECT,
+  ...SECURITY_SUBJECT,
+  ...TENANCY_SUBJECT,
   ...WORK_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",

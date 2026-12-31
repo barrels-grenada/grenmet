@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.organisations import grants, record_links
 from src.organisations.models import Membership
 
-from .models import Incident
+from .models import Incident, IncidentStatus
 
 KIND = "incidents.incident"
 READ_KEY = "incidents.incidents.read"
@@ -22,6 +22,8 @@ async def _resolve(
     organisation_id: str,
     membership: Membership,
     ids: list[str],
+    *,
+    for_link: bool = False,
 ) -> dict[str, record_links.RecordLink]:
     if membership.organisation_id != organisation_id:
         return {}
@@ -30,16 +32,30 @@ async def _resolve(
         session, membership=membership, permission_key=READ_KEY
     ):
         return {}
-    rows = await session.execute(
-        select(Incident.id, Incident.reference, Incident.title).where(
-            Incident.organisation_id == organisation_id, Incident.id.in_(ids)
-        )
+    query = select(Incident.id, Incident.reference, Incident.title).where(
+        Incident.organisation_id == organisation_id, Incident.id.in_(ids)
     )
+    if for_link:
+        # Keep a concurrent close from changing eligibility until the link commits.
+        query = query.where(
+            Incident.status == IncidentStatus.OPEN.value
+        ).with_for_update(read=True)
+    rows = await session.execute(query)
     return {
         row.id: record_links.RecordLink(title=f"{row.reference} {row.title}")
         for row in rows
     }
 
 
+async def _open_for_link(
+    session: AsyncSession,
+    organisation_id: str,
+    membership: Membership,
+    ids: list[str],
+) -> dict[str, record_links.RecordLink]:
+    return await _resolve(session, organisation_id, membership, ids, for_link=True)
+
+
 def register() -> None:
     record_links.register(KIND, _resolve)
+    record_links.register_new_link(KIND, _open_for_link)

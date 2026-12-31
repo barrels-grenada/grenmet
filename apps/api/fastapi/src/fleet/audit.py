@@ -19,6 +19,8 @@ def register() -> None:
         "registration",
         "home_place",
         "asset_code",
+        "old_text",
+        "new_text",
         "blocked_reason",
         "answers",
         "repair_note",
@@ -26,6 +28,7 @@ def register() -> None:
         "work_order_reason",
         "work_order_status",
         "work_order_id",
+        "work_order_assigned_to",
     )
     for model in (
         m.Key,

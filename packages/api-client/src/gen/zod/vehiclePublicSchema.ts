@@ -7,6 +7,7 @@ import * as z from "zod";
 import { driveReasonSchema } from "./driveReasonSchema.js";
 import { driveSchema } from "./driveSchema.js";
 import { kindSchema } from "./kindSchema.js";
+import { releaseStopSchema } from "./releaseStopSchema.js";
 import { resultSchema } from "./resultSchema.js";
 import { vehicleStatusSchema } from "./vehicleStatusSchema.js";
 
@@ -53,6 +54,11 @@ export const vehiclePublicSchema = z.object({
    */
   blocked_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Release Id
+   * The last release of the vehicle. A check sends it back.
+   */
+  release_id: z.union([z.uuid(), z.null().nullable()]),
+  /**
    * Service Due On
    */
   service_due_on: z.union([z.iso.date(), z.null().nullable()]),
@@ -78,8 +84,17 @@ export const vehiclePublicSchema = z.object({
    */
   checked_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Checked By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  checked_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Checked At
    */
   checked_at: z.union([z.iso.datetime(), z.null().nullable()]),
   result: z.union([resultSchema, z.null().nullable()]),
+  /**
+   * What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release.
+   */
+  release_stop: z.union([releaseStopSchema, z.null().nullable()]).optional(),
 });

@@ -50,6 +50,7 @@ const shared = {
   id: "x_1",
   logId: "olg_1",
   org: "gaa",
+  part: "duties",
   programme: "safety",
 };
 /** A step has to exist, or the address answers "not found". */
@@ -57,6 +58,15 @@ const STEPS = [
   ["/checklists/", "move"],
   ["/findings/", "solve"],
   ["/tickets/", "assign"],
+  ["/vehicles/", "release"],
+  ["/keys/", "take-back"],
+  ["/passes/", "revoke"],
+  ["/tenancies/register/", "list"],
+  ["/tenancies/", "start"],
+  ["/security/register/", "post"],
+  ["/security/", "leave"],
+  ["/budget/register/", "ask"],
+  ["/budget/", "send"],
 ] as const;
 const paramsOf = (path: string) =>
   Promise.resolve({

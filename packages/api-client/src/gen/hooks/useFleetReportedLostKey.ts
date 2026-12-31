@@ -67,7 +67,7 @@ export function fleetReportedLostKeyMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/fleet/org/keys/{key_id}/lost`
- * @description Send the current loan_id or null if the key was in storage.
+ * @description Send custody_id as the key showed it, including in storage.
  * @summary Report a missing key
  */
 export function useFleetReportedLostKey<TContext>(

@@ -36,7 +36,7 @@ const CONTACT_FORMS = /contact forms/u;
 const FORMS =
   /Messages and data requests sent through a contact form, and request forms such as lost property or assistance\. A form does not prove who typed the address, and a request is the record of the organisation asked\. Ask Barrels Grenada, or the organisation you wrote to\./u;
 const AIRPORT_RECORDS =
-  /The organisation's own records of its work, such as work orders, inspections, vehicles, keys, tenant handovers, visitor passes and how full a car park was\./u;
+  /The organisation's own records of its work, such as work orders, inspections, vehicles, keys, tenant handovers, visitor passes, how full a car park was, and security shifts and reports\./u;
 const STAFF_BUS =
   /Your saved stop, your check-ins and your undone check-ins on the staff bus, and the runs you drove\./u;
 const TYPED =

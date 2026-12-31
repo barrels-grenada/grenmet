@@ -100,6 +100,17 @@ const WIRE: Wire[] = [
     [["size", "50"]],
   ],
   [
+    "older open incidents",
+    () => api.listIncidents(T, O, "open", 2),
+    "GET",
+    "/incidents/org/incidents",
+    [
+      ["page", "2"],
+      ["size", "50"],
+      ["status", "open"],
+    ],
+  ],
+  [
     "incidents by status",
     () => api.listIncidents(T, O, "open"),
     "GET",

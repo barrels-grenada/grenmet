@@ -263,6 +263,7 @@ class StoresAccessPublic(BaseModel):
 
     organisation_id: str
     department_id: str
+    department_name: str
     can_view: bool
     can_request: bool
     can_approve: bool
@@ -448,6 +449,10 @@ class BudgetRequestPublic(BaseModel):
         description="The last step is the deputy's and nobody who can sign holds it: "
         "it goes to the next person the organisation names deputy"
     )
+    nobody_can_sign: bool = Field(
+        description="It waits for a step (or for the accounts office) that nobody who "
+        "holds the role may take: the organisation gives the role to one more person"
+    )
     steps: list[BudgetStepPublic]
     decisions: list[BudgetDecisionPublic]
     submitted_at: UtcDateTime | None
@@ -473,6 +478,23 @@ class BudgetRequestListPublic(BaseModel):
 
 class BudgetDeputySet(BaseModel):
     user_id: uuid.UUID
+    replaces: uuid.UUID | None = Field(
+        default=None,
+        description="The deputy that was shown, null when nobody was named. 409 when it is somebody else now.",
+    )
+    state_key: str | None = Field(
+        default=None,
+        max_length=64,
+        description="The appointment shown, or null for none",
+    )
+
+
+class BudgetDeputyPerson(BaseModel):
+    """Somebody who can be named: a name and where they work, nothing more."""
+
+    user_id: uuid.UUID
+    name: str | None
+    department_name: str | None
 
 
 class BudgetDeputyPublic(BaseModel):
@@ -480,3 +502,16 @@ class BudgetDeputyPublic(BaseModel):
     name: str | None
     named_by_name: str | None
     named_at: UtcDateTime | None
+    state_key: str | None = None
+    can_sign: bool = Field(
+        description="The named deputy still works here and still holds the role that "
+        "opens the requests; false when nobody is named"
+    )
+    waiting_count: int = Field(description="Requests that wait for this deputy now")
+    waiting_for_other_count: int = Field(
+        description="Requests that wait for a deputy named earlier, who can still sign"
+    )
+    waiting_for_nobody_count: int = Field(
+        description="Requests at the last step that wait for a deputy to be named: with "
+        "none, or with one named earlier who can no longer sign"
+    )

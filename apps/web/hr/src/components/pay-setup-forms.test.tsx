@@ -12,7 +12,7 @@ import {
   TableStateForm,
   TaxTableForm,
 } from "@/components/pay-table-forms";
-import { NO_ANSWER, TYPED_ON } from "@/lib/use-kept-form";
+import { NO_ANSWER, TYPED_AFTER_NEW } from "@/lib/use-kept-form";
 
 vi.mock("@/app/[orgSlug]/payroll/setup-actions", () => ({
   addDeductionTypeAction: vi.fn(),
@@ -154,7 +154,7 @@ describe("the payroll set-up forms", () => {
     type("Name", "Union dues");
     // Every answer is a new object, as from the server.
     answer({ ...SAVED });
-    await screen.findByText(`Saved. ${TYPED_ON}`);
+    await screen.findByText(`Saved. ${TYPED_AFTER_NEW}`);
     expect(screen.getByLabelText("Name")).toHaveValue("Union dues");
     fireEvent.submit(screen.getByRole("form", { hidden: true }));
     await screen.findByText("Saved.");

@@ -12,7 +12,7 @@ import {
 } from "@/components/setup-field";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
-import { useKeptForm } from "@/lib/use-kept-form";
+import { TYPED_AFTER_NEW, TYPED_ON, useKeptForm } from "@/lib/use-kept-form";
 
 /** The pieces of the payroll set-up forms. */
 
@@ -74,6 +74,21 @@ export function DateFields({ hint }: { hint?: string }) {
   );
 }
 
+/**
+ * The code that is asked for in the form itself, once its confirmation has run out. Not
+ * required: whoever confirmed with a passkey in another tab leaves it empty.
+ */
+export function ConfirmField({ state }: { state: SetupFormState }) {
+  return state.code ? (
+    <PayField
+      autoComplete="one-time-code"
+      inputMode="numeric"
+      label="Authenticator code"
+      name="step_up_code"
+    />
+  ) : null;
+}
+
 /** One form of the payroll set-up: its fields, its button and what came of it. */
 export function PaySetupForm({
   action,
@@ -97,6 +112,7 @@ export function PaySetupForm({
 }) {
   const { form, pending, state } = useKeptForm(action, SETUP_FORM_IDLE, {
     keep,
+    typed: keep ? TYPED_ON : TYPED_AFTER_NEW,
   });
   return (
     <AccountForm
@@ -108,14 +124,7 @@ export function PaySetupForm({
     >
       <HiddenFields values={{ org_slug: orgSlug, ...hidden }} />
       {children}
-      {state.code ? (
-        <PayField
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          label="Authenticator code"
-          name="step_up_code"
-        />
-      ) : null}
+      <ConfirmField state={state} />
       <Button
         className="min-h-11 w-fit aria-disabled:opacity-50"
         disabled={pending}

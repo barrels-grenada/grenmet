@@ -16,10 +16,12 @@ import {
   payFailure,
   removePayLine,
   returnPayPeriod,
+  wantsCode,
 } from "@/lib/hr-payroll-work";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { formText, openAction, refused } from "@/lib/organisation-action";
 import { hrefWith, isUuid } from "@/lib/page-query";
+import { CONFIRM_AGAIN, confirmTyped } from "@/lib/pay-confirm";
 import type { PeriodDone } from "@/lib/pay-period-shared";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
@@ -197,7 +199,14 @@ export async function changePayPeriodAction(
   if (!isPeriodChange(change)) {
     return refused("Choose what to do.");
   }
+  const unconfirmed = await confirmTyped(opened.token, data);
+  if (unconfirmed) {
+    return unconfirmed;
+  }
   const outcome = await changePayPeriod(opened.token, opened.periodId, change);
+  if (wantsCode(outcome)) {
+    return CONFIRM_AGAIN;
+  }
   if (!outcome.ok) {
     return outcome.reason === "unavailable"
       ? refused(SLOW)

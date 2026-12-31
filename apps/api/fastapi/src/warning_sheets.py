@@ -50,6 +50,9 @@ class WarningPart:
     ends: datetime | None = None
     areas: tuple[str, ...] = ()
     all_clear: bool = False
+    # Whom to ask; only for a warning of another service.
+    contact: str = ""
+    web: str = ""
     map: WarningMap | None = None
 
 
@@ -58,8 +61,6 @@ class Issuer:
     """The service that wrote a warning which was only passed on here."""
 
     name: str
-    contact: str = ""
-    web: str = ""
 
 
 @dataclass(frozen=True)
@@ -69,8 +70,10 @@ class PublishedWarning:
     # CAP words: Actual, Test, Exercise...; Alert, Update, Cancel...
     status: str = "Actual"
     message: str = "Alert"
-    # Why a warning was cancelled.
+    # Why a warning was cancelled, or what an Ack or Error says of another message.
     reason: str = ""
+    # Hazard and areas of what a Cancel ended, when its parts are a text of its own.
+    ended: tuple[str, ...] = ()
     parts: tuple[WarningPart, ...] = field(default_factory=tuple)
     # Only for an imported warning; ours carries our own name and contacts.
     issuer: Issuer | None = None

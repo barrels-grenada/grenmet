@@ -47,6 +47,7 @@ from src.cap.models import (
     CapJobEvent,
     CapJobStatus,
     CapMessageType,
+    CapSettings,
     CapWebhook,
 )
 from src.cap.pdf import render_warning_pdf
@@ -464,7 +465,9 @@ def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
-def _pdf_part(info: CapInfo, block: InfoBlock, *, advice: bool) -> WarningPart:
+def _pdf_part(
+    info: CapInfo, block: InfoBlock, *, advice: bool, imported: bool
+) -> WarningPart:
     parameters = _as_name_values(info.parameters or [])
     product, colour = read_level(parameters)
     likelihood, impact = matrix_place(
@@ -487,18 +490,32 @@ def _pdf_part(info: CapInfo, block: InfoBlock, *, advice: bool) -> WarningPart:
         ends=_aware(block.expires) if block.expires else None,
         areas=tuple(area.area_desc for area in block.areas),
         all_clear=block.all_clear,
+        contact=(info.contact or "") if imported else "",
+        web=(info.web or "") if imported else "",
     )
 
 
-def _issuer(alert: CapAlert, infos: list[CapInfo]) -> Issuer | None:
+async def _issuer(
+    session: AsyncSession, alert: CapAlert, infos: list[CapInfo]
+) -> Issuer | None:
     """Who wrote an imported warning; None for our own."""
     if alert.import_source is None:
         return None
-    return Issuer(
-        name=next((i.sender_name for i in infos if i.sender_name), alert.sender),
-        contact=next((i.contact for i in infos if i.contact), ""),
-        web=next((i.web for i in infos if i.web), ""),
+    if name := next((i.sender_name for i in infos if i.sender_name), None):
+        return Issuer(name=name)
+    ours = await session.scalar(
+        select(CapSettings.sender).order_by(CapSettings.created_at).limit(1)
     )
+    if alert.sender == ours and not alert.schema_conformant:
+        # The import fills in our own sender when the file has none.
+        return Issuer(name="Sender not given")
+    return Issuer(name=alert.sender)
+
+
+# On an Alert or Update the note is for the desk; on these it is what the message says.
+_NOTE_IS_PUBLIC = frozenset(
+    {CapMessageType.CANCEL, CapMessageType.ACK, CapMessageType.ERROR}
+)
 
 
 async def publish_pdf(
@@ -509,9 +526,9 @@ async def publish_pdf(
     alert = await _resolve_alert(session=session, job=job)
     alert_id = alert.id
 
-    cancelled = alert.msg_type == CapMessageType.CANCEL
     infos = await _infos_in_order(session, alert_id)
     sources = [] if infos else await cancelled_warnings(session, alert)
+    ended = await withdrawn_by(session, alert) if infos else []
     for source in sources:
         # A Cancel without a text tells what it ended, never the advice.
         infos += await _infos_in_order(session, source.id)
@@ -528,12 +545,18 @@ async def publish_pdf(
         sent=_aware(alert.sent),
         status=alert.status.value,
         message=alert.msg_type.value,
-        reason=(alert.note or "") if cancelled else "",
+        reason=(alert.note or "") if alert.msg_type in _NOTE_IS_PUBLIC else "",
+        ended=tuple(one.hazard for one in ended),
         parts=tuple(
-            _pdf_part(info, block, advice=not sources)
+            _pdf_part(
+                info,
+                block,
+                advice=not sources,
+                imported=alert.import_source is not None,
+            )
             for info, block in zip(infos, blocks, strict=True)
         ),
-        issuer=_issuer(alert, infos),
+        issuer=await _issuer(session, alert, infos),
     )
 
     # Everything read is in hand: end the transaction before the drawing and the

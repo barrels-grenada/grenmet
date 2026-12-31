@@ -284,12 +284,13 @@ def test_areas_drawn_in_opposite_directions_are_shaded_where_they_overlap() -> N
 
 
 def test_a_warning_of_another_service_carries_its_name_and_contacts() -> None:
-    issuer = Issuer(
-        name="Trinidad and Tobago Meteorological Service",
+    issuer = Issuer(name="Trinidad and Tobago Meteorological Service")
+    part = replace(
+        RAIN,
         contact="+1 868 555 0100",
         web="https://met.example.org/" + "warning/" * 25,
     )
-    text, _ = drawn(replace(WARNING, issuer=issuer))
+    text, _ = drawn(replace(WARNING, issuer=issuer, parts=(part,)))
     assert "Trinidad and Tobago Meteorological Service" in text
     assert "+1 868 555 0100" in text
     assert forecast_pdf.CONTACT["Phone"] not in text
@@ -334,3 +335,34 @@ def test_traffic_between_systems_is_not_called_a_warning(message, word) -> None:
     assert word in text
     assert "New warning" not in text
     assert "WEATHER WARNING" not in text.upper()
+
+
+@pytest.mark.parametrize("message", ["Ack", "Error"])
+def test_traffic_with_a_text_and_a_note_warns_of_nothing(message) -> None:
+    text, _ = drawn(replace(WARNING, message=message, reason="Sent twice."))
+    assert "Sent twice." in text
+    assert "Low roads may flood." in text
+    assert "ORANGE" not in text
+    assert "likelihood of" not in text
+    assert "cancelled" not in text.lower()
+
+
+def test_a_cancellation_with_its_own_text_lists_what_it_ended() -> None:
+    ended = ("Heavy rain for St. Andrew", "Rough seas for Carriacou")
+    text, _ = drawn(replace(WARNING, message="Cancel", ended=ended))
+    assert all(words in text for words in ended)
+    assert "What the warning said".upper() not in text.upper()
+
+
+@pytest.mark.parametrize("parts", [(RAIN,), ()])
+def test_the_longest_identifier_stays_above_the_edge_of_the_page(parts) -> None:
+    identifier = "urn:oid:" + "2.49.0.1.308." * 19
+    document = forecast_pdf._render_weather_sheet(
+        warning_context(replace(WARNING, identifier=identifier, parts=parts))
+    )
+    (page,) = document.pages
+    boxes = [b for b in page._page_box.descendants() if type(b).__name__ == "TextBox"]
+    # 7 mm of the paper stay free below, in CSS pixels.
+    assert max(b.position_y + b.height for b in boxes) <= (297 - 7) * 96 / 25.4
+    # Nothing of it is lost: the page has it whole once.
+    assert identifier in "".join(b.text for b in boxes)

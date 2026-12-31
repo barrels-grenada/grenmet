@@ -31,6 +31,9 @@ SYMBOLS = (
     (("heat",), "thermometer-sun"),
     (("dust", "haze", "smoke", "ash"), "haze"),
 )
+# Characters of an identifier that fit in its place in the foot, and in the one line of
+# the bar below it.
+IDENTIFIER_ROOM, BAR_ROOM = 60, 48
 # Messages between systems, which warn of nothing.
 TRAFFIC = {"Ack": "Acknowledgement", "Error": "Error report"}
 PRACTICE = {
@@ -107,10 +110,32 @@ def _map(part: WarningPart, colour: str) -> dict[str, Any] | None:
     }
 
 
+def _short(identifier: str, room: int = IDENTIFIER_ROOM) -> str:
+    """An identifier for the foot. The end tells messages of one sender apart."""
+    if len(identifier) <= room:
+        return identifier
+    return f"{identifier[: room - 25]}…{identifier[-24:]}"
+
+
+def _whole_reference(warning: PublishedWarning) -> str:
+    """The identifier, only when the foot has no room for all of it."""
+    whole = warning.identifier
+    return "" if _short(whole) == whole else whole
+
+
+def _advice_title(warning: PublishedWarning) -> str:
+    if warning.message in TRAFFIC or warning.ended:
+        return "What this message says"
+    if warning.message == "Cancel":
+        return "What the warning said"
+    return "Impacts and advice"
+
+
 def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
     cancelled = warning.message == "Cancel"
     level = part.colour if part.colour in LEVELS else ""
-    plain = cancelled or part.all_clear
+    traffic = TRAFFIC.get(warning.message)
+    plain = cancelled or part.all_clear or traffic is not None
     item: dict[str, Any] = {
         "number": 1,
         "title": part.event,
@@ -122,6 +147,8 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
     weather_sheet.name_alerts([item])
     if cancelled:
         item |= {"card": f"Cancelled: {part.event}", "action": "No longer in force"}
+    elif traffic:
+        item |= {"card": f"{traffic}: {part.event}", "action": "Not a warning"}
     elif part.all_clear:
         item |= {"card": f"All clear: {part.event}", "action": ""}
     if warning.status in PRACTICE:
@@ -137,8 +164,9 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
         ("Severity", "" if plain else part.severity),
         ("Urgency", "" if plain else part.urgency),
         ("Certainty", "" if plain else part.certainty),
-        ("Contact", issuer.contact if issuer else ""),
-        ("Website", issuer.web if issuer else ""),
+        ("Contact", part.contact),
+        ("Website", part.web),
+        ("Reference", _whole_reference(warning)),
     ]
     headline = part.headline.strip()
     description = part.description.strip()
@@ -217,15 +245,18 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
         "status": PRACTICE.get(
             warning.status, "" if warning.status == "Actual" else warning.status
         ),
-        "revision": warning.identifier,
+        "revision": _short(warning.identifier, BAR_ROOM),
         "advisories": [],
         "days": [],
         "row_height": 10.5,
         "parts": [_part(warning, part) for part in warning.parts],
         "reason": warning.reason.strip(),
-        "cancelled": cancelled,
+        "reason_title": "Why it was cancelled" if cancelled else "Note",
+        "ended": warning.ended,
+        "advice_title": _advice_title(warning),
+        "whole_reference": _whole_reference(warning),
         "foot_facts": [
-            ("Reference", warning.identifier),
+            ("Reference", _short(warning.identifier)),
             ("Message", (message | TRAFFIC).get(warning.message, "New warning")),
             ("Next update", "As required"),
             *reach,

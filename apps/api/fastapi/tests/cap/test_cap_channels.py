@@ -753,7 +753,8 @@ async def test_a_browser_alert_too_small_for_every_area_still_names_every_hazard
     await _run(db_async, cancel, "publish.push")
 
     body = json.loads(sent[0]["data"])["body"]
-    assert body == "Hazard 0; Hazard 1; Hazard 2"
+    # Equally strong warnings have no fixed order.
+    assert sorted(body.split("; ")) == ["Hazard 0", "Hazard 1", "Hazard 2"]
 
 
 NOT_PUBLIC = [

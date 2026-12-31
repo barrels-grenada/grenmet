@@ -9,7 +9,7 @@
   </div>
   {% set advice %}
       <div class="box">
-        <h2 class="head">{{ "What the warning said" if cancelled else "Impacts and advice" }}</h2>
+        <h2 class="head">{{ advice_title }}</h2>
         <div class="text" lang="{{ part.language }}">
           {% if part.headline %}<p class="say">{{ part.headline }}</p>{% endif %}
           {% if part.description %}<h3>What to expect</h3><p>{{ part.description }}</p>{% endif %}
@@ -40,8 +40,14 @@
   {% set likely = impact_box(part.matrix, [part.alert], "") if part.matrix else "" %}
   {% if reason and loop.first %}
   <section><div class="box">
-    <h2 class="head">Why it was cancelled</h2>
+    <h2 class="head">{{ reason_title }}</h2>
     <div class="text"><p>{{ reason }}</p></div>
+  </div></section>
+  {% endif %}
+  {% if ended and loop.first %}
+  <section><div class="box">
+    <h2 class="head">What was cancelled</h2>
+    <div class="text">{% for one in ended %}<p>{{ one }}</p>{% endfor %}</div>
   </div></section>
   {% endif %}
   {% if part.long %}
@@ -54,8 +60,8 @@
 </div>
 {% else %}
 <section><div class="box">
-  <h2 class="head">{{ "Why it was cancelled" if reason else "This message" }}</h2>
-  <div class="text"><p>{{ reason or "This message has no text of its own. See weather.gd for the warnings in force." }}</p></div>
+  <h2 class="head">{{ reason_title if reason else "This message" }}</h2>
+  <div class="text"><p>{{ reason or "This message has no text of its own. See weather.gd for the warnings in force." }}</p>{% if whole_reference %}<p>Reference: {{ whole_reference }}</p>{% endif %}</div>
 </div></section>
 {% endfor %}
 {% endblock %}

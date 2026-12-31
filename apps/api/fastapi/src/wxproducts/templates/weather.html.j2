@@ -13,7 +13,7 @@
   <div class="foot">
     <div class="foot-facts">
       {% for label, value in foot_facts or (("Reference", product_code), ("Forecaster", forecaster or "—"), ("Next update", next_update or "As required"), ("Telephone", contact.Phone), ("Email", contact.Email), ("Website", contact.Website)) %}
-      <div><span class="label">{{ label }}</span><b{% if value | length > 60 %} class="long-value"{% endif %}>{{ value }}</b></div>
+      <div><span class="label">{{ label }}</span><b{% if value | length > 40 %} class="long-value"{% endif %}>{{ value }}</b></div>
       {% endfor %}
     </div>
     <div class="foot-bar"><span>{% if issuer %}Republished by the {% endif %}Grenada Meteorological Service, Maurice Bishop International Airport</span><span>{{ revision }} · <span class="page">Page </span></span></div>

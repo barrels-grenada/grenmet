@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap.admin_lists import get_or_create_settings
 from src.cap.models import (
     CapAlert,
     CapInfo,
@@ -209,7 +210,8 @@ async def test_an_imported_warning_keeps_its_sender(
     issuer = printed[0].issuer
     assert issuer is not None
     # Without a name, the address the message was sent from.
-    assert (issuer.name, issuer.contact) == (alert.sender, "+1 868 555 0100")
+    assert issuer.name == alert.sender
+    assert printed[0].parts[0].contact == "+1 868 555 0100"
 
     info.sender_name = "Another Met Service"
     await db_async.commit()
@@ -223,3 +225,76 @@ async def test_our_own_warning_has_no_other_issuer(
 ) -> None:
     await publish(db_async, await _add_published_alert(db_async))
     assert printed[0].issuer is None
+    assert printed[0].parts[0].contact == ""
+
+
+async def add_part(session: AsyncSession, alert: CapAlert, **values: str) -> None:
+    session.add(
+        CapInfo(
+            alert_id=alert.id,
+            sequence=2,
+            event="Flood",
+            urgency="Expected",
+            severity=CapSeverity.SEVERE,
+            certainty="Likely",
+            headline="Flood",
+            description="Rivers rise.",
+            **values,
+        )
+    )
+    await session.commit()
+
+
+async def test_each_part_of_an_imported_warning_has_its_own_contact(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    alert = await _add_published_alert(db_async)
+    alert.import_source = "feed"
+    await add_part(db_async, alert, contact="Flood desk", web="https://flood.example")
+    await publish(db_async, alert)
+    told = {part.event: (part.contact, part.web) for part in printed[0].parts}
+    assert told == {
+        "Flood": ("Flood desk", "https://flood.example"),
+        "Heavy rain": ("", ""),
+    }
+
+
+async def test_an_imported_warning_without_a_sender_does_not_name_us(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    """The import fills in the sender of our settings, and notes the broken file."""
+    settings = await get_or_create_settings(session=db_async)
+    alert = await _add_published_alert(db_async)
+    alert.import_source, alert.sender = "manual", settings.sender
+    alert.schema_conformant = False
+    await db_async.commit()
+    await publish(db_async, alert)
+    assert printed[0].issuer is not None
+    assert printed[0].issuer.name == "Sender not given"
+
+
+async def test_a_cancel_with_its_own_text_lists_what_it_ended(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    rain = await _add_published_alert(db_async)
+    seas = await _add_published_alert(db_async)
+    await rename(db_async, seas, "Rough seas")
+    rain.lifecycle_state = seas.lifecycle_state = CapLifecycleState.CANCELLED
+    cancel = await cancel_of(db_async, rain, seas)
+    await add_part(db_async, cancel)
+    await publish(db_async, cancel)
+    assert [part.event for part in printed[0].parts] == ["Flood"]
+    assert sorted(printed[0].ended) == [
+        "Heavy rain for Grenada",
+        "Rough seas for Grenada",
+    ]
+
+
+async def test_the_note_of_an_error_message_is_printed(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    alert = await _add_published_alert(db_async)
+    alert.msg_type, alert.note = CapMessageType.ERROR, "The polygon is not closed."
+    await db_async.commit()
+    await publish(db_async, alert)
+    assert printed[0].reason == "The polygon is not closed."

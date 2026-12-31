@@ -447,6 +447,10 @@ test("staging and production pass integrations to the intended services", () => 
         model.services["web-gmsadmin"].environment.HR_APP_URL,
         `https://hr.${baseDomain}`
       );
+      assert.equal(
+        model.services["web-gmsadmin"].environment.OPS_APP_URL,
+        `https://ops.${baseDomain}`
+      );
       // The worker sends notification emails and drops a link to an app it
       // does not know, so it needs the HR origin too.
       assert.equal(

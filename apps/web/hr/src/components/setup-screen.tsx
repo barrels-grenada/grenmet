@@ -12,7 +12,7 @@ export function BackLink({
 }) {
   return (
     <Link
-      className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+      className="inline-flex min-h-11 min-w-11 items-center text-sm underline underline-offset-4"
       href={href as Route}
     >
       {children}

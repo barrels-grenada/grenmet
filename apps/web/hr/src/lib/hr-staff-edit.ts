@@ -18,7 +18,8 @@ export type StaffEditOutcome =
 
 const STEP_UP = /two-step verification|authenticator/iu;
 
-async function guarded(
+/** One write on a staff record; a 403 that asks for a fresh code is told apart. */
+export async function guarded(
   scope: string,
   call: () => Promise<unknown>,
   message: string

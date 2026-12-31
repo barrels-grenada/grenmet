@@ -60,6 +60,17 @@ describe("proxy", () => {
   });
 });
 
+it("leaves a signed-out call of a service page to its own route", () => {
+  const { origin } = request("/").nextUrl;
+  const response = proxy(
+    new NextRequest(`${origin}/api/v1/stores/requisitions/9f0c/submit`, {
+      method: "POST",
+    })
+  );
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(response.headers.get("location")).toBeNull();
+});
+
 describe("posts without a session cookie", () => {
   const { host, origin } = request("/").nextUrl;
   const otherOrigin = origin.replace("http:", "https:");
@@ -92,6 +103,10 @@ describe("posts without a session cookie", () => {
     ["log/olg_1/airport", "/gaa/log/airports"],
     ["handovers/h_1/acknowledge", "/gaa/log/handovers/h_1"],
     ["handovers/h_1/take-back", "/gaa/log/handovers/h_1"],
+    ["requests/r_1/change", "/gaa/requests/r_1"],
+    ["requests/found-items", "/gaa/requests/found-items"],
+    ["requests/found-items/i_1/change", "/gaa/requests/found-items/i_1"],
+    ["requests/settings", "/gaa/requests/settings"],
   ])("%s", (route, page) => {
     const path = `gaa/${route}`;
 

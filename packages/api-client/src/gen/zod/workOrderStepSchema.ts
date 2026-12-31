@@ -23,4 +23,6 @@ export const workOrderStepSchema = z.enum([
   "cancelled",
   "edited",
   "finding_solved",
+  "finding_changed",
+  "finding_accepted",
 ]);

@@ -1,4 +1,11 @@
-import { act, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -24,14 +31,14 @@ vi.mock("@barrelsgd/theme/components/preferences-provider", () => {
       selector(state),
   };
 });
-// AdminShell is an async Server Component (it reads cookies): render the
-// kit's own frame with fixed values instead.
-vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
+// ServicesShell is an async Server Component (it reads cookies and the rights): render
+// the kit's own frame with fixed values instead.
+vi.mock("@/components/services/services-shell", async () => {
   const { AdminShellFrame } = await import(
     "@barrelsgd/admin-kit/components/admin-shell-frame"
   );
   return {
-    AdminShell: (props: Parameters<typeof AdminShellFrame>[0]) => (
+    ServicesShell: (props: Parameters<typeof AdminShellFrame>[0]) => (
       <AdminShellFrame
         {...props}
         collapsible="icon"
@@ -42,10 +49,16 @@ vi.mock("@barrelsgd/admin-kit/components/admin-shell", async () => {
   };
 });
 
+const fieldMenu = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/field-menu", () => ({
+  fieldMenuSoon: fieldMenu,
+  NO_FIELD_WORK: { inspections: false, work: false },
+}));
+
 import { opsNavigation, Shell } from "./shell";
 
-const ids = (org?: string, safety?: boolean) =>
-  opsNavigation(org, safety).flatMap((g) => g.items.map((i) => i.id));
+const ids = (org?: string, menu = { requests: false, safety: false }) =>
+  opsNavigation(org, menu).flatMap((g) => g.items.map((i) => i.id));
 
 describe("ops shell", () => {
   it("offers only the organisation list before an organisation is chosen", () => {
@@ -63,22 +76,49 @@ describe("ops shell", () => {
     ]);
   });
 
-  it("shows Safety only to a person who may read it", () => {
-    expect(ids("gaa", true)).toEqual([...ids("gaa"), "safety"]);
-    expect(ids(undefined, true)).toEqual(["organisations"]);
+  it("shows Requests and Safety only to a person who may read them", () => {
+    const own = ids("gaa");
+    expect(ids("gaa", { requests: true, safety: false })).toEqual([
+      ...own,
+      "requests",
+    ]);
+    const both = { requests: true, safety: true };
+    expect(ids("gaa", both)).toEqual([...own, "requests", "safety"]);
+    expect(ids(undefined, both)).toEqual(["organisations"]);
   });
 
-  it("draws the admin shell with its main, user and sign-out", () => {
+  it.each([
+    ["Inspections", "inspections"],
+    ["Work orders", "work"],
+  ])("shows %s only to a person who may read them", async (name, part) => {
+    for (const may of [true, false]) {
+      fieldMenu.mockResolvedValueOnce({ [part]: may });
+      const { unmount } = render(
+        await Shell({
+          children: null,
+          account: "a1",
+          email: "a@b.test",
+          org: "gaa",
+          title: "Now",
+        })
+      );
+      const links = screen.queryAllByRole("link", { name });
+      expect(links.length > 0).toBe(may);
+      unmount();
+    }
+  });
+
+  it("draws the admin shell with its main, user and sign-out", async () => {
+    fieldMenu.mockResolvedValueOnce({ inspections: false, work: false });
     render(
-      <Shell
-        account="a1"
-        email="a@b.test"
-        name="Ada"
-        org="gaa"
-        title="GAA, incidents"
-      >
-        <p>Page</p>
-      </Shell>
+      await Shell({
+        children: <p>Page</p>,
+        account: "a1",
+        email: "a@b.test",
+        name: "Ada",
+        org: "gaa",
+        title: "GAA, incidents",
+      })
     );
     const main = screen.getByRole("main");
     expect(within(main).getByText("Page")).toBeInTheDocument();
@@ -89,11 +129,68 @@ describe("ops shell", () => {
     expect(screen.getAllByText("Ada").length).toBeGreaterThan(0);
   });
 
-  it("keeps the wall screen free of chrome", () => {
+  it("shows a mark that belongs to no organisation", async () => {
     render(
-      <Shell account="a1" email="a@b.test" org="gaa" title="GAA, now" wall>
-        <p>Picture</p>
-      </Shell>
+      await Shell({
+        children: null,
+        account: "a1",
+        email: "a@b.c",
+        org: "gaa",
+        title: "T",
+      })
+    );
+    const [home] = screen.getAllByRole("link", { name: "Ops home" });
+    expect(home).toHaveTextContent("OOps");
+    expect(home?.querySelector("img, svg")).toBeNull();
+  });
+
+  it.each(["Toggle Sidebar", "More"])(
+    "closes the phone sidebar with Escape after opening it from %s",
+    async (name) => {
+      vi.stubGlobal("innerWidth", 390);
+      try {
+        const { unmount } = render(
+          await Shell({
+            children: null,
+            account: "a1",
+            email: "a@b.test",
+            title: "Ops",
+          })
+        );
+        try {
+          const trigger = screen.getByRole("button", { name });
+          trigger.focus();
+          // jsdom does not perform the native click from Enter or move focus on Tab.
+          fireEvent.click(trigger, { detail: 0 });
+          const sidebar = screen.getByRole("dialog", { name: "Sidebar" });
+          const link = within(sidebar).getByRole("link", {
+            name: "Your organisations",
+          });
+          link.focus();
+          expect(link).toHaveFocus();
+
+          fireEvent.keyDown(link, { key: "Escape" });
+
+          await waitFor(() => expect(sidebar).not.toBeInTheDocument());
+        } finally {
+          unmount();
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+  );
+
+  it("keeps the wall screen free of chrome", async () => {
+    render(
+      await Shell({
+        children: <p>Picture</p>,
+        account: "a1",
+        email: "a@b.test",
+        org: "gaa",
+        title: "GAA, now",
+        wall: true,
+      })
     );
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByText("a@b.test")).toBeNull();
@@ -110,9 +207,14 @@ describe("ops shell", () => {
       this.open = true;
     };
     render(
-      <Shell account="a1" email="a@b.test" org="gaa" title="GAA, now" wall>
-        <p>Picture</p>
-      </Shell>
+      await Shell({
+        account: "a1",
+        children: <p>Picture</p>,
+        email: "a@b.test",
+        org: "gaa",
+        title: "GAA, now",
+        wall: true,
+      })
     );
     await act(() => vi.advanceTimersByTimeAsync(59 * 60_000));
     expect(screen.queryByRole("dialog")).toBeNull();

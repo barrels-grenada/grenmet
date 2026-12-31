@@ -18,8 +18,8 @@ The organisation and the pairing binding identify the station independently of t
 station registry. The device is not part of the key, so a replacement that sends the
 same readings again gets duplicates.
 `station_readings.py` inserts in key order and compares repeats with the committed
-winner. The route asks for the device again after the body has been read, directly before
-storing: a device that was removed, has expired or whose organisation was suspended during
+winner. The route asks for the device again after the body has been read, before storing,
+and once more after storing, directly before the commit: a device that was removed, has expired or whose organisation was suspended during
 the upload stores nothing. **Decision:** a removal in the moment between that check and the
 commit does not stop the batch, because closing that gap would hold a lock across two
 databases. The route commits the batch before updating the device's `last_upload_at`

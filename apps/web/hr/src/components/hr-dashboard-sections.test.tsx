@@ -31,7 +31,7 @@ describe("LeaveToApprove", () => {
             ],
           },
         }}
-        reviewHref="https://admin.example.test/hr/approvals"
+        reviewHref="/gaa/approvals"
       />
     );
     expect(screen.getByText("Test Person")).toBeInTheDocument();
@@ -39,8 +39,8 @@ describe("LeaveToApprove", () => {
     expect(screen.getByText("1 waiting · oldest 3 days")).toBeInTheDocument();
     expect(screen.getByText(TWO_MORE)).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Review in GMS Admin" })
-    ).toHaveAttribute("href", "https://admin.example.test/hr/approvals");
+      screen.getByRole("link", { name: "Open approvals" })
+    ).toHaveAttribute("href", "/gaa/approvals");
   });
 
   it("counts requests it cannot place, without naming anyone", () => {
@@ -50,7 +50,7 @@ describe("LeaveToApprove", () => {
           ok: true,
           value: { items: [], elsewhere: 3, oldestDays: null },
         }}
-        reviewHref="https://admin.example.test/hr/approvals"
+        reviewHref="/gaa/approvals"
       />
     );
     expect(screen.getByText(THREE_MORE)).toBeInTheDocument();

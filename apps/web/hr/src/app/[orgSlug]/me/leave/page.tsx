@@ -2,6 +2,7 @@ import type { LeaveRequestPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { NoAccess } from "@/components/no-access";
 import {
   AllOrganisationsLink,
@@ -9,6 +10,7 @@ import {
   OrganisationPage,
 } from "@/components/organisation-page";
 import { loadMyLeaveRequests } from "@/lib/hr-my-leave";
+import { canChangeLeave } from "@/lib/leave-request-state";
 import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requireSession } from "@/lib/session";
@@ -21,6 +23,7 @@ export const dynamic = "force-dynamic";
 
 interface MyLeaveProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ sent?: string | string[] }>;
 }
 
 const STATUS: Record<
@@ -56,7 +59,10 @@ function daysWords(days: string): string {
  * `/<orgSlug>/me/leave`, with a link to the request form (`./new`). Signature
  * and co-approvers are not asked yet (#2273).
  */
-export default async function MyLeavePage({ params }: MyLeaveProps) {
+export default async function MyLeavePage({
+  params,
+  searchParams,
+}: MyLeaveProps) {
   const { orgSlug } = await params;
   const session = await requireSession(`/${orgSlug}/me/leave`);
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);
@@ -122,8 +128,17 @@ export default async function MyLeavePage({ params }: MyLeaveProps) {
           ) : null}
         </div>
       </header>
+      {(await searchParams).sent === "1" ? (
+        <DoneMessage>
+          Your leave request was sent and is waiting for approval.
+        </DoneMessage>
+      ) : null}
       {load.ok ? (
-        <Requests count={load.list.count} requests={load.list.data} />
+        <Requests
+          count={load.list.count}
+          orgSlug={organisation.slug}
+          requests={load.list.data}
+        />
       ) : (
         <Unavailable notEmployed={load.reason === "not-employed"} />
       )}
@@ -149,9 +164,11 @@ function Unavailable({ notEmployed }: { notEmployed: boolean }) {
 
 function Requests({
   count,
+  orgSlug,
   requests,
 }: {
   count: number;
+  orgSlug: string;
   requests: LeaveRequestPublic[];
 }) {
   return (
@@ -187,7 +204,18 @@ function Requests({
                   </p>
                   {request.workflow_status === "RETURNED" &&
                   request.returned_reason ? (
-                    <p>Reason returned: {request.returned_reason}</p>
+                    <p className="wrap-anywhere">
+                      Reason returned: {request.returned_reason}
+                    </p>
+                  ) : null}
+                  {canChangeLeave(request) ? (
+                    <Link
+                      aria-label={`Change and send ${codeLabel(request.leave_type)} from ${formatRecordDate(request.start_date)}`}
+                      className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                      href={`/${orgSlug}/me/leave/${request.id}` as Route}
+                    >
+                      Change and send
+                    </Link>
                   ) : null}
                 </div>
                 <Badge variant={status.variant}>{status.label}</Badge>

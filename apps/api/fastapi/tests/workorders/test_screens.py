@@ -14,6 +14,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
+from src.auth.models import User
 from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
 from src.integration_events import EventCatalogue
@@ -22,7 +23,7 @@ from src.storage import service as storage
 from src.storage import uploads
 from src.storage.models import OrgUpload
 from src.utils.datetime import utc_now
-from src.workorders import service
+from src.workorders import photos, service
 from src.workorders.models import WorkOrder, WorkOrderEvent, WorkOrderLine
 from src.workorders.register import DOMAIN
 from tests.incidents.test_attachments_and_links import _upload
@@ -181,6 +182,41 @@ async def test_me_names_the_keys_held(
     assert res.status_code == 404
 
 
+async def test_an_officer_takes_an_open_order(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    order = await create(async_client, w, "orders", **ORDER)
+    url = f"{API}/orders/{order['id']}"
+    officer = w.headers(w.officer)
+
+    async def take(user: User, version: int = 1, **headers: str) -> httpx.Response:
+        return await post(
+            async_client,
+            f"{url}/take",
+            headers=w.headers(user) | headers,
+            json={"version": version},
+        )
+
+    assert (await take(w.reporter)).status_code == 403
+    press = {"Idempotency-Key": "one press"}
+    taken = await _ok(await take(w.officer, **press))
+    assert (taken["status"], taken["version"]) == ("assigned", 2)
+    assert taken["assigned_to"] == str(w.officer.id)
+    step = taken["history"][-1]
+    assert (step["what"], step["by"]) == ("assigned", str(w.officer.id))
+    # The same press again is no second try; somebody else comes too late.
+    assert await _ok(await take(w.officer, **press)) == taken
+    assert (await take(w.manager)).status_code == 409
+    late = await take(w.manager, version=2)
+    assert late.status_code == 409
+    assert "open" in late.json()["detail"]
+    started = await post(
+        async_client, f"{url}/start", headers=officer, json={"version": 2}
+    )
+    assert (await _ok(started))["status"] == "in_progress"
+
+
 # --- W2, W4, W11: ticks, history, the phone's time -----------------------------------------
 
 
@@ -221,6 +257,70 @@ async def test_ticks_made_without_signal_all_arrive(
     # The late repeat of a tick is no error after completion either.
     late = await tick(async_client, f"{url}/checks/{first['id']}", headers=officer)
     assert (done["status"], late.status_code) == ("done", 200)
+
+
+async def test_the_newest_change_of_a_tick_counts(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await world(db_async, async_client)
+    checks = [{"label": "Safe", "required": True}]
+    template = await create(
+        async_client, w, "templates", **{**TEMPLATE, "checks": checks}
+    )
+    order = await create(async_client, w, "orders", **ORDER, template_id=template["id"])
+    url = await _assigned(async_client, w, order["id"])
+    officer = w.headers(w.officer)
+    now = utc_now().replace(microsecond=0)
+
+    async def sent(done: bool, minutes: int) -> bool:
+        """Set the item ``minutes`` ago; whether it is done now."""
+        row = await _ok(
+            await tick(
+                async_client,
+                f"{url}/checks/{order['checks'][0]['id']}",
+                headers=officer,
+                done=done,
+                occurred_at=(now - timedelta(minutes=minutes)).isoformat() + "Z",
+            )
+        )
+        return row["checks"][0]["done_by"] is not None
+
+    # Ticked 30 minutes ago and cleared 20 minutes ago; the tick arrives last.
+    assert await sent(False, 20) is False
+    assert await sent(True, 30) is False
+    assert await sent(True, 10) is True
+    # Setting what is set already is a change too: it is the newest word on the item.
+    assert await sent(True, 4) is True
+    assert await sent(False, 8) is True
+
+    await _ok(
+        await post(async_client, f"{url}/start", headers=officer, json={"version": 2})
+    )
+    await _ok(
+        await post(
+            async_client, f"{url}/complete", headers=officer, json={"version": 3}
+        )
+    )
+    # An older change is no error on a completed order; a newer one is.
+    assert await sent(False, 8) is True
+    late = await tick(
+        async_client,
+        f"{url}/checks/{order['checks'][0]['id']}",
+        headers=officer,
+        done=False,
+    )
+    assert late.status_code == 409
+    for step, body in (
+        ("close", {"version": 4}),
+        ("reopen", {"version": 5}),
+    ):
+        await _ok(
+            await post(
+                async_client, f"{url}/{step}", headers=w.headers(w.manager), json=body
+            )
+        )
+    # A tick from before the reopening does not count for the new round of work.
+    assert await sent(True, 1) is False
 
 
 async def test_the_history_keeps_reasons_names_and_both_times(
@@ -639,6 +739,205 @@ async def test_a_failing_store_leaves_the_order_with_photo_missing(
     assert row["status"] == "open"
     assert row["lines"][0]["photo_missing"] is True
     assert row["lines"][0]["file_id"] is None
+
+
+async def test_a_copy_given_up_leaves_no_object(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    _, message_id = await _one_photo(db_async, w, store)
+    write = store.put_object
+
+    def stored_then_lost(key: str, data: bytes, **more: Any) -> None:
+        write(key, data, **more)
+        raise RuntimeError("the answer was lost")
+
+    topics = [COPY, photos.DISCARD_TOPIC]
+    now = utc_now()
+
+    async def give_up() -> None:
+        nonlocal now
+        for _ in range(outbox.MAX_ATTEMPTS):
+            now += timedelta(hours=2)
+            await outbox.drain(db_async, only_topics=[COPY], now=now)
+
+    async def retry() -> None:
+        row = await db_async.get(outbox.Outbox, message_id, populate_existing=True)
+        assert row is not None
+        assert row.status == "dead"
+        outbox.rearm(row, now)
+        await db_async.commit()
+
+    with monkeypatch.context() as failing:
+        failing.setattr(store, "put_object", stored_then_lost)
+        await give_up()
+        # Not at once: a call that was given up may still be writing.
+        await outbox.drain(db_async, only_topics=topics, now=utc_now())
+        assert len(store.objects) == 1
+        # Waiting to be copied again: its object is not touched.
+        await retry()
+        await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=now)
+        assert len(store.objects) == 1
+        await give_up()
+        await outbox.drain(db_async, only_topics=topics, now=now)
+        assert store.objects == {}
+    # An operator's retry works afterwards, and what it wrote stays.
+    await retry()
+    await outbox.drain(db_async, only_topics=topics, now=now)
+    assert len(store.objects) == 1
+    copy = await db_async.get(OrgUpload, message_id)
+    assert copy is not None
+    await uploads.discard_copy(
+        db_async, message_id, organisation_id=w.org, purpose=photos.PURPOSE
+    )
+    assert set(store.objects) == {copy.object_key}
+
+
+@pytest.mark.parametrize("ended", ["hidden", "refused"])
+async def test_a_later_try_without_a_copy_removes_what_an_earlier_one_wrote(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+    ended: str,
+) -> None:
+    w = await world(db_async, async_client)
+    officer = w.owner.id
+    order_id, message_id = await _one_photo(db_async, w, store)
+    write = store.put_object
+
+    def stored_then_lost(key: str, data: bytes, **more: Any) -> None:
+        write(key, data, **more)
+        raise RuntimeError("the answer was lost")
+
+    with monkeypatch.context() as failing:
+        failing.setattr(store, "put_object", stored_then_lost)
+        await outbox.drain(db_async, only_topics=[COPY])
+    assert len(store.objects) == 1
+    line = await db_async.scalar(
+        select(WorkOrderLine).where(WorkOrderLine.order_id == order_id)
+    )
+    assert line is not None
+    if ended == "hidden":
+        await service.hide_line(
+            db_async, w.org, order_id, line.id, officer, "Wrong photo"
+        )
+    else:
+        source = await db_async.get(OrgUpload, line.source_file_id)
+        assert source is not None
+        source.status = "pending"
+    await db_async.commit()
+    later = utc_now() + timedelta(hours=2)
+    await outbox.drain(db_async, only_topics=[COPY], now=later)
+    copy = await db_async.get(outbox.Outbox, message_id, populate_existing=True)
+    assert copy is not None
+    assert copy.status == "done"
+    assert len(store.objects) == 1
+    await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=later)
+    assert store.objects == {}
+
+
+async def test_a_clean_up_that_storage_refuses_is_tried_again_later(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    _, message_id = await _one_photo(db_async, w, store)
+    # Retention has deleted the message of the copy: nobody can start it again.
+    copy = await db_async.get(outbox.Outbox, message_id)
+    assert copy is not None
+    await db_async.delete(copy)
+    _, key = uploads.object_key(
+        w.org, "workorders", photos.PURPOSE, "jpg", upload_id=message_id
+    )
+    store.put_object(key, b"x")
+    await outbox.enqueue(
+        db_async,
+        topic=photos.DISCARD_TOPIC,
+        organisation_id=w.org,
+        dedupe_key=str(message_id),
+        payload={"copy_id": str(message_id), "next_days": 1},
+    )
+    await db_async.commit()
+
+    def down(_key: str) -> None:
+        raise RuntimeError("storage is down")
+
+    now = utc_now()
+    with monkeypatch.context() as failing:
+        failing.setattr(store, "delete_object", down)
+        for _ in range(outbox.MAX_ATTEMPTS):
+            now += timedelta(hours=2)
+            await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=now)
+    assert set(store.objects) == {key}
+    again = await db_async.scalar(
+        select(outbox.Outbox).where(
+            outbox.Outbox.topic == photos.DISCARD_TOPIC,
+            outbox.Outbox.organisation_id == w.org,
+            outbox.Outbox.status == "pending",
+        )
+    )
+    assert again is not None
+    assert again.payload["next_days"] == 2
+    now += timedelta(days=2)
+    await outbox.drain(db_async, only_topics=[photos.DISCARD_TOPIC], now=now)
+    assert store.objects == {}
+
+
+async def test_a_copy_cut_off_by_the_end_of_the_run_is_tried_again(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    w = await world(db_async, async_client)
+    order_id, message_id = await _one_photo(db_async, w, store)
+    reading, finish = threading.Event(), threading.Event()
+
+    def slow(_key: str) -> bytes | None:
+        reading.set()
+        finish.wait(20)
+        return None
+
+    async def run() -> None:
+        async with async_session_factory() as session:
+            await outbox.drain(session, only_topics=[COPY])
+
+    with monkeypatch.context() as cut:
+        cut.setattr(store, "get_object", slow)
+        try:
+            # The worker ends a job over its time by cancelling it.
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(run(), timeout=2)
+            assert reading.is_set()
+            assert not finish.is_set()
+        finally:
+            finish.set()
+    row = await db_async.scalar(
+        select(outbox.Outbox)
+        .where(outbox.Outbox.id == message_id)
+        .with_for_update(nowait=True)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None
+    assert (row.status, row.attempts) == ("pending", 0)
+    line = await db_async.scalar(
+        select(WorkOrderLine)
+        .where(WorkOrderLine.order_id == order_id)
+        .with_for_update(nowait=True)
+        .execution_options(populate_existing=True)
+    )
+    assert line is not None
+    assert (line.file_id, line.photo_missing) == (None, False)
+    await db_async.commit()
+    await outbox.drain(db_async, only_topics=[COPY])
+    await db_async.refresh(line)
+    assert line.file_id == message_id
 
 
 # --- W7: a solved finding closes its order ----------------------------------------------------

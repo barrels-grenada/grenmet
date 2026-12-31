@@ -15,6 +15,7 @@ from src.aviationmet import service_handover
 from src.aviationmet.models import ShiftHandover, ShiftHandoverAcceptance
 from src.config import settings
 from src.feature_flags import service as flags
+from src.organisations import service
 from src.organisations.models import MembershipRole
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_warning_routes import API, World, _grant, _world
@@ -102,6 +103,7 @@ async def test_two_people_sign_a_handover(
     assert accepted.json()["created_by_name"] == "Test User"
     assert accepted.json()["accepted_by_name"] == "Test User"
     assert accepted.json()["remark"] == "Talked through the fault"
+    await _grant(db_async, world.org_id, world.owner, "aviationmet-shift")
     again = await async_client.post(url, headers=world.h(world.owner), json=READ)
     assert again.status_code == 409, again.text
 
@@ -142,6 +144,39 @@ async def test_only_met_office_roles_read_it(
     for path in ("warnings", "tafs", "briefings"):
         shut = await async_client.get(f"{API}/{path}", headers=world.h(observer))
         assert shut.status_code == 403, shut.text
+
+
+@pytest.mark.parametrize("role", [MembershipRole.OWNER, MembershipRole.ADMIN])
+async def test_an_administrator_signs_only_with_the_shift_role(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, role: MembershipRole
+) -> None:
+    world, observer, _ = await _staffed(db_async)
+    chief = await make_user(db_async)
+    await service.add_member(
+        db_async,
+        organisation_id=world.org_id,
+        user_id=chief.id,
+        role=role,
+        skip_email_check=True,
+    )
+    await db_async.commit()
+    made = await _write(async_client, world, observer, _body())
+    accept = f"{HANDOVERS}/{made['id']}/accept"
+
+    async def allowed() -> dict[str, bool]:
+        page = await async_client.get(HANDOVERS, headers=world.h(chief))
+        assert page.status_code == 200, page.text
+        return {key: page.json()[key] for key in ("can_write", "can_accept")}
+
+    assert await allowed() == {"can_write": False, "can_accept": False}
+    refused = await async_client.post(accept, headers=world.h(chief), json=READ)
+    assert refused.status_code == 403, refused.text
+    await _refused(async_client, world, chief, _body(made["id"], 1), 403)
+
+    await _grant(db_async, world.org_id, chief, "aviationmet-shift")
+    assert await allowed() == {"can_write": True, "can_accept": True}
+    signed = await async_client.post(accept, headers=world.h(chief), json=READ)
+    assert signed.status_code == 200, signed.text
 
 
 async def test_an_open_fault_is_answered_for_until_it_is_closed(

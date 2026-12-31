@@ -33,6 +33,8 @@ class WorkOrderOpenPayload(WorkOrderInput):
     request_id: Reference | None = None
     #: Higher for every new request of one source. Without it the order of arrival counts.
     request_number: int | None = Field(default=None, ge=1, le=2_147_483_647)
+    #: The changes of the source this request knows of; its later news counts on.
+    change_number: int | None = Field(default=None, ge=0, le=2_147_483_647)
     title: Label
     description: str = Field(max_length=10000)
     place: str | None = Field(default=None, max_length=200)
@@ -95,6 +97,9 @@ async def open_order(session: AsyncSession, message: outbox.OutboxMessage) -> No
         latitude=body.latitude,
         longitude=body.longitude,
     )
+    order.source_change = body.change_number
+    order.source_priority = body.priority.value
+    order.source_solve_before = body.solve_before
     await photos.request_copies(session, order, body.photo_ids)
     _remember(session, body, order)
 

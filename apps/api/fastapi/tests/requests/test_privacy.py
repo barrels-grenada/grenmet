@@ -58,7 +58,13 @@ async def _remove_expired(db: AsyncSession) -> None:
 COLLECTOR = "Pat Relative"
 
 
-async def _collected(desk: Desk, request_id: str) -> str:
+async def _collected(
+    desk: Desk,
+    request_id: str,
+    *,
+    by: str = COLLECTOR,
+    description: str = "Blue backpack",
+) -> str:
     """A found item matched to the request and handed over."""
     owner = desk.owner_headers
     made = await desk.post(
@@ -66,7 +72,7 @@ async def _collected(desk: Desk, request_id: str) -> str:
         owner,
         {
             "category": "bag",
-            "description": "Blue backpack",
+            "description": description,
             "found_on": PAST,
             "place_found": "Gate 2",
             "storage_place": "Shelf 4",
@@ -77,10 +83,26 @@ async def _collected(desk: Desk, request_id: str) -> str:
     given = await desk.post(
         f"/found-items/{item_id}/hand-over",
         owner,
-        {"handed_over_to": COLLECTOR, "identity_checked": True},
+        {"handed_over_to": by, "identity_checked": True},
     )
     assert given.status_code == 200, given.text
     return item_id
+
+
+async def test_an_export_keeps_each_item_with_its_collector(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = "two-items@example.com"
+    request_id = await desk.request_id(email=address)
+    await _collected(desk, request_id, by="Zoe First", description="Red umbrella")
+    await _collected(desk, request_id, by="Abel Second", description="Black coat")
+    exported = await desk.post(
+        "/people/export", await desk.keeper(), {"email": address}
+    )
+    [record] = exported.json()["requests"]
+    assert record["collected_items"] == ["Red umbrella", "Black coat"]
+    assert record["collected_by"] == ["Zoe First", "Abel Second"]
 
 
 async def test_export_then_erase_one_person(

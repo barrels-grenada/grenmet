@@ -32,7 +32,7 @@ export async function confirmPayStepUpAction(
   }
   const code = parseStepUpCode(data);
   const result = code
-    ? await confirmStepUp(session.accessToken, code)
+    ? await confirmStepUp(session.accessToken, code, "view_pay")
     : "malformed";
   redirect(
     (result === "verified" ? back : `${back}?step_up=${result}`) as Route

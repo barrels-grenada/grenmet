@@ -3,8 +3,10 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.auth.constants import SCANNER_APP_NAME
 from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+
+#: As ``src.auth.constants`` says it: this file may not import it (a loop), a test compares.
+SCANNER_APP_NAME = "Scanner"
 
 DOMAIN = Domain(
     name="ticketing",

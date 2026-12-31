@@ -21,6 +21,7 @@ from fastapi import APIRouter
 
 from src import database, outbox
 from src.audit import registry
+from src.auth import constants
 from src.contacts.models import Contact, ContactConsent
 from src.domain_manifest import Domain, Mount, WorkerJob, resolve_router
 from src.domains import (
@@ -41,6 +42,7 @@ from src.model_registry import TRACKED_SCHEMAS
 from src.module_layers import PRODUCT_MODULES
 from src.notifications import events
 from src.orm import Base
+from src.ticketing import register
 
 # The worker imports the outbox handler modules, which register their topics.
 import_module("src.worker.main")
@@ -238,6 +240,10 @@ def test_the_shared_list_imports_no_domain_code() -> None:
         assert {m for m in imported if m.startswith("src.")} == {
             "src.domain_manifest"
         }, domain.name
+
+
+def test_the_scanner_has_one_name() -> None:
+    assert register.SCANNER_APP_NAME == constants.SCANNER_APP_NAME
 
 
 def test_manifest_routers_are_import_paths() -> None:

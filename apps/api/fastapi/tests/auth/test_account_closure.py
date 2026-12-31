@@ -190,7 +190,7 @@ async def test_the_mail_names_the_date_and_the_way_back(
     assert mail.payload["to_email"] == user.email
     text = " ".join(mail.payload["props"]["paragraphs"])
     assert f"{(closure.wipe_at - timedelta(hours=4)):%B %Y}" in text
-    assert "Someone else closed it" in text
+    assert "Somebody else did" in text
     assert mail.payload["props"]["primary"]["url"].endswith("/restore")
 
 

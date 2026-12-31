@@ -34,6 +34,7 @@ const { default: PersonPage } = await import("./page");
 
 const PATTERN_GRANT_REVOKE = /Grant|Revoke/u;
 const PATTERN_CLOSED_UNTIL = /29 January 2027/u;
+const PATTERN_SUPERUSER_CAN = /A superuser can restore it/u;
 const PATTERN_CONSOLE_STAFF = /console-staff/u;
 
 const ROW_PATTERN_0 = PATTERN_CONSOLE_STAFF;
@@ -50,6 +51,14 @@ const USER = {
   registration_pending: false,
 };
 
+const STAFF = {
+  status: "staff",
+  accessToken: "tok",
+  email: "me@barrels.gd",
+  isSuperuser: true,
+  name: "Me",
+};
+
 function params(id: string) {
   return { params: Promise.resolve({ id }), searchParams: Promise.resolve({}) };
 }
@@ -57,12 +66,7 @@ function params(id: string) {
 describe("person page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    gate.requireGate.mockResolvedValue({
-      status: "staff",
-      accessToken: "tok",
-      email: "me@barrels.gd",
-      name: "Me",
-    });
+    gate.requireGate.mockResolvedValue(STAFF);
     api.getUser.mockResolvedValue(USER);
     api.listRoles.mockResolvedValue({
       count: 1,
@@ -120,6 +124,24 @@ describe("person page", () => {
     expect(
       screen.getByRole("button", { name: "Restore account" })
     ).toBeTruthy();
+  });
+
+  it("tells an administrator who may not restore who can", async () => {
+    gate.requireGate.mockResolvedValueOnce({
+      ...STAFF,
+      isSuperuser: false,
+    });
+    api.getUser.mockResolvedValue({
+      ...USER,
+      closed_until: "2027-01-30T01:00:00Z",
+      closure_id: "5b0c4f0a-3a55-4a0e-9a53-5b8d1f0e7c21",
+      is_active: false,
+    });
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.queryByRole("button", { name: "Restore account" })
+    ).toBeNull();
+    expect(screen.getByText(PATTERN_SUPERUSER_CAN)).toBeTruthy();
   });
 
   it("offers no restore for an account that was switched off", async () => {

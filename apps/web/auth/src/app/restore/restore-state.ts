@@ -31,3 +31,14 @@ export const RESTORE_START: RestoreState = {
   error: null,
   step: "email",
 };
+
+/** No answer came. For the two ends that is not "nothing happened". */
+export function noAnswer(intent: unknown): string {
+  if (intent === "restore") {
+    return "We got no answer, so your account may be open again already. Look for an email from us before you try again.";
+  }
+  if (intent === "wipe") {
+    return "We got no answer, so your account may be deleted already. Look for an email from us before you try again.";
+  }
+  return "We got no answer. Check your connection and try again.";
+}

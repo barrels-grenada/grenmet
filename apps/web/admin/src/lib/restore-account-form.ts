@@ -25,8 +25,13 @@ export const EMPTY_RESTORE: RestoreState = {
 
 /** What a refusal means here. Any other status keeps the general wording. */
 export const RESTORE_REFUSED: Record<number, string> = {
+  403: "Nothing was changed. Only a superuser who signed in with an authenticator can restore an account.",
   409: "Nothing was changed. Somebody else may have restored or erased this account meanwhile, or another account uses the new address. Reload the page to check.",
 };
+
+/** Only a code: a superuser's passkey does not count here. */
+export const RESTORE_STEP_UP_MESSAGE =
+  "Nothing was changed yet. Confirm it's you with a code from your authenticator, then press Restore account again.";
 
 /** The administrator's own sign-in ended: said on the page, so nothing typed is lost. */
 export const SIGNED_OUT_MESSAGE =

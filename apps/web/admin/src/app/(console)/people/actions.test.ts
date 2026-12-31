@@ -290,7 +290,20 @@ describe("restoreAccountAction", () => {
       })
     );
     expect(state.stepUp).toBe(true);
+    // The passkey does not count here, so it is not named.
+    expect(state.message).toContain("a code from your authenticator");
+    expect(state.message).not.toContain("passkey");
     expect(state.values.email).toBe("ada.new@example.org");
+  });
+
+  it("does not ask to sign in again when the person is not a superuser", async () => {
+    mocks.restoreClosedAccount.mockRejectedValue(apiError(403, "No"));
+    const state = await restoreAccountAction(
+      EMPTY_RESTORE,
+      form({ closure_id: CLOSURE_ID, user_id: USER_ID })
+    );
+    expect(state.stepUp).toBe(false);
+    expect(state.message).toContain("Only a superuser");
   });
 
   it("says what a conflict can mean", async () => {

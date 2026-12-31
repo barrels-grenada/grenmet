@@ -25,7 +25,7 @@ class ClosedAccountPublic(BaseModel):
 
 class ClosedAccountRestore(BaseModel):
     proof: str = Field(min_length=32, max_length=256)
-    #: "Someone else closed it": the password, passkeys and Google sign-in go too.
+    #: "Somebody else did" on the page: the password, passkeys and Google sign-in go too.
     closed_by_someone_else: bool = False
 
 

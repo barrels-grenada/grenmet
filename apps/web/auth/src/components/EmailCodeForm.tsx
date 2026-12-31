@@ -104,7 +104,8 @@ function SentHeading({ step }: { step: "code" | "mfa" }) {
     </AuthHeading>
   ) : (
     <AuthHeading title="Enter your code">
-      We sent 6 digits to your email. They work for 10 minutes.
+      We sent you an email. Enter the 6 digits from it here: they work for 10
+      minutes. If it has no digits, do what the email says instead.
     </AuthHeading>
   );
 }
@@ -332,7 +333,7 @@ function EmailCodeStep({
     if (state.error || state.step === "email" || !state.resendAfterSeconds) {
       return;
     }
-    setNotice("New code sent. Check your email.");
+    setNotice("We sent a new email. Check your inbox.");
     codeRef.current?.querySelector("input")?.focus();
   }, [pending, state.error, state.step, state.resendAfterSeconds]);
 

@@ -3,6 +3,7 @@
 import { Button, buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { AuthColumns, AuthHeading } from "@/components/auth-columns";
 import { CodeField } from "@/components/code-field";
@@ -14,6 +15,7 @@ import {
   quietActionClass,
   textLinkClass,
 } from "@/components/form-styles";
+import { captureClientException } from "@/lib/client-error-monitor";
 import { finalDate } from "@/lib/closed-account";
 import { mailLinkFor } from "@/lib/mail-links";
 import { SIGN_IN_HREF } from "@/lib/sign-in-links";
@@ -26,6 +28,7 @@ import {
   DELETE_CONFIRMATION,
   INTENT_FIELD,
   NOT_ME_FIELD,
+  noAnswer,
   RESTORE_START,
 } from "./restore-state";
 
@@ -270,9 +273,9 @@ function ChooseStep(props: StepProps) {
               I did not delete it. Somebody else did
             </label>
             <p className="text-muted-foreground text-body" id={notMeHintId}>
-              We then also remove the password, passkeys and Google sign-in. To
-              sign in you need a code sent to this email address, and your
-              authenticator app if the account uses one.
+              We then also remove the password, passkeys, Google sign-in and
+              verified phone number. To sign in you need a code sent to this
+              email address, and your authenticator app if the account uses one.
             </p>
           </div>
         </div>
@@ -322,6 +325,20 @@ function EndStep({ state }: { readonly state: RestoreState }) {
   );
 }
 
+/** The answer can get lost on the way: the page stays, and says what is not known. */
+async function restoreOrSayUnknown(
+  previous: RestoreState,
+  formData: FormData
+): Promise<RestoreState> {
+  try {
+    return await restoreAction(previous, formData);
+  } catch (error) {
+    unstable_rethrow(error);
+    captureClientException(error, { tags: { area: "auth-restore" } });
+    return { ...previous, error: noAnswer(formData.get(INTENT_FIELD)) };
+  }
+}
+
 /** One question on the screen at a time: which account, is it yours, what now. */
 export function RestoreForm() {
   // A new key starts again with an empty form.
@@ -335,7 +352,10 @@ export function RestoreForm() {
 }
 
 function RestoreSteps({ onStartAgain }: { readonly onStartAgain: () => void }) {
-  const [state, action, pending] = useActionState(restoreAction, RESTORE_START);
+  const [state, action, pending] = useActionState(
+    restoreOrSayUnknown,
+    RESTORE_START
+  );
   const hydrated = useHydrated();
   const topRef = useRef<HTMLDivElement>(null);
   const firstStep = useRef(state.step);
@@ -353,6 +373,12 @@ function RestoreSteps({ onStartAgain }: { readonly onStartAgain: () => void }) {
 
   return (
     <div className="outline-none" ref={topRef} tabIndex={-1}>
+      <noscript>
+        <p className={cn(errorBoxClass, "mb-5")}>
+          Restoring or deleting an account here needs JavaScript. Turn it on for
+          this site, or open this page in another browser.
+        </p>
+      </noscript>
       {state.step === "email" ? <EmailStep {...props} /> : null}
       {state.step === "code" || state.step === "second" ? (
         <CodeStep {...props} onStartAgain={onStartAgain} />

@@ -70,6 +70,10 @@ function ActivationDetails({
   const [error, setError] = useState<string | null>(null);
   // Locked while a link is made or waits for its code: what is shown is what is sent.
   const { locked, start } = useOneChange();
+  // Switched off, or deleted by its owner: the API refuses to activate either.
+  const inactive = Boolean(
+    status.data?.apps.some((app) => app.blockers.includes("inactive"))
+  );
   function sayFailed(message: string) {
     if (stepUp.isGone()) toast.error(`${user.email}: ${message}`);
     else setError(message);
@@ -136,7 +140,9 @@ function ActivationDetails({
             Email: {status.data.email_verified ? "verified" : "not verified"}.
             Activation does not verify the mailbox.
           </p>
-          <AdminAccountActions status={status.data} user={user} />
+          {inactive ? null : (
+            <AdminAccountActions status={status.data} user={user} />
+          )}
           {status.data.apps.map((app) => (
             <div key={app.app}>
               <p className="text-sm font-medium">
@@ -154,7 +160,7 @@ function ActivationDetails({
                   {reasons[reason]}
                 </p>
               ))}
-              {app.blockers.includes("staff_approval") ? (
+              {app.blockers.includes("staff_approval") && !inactive ? (
                 <p className="text-sm">
                   <Link
                     className="text-primary underline underline-offset-3"

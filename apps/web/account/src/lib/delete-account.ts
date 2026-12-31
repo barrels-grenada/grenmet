@@ -31,6 +31,10 @@ export type ConfirmResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly message: string };
 
+/** No answer came, which is not the same as "not deleted". */
+export const DELETE_UNKNOWN =
+  "We got no answer, so we do not know if your account was deleted. Look for an email from us first. If none comes in a few minutes, reload this page and try again.";
+
 export const DELETE_IDLE: DeleteAccountState = { status: "idle" };
 
 /** Exact, after trimming spaces: "delete" or "DELETE it" do not count. */

@@ -27,6 +27,8 @@ const TEN_MINUTES = /ten minutes/u;
 const TOO_MANY = /Too many attempts/u;
 const NO_LONGER = /can no longer be restored/u;
 const NOT_NOW = /not available right now/u;
+const MAYBE_OPEN = /may be open again already\. Look for an email/u;
+const MAYBE_DELETED = /may be deleted already\. Look for an email/u;
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -181,13 +183,23 @@ describe("restoreAction", () => {
     [400, "email", TEN_MINUTES],
     [409, "email", NO_LONGER],
     [429, "choose", TOO_MANY],
-    [503, "choose", NOT_NOW],
+    [503, "choose", MAYBE_OPEN],
     [404, "choose", NOT_NOW],
   ] as const)("answers a %i on restoring", async (status, step, words) => {
     authApiFetch.mockRejectedValue(refusal(status));
     const state = await restoreAction(CHOOSE, form({ intent: "restore" }));
     expect(state.step).toBe(step);
     expect(state.error).toMatch(words);
+  });
+
+  it("does not say that nothing happened when a deletion gets no answer", async () => {
+    authApiFetch.mockRejectedValue(new TypeError("fetch failed"));
+    const state = await restoreAction(
+      CHOOSE,
+      form({ confirmation: "DELETE", intent: "wipe" })
+    );
+    expect(state.step).toBe("choose");
+    expect(state.error).toMatch(MAYBE_DELETED);
   });
 
   it("shows the reason when an employed person deletes now", async () => {

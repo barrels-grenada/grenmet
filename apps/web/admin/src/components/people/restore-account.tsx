@@ -3,7 +3,7 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { restoreAccountAction } from "@/app/(console)/people/actions";
 import { StepUpForm } from "@/components/step-up-form";
 import { EMPTY_RESTORE } from "@/lib/restore-account-form";
@@ -29,6 +29,8 @@ export function RestoreAccount({
     restoreAccountAction,
     EMPTY_RESTORE
   );
+  // The refusal that was answered with a right code: its message is out of date.
+  const [confirmed, setConfirmed] = useState<unknown>(null);
   return (
     <section
       aria-labelledby="restore-heading"
@@ -44,8 +46,9 @@ export function RestoreAccount({
         </p>
         <p>
           Restore it only when you know that the owner asks. Their old password,
-          passkeys and Google sign-in stop working. They sign in with an emailed
-          code, and with their authenticator if they use one.
+          passkeys and Google sign-in stop working, and their verified phone
+          number is removed. They sign in with an emailed code, and with their
+          authenticator if they use one.
         </p>
       </div>
       <form action={action} className="space-y-4" key={state.attempt}>
@@ -98,7 +101,7 @@ export function RestoreAccount({
             </p>
           </div>
         </div>
-        {state.message ? (
+        {state.message && confirmed !== state ? (
           <p className="text-destructive text-sm" role="alert">
             {state.message}
           </p>
@@ -107,7 +110,13 @@ export function RestoreAccount({
           {pending ? "Restoring…" : "Restore account"}
         </Button>
       </form>
-      {state.stepUp ? <StepUpForm attempt={state} passkey={false} /> : null}
+      {state.stepUp ? (
+        <StepUpForm
+          attempt={state}
+          onVerified={() => setConfirmed(state)}
+          passkey={false}
+        />
+      ) : null}
     </section>
   );
 }

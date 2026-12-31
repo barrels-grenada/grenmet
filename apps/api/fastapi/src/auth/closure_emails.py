@@ -45,7 +45,7 @@ def closed(wipe_at: datetime) -> layout.EmailCard:
             "To restore it, or to delete it now, open the page below. We will send you "
             "a code to make sure it is you.",
             "If you did not close your account, restore it now and choose "
-            f"“Someone else closed it”. If that does not work, {_HELP}",
+            f"“I did not delete it. Somebody else did”. If that does not work, {_HELP}",
         ),
         primary=_restore_action(),
         footer=_FOOTER,

@@ -9,6 +9,7 @@ import {
   nextRestoreState,
   parseRestore,
   RESTORE_REFUSED,
+  RESTORE_STEP_UP_MESSAGE,
   SIGNED_OUT_MESSAGE,
 } from "@/lib/restore-account-form";
 import {
@@ -167,7 +168,7 @@ export async function restoreAccountAction(
       previous,
       parsed.values,
       refused.stepUp
-        ? refused.message
+        ? RESTORE_STEP_UP_MESSAGE
         : (RESTORE_REFUSED[status] ?? refused.message),
       refused.stepUp
     );

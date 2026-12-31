@@ -194,6 +194,20 @@ describe("authApiFetch error detail", () => {
     );
   });
 
+  it("says a sentence, not raw text, at the API's shared limit", async () => {
+    const body = { error: "Rate limit exceeded: 5 per 1 minute" };
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body, 429));
+
+    const error = await authApiFetch(config, "/ping", pingParser).catch(
+      (e: unknown) => e
+    );
+
+    expect((error as AuthApiError).status).toBe(429);
+    expect((error as AuthApiError).detail).toBe(
+      "Too many attempts. Wait a few minutes and try again."
+    );
+  });
+
   it("keeps the raw body when detail is an object with no messages", async () => {
     const body = { detail: { code: "rate_limited" } };
     vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(body, 429));

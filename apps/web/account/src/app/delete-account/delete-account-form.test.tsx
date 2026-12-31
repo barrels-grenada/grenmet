@@ -18,6 +18,7 @@ vi.mock("./actions", () => ({
   deleteMyAccountAction,
   sendConfirmCodeAction,
 }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
 
 import { DeleteAccountForm } from "./delete-account-form";
@@ -47,6 +48,16 @@ function sentForm(): FormData {
 }
 
 describe("DeleteAccountForm", () => {
+  it("stays on the page and says what is unknown when the answer is lost", async () => {
+    deleteMyAccountAction.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
+    type("DELETE");
+    fireEvent.click(button());
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("we do not know if your account");
+    expect(alert.textContent).toContain("Look for an email from us first");
+  });
+
   it("says how long it can be restored, or that it cannot be undone", () => {
     const { rerender } = render(
       <DeleteAccountForm account="ann-id" email="ann@example.com" />

@@ -701,3 +701,33 @@ async def test_the_owners_restore_ends_marks_of_earlier_closings(
     await db_async.refresh(earlier)
     assert user.totp_enabled
     assert earlier.kept_authenticator is None
+
+
+@pytest.mark.real_step_up
+async def test_activation_neither_restores_nor_half_opens_a_closed_account(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    _, headers = await superuser_headers(db_async)
+    admin = await make_admin(db_async, superuser=True, stepped_up=True)
+    reason = "The owner asked at the desk"
+    onboarding = f"{AUTH}/onboarding/{user.id}"
+
+    for used, path, body in (
+        (
+            admin.headers,
+            "admin-activate",
+            {"reason": reason, "expected_email": user.email},
+        ),
+        (headers, "resend-verification", {"reason": reason}),
+        (admin.headers, "activation", {"identity_confirmed": True}),
+    ):
+        answer = await async_client.post(
+            f"{onboarding}/{path}", headers=used, json=body
+        )
+        assert answer.status_code == 409, f"{path}: {answer.text}"
+
+    await db_async.refresh(user)
+    assert not user.is_active
+    assert user.registration_pending
+    assert (await closure_of(db_async, user)).ended_at is None

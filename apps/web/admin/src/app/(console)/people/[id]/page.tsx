@@ -84,11 +84,21 @@ function statusOf(user: {
 }
 
 function ClosedAccount({
+  canRestore,
   user,
 }: {
+  canRestore: boolean;
   user: Awaited<ReturnType<typeof getUser>>;
 }) {
   if (user.is_active || !user.closed_until || !user.closure_id) return null;
+  if (!canRestore) {
+    return (
+      <p className="max-w-2xl rounded-md border p-4 text-sm">
+        The owner deleted this account. A superuser can restore it until it is
+        erased.
+      </p>
+    );
+  }
   return (
     <RestoreAccount
       closedUntil={user.closed_until}
@@ -172,7 +182,7 @@ export default async function PersonPage({
         </p>
       ) : null}
 
-      <ClosedAccount user={user} />
+      <ClosedAccount canRestore={gate.isSuperuser} user={user} />
 
       <section aria-labelledby="orgs-heading" className="space-y-3">
         <h2 className="text-lg font-semibold" id="orgs-heading">

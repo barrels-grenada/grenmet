@@ -561,7 +561,7 @@ describe("EmailCodeForm resend and focus", () => {
     completeResend(() => rerender(<EmailCodeForm returnTo={null} />));
 
     expect(
-      screen.getByText("New code sent. Check your email.")
+      screen.getByText("We sent a new email. Check your inbox.")
     ).toBeInTheDocument();
     expect(document.getElementById("code")).toHaveFocus();
   });
@@ -580,7 +580,9 @@ describe("EmailCodeForm resend and focus", () => {
     setState({ ...sentState, error: "Try again in a moment." });
     rerender(<EmailCodeForm returnTo={null} />);
 
-    expect(screen.queryByText("New code sent. Check your email.")).toBeNull();
+    expect(
+      screen.queryByText("We sent a new email. Check your inbox.")
+    ).toBeNull();
     expect(document.getElementById("code")).not.toHaveFocus();
   });
 

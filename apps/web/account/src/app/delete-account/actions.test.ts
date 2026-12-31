@@ -55,7 +55,7 @@ vi.mock("@/lib/auth-config", () => ({
 vi.mock("@/lib/session", () => ({ getSession: mocks.session }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 
-import { DELETE_IDLE } from "@/lib/delete-account";
+import { DELETE_IDLE, DELETE_UNKNOWN } from "@/lib/delete-account";
 import {
   confirmItsYouAction,
   deleteMyAccountAction,
@@ -213,7 +213,7 @@ describe("deleteMyAccountAction", () => {
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "error",
-      message: "Your account could not be deleted. Try again in a moment.",
+      message: DELETE_UNKNOWN,
     });
     expect(mocks.report).toHaveBeenCalledTimes(1);
   });
@@ -338,7 +338,7 @@ describe("deleteMyAccountAction", () => {
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "error",
-      message: "Your account could not be deleted. Try again in a moment.",
+      message: DELETE_UNKNOWN,
     });
     expect(mocks.report).toHaveBeenCalledWith(
       expect.any(Error),

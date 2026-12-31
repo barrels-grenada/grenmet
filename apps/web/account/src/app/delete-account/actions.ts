@@ -17,6 +17,7 @@ import {
   CONFIRM_FIELD,
   DAYS_FIELD,
   DELETE_CONFIRMATION,
+  DELETE_UNKNOWN,
   ERASE_FIELD,
   isDeleteConfirmed,
   RECENT_SIGN_IN_REQUIRED_CODE,
@@ -140,7 +141,9 @@ export async function deleteMyAccountAction(
         : null;
     if (state) return state;
     reportError(caught, "account-delete");
-    return error(FAILED);
+    // An outage or a lost answer: it may have been deleted all the same.
+    const known = caught instanceof ResponseError && caught.status < 500;
+    return error(known ? FAILED : DELETE_UNKNOWN);
   }
   try {
     await clearSessionCookie(getAuthConfig());

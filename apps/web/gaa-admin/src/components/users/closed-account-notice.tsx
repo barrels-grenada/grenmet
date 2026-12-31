@@ -44,7 +44,8 @@ export function ClosedAccountNotice({ user }: { user: UserPublic }) {
         </p>
         <p>
           Restoring it opens it again. The old password, passkeys and Google
-          sign-in stop working. The person signs in with a code sent to{" "}
+          sign-in stop working, and the verified phone number is removed. The
+          person signs in with a code sent to{" "}
           <span className="break-all">{user.email}</span>, and with their
           authenticator if they use one.
         </p>

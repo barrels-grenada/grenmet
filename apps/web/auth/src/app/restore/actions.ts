@@ -20,6 +20,7 @@ import {
   DELETE_CONFIRMATION,
   INTENT_FIELD,
   NOT_ME_FIELD,
+  noAnswer,
   RESTORE_START,
 } from "./restore-state";
 
@@ -162,7 +163,10 @@ async function finish(
     if (isAuthApiError(error) && error.status === 403) {
       return { ...previous, error: error.detail };
     }
-    return { ...previous, error: commonRefusal(error) ?? UNAVAILABLE };
+    const common = commonRefusal(error) ?? UNAVAILABLE;
+    // An outage or a lost answer: it may have been done all the same.
+    const known = isAuthApiError(error) && error.status < 500;
+    return { ...previous, error: known ? common : noAnswer(end) };
   }
   await forgetProof();
   return { email, error: null, step: end === "restore" ? "restored" : "wiped" };

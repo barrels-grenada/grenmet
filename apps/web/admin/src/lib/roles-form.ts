@@ -69,7 +69,7 @@ const NO_AUTHENTICATOR = /superuser_mfa_required|mfa_enrolment_required/u;
 export const SET_UP_AUTHENTICATOR_MESSAGE =
   "Set up your authenticator in account security before you change roles.";
 export const SIGN_IN_AGAIN_MESSAGE =
-  "Only a superuser with a two-step sign-in can change roles. Sign in again with your authenticator and try again.";
+  "Only a superuser with a two-step sign-in can change roles. If you are one, sign in again with your authenticator and try again.";
 
 /** Wording for a refused write, from the status and the API's one-line detail. */
 export function refusalFor(status: number, detail: string): string {
@@ -105,7 +105,7 @@ export const ROLE_NOTICES: Record<string, string> = {
   "role-unverified":
     "The change was sent, but the person could not be read back to confirm it. Reload the page to check.",
   "account-restored":
-    "Account restored. The person signs in with a code sent to the address below.",
+    "Account restored. The person signs in with a code sent to the email address above.",
   "assignment-revoked": "Organisation role revoked.",
   "person-not-found": "No person has that email address.",
   "set-up-authenticator": SET_UP_AUTHENTICATOR_MESSAGE,

@@ -51,6 +51,18 @@ async function toChoice() {
 }
 
 describe("RestoreForm", () => {
+  it("stays on the page and says what is unknown when the answer is lost", async () => {
+    await toChoice();
+    restoreAction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    fireEvent.click(screen.getByRole("button", { name: "Restore my account" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "your account may be open again already"
+    );
+    expect(
+      screen.getByRole("heading", { name: "Bring your account back?" })
+    ).toBeTruthy();
+  });
+
   it("offers a new email code at the authenticator step too", async () => {
     restoreAction.mockResolvedValueOnce({
       code: "123456",

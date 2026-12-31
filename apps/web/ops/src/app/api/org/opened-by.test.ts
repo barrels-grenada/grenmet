@@ -48,6 +48,7 @@ const params = Promise.resolve({
   logId: "olg_1",
   org: "gaa",
   programme: "safety",
+  step: "assign",
 });
 const api = vi.fn();
 const refusals: {

@@ -26,6 +26,10 @@ const LABELS: Record<string, string> = {
   why5: "Question 5",
   answer5: "Answer 5",
   root_cause: "Root cause",
+  // Tickets.
+  place: "Where it is",
+  what: "What is wrong",
+  text: "Text",
 };
 
 const ESCAPES: Record<string, string> = {
@@ -41,20 +45,24 @@ const escaped = (text: string) =>
 const STYLE =
   "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:1.5rem}textarea{display:block;box-sizing:border-box;width:100%;font:inherit;margin:.25rem 0 1rem}dd{margin:0 0 .75rem;white-space:pre-wrap;overflow-wrap:anywhere}a{display:inline-block;padding:.6rem 0}:root{color-scheme:light dark}";
 
-function headingFor(message: string, status: number): string {
-  if (message === UNSURE) return "Check whether this was saved";
+function headingFor(message: string, status: number, unsure: string): string {
+  if (message === unsure) return "Check whether this was saved";
   return status === 207 ? "Only a part was saved" : "This was not saved";
 }
 
 /**
  * The answer to a refused post when scripts are off: why, and every word the
  * person typed, to copy. A redirect would lose the text, and a cookie would
- * leave safety details on a shared computer.
+ * leave the details on a shared computer.
  */
-export function keptTextPage(back: string | ((raw: unknown) => string)) {
+export function keptTextPage(
+  back: string | ((raw: unknown) => string),
+  /** What these forms say when it is not known whether it was saved. */
+  unsure = UNSURE
+) {
   return ({ message, now, raw, status }: Refusal): NextResponse => {
     const address = typeof back === "string" ? back : back(raw);
-    const heading = headingFor(message, status);
+    const heading = headingFor(message, status, unsure);
     const typed = Object.entries((raw ?? {}) as Record<string, unknown>)
       .filter(
         (field): field is [string, string] =>

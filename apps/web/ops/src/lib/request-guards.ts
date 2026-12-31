@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { reportFormPage } from "@/lib/report-pages";
+import { ticketFormPage } from "@/lib/tickets/pages";
 
 /** The page that is asked for, set by `proxy.ts`: a layout does not know its address. */
 export const RETURN_TO_HEADER = "x-return-to";
@@ -41,6 +42,8 @@ const SAFETY_POST =
 
 /** Both session checks use the path because the proxy has no route params. */
 function formPage(pathname: string): string {
+  const ticket = ticketFormPage(pathname);
+  if (ticket) return ticket;
   const [, org, route] = ORG_POST.exec(pathname) ?? [];
   if (!(org && route) || org.length > 100) return "/";
   if (route === "incident" || route === "log-entry") return `/${org}`;

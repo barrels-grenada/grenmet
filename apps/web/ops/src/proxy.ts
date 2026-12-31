@@ -20,6 +20,7 @@ import {
   signInAfterPost,
   wantsJson,
 } from "@/lib/request-guards";
+import { TICKET_PAGE } from "@/lib/tickets/pages";
 
 /** A page: at the top it would take the address of an organisation with that name. */
 const UNLOCK_PAGE = "/auth/unlock";
@@ -112,7 +113,7 @@ const FORM_PAGE =
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
-  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE];
+  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE, TICKET_PAGE];
   if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";

@@ -58,7 +58,11 @@ replaces the store layout of #2701 (featured strip, shelves, listing by category
 and store nav), and with it the rule that an empty category still shows. In
 order:
 
-- **Name and search:** "Apps made in Grenada" and one search field. Results show
+- **Name and search:** "Apps for Grenada" and one search field, over a
+  backdrop of app icons in the band colours (decoration, hidden from screen
+  readers). Some pass behind the name (at 40%) and behind the search field
+  (frosted, 84% of the ground colour), never in front of them, so the text keeps
+  at least 4.5:1. Results show
   under the field while typing, from every tile and every coming-soon app.
 - **Weather warnings:** only while GMS has a warning in force, above the apps,
   with a link to the Alert hub.
@@ -77,9 +81,13 @@ order:
   or GMS logo. It has one "Airport staff" link for everybody, because the page
   does not know who is staff.
 - **Coming soon:** the apps are a plain list with Notify me. The script draws them
-  as dashed circles beside the chosen app's entry; "Show as a list" brings the
-  list back. Four to six circles is the aim, more than nine is a list.
-- **Newsletter**, the page's own links in columns, then the shared footer.
+  as dashed circles beside the chosen app's entry. Four to six circles is the aim, more than nine is a list.
+- **Newsletter**, then the shared footer.
+
+The header has the brand, the app grid and Sign in. Links to pages (Work with us,
+Services, Contact) are in the footer, once (owner decision, 30 Dec 2026). The
+footer is the brand beside three lists: Company, More, and Legal and privacy; on
+a phone the lists sit in two columns.
 
 **What shows is decided by the catalogue.** `AREAS` in
 `apps/web/barrels/store.build.mjs` names the apps the page shows, with a line, an
@@ -87,6 +95,10 @@ icon and a colour. The status in `app-status.ts` decides where: live is a tile,
 coming soon is a circle, anything else is left out. Not every catalogue app is
 on the home page; the ones without a date stay out until there is something to
 say about them.
+
+**Top bar.** The app list shows each app's round picture above its name, the same
+picture and colour as its tile. Sign in returns to the page the visitor was on;
+once signed in, the picture (or initials) and the account menu take its place.
 
 **Weather tile (ADR-0072, #2552).** The large first tile shows the first day the
 GMS public forecast publishes (`GET /api/v1/wxproducts/public/forecast`), with
@@ -99,8 +111,9 @@ is never shown as calm.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a
-circle is dragged and the others make room. Nothing moves on its own and nothing
-loops. With `prefers-reduced-motion` there are no transitions and the circles
+circle is dragged and the others make room. The one exception is the home page's
+backdrop (owner decision, 30 Dec 2026): its icons pop in and bob, all of it over
+within five seconds, then drift only as the page scrolls. Nothing loops. With `prefers-reduced-motion` there are no transitions and the circles
 jump to their place.
 
 Forms use plain fields with visible labels, inline messages tied
@@ -113,8 +126,7 @@ then one row of two equal buttons at least 44 px tall. The page keeps room
 beneath its content while the card is open, sized for the card with that note,
 so nothing stays hidden behind it; Read more opens inside the card, which
 scrolls if it is taller than the screen (#2636). Browser opt-out disables
-analytics without counting as an explicit saved choice. The footer keeps the
-author's personal site link.
+analytics without counting as an explicit saved choice.
 
 **Notify me (#2495).** Each coming-soon entry's "Notify me" link opens an inline
 form in the entry: a visible "Email address" label, the Turnstile check (it
@@ -139,16 +151,10 @@ Source: `apps/web/barrels/` (`brand.css` for tokens, `home.css` for the home pag
 GMS palette or assets. Mobile hides the secondary geographic label; keyboard
 focus stays visible in the focus blue. Copy is draft until the owner edits it.
 
-**Phone header (#2695).** Below 36rem (576 px) the header is two tight rows of
-44 px targets: the lockup with Sign in at the top right, then Search apps, Work
-with us and Contact. A conscious choice: Sign in is drawn at the top right but
-stays last in the list and in the tab order, after the three links. The lockup
-keeps room for it (4.25rem), and with enlarged text the word drops under the
-mark instead of running under Sign in. Below 22.5rem (360 px) the second row
-uses the 14 px body size so its three links share one row. From 36rem the
-header is the usual single row. Below 640 px the page starts 16 px under the
-header (the desktop top padding is three heading lines) and the hero's eyebrow,
-heading and lead sit 12 px apart.
+**Phone header (#2695).** Below 36rem (576 px) the header is one row of 44 px
+targets: the lockup, the app grid and Sign in. Below 640 px the page starts 16 px
+under the header (the desktop top padding is three heading lines) and the hero's
+eyebrow, heading and lead sit 12 px apart.
 
 **Barrels Games** (`apps/web/games`, `games.barrels.gd`) uses this lane: the
 shared header, shared semantic tokens and Barrels blue for the one main action,

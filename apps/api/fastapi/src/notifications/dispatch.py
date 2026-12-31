@@ -663,19 +663,22 @@ async def send_outbound_row(
         stopped: str | None = None
 
         async def still_wanted() -> bool:
+            """Asked again with a send slot in hand: the wait for one can be long."""
             nonlocal stopped
-            stopped = await check() if check is not None else None
+            if check is not None:
+                stopped = await check()
+            else:
+                stopped = await _withdrawn_reason(session, row)
             if stopped is not None:
                 transitions.mark_skipped(row, stopped)
             return stopped is None
 
-        if check is not None:
-            if not await still_wanted():
-                return
-            extra["before_send"] = still_wanted
+        if check is not None and not await still_wanted():
+            return
         try:
             await email_module.run_send(
                 send,
+                before_send=still_wanted,
                 email_to=row.to_email,
                 kind=kind,
                 subject=subject,

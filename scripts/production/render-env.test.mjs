@@ -559,14 +559,8 @@ test("staging and production pass integrations to the intended services", () => 
         env.EMAIL_RENDER_SECRET
       );
       // PostHog (#2637): the key and host reach the three funnel apps and
-      // Signal, whose consent prompt starts PostHog, and nothing else. Weather
-      // (web-gms) and MBIA are GAA's and GMS's sites and get no key.
-      const posthogServices = [
-        "web-account",
-        "web-bookings",
-        "web-events",
-        "web-signal",
-      ];
+      // nothing else. Weather (web-gms) is GMS's site and gets no key.
+      const posthogServices = ["web-account", "web-bookings", "web-events"];
       for (const [name, service] of Object.entries(model.services)) {
         const expectPostHog = posthogServices.includes(name);
         assert.equal(
@@ -580,7 +574,7 @@ test("staging and production pass integrations to the intended services", () => 
           name
         );
       }
-      for (const service of ["web-auth", "web-admin", "web-docs", "web-gms"]) {
+      for (const service of ["web-auth", "web-admin", "web-gms"]) {
         assert.equal(
           model.services[service].environment.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
           deploymentEnvironment
@@ -1487,13 +1481,7 @@ test("TRUSTED_WEB_SECRET reaches the API and the visitor-forwarding web hosts on
       block.includes("TRUSTED_WEB_SECRET: ${TRUSTED_WEB_SECRET")
     )
     .map((block) => block.trim().split(":")[0]);
-  assert.deepEqual(holders, [
-    "api",
-    "web-gms",
-    "web-mbia",
-    "web-events",
-    "web-bookings",
-  ]);
+  assert.deepEqual(holders, ["api", "web-gms", "web-events", "web-bookings"]);
 });
 
 test("the Meta page settings render empty by default and must be numbers", () => {

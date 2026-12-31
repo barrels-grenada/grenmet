@@ -45,4 +45,11 @@ export const tafGroupSchema = z.object({
    * Clouds
    */
   clouds: z.array(cloudLayerSchema).max(4).optional(),
+  /**
+   * Vertical Visibility Ft
+   * Written VV, instead of cloud, when the sky cannot be seen; in multiples of 100
+   */
+  vertical_visibility_ft: z
+    .union([z.int().min(0).max(10000), z.null().nullable()])
+    .optional(),
 });

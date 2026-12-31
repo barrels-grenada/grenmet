@@ -295,6 +295,11 @@ _APPEND_ONLY = (
     ("aviationmet.transmission", "transmission_append_only"),
     ("aviationmet.briefing", "briefing_retained"),
     ("aviationmet.sigmet_coordination", "sigmet_coordination_retained"),
+    ("aviationmet.shift_handover_removal", "shift_handover_removal_kept"),
+    ("aviationmet.shift_handover_acceptance", "shift_handover_acceptance_kept"),
+    ("aviationmet.shift_handover", "shift_handover_kept"),
+    ("aviationmet.sent_report", "sent_report_kept"),
+    ("aviationmet.found_report", "found_report_append_only"),
     ("audit_entry", "audit_entry_append_only"),
     ("baseline_audit", "baseline_audit_read_only"),
 )
@@ -782,6 +787,20 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 _DB_RESET_ALLOWLIST = load_allowlist()
+
+
+@pytest.fixture(autouse=True)
+def _early_daily_register(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Most register tests save made-up hours of March 2026 in one step, from before the
+    daily register starts. A test of that start carries ``@pytest.mark.real_daily_start``
+    (``tests/test_eregister_old_hours.py``)."""
+    if request.node.get_closest_marker("real_daily_start"):
+        return
+    from src.eregister import observation_date
+
+    monkeypatch.setattr(observation_date, "DAILY_FROM", observation_date.EARLIEST_ENTRY)
 
 
 @pytest.fixture(autouse=True)

@@ -2,9 +2,9 @@
 /* Native-app touch behaviour shared by every app (no PWA features). */
 @import "@barrelsgd/ui/styles/app-feel";
 
-/* Barrels platform look (docs/design-system.md): the shared sign-in uses the
-   same Barrels tokens as the account app, not the Met Office palette. The
-   generated block below is kept in step by `pnpm design-system:sync`.
+/* Barrels "Plain" look (docs/design-system.md), the same as barrels.gd and the
+   account app. The generated block below is kept in step by
+   `pnpm design-system:sync`; the "Plain" values after it win.
 
    Tailwind v4 only auto-scans this app's own source; the shared primitives
    live outside it, so scan the UI package or those classes are never generated. */
@@ -335,7 +335,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--brand-primary-accent) 20%, transparent);
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 /* Inside a layer so utility colours win: a link styled as a button (Button, or
@@ -352,11 +352,71 @@ button {
   cursor: pointer;
 }
 
-/* Fields are identified by their outline, so the shared --input (the 1.47:1
-   hairline --brand-border) is too faint (WCAG 1.4.11 asks for 3:1). Fields use
-   the muted text colour instead, 4.8:1 on paper. Unlayered, so it also beats the
-   generated .dark block above. */
-:root,
+/* Barrels "Plain" skin (owner decision 3 Dec 2026), the values of
+   apps/web/barrels/brand.css. Unlayered and after the generated block, so they
+   win over its `:root` and `.dark`. Fields use the field line, not the faint
+   hairline: 3:1 against the page (WCAG 1.4.11). */
+:root {
+  --auth-ground: #ffffff;
+  --auth-ink: #111111;
+  --auth-muted: #5c5c5c;
+  --auth-mist: #f5f5f5;
+  --auth-line: #e3e3e3;
+  --auth-field-line: #767676;
+  --auth-blue: #0a66ff;
+  --auth-on-blue: #ffffff;
+  --auth-link: #0a57d6;
+  --auth-positive: #00843d;
+  --auth-negative: #cc0033;
+  /* Amber for the password meter and warning tiles: 3:1 non-text contrast on
+     ground and mist (the shared --status-warning #ff9900 is 2.14:1 on white). */
+  --auth-warning: #b36b00;
+  --auth-on-status: #ffffff;
+  --brand-font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --background: var(--auth-ground);
+  --foreground: var(--auth-ink);
+  --card: var(--auth-ground);
+  --card-foreground: var(--auth-ink);
+  --popover: var(--auth-ground);
+  --popover-foreground: var(--auth-ink);
+  --primary: var(--auth-blue);
+  --primary-foreground: var(--auth-on-blue);
+  --secondary: var(--auth-mist);
+  --secondary-foreground: var(--auth-ink);
+  --muted: var(--auth-mist);
+  --muted-foreground: var(--auth-muted);
+  --accent: var(--auth-mist);
+  --accent-foreground: var(--auth-ink);
+  --destructive: var(--auth-negative);
+  --destructive-foreground: var(--auth-on-status);
+  --success: var(--auth-positive);
+  --success-foreground: var(--auth-on-status);
+  --warning: var(--auth-warning);
+  --warning-foreground: var(--auth-on-status);
+  --info: var(--auth-link);
+  --info-foreground: var(--auth-on-blue);
+  --primary-soft: var(--auth-mist);
+  --primary-soft-foreground: var(--auth-link);
+  --border: var(--auth-line);
+  --input: var(--auth-field-line);
+  --ring: var(--auth-blue);
+}
+
 .dark {
-  --input: var(--brand-text-muted);
+  --auth-ground: #0d0d0f;
+  --auth-ink: #ffffff;
+  --auth-muted: #c9c9c9;
+  --auth-mist: #1a1a1d;
+  --auth-line: #2e2e33;
+  --auth-field-line: #8a8a8a;
+  --auth-blue: #4d94ff;
+  --auth-on-blue: #0d0d0f;
+  --auth-link: #4d94ff;
+  --auth-positive: #3ecf7a;
+  --auth-negative: #ff6b81;
+  --auth-warning: #ffb020;
+  --auth-on-status: #0d0d0f;
+
+  --popover: var(--auth-mist);
+  color-scheme: dark;
 }

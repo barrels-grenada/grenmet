@@ -6,52 +6,20 @@ staff with ``gmsdash.guidance.view``), no ``eregister.*`` key. Reads the one aer
 TGPY, from its register station; nothing about who observed or reviewed it leaves.
 """
 
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Response
-from sqlalchemy import text
 
 from src.gmspro.access import GmsProReader
 from src.openapi_responses import AUTHENTICATED
 
-from . import awc, metar_decode
+from . import latest_metar as latest_metar_source
+from . import metar_decode
 from .dependencies import RegisterSession
 from .metar import ICAO
 from .schemas_gmspro import GmsProLatestMetar, GmsProMetar, GmsProMetarWind
 
 router = APIRouter()
-
-# The newest accepted observation that carries a METAR: a SYNOP entry's typed
-# ``metar_text``, or the TAC of a METAR or SPECI row. A corrected original is skipped;
-# a time in the future is a typo and never shown as current (as ``public.latest``), and
-# a stored ``metar_text`` that is not text is no METAR (``value_types``). The text comes
-# from the workbook the checks read (``encode.workbook_from_body``), flat or nested.
-_LATEST_METAR = text(
-    """
-    SELECT o.observed_at, m.metar_text
-    FROM register_observations o
-    CROSS JOIN LATERAL (
-      SELECT CASE WHEN jsonb_typeof(o.body -> 'workbook') = 'object'
-                  THEN o.body -> 'workbook' ELSE o.body END AS wb
-    ) b
-    CROSS JOIN LATERAL (
-      SELECT CASE WHEN o.kind <> 'SYNOP' THEN o.raw_tac
-                  WHEN jsonb_typeof(b.wb -> 'metar_text') = 'string'
-                  THEN b.wb ->> 'metar_text' END AS metar_text
-    ) m
-    WHERE o.station_id = :station
-      AND o.state = 'accepted'
-      AND o.observed_at <= :latest
-      AND btrim(coalesce(m.metar_text, '')) <> ''
-      AND NOT EXISTS (
-        SELECT 1 FROM register_observations newer
-        WHERE newer.supersedes_id = o.id AND newer.state <> 'rejected'
-      )
-    ORDER BY o.observed_at DESC, o.created_at DESC
-    LIMIT 1
-    """
-)
 
 
 @router.get(
@@ -75,22 +43,10 @@ async def latest_metar(
 ) -> Any:
     del caller
     response.headers["Cache-Control"] = "private, no-store"
-    row = (
-        (
-            await session.execute(
-                _LATEST_METAR,
-                {
-                    "station": awc.REGISTER_STATION_FOR[ICAO],
-                    "latest": datetime.now(UTC) + timedelta(minutes=15),
-                },
-            )
-        )
-        .mappings()
-        .first()
-    )
-    if row is None:
+    found = await latest_metar_source.newest_accepted(session)
+    if found is None:
         return GmsProLatestMetar()
-    raw = " ".join(row["metar_text"].replace("=", " ").split())
+    observed_at, raw = found
     decoded = metar_decode.decode(raw)
     wind = (
         None
@@ -106,7 +62,7 @@ async def latest_metar(
         metar=GmsProMetar(
             icao=ICAO,
             raw_text=raw,
-            observed_at=row["observed_at"],
+            observed_at=observed_at,
             wind=wind,
             visibility_m=decoded.visibility_m,
             ceiling_ft=decoded.ceiling_ft,

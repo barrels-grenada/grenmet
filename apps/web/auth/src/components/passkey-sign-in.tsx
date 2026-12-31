@@ -50,6 +50,15 @@ export function PasskeySignIn({
   // Both ceremonies share one server-side token, so only the newest may finish.
   // The button clears this before it starts its own ceremony (#3360).
   const conditionalCurrent = useRef(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // The button sits behind "More ways to sign in", but the email box can start a
+  // passkey while that is closed: open it, so the answer is not said out of sight.
+  useEffect(() => {
+    if (!(notice || needsCode)) return;
+    const closed = rootRef.current?.closest("details:not([open])");
+    closed?.setAttribute("open", "");
+  }, [notice, needsCode]);
 
   useEffect(() => {
     let active = true;
@@ -140,7 +149,7 @@ export function PasskeySignIn({
   if (!ready) return null;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" ref={rootRef}>
       {needsCode ? (
         <div className="space-y-2">
           <label className={labelClass} htmlFor="passkey-totp-code">

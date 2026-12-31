@@ -19,19 +19,22 @@ from tests.wxproducts.test_one_page_sheets import (
 )
 
 TITLES = [event for group in HAZARD_GROUPS for event in group.events]
-NONE_SAID = ("No warning in force", "No small craft advisory")
+NONE_SAID = (
+    "No warning in force",
+    "No alert in force",
+    "No alert was in force",
+    "No small craft advisory",
+)
 
 
 def html(kind: str, values: dict[str, str]) -> str:
     """The sheet's words before layout: fast enough for every title on the list."""
-    build = (
-        forecast_pdf.marine_forecast_context
-        if kind == "marine-forecast"
-        else lambda v, **kw: forecast_pdf.forecast_context(kind, v, **kw)
-    )
-    context = build(values, status="", revision="r1")
-    name = "marine" if kind == "marine-forecast" else "forecast"
-    template = forecast_pdf._environment().get_template(f"{name}.html.j2")
+    if kind != "marine-forecast":
+        return forecast_pdf.weather_html(
+            forecast_pdf.forecast_context(kind, values, status="", revision="r1")
+        )
+    context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
+    template = forecast_pdf._environment().get_template("marine.html.j2")
     return template.render(**context, density="normal")
 
 
@@ -245,21 +248,28 @@ def test_the_no_warning_line_is_one_line():
         for box in page._page_box.descendants()
         if type(box).__name__ == "TextBox"
     ]
-    assert "No warning in force at 6:55 a.m., Thu 24 Sep" in boxes
+    assert "No alert in force at 6:55 a.m., Thu 24 Sep" in boxes
 
 
-def test_a_title_that_names_its_own_row_is_printed_once():
+def test_an_official_title_is_not_told_twice_that_it_is_a_warning():
     part = alert("Hurricane Warning")
     values = sheet_values("morning", long=False, items=[part])
     text = printed(render("morning", values))
-    assert text.replace("CAP Hurricane Warning", "").count("Hurricane Warning") == 1
+    assert "Yellow: Hurricane Warning" in text
+    assert "warning: hurricane" not in text.lower()
 
 
 @pytest.mark.parametrize(
     ("end", "expected"),
     [
-        ("2026-09-25T00:00", "until 12:00 midnight at the end of Thu 24 Sep"),
-        ("2026-09-25T07:00", "until 7:00 a.m., Fri 25 Sep"),
+        (
+            "2026-09-25T00:00",
+            "7:00 a.m., Thu 24 Sep to 12:00 midnight at the end of Thu 24 Sep",
+        ),
+        (
+            "2026-09-25T07:00",
+            "7:00 a.m., Thursday 24 September to 7:00 a.m., Friday 25 September 2026",
+        ),
     ],
 )
 def test_the_valid_line_names_the_day_of_a_midnight_like_the_period(end, expected):

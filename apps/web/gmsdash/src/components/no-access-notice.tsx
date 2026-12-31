@@ -1,3 +1,6 @@
+import { askToJoinUrl } from "@barrelsgd/ui/lib/ask-to-join";
+import { env } from "@/lib/env";
+
 /**
  * The notice for a signed-in person who belongs to no organisation: nothing
  * here can be requested by them, and who can give them a place. Access is per
@@ -10,10 +13,16 @@ export function NoOrganisationNotice() {
       <h3 className="text-lg font-semibold">You do not have access yet</h3>
       <p className="text-sm">
         You are not a member of an organisation yet, so there is nothing here to
-        request. Ask an owner or admin of your organisation to invite you.
-        Access is requested per organisation, by its owner or admin, once you
-        belong to it.
+        request. Ask to join your organisation first: its owner or admin
+        decides. Access is requested per organisation, by its owner or admin,
+        once you belong to it.
       </p>
+      <a
+        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+        href={askToJoinUrl(env.AUTH_APP_URL, "gmsdash")}
+      >
+        Ask to join your organisation
+      </a>
     </div>
   );
 }

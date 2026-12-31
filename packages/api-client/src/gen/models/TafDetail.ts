@@ -32,9 +32,17 @@ export type TafDetail = {
   revision: number;
   text: string;
   /**
-   * @description What the TAF coding rules say about the text. Advice: it never blocks an issue. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
+   * @description What the TAF coding rules say about the text. A `warning` is advice; an `error` stops the check and the issue where `stopped` is true. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
    */
   findings: AviationIssue[] | null;
+  /**
+   * @description A draft or checked TAF with a coding error: the check and the issue refuse it (422) until the error is corrected. Its drafter can discard it, also after the check.
+   */
+  stopped: boolean;
+  /**
+   * @description A draft or checked routine TAF cannot be issued before this time (422). Null: no such limit, as for an amendment.
+   */
+  issue_from: string | null;
   /**
    * @description The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
    */
@@ -47,9 +55,21 @@ export type TafDetail = {
    * Format: `uuid`
    */
   drafted_by: string;
+  /**
+   * @description First and last name from the staff account; null when there is none.
+   */
+  drafted_by_name: string | null;
   checked_by: string | null;
+  /**
+   * @description First and last name from the staff account; null when there is none.
+   */
+  checked_by_name: string | null;
   checked_at: string | null;
   issued_by: string | null;
+  /**
+   * @description First and last name from the staff account; null when there is none.
+   */
+  issued_by_name: string | null;
   issued_at: string | null;
   lead_time_minutes: number | null;
   /**

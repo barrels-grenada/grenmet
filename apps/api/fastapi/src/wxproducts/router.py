@@ -178,7 +178,7 @@ def _remember_public_pdf(key: tuple[UUID, int], value: tuple[bytes, str]) -> Non
     response_class=Response,
     status_code=status.HTTP_200_OK,
     summary="Download a published weather product as PDF",
-    description="Anonymous PDF of the product's published revision, the same sheet GMS issued, for its permanent page and feed entry. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.",
+    description="Anonymous PDF of the product's published revision, for its permanent page and feed entry. It has the words and numbers of that revision, drawn in the current layout. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.",
     tags=["wxproducts"],
     responses={
         200: {
@@ -299,6 +299,7 @@ async def load_products(
     response: Response,
     kind: ProductKind | None = None,
     issue_date: date | None = None,
+    include_published_issue_date: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     offset: Annotated[int, Query(ge=0, le=100000)] = 0,
 ) -> AuthoredProducts:
@@ -311,6 +312,7 @@ async def load_products(
             kind,
             issue_date,
             allowed_kinds=author.allowed_kinds,
+            include_published_issue_date=include_published_issue_date,
             limit=limit,
             offset=offset,
         )

@@ -218,6 +218,11 @@ DOMAIN = Domain(
             risk="elevated",
         ),
         PermissionDef(
+            "organisations.join_requests.decide",
+            "Answer any person's request to join an organisation in the admin console; needs two-step sign-in and a fresh step-up",
+            risk="elevated",
+        ),
+        PermissionDef(
             "organisations.platform.read",
             "See every organisation, its members and apps in the admin console",
             risk="elevated",

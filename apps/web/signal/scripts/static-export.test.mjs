@@ -51,7 +51,6 @@ const RUNTIME_FIRST = [
 const PUBLIC_ENV_SCRIPT = /<PublicEnvScript \/>/u;
 const RUNTIME_ENV_SERVED = /isRuntimeEnvRequest/u;
 const NO_STORE = /"Cache-Control": "no-store"/u;
-const COPY_RUNTIME_ENV = /scripts\/runtime-env\.mjs/u;
 const SEARCH_PARAMS_PROP = /searchParams\s*:\s*Promise/u;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -195,12 +194,10 @@ test("the page reads run-time settings first and falls back to the build-time va
   assert.match(read(path.join(root, "src/app/layout.tsx")), PUBLIC_ENV_SCRIPT);
 });
 
-test("the container serves /runtime-env.js and the image needs no API build argument", () => {
+test("the local server serves /runtime-env.js uncached", () => {
   const serve = read(path.join(root, "scripts/serve-out.mjs"));
   assert.match(serve, RUNTIME_ENV_SERVED);
   assert.match(serve, NO_STORE);
-  const dockerfile = read(path.join(root, "Dockerfile"));
-  assert.match(dockerfile, COPY_RUNTIME_ENV);
 });
 
 const STAGING_PROBLEM = /staging/u;

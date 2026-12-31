@@ -272,6 +272,5 @@ removing the custom domain from the Worker takes HR offline again.
 
 Not verified: a real deploy, R2 cache population, the Worker bundle size against the
 plan limit, signed-in pages (need a staff session), the sign-in hand-off on workerd,
-and HSTS on the Worker host. The build also warns that the Sentry instrumentation file
-is not next to `src/app` (it sits at the app root, as in gaa-admin); the server SDK may
-not start on Workers until that is moved (follow-up).
+and HSTS on the Worker host. The Sentry instrumentation file sits next to `src/app`
+(moved 2026-12-30); at the app root the deployed server never started the SDK.

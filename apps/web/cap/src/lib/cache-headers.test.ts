@@ -29,10 +29,10 @@ describe("cache headers on the shared cap host", () => {
   });
 
   it.each(["/", "/map", "/history", "/alerts/abc", "/feeds", "/about"])(
-    "public page %s keeps the edge cache",
+    "public page %s is asked for again on every visit",
     async (path) => {
       const headers = await headersFor(path);
-      expect(headers.get("Cache-Control")).toContain("s-maxage=60");
+      expect(headers.get("Cache-Control")).toBe("public, no-cache");
       expect(headers.has("X-Robots-Tag")).toBe(false);
     }
   );

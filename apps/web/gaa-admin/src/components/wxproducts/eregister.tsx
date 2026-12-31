@@ -75,7 +75,7 @@ import { ERegisterWorkbook, NOT_TAKEN } from "./eregister-workbook";
 // live read succeeds the page shows loading, empty or error states; it never
 // shows sample observations as if they were recorded.
 
-const STATION = {
+export const STATION = {
   name: "Maurice Bishop International Airport",
   number: "78958",
   icao: "TGPY",
@@ -127,13 +127,13 @@ const offerKey = (offer: TypedEntry) => `${offer.id} ${offer.lastTyped}`;
 
 // An older hour can be missing from the 24 most recent observations. An answer that
 // cannot be read throws: "nobody" would let a save write over an entry.
-async function hourHolder(observedAt: string) {
+async function hourHolder(observedAt: string, archived = false) {
   const result = await eregisterListRegisterObservations({
     query: {
       kind: "SYNOP",
       station_id: STATION.number,
       observed_at: observedAt,
-      state: "draft,qc_pending,accepted",
+      state: archived ? "historical" : "draft,qc_pending,accepted",
       limit: 1,
     },
     signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
@@ -141,7 +141,9 @@ async function hourHolder(observedAt: string) {
   });
   checkIfRefused(result.response);
   if (!result.data) throw new Error("The register did not say who holds it");
-  return result.data.observations.find(holdsHour);
+  return result.data.observations.find((item) =>
+    archived ? item.state === "historical" : holdsHour(item)
+  );
 }
 
 /** An approval builds the BUFR message and sets `qc_at`. A rejection and a reopen set
@@ -317,7 +319,7 @@ interface Hour {
   time_utc: string;
 }
 
-function hourOf(at: Date): Hour {
+export function hourOf(at: Date): Hour {
   return {
     day: String(at.getUTCDate()).padStart(2, "0"),
     time_utc: String(at.getUTCHours()).padStart(2, "0"),
@@ -337,7 +339,7 @@ function toBody(values: Record<string, unknown>) {
  * The form of a new observation. A measurement starts empty: a box nobody filled
  * must never pass for a reading.
  */
-function emptyForm(
+export function emptyForm(
   observerName: string | null | undefined,
   hour: Hour
 ): Record<string, string> {
@@ -351,7 +353,7 @@ function emptyForm(
   };
 }
 
-function holdsReadings(values: Record<string, string>): boolean {
+export function holdsReadings(values: Record<string, string>): boolean {
   return Object.entries(values).some(
     ([key, value]) => value.trim() !== "" && !NOT_READINGS.has(key)
   );
@@ -930,7 +932,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       }
     }
     if (hour.kind === "free") {
-      setSaveState("error");
+      setSaveState((await hourHolder(iso, true)) ? "archived" : "error");
       return null;
     }
     return await saveCorrection(hour.holder, record.body);
@@ -1677,6 +1679,15 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
               variant="outline"
             >
               WMO deliveries
+            </Button>
+          ) : null}
+          {canReadRegister ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/wxproducts/hourly/old" />}
+              variant="outline"
+            >
+              Old observations
             </Button>
           ) : null}
         </div>

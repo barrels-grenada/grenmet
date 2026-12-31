@@ -17,6 +17,12 @@
         "$TURBO_ROOT$/scripts/ops/csp-report-headers.mjs"
       ],
       "outputs": [".next/**", "!.next/cache/**", "out/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/ops/csp-report-headers.mjs"
+      ]
     }
   }
 }

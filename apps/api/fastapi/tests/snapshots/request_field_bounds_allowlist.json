@@ -14,6 +14,8 @@
     "Body_authLoginAccessToken.password",
     "Body_authLoginAccessToken.scope",
     "Body_authLoginAccessToken.username",
+    "Body_eregisterCheckOldSheet.file",
+    "Body_eregisterLoadOldSheet.file",
     "Body_hrImportTerminalPunches.file",
     "Body_hrUploadDocument.entity_type",
     "Body_hrUploadDocument.file",

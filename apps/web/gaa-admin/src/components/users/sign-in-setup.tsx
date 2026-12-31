@@ -8,8 +8,10 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { qrMatrix } from "@/lib/janitorial/qr";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../hr/api-error";
+import { QrSymbol } from "../janitorial/qr-labels";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import {
   isStepUpRequired,
@@ -60,7 +62,8 @@ function describeRefusal(error: unknown): string | null {
 
 /**
  * Lets a manager give a person a one-use, 24-hour link to choose their own
- * password. Used when email codes cannot reach them. The manager never sees
+ * password, as a code to scan with their own phone. Used when email codes cannot
+ * reach them, and only in person. The manager never sees
  * the password, and the link does not verify email or grant access. The link
  * is kept only in this panel's state, never in the query cache.
  */
@@ -68,7 +71,7 @@ export function SignInSetup({
   user,
   open,
 }: {
-  user: Pick<UserPublic, "id" | "email">;
+  user: Pick<UserPublic, "id" | "email" | "first_name">;
   open: boolean;
 }) {
   return open ? (
@@ -81,7 +84,7 @@ export function SignInSetup({
 function SignInSetupDetails({
   user,
 }: {
-  user: Pick<UserPublic, "id" | "email">;
+  user: Pick<UserPublic, "id" | "email" | "first_name">;
 }) {
   const fieldId = useId();
   // gcTime 0: the mutation's data (the link) is dropped as soon as it is unused.
@@ -106,6 +109,8 @@ function SignInSetupDetails({
     [resetIssue, resetRevoke]
   );
 
+  const name = user.first_name?.trim() || "this person";
+  const Name = user.first_name?.trim() || "This person";
   const trimmedReason = reason.trim();
   const reasonValid =
     trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
@@ -147,13 +152,13 @@ function SignInSetupDetails({
     try {
       await revoke.mutateAsync({ path: { user_id: user.id } });
       setLink(null);
-      toast.success("Sign-in link revoked");
+      toast.success("The code is cancelled");
     } catch (caught) {
       const refusal = describeRefusal(caught);
       if (refusal === null) {
         reportError(caught, "sign-in-setup");
       }
-      sayFailed(refusal ?? "Unable to revoke the link. Try again.");
+      sayFailed(refusal ?? "Unable to cancel the code. Try again.");
     }
   }
 
@@ -162,7 +167,7 @@ function SignInSetupDetails({
     setError(null);
     try {
       await navigator.clipboard.writeText(link.activation_url);
-      toast.success("Link copied. Send it to the person directly.");
+      toast.success("Link copied. Only open it on the person's own device.");
     } catch {
       setError(
         "Copying did not work in this browser. Select the link and copy it by hand."
@@ -178,7 +183,7 @@ function SignInSetupDetails({
           type="button"
           variant="outline"
         >
-          Set up sign-in for this person
+          Help this person sign in
         </Button>
       </section>
     );
@@ -191,17 +196,14 @@ function SignInSetupDetails({
       ref={section}
       tabIndex={-1}
     >
-      <h3 className="text-sm font-medium">Set up sign-in</h3>
-      <p className="text-muted-foreground text-sm">
-        Use this when the person cannot receive sign-in codes by email, for
-        example when their work mailbox is not live yet or the address is wrong.
-        They open the link and choose their own password, then sign in as usual.
-        You never see the password.
+      <h3 className="font-medium wrap-anywhere">Is {name} with you?</h3>
+      <p className="text-sm">
+        Only do this in person. Never for somebody who calls or sends a message.
       </p>
       <p className="text-muted-foreground text-sm">
-        The link expires in 24 hours and works once. It does not verify their
-        email and does not give them any roles or app access. We email the
-        address on their account to tell them a link was set up.
+        Use this when sign-in codes by email cannot reach them, for example when
+        their work mailbox is not live yet. They scan a code with their own
+        phone and choose their own password. You never see it.
       </p>
       <label className="flex items-start gap-2 text-sm">
         <input
@@ -210,8 +212,9 @@ function SignInSetupDetails({
           onChange={(event) => setConfirmed(event.target.checked)}
           type="checkbox"
         />
-        I have confirmed this person's identity and will give them the link
-        directly.
+        <span className="min-w-0 wrap-anywhere">
+          {Name} is here, and I know who they are
+        </span>
       </label>
       <div className="flex flex-col gap-1">
         <label className="text-sm" htmlFor={`${fieldId}-reason`}>
@@ -239,12 +242,28 @@ function SignInSetupDetails({
         type="button"
         variant="outline"
       >
-        {link ? "Replace setup link" : "Create setup link"}
+        {link ? "Make a new code" : "Show the code to scan"}
       </Button>
+      <p className="text-muted-foreground text-sm">
+        We keep a record that you helped, and the address on the account gets a
+        notice. This gives no roles and no app access.
+      </p>
       {link ? (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          <div role="status">
+            <h4 className="font-medium wrap-anywhere">{Name} scans this now</h4>
+            <p className="text-muted-foreground text-sm">
+              With the camera of their own phone. It works once, until{" "}
+              {new Date(link.expires_at).toLocaleString()}.
+            </p>
+          </div>
+          <QrSymbol
+            className="mx-auto w-full max-w-64 rounded-lg"
+            qr={qrMatrix(link.activation_url)}
+            title={`Code that opens the set-up page on the phone of ${name}`}
+          />
           <label className="text-sm" htmlFor={`${fieldId}-setup-link`}>
-            Private sign-in link
+            No camera? Open this private link on their own device.
           </label>
           <div className="flex gap-2">
             <Input
@@ -259,8 +278,7 @@ function SignInSetupDetails({
             </Button>
           </div>
           <p className="text-muted-foreground text-sm">
-            Expires {new Date(link.expires_at).toLocaleString()}. Closing this
-            panel hides the link; you can create a replacement.
+            Closing this panel hides the code. You can make a new one.
           </p>
           <Button
             disabled={locked}
@@ -268,7 +286,7 @@ function SignInSetupDetails({
             type="button"
             variant="outline"
           >
-            Revoke link
+            Cancel this code
           </Button>
         </div>
       ) : null}

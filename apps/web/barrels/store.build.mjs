@@ -231,6 +231,24 @@ export const AREAS = [
   },
 ];
 
+// Live apps the header lists and no band names.
+const HEADER_ONLY = {
+  account: { icon: "person", tone: "deep" },
+  commit: { icon: "commit", tone: "night" },
+  docs: { icon: "pages", tone: "sky" },
+  printix: { icon: "scan", tone: "sun" },
+};
+
+/** An app's round picture for the header's app list, the same as on its tile. */
+export function appIcon(id) {
+  const entry =
+    AREAS.flatMap((area) => area.entries).find(
+      ({ app, path }) => app === id && !path
+    ) ?? HEADER_ONLY[id];
+  if (!entry) throw new Error(`${id} is in the header but has no picture`);
+  return iconHtml(entry);
+}
+
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const ESCAPABLE = /[&<>"]/gu;
 const escapeHtml = (text) => String(text).replace(ESCAPABLE, (c) => ESCAPES[c]);
@@ -307,10 +325,51 @@ ${text}</a>
 </${element}>`;
 };
 
+const iconHtml = ({ icon, tone }) => {
+  if (!ICONS[icon]) throw new Error(`No icon named ${icon}`);
+  return `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
+};
+// The pictures behind the page name, at home in home.css by their order. Each
+// is one of the app pictures; the pills are the bars of the mark.
+const BACKDROP = [
+  ["weather", "sky"],
+  ["ticket", "coral"],
+  ["calendar", "sun"],
+  ["plane", "deep"],
+  ["bingo", "coral"],
+  ["shop", "sky"],
+  ["taxi", "sun"],
+  ["book", "deep"],
+];
+const PILLS = ["deep", "sun", "coral", "sky"];
+// The ones that pass behind the page name, and behind the search field.
+const TITLE_BACKDROP = [
+  ["scan", "sun"],
+  ["clock", "sky"],
+  ["ballot", "coral"],
+];
+const SEARCH_BACKDROP = [
+  ["bag", "coral"],
+  ["people", "deep"],
+  ["van", "sun"],
+];
+const floaters = (pictures) =>
+  pictures
+    .map(
+      ([icon, tone]) =>
+        `<span class="floater">${iconHtml({ icon, tone })}</span>`
+    )
+    .join("");
+export const renderTitleBackdrop = () =>
+  `<div aria-hidden="true" class="title-backdrop">${floaters(TITLE_BACKDROP)}</div>`;
+export const renderSearchBackdrop = () =>
+  `<div aria-hidden="true" class="search-backdrop">${floaters(SEARCH_BACKDROP)}</div>`;
+export const renderBackdrop = () =>
+  `<div aria-hidden="true" class="backdrop">${floaters(BACKDROP)}${PILLS.map((tone) => `<span class="floater"><span class="pill ${tone}"></span></span>`).join("")}</div>`;
 const peek = (entries) =>
   `<span aria-hidden="true" class="peek">${entries
     .slice(0, 3)
-    .map(({ icon, tone }) => `<span class="icon ${tone}">${ICONS[icon]}</span>`)
+    .map(iconHtml)
     .join("")}</span>`;
 
 // A band is a native details, so it opens with scripts off. The shared name
@@ -374,11 +433,10 @@ const soonSection = (entries, notify) =>
     ? ""
     : `<section aria-labelledby="soon-title" class="soon" id="coming-soon">
 <h2 id="soon-title">Coming soon</h2>
-<p>These apps aren’t open yet. Choose one and leave your email. We’ll send a link to confirm it, then write when the app opens.</p>
+<p>Pick an app and we’ll email you when it opens.</p>
 <div class="soon-panel" data-soon>
 <div aria-label="Apps coming soon" class="circles" data-soon-circles hidden role="group"></div>
 <ul class="soon-list">${entries.map((entry) => soonEntry(entry, notify)).join("\n")}</ul>
-<button class="soon-toggle" data-soon-toggle hidden type="button">Show as a list</button>
 </div>
 </section>`;
 

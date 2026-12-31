@@ -40,7 +40,12 @@ export function aviationmetUpdateSettingsMutationOptions<TContext = unknown>(
   return mutationOptions<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext
@@ -59,7 +64,7 @@ export function aviationmetUpdateSettingsMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/aviationmet/org/settings`
- * @description Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off. Needs `aviationmet.settings.manage`; the change is in the organisation history.
+ * @description Turn the second-person rule on (the drafter never checks and the checker never issues, for warnings and TAFs) or off, or set when routine TAFs go out or which forecasts each shift owes. What is left out stays as it is. Needs `aviationmet.settings.manage`; the change is in the organisation history.
  * @summary Change aviation met settings
  */
 export function useAviationmetUpdateSettings<TContext>(
@@ -67,7 +72,12 @@ export function useAviationmetUpdateSettings<TContext>(
     mutation?: UseMutationOptions<
       AviationSettingsPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
       >,
       AviationmetUpdateSettingsOptions,
       TContext
@@ -96,7 +106,12 @@ export function useAviationmetUpdateSettings<TContext>(
   ) as UseMutationOptions<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext
@@ -105,7 +120,12 @@ export function useAviationmetUpdateSettings<TContext>(
   return useMutation<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext
@@ -119,7 +139,12 @@ export function useAviationmetUpdateSettings<TContext>(
   ) as UseMutationResult<
     AviationSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
     >,
     AviationmetUpdateSettingsOptions,
     TContext

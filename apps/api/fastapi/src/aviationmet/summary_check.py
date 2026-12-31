@@ -27,8 +27,8 @@ from decimal import Decimal
 from . import summary_phenomena
 from .schemas_summary import HEADLINE_MAX, SummaryText
 
-_WIND = re.compile(r"^(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(?:KT|MPS)$")
-_DIRECTION = re.compile(r"^(\d{3})\d{2,3}(?:G\d{2,3})?(?:KT|MPS)$")
+_WIND = re.compile(r"^(?:\d{3}|VRB)(P99|\d{2,3})(?:G(P99|\d{2,3}))?(?:KT|MPS)$")
+_DIRECTION = re.compile(r"^(\d{3})(?:P99|\d{2,3})(?:G(?:P99|\d{2,3}))?(?:KT|MPS)$")
 _VIS_M = re.compile(r"^\d{4}$")
 _CLOUD = re.compile(r"^(?:FEW|SCT|BKN|OVC|VV)(\d{3})(?:CB|TCU)?$")
 _TEMP = re.compile(r"^(M?\d{2})/(M?\d{2})$")
@@ -72,8 +72,9 @@ def _structured(token: str, kinds: Kinds) -> bool:
     not allow "180 knots".
     """
     if match := _WIND.match(token):
-        speed, gust = match.groups()
-        _add(kinds, "speed", int(speed), *([int(gust)] if gust else []))
+        for speed in filter(None, match.groups()):
+            # P99: "more than 99" and "100 or more" both say it.
+            _add(kinds, "speed", *((99, 100) if speed == "P99" else (int(speed),)))
         if direction := _DIRECTION.match(token):
             _add(kinds, "direction", int(direction.group(1)))
         return True

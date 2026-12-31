@@ -144,6 +144,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the single-use activation secret is the proof",
     (
         "POST",
+        "/auth/onboarding/staff-invitation",
+    ): "the secret in the invitation email is the proof; read-only, signs nobody in",
+    (
+        "POST",
         "/auth/users/signup",
     ): "retired sign-up: answers like email-code start, creates nothing",
     (

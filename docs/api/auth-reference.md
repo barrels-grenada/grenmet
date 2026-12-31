@@ -102,6 +102,7 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 
 ### Continue link and newsletter
 
+- **Staff invitation (`staff_invitation.py`):** the first email of Add staff carries a 7-day link that explains and proves nothing: `POST /auth/onboarding/staff-invitation` returns organisation, department, job, who invited and the address, only while the person is still employed there. It is not spent by reading and never signs in. Tests `tests/baseline/test_staff_invitation.py`.
 - **Continue link and newsletter at sign-in (#3976, ADR-0086 amendment):** the code email's link is a second `AuthChallenge` (`code-link`) tied to the code by `link_token_hash`; either spends both; a challenge started with a `browser_nonce` is finished only by that browser (403 `other_device`, nothing spent). `newsletter_opt_in` confirms list `barrels` at verify (`subscriptions.confirm_verified`). `POST /auth/newsletter/subscribe` always answers the same and sends a newsletter confirmation whose link (`/auth/newsletter/confirm`) only confirms the list: never a session, account or Terms. Opt-out never deletes a pending subscription row. Tests `tests/auth/test_code_link_newsletter.py`; detail `docs/api/auth-decisions.md`.
 
 ### Further rules

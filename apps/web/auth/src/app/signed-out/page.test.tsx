@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
 class FakeAuthApiError extends Error {
+  code: string | undefined;
   status: number;
-  constructor(status: number) {
+  constructor(status: number, code?: string) {
     super("api");
+    this.code = code;
     this.status = status;
   }
 }
@@ -209,7 +211,7 @@ describe("/signed-out", () => {
     ] as HTMLElement[];
     expect(controls.length).toBeGreaterThan(0);
     for (const control of controls) {
-      expect(control.className).toContain("min-h-11");
+      expect(control.className).toContain("min-h-13");
     }
   });
 
@@ -249,6 +251,21 @@ describe("/signed-out", () => {
       expect(reportError).toHaveBeenCalledWith(failure, "auth-session");
     }
   );
+
+  it("never calls a locked sign-in signed out", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue(
+      new FakeAuthApiError(401, "session_idle")
+    );
+    await show({ app: "account" });
+    expect(screen.getByText(MAY_BE_SIGNED_IN_HERE)).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Sign out of Barrels on this browser",
+      })
+    ).toBeTruthy();
+    expect(reportError).not.toHaveBeenCalled();
+  });
 
   it("still says what ended when it can't check this browser", async () => {
     readSessionCookie.mockResolvedValue("account-session");

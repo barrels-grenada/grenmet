@@ -1,6 +1,6 @@
-// Serves the static export (out/) for the DigitalOcean container until the Pages
-// project takes over (docs/deployment.md). Node built-ins only: the runner image
-// has no node_modules. Applies the response headers from out/_headers.
+// `pnpm start`: serves the static export (out/) for local checks. Cloudflare Pages
+// serves the real site (docs/deployment.md); the server's container is retired.
+// Node built-ins only. Applies the response headers from out/_headers.
 
 import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -108,7 +108,7 @@ if (import.meta.main) {
   })();
   const extra = headerEntries(headersText);
 
-  createServer((request, response) => {
+  const server = createServer((request, response) => {
     const file = resolveStaticFile(root, request.url ?? "/");
     const notFound = resolveStaticFile(root, "/404.html");
     const target = file ?? notFound;
@@ -126,5 +126,9 @@ if (import.meta.main) {
       : (CONTENT_TYPES[path.extname(target)] ?? "application/octet-stream");
     response.writeHead(file ? 200 : 404, { "Content-Type": type });
     response.end(readFileSync(target));
-  }).listen(port, hostname);
+  });
+  server.listen(port, hostname);
+  // On a stop signal close() finishes open requests, drops idle connections and
+  // lets the process exit.
+  process.once("SIGTERM", () => server.close());
 }

@@ -1,7 +1,9 @@
 "use client";
 
+import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
 import { useOnline } from "@barrelsgd/pwa-kit/lib/use-online";
 import { useEffect, useState } from "react";
+import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 
@@ -75,6 +77,10 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
             ? problemMessage(problem)
             : "This phone cannot start the sign-in. Update your browser and try again."}
         </p>
+      ) : null}
+
+      {problem?.kind === "no-access" ? (
+        <AskToJoin app="shopkeeper" authUrl={env.AUTH_URL} />
       ) : null}
 
       <button

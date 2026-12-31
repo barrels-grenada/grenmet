@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadTrainingMatrix } from "@/lib/hr-training";
+import { lessonsOn } from "@/lib/lessons-switch";
 import TrainingMatrixPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -13,6 +14,7 @@ vi.mock("@/lib/session", () => ({
     userId: "22222222-2222-4222-8222-222222222222",
   })),
 }));
+vi.mock("@/lib/lessons-switch", () => ({ lessonsOn: vi.fn(async () => true) }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-training", () => ({
   MATRIX_PAGE_SIZE: 25,
@@ -77,6 +79,14 @@ describe("Training matrix (/<orgSlug>/training/matrix)", () => {
       expect.any(String),
       { departmentId: "", needsAction: true, page: 1, search: "ada" }
     );
+  });
+
+  it("has no tab for the lessons while they are switched off", async () => {
+    vi.mocked(lessonsOn).mockResolvedValueOnce(false);
+    await show(0, "1");
+    expect(
+      screen.queryByRole("link", { name: "Lessons" })
+    ).not.toBeInTheDocument();
   });
 
   it("says so when there is nobody", async () => {

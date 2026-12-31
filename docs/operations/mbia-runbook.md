@@ -17,15 +17,14 @@ export (ADR-0073, #2658); no sign-in and no database of its own.
 ## Where it runs
 
 Cloudflare Pages: production `mbia.barrels.gd` (project `barrels-mbia`, since 27 Dec 2026),
-staging `mbia.staging.barrels.gd` (`barrels-mbia-staging`), local port 3005. The DigitalOcean
-service `web-mbia` (the same `out/` served by `serve-out.mjs`) stays one release behind the
-`rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.md).
+staging `mbia.staging.barrels.gd` (`barrels-mbia-staging`), local port 3005. Its
+container on the server is retired. History and way back: [pages-cutover.md](pages-cutover.md).
 
 ## Health check
 
 | Check | Answer |
 | --- | --- |
-| `GET https://mbia.barrels.gd/api/health` | `{"service":"web-mbia","status":"ok"}` (the deploy requires it) |
+| `GET https://mbia.barrels.gd/api/health` | `{"service":"web-mbia","status":"ok"}` |
 | Open `/` and `/flights` | Pages render; `/flights` links to the airlines unless live data is on |
 | Submit the contact form on staging | Accepted message (see below) |
 
@@ -45,11 +44,10 @@ The catalogue health path for external probes is `/` (`packages/ui/src/lib/servi
 ## Roll back
 
 Pages serves this site. For a bad page, open the `barrels-mbia` project in Cloudflare, Deployments,
-"Rollback to this deployment". If Pages itself is the problem and the `rollback` profile is on,
-follow the [way back to the container](pages-cutover.md#rollback): delete the `mbia` `CNAME`, then
-remove the custom domain from the project.
+"Rollback to this deployment". If Pages itself is the problem, the
+[cutover guide](pages-cutover.md#rollback) has the slower way back through a release.
 A redeploy of the previous release's images through the **Deploy** workflow
-([release runbook](release-runbook.md#rollback--redeploy)) changes the API and the container, not
+([release runbook](release-runbook.md#rollback--redeploy)) changes the API, not
 the site on Pages. It never undoes database migrations (see the same section). Tell the owner before and after:
 production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).

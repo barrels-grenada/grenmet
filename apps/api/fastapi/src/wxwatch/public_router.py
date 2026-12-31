@@ -44,11 +44,9 @@ SOURCES = {
 }
 # Cloudflare keeps these for about a minute and can keep serving them when the
 # origin is down (owner decision 2026-11-15, docs/operations/cloudflare-storm-cache.md).
-LATEST_CACHE = (
-    "public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=86400"
-)
-# An image id never changes its bytes, so browsers may keep it for an hour.
-IMAGE_CACHE = "public, max-age=3600, s-maxage=60, stale-if-error=86400"
+# Never add `s-maxage`: it forbids the outage copy.
+LATEST_CACHE = "public, max-age=60, stale-while-revalidate=60, stale-if-error=86400"
+IMAGE_CACHE = "public, max-age=60, stale-if-error=86400"
 MAX_PRODUCTS = 20
 # Places each source keeps, however many newer pictures another one has.
 KEPT_PER_SOURCE = 2

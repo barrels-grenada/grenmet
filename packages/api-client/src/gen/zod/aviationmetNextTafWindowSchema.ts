@@ -18,7 +18,7 @@ export const aviationmetNextTafWindowHeaderXBarrelsOrganisationSchema = z
 
 /**
  * TafNextWindow
- * The next routine TAF: issue it by ``issue_at`` for this validity.
+ * The next routine TAF: issue it from ``issue_from``, by ``issue_at``.
  */
 export const aviationmetNextTafWindowStatus200Schema = tafNextWindowSchema;
 

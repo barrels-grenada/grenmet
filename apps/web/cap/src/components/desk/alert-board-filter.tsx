@@ -8,7 +8,7 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import type { Route } from "next";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { AlertBadges, grenadaTime } from "@/components/desk/desk-panels";
+import { AlertBadges } from "@/components/desk/alert-badges";
 import { cardSeverity } from "@/lib/desk/board";
 import type {
   BoardFilter,
@@ -21,6 +21,7 @@ import {
   reviewPendingCount,
   visibleSections,
 } from "@/lib/desk/board-filter";
+import { grenadaTime } from "@/lib/desk/board-time";
 
 const CHIP_LABEL: Record<CapLifecycleState, string> = {
   APPROVED: "Approved",

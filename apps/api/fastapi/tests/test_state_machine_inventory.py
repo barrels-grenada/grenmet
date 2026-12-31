@@ -240,6 +240,9 @@ INVENTORY: dict[str, Decision] = {
     "src/organisations/models.py:PlatformOrganisation.verification_status": _table(
         "src/organisations/transitions.py"
     ),
+    "src/organisations/models.py:JoinRequest.status": _table(
+        "src/organisations/transitions.py"
+    ),
     "src/organisations/models.py:Membership.status": _table(
         "src/organisations/transitions.py"
     ),
@@ -305,6 +308,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",
     "src/eregister/cl1_import.py": "an import report object, not a stored row",
     "src/eregister/daily_import.py": "an import report object, not a stored row",
+    "src/eregister/old_hours.py": "an upload report object, not a stored row",
     "src/iwxxm/taf.py": "the TAF status of a parsed message (NORMAL, AMENDMENT), not a stored row",
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",

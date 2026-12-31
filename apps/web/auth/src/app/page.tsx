@@ -4,6 +4,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
 import { AgreementLine } from "@/components/agreement-line";
 import { getAppDisplayName } from "@/components/app-directory";
+import { AuthColumns } from "@/components/auth-columns";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
 import {
@@ -14,7 +15,7 @@ import {
 } from "@/components/front-door-apps";
 import { OrDivider } from "@/components/or-divider";
 import { PasskeySignIn } from "@/components/passkey-sign-in";
-import { SignInForm } from "@/components/SignInForm";
+import { PasswordSignIn } from "@/components/password-sign-in";
 import {
   GoogleSignInLink,
   MoreWaysToSignIn,
@@ -206,31 +207,37 @@ function PasswordScreen({
   returnTo,
 }: ScreenProps & { heading: string; reauthenticating: boolean }) {
   return (
-    <AuthShell>
-      {iconKey ? <AppIdentity appKey={iconKey} /> : null}
-      <AuthHeading title={heading}>
-        Use your email and password, or continue with Google.
-      </AuthHeading>
-      <NoticeBanner notice={notice} />
-      <SignInForm
-        appName={requestedApp}
-        askWhenSignedIn={askWhenSignedIn}
-        codeHref={
-          // On a reauthentication step the link keeps `reauth`, or the existing
-          // session would send the person straight back to /continue.
-          reauthenticating
-            ? signInPath("/", {
-                app: requestedApp,
-                method: "code",
-                reauth: true,
-                returnTo,
-              })
-            : signInPath("/", { app: requestedApp, ask: true, returnTo })
+    <AuthShell columns>
+      <AuthColumns
+        after={iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
+        intro={
+          <>
+            {iconKey ? <AppIdentity appKey={iconKey} /> : null}
+            <AuthHeading title={heading}>
+              Use your email and password, or continue with Google.
+            </AuthHeading>
+            <NoticeBanner notice={notice} />
+          </>
         }
-        returnTo={returnTo}
-      />
-      <PublicWarningsLink app={requestedApp} />
-      {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
+      >
+        <PasswordSignIn
+          appName={requestedApp}
+          askWhenSignedIn={askWhenSignedIn}
+          codeHref={
+            // On a reauthentication step the link keeps `reauth`, or the existing
+            // session would send the person straight back to /continue.
+            reauthenticating
+              ? signInPath("/", {
+                  app: requestedApp,
+                  reauth: true,
+                  returnTo,
+                })
+              : signInPath("/", { app: requestedApp, ask: true, returnTo })
+          }
+          returnTo={returnTo}
+        />
+        <PublicWarningsLink app={requestedApp} />
+      </AuthColumns>
     </AuthShell>
   );
 }
@@ -249,37 +256,51 @@ function CodeScreen({
   heading: string;
   reauthenticating: boolean;
 }) {
+  const passwordHref = signInPath("/", {
+    app: requestedApp,
+    ask: !reauthenticating,
+    method: "password",
+    reauth: reauthenticating,
+    returnTo,
+  });
   return (
-    <AuthShell>
-      {iconKey ? <AppIdentity appKey={iconKey} /> : null}
-      <AuthHeading title={heading}>
-        Enter your email and we’ll send you a 6-digit code. It works whether you
-        are new or have an account. No password needed.
-      </AuthHeading>
-
-      <NoticeBanner notice={notice} />
-
+    <AuthShell columns>
       <EmailCodeForm
+        after={iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
         agreement={false}
         askWhenSignedIn={askWhenSignedIn}
+        identity={iconKey ? <AppIdentity appKey={iconKey} /> : null}
+        intro={
+          <>
+            <AuthHeading title={heading}>
+              {reauthenticating
+                ? "Sign in again to go on. Use the same Barrels account."
+                : "Use your Barrels account. If you don’t have one yet, we make it for you. No password needed."}
+            </AuthHeading>
+            <NoticeBanner notice={notice} />
+          </>
+        }
+        options={
+          <>
+            <OrDivider />
+            <GoogleSignInLink agreement={false} returnTo={returnTo} />
+            <MoreWaysToSignIn
+              passkey={
+                <PasskeySignIn
+                  askWhenSignedIn={askWhenSignedIn}
+                  returnTo={returnTo}
+                />
+              }
+              passwordHref={passwordHref}
+            />
+            {/* One agreement line for every button, not one above each (audit, 15 Dec 2026). */}
+            <AgreementLine />
+            <PublicWarningsLink app={requestedApp} />
+          </>
+        }
+        passwordHref={passwordHref}
         returnTo={returnTo}
       />
-      <PasskeySignIn askWhenSignedIn={askWhenSignedIn} returnTo={returnTo} />
-      <OrDivider />
-      <GoogleSignInLink agreement={false} returnTo={returnTo} />
-      {/* One agreement line for both buttons, not one above each (audit, 15 Dec 2026). */}
-      <AgreementLine />
-      <MoreWaysToSignIn
-        passwordHref={signInPath("/", {
-          app: requestedApp,
-          ask: !reauthenticating,
-          method: "password",
-          reauth: reauthenticating,
-          returnTo,
-        })}
-      />
-      <PublicWarningsLink app={requestedApp} />
-      {iconKey ? <BarrelsAppsRow current={iconKey} /> : null}
     </AuthShell>
   );
 }
@@ -370,13 +391,10 @@ export default async function Home({ searchParams }: PageProps) {
     readQueryParam(params.session),
     readQueryParam(params.notice)
   );
-  // Code first: the emailed code is the default and a password is asked for.
-  // A reauthentication step keeps the password form, as it always has, but offers
-  // the emailed code too (#3080): an account with no password can only use that.
+  // One order everywhere: the emailed code first, and a password only when it is
+  // asked for, also on a reauthentication step (owner decision 27 Dec 2026).
   const reauthenticating = readQueryParam(params.reauth) === "1";
-  const method = readQueryParam(params.method);
-  const passwordMode =
-    method === "password" || (reauthenticating && method !== "code");
+  const passwordMode = readQueryParam(params.method) === "password";
   const heading = appLabel
     ? `Sign in to ${appLabel}`
     : "Sign in to your account";
@@ -402,7 +420,11 @@ export default async function Home({ searchParams }: PageProps) {
   return (
     <CodeScreen
       {...screen}
-      heading={await codeScreenHeading(appLabel, handoffApp, iconKey)}
+      heading={
+        reauthenticating
+          ? heading
+          : await codeScreenHeading(appLabel, handoffApp, iconKey)
+      }
       reauthenticating={reauthenticating}
     />
   );

@@ -102,6 +102,7 @@ function OtherPerson() {
  */
 export function AccountForm({
   children,
+  onReset,
   state,
   ...props
 }: ComponentProps<"form"> & { state: { message: string; status: string } }) {
@@ -121,6 +122,9 @@ export function AccountForm({
           )) {
             code.value = "";
           }
+        }
+        if (!event.defaultPrevented) {
+          onReset?.(event);
         }
       }}
     >

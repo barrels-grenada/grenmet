@@ -459,12 +459,28 @@
     },
     "skip": [
       {
+        "path": "/api/v1/eregister/org/old-hours",
+        "reason": "lists who entered each waiting hour, so no monitoring account reads it"
+      },
+      {
         "path": "/api/v1/carpark/me/organisations",
         "reason": "new product, not reviewed for the nightly sweep yet"
       },
       {
         "path": "/api/v1/carpark/org/car-parks",
         "reason": "new product, not reviewed for the nightly sweep yet"
+      },
+      {
+        "path": "/api/v1/hr/setup/job-import",
+        "reason": "superusers only, and 404 until the job-roles release switch is on"
+      },
+      {
+        "path": "/api/v1/hr/setup/job-roles",
+        "reason": "superusers only, and 404 until the job-roles release switch is on"
+      },
+      {
+        "path": "/api/v1/hr/setup/job-roles/plan",
+        "reason": "superusers only, needs a grade id, and 404 until the job-roles release switch is on"
       },
       {
         "path": "/api/v1/inspections/org/occurrences",
@@ -557,6 +573,30 @@
       {
         "path": "/api/v1/aviationmet/org/sigmet-coordination",
         "reason": "SIGMET coordination log; needs an aviation organisation role the sweep accounts do not hold"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/handovers",
+        "reason": "Met Office shift handovers: staff names and free text about shifts; no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/shift-records",
+        "reason": "Records behind the Met Office shift handover: staff names and free text about shifts; no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/aviationmet/org/sent-reports",
+        "reason": "Which reports the Met Office sent: staff names and free text about shifts; no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/hr/me/work",
+        "reason": "a person's own work page; answers only the signed-in person"
+      },
+      {
+        "path": "/api/v1/organisations/admin/join-requests",
+        "reason": "lists people who asked to join, so no monitoring account reads it"
+      },
+      {
+        "path": "/api/v1/organisations/me/join-requests",
+        "reason": "a person's own requests to join; answers only the signed-in person"
       }
     ],
     "_paramsComment": "params: fixed, read-only values for GETs whose required parameters are dates, a period or a catalogue key and need no real record (reviewed 11 Dec 2026). Dates sit in the past so the answer never changes; a GET that needs a real id stays out of the sweep.",

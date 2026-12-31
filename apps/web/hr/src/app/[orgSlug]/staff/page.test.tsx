@@ -24,6 +24,9 @@ vi.mock("@/lib/hr-organisations", () => ({
 }));
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("@/lib/hr-job-roles", () => ({
+  jobRolesOffered: vi.fn(async () => false),
+}));
 vi.mock("@/lib/hr-setup", () => ({ loadSetupDepartments: vi.fn() }));
 vi.mock("@/lib/hr-staff", () => ({
   loadOrganisationGrades: vi.fn(),

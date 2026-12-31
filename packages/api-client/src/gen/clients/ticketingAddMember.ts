@@ -26,8 +26,8 @@ type TicketingAddMemberResponses = {
 
 /**
  * `POST /api/v1/ticketing/admin/organisations/{organisation_id}/members`
- * @description Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).
- * @summary Add a person to a Printix organisation (audited)
+ * @description Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Scanner turned on. Needs a fresh step-up (403 `step_up_required`).
+ * @summary Add a person to a Scanner organisation (audited)
  */
 export function ticketingAddMember<ThrowOnError extends boolean = true>(
   options: Options<

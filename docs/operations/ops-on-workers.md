@@ -19,9 +19,10 @@ lists what differs.
 - `apps/web/ops/wrangler.jsonc`: Workers `ops-web` (production) and
   `ops-web-staging`; R2 incremental-cache buckets; public vars
   (`AUTH_API_URL`, `AUTH_APP_URL`, `AUTH_API_V1_STR`, `BARRELS_RUNTIME=workers`,
-  `VISITOR_IP_PROXY_HOPS=1`). Secrets are never in the file.
+  `VISITOR_IP_PROXY_HOPS=1`, `JANITOR_APP_URL` for the QR labels). Secrets are never in the file.
 - `apps/web/ops/open-next.config.ts`: R2 cache, OpenNext's default build. Ops has
-  no instrumentation chunks or MapLibre worker, so it needs no copy script.
+  no instrumentation chunks. The `build` script copies the MapLibre worker of the bus
+  stops map to `public/` (`scripts/copy-maplibre-worker.mjs`).
 - `package.json`: `build:cf` and `preview:cf` (port 3044). Both use the
   `@opennextjs/cloudflare` and `wrangler` catalog pins.
 - `apps/web/ops/public/_headers`: the baseline security headers for static files,

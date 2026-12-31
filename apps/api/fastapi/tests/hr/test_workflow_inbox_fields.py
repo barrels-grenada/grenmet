@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -12,8 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import RoleAssignmentScope
 from src.auth.utils import create_access_token
 from src.database import async_engine
+from src.hr.absentee.models import AbsenteeReport
+from src.hr.dailystatus.models import StatusReport
+from src.hr.exchange.models import ShiftSwapRequest
 from src.hr.leave.models import LeaveRequest, LeaveType
 from src.hr.models import Organisation
+from src.hr.parking.models import ParkingPermit
 from src.hr.workflow import service
 from src.hr.workflow.models import (
     WorkflowInstance,
@@ -193,3 +197,119 @@ async def test_inbox_context_query_count_does_not_grow_with_rows(
         event.remove(engine, "before_cursor_execute", record)
     assert len(statements) == 2
     assert all(context[i.id]["leave_type"] == "SICK" for i in instances)
+
+
+def _shown(facts: list[dict[str, str]]) -> dict[str, tuple[str, str]]:
+    return {fact["label"]: (fact["value"], fact["kind"]) for fact in facts}
+
+
+@pytest.mark.asyncio
+async def test_inbox_items_say_what_each_form_asks(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+):
+    actor, owner, outsider, home, _away, role = await _world(db_async)
+    kinds = {
+        "shift_swap": WorkflowType.SHIFT_SWAP,
+        "absentee_report": WorkflowType.ABSENTEE_REPORT,
+        "status_report": WorkflowType.STATUS_REPORT,
+        "parking_permit": WorkflowType.PARKING_PERMIT,
+    }
+    made = {
+        entity_type: await _instance(
+            db_async,
+            department_id=home.id,
+            requester=owner,
+            role=role,
+            workflow_type=workflow_type,
+            entity_type=entity_type,
+        )
+        for entity_type, workflow_type in kinds.items()
+    }
+
+    def link(entity_type: str) -> dict[str, UUID]:
+        instance = made[entity_type]
+        return {"id": instance.entity_id, "workflow_instance_id": instance.id}
+
+    db_async.add_all(
+        [
+            ShiftSwapRequest(
+                **link("shift_swap"),
+                requesting_user_id=owner.id,
+                counterpart_user_id=outsider.id,
+                department_id=home.id,
+                source_date=date(2027, 3, 1),
+                source_shift_code="M",
+                target_date=date(2027, 3, 4),
+                target_shift_code="N",
+            ),
+            AbsenteeReport(
+                **link("absentee_report"),
+                user_id=owner.id,
+                department_id=home.id,
+                report_date=date(2027, 3, 2),
+                notes="Private words",
+                submitted_by_user_id=actor.id,
+            ),
+            StatusReport(
+                **link("status_report"),
+                department_id=home.id,
+                report_date=date(2027, 3, 2),
+                shift_code="M",
+                submitted_by_user_id=owner.id,
+                all_equipment_operational=False,
+                equipment_issue_reason="Mast light out",
+            ),
+            ParkingPermit(
+                **link("parking_permit"),
+                user_id=owner.id,
+                department_id=home.id,
+                submitted_by_user_id=owner.id,
+                phone="4735550000",
+                vehicle_registration_no="P1234",
+            ),
+        ]
+    )
+    # The form has moved on to another approval: this one shows nothing of it.
+    moved = await _instance(
+        db_async,
+        department_id=home.id,
+        requester=owner,
+        role=role,
+        workflow_type=WorkflowType.LEAVE_REQUEST,
+        entity_type="parking_permit",
+    )
+    db_async.add(
+        ParkingPermit(
+            id=moved.entity_id,
+            workflow_instance_id=made["parking_permit"].id,
+            user_id=owner.id,
+            department_id=home.id,
+            submitted_by_user_id=owner.id,
+            vehicle_registration_no="P9999",
+        )
+    )
+    await db_async.commit()
+
+    headers = {
+        "Authorization": f"Bearer {create_access_token(actor.id, timedelta(minutes=5))}"
+    }
+    response = await async_client.get(INBOX, headers=headers)
+    assert response.status_code == 200, response.text
+    rows = {row["instance_id"]: row for row in response.json()["data"]}
+    facts = {kind: _shown(rows[str(made[kind].id)]["facts"]) for kind in kinds}
+
+    exchange = facts["shift_swap"]
+    assert exchange["Exchange with"] == (outsider.full_name, "text")
+    assert exchange["Date to give away"] == ("2027-03-01", "date")
+    assert exchange["Shift to work instead"] == ("N", "text")
+    assert exchange["Kind of exchange"] == ("TEMPORARY", "code")
+    assert exchange["Colleague has agreed"] == ("No", "text")
+    assert facts["absentee_report"]["Absent person"] == (owner.full_name, "text")
+    assert facts["absentee_report"]["Reason"] == ("OTHER", "code")
+    assert facts["status_report"]["All equipment working"] == ("No", "text")
+    assert facts["status_report"]["About the equipment"][0] == "Mast light out"
+    assert facts["parking_permit"]["Vehicle"] == ("P1234", "text")
+    assert rows[str(moved.id)]["facts"] == []
+    # Notes on an absence and phone numbers stay out of the list.
+    assert "Private words" not in response.text
+    assert "4735550000" not in response.text

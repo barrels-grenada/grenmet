@@ -129,6 +129,21 @@ async def effective_keys(
     The caller must have obtained ``membership`` through ``resolve_membership`` /
     ``OrgContext``: that is where a suspended organisation is refused; this
     function does not check the organisation's status."""
+    return await _resolve(session, membership, membership.role)
+
+
+async def granted_keys(
+    session: AsyncSession, *, membership: Membership
+) -> frozenset[str]:
+    """Those of ``effective_keys`` that a role grant gives, so not what an owner or
+    administrator holds without one. For a step that belongs to the people of one job,
+    such as signing. An administrator can still give the role, unlike a grant-only one."""
+    return await _resolve(session, membership, MembershipRole.MEMBER.value)
+
+
+async def _resolve(
+    session: AsyncSession, membership: Membership, role: str
+) -> frozenset[str]:
     if membership.status != MembershipStatus.ACTIVE.value:
         return frozenset()
     role_keys = await session.scalars(
@@ -139,7 +154,7 @@ async def effective_keys(
             _granter_is_active(membership.organisation_id),
         )
     )
-    keys = _keys_of(membership.role, role_keys.all(), membership_id=membership.id)
+    keys = _keys_of(role, role_keys.all(), membership_id=membership.id)
     if not keys:
         return frozenset()
     entitled = await entitled_products(session, membership.organisation_id)

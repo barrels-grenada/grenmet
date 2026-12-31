@@ -4,7 +4,7 @@
  */
 
 /**
- * @description An organisation the signed-in person may run Printix organiser routes for.
+ * @description An organisation the signed-in person may run Scanner organiser routes for.
  */
 export type TicketingOrganiserOrganisation = {
   id: string;

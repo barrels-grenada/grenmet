@@ -320,15 +320,15 @@ def test_bulletin_sheet_context_and_render():
     assert values["forecaster"] == "Signed In"
     # Marine alerts give wind in knots (owner, 9 Nov 2026).
     assert values["wind"] == "E 15–22 kt"
-    assert context["level_colour"] == "orange"
+    assert context["alert"]["colour"] == "orange"
     assert context["product_code"] == "GMS-BUL-MARINE"
-    assert ("Moonrise", "9:14 p.m.") in context["details"]
-    assert all(label != "Wind summary" for label, _ in context["details"])
+    assert ("Moonrise", "9:14 p.m.") in context["facts"]
+    assert all(label != "Wind summary" for label, _ in context["facts"])
     assert {
         "icon": "eye",
         "value": "8–12 km (4.3–6.5 nmi), moderate to good",
         "label": "Visibility",
-    } in context["tiles"]
+    } in context["cells"]
     document = forecast_pdf.render_document(
         "marine", values, status="DRAFT — NOT FOR ISSUE", revision="r1"
     )
@@ -393,10 +393,10 @@ def test_saved_revisions_are_archival_pdf_a():
 @pytest.mark.parametrize(
     ("percent", "expected"),
     [
-        (10, ("Low", "yellow")),
-        (40, ("Medium", "orange")),
-        (60, ("Medium", "orange")),
-        (70, ("High", "red")),
+        (10, "Low"),
+        (40, "Medium"),
+        (60, "Medium"),
+        (70, "High"),
     ],
 )
 def test_outlook_formation_categories(percent, expected):
@@ -408,10 +408,10 @@ def test_outlook_context_lists_formation_chances():
         "formationChance48h": "10",
         "formationChance7d": "40",
     }
-    chances = forecast_pdf.outlook_context(values, status="", revision="r1")["chances"]
-    assert [(c["window"], c["percent"], c["category"]) for c in chances] == [
-        ("48 hours", "10%", "Low"),
-        ("7 days", "40%", "Medium"),
+    context = forecast_pdf.outlook_context(values, status="", revision="r1")
+    assert [(c["window"], c["text"]) for c in context["chances"]] == [
+        ("48 hours", "10%"),
+        ("7 days", "40%"),
     ]
 
 

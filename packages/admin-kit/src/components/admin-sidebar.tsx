@@ -9,10 +9,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@barrelsgd/ui/components/ui/sidebar";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useEffect } from "react";
 import type { AdminNavGroup } from "../lib/navigation";
 import { NavMain } from "./nav-main";
 import type { NavUserData, NavUserLink, NavUserSignOut } from "./nav-user";
@@ -48,6 +50,29 @@ interface AdminSidebarProps {
 }
 
 /**
+ * Closes the phone menu once a link in it is pressed. It listens at the window because a page
+ * with unsaved text takes such a press away from the link; whoever then stays on the
+ * page sees that page again, not the menu.
+ */
+function useCloseMenuAfterLink() {
+  const { openMobile, setOpenMobile } = useSidebar();
+  useEffect(() => {
+    if (!openMobile) return;
+    function close(event: MouseEvent) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-sidebar="sidebar"] a[href]')
+      ) {
+        // After the press has done its work: the link has to be there until then.
+        setTimeout(() => setOpenMobile(false));
+      }
+    }
+    window.addEventListener("click", close, true);
+    return () => window.removeEventListener("click", close, true);
+  }, [openMobile, setOpenMobile]);
+}
+
+/**
  * The sidebar: product on top, navigation in the middle, the signed-in person
  * at the bottom. Variant and collapse mode follow the saved preferences once
  * they are read in the browser; until then the server-read values apply.
@@ -59,6 +84,7 @@ export function AdminSidebar({
   user,
   variant,
 }: AdminSidebarProps) {
+  useCloseMenuAfterLink();
   const sidebarVariant = usePreferencesStore((s) => s.sidebarVariant);
   const sidebarCollapsible = usePreferencesStore((s) => s.sidebarCollapsible);
   const isSynced = usePreferencesStore((s) => s.isSynced);

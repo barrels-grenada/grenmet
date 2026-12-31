@@ -7,7 +7,9 @@ vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
-vi.mock("@/lib/safety/load", () => ({ hasSafety: () => false }));
+vi.mock("@/lib/menu", () => ({
+  menuFor: () => Promise.resolve({ requests: false, safety: false }),
+}));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({ accessToken: "tok", email: "a@example.com" }),

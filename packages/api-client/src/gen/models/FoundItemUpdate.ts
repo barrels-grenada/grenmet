@@ -3,10 +3,13 @@
  * Do not edit manually.
  */
 
+import type { FoundItemSeen } from "./FoundItemSeen.js";
+
 /**
  * @description Only the fields sent are changed; none may be null.
  */
 export type FoundItemUpdate = {
+  seen?: FoundItemSeen | null;
   /**
    * @minLength 3
    * @maxLength 500

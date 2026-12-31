@@ -1,5 +1,5 @@
 /**
- * Validation and fixed notice codes for Printix onboarding on the organisation
+ * Validation and fixed notice codes for scanner onboarding on the organisation
  * page. Zod schemas come from the generated client, so the reason length and the
  * access values always match FastAPI; FastAPI still re-validates everything.
  */
@@ -8,11 +8,15 @@ import {
   ticketingMemberAccessUpdateSchema,
   ticketingMemberAddSchema,
 } from "@barrelsgd/api-client";
+import { appById } from "@barrelsgd/ui/lib/app-catalogue";
 import { z } from "zod";
 import type { Parsed } from "@/lib/organisation-form";
 
+/** The scanner's name, from the one app catalogue. */
+export const SCANNER_NAME = appById("printix")?.name ?? "Scanner";
+
 export const PRINTIX_ACCESS_LABELS = {
-  none: "No Printix access",
+  none: `No ${SCANNER_NAME} access`,
   gate_lead: "Gate lead (gate QR codes)",
   organiser: "Organiser (events, tickets, gate QR codes)",
 } as const;
@@ -57,11 +61,11 @@ export function parsePrintixAdd(
 export const PRINTIX_NOTICES = {
   "printix-added": {
     tone: "ok",
-    text: "Person added with Printix access. Tell them to add an authenticator in their Barrels account, then sign in at scan.barrels.gd/organiser. The use was recorded.",
+    text: `Person added with ${SCANNER_NAME} access. Tell them to add an authenticator in their Barrels account, then sign in at scan.barrels.gd/organiser. The use was recorded.`,
   },
   "printix-changed": {
     tone: "ok",
-    text: "Printix access changed. The use was recorded.",
+    text: `${SCANNER_NAME} access changed. The use was recorded.`,
   },
   "printix-invalid": {
     tone: "problem",
@@ -77,15 +81,15 @@ export const PRINTIX_NOTICES = {
   },
   "printix-not-entitled": {
     tone: "problem",
-    text: "Printix is not turned on for this organisation. Switch it on under App access first. Nothing was changed.",
+    text: `${SCANNER_NAME} is not turned on for this organisation. Switch it on under App access first. Nothing was changed.`,
   },
   "printix-already": {
     tone: "problem",
-    text: "That person is already a member. Change their Printix access in the table instead. Nothing was changed.",
+    text: `That person is already a member. Change their ${SCANNER_NAME} access in the table instead. Nothing was changed.`,
   },
   "printix-owner": {
     tone: "problem",
-    text: "Owners and admins already hold every Printix permission through their role. Change their role to take it away. Nothing was changed.",
+    text: `Owners and admins already hold every ${SCANNER_NAME} permission through their role. Change their role to take it away. Nothing was changed.`,
   },
   "printix-missing": {
     tone: "problem",
@@ -132,8 +136,7 @@ export function printixNoticeForError(
     );
   }
   if (status === 409) {
-    if (detail.includes("Turn on Printix"))
-      return known("printix-not-entitled");
+    if (detail.startsWith("Turn on ")) return known("printix-not-entitled");
     if (detail.includes("Owners and admins")) return known("printix-owner");
     return known(action === "add" ? "printix-already" : "printix-failed");
   }

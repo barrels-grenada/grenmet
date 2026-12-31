@@ -16,6 +16,7 @@ import {
   readMyAccess,
   readSessionCookie,
 } from "@/lib/server-session";
+import { servicesMoved } from "@/lib/services-moved";
 import { signInPath } from "@/lib/sign-in-path";
 import { switchedOn } from "@/lib/switched-on";
 import type { MenuRights } from "@/navigation/sidebar-items";
@@ -77,7 +78,10 @@ export async function admitStaff(
     ]);
     user = response.user;
     avatar = photo;
-    menuRights = rights;
+    // Once Janitor has moved, it is in the menu of Operations. Asked only for the
+    // people who have it, so nobody else waits for the answer.
+    menuRights =
+      rights.janitor && (await servicesMoved()) ? NO_MENU_RIGHTS : rights;
     on = switches;
   } catch (error) {
     // An expired session (401) is normal; an unreachable auth API is not.

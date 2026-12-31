@@ -28,7 +28,7 @@ import {
   opslogUpdateDailyReport,
   opslogUpdateProject,
 } from "@barrelsgd/api-client";
-import { membershipFor } from "@/lib/actions";
+import { isRefusal, membershipFor } from "@/lib/actions";
 import {
   listLogs,
   OpsApiError,
@@ -39,7 +39,7 @@ import {
   setLogEntryFollowUp,
 } from "@/lib/api";
 import { onceHeaders } from "@/lib/once";
-import { load, refusal, wasRefused, write } from "@/lib/org-calls";
+import { load, refusal, write } from "@/lib/org-calls";
 import type {
   ChangeAction,
   ChangeProject,
@@ -154,7 +154,7 @@ export function saveReport(
         opslogSubmitDailyReport({ client, path, body }).unwrap()
       );
     } catch (error) {
-      if (!wasRefused(error)) {
+      if (!isRefusal(error)) {
         return { kind: "partial", message: SEND_UNKNOWN };
       }
       const why = refusal(error, REPORT_CONFLICTS.report);

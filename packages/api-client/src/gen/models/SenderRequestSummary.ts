@@ -15,6 +15,7 @@ export type SenderRequestSummary = {
   airport: string | null;
   sender_name: string | null;
   assignee_user_id: string | null;
+  assignee_name: string | null;
   team: string | null;
   /**
    * Format: `date-time`

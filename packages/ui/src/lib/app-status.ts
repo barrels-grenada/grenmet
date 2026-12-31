@@ -44,7 +44,7 @@ export const APP_STATUS = {
   "gaa-admin": "hidden",
   hr: "soon",
   jobs: "soon",
-  education: "soon",
+  education: "live",
   knowledge: "soon",
   account: "live",
   "daily-home": "soon",

@@ -1,8 +1,8 @@
 # ops (`@barrelsgd/web-ops`) — agent context
 
-Last verified against the code: 2026-12-29.
+Last verified against the code: 2026-12-30.
 
-Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Staging Worker `ops-web-staging` is live behind Access. Public launch awaits the Worker sign-in repair (#2653), signed-in staging verification and owner approval (#4265, `docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
+Port **3044** (`docs/ports.md`), host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Live at `ops.barrels.gd` since 28 Dec 2026; staging behind Access (`docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
 
 ## Boundary
 
@@ -13,14 +13,19 @@ Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/ga
 - Daily report, actions and projects (#1873): `/<org>/daily`, `/<org>/daily/<id>` (as sent, `?version=`, PDF), `/<org>/daily/<id>/edit`, `/<org>/actions` (`?show=finished&mine=1`; `?kind=&id=#new` starts one from a record) and `/<org>/projects`. Logic in `src/lib/reports.ts`, forms in `report-inputs.ts`, form pages and notice codes in `report-pages.ts` (the shared guards read them), frame in `src/components/report-frame.tsx`. `KeptForm` posts plainly without scripts and keeps the text on a refusal with them. A lost answer is `unsure`, never "did not go through".
 - Every form that writes carries `writer` (`src/components/writer.tsx`; `handleAction` refuses one without it or of another person). Report and safety forms add the `version` or `seen_key` shown, a new record `once`: `docs/design/ops.md`, "What a form carries".
 - Safety and inspection setup: read their part of `docs/web/ops-reference.md` before you change them. Every one is behind its permission; a form never repeats a write on its own.
+- Requests (#1892): `src/lib/requests`, rules in `docs/design/ops.md`.
 - Wall-screen mode (#3785): `/<org>?wall=1`, large type, no forms or chrome, Escape exits, wake lock where supported. Runbook and the 12-point checklist: `docs/operations/ops-runbook.md`.
 - Every page needs a Barrels account. For an ended session on a same-origin plain form POST, `src/proxy.ts` (missing cookie) and `handleAction` (expired session or API 401) send a 303 to `/signin`. Keep `formPage` in `src/lib/request-guards.ts` in sync with the form routes. It builds a path-only `returnTo` from the validated route, falling back to `/`, and sets a 10 minute notice saying the post was not saved, in a cookie named for that page (`lostCookie` in `src/lib/notice.ts`: `__Host-` with `Path=/` when deployed; never `ops_flash`, whose path also covers the pages under it). JSON posts and picture polls still get 401.
 - `/` lists the person's organisations (`/organisations/mine`; one organisation redirects to its page). `/<org>` is the Now view; `<org>` is the organisation slug, and a slug the person does not belong to is a plain 404 (never confirms it exists). `/api/picture/<org>` is the same read for the 15 s poll (`POLL_MS` in `src/components/now-view.tsx`, half the 30 s acceptance); a failed poll keeps the last picture and says so.
 - Warnings come first, in two panels above every section: active met warnings (section `aviationmet`) and the public weather warnings (`GET /api/cap/warnings`, read by the ops server, not part of the picture). A list that cannot be read says so, never that there is none. Other sections are cards: incidents as linked cards with the severity written out, the ops log as a timeline (desk view only; the wall keeps plain lists and no links, #4448). Flights are left out: no data source. A section the organisation has not switched on says "Not switched on", never "empty".
 
+## Airport services
+
+Bus, Janitor and Stores (`src/app/(services)`) copy the GMS Admin pages; change both. See `docs/web/ops-services-reference.md`.
+
 ## Shell (ADR-0068)
 
-Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit` through `src/components/shell.tsx` (`Shell`; `opsNavigation(org)` builds and filters the sidebar: the organisation list at `/`, Now, Incidents, Ops log and, inside an organisation, the items of `report-navigation.tsx` and, by permission, Safety, Inspections, Work orders). The root layout mounts `ThemeBootScript` and `PreferencesStoreProvider` from `@barrelsgd/theme`; the kit draws the skip link, so the wall frame draws its own. Never fork the shell: the owner improves it in the kit. Palette stays the GMS one (`docs/design/ops.md`).
+Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit` through `src/components/shell.tsx` (`Shell`; `opsNavigation(org)` builds and filters the sidebar: the organisation list at `/`, Now, Incidents, Ops log and, inside an organisation, the items of `report-navigation.tsx` and, by permission, Safety, Inspections, Work orders). The root layout mounts `ThemeBootScript` and `PreferencesStoreProvider` from `@barrelsgd/theme`; the kit draws the skip link, so the wall frame draws its own. Never fork the shell. Palette stays the GMS one (`docs/design/ops.md`).
 
 ## Auth (ADR-0016/0017)
 

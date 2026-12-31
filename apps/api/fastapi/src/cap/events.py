@@ -9,6 +9,8 @@ consumer decides which organisation records it. Payloads hold the warning's
 identity, wording and validity only, no names of people.
 """
 
+from collections.abc import Sequence
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events
@@ -16,9 +18,9 @@ from src.models import BaseModel, UtcDateTime
 from src.utils.datetime import utc_now
 
 from .leading import other_parts, part_to_tell
-from .models import CapAlert, CapInfo, CapMessageType, CapScope, CapStatus
-from .publish.content import joined_headlines, withdrawn_by
-from .schemas import CapAlertPublic, CapInfoPublic
+from .models import CapAlert, CapArea, CapInfo, CapMessageType, CapScope, CapStatus
+from .publish.content import joined_headlines, withdrawal, withdrawn_by
+from .schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
 
 PUBLISHER = "cap"
 ALERT_ISSUED = f"{PUBLISHER}.alert_issued"
@@ -72,17 +74,22 @@ async def publish_alert_step(
     more = bool(other_parts(alert.info, own, at))
     source: CapInfo | CapInfoPublic | None = own
     headline = source.headline if source else None
-    if not alert.info and alert.msg_type == CapMessageType.CANCEL:
+    if alert.msg_type == CapMessageType.CANCEL:
         original = await session.get(CapAlert, about.id) if about else None
         ended = await withdrawn_by(session, alert, about=original)
-        if ended:
+        label = withdrawal(ended)
+        if own and label:
+            headline = f"{label}: {own.headline}"
+        elif not own and ended and (about or label):
             first = ended[0]
             source = first.info
             headline = joined_headlines(ended)
             more = len(ended) > 1 or bool(
                 other_parts(first.infos, first.info, first.at)
             )
-    area = source.areas[0].area_desc if source and source.areas else None
+    areas: Sequence[CapArea | CapAreaPublic] = source.areas if source else ()
+    first_area = min(areas, key=lambda one: one.sequence, default=None)
+    area = first_area.area_desc if first_area else None
     reference = (
         alert.references[0].identifier
         if alert.references

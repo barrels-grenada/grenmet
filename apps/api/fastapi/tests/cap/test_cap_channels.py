@@ -5,6 +5,7 @@ import json
 import threading
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
@@ -37,7 +38,7 @@ from src.cap.models import (
     CapStatus,
     CapUrgency,
 )
-from src.cap.publish import content, in_force, push_channel
+from src.cap.publish import content, email_channel, in_force, push_channel
 from src.cap.publish.content import EVERY_AREA_CANCELLED, format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.schemas import CapAlertAction
@@ -1468,6 +1469,12 @@ async def test_cancellation_words_in_mail_and_push(
     assert "All Clear withdrawn" in str(pushed)
     assert "Minor rain" not in str(mail.props) + mail.subject + str(pushed)
     if case == "own":
+        publish = AsyncMock()
+        monkeypatch.setattr(events.integration_events, "publish", publish)
+        await events.publish_alert_step(
+            db_async, await mapping._to_public(session=db_async, alert=cancel)
+        )
+        assert publish.call_args.kwargs["data"].headline == mail.subject
         assert mail.props["headline"] == pushed["title"] == "Severe rain in the North"
         return
     assert mail.props["instruction"] == "Check the warnings now in force"
@@ -1522,7 +1529,7 @@ async def test_cancel_words_across_channels(
     )
     cancel = await message(db_async, CapMessageType.CANCEL)
     await refer(db_async, cancel, original, hours_ago=0)
-    cancel.sent = at
+    cancel.sent = original.expired_at = at
     await db_async.commit()
 
     author = await make_user(db_async, superuser=True)
@@ -1649,3 +1656,122 @@ async def test_translated_clear_onset_across_references(
     assert loaded.other_parts.count("All Clear withdrawn") == 1
     _, more, _ = await notifications._what_changed(db_async, cancel, None)
     assert more.count("All Clear withdrawn") == 1
+
+
+@pytest.mark.parametrize("case", ["single", "two", "chain", "expired", "parts", "own"])
+async def test_ordinary_cancel_matches_dev(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """Compare the words on the Cancel and on each original redrawn after it."""
+    db = db_async
+    at = utc_now().replace(second=0, microsecond=0)
+    cancel = await message(db, CapMessageType.CANCEL, identifier="C")
+    first = await message(db, identifier="A")
+    await add_part(
+        db,
+        first,
+        "North",
+        CapSeverity.MINOR,
+        -6,
+        -3 if case == "expired" else 6,
+        now=at,
+    )
+    rows = [cancel, first]
+    about = first
+    if case in ("two", "chain", "expired"):
+        chain = case == "chain"
+        second = await message(
+            db, CapMessageType.UPDATE if chain else CapMessageType.ALERT, identifier="B"
+        )
+        rows.append(second)
+        await add_part(db, second, "South", CapSeverity.SEVERE, -4, 6, now=at)
+        await db.execute(
+            update(CapInfo).where(CapInfo.alert_id == second.id).values(event="Flood")
+        )
+        if chain:
+            await refer(db, second, first, hours_ago=3, state=CapLifecycleState.EXPIRED)
+        await refer(db, cancel, second, hours_ago=0, sequence=0 if chain else 1)
+        about = second if chain else None
+    if case == "parts":
+        await add_part(db, first, "East", CapSeverity.EXTREME, -4, -1, now=at)
+    if case == "own":
+        await add_part(db, cancel, "West", CapSeverity.MODERATE, -1, 6, now=at)
+        about = None
+    await refer(
+        db,
+        cancel,
+        first,
+        hours_ago=0,
+        sequence=int(case == "chain"),
+        state=CapLifecycleState.EXPIRED
+        if case == "chain"
+        else CapLifecycleState.CANCELLED,
+    )
+    cancel.sent = at - timedelta(hours=2)
+    await db.commit()
+
+    loaded = await content.load_content(session=db, alert=cancel)
+    assert loaded
+    subject, props = email_channel.written(loaded)
+    push = push_channel.build_payload(loaded)
+    staff = await _gms_staff(db)
+    await notifications.notify_warning_changed(
+        session=db, alert=cancel, actor=await make_user(db, superuser=True), about=about
+    )
+    (notice,) = await _inbox(db, staff, notifications.gms.WARNING_CHANGED)
+    publish = AsyncMock()
+    monkeypatch.setattr(events.integration_events, "publish", publish)
+    await events.publish_alert_step(
+        db,
+        await mapping._to_public(session=db, alert=cancel),
+        about=await mapping._to_public(session=db, alert=about) if about else None,
+    )
+    event = publish.call_args.kwargs["data"]
+    seen = {
+        "email": [subject, props["headline"], props["areas"], props["otherParts"]],
+        "push": [push["title"], push["body"]],
+        "staff": [notice.title, notice.body],
+        "event": [
+            event.headline,
+            event.area_desc,
+            event.severity,
+            event.has_other_parts,
+        ],
+    }
+
+    def sheet(warning: warning_sheets.PublishedWarning) -> bytes:
+        context = warning_context(warning)
+        seen["pdf"] = [
+            context["title"],
+            list(context["ended"]),
+            *[
+                [part["alert"]["card"], part["headline"], dict(part["facts"])["Where"]]
+                for part in context["parts"]
+            ],
+        ]
+        return b"%PDF"
+
+    monkeypatch.setattr(storage_service, "put_object", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(warning_sheets, "draw", sheet)
+    await _run(db, cancel, "publish.pdf")
+    drawn: list[str] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: Any
+    ) -> None:
+        drawn.append(text)
+        real(self, xy, text, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", record)
+    for row in rows:
+        for kind in ("social_image", "static_map"):
+            drawn.clear()
+            await _run(db, row, f"publish.{kind}")
+            start = drawn.index("CANCELLED")
+            seen[f"{row.identifier} {kind}"] = drawn[
+                start : start + (4 if kind == "static_map" else 3)
+            ]
+    fixture = Path(__file__).with_name("fixtures") / "ordinary_cancel.json"
+    expected = json.loads(fixture.read_text())[case]
+    assert seen == expected

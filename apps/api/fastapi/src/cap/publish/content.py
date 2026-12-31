@@ -195,6 +195,45 @@ async def cancelled_warnings(
     return list(dict.fromkeys(found.all())) or ([first] if first else [])
 
 
+def cancelled_parts(
+    parts: list[CapInfo], at: datetime, *, sent: datetime, warns: bool = False
+) -> list[CapInfo]:
+    """Omit expired parts unless the whole reference expired. Then keep its lead."""
+    left = [part for part in parts if not has_ended(part, at)]
+    if not left:
+        return strongest_first(parts)[:1]
+    if not warns and all(is_all_clear(part) for part in left):
+        return left
+    return [
+        part
+        for part in left
+        if not is_all_clear(part)
+        or _as_naive(part.onset or part.effective or sent) <= at
+    ]
+
+
+async def cancellation_groups(
+    session: AsyncSession,
+    alert: CapAlert | CapAlertPublic,
+    about: CapAlert | None = None,
+) -> list[tuple[CapAlert, list[CapInfo], datetime]]:
+    """Parts in reference order, before choosing one headline per warning."""
+    sources = [about] if about is not None else await cancelled_warnings(session, alert)
+    groups = [(warning, await infos_of(session, warning.id)) for warning in sources]
+    parts = [part for _, infos in groups for part in infos]
+    if not any(map(is_all_clear, parts)):
+        return [
+            (warning, infos, _as_naive(warning.expired_at or alert.sent))
+            for warning, infos in groups
+        ]
+    at = _as_naive(alert.sent)
+    warns = any(not is_all_clear(part) and not has_ended(part, at) for part in parts)
+    return [
+        (warning, cancelled_parts(infos, at, sent=warning.sent, warns=warns), at)
+        for warning, infos in groups
+    ]
+
+
 async def withdrawn_by(
     session: AsyncSession,
     alert: CapAlert | CapAlertPublic,
@@ -203,28 +242,7 @@ async def withdrawn_by(
 ) -> list[Withdrawn]:
     """What a Cancel without a text tells: every warning it ended, the strongest first."""
     told: dict[uuid.UUID, Withdrawn] = {}
-    sources = [about] if about is not None else await cancelled_warnings(session, alert)
-    at = _as_naive(alert.sent)
-    groups = [(warning, await infos_of(session, warning.id)) for warning in sources]
-    # Decide across all references, once, at the time of the Cancel.
-    remaining = [
-        part for _, parts in groups for part in parts if not has_ended(part, at)
-    ]
-    warns = any(not is_all_clear(part) for part in remaining)
-    for warning, parts in groups:
-        infos = [
-            part
-            for part in parts
-            if not has_ended(part, at)
-            and (
-                not warns
-                or not is_all_clear(part)
-                or _as_naive(part.onset or part.effective or warning.sent) <= at
-            )
-        ]
-        # If everything was over, keep the original single headline per reference.
-        if not remaining and (fallback := part_withdrawn(parts, at)):
-            infos = [fallback]
+    for warning, infos, at in await cancellation_groups(session, alert, about):
         if info := part_withdrawn(infos, at):
             told[info.id] = Withdrawn(warning, infos, info, at)
             if not is_all_clear(info):

@@ -40,11 +40,11 @@ AUDIT_ENTITY = "booking_profile"
 _CONFIRMERS = (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
 
 
-async def on_owner_leaves(
-    session: AsyncSession, *, user_id: uuid.UUID, now: datetime
-) -> list[str]:
-    """Handle every self-created business this account was the last owner of. Returns
-    the organisation ids handled. Flushes; the caller owns the transaction."""
+async def profiles_of_last_owner(
+    session: AsyncSession, *, user_id: uuid.UUID
+) -> list[BookingProfile]:
+    """The self-created businesses this account is the last active owner of, locked in
+    organisation-id order."""
     owned = select(Membership.organisation_id).where(
         Membership.user_id == user_id,
         Membership.role == MembershipRole.OWNER.value,
@@ -63,12 +63,22 @@ async def on_owner_leaves(
         .order_by(BookingProfile.organisation_id)
         .with_for_update(of=BookingProfile)
     )
-    handled: list[str] = []
-    for profile in profiles.all():
-        if await _has_other_active(
+    return [
+        profile
+        for profile in profiles.all()
+        if not await _has_other_active(
             session, profile.organisation_id, user_id, (MembershipRole.OWNER.value,)
-        ):
-            continue
+        )
+    ]
+
+
+async def on_owner_leaves(
+    session: AsyncSession, *, user_id: uuid.UUID, now: datetime
+) -> list[str]:
+    """Handle every self-created business this account was the last owner of. Returns
+    the organisation ids handled. Flushes; the caller owns the transaction."""
+    handled: list[str] = []
+    for profile in await profiles_of_last_owner(session, user_id=user_id):
         await _leave(session, profile, user_id=user_id, now=now)
         handled.append(profile.organisation_id)
     await session.flush()

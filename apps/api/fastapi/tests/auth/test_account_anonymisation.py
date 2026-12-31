@@ -145,6 +145,7 @@ async def _deletion_audit_rows(
 
 
 @pytest.mark.usefixtures("db_async")
+@pytest.mark.usefixtures("deletes_at_once")
 async def test_deleted_account_cannot_sign_in_again(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -865,6 +866,7 @@ async def test_a_second_process_does_not_repeat_the_deletion(
     assert len(await _deletion_audit_rows(db_async, user_id)) == 1
 
 
+@pytest.mark.usefixtures("deletes_at_once")
 async def test_login_against_an_anonymised_account_fails_cleanly(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -894,6 +896,7 @@ def test_padded_placeholder_forms_are_refused() -> None:
 
 
 @pytest.mark.parametrize("route", ["own", "superuser"])
+@pytest.mark.usefixtures("deletes_at_once")
 async def test_both_deletion_routes_remove_the_username_rename_row(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,

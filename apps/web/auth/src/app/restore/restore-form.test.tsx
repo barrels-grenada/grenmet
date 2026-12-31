@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const restoreAction = vi.hoisted(() => vi.fn());
+vi.mock("./actions", () => ({ restoreAction }));
+
+import { RestoreForm } from "./restore-form";
+
+const EMAIL = "ann@example.com";
+const FINAL_DATE = /30 January 2027 at 10:30/u;
+const CONFIRM = /Type DELETE/u;
+const NOT_ME = /Somebody else did/u;
+
+/** The code field measures itself; jsdom has no layout. */
+const nothing = () => undefined;
+const NoResize = vi.fn(function resizeObserver() {
+  return { disconnect: nothing, observe: nothing, unobserve: nothing };
+});
+
+beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", NoResize);
+});
+afterEach(() => {
+  cleanup();
+  restoreAction.mockReset();
+  vi.unstubAllGlobals();
+});
+
+const lastForm = () => restoreAction.mock.calls.at(-1)?.[1] as FormData;
+
+async function toChoice() {
+  restoreAction.mockResolvedValueOnce({
+    email: EMAIL,
+    error: null,
+    restorableUntil: "2027-01-31T02:30:00Z",
+    step: "choose",
+  });
+  render(<RestoreForm />);
+  fireEvent.change(screen.getByLabelText("Email address of the account"), {
+    target: { value: EMAIL },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send me a code" }));
+  await screen.findByRole("heading", { name: "Bring your account back?" });
+}
+
+describe("RestoreForm", () => {
+  it("asks for the email address, then the code", async () => {
+    restoreAction.mockResolvedValueOnce({
+      email: EMAIL,
+      error: null,
+      resendAfterSeconds: 60,
+      step: "code",
+    });
+    render(<RestoreForm />);
+    fireEvent.change(screen.getByLabelText("Email address of the account"), {
+      target: { value: EMAIL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send me a code" }));
+    expect(
+      await screen.findByRole("heading", { name: "Check your email" })
+    ).toBeInTheDocument();
+    expect(lastForm().get("intent")).toBe("send");
+    expect(lastForm().get("email")).toBe(EMAIL);
+    expect(screen.getByLabelText("6-digit code")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use another email address" })
+    );
+    expect(
+      screen.getByRole("heading", { name: "Restore your account" })
+    ).toBeInTheDocument();
+  });
+
+  it("names the final date and restores", async () => {
+    await toChoice();
+    expect(screen.getByText(FINAL_DATE)).toBeInTheDocument();
+    restoreAction.mockResolvedValueOnce({
+      email: EMAIL,
+      error: null,
+      step: "restored",
+    });
+    fireEvent.click(screen.getByLabelText(NOT_ME));
+    fireEvent.click(screen.getByRole("button", { name: "Restore my account" }));
+    expect(
+      await screen.findByRole("heading", { name: "Your account is open again" })
+    ).toBeInTheDocument();
+    expect(lastForm().get("intent")).toBe("restore");
+    expect(lastForm().get("closed_by_someone_else")).toBe("on");
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("deletes now only once the word is typed", async () => {
+    await toChoice();
+    const button = screen.getByRole("button", {
+      hidden: true,
+      name: "Delete my account now",
+    });
+    expect(button).toBeDisabled();
+    fireEvent.click(screen.getByText("Delete it now instead"));
+    fireEvent.change(screen.getByLabelText(CONFIRM), {
+      target: { value: "DELETE" },
+    });
+    expect(button).toBeEnabled();
+    restoreAction.mockResolvedValueOnce({
+      email: EMAIL,
+      error: null,
+      step: "wiped",
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(lastForm().get("intent")).toBe("wipe"));
+    expect(
+      await screen.findByRole("heading", { name: "Your account is deleted" })
+    ).toBeInTheDocument();
+  });
+});

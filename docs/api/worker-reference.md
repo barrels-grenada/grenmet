@@ -85,6 +85,7 @@ From `src/notifications/AGENTS.md`; paths without a folder are in `apps/api/fast
 ## More jobs and sweeps
 
 - `clear_former_staff_personal_details` (HR manifest job in `src/hr/jobs.py`, 03:50 UTC daily, rule in `src/hr/retention.py`, #1431): clears date of birth and deletes the address of anonymised former staff 6 years after their last employment ended. See `src/hr/AGENTS.md`.
+- `sweep_closed_accounts` (hourly at `:52`, `src/worker/closed_accounts.py`, #5140): queues the reminder 3 days before a closed account is wiped, and anonymises the accounts whose final date has passed. One commit per account under the account lock, so a second run finds nothing to do; one failing account does not stop the rest. Tests: `tests/auth/test_account_closure_sweep.py`.
 - `sweep_janitor_photos` (hourly at `:40`, `src/janitorial/jobs.py`, `photo_sweep.py`): deletes unattached `janitorial-photo` uploads older than 24 hours (system-wide; counts only in logs). Tests: `tests/janitorial/test_photo_sweep.py`.
 - `sweep_booking_uploads` (hourly at `:20`, `src/storage/sweep.py`): deletes unreferenced `booking-*` uploads older than 24 hours. Batched, one commit per batch; the row goes before the object. Tests: `tests/storage/test_upload_sweep.py`.
 - `score_forecasts` (`src/forecast_verification/jobs.py`, a forecast_verification manifest job, 06:20 UTC daily): scores the last 100 days of published forecasts against approved MBIA observations; idempotent upsert, see `src/forecast_verification/AGENTS.md` (#4102).

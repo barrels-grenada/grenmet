@@ -1,11 +1,18 @@
 """Auth tests capture outbound email instead of contacting delivery providers."""
 
-import pytest
+from collections.abc import AsyncIterator
 
-from src.auth import app_service, devices, modern, modern_service
+import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth import app_service, closed_accounts, devices, modern, modern_service
 from src.auth.code_risk import CodeRequestRisk
 from src.auth.lockout import LoginLockout
 from src.auth.routers import login, twofa, users
+from src.feature_flags import service as feature_flags
+from src.feature_flags.models import FeatureFlag
+from src.feature_flags.releases import ACCOUNT_RESTORE
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +42,12 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
 
     for name in ("email_code_send_limit", "email_code_cooldown", "email_code_ip_limit"):
         monkeypatch.setattr(app_service, name, disabled())
+    for name in (
+        "closed_account_send_limit",
+        "closed_account_cooldown",
+        "email_code_ip_limit",
+    ):
+        monkeypatch.setattr(closed_accounts, name, disabled())
     # No Redis: the sign-in check is always required, so these tests never share
     # the live counters. A test of the risk rule patches in a fake Redis.
     monkeypatch.setattr(modern, "code_request_risk", CodeRequestRisk(redis_url=None))
@@ -81,3 +94,13 @@ def skip_freshness_gate(monkeypatch: pytest.MonkeyPatch) -> None:
         for name in ("require_recent_sign_in", "require_confirmation"):
             if hasattr(module, name):
                 monkeypatch.setattr(module, name, fresh)
+
+
+@pytest_asyncio.fixture
+async def deletes_at_once(db_async: AsyncSession) -> AsyncIterator[None]:
+    """Turn `account-restore` off: "Delete my account" wipes at once, as on live now."""
+    db_async.add(FeatureFlag(key=ACCOUNT_RESTORE.key, enabled=False))
+    await db_async.flush()
+    feature_flags.clear_cache()
+    yield
+    feature_flags.clear_cache()

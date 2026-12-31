@@ -245,6 +245,11 @@ export {
   useAuthBrowserSession,
 } from "./useAuthBrowserSession.js";
 export {
+  authCheckClosedAccountMutationKey,
+  authCheckClosedAccountMutationOptions,
+  useAuthCheckClosedAccount,
+} from "./useAuthCheckClosedAccount.js";
+export {
   authCheckDeletedAccountsMutationKey,
   authCheckDeletedAccountsMutationOptions,
   useAuthCheckDeletedAccounts,
@@ -379,6 +384,12 @@ export {
   authGetAppSignInOptionsQueryOptions,
   useAuthGetAppSignInOptions,
 } from "./useAuthGetAppSignInOptions.js";
+export type { AuthGetDeletionTermsQueryKey } from "./useAuthGetDeletionTerms.js";
+export {
+  authGetDeletionTermsQueryKey,
+  authGetDeletionTermsQueryOptions,
+  useAuthGetDeletionTerms,
+} from "./useAuthGetDeletionTerms.js";
 export type { AuthGetEffectiveAccessQueryKey } from "./useAuthGetEffectiveAccess.js";
 export {
   authGetEffectiveAccessQueryKey,
@@ -656,6 +667,11 @@ export {
   useAuthResetPasswordAndSignIn,
 } from "./useAuthResetPasswordAndSignIn.js";
 export {
+  authRestoreClosedAccountMutationKey,
+  authRestoreClosedAccountMutationOptions,
+  useAuthRestoreClosedAccount,
+} from "./useAuthRestoreClosedAccount.js";
+export {
   authRevokeActivationMutationKey,
   authRevokeActivationMutationOptions,
   useAuthRevokeActivation,
@@ -695,6 +711,11 @@ export {
   authSendAddPasswordCodeMutationOptions,
   useAuthSendAddPasswordCode,
 } from "./useAuthSendAddPasswordCode.js";
+export {
+  authSendClosedAccountCodeMutationKey,
+  authSendClosedAccountCodeMutationOptions,
+  useAuthSendClosedAccountCode,
+} from "./useAuthSendClosedAccountCode.js";
 export {
   authSendConfirmIdentityCodeMutationKey,
   authSendConfirmIdentityCodeMutationOptions,
@@ -811,6 +832,11 @@ export {
   authUpdateUserMeMutationOptions,
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
+export {
+  authWipeClosedAccountMutationKey,
+  authWipeClosedAccountMutationOptions,
+  useAuthWipeClosedAccount,
+} from "./useAuthWipeClosedAccount.js";
 export {
   aviationmetAcceptHandoverMutationKey,
   aviationmetAcceptHandoverMutationOptions,

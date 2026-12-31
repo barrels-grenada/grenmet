@@ -288,6 +288,8 @@ async def leaderboard(
         LeaderboardOptIn.scope_kind == kind.value,
         LeaderboardOptIn.scope_id == scope_id,
         LeaderboardOptIn.withdrawn_at.is_(None),
+        # A closed account keeps its choice for a restore, and is not shown meanwhile.
+        LeaderboardOptIn.user_id.in_(select(User.id).where(User.is_active.is_(True))),
     )
     cohort = await session.scalar(
         select(func.count()).select_from(LeaderboardOptIn).where(*in_scope)

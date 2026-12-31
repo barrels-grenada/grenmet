@@ -16,6 +16,7 @@ import {
 } from "@/components/form-styles";
 import {
   CONFIRM_FIELD,
+  DAYS_FIELD,
   DELETE_CONFIRMATION,
   DELETE_IDLE,
   ERASE_FIELD,
@@ -31,10 +32,13 @@ import { deleteMyAccountAction } from "./actions";
  */
 export function DeleteAccountForm({
   account,
+  days = 0,
   email,
 }: {
   /** The id of the account that the page was opened for: no other is deleted. */
   readonly account: string;
+  /** Days in which it can be restored; 0 when it is wiped at once. */
+  readonly days?: number;
   readonly email: string;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -75,6 +79,7 @@ export function DeleteAccountForm({
           </div>
         ) : null}
         <input name={ACCOUNT_FIELD} type="hidden" value={account} />
+        <input name={DAYS_FIELD} type="hidden" value={days} />
         <input name={ERASE_FIELD} type="hidden" value={erase ? "on" : ""} />
         <div className="flex items-start gap-3">
           <input
@@ -106,7 +111,10 @@ export function DeleteAccountForm({
           />
           <p className="text-muted-foreground text-sm" id={hintId}>
             This deletes the account of{" "}
-            <span className="wrap-anywhere">{email}</span>. It cannot be undone.
+            <span className="wrap-anywhere">{email}</span>.{" "}
+            {days > 0
+              ? `You can restore it for ${days} days. After that it cannot be undone.`
+              : "It cannot be undone."}
           </p>
         </div>
         <Button

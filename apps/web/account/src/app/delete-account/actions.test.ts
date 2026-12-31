@@ -106,6 +106,38 @@ describe("deleteMyAccountAction", () => {
     expect(mocks.clear).not.toHaveBeenCalled();
   });
 
+  it("lands on the page with the final date when the account can be restored", async () => {
+    apiAnswers(
+      Promise.resolve({
+        message: "Your account is closed",
+        restorable_until: "2027-01-31T02:30:00Z",
+      })
+    );
+    await expect(
+      deleteMyAccountAction(DELETE_IDLE, form("DELETE"))
+    ).rejects.toThrow(
+      "REDIRECT /account-deleted?until=2027-01-31T02%3A30%3A00Z"
+    );
+    expect(mocks.clear).toHaveBeenCalledOnce();
+  });
+
+  it("sends the days the page promised, and says when they are gone", async () => {
+    const gone = "What deleting does has changed, and nothing was deleted.";
+    apiAnswers(Promise.reject(new FakeResponseError(409, { detail: gone })));
+    const data = form("DELETE");
+    data.set("restore_days", "30");
+    expect(await deleteMyAccountAction(DELETE_IDLE, data)).toEqual({
+      message: gone,
+      status: "error",
+    });
+    expect(mocks.del).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { erase_business_contacts: false, restore_days: 30 },
+      })
+    );
+    expect(mocks.clear).not.toHaveBeenCalled();
+  });
+
   it("deletes with the person's own token, then clears the cookie and lands on the public page", async () => {
     await expect(
       deleteMyAccountAction(DELETE_IDLE, form("DELETE", true))

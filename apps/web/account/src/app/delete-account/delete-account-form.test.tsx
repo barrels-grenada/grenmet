@@ -47,6 +47,21 @@ function sentForm(): FormData {
 }
 
 describe("DeleteAccountForm", () => {
+  it("says how long it can be restored, or that it cannot be undone", () => {
+    const { rerender } = render(
+      <DeleteAccountForm account="ann-id" email="ann@example.com" />
+    );
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(
+      "This deletes the account of ann@example.com. It cannot be undone."
+    );
+    rerender(
+      <DeleteAccountForm account="ann-id" days={30} email="ann@example.com" />
+    );
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(
+      "This deletes the account of ann@example.com. You can restore it for 30 days. After that it cannot be undone."
+    );
+  });
+
   it("keeps the button off until DELETE is typed exactly", () => {
     render(<DeleteAccountForm account="ann-id" email="ann@example.com" />);
     expect(button()).toBeDisabled();

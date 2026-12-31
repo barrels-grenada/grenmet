@@ -81,6 +81,16 @@ JOB_ROLES = ReleaseSwitch(
     staging=True,
 )
 
+#: "Delete my account" closes the account and keeps it for 30 days, in which the person
+#: can restore it, instead of wiping it at once. It decides only what a new deletion does:
+#: restoring, the reminder and the wipe go on for accounts that are already closed.
+#: Before it is on in production: the Privacy Notice must say so.
+ACCOUNT_RESTORE = ReleaseSwitch(
+    key="account-restore",
+    issue=5140,
+    remove_by=date(2027, 3, 26),
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
@@ -88,6 +98,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     MET_SHIFT_PAGE,
     MET_TAF_CODE_RULES,
     JOB_ROLES,
+    ACCOUNT_RESTORE,
 )
 
 

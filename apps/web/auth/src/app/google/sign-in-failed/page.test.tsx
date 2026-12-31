@@ -17,6 +17,8 @@ const ACTION_LABELS = [
   "Sign in with email",
   "Try Google again",
   "Start Google sign-in again",
+  "Restore your account",
+  "Use another account",
 ];
 
 /** The action buttons in order, leaving out the shell's header and support links. */
@@ -101,6 +103,20 @@ describe("Google sign-in failed page", () => {
       expect(actionLabels()).toEqual(labels);
     }
   );
+
+  it("offers the way back for a closed account", async () => {
+    await renderReason("closed");
+    expect(
+      screen.getByRole("heading", { name: "This account is closed" })
+    ).toBeInTheDocument();
+    expect(actionLabels()).toEqual([
+      "Restore your account",
+      "Use another account",
+    ]);
+    expect(
+      screen.getByRole("link", { name: "Restore your account" })
+    ).toHaveAttribute("href", "/restore");
+  });
 
   it("falls back to the generic page for an unknown or repeated reason", async () => {
     await renderReason(["<img src=x>", "no-account"]);

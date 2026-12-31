@@ -5,14 +5,14 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { messageSchema } from "./messageSchema.js";
+import { deletedAccountSchema } from "./deletedAccountSchema.js";
 import { userDeleteMeSchema } from "./userDeleteMeSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
- * Message
+ * DeletedAccount
  */
-export const authDeleteUserMeStatus200Schema = messageSchema;
+export const authDeleteUserMeStatus200Schema = deletedAccountSchema;
 
 /**
  * ApiError
@@ -25,6 +25,12 @@ export const authDeleteUserMeStatus401Schema = apiErrorSchema;
  * Stable error envelope for documented API failures.
  */
 export const authDeleteUserMeStatus403Schema = apiErrorSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const authDeleteUserMeStatus409Schema = apiErrorSchema;
 
 /**
  * ValidationErrorResponse
@@ -43,6 +49,7 @@ export const authDeleteUserMeResponseSchema = authDeleteUserMeStatus200Schema;
 export const authDeleteUserMeErrorSchema = z.union([
   authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
+  authDeleteUserMeStatus409Schema,
   authDeleteUserMeStatus422Schema,
   authDeleteUserMeStatus503Schema,
 ]);
@@ -53,4 +60,4 @@ export const authDeleteUserMeErrorSchema = z.union([
  */
 export const authDeleteUserMeBodySchema = userDeleteMeSchema
   .optional()
-  .default({ erase_business_contacts: false });
+  .default({ erase_business_contacts: false, restore_days: 0 });

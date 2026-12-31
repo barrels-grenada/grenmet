@@ -463,6 +463,10 @@
         "reason": "lists who entered each waiting hour, so no monitoring account reads it"
       },
       {
+        "path": "/api/v1/auth/users/me/deletion-terms",
+        "reason": "new (#5140), not reviewed for the nightly sweep yet"
+      },
+      {
         "path": "/api/v1/carpark/me/organisations",
         "reason": "new product, not reviewed for the nightly sweep yet"
       },

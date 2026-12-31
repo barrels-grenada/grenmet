@@ -1191,6 +1191,9 @@ async def delete_user(
     user_id = user.id
     actor_id = (actor or user).id
     now = utc_now()
+    from src.auth import closures
+
+    await closures.mark_wiped(session, user_id, now)
     token = await _new_placeholder_token(session)
     audit.set_actor(session, actor_id)
     # Outstanding activation/sign-in challenges must not outlive the account.

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import (
     app_service,
     breached_passwords,
+    closures,
     confirm_identity,
     dob,
     email_change,
@@ -34,6 +35,8 @@ from src.auth import (
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AccountEmailCodeStart
+from src.auth.closed_account_schemas import DeletedAccount, DeletionTerms
+from src.auth.config import auth_settings
 from src.auth.confirm_identity_schemas import ConfirmIdentity, IdentityConfirmed
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
@@ -82,6 +85,8 @@ from src.dependencies import (
 from src.email import generate_new_account_email, run_send, send_email
 from src.email_config import email_settings
 from src.exceptions import AppException, AuthorizationError, NotFoundError
+from src.feature_flags import service as feature_flags
+from src.feature_flags.releases import ACCOUNT_RESTORE
 from src.models import ApiError, Message
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.pagination import PaginatedResponse, PaginationParams, get_pagination_params
@@ -789,10 +794,13 @@ async def request_staff_access(
 
 @router.delete(
     "/me",
-    response_model=Message,
     summary="Delete current user",
     description=(
-        "Delete currently authenticated user account. The account is anonymised, not "
+        "Delete currently authenticated user account. While `GET "
+        "/auth/users/me/deletion-terms` says `restore_days` above 0 the account is "
+        "closed and signed out everywhere, and wiped after that many days unless its "
+        "owner restores it (`/auth/closed-account`); `restorable_until` says until "
+        "when. With 0 it is wiped at once. A wiped account is anonymised, not "
         "removed. Refused with 403 while the person is still employed: contact HR first. "
         "Needs a recent sign-in: the session must have been signed in to in the last "
         "10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. "
@@ -809,6 +817,10 @@ async def request_staff_access(
                 "(`code: recent_sign_in_required`: sign in again)"
             ),
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "Fewer days to restore it than the person was shown",
+        },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ApiError,
             "description": (
@@ -823,17 +835,55 @@ async def delete_user_me(
     current_user: OwnAccountUser,
     token: TokenDep,
     payload: Annotated[UserDeleteMe, Body()] = UserDeleteMe(),
-) -> Any:
+) -> DeletedAccount:
     if current_user.is_superuser:
         raise AuthorizationError(ERROR_SUPERUSER_DELETE_SELF)
     await service.require_no_live_employment(session, current_user)
     await require_recent_sign_in(session, current_user, token)
+    days = await _restore_days(session)
+    if payload.restore_days > days:
+        # The page promised a way back that is no longer there: ask again.
+        raise AppException(
+            "What deleting does has changed, and nothing was deleted. Reload the page "
+            "and read it again.",
+            409,
+        )
+    if days:
+        closure = await closures.close(
+            session,
+            user_id=current_user.id,
+            erase_business_contacts=payload.erase_business_contacts,
+        )
+        until = closure.wipe_at
+        await session.commit()
+        return DeletedAccount(message="Your account is closed", restorable_until=until)
     await service.delete_user(
         session=session,
         user=current_user,
         erase_business_contacts=payload.erase_business_contacts,
     )
-    return Message(message=SUCCESS_USER_DELETED)
+    return DeletedAccount(message=SUCCESS_USER_DELETED)
+
+
+@router.get(
+    "/me/deletion-terms",
+    summary="What deleting your account does",
+    description=(
+        "How many days a deleted account can be restored. 0: it is wiped at once and "
+        "nothing brings it back."
+    ),
+    responses=AUTHENTICATED,
+)
+async def read_deletion_terms(
+    session: SessionDep, _current_user: OwnAccountUser
+) -> DeletionTerms:
+    return DeletionTerms(restore_days=await _restore_days(session))
+
+
+async def _restore_days(session: AsyncSession) -> int:
+    """Days to restore an account its owner deletes now; 0 when it is wiped at once."""
+    on = await feature_flags.is_enabled(session, ACCOUNT_RESTORE.key)
+    return auth_settings.ACCOUNT_RESTORE_DAYS if on else 0
 
 
 @router.post(
@@ -1077,6 +1127,10 @@ async def update_user(
     if "password" in user_in.model_fields_set and user_in.password:
         # Before any change in this request, so a refused password changes nothing.
         await breached_passwords.refuse_if_breached(user_in.password, session=session)
+    # A closed account (#5140): on restores it, off is refused.
+    await closures.before_admin_change(
+        session, user=db_user, active=user_in.is_active, actor=current_user
+    )
     if "is_superuser" in user_in.model_fields_set:
         if user_in.is_superuser is None:
             raise AppException("is_superuser must be true or false", 422)

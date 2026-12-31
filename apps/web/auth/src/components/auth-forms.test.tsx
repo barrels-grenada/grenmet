@@ -70,6 +70,14 @@ describe("SignInForm (password)", () => {
     ).toBeNull();
   });
 
+  it("links to the way back when the account is closed", () => {
+    setState({ closed: true, error: "This account is closed." });
+    render(<SignInForm appName={null} codeHref={CODE_HREF} returnTo={null} />);
+    expect(
+      screen.getByRole("link", { name: "Restore your account" })
+    ).toHaveAttribute("href", "/restore");
+  });
+
   it("offers Google after the email form, the order of the first screen", () => {
     render(<SignInForm appName={null} codeHref={CODE_HREF} returnTo={null} />);
     const google = screen.getByRole("link", {

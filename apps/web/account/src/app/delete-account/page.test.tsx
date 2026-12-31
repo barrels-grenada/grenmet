@@ -21,6 +21,8 @@ vi.mock("@/components/account-page", () => ({
 vi.mock("@/lib/session", () => ({
   requireSession,
 }));
+const restoreDays = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/deletion-terms", () => ({ restoreDays }));
 vi.mock("./delete-account-form", () => ({
   // Keeps what it was first given, as the typed word is kept.
   DeleteAccountForm: (props: { account: string; email: string }) => {
@@ -39,6 +41,8 @@ import DeleteAccountPage from "./page";
 const EVERY_SIGN_IN = /Every sign-in on every device/u;
 const ANONYMOUS_RECORD = /anonymous record/u;
 const UNLESS_ERASED = /unless you ask below/u;
+const THIRTY_DAYS = /For 30 days you can bring it back/u;
+const ENDS_TODAY = /ends today and does not come back by itself/u;
 const OFFERS_COPY = /Want a copy first\?/u;
 
 const signedIn = (name: string) =>
@@ -48,7 +52,10 @@ const signedIn = (name: string) =>
     userId: `${name}-id`,
   });
 
-beforeEach(() => signedIn("ann"));
+beforeEach(() => {
+  signedIn("ann");
+  restoreDays.mockResolvedValue(0);
+});
 
 describe("DeleteAccountPage", () => {
   it("gives each account a form of its own", async () => {
@@ -77,6 +84,25 @@ describe("DeleteAccountPage", () => {
     ).toHaveAttribute("href", "/notifications");
     expect(
       screen.getByRole("form", { name: "Delete form" })
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing of restoring while deleting wipes at once", async () => {
+    render(await DeleteAccountPage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.queryByRole("region", { name: "What happens first" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("tells the days, what ends today and what goes after them (#5140)", async () => {
+    restoreDays.mockResolvedValue(30);
+    render(await DeleteAccountPage({ searchParams: Promise.resolve({}) }));
+    expect(restoreDays).toHaveBeenCalledWith("token");
+    const first = screen.getByRole("region", { name: "What happens first" });
+    expect(within(first).getByText(THIRTY_DAYS)).toBeInTheDocument();
+    expect(within(first).getByText(ENDS_TODAY)).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "What is removed after 30 days" })
     ).toBeInTheDocument();
   });
 

@@ -254,6 +254,22 @@ email_code_cooldown = LoginLockout(
     window_seconds=60,
     prefix="codecool",
 )
+# Codes that prove who owns a closed account (#5140). Their own counts: a stranger who
+# keeps asking for sign-in codes must not use up the owner's way back.
+closed_account_send_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=5,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="closedcode",
+)
+closed_account_cooldown = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=1,
+    lockout_seconds=60,
+    window_seconds=60,
+    prefix="closedcool",
+)
 # Twenty code requests per client address per hour, across all mailboxes.
 email_code_ip_limit = LoginLockout(
     redis_url=redis_config.REDIS_URL,

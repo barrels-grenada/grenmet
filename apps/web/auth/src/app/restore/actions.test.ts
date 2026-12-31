@@ -1,0 +1,195 @@
+import { AuthApiError } from "@barrelsgd/auth";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const authApiFetch = vi.hoisted(() => vi.fn());
+vi.mock("@barrelsgd/auth/server", () => ({ authApiFetch }));
+vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-error", () => ({ reportError }));
+vi.mock("@/lib/session", async () => ({
+  isAuthApiError: (await import("@barrelsgd/auth")).isAuthApiError,
+}));
+const cookie = vi.hoisted(() => ({
+  forgetProof: vi.fn(),
+  readProof: vi.fn(),
+  rememberProof: vi.fn(),
+}));
+vi.mock("@/lib/closed-account-cookie", () => cookie);
+
+import { restoreAction } from "./actions";
+import type { RestoreState } from "./restore-state";
+import { RESTORE_START } from "./restore-state";
+
+const EMAIL = "ann@example.com";
+const PROOF = "p".repeat(43);
+const UNTIL = "2027-01-31T02:30:00Z";
+const TEN_MINUTES = /ten minutes/u;
+const TOO_MANY = /Too many attempts/u;
+const NO_LONGER = /can no longer be restored/u;
+const NOT_NOW = /not available right now/u;
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+function refusal(status: number, detail = "no", code?: string) {
+  return new AuthApiError(status, detail, [], code);
+}
+
+const CODE: RestoreState = { email: EMAIL, error: null, step: "code" };
+const CHOOSE: RestoreState = {
+  email: EMAIL,
+  error: null,
+  restorableUntil: UNTIL,
+  step: "choose",
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  cookie.readProof.mockResolvedValue(PROOF);
+  authApiFetch.mockResolvedValue({ message: "ok" });
+});
+
+const sent = () => {
+  const [, path, , init] = authApiFetch.mock.calls[0] ?? [];
+  return { body: init?.body, path };
+};
+
+describe("restoreAction", () => {
+  it("asks for a code and says the same whatever the address is", async () => {
+    const state = await restoreAction(
+      RESTORE_START,
+      form({ email: ` ${EMAIL.toUpperCase()} `, intent: "send" })
+    );
+    expect(sent()).toEqual({
+      body: { email: EMAIL },
+      path: "/auth/closed-account/code",
+    });
+    expect(state).toMatchObject({ email: EMAIL, error: null, step: "code" });
+    expect(state.resendAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it("keeps the proof in the cookie, never in what the page gets", async () => {
+    authApiFetch.mockResolvedValue({ proof: PROOF, restorable_until: UNTIL });
+    const state = await restoreAction(
+      CODE,
+      form({ code: "123456", intent: "check" })
+    );
+    expect(cookie.rememberProof).toHaveBeenCalledWith(EMAIL, PROOF);
+    expect(state).toEqual(CHOOSE);
+    expect(JSON.stringify(state)).not.toContain(PROOF);
+  });
+
+  it("asks for the authenticator, then sends both codes", async () => {
+    authApiFetch.mockRejectedValueOnce(
+      refusal(400, "Enter the code", "second_step_required")
+    );
+    const second = await restoreAction(
+      CODE,
+      form({ code: "123456", intent: "check" })
+    );
+    expect(second).toEqual({
+      code: "123456",
+      email: EMAIL,
+      error: null,
+      step: "second",
+    });
+    authApiFetch.mockClear();
+    authApiFetch.mockResolvedValue({ proof: PROOF, restorable_until: UNTIL });
+    const state = await restoreAction(
+      second,
+      form({ intent: "check", totp_code: "654321" })
+    );
+    expect(sent().body).toEqual({
+      code: "123456",
+      email: EMAIL,
+      totp_code: "654321",
+    });
+    expect(state.step).toBe("choose");
+  });
+
+  it("stays on the step of the code that was wrong", async () => {
+    authApiFetch.mockRejectedValue(refusal(400));
+    const first = await restoreAction(
+      CODE,
+      form({ code: "000000", intent: "check" })
+    );
+    expect(first.step).toBe("code");
+    expect(first.error).toBeTruthy();
+    const second = await restoreAction(
+      { ...CODE, code: "123456", step: "second" },
+      form({ intent: "check", totp_code: "000000" })
+    );
+    expect(second).toMatchObject({ code: "123456", step: "second" });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("restores with the proof, once", async () => {
+    const state = await restoreAction(CHOOSE, form({ intent: "restore" }));
+    expect(sent()).toEqual({
+      body: { closed_by_someone_else: false, proof: PROOF },
+      path: "/auth/closed-account/restore",
+    });
+    expect(cookie.readProof).toHaveBeenCalledWith(EMAIL);
+    expect(cookie.forgetProof).toHaveBeenCalledOnce();
+    expect(state.step).toBe("restored");
+  });
+
+  it("says that somebody else deleted it", async () => {
+    await restoreAction(
+      CHOOSE,
+      form({ closed_by_someone_else: "on", intent: "restore" })
+    );
+    expect(sent().body).toMatchObject({ closed_by_someone_else: true });
+  });
+
+  it("deletes now only after the typed word", async () => {
+    const refused = await restoreAction(
+      CHOOSE,
+      form({ confirmation: "delete", intent: "wipe" })
+    );
+    expect(refused.step).toBe("choose");
+    expect(authApiFetch).not.toHaveBeenCalled();
+    const state = await restoreAction(
+      CHOOSE,
+      form({ confirmation: "DELETE", intent: "wipe" })
+    );
+    expect(sent()).toEqual({
+      body: { proof: PROOF },
+      path: "/auth/closed-account/wipe",
+    });
+    expect(state.step).toBe("wiped");
+  });
+
+  it("starts again when the ten minutes are over", async () => {
+    cookie.readProof.mockResolvedValue(null);
+    const state = await restoreAction(CHOOSE, form({ intent: "restore" }));
+    expect(authApiFetch).not.toHaveBeenCalled();
+    expect(state.step).toBe("email");
+    expect(state.error).toMatch(TEN_MINUTES);
+  });
+
+  it.each([
+    [400, "email", TEN_MINUTES],
+    [409, "email", NO_LONGER],
+    [429, "choose", TOO_MANY],
+    [503, "choose", NOT_NOW],
+    [404, "choose", NOT_NOW],
+  ] as const)("answers a %i on restoring", async (status, step, words) => {
+    authApiFetch.mockRejectedValue(refusal(status));
+    const state = await restoreAction(CHOOSE, form({ intent: "restore" }));
+    expect(state.step).toBe(step);
+    expect(state.error).toMatch(words);
+  });
+
+  it("shows the reason when an employed person deletes now", async () => {
+    authApiFetch.mockRejectedValue(refusal(403, "Contact HR first."));
+    const state = await restoreAction(
+      CHOOSE,
+      form({ confirmation: "DELETE", intent: "wipe" })
+    );
+    expect(state).toEqual({ ...CHOOSE, error: "Contact HR first." });
+  });
+});

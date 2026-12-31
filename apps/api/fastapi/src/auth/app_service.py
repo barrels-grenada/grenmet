@@ -24,6 +24,7 @@ from starlette.requests import Request
 from src.auth import (
     app_connections,
     app_consent,
+    closures,
     modern_service,
     otp,
     placeholders,
@@ -505,13 +506,19 @@ async def _session_response(
 
 
 async def _require_totp(
-    session: AsyncSession, user: User, totp_code: str | None
+    session: AsyncSession,
+    user: User,
+    totp_code: str | None,
+    *,
+    password_lock: bool = True,
 ) -> None:
+    """``password_lock=False``: wrong passwords, which any stranger can type, do not
+    stop this check. Wrong authenticator codes always do."""
     if not user.totp_enabled:
         return
-    if await login_lockout.is_locked(user.email) or await factor_lockout.is_locked(
-        str(user.id)
-    ):
+    if (
+        password_lock and await login_lockout.is_locked(user.email)
+    ) or await factor_lockout.is_locked(str(user.id)):
         raise AppException(
             "Account temporarily locked due to repeated failed logins", 429
         )
@@ -722,6 +729,9 @@ async def email_code_start(
     if user is None and not app.self_signup:
         return Message(message=GENERIC_SENT)
     if user is not None and not user.is_active:
+        from src.auth import closed_accounts
+
+        await closed_accounts.answer_sign_in_request(session, user)
         return Message(message=GENERIC_SENT)
     link_token = secrets.token_urlsafe(48) if link else None
     code = await _issue_code(
@@ -877,6 +887,7 @@ async def password_login(
             session, email, method="password", locked=locked, app=app.key
         )
         raise AppException("Incorrect email or password", 400)
+    await closures.refuse_if_closed(session, user)
     await _require_totp(session, user, body.totp_code)
     await _require_app_authenticator(session, app, user)
     await reset_sign_in(email, address)
@@ -973,6 +984,8 @@ async def google_complete(
         )
     async with RefusedSignInAudit(session, method="google", app=app.key) as audit:
         audit.user_id = user.id
+        if user.email.lower() == email:
+            await closures.refuse_if_closed(session, user)
         if not user.is_active or user.email.lower() != email:
             raise AppException("This Google account can't sign in here.", 403)
     token = await modern_service.issue(

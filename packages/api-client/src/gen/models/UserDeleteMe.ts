@@ -12,4 +12,11 @@ export type UserDeleteMe = {
    * @default false
    */
   erase_business_contacts?: boolean;
+  /**
+   * @description The days that `GET /auth/users/me/deletion-terms` gave and the person was shown. 409, and nothing is deleted, when fewer are left to restore it.
+   * @minimum 0
+   * @maximum 365
+   * @default 0
+   */
+  restore_days?: number;
 };

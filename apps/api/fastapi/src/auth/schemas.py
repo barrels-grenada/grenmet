@@ -66,6 +66,15 @@ class UserDeleteMe(BaseModel):
             "unlinked from your account."
         ),
     )
+    restore_days: int = Field(
+        default=0,
+        ge=0,
+        le=365,
+        description=(
+            "The days that `GET /auth/users/me/deletion-terms` gave and the person was "
+            "shown. 409, and nothing is deleted, when fewer are left to restore it."
+        ),
+    )
 
 
 class PersonalExportRequest(BaseModel):

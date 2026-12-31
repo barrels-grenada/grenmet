@@ -61,6 +61,17 @@ export const signInAwaitingApproval = http.post(`${BASE}/auth/sessions`, () =>
   )
 );
 
+export const signInClosedAccount = http.post(`${BASE}/auth/sessions`, () =>
+  HttpResponse.json(
+    {
+      code: "account_closed",
+      detail: "This account is closed.",
+      restorable_until: "2027-01-31T02:30:00Z",
+    },
+    { status: 403 }
+  )
+);
+
 export const signInServiceDown = http.post(`${BASE}/auth/sessions`, () =>
   HttpResponse.error()
 );

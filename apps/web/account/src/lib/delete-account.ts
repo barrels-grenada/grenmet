@@ -7,6 +7,8 @@ export const RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required";
 /** Form field names, shared by the form and the server action. */
 export const CONFIRM_FIELD = "confirmation";
 export const ERASE_FIELD = "erase_business_contacts";
+/** The days to restore that the page promised: the API refuses to give fewer. */
+export const DAYS_FIELD = "restore_days";
 
 /**
  * What the form shows after a try. A successful deletion never comes back as a
@@ -34,6 +36,21 @@ export const DELETE_IDLE: DeleteAccountState = { status: "idle" };
 /** Exact, after trimming spaces: "delete" or "DELETE it" do not count. */
 export function isDeleteConfirmed(typed: string): boolean {
   return typed.trim() === DELETE_CONFIRMATION;
+}
+
+/**
+ * What deleting does first while an account can be restored (#5140). It follows
+ * `auth/closures.py` in the API: change both together.
+ */
+export function closingFacts(days: number): readonly string[] {
+  return [
+    "Your account closes at once and you are signed out on every device. Nobody can sign in to it, and other people no longer see your profile, photo or username.",
+    `For ${days} days you can bring it back, with your details as they were. We email you the final date and the way back, and we write again shortly before that date.`,
+    "In that time you get no newsletters or other optional mail. A business still writes to you about a booking you already made, so cancel first what you no longer want.",
+    "Access that others gave you ends today and does not come back by itself: staff roles, app access and organisations that have another owner. Open reward redemption codes are cancelled.",
+    "If you take bookings as a business that has no other owner, it stops taking new ones until you restore your account.",
+    "On the final date we remove your details for good, as listed below. You can also ask for that sooner, from the link in the email.",
+  ];
 }
 
 /** What is removed when the account is deleted (ADR-0058 section 7). */

@@ -297,6 +297,12 @@ async def shares_organisation(
     return bool(await session.scalar(select(same_platform | same_employer)))
 
 
+async def _is_closed(session: AsyncSession, owner_id: uuid.UUID) -> bool:
+    """A closed account's photo waits for a restore, seen by nobody (#5140)."""
+    active = await session.scalar(select(User.is_active).where(User.id == owner_id))
+    return active is False
+
+
 async def read_link(
     *, session: AsyncSession, viewer: User, owner_id: uuid.UUID, size: int
 ) -> tuple[str, datetime]:
@@ -310,7 +316,7 @@ async def read_link(
     visible = viewer.is_superuser or await shares_organisation(
         session=session, viewer_id=viewer.id, owner_id=owner_id
     )
-    if row is None or not visible:
+    if row is None or not visible or await _is_closed(session, owner_id):
         raise ProfileImageNotFoundError(headers=NOT_FOUND_CACHE)
     link = storage.storage_service.presigned_download_url(
         object_key(row.object_key, size), expires_in=READ_LINK_SECONDS

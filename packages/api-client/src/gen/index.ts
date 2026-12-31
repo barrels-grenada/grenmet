@@ -57,6 +57,7 @@ export { authAppPhoneCodeVerify } from "./clients/authAppPhoneCodeVerify.js";
 export { authAppPhoneLinkStart } from "./clients/authAppPhoneLinkStart.js";
 export { authAppPhoneLinkVerify } from "./clients/authAppPhoneLinkVerify.js";
 export { authBrowserSession } from "./clients/authBrowserSession.js";
+export { authCheckClosedAccount } from "./clients/authCheckClosedAccount.js";
 export { authCheckDeletedAccounts } from "./clients/authCheckDeletedAccounts.js";
 export { authChooseMyUsername } from "./clients/authChooseMyUsername.js";
 export { authConfirmActivation } from "./clients/authConfirmActivation.js";
@@ -83,6 +84,7 @@ export { authGetAccountAppConsent } from "./clients/authGetAccountAppConsent.js"
 export { authGetAccountSecurity } from "./clients/authGetAccountSecurity.js";
 export { authGetAppIdentity } from "./clients/authGetAppIdentity.js";
 export { authGetAppSignInOptions } from "./clients/authGetAppSignInOptions.js";
+export { authGetDeletionTerms } from "./clients/authGetDeletionTerms.js";
 export { authGetEffectiveAccess } from "./clients/authGetEffectiveAccess.js";
 export { authGetMyProfile } from "./clients/authGetMyProfile.js";
 export { authGetMyTerms } from "./clients/authGetMyTerms.js";
@@ -134,6 +136,7 @@ export { authReplaceRecoveryCodes } from "./clients/authReplaceRecoveryCodes.js"
 export { authRequestStaffAccess } from "./clients/authRequestStaffAccess.js";
 export { authResetPassword } from "./clients/authResetPassword.js";
 export { authResetPasswordAndSignIn } from "./clients/authResetPasswordAndSignIn.js";
+export { authRestoreClosedAccount } from "./clients/authRestoreClosedAccount.js";
 export { authRevokeActivation } from "./clients/authRevokeActivation.js";
 export { authRevokeSecuritySession } from "./clients/authRevokeSecuritySession.js";
 export { authRevokeSignInSetup } from "./clients/authRevokeSignInSetup.js";
@@ -142,6 +145,7 @@ export { authSecondStepOptions } from "./clients/authSecondStepOptions.js";
 export { authSecondStepRecovery } from "./clients/authSecondStepRecovery.js";
 export { authSecondStepVerify } from "./clients/authSecondStepVerify.js";
 export { authSendAddPasswordCode } from "./clients/authSendAddPasswordCode.js";
+export { authSendClosedAccountCode } from "./clients/authSendClosedAccountCode.js";
 export { authSendConfirmIdentityCode } from "./clients/authSendConfirmIdentityCode.js";
 export { authSendEmailChangeCode } from "./clients/authSendEmailChangeCode.js";
 export { authSessionState } from "./clients/authSessionState.js";
@@ -165,6 +169,7 @@ export { authUpdateRole } from "./clients/authUpdateRole.js";
 export { authUpdateRoleAssignment } from "./clients/authUpdateRoleAssignment.js";
 export { authUpdateUser } from "./clients/authUpdateUser.js";
 export { authUpdateUserMe } from "./clients/authUpdateUserMe.js";
+export { authWipeClosedAccount } from "./clients/authWipeClosedAccount.js";
 export { aviationmetAcceptHandover } from "./clients/aviationmetAcceptHandover.js";
 export { aviationmetAmendTaf } from "./clients/aviationmetAmendTaf.js";
 export { aviationmetAmendWarning } from "./clients/aviationmetAmendWarning.js";
@@ -1717,6 +1722,11 @@ export {
   useAuthBrowserSession,
 } from "./hooks/useAuthBrowserSession.js";
 export {
+  authCheckClosedAccountMutationKey,
+  authCheckClosedAccountMutationOptions,
+  useAuthCheckClosedAccount,
+} from "./hooks/useAuthCheckClosedAccount.js";
+export {
   authCheckDeletedAccountsMutationKey,
   authCheckDeletedAccountsMutationOptions,
   useAuthCheckDeletedAccounts,
@@ -1851,6 +1861,12 @@ export {
   authGetAppSignInOptionsQueryOptions,
   useAuthGetAppSignInOptions,
 } from "./hooks/useAuthGetAppSignInOptions.js";
+export type { AuthGetDeletionTermsQueryKey } from "./hooks/useAuthGetDeletionTerms.js";
+export {
+  authGetDeletionTermsQueryKey,
+  authGetDeletionTermsQueryOptions,
+  useAuthGetDeletionTerms,
+} from "./hooks/useAuthGetDeletionTerms.js";
 export type { AuthGetEffectiveAccessQueryKey } from "./hooks/useAuthGetEffectiveAccess.js";
 export {
   authGetEffectiveAccessQueryKey,
@@ -2128,6 +2144,11 @@ export {
   useAuthResetPasswordAndSignIn,
 } from "./hooks/useAuthResetPasswordAndSignIn.js";
 export {
+  authRestoreClosedAccountMutationKey,
+  authRestoreClosedAccountMutationOptions,
+  useAuthRestoreClosedAccount,
+} from "./hooks/useAuthRestoreClosedAccount.js";
+export {
   authRevokeActivationMutationKey,
   authRevokeActivationMutationOptions,
   useAuthRevokeActivation,
@@ -2167,6 +2188,11 @@ export {
   authSendAddPasswordCodeMutationOptions,
   useAuthSendAddPasswordCode,
 } from "./hooks/useAuthSendAddPasswordCode.js";
+export {
+  authSendClosedAccountCodeMutationKey,
+  authSendClosedAccountCodeMutationOptions,
+  useAuthSendClosedAccountCode,
+} from "./hooks/useAuthSendClosedAccountCode.js";
 export {
   authSendConfirmIdentityCodeMutationKey,
   authSendConfirmIdentityCodeMutationOptions,
@@ -2283,6 +2309,11 @@ export {
   authUpdateUserMeMutationOptions,
   useAuthUpdateUserMe,
 } from "./hooks/useAuthUpdateUserMe.js";
+export {
+  authWipeClosedAccountMutationKey,
+  authWipeClosedAccountMutationOptions,
+  useAuthWipeClosedAccount,
+} from "./hooks/useAuthWipeClosedAccount.js";
 export {
   aviationmetAcceptHandoverMutationKey,
   aviationmetAcceptHandoverMutationOptions,
@@ -10029,6 +10060,11 @@ export type { ClockSiteCreate } from "./models/ClockSiteCreate.js";
 export type { ClockSiteIssued } from "./models/ClockSiteIssued.js";
 export type { ClockSitePublic } from "./models/ClockSitePublic.js";
 export type { ClockSitesPublic } from "./models/ClockSitesPublic.js";
+export type { ClosedAccountCheck } from "./models/ClosedAccountCheck.js";
+export type { ClosedAccountCodeStart } from "./models/ClosedAccountCodeStart.js";
+export type { ClosedAccountPublic } from "./models/ClosedAccountPublic.js";
+export type { ClosedAccountRestore } from "./models/ClosedAccountRestore.js";
+export type { ClosedAccountWipe } from "./models/ClosedAccountWipe.js";
 export type { CloudAmount } from "./models/CloudAmount.js";
 export { cloudAmount } from "./models/CloudAmount.js";
 export type { CloudLayer } from "./models/CloudLayer.js";
@@ -10113,8 +10149,10 @@ export type { DefectPublic } from "./models/DefectPublic.js";
 export type { DefectPublicPropertiesStatusEnum } from "./models/DefectPublicPropertiesStatusEnum.js";
 export { defectPublicPropertiesStatusEnum } from "./models/DefectPublicPropertiesStatusEnum.js";
 export type { DefectReportPublic } from "./models/DefectReportPublic.js";
+export type { DeletedAccount } from "./models/DeletedAccount.js";
 export type { DeletedAccountsPublic } from "./models/DeletedAccountsPublic.js";
 export type { DeletedAccountsRequest } from "./models/DeletedAccountsRequest.js";
+export type { DeletionTerms } from "./models/DeletionTerms.js";
 export type { DeliveryAdmin } from "./models/DeliveryAdmin.js";
 export type { DeliveryAdminList } from "./models/DeliveryAdminList.js";
 export type { DeliveryAdminPropertiesStatusEnum } from "./models/DeliveryAdminPropertiesStatusEnum.js";
@@ -12874,6 +12912,16 @@ export {
   authBrowserSessionStatus422Schema,
 } from "./zod/authBrowserSessionSchema.js";
 export {
+  authCheckClosedAccountBodySchema,
+  authCheckClosedAccountErrorSchema,
+  authCheckClosedAccountResponseSchema,
+  authCheckClosedAccountStatus200Schema,
+  authCheckClosedAccountStatus400Schema,
+  authCheckClosedAccountStatus409Schema,
+  authCheckClosedAccountStatus422Schema,
+  authCheckClosedAccountStatus429Schema,
+} from "./zod/authCheckClosedAccountSchema.js";
+export {
   authCheckDeletedAccountsBodySchema,
   authCheckDeletedAccountsErrorSchema,
   authCheckDeletedAccountsPathAppSchema,
@@ -13023,6 +13071,7 @@ export {
   authDeleteUserMeStatus200Schema,
   authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
+  authDeleteUserMeStatus409Schema,
   authDeleteUserMeStatus422Schema,
   authDeleteUserMeStatus503Schema,
 } from "./zod/authDeleteUserMeSchema.js";
@@ -13135,6 +13184,14 @@ export {
   authGetAppSignInOptionsStatus404Schema,
   authGetAppSignInOptionsStatus422Schema,
 } from "./zod/authGetAppSignInOptionsSchema.js";
+export {
+  authGetDeletionTermsErrorSchema,
+  authGetDeletionTermsResponseSchema,
+  authGetDeletionTermsStatus200Schema,
+  authGetDeletionTermsStatus401Schema,
+  authGetDeletionTermsStatus403Schema,
+  authGetDeletionTermsStatus422Schema,
+} from "./zod/authGetDeletionTermsSchema.js";
 export {
   authGetEffectiveAccessErrorSchema,
   authGetEffectiveAccessResponseSchema,
@@ -13635,6 +13692,16 @@ export {
   authResetPasswordStatus429Schema,
 } from "./zod/authResetPasswordSchema.js";
 export {
+  authRestoreClosedAccountBodySchema,
+  authRestoreClosedAccountErrorSchema,
+  authRestoreClosedAccountResponseSchema,
+  authRestoreClosedAccountStatus200Schema,
+  authRestoreClosedAccountStatus400Schema,
+  authRestoreClosedAccountStatus409Schema,
+  authRestoreClosedAccountStatus422Schema,
+  authRestoreClosedAccountStatus429Schema,
+} from "./zod/authRestoreClosedAccountSchema.js";
+export {
   authRevokeActivationErrorSchema,
   authRevokeActivationPathSchema,
   authRevokeActivationPathUserIdSchema,
@@ -13726,6 +13793,14 @@ export {
   authSendAddPasswordCodeStatus422Schema,
   authSendAddPasswordCodeStatus429Schema,
 } from "./zod/authSendAddPasswordCodeSchema.js";
+export {
+  authSendClosedAccountCodeBodySchema,
+  authSendClosedAccountCodeErrorSchema,
+  authSendClosedAccountCodeResponseSchema,
+  authSendClosedAccountCodeStatus200Schema,
+  authSendClosedAccountCodeStatus422Schema,
+  authSendClosedAccountCodeStatus429Schema,
+} from "./zod/authSendClosedAccountCodeSchema.js";
 export {
   authSendConfirmIdentityCodeErrorSchema,
   authSendConfirmIdentityCodeResponseSchema,
@@ -13974,6 +14049,18 @@ export {
   authUpdateUserStatus409Schema,
   authUpdateUserStatus422Schema,
 } from "./zod/authUpdateUserSchema.js";
+export {
+  authWipeClosedAccountBodySchema,
+  authWipeClosedAccountErrorSchema,
+  authWipeClosedAccountResponseSchema,
+  authWipeClosedAccountStatus200Schema,
+  authWipeClosedAccountStatus400Schema,
+  authWipeClosedAccountStatus403Schema,
+  authWipeClosedAccountStatus409Schema,
+  authWipeClosedAccountStatus422Schema,
+  authWipeClosedAccountStatus429Schema,
+  authWipeClosedAccountStatus503Schema,
+} from "./zod/authWipeClosedAccountSchema.js";
 export { aviationAccessSchema } from "./zod/aviationAccessSchema.js";
 export { aviationDraftListSchema } from "./zod/aviationDraftListSchema.js";
 export { aviationDraftReadPropertiesKindEnumSchema } from "./zod/aviationDraftReadPropertiesKindEnumSchema.js";
@@ -17974,6 +18061,11 @@ export { clockSiteCreateSchema } from "./zod/clockSiteCreateSchema.js";
 export { clockSiteIssuedSchema } from "./zod/clockSiteIssuedSchema.js";
 export { clockSitePublicSchema } from "./zod/clockSitePublicSchema.js";
 export { clockSitesPublicSchema } from "./zod/clockSitesPublicSchema.js";
+export { closedAccountCheckSchema } from "./zod/closedAccountCheckSchema.js";
+export { closedAccountCodeStartSchema } from "./zod/closedAccountCodeStartSchema.js";
+export { closedAccountPublicSchema } from "./zod/closedAccountPublicSchema.js";
+export { closedAccountRestoreSchema } from "./zod/closedAccountRestoreSchema.js";
+export { closedAccountWipeSchema } from "./zod/closedAccountWipeSchema.js";
 export { cloudAmountSchema } from "./zod/cloudAmountSchema.js";
 export { cloudLayerSchema } from "./zod/cloudLayerSchema.js";
 export { cloudTypeSchema } from "./zod/cloudTypeSchema.js";
@@ -18643,8 +18735,10 @@ export { deductionTypePublicSchema } from "./zod/deductionTypePublicSchema.js";
 export { defectPublicPropertiesStatusEnumSchema } from "./zod/defectPublicPropertiesStatusEnumSchema.js";
 export { defectPublicSchema } from "./zod/defectPublicSchema.js";
 export { defectReportPublicSchema } from "./zod/defectReportPublicSchema.js";
+export { deletedAccountSchema } from "./zod/deletedAccountSchema.js";
 export { deletedAccountsPublicSchema } from "./zod/deletedAccountsPublicSchema.js";
 export { deletedAccountsRequestSchema } from "./zod/deletedAccountsRequestSchema.js";
+export { deletionTermsSchema } from "./zod/deletionTermsSchema.js";
 export { deliveryAdminListSchema } from "./zod/deliveryAdminListSchema.js";
 export { deliveryAdminPropertiesStatusEnumSchema } from "./zod/deliveryAdminPropertiesStatusEnumSchema.js";
 export { deliveryAdminSchema } from "./zod/deliveryAdminSchema.js";

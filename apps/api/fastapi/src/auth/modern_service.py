@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
 from src import recipients
-from src.auth import account_notices, breached_passwords, service, terms
+from src.auth import account_notices, breached_passwords, closures, service, terms
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
@@ -561,7 +561,8 @@ async def google_complete(
     audit = RefusedSignInAudit(session, method="google")
     audit.user_id = user.id if user else None
     async with audit:
-        if not user or not user.is_active:
+        closure = await closures.restorable(session, user)
+        if not user or not (user.is_active or closure):
             raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
         domain = claims["email"].rsplit("@", 1)[-1].lower()
         if claims["email"].lower() != user.email.lower():
@@ -583,6 +584,8 @@ async def google_complete(
                 "Use verified email/password; Google must manage this email domain.",
                 403,
             )
+        if closure:
+            raise closures.ClosedAccountError(closure)
     token = await issue(
         session,
         "google-login",

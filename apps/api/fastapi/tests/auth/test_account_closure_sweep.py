@@ -1,0 +1,121 @@
+"""The hourly job for closed accounts: one reminder, one wipe, late or twice (#5140)."""
+
+import logging
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import outbox
+from src.audit.models import AuditEntry
+from src.auth import service
+from src.auth.closure_models import AccountClosure
+from src.auth.models import User
+from src.auth.outbox_handlers import _closure_reminder_not_to_send
+from src.utils.datetime import utc_now
+from src.worker import closed_accounts as jobs
+from tests.auth.closure_support import close, closure_of, mails
+from tests.factories import make_department, make_employee, make_user
+
+REMINDER = "account-closure-reminder:"
+
+
+async def _due_in(db: AsyncSession, user: User, left: timedelta) -> None:
+    await db.execute(
+        update(AccountClosure)
+        .where(AccountClosure.user_id == user.id)
+        .values(wipe_at=utc_now() + left)
+    )
+    await db.commit()
+
+
+async def test_it_wipes_once_when_late_and_when_run_twice(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    due, waiting = await make_user(db_async), await make_user(db_async)
+    await close(async_client, due)
+    await close(async_client, waiting)
+    await _due_in(db_async, due, -timedelta(days=9))
+
+    assert await jobs.sweep_closed_accounts({}) == 1
+    assert await jobs.sweep_closed_accounts({}) == 0
+
+    await db_async.refresh(due)
+    await db_async.refresh(waiting)
+    assert service.is_anonymised(due)
+    assert not service.is_anonymised(waiting)
+    assert (await closure_of(db_async, due)).outcome == "wiped"
+    wipes = await db_async.scalar(
+        select(func.count())
+        .select_from(AuditEntry)
+        .where(AuditEntry.record_type == "account_deletion")
+    )
+    assert wipes == 1
+
+
+async def test_it_reminds_once_three_days_before(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    await close(async_client, user)
+    await _due_in(db_async, user, timedelta(days=3, hours=1))
+    await jobs.sweep_closed_accounts({})
+    assert await mails(db_async, REMINDER) == []
+
+    await _due_in(db_async, user, timedelta(days=3))
+    await jobs.sweep_closed_accounts({})
+    await jobs.sweep_closed_accounts({})
+
+    assert len(await mails(db_async, REMINDER)) == 1
+    assert (await closure_of(db_async, user)).reminder_sent_at is not None
+
+
+async def test_a_reminder_is_dropped_after_a_restore(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    from src.auth import closures
+
+    user = await make_user(db_async)
+    await close(async_client, user)
+    await _due_in(db_async, user, timedelta(days=2))
+    await jobs.sweep_closed_accounts({})
+    [mail] = await mails(db_async, REMINDER)
+    message = outbox.OutboxMessage(
+        id=mail.id,
+        topic=mail.topic,
+        dedupe_key=mail.dedupe_key,
+        payload=mail.payload,
+        organisation_id=None,
+        attempts=0,
+    )
+    assert await _closure_reminder_not_to_send(db_async, message) is None
+    await closures.restore(db_async, user_id=user.id)
+    await db_async.commit()
+    assert await _closure_reminder_not_to_send(db_async, message) is not None
+
+
+async def test_one_failure_does_not_stop_the_others(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A person hired while the account was closed is not wiped; somebody is told."""
+    hired, other = await make_user(db_async), await make_user(db_async)
+    await close(async_client, hired)
+    await close(async_client, other)
+    await _due_in(db_async, hired, -timedelta(days=4))
+    await _due_in(db_async, other, -timedelta(hours=1))
+    await db_async.refresh(hired)
+    await make_department(db_async, "gms")
+    await make_employee(db_async, user=hired, department_id="gms")
+
+    with caplog.at_level(logging.ERROR, logger=jobs.logger.name):
+        assert await jobs.sweep_closed_accounts({}) == 1
+
+    await db_async.refresh(hired)
+    await db_async.refresh(other)
+    assert not service.is_anonymised(hired)
+    assert service.is_anonymised(other)
+    assert "past its final date" in caplog.text

@@ -131,6 +131,9 @@ class AuthConfig(BaseSettings):
     AUTH_PRIVILEGED_MFA_MODE: Literal["disabled", "enforce"] | None = None
     # How long a step-up (authenticator code re-entered for a high-impact admin action)
     # stays valid, in minutes (ADR-0070 section 3).
+    # A closed account can be restored for this many days, then it is wiped (#5140).
+    # A change counts for accounts closed after it; the promised dates stay.
+    ACCOUNT_RESTORE_DAYS: int = Field(default=30, ge=7, le=90)
     AUTH_STEP_UP_MAX_AGE_MINUTES: int = Field(default=10, ge=1, le=120)
     # Dedicated Fernet keys: first encrypts; remaining keys decrypt during rotation.
     AUTH_TOTP_ENCRYPTION_KEYS: list[str] = []

@@ -104,8 +104,8 @@ async def test_repeat_stores_once_preserves_text_and_counts_every_reading(
 
     class Clock(datetime):
         @classmethod
-        def now(cls, tz=None):  # noqa: ARG003
-            return next(clock)
+        def now(cls, tz=UTC):
+            return next(clock).astimezone(tz)
 
     monkeypatch.setattr(station_readings, "datetime", Clock)
     row = _reading()

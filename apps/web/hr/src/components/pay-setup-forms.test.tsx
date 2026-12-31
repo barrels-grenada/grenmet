@@ -1,0 +1,82 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addDeductionTypeAction,
+  addTaxTableAction,
+  setTableStateAction,
+} from "@/app/[orgSlug]/payroll/setup-actions";
+import { OrganisationPage } from "@/components/organisation-page";
+import {
+  DeductionTypeForm,
+  TableStateForm,
+  TaxTableForm,
+} from "@/components/pay-table-forms";
+
+vi.mock("@/app/[orgSlug]/payroll/setup-actions", () => ({
+  addDeductionTypeAction: vi.fn(),
+  addSchemeAction: vi.fn(),
+  addTaxTableAction: vi.fn(),
+  enrolEmployeeAction: vi.fn(),
+  setTableStateAction: vi.fn(),
+}));
+
+const SAVED = { message: "Saved.", status: "done" as const };
+
+beforeEach(() => {
+  vi.mocked(addDeductionTypeAction).mockReset().mockResolvedValue(SAVED);
+  vi.mocked(addTaxTableAction).mockReset().mockResolvedValue(SAVED);
+  vi.mocked(setTableStateAction).mockReset().mockResolvedValue(SAVED);
+});
+
+function show(form: React.ReactNode) {
+  render(<OrganisationPage account="me">{form}</OrganisationPage>);
+}
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+describe("the payroll set-up forms", () => {
+  it("sends a width for every band but the last", async () => {
+    show(<TaxTableForm orgSlug="gaa" />);
+    fireEvent.click(screen.getByText("Add a band"));
+    type("Band 1 width (XCD)", "24000");
+    type("Band 1 rate (%)", "10");
+    type("Band 2 rate (%)", "28");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await waitFor(() => expect(addTaxTableAction).toHaveBeenCalled());
+    const data = vi.mocked(addTaxTableAction).mock.calls[0]?.[1];
+    expect(data?.getAll("band_width")).toEqual(["24000", ""]);
+    expect(data?.getAll("band_rate")).toEqual(["10", "28"]);
+  });
+
+  it("shows the fields of the chosen kind, and starts again after a save", async () => {
+    show(<DeductionTypeForm orgSlug="gaa" />);
+    type("How it is worked out", "FIXED");
+    expect(screen.getByLabelText("Employee pays (XCD)")).toBeRequired();
+    expect(screen.queryByLabelText("Employee pays (%)")).toBeNull();
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await screen.findByText("Saved.");
+    expect(screen.getByLabelText("How it is worked out")).toHaveValue(
+      "PERCENT_OF_BASIC"
+    );
+    expect(screen.getByLabelText("Employee pays (%)")).toBeInTheDocument();
+  });
+
+  it("offers only the states that a table does not have", () => {
+    show(
+      <TableStateForm
+        kind="tax"
+        name="Income tax"
+        orgSlug="gaa"
+        state="CONFIRMED"
+        tableId="t1"
+      />
+    );
+    expect(
+      screen
+        .getAllByRole("option", { hidden: true })
+        .map((option) => option.textContent)
+    ).toEqual(["Confirmed by the owner", "Provisional again"]);
+  });
+});

@@ -45,3 +45,8 @@ export const loadMyPermissionKeys = cache(
     }
   }
 );
+
+/** Whether to offer something that needs this permission. The API checks it again. */
+export function mayDo(access: PermissionLoad, key: string): boolean {
+  return access.ok && (access.superuser === true || access.keys.has(key));
+}

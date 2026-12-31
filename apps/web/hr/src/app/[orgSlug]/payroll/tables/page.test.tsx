@@ -1,12 +1,17 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadPayTables } from "@/lib/hr-payroll-config";
 import PayTablesPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  requireSession: vi.fn(async () => ({ accessToken: "tok-1", userId: "me" })),
+}));
+vi.mock("@/lib/hr-access", async (original) => ({
+  ...(await original<typeof import("@/lib/hr-access")>()),
+  loadMyPermissionKeys: vi.fn(),
 }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-payroll-config", () => ({ loadPayTables: vi.fn() }));
@@ -34,7 +39,16 @@ const provenance = {
   confirmed_at: null,
 };
 
+function holds(...keys: string[]) {
+  vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    keys: new Set(keys),
+    ok: true,
+    superuser: false,
+  });
+}
+
 beforeEach(() => {
+  holds();
   vi.mocked(loadMyOrganisations).mockReset();
   vi.mocked(loadPayTables).mockReset();
   vi.mocked(loadMyOrganisations).mockResolvedValue({
@@ -64,7 +78,8 @@ describe("pay tables (/<orgSlug>/payroll/tables)", () => {
             ...provenance,
             id: "d1",
             name: "Union dues",
-            kind: "UNION_DUES",
+            employee_amount_minor: 2500,
+            kind: "FIXED",
             rule_state: "CONFIRMED",
             requires_authorisation: true,
             effective_from: "2026-01-01",
@@ -77,6 +92,7 @@ describe("pay tables (/<orgSlug>/payroll/tables)", () => {
             id: "e1",
             user_id: "u9",
             deduction_type_id: "d1",
+            effective_from: "2026-02-01",
             authorised_at: null,
             authorisation_reference: null,
             employee_confirmed_at: null,
@@ -90,7 +106,7 @@ describe("pay tables (/<orgSlug>/payroll/tables)", () => {
       screen.getByRole("list", { name: "Income tax tables" })
     ).getByRole("listitem");
     expect(tax).toHaveTextContent("Provisional");
-    expect(tax).toHaveTextContent("Bands: 10%");
+    expect(tax).toHaveTextContent("Bands: 10% on everything.");
     expect(tax).toHaveTextContent("Created by Sam Creator, not confirmed");
     const enrolment = within(
       screen.getByRole("list", { name: "Employee deductions" })
@@ -98,6 +114,39 @@ describe("pay tables (/<orgSlug>/payroll/tables)", () => {
     expect(enrolment).toHaveTextContent("Pat Example");
     expect(enrolment).toHaveTextContent("Union dues");
     expect(enrolment).toHaveTextContent("Not authorised yet");
+  });
+
+  it("offers to confirm a table, never one that the person made", async () => {
+    const table = {
+      ...provenance,
+      annual_allowance_minor: 0,
+      bands: [],
+      effective_from: "2026-01-01",
+      rule_state: "PROVISIONAL",
+    };
+    vi.mocked(loadPayTables).mockResolvedValue({
+      tables: ok({
+        tax_tables: [
+          { ...table, id: "t1", name: "Of Sam" },
+          { ...table, created_by_user_id: "me", id: "t2", name: "Own" },
+        ],
+        social_insurance: [],
+        deduction_types: [],
+      }),
+      enrolments: ok({ data: [] }),
+      profiles: ok({ data: [] }),
+    } as never);
+    holds("hr.payroll.tables.confirm");
+    render(await PayTablesPage(params("gaa")));
+    const [sam, own] = within(
+      screen.getByRole("list", { name: "Income tax tables" })
+    ).getAllByRole("listitem");
+    expect(sam).toHaveTextContent("Confirm this table");
+    expect(own).not.toHaveTextContent("Confirm this table");
+    expect(own).toHaveTextContent("somebody else confirms it");
+    expect(
+      screen.queryByText("Add an income tax table")
+    ).not.toBeInTheDocument();
   });
 
   it("explains a refusal and shows no empty list", async () => {

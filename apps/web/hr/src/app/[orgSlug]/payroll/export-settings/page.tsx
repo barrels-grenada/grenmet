@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
+import { ExportSettingsForm } from "@/components/export-settings-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import {
   PayrollNav,
   PayrollReadProblem,
   PayrollSection,
-  PortalNote,
 } from "@/components/payroll-config";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
+import { loadMyPermissionKeys, mayDo } from "@/lib/hr-access";
 import { loadExportSettings } from "@/lib/hr-payroll-config";
+import { BANK_COLUMN, GL_ACCOUNT } from "@/lib/pay-export-words";
 
 export const metadata: Metadata = {
   title: "Export settings",
@@ -21,31 +21,10 @@ interface ExportProps {
   params: Promise<{ orgSlug: string }>;
 }
 
-/** Plain names for the keys the API sends. An unknown key shows as itself. */
-const BANK_COLUMN: Record<string, string> = {
-  employee_number: "Employee number",
-  payroll_reference: "Payroll reference",
-  employee_name: "Employee name",
-  bank_account: "Bank account",
-  net_amount: "Net amount",
-  net_minor: "Net amount in cents",
-  currency: "Currency",
-  reference: "Payment reference",
-};
-
-const GL_ACCOUNT: Record<string, string> = {
-  GROSS_PAY_EXPENSE: "Gross pay expense",
-  EMPLOYER_CONTRIBUTION_EXPENSE: "Employer contributions expense",
-  NET_PAY_PAYABLE: "Net pay payable",
-  INCOME_TAX_PAYABLE: "Income tax payable",
-  SOCIAL_INSURANCE_PAYABLE: "Social insurance payable",
-  OTHER_DEDUCTIONS_PAYABLE: "Other deductions payable",
-};
-
 /**
- * Bank file columns and GL account codes at `/<orgSlug>/payroll/export-settings`,
- * read only. FastAPI decides who may read them (`hr.payroll.export`). Changing
- * them stays in the staff portal.
+ * Bank file columns and GL account codes at `/<orgSlug>/payroll/export-settings`.
+ * FastAPI decides who may read them (`hr.payroll.export`) and who may change them
+ * (`hr.payroll.rates.manage`).
  */
 export default async function ExportSettingsPage({ params }: ExportProps) {
   const { orgSlug } = await params;
@@ -54,7 +33,10 @@ export default async function ExportSettingsPage({ params }: ExportProps) {
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const load = await loadExportSettings(accessToken, organisation.id);
+  const [load, access] = await Promise.all([
+    loadExportSettings(accessToken, organisation.id),
+    loadMyPermissionKeys(accessToken),
+  ]);
 
   return (
     <OrganisationPage account={gate.account}>
@@ -93,13 +75,20 @@ export default async function ExportSettingsPage({ params }: ExportProps) {
               ))}
             </dl>
           </PayrollSection>
+          {mayDo(access, "hr.payroll.rates.manage") ? (
+            <PayrollSection id="change-heading" title="Change them">
+              <ExportSettingsForm
+                accounts={load.data.gl_accounts}
+                available={load.data.available_bank_columns}
+                columns={load.data.bank_columns}
+                orgSlug={organisation.slug}
+              />
+            </PayrollSection>
+          ) : null}
         </>
       ) : (
         <PayrollReadProblem reason={load.reason} what="Export settings" />
       )}
-      <PortalNote
-        href={portalHref(env.GAA_ADMIN_APP_URL, "/hr/payroll/export-settings")}
-      />
     </OrganisationPage>
   );
 }

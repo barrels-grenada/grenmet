@@ -138,6 +138,19 @@ describe("deleteMyAccountAction", () => {
     expect(mocks.clear).not.toHaveBeenCalled();
   });
 
+  it("sends 0 too: the page said that it cannot be undone", async () => {
+    const data = form("DELETE");
+    data.set("restore_days", "0");
+    await expect(deleteMyAccountAction(DELETE_IDLE, data)).rejects.toThrow(
+      REDIRECTED
+    );
+    expect(mocks.del).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { erase_business_contacts: false, restore_days: 0 },
+      })
+    );
+  });
+
   it("deletes with the person's own token, then clears the cookie and lands on the public page", async () => {
     await expect(
       deleteMyAccountAction(DELETE_IDLE, form("DELETE", true))

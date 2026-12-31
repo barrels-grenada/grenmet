@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src import recipients as recipient_policy
 from src.auth import policy as auth_policy
-from src.auth.closure_models import AccountClosure
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.exceptions import AppException, NotFoundError
 from src.pagination import PaginatedResponse
@@ -1239,8 +1238,7 @@ async def emails_queued(
 
 
 async def is_suppressed(*, session: AsyncSession, email: str) -> bool:
-    """True when the address is suppressed (hash match, or a legacy plaintext row), or
-    belongs to a closed account, which gets no mail it did not ask for (#5140)."""
+    """True when the address is suppressed (hash match, or a legacy plaintext row)."""
     clean = normalise_email(email)
     found = await session.scalar(
         select(EmailSuppression.id).where(
@@ -1250,35 +1248,20 @@ async def is_suppressed(*, session: AsyncSession, email: str) -> bool:
             )
         )
     )
-    return found is not None or bool(
-        await session.scalar(select(_of_closed_account(clean)))
-    )
-
-
-def _of_closed_account(email: Any) -> Any:
-    """SQL condition: the address is that of an account its owner closed and can still
-    restore. Its lists and choices stay for a restore; only the mail pauses."""
-    return exists().where(
-        AccountClosure.ended_at.is_(None),
-        User.id == AccountClosure.user_id,
-        func.lower(User.email) == func.lower(func.trim(email)),
-    )
+    return found is not None
 
 
 def suppressed_address(email_hash: Any, email: Any) -> Any:
     """SQL condition: the address in these columns is suppressed. For queries that
     filter another table's rows in SQL. New suppressions keep only the keyed hash;
     legacy rows the plaintext address, compared trimmed and lower-cased as
-    ``normalise_email`` does. A closed account's address counts too."""
-    return or_(
-        exists().where(
-            or_(
-                EmailSuppression.email_hash == email_hash,
-                func.lower(func.trim(EmailSuppression.email))
-                == func.lower(func.trim(email)),
-            )
-        ),
-        _of_closed_account(email),
+    ``normalise_email`` does."""
+    return exists().where(
+        or_(
+            EmailSuppression.email_hash == email_hash,
+            func.lower(func.trim(EmailSuppression.email))
+            == func.lower(func.trim(email)),
+        )
     )
 
 

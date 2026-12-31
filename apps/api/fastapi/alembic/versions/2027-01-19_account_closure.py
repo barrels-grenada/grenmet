@@ -53,4 +53,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # The only record of when a closed account is wiped, and of what a restore opens.
+    waiting = sa.text("SELECT 1 FROM account_closure WHERE ended_at IS NULL LIMIT 1")
+    if op.get_bind().execute(waiting).first():
+        raise RuntimeError(
+            "account_closure has closed accounts that wait for a restore or a wipe; "
+            "restore or delete them before downgrading"
+        )
     op.drop_table("account_closure")

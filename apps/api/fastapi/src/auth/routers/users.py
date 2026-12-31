@@ -819,7 +819,7 @@ async def request_staff_access(
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "Fewer days to restore it than the person was shown",
+            "description": "Other days to restore it than the person was shown",
         },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ApiError,
@@ -841,8 +841,8 @@ async def delete_user_me(
     await service.require_no_live_employment(session, current_user)
     await require_recent_sign_in(session, current_user, token)
     days = await _restore_days(session)
-    if payload.restore_days > days:
-        # The page promised a way back that is no longer there: ask again.
+    if payload.restore_days is not None and payload.restore_days != days:
+        # The page promised something else, either way: ask again.
         raise AppException(
             "What deleting does has changed, and nothing was deleted. Reload the page "
             "and read it again.",

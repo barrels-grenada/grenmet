@@ -60,4 +60,4 @@ export const authDeleteUserMeErrorSchema = z.union([
  */
 export const authDeleteUserMeBodySchema = userDeleteMeSchema
   .optional()
-  .default({ erase_business_contacts: false, restore_days: 0 });
+  .default({ erase_business_contacts: false });

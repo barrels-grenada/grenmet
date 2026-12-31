@@ -7,7 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import closures
 from src.bookings.models import Booking, BookingStatus
+from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from tests.bookings.test_owner_leaves import _owner, _profile, _self_created
+from tests.factories import make_user
 
 
 async def test_it_stops_taking_bookings_and_starts_again(
@@ -30,3 +32,28 @@ async def test_it_stops_taking_bookings_and_starts_again(
     await db_async.commit()
     profile = await _profile(db_async, studio.org_id)
     assert (profile.enabled, profile.listed) == (True, True)
+
+
+async def test_an_owner_who_is_switched_off_does_not_keep_it_open(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    studio, _pending, _confirmed = await _self_created(db_async, async_client)
+    owner_id = (await _owner(db_async, studio.org_id)).id
+    other = await make_user(db_async)
+    other.is_active = False
+    db_async.add(
+        Membership(
+            id=uuid.uuid4(),
+            organisation_id=studio.org_id,
+            user_id=other.id,
+            role=MembershipRole.OWNER.value,
+            status=MembershipStatus.ACTIVE.value,
+        )
+    )
+    await db_async.commit()
+
+    await closures.close(db_async, user_id=owner_id, erase_business_contacts=False)
+    await db_async.commit()
+
+    profile = await _profile(db_async, studio.org_id)
+    assert (profile.enabled, profile.listed) == (False, False)

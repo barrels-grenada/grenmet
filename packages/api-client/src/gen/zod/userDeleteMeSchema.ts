@@ -17,7 +17,9 @@ export const userDeleteMeSchema = z.object({
   erase_business_contacts: z.boolean().optional().default(false),
   /**
    * Restore Days
-   * The days that `GET /auth/users/me/deletion-terms` gave and the person was shown. 409, and nothing is deleted, when fewer are left to restore it.
+   * The days that `GET /auth/users/me/deletion-terms` gave and the person was shown, 0 included. 409, and nothing is deleted, when it is another number by now. Without it nothing is compared.
    */
-  restore_days: z.int().min(0).max(365).optional().default(0),
+  restore_days: z
+    .union([z.int().min(0).max(365), z.null().nullable()])
+    .optional(),
 });

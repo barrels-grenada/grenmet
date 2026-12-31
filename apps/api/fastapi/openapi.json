@@ -968,8 +968,7 @@
               "schema": {
                 "$ref": "#/components/schemas/UserDeleteMe",
                 "default": {
-                  "erase_business_contacts": false,
-                  "restore_days": 0
+                  "erase_business_contacts": false
                 }
               }
             }
@@ -1007,7 +1006,7 @@
             }
           },
           "409": {
-            "description": "Fewer days to restore it than the person was shown",
+            "description": "Other days to restore it than the person was shown",
             "content": {
               "application/json": {
                 "schema": {
@@ -249432,12 +249431,18 @@
             "default": false
           },
           "restore_days": {
-            "type": "integer",
-            "maximum": 365.0,
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Restore Days",
-            "description": "The days that `GET /auth/users/me/deletion-terms` gave and the person was shown. 409, and nothing is deleted, when fewer are left to restore it.",
-            "default": 0
+            "description": "The days that `GET /auth/users/me/deletion-terms` gave and the person was shown, 0 included. 409, and nothing is deleted, when it is another number by now. Without it nothing is compared."
           }
         },
         "type": "object",

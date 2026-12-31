@@ -17,9 +17,17 @@ from src.auth.config import auth_settings
 from src.auth.models import Session, User, UserRoleLink
 from src.auth.modern_models import ExternalIdentity
 from src.auth.policy import ACCOUNT_APP_ROLE
+from src.email_config import email_settings
+from src.notifications import dispatch
 from src.notifications import service as notifications
+from src.notifications.models import OutboundEmail
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
+from src.subscriptions import newsletter
+from src.subscriptions import service as subscriptions
+from src.subscriptions.constants import CAP_ALERTS_LIST_KEY, NEWSLETTER_LIST_KEY
+from src.subscriptions.models import ListSubscription
 from src.utils.datetime import utc_now
+from src.utils.email_hash import hash_email
 from tests.auth.closure_support import (
     CLOSED,
     CODE,
@@ -92,6 +100,21 @@ async def test_the_switch_off_wipes_at_once_as_before(
     assert answer.json()["restorable_until"] is None
     await db_async.refresh(user)
     assert service.is_anonymised(user)
+
+
+@pytest.mark.parametrize("promised", [0, 60])
+async def test_nothing_is_closed_when_the_page_said_something_else(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, promised: int
+) -> None:
+    """A page from before the switch said "cannot be undone"."""
+    user = await make_user(db_async)
+    headers = await headers_of(async_client, user.email)
+    answer = await async_client.request(
+        "DELETE", ME, headers=headers, json={"restore_days": promised}
+    )
+    assert answer.status_code == 409
+    await db_async.refresh(user)
+    assert user.is_active
 
 
 @pytest.mark.usefixtures("deletes_at_once")
@@ -217,10 +240,78 @@ async def test_newsletters_pause_and_come_back(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
+    reader = await _reader(db_async, user.email, NEWSLETTER_LIST_KEY)
+    key = f"newsletter:2027-01-20:{reader.id}"
     await close(async_client, user)
-    assert await notifications.is_suppressed(session=db_async, email=user.email)
+    assert not await newsletter.still_wanted(db_async, key)
     await _restore(async_client, user.email)
-    assert not await notifications.is_suppressed(session=db_async, email=user.email)
+    assert await newsletter.still_wanted(db_async, key)
+
+
+async def test_a_weather_warning_still_reaches_a_closed_account(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = await make_user(db_async)
+    await _reader(db_async, user.email, CAP_ALERTS_LIST_KEY)
+    await close(async_client, user)
+    monkeypatch.setattr(
+        type(email_settings), "EMAILS_ENABLED", property(lambda _self: True)
+    )
+
+    assert await notifications.enqueue_email_once(
+        session=db_async,
+        to_email=user.email,
+        subject="Warning",
+        dedupe_key=f"cap-mail:test:{uuid.uuid4()}",
+        template="cap-alert",
+        props={},
+    )
+    row = OutboundEmail(to_email=user.email, subject="Warning", transactional=False)
+    reason = await dispatch._outbound_skip_reason(db_async, row, None)
+    assert reason != "Address is on the suppression list"
+
+
+async def test_a_sign_up_after_the_closing_works_and_outlives_the_wipe(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    email = user.email
+    before = (await _reader(db_async, email, NEWSLETTER_LIST_KEY)).id
+    await close(async_client, user)
+
+    await subscriptions.subscribe(
+        session=db_async, list_key=CAP_ALERTS_LIST_KEY, email=email
+    )
+    after = await db_async.scalar(
+        select(ListSubscription).where(
+            ListSubscription.list_key == CAP_ALERTS_LIST_KEY,
+            ListSubscription.email == email,
+        )
+    )
+    assert after is not None
+    assert after.last_confirmation_sent_at is not None
+    after_id = after.id
+
+    await service.delete_user(session=db_async, user=user)
+    db_async.expire_all()
+    ended = await db_async.get_one(ListSubscription, before)
+    assert (ended.status, ended.email) == ("unsubscribed", None)
+    assert (await db_async.get_one(ListSubscription, after_id)).email == email
+
+
+async def _reader(db: AsyncSession, email: str, list_key: str) -> ListSubscription:
+    row = ListSubscription(
+        list_key=list_key,
+        email=email,
+        email_hash=hash_email(email),
+        status="confirmed",
+        confirmed_at=utc_now(),
+    )
+    db.add(row)
+    await db.commit()
+    return row
 
 
 # --- The proof -----------------------------------------------------------------------
@@ -483,6 +574,16 @@ async def test_an_administrator_restores_but_cannot_switch_off(
     user = await make_user(db_async)
     user_id = user.id
     await close(async_client, user)
+    await db_async.execute(
+        update(User)
+        .where(User.id == user_id)
+        .values(
+            totp_secret=totp.encrypt_secret(pyotp.random_base32()),
+            totp_enabled=True,
+            mfa_recovery_hashes=["hash"],
+        )
+    )
+    await db_async.commit()
 
     off = await async_client.patch(
         f"/api/v1/auth/users/{user_id}",
@@ -496,17 +597,33 @@ async def test_an_administrator_restores_but_cannot_switch_off(
         json={"is_active": True},
     )
     assert on.status_code == 200, on.text
+    # The authenticator may be the thief's, and nobody else could switch it off.
+    await db_async.refresh(user)
+    assert (user.totp_enabled, user.totp_secret) == (False, None)
+    assert user.mfa_recovery_hashes == []
     assert (await closure_of(db_async, user)).outcome == "restored"
     # Whoever closed it may know the password, so the owner starts with a code.
     assert (await sign_in(async_client, user.email)).status_code == 400
 
 
 async def test_an_administrator_still_deletes_at_once(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from src.contacts import service as contacts
+
+    erased: list[uuid.UUID] = []
+
+    async def _erase(_session: AsyncSession, user_id: uuid.UUID, **_: object) -> None:
+        erased.append(user_id)
+
+    monkeypatch.setattr(contacts, "erase_account_contacts", _erase)
     user = await make_user(db_async)
-    await close(async_client, user)
+    await close(async_client, user, erase_business_contacts=True)
     await service.delete_user(session=db_async, user=user)
     await db_async.refresh(user)
     assert service.is_anonymised(user)
+    # The owner's choice at the closing still counts.
+    assert erased == [user.id]
     assert (await closure_of(db_async, user)).outcome == "wiped"

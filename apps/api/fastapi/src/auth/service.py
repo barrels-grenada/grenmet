@@ -1193,7 +1193,11 @@ async def delete_user(
     now = utc_now()
     from src.auth import closures
 
-    await closures.mark_wiped(session, user_id, now)
+    closure = await closures.mark_wiped(session, user_id, now)
+    # What the owner chose when they closed it counts, whoever has it wiped.
+    erase_business_contacts = erase_business_contacts or (
+        closure is not None and closure.erase_business_contacts
+    )
     token = await _new_placeholder_token(session)
     audit.set_actor(session, actor_id)
     # Outstanding activation/sign-in challenges must not outlive the account.
@@ -1275,7 +1279,13 @@ async def delete_user(
     from src.organisations import members as organisation_members
     from src.subscriptions import service as subscription_service
 
-    await subscription_service.erase_for_deleted_account(session, email=user.email)
+    await subscription_service.erase_for_deleted_account(
+        session,
+        email=user.email,
+        # A sign-up made after the closing is not the account's: it stays, as one made
+        # after a deletion does.
+        asked_before=closure.closed_at if closure else None,
+    )
     erased_invitations = await organisation_members.erase_invitations_to(
         session,
         user_id=user_id,

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.account_deletion import AccountDeletion
+from src.auth.models import User
 from src.organisations.models import (
     Membership,
     MembershipRole,
@@ -91,9 +92,13 @@ async def _has_other_active(
     user_id: uuid.UUID,
     roles: tuple[str, ...],
 ) -> bool:
+    """Somebody else with one of the roles who can sign in: an account that is switched
+    off or closed runs no business."""
     found = await session.scalar(
         select(Membership.id)
+        .join(User, User.id == Membership.user_id)
         .where(
+            User.is_active.is_(True),
             Membership.organisation_id == organisation_id,
             Membership.user_id != user_id,
             Membership.role.in_(roles),

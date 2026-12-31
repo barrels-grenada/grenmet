@@ -14,11 +14,13 @@ from urllib.parse import urlencode
 
 import jwt
 from jwt.exceptions import InvalidTokenError
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import signed_jwt
+from src.auth.closure_models import AccountClosure
+from src.auth.models import User
 from src.config import settings
 from src.email_config import email_settings
 from src.exceptions import AppValidationError
@@ -492,7 +494,21 @@ async def _hash_unless_taken(
     return None if taken is not None else address_hash
 
 
-async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int:
+def paused_for_closed_account() -> Any:
+    """SQL condition on ``ListSubscription``: its reader closed their account after
+    joining, and can still restore it (#5140). Optional mail waits; the row stays for a
+    restore. Weather warnings never ask this: they go to whoever signed up for them."""
+    return exists().where(
+        AccountClosure.ended_at.is_(None),
+        User.id == AccountClosure.user_id,
+        func.lower(User.email) == func.lower(func.trim(ListSubscription.email)),
+        ListSubscription.requested_at <= AccountClosure.closed_at,
+    )
+
+
+async def erase_for_deleted_account(
+    session: AsyncSession, *, email: str, asked_before: datetime | None = None
+) -> int:
     """End every mailing-list subscription of a deleted account's address (#1629,
     owner decision 29 Nov 2026). Runs in the caller's transaction; does not commit.
 
@@ -503,7 +519,8 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
     cleared, and its dates stay as they are (#2093). When a sibling row in the same
     list already holds that hash, the legacy row is cleared without a hash rather than
     deleted, so its dates survive and the deletion transaction does not fail (#2237).
-    A row already clean is left alone. Returns the number of rows changed."""
+    A row already clean is left alone. With ``asked_before``, so is a row requested after
+    that moment. Returns the number of rows changed."""
     clean = notification_service.normalise_email(email)
     address_hash = hash_email(clean)
     rows = (
@@ -514,6 +531,11 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
                     ListSubscription.email_hash == address_hash,
                     # Legacy rows may predate the hash and normalisation.
                     func.lower(func.trim(ListSubscription.email)) == clean,
+                ),
+                *(
+                    ()
+                    if asked_before is None
+                    else (ListSubscription.requested_at <= asked_before,)
                 ),
             )
             .with_for_update()
@@ -681,8 +703,11 @@ async def confirmed_rows(
 async def send_counts(session: AsyncSession, list_key: str) -> SendCounts:
     """What a send to one list would do, read only: confirmed rows with an address,
     split by the notified and set-aside markers and by current suppression."""
-    suppressed = notification_service.suppressed_address(
-        ListSubscription.email_hash, ListSubscription.email
+    suppressed = or_(
+        notification_service.suppressed_address(
+            ListSubscription.email_hash, ListSubscription.email
+        ),
+        paused_for_closed_account(),
     )
     unsent = (
         ListSubscription.notified_at.is_(None),
@@ -734,6 +759,7 @@ async def claim_unsent(
             ~notification_service.suppressed_address(
                 ListSubscription.email_hash, ListSubscription.email
             ),
+            ~paused_for_closed_account(),
         )
         .order_by(ListSubscription.confirmed_at, ListSubscription.id)
         .limit(limit)

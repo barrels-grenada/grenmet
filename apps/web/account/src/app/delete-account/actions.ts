@@ -81,7 +81,7 @@ async function refusal(
   // Written for the person: still employed (contact HR first), a superuser, or
   // staff who must sign in with their authenticator.
   if (caught.status === 403 && detail) return error(detail);
-  // The days that the page promised are no longer given: nothing was deleted.
+  // Deleting does something else by now than the page said: nothing was deleted.
   if (caught.status === 409 && detail) return error(detail);
   if (caught.status === 429) {
     return error("Too many attempts. Wait a few minutes and try again.");
@@ -120,11 +120,11 @@ export async function deleteMyAccountAction(
   );
   if (wrongAccount) return error(wrongAccount);
 
-  const days = Number(formData.get(DAYS_FIELD));
+  // What the page said, 0 included: the API refuses when it is another number by now.
+  const days = Number(formData.get(DAYS_FIELD) ?? Number.NaN);
   const body: UserDeleteMe = {
     erase_business_contacts: formData.get(ERASE_FIELD) === "on",
-    // Only a promise is sent: an API from before this does not know the field.
-    ...(days > 0 ? { restore_days: days } : {}),
+    ...(Number.isInteger(days) ? { restore_days: days } : {}),
   };
   let restorableUntil: string | null | undefined;
   try {

@@ -7,7 +7,7 @@ export const RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required";
 /** Form field names, shared by the form and the server action. */
 export const CONFIRM_FIELD = "confirmation";
 export const ERASE_FIELD = "erase_business_contacts";
-/** The days to restore that the page promised: the API refuses to give fewer. */
+/** The days to restore that the page promised: the API refuses when they changed. */
 export const DAYS_FIELD = "restore_days";
 
 /**
@@ -46,7 +46,7 @@ export function closingFacts(days: number): readonly string[] {
   return [
     "Your account closes at once and you are signed out on every device. Nobody can sign in to it, and other people no longer see your profile, photo or username.",
     `For ${days} days you can bring it back, with your details as they were. We email you the final date and the way back, and we write again shortly before that date.`,
-    "In that time you get no newsletters or other optional mail. A business still writes to you about a booking you already made, so cancel first what you no longer want.",
+    "In that time you get no newsletters. Weather warnings by email keep coming until the final date, if you signed up for them. A business still writes to you about a booking you already made, so cancel first what you no longer want.",
     "Access that others gave you ends today and does not come back by itself: staff roles, app access and organisations that have another owner. Open reward redemption codes are cancelled.",
     "If you take bookings as a business that has no other owner, it stops taking new ones until you restore your account.",
     "On the final date we remove your details for good, as listed below. You can also ask for that sooner, from the link in the email.",

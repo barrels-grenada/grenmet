@@ -200,7 +200,9 @@ async def restore(
 
     ``not_me``: somebody else closed it. That person knew a way in, so the password,
     passkeys and Google sign-in go too and the owner sets new ones after an emailed
-    code. An authenticator stays: the owner has just used it."""
+    code. The authenticator stays when the owner restores, because they have just used
+    it, and goes when an administrator does: the owner could not pass it, and nobody
+    else can switch it off."""
     from src.domains import account_closure_steps
     from src.organisations import grants as organisation_grants
 
@@ -225,7 +227,7 @@ async def restore(
         user.email_verified_at = user.email_verified_at or now
         user.registration_pending = True
     if not_me:
-        await _retire_sign_in_methods(session, user)
+        await _retire_sign_in_methods(session, user, authenticator=actor_id is not None)
     steps = account_closure_steps()
     for domain, state in closure.paused.items():
         if domain in steps:
@@ -261,12 +263,17 @@ async def lock_pending(
     return await pending(session, user_id)
 
 
-async def mark_wiped(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> None:
+async def mark_wiped(
+    session: AsyncSession, user_id: uuid.UUID, now: datetime
+) -> AccountClosure | None:
     """Part of ``service.delete_user``: whichever way an account is wiped, its open
-    closure ends in the same transaction."""
-    if closure := await pending(session, user_id):
+    closure ends in the same transaction. Returns it: what its owner chose at the
+    closing counts for the wipe."""
+    closure = await pending(session, user_id)
+    if closure is not None:
         _end(closure, WIPED, now)
         await session.flush()
+    return closure
 
 
 async def before_admin_change(
@@ -274,8 +281,9 @@ async def before_admin_change(
 ) -> None:
     """An administrator sets ``is_active``. On is a restore, the way back for an owner
     who lost the mailbox or authenticator to a thief; off is refused on a closed
-    account, because its owner could undo it. The old ways in go: whoever closed the
-    account may know them."""
+    account, because its owner could undo it. The old ways in go, the authenticator too:
+    whoever closed the account may hold them. What is left is a code to the account's
+    address, so an address that a thief reads is changed in the same request."""
     from src.organisations import grants as organisation_grants
 
     if active is None:
@@ -390,7 +398,9 @@ async def _sign_out_everywhere(
     )
 
 
-async def _retire_sign_in_methods(session: AsyncSession, user: User) -> None:
+async def _retire_sign_in_methods(
+    session: AsyncSession, user: User, *, authenticator: bool
+) -> None:
     from src.auth.app_service import revoke_access_material
     from src.auth.utils import get_password_hash_async
 
@@ -399,6 +409,13 @@ async def _retire_sign_in_methods(session: AsyncSession, user: User) -> None:
     # A number that somebody else may have added would sign them in.
     user.phone_e164 = None
     user.phone_verified_at = None
+    if authenticator and user.totp_enabled:
+        await record_security(session, user, "totp_disabled")
+    if authenticator:
+        user.totp_enabled = False
+        user.totp_secret = None
+        user.totp_last_step = None
+        user.mfa_recovery_hashes = []
     await revoke_access_material(session, user)
     await record_security(session, user, "pw_retired")
 

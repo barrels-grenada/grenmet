@@ -3250,6 +3250,8 @@ Forecast (morning, midday, evening), Marine Forecast, hazard bulletin, tropical 
 
 All but the Climate Bulletin have the look approved by the owner on 30 December 2026: `weather.html.j2` (frame), `_weather.html.j2` (parts), `weather.css` and `weather_sheet.py`, with `forecast.html.j2` for the four forecasts, `bulletin.html.j2` for hazard alerts and `outlook.html.j2` with `tropical_sheet.py` for the outlook. The Climate Bulletin keeps `base.html.j2` and `sheet.css`.
 
+An alert is marked on the impact matrix only when its square has the colour the alert was issued with. An alert of another colour, or without a level such as an Outlook, keeps its own colour and name everywhere, no square is marked for it, and the page says why.
+
 **Forecasts (morning, midday, evening, marine):**
 
 - **Page 1:** navy band with logo, title, area and any status (draft, withdrawal, archive copy); issued and valid times with the days in full; the sentence with the alerts named under it in their colour; Conditions beside the four by four matrix, which carries the percentages; on the evening the next four days, each with its own alerts; then the alert cards. The foot has the reference, forecaster, next update, contacts, revision and page.

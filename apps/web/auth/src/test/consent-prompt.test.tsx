@@ -106,6 +106,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function mockPromptHeight(height: number) {
+  return vi
+    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    .mockReturnValue(DOMRect.fromRect({ height }));
+}
+
 describe("when it asks", () => {
   it("stays out of the way until the page has been usable for a few seconds", () => {
     show();
@@ -547,7 +553,7 @@ describe("room for form buttons by viewport (#3995)", () => {
 
   it("keeps any padding the page already had", () => {
     document.body.style.paddingBottom = "10px";
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    mockPromptHeight(100);
     show();
     wait(ASK_AFTER_MS);
     expect(document.body.style.paddingBottom).toBe("110px");
@@ -556,7 +562,7 @@ describe("room for form buttons by viewport (#3995)", () => {
   });
 
   it("reserves the popup's height under the page while open, and gives it back", () => {
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(120);
+    mockPromptHeight(120);
     show();
     wait(ASK_AFTER_MS);
     expect(document.body.style.paddingBottom).toBe("120px");
@@ -567,7 +573,7 @@ describe("room for form buttons by viewport (#3995)", () => {
   it("keeps the desktop page padding while the prompt is open", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
     document.body.style.paddingBottom = "10px";
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(100);
+    mockPromptHeight(100);
 
     show();
     wait(ASK_AFTER_MS);
@@ -576,5 +582,79 @@ describe("room for form buttons by viewport (#3995)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect(document.body.style.paddingBottom).toBe("10px");
+  });
+});
+
+describe("document scroll padding", () => {
+  const root = document.documentElement;
+  const bottom = "scroll-padding-bottom";
+
+  afterEach(() => {
+    root.removeAttribute("style");
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("updates document scroll padding on window resize without an observer", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    root.style.scrollPaddingTop = "5rem";
+    const rect = mockPromptHeight(96.5);
+    show();
+    expect(root.style.scrollPaddingBottom).toBe("");
+    wait(ASK_AFTER_MS);
+    expect(getComputedStyle(root).scrollPaddingBottom).toBe("97px");
+
+    rect.mockReturnValue(DOMRect.fromRect({ height: 120 }));
+    fireEvent(window, new Event("resize"));
+    expect(getComputedStyle(root).scrollPaddingBottom).toBe("120px");
+
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(root.style.scrollPaddingBottom).toBe("");
+    expect(root.style.scrollPaddingTop).toBe("5rem");
+  });
+
+  it("keeps the larger clearance as the prompt and tab bar change", () => {
+    let notifyResize: (() => void) | undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = disconnect;
+        constructor(callback: () => void) {
+          notifyResize = callback;
+        }
+      }
+    );
+    root.style.setProperty("--admin-tab-bar-clearance", "80px");
+    render(<style>{"html { scroll-padding-bottom: 90px; }"}</style>);
+    const rect = mockPromptHeight(64);
+    show();
+    wait(ASK_AFTER_MS);
+    expect(getComputedStyle(root).scrollPaddingBottom).toBe("90px");
+
+    root.style.setProperty("--admin-tab-bar-clearance", "96px");
+    expect(getComputedStyle(root).scrollPaddingBottom).toBe("96px");
+
+    rect.mockReturnValue(DOMRect.fromRect({ height: 120 }));
+    act(() => notifyResize?.());
+    expect(getComputedStyle(root).scrollPaddingBottom).toBe("120px");
+
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(getComputedStyle(root).scrollPaddingBottom).toBe("90px");
+  });
+
+  it("restores the earlier inline scroll padding on unmount", () => {
+    root.style.setProperty(bottom, "2rem", "important");
+    mockPromptHeight(100);
+    const { unmount } = show();
+    wait(ASK_AFTER_MS);
+    expect(getComputedStyle(root).scrollPaddingBottom).toBe("100px");
+
+    unmount();
+    expect(root.style.getPropertyValue(bottom)).toBe("2rem");
+    expect(root.style.getPropertyPriority(bottom)).toBe("important");
   });
 });

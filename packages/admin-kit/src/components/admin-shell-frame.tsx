@@ -25,10 +25,9 @@ import { SignInWatch } from "./sign-in-watch";
 import { ThemeSwitcher } from "./theme-switcher";
 import { WhoIsSignedIn } from "./who-is-signed-in";
 
-// Keep this string in the server frame. An import from the client tab bar
-// would give cn() a client reference instead of a CSS class.
+// The shell grows with its content, so the document owns vertical scrolling.
 const TAB_BAR_CLEARANCE_CLASS =
-  "max-md:pb-[calc(5rem+env(safe-area-inset-bottom))]";
+  "max-md:pb-(--admin-tab-bar-clearance) max-md:[html:has(&)]:scroll-pb-(--admin-tab-bar-clearance) max-md:[html:has(&)]:[--admin-tab-bar-clearance:calc(5rem+env(safe-area-inset-bottom))]";
 
 export interface AdminShellSlots {
   readonly brand: AdminBrand;

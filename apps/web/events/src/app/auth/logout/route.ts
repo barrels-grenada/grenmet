@@ -7,7 +7,11 @@ import {
   signOutOfBrowser,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
-import { authConfig, getSignOutFailedUrl } from "@/lib/auth-config";
+import {
+  authConfig,
+  getSignedOutUrl,
+  getSignOutFailedUrl,
+} from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 /**
@@ -36,6 +40,10 @@ export async function POST(request: Request) {
       }
       landing = getSignOutFailedUrl();
     }
+  } else {
+    // Nothing was ended: Barrels itself can still be signed in, and auth's page says so.
+    landing = getSignedOutUrl();
+    if (!isPage) return NextResponse.json({ check: landing, ok: true });
   }
   const response = isPage
     ? NextResponse.redirect(landing, 303)

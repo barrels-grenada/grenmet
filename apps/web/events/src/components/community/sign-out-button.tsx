@@ -17,6 +17,7 @@ export function SignOutButton({ account }: Readonly<{ account?: string }>) {
   const [problem, setProblem] = useState<string | null>(null);
 
   async function signOut() {
+    let check: string | undefined;
     setPending(true);
     setProblem(null);
     try {
@@ -31,10 +32,16 @@ export function SignOutButton({ account }: Readonly<{ account?: string }>) {
       if (!response.ok) {
         throw new Error(`Sign-out answered ${response.status}`);
       }
+      ({ check } = (await response.json()) as { check?: string });
     } catch (error) {
       reportError(error, "events-sign-out");
       setProblem(FAILED);
       setPending(false);
+      return;
+    }
+    // Events had no sign-in left to end: auth's page says whether Barrels has one.
+    if (check) {
+      window.location.assign(check);
       return;
     }
     router.replace("/");

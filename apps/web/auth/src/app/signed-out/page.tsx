@@ -289,13 +289,13 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     );
   }
 
-  // The API did not confirm the end: only this browser's own sign-in is surely gone.
+  // The API did not confirm the end: only this site's own sign-in is surely gone.
   if (notEnded) {
     return (
       <AuthShell>
-        <AuthHeading title="Your sign-in was cleared on this device">
-          We could not confirm that the apps you opened with it are signed out.
-          Open each of them on this device and sign out there.{" "}
+        <AuthHeading title="We could not confirm the sign-out">
+          Barrels itself is not signed in on this device, but an app you opened
+          here may still be. Open each of them and sign out there.{" "}
           {TO_END_EVERY_SESSION}
         </AuthHeading>
         <a className={BUTTON} href={SIGN_IN_HREF}>

@@ -126,7 +126,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "You can read your notices and show your tickets in the app.",
     },
     {
-        "what": "Security and audit records, such as the history of who did what, the browsers we have seen you sign in from before, the log of mail we sent, addresses that mail could not reach, and the queue of mail waiting to be sent",
+        "what": "Security and audit records, such as the history of who did what, the days an account was closed or restored, the browsers we have seen you sign in from before, the log of mail we sent, addresses that mail could not reach, and the queue of mail waiting to be sent",
         "why": "They record how the platform was used and kept safe.",
         "ask": "Ask Barrels Grenada.",
     },

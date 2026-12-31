@@ -25,7 +25,13 @@ from .models import (
     CapScope,
     CapStatus,
 )
-from .publish.content import format_time, infos_of
+from .publish.content import (
+    format_time,
+    infos_of,
+    joined_headlines,
+    note_on_ended,
+    withdrawn_by,
+)
 from .transitions import EVER_PUBLISHED_STATES
 
 ACTIONS = {
@@ -57,6 +63,9 @@ async def _what_changed(
     nothing of this stands in it. Of ``about``, the warning a Cancel ended, what was in
     effect at that moment."""
     infos = await infos_of(session, (about or alert).id)
+    if about is None and not infos and (ended := await withdrawn_by(session, alert)):
+        note = note_on_ended(ended)
+        return joined_headlines(ended), f" {note}" if note else ""
     if about is None:
         now = utc_now()
         info = part_to_tell(infos, now)

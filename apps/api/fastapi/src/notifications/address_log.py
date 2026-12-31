@@ -96,7 +96,13 @@ async def _clear_queued(session: AsyncSession, clean: str, now: datetime) -> int
     return len(queued)
 
 
-async def _clear_log(session: AsyncSession, clean: str, placeholder: str) -> int:
+async def _clear_log(
+    session: AsyncSession,
+    clean: str,
+    placeholder: str,
+    keep_unsent: tuple[str, datetime] | None,
+) -> int:
+    changed = 0
     log_rows = (
         await session.scalars(
             select(OutboundEmail)
@@ -105,6 +111,14 @@ async def _clear_log(session: AsyncSession, clean: str, placeholder: str) -> int
         )
     ).all()
     for row in log_rows:
+        if (
+            keep_unsent is not None
+            and dispatch.is_unsent(row)
+            and row.template == keep_unsent[0]
+            and row.created_at > keep_unsent[1]
+        ):
+            continue
+        changed += 1
         if dispatch.is_unsent(row):
             dispatch.skip_unsent(row, ACCOUNT_DELETED_ERROR)
         else:
@@ -116,22 +130,31 @@ async def _clear_log(session: AsyncSession, clean: str, placeholder: str) -> int
         row.props = {}
         row.html = None
         row.next_retry_at = None
-    return len(log_rows)
+    return changed
 
 
-async def clear_address(session: AsyncSession, *, email: str, placeholder: str) -> int:
+async def clear_address(
+    session: AsyncSession,
+    *,
+    email: str,
+    placeholder: str,
+    keep_unsent: tuple[str, datetime] | None = None,
+) -> int:
     """Anonymise every delivery-log and queued email row addressed to ``email``.
 
     Matches the normalised address exactly (never a prefix or pattern). Runs in the
     caller's transaction and does not commit. Returns the number of rows changed.
-    A second run finds nothing, because the rows no longer hold the address."""
+    A second run finds nothing, because the rows no longer hold the address.
+
+    ``keep_unsent`` is a template and a moment: mail of that template queued after it
+    still leaves. The person asked for it after closing the account (#5140)."""
     clean = service.normalise_email(email)
     now = utc_now()
     changed = await _clear_queued(session, clean, now)
-    changed += await _clear_log(session, clean, placeholder)
+    changed += await _clear_log(session, clean, placeholder, keep_unsent)
     # Safety net: a row that arrived after the first pass (it cannot, once the queued
     # rows above are locked, but the check costs one query) is anonymised too.
-    changed += await _clear_log(session, clean, placeholder)
+    changed += await _clear_log(session, clean, placeholder, keep_unsent)
     return changed
 
 

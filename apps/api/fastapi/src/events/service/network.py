@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.utils.datetime import utc_now
 
-from .. import schemas
+from .. import member_names, schemas
 from ..exceptions import EventsConflict, EventsNotFound
 from ..models import (
     Block,
@@ -163,7 +163,10 @@ async def network(db: AsyncSession, user: User) -> schemas.NetworkPublic:
         row.user_id: row
         for row in (
             await db.scalars(
-                select(MemberProfile).where(MemberProfile.user_id.in_(other_ids))
+                select(MemberProfile).where(
+                    MemberProfile.user_id.in_(other_ids),
+                    member_names.is_shown(MemberProfile.user_id),
+                )
             )
         ).all()
     }
@@ -195,6 +198,7 @@ async def network(db: AsyncSession, user: User) -> schemas.NetworkPublic:
             .where(
                 MemberProfile.user_id.not_in(excluded),
                 MemberProfile.visibility == "public",
+                member_names.is_shown(MemberProfile.user_id),
                 or_(
                     MemberProfile.user_id.in_(
                         select(GroupMember.user_id).where(

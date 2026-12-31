@@ -716,6 +716,16 @@ export {
   authBrowserSessionStatus422Schema,
 } from "./authBrowserSessionSchema.js";
 export {
+  authCheckClosedAccountBodySchema,
+  authCheckClosedAccountErrorSchema,
+  authCheckClosedAccountResponseSchema,
+  authCheckClosedAccountStatus200Schema,
+  authCheckClosedAccountStatus400Schema,
+  authCheckClosedAccountStatus409Schema,
+  authCheckClosedAccountStatus422Schema,
+  authCheckClosedAccountStatus429Schema,
+} from "./authCheckClosedAccountSchema.js";
+export {
   authCheckDeletedAccountsBodySchema,
   authCheckDeletedAccountsErrorSchema,
   authCheckDeletedAccountsPathAppSchema,
@@ -865,6 +875,7 @@ export {
   authDeleteUserMeStatus200Schema,
   authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
+  authDeleteUserMeStatus409Schema,
   authDeleteUserMeStatus422Schema,
   authDeleteUserMeStatus503Schema,
 } from "./authDeleteUserMeSchema.js";
@@ -977,6 +988,14 @@ export {
   authGetAppSignInOptionsStatus404Schema,
   authGetAppSignInOptionsStatus422Schema,
 } from "./authGetAppSignInOptionsSchema.js";
+export {
+  authGetDeletionTermsErrorSchema,
+  authGetDeletionTermsResponseSchema,
+  authGetDeletionTermsStatus200Schema,
+  authGetDeletionTermsStatus401Schema,
+  authGetDeletionTermsStatus403Schema,
+  authGetDeletionTermsStatus422Schema,
+} from "./authGetDeletionTermsSchema.js";
 export {
   authGetEffectiveAccessErrorSchema,
   authGetEffectiveAccessResponseSchema,
@@ -1477,6 +1496,16 @@ export {
   authResetPasswordStatus429Schema,
 } from "./authResetPasswordSchema.js";
 export {
+  authRestoreClosedAccountBodySchema,
+  authRestoreClosedAccountErrorSchema,
+  authRestoreClosedAccountResponseSchema,
+  authRestoreClosedAccountStatus200Schema,
+  authRestoreClosedAccountStatus400Schema,
+  authRestoreClosedAccountStatus409Schema,
+  authRestoreClosedAccountStatus422Schema,
+  authRestoreClosedAccountStatus429Schema,
+} from "./authRestoreClosedAccountSchema.js";
+export {
   authRevokeActivationErrorSchema,
   authRevokeActivationPathSchema,
   authRevokeActivationPathUserIdSchema,
@@ -1568,6 +1597,14 @@ export {
   authSendAddPasswordCodeStatus422Schema,
   authSendAddPasswordCodeStatus429Schema,
 } from "./authSendAddPasswordCodeSchema.js";
+export {
+  authSendClosedAccountCodeBodySchema,
+  authSendClosedAccountCodeErrorSchema,
+  authSendClosedAccountCodeResponseSchema,
+  authSendClosedAccountCodeStatus200Schema,
+  authSendClosedAccountCodeStatus422Schema,
+  authSendClosedAccountCodeStatus429Schema,
+} from "./authSendClosedAccountCodeSchema.js";
 export {
   authSendConfirmIdentityCodeErrorSchema,
   authSendConfirmIdentityCodeResponseSchema,
@@ -1816,6 +1853,18 @@ export {
   authUpdateUserStatus409Schema,
   authUpdateUserStatus422Schema,
 } from "./authUpdateUserSchema.js";
+export {
+  authWipeClosedAccountBodySchema,
+  authWipeClosedAccountErrorSchema,
+  authWipeClosedAccountResponseSchema,
+  authWipeClosedAccountStatus200Schema,
+  authWipeClosedAccountStatus400Schema,
+  authWipeClosedAccountStatus403Schema,
+  authWipeClosedAccountStatus409Schema,
+  authWipeClosedAccountStatus422Schema,
+  authWipeClosedAccountStatus429Schema,
+  authWipeClosedAccountStatus503Schema,
+} from "./authWipeClosedAccountSchema.js";
 export { aviationAccessSchema } from "./aviationAccessSchema.js";
 export { aviationDraftListSchema } from "./aviationDraftListSchema.js";
 export { aviationDraftReadPropertiesKindEnumSchema } from "./aviationDraftReadPropertiesKindEnumSchema.js";
@@ -5838,6 +5887,11 @@ export { clockSiteCreateSchema } from "./clockSiteCreateSchema.js";
 export { clockSiteIssuedSchema } from "./clockSiteIssuedSchema.js";
 export { clockSitePublicSchema } from "./clockSitePublicSchema.js";
 export { clockSitesPublicSchema } from "./clockSitesPublicSchema.js";
+export { closedAccountCheckSchema } from "./closedAccountCheckSchema.js";
+export { closedAccountCodeStartSchema } from "./closedAccountCodeStartSchema.js";
+export { closedAccountPublicSchema } from "./closedAccountPublicSchema.js";
+export { closedAccountRestoreSchema } from "./closedAccountRestoreSchema.js";
+export { closedAccountWipeSchema } from "./closedAccountWipeSchema.js";
 export { cloudAmountSchema } from "./cloudAmountSchema.js";
 export { cloudLayerSchema } from "./cloudLayerSchema.js";
 export { cloudTypeSchema } from "./cloudTypeSchema.js";
@@ -6509,8 +6563,10 @@ export { deductionTypePublicSchema } from "./deductionTypePublicSchema.js";
 export { defectPublicPropertiesStatusEnumSchema } from "./defectPublicPropertiesStatusEnumSchema.js";
 export { defectPublicSchema } from "./defectPublicSchema.js";
 export { defectReportPublicSchema } from "./defectReportPublicSchema.js";
+export { deletedAccountSchema } from "./deletedAccountSchema.js";
 export { deletedAccountsPublicSchema } from "./deletedAccountsPublicSchema.js";
 export { deletedAccountsRequestSchema } from "./deletedAccountsRequestSchema.js";
+export { deletionTermsSchema } from "./deletionTermsSchema.js";
 export { deliveryAdminListSchema } from "./deliveryAdminListSchema.js";
 export { deliveryAdminPropertiesStatusEnumSchema } from "./deliveryAdminPropertiesStatusEnumSchema.js";
 export { deliveryAdminSchema } from "./deliveryAdminSchema.js";

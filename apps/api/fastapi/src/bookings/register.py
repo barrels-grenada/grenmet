@@ -13,6 +13,10 @@ DOMAIN = Domain(
     personal_data="src.bookings.personal_data:about",
     # Account deletion step (src/auth/account_deletion.py): A business whose last owner leaves closes online booking (ADR-0066 item 7).
     account_deletion=("src.bookings.owner_leaves:on_account_deleted",),
+    account_closure=(
+        "src.bookings.owner_pause:pause",
+        "src.bookings.owner_pause:resume",
+    ),
     mounts=(
         Mount("bookings.bookings", "src.bookings.router:router"),
         Mount("bookings.settings", "src.bookings.settings:router"),

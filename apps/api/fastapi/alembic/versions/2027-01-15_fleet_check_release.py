@@ -1,7 +1,7 @@
 """Vehicle checks name the release they were made after (#2873)
 
 Revision ID: fleetcheckrelease20270115
-Revises: stafftickets20270119
+Revises: accountclosure20270119
 Create Date: 2027-01-15
 
 Additive. A vehicle that was released before gets the event of its last release; its
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "fleetcheckrelease20270115"
-down_revision = "stafftickets20270119"
+down_revision = "accountclosure20270119"
 branch_labels = None
 depends_on = None
 

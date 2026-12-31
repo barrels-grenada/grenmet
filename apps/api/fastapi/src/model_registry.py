@@ -21,6 +21,7 @@ from src.domains import import_models, installed, tracked_schemas
 LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.almanac.models",
     "src.audit.models",
+    "src.auth.closure_models",
     "src.auth.models",
     "src.auth.modern_models",
     "src.auth.passkeys.models",

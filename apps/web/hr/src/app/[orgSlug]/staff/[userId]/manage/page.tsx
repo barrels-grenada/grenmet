@@ -88,6 +88,10 @@ async function manageStaff({
     loadOrganisationStaff(accessToken, organisation.id),
   ]);
   const ended = member.status === "inactive";
+  // Hired again after the access ended: that employment can still be ended here.
+  const employed =
+    member.employment_status === "ACTIVE" ||
+    member.employment_status === "INACTIVE";
   let approve = <ChoicesProblem what="the departments and grades" />;
   if (!member.registration_pending || (grades.ok && departments.ok)) {
     // Also when nobody waits any more: it then keeps the answer to the approval.
@@ -117,7 +121,7 @@ async function manageStaff({
       {ended || member.registration_pending ? null : supervisor}
       {member.number ? (
         <EndAccessForm
-          ended={ended}
+          ended={ended && !employed}
           name={member.name}
           orgSlug={organisation.slug}
           userId={member.user_id}

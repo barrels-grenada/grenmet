@@ -2,6 +2,7 @@ import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { Metadata } from "next";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
+import { RESTORE_PATH } from "@/lib/closed-account";
 import type { GoogleSignInFailure } from "@/lib/google-failure";
 import { parseGoogleFailure } from "@/lib/google-failure";
 import { SIGN_IN_HREF } from "@/lib/sign-in-links";
@@ -41,6 +42,12 @@ const GOOGLE: Action = {
   variant: "outline",
 };
 
+const RESTORE: Action = {
+  href: RESTORE_PATH,
+  label: "Restore your account",
+  variant: "default",
+};
+
 const START_AGAIN: Action = {
   href: "/google/start",
   label: "Start Google sign-in again",
@@ -68,6 +75,10 @@ const COPY: Record<GoogleSignInFailure, { title: string; body: string }> = {
     title: "No active Barrels account matches that Google email",
     body: "A new Google email creates an account on the spot, so this one is switched off or cannot be used. Sign in with your email if you already have an account, or create one with your email.",
   },
+  closed: {
+    title: "This account is closed",
+    body: "It was deleted a short while ago, so nobody can sign in to it. Its details are still kept, and you can bring it back.",
+  },
   failed: {
     title: "Google sign-in did not complete",
     body: "Nothing was changed on your account. Try Google again, or use your email instead.",
@@ -81,6 +92,7 @@ const ACTIONS: Record<GoogleSignInFailure, readonly Action[]> = {
   domain: [{ ...SIGN_IN, variant: "default" }],
   mismatch: [{ ...SIGN_IN, variant: "default" }],
   "no-account": [{ ...CREATE, variant: "default" }, SIGN_IN, GOOGLE],
+  closed: [RESTORE, { ...SIGN_IN, label: "Use another account" }],
   failed: [
     { ...GOOGLE, variant: "default" },
     SIGN_IN,

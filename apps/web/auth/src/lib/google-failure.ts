@@ -1,4 +1,6 @@
 import { ResponseError } from "@barrelsgd/api-client";
+import { isAuthApiError } from "@barrelsgd/auth";
+import { isAccountClosed } from "./closed-account";
 
 /**
  * The detail the API sends with its 403 when no active Barrels account is available
@@ -46,6 +48,7 @@ export const EMAIL_MISMATCH_DETAIL =
 /** The page the callback sends the browser to. The query value is a fixed enum. */
 export const GOOGLE_FAILURES = [
   "no-account",
+  "closed",
   "cancelled",
   "expired",
   "domain",
@@ -73,12 +76,33 @@ function detailOf(data: unknown): string | undefined {
   return typeof data.detail === "string" ? data.detail : undefined;
 }
 
+/**
+ * The refusal, whichever error carries it: `lib/modern-auth.ts` sends its calls
+ * through `@barrelsgd/auth`, which throws an `AuthApiError` before the generated
+ * client can make its own `ResponseError`.
+ */
+function refusalOf(
+  error: unknown
+): { detail: string | undefined; status: number } | null {
+  if (isAuthApiError(error)) {
+    return { detail: error.detail, status: error.status };
+  }
+  if (ResponseError.is(error)) {
+    return { detail: detailOf(error.data), status: error.status };
+  }
+  return null;
+}
+
 export function classifyGoogleFailure(error: unknown): GoogleCallbackOutcome {
-  if (!ResponseError.is(error)) {
+  const refusal = refusalOf(error);
+  if (!refusal) {
     return "unexpected";
   }
-  const detail = detailOf(error.data);
-  if (error.status === 403) {
+  const { detail, status } = refusal;
+  if (isAccountClosed(error)) {
+    return "closed";
+  }
+  if (status === 403) {
     if (detail === NO_ACCOUNT_DETAIL) {
       return "no-account";
     }
@@ -90,12 +114,12 @@ export function classifyGoogleFailure(error: unknown): GoogleCallbackOutcome {
     }
   }
   if (
-    error.status === 400 &&
+    status === 400 &&
     (detail === BROWSER_MISMATCH_DETAIL || detail === STATE_EXPIRED_DETAIL)
   ) {
     return "expired";
   }
-  if (error.status >= 400 && error.status < 500) {
+  if (status >= 400 && status < 500) {
     return "refused";
   }
   return "unexpected";

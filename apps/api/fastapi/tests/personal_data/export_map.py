@@ -139,6 +139,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
     ),
     "usernames that were given back": ("held_username",),
     "Security and audit records": (
+        "account_closure",
         "audit_entry",
         "baseline_audit",
         "events.activity",

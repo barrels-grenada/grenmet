@@ -7,6 +7,7 @@ Centralizing constants makes the codebase easier to maintain and reduces magic s
 
 # The ticket scanner's name wherever a person reads it (owner decision, 30 Dec 2026:
 # no longer Printix). The name may change again: change it here, in
+# src/ticketing/register.py (it may import no domain code),
 # packages/ui/src/lib/app-catalogue.ts and in apps/pwa/printix/src/app-name.ts.
 SCANNER_APP_NAME = "Scanner"
 

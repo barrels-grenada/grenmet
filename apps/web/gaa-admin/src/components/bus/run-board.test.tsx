@@ -93,11 +93,13 @@ let background: (string | null)[];
 let keys: string[];
 let sent: unknown;
 let drivers: DriverOption[];
+let accounts: (string | null)[] = [];
 
 const server = setupServer(
   http.get(RUNS, ({ request }) => {
     askedDays.push(new URL(request.url).searchParams.get("day"));
     background.push(request.headers.get("x-background-request"));
+    accounts.push(request.headers.get("x-page-account"));
     return HttpResponse.json({
       ...answer,
       checkedAt: new Date().toISOString(),
@@ -145,6 +147,7 @@ beforeEach(() => {
   });
   askedDays = [];
   background = [];
+  accounts = [];
   keys = ["transport.view", "transport.dispatch.manage"];
   sent = undefined;
   drivers = [
@@ -335,6 +338,13 @@ describe("the board of today", () => {
     await pass(30_000);
     expect(background.length).toBeGreaterThan(1);
     expect(background.every((header) => header === "1")).toBe(true);
+  });
+
+  it("names who opened it at every reading", async () => {
+    await showBoard([underWayRun()]);
+    await pass(30_000);
+    expect(accounts.length).toBeGreaterThan(1);
+    expect(accounts.every((account) => account === ROSA)).toBe(true);
   });
 });
 

@@ -177,4 +177,10 @@ describe("the settings of the requests", () => {
       screen.getByText("Open on the website: Feedback or compliment.")
     ).toBeVisible();
   });
+
+  it("wraps a long team name in the read-only settings", async () => {
+    const team = "A".repeat(80);
+    await show({ ...NOW, can_change: false, teams: [team] });
+    expect(screen.getByText(`Teams: ${team}.`)).toHaveClass("wrap-anywhere");
+  });
 });

@@ -22,6 +22,15 @@ import { useKeptForm } from "@/lib/use-kept-form";
 
 const FORM_CLASS = "grid max-w-md min-w-0 gap-3";
 
+/** Something these forms choose from did not load, so its form is not shown empty. */
+export function ChoicesProblem({ what }: { what: string }) {
+  return (
+    <p className="text-muted-foreground" role="alert">
+      We could not load {what} just now. Refresh the page to try again.
+    </p>
+  );
+}
+
 /** A grade to choose, named with its department. */
 export type GradeOption = Pick<GradeSetup, "id" | "label">;
 
@@ -79,8 +88,10 @@ export function ApproveForm({
         Approve staff access
       </h2>
       <p className="max-w-xl text-sm">
-        Make sure you know who this is first. They get ordinary staff access and
-        an email. Other roles are given afterwards.
+        This account signs in as{" "}
+        <strong className="wrap-anywhere">{member.email}</strong>. Make sure you
+        know who this is first. They get ordinary staff access and an email.
+        Other roles are given afterwards.
         {member.email_verified
           ? ""
           : " They have not confirmed their email address yet."}

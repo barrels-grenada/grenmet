@@ -148,7 +148,9 @@ function ReadOnly({ settings }: { settings: RequestSettingsPublic }) {
     <div className="space-y-2">
       <p>{open ? `Open on the website: ${open}.` : "No form is open."}</p>
       <p>Airports: {airports.join(", ") || "none listed"}.</p>
-      <p>Teams: {teams.join(", ") || "none listed"}.</p>
+      <p className="wrap-anywhere">
+        Teams: {teams.join(", ") || "none listed"}.
+      </p>
       <p>
         Contact details and answers are removed {retention_days} days after a
         request is closed.

@@ -525,6 +525,7 @@ async def test_every_write_needs_a_fresh_step_up(
         ("hr", False, False),
         ("gaa-admin", True, True),
         ("bookings", True, False),
+        ("ops", True, False),
     ],
 )
 async def test_the_fresh_code_counts_on_the_session_of_barrels_hr(

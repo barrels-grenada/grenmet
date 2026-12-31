@@ -6,8 +6,6 @@ import { openApprovals } from "@/components/approval-gate";
 import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import {
   approveLabel,
   canDecline,
@@ -147,15 +145,15 @@ function Decide({
 }) {
   const label = describeRequest(item);
   if (isPayroll(item)) {
-    const href = portalHref(
-      env.GAA_ADMIN_APP_URL,
-      `/hr/payroll/${item.entity_id}`
-    );
-    return href ? (
-      <a className={LINK_CLASS} href={href}>
+    return (
+      <Link
+        aria-label={`Open ${label}`}
+        className={LINK_CLASS}
+        href={`/${orgSlug}/payroll/${item.entity_id}` as Route}
+      >
         Open in payroll
-      </a>
-    ) : null;
+      </Link>
+    );
   }
   const open = (
     <Link
@@ -180,6 +178,7 @@ function Decide({
         request={{
           instanceId: item.instance_id,
           label,
+          sentAt: item.submitted_at ?? "",
           stepId: item.step_id ?? "",
         }}
       />

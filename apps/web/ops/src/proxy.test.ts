@@ -60,6 +60,17 @@ describe("proxy", () => {
   });
 });
 
+it("leaves a signed-out call of a service page to its own route", () => {
+  const { origin } = request("/").nextUrl;
+  const response = proxy(
+    new NextRequest(`${origin}/api/v1/stores/requisitions/9f0c/submit`, {
+      method: "POST",
+    })
+  );
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(response.headers.get("location")).toBeNull();
+});
+
 describe("posts without a session cookie", () => {
   const { host, origin } = request("/").nextUrl;
   const otherOrigin = origin.replace("http:", "https:");

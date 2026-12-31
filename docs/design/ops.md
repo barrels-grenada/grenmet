@@ -51,7 +51,7 @@ at the foot of the sidebar. Colours stay the GMS palette.
    log) with its open items, newest first.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
-2. **Home (`/`):** sends a person with one organisation straight to its Now view,
+2. **Home (`/`):** sends a person with one organisation and no airport service straight to its Now view,
    lists several, and says "No organisation yet" for none. Signed-out visitors go
    to sign-in (a Barrels account is required, no guest view).
 
@@ -300,6 +300,28 @@ its notes and photos.
   organisation's requests cannot show in another.
 - An item is matched only with `?request=<id>`, on the way from a lost property request.
 - Saving the settings opens and closes the public forms: opening one needs `staffed`.
+
+## Airport services
+
+Bus (`/bus`), Janitor (`/janitor`) and Stores (`/stores`, "Salesbus" in GMS Admin) came
+from GMS Admin, which keeps Met Office work only.
+
+- **Who gets in.** They stand beside `/<org>`, not under it: most airport staff and the
+  cleaning contractor's supervisor are members of no organisation here. The gate is the
+  one of GMS Admin (`GET /auth/staff/me`), and the API decides per call what a person sees
+  and does. Nobody has gained or lost a page by the move.
+- **Menu.** Inside a service its own pages lead and take the phone's tab bar; elsewhere
+  one group "Airport services" lists those the person has a right to. A right that cannot
+  be read hides the link, never the page.
+- **Home (`/`)** lists the person's services above their organisations. Somebody with one
+  organisation and no service still goes straight to the Now view.
+- **Look.** The pages are the ones of GMS Admin, with its small desk controls. Under a
+  finger every button, field and link in a table is at least 44 px (`globals.css`,
+  `[data-service]`). Tables wider than the screen scroll inside their own frame.
+- **Until GMS Admin drops its pages** each repair goes to both apps;
+  `src/services-copy.test.ts` compares them.
+- **Not here:** Resources (all Met Office material) and the IT tickets page (advice only,
+  it files nothing) stay in GMS Admin.
 
 ## States
 

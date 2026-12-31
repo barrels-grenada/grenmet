@@ -122,7 +122,7 @@ function Row({
             {request.airport ? `, ${request.airport}` : ""}
           </span>
         </span>
-        <span className="text-sm">
+        <span className="text-sm wrap-anywhere">
           <span className="block">Received {when(request.created_at)}</span>
           <span className={holder || request.team ? "" : "font-semibold"}>
             {[holder, request.team].filter(Boolean).join(", ") ||

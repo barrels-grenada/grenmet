@@ -4,7 +4,7 @@ import type { SenderRequestReceived } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Turnstile } from "@barrelsgd/ui/components/ui/turnstile";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RequestFieldInput } from "@/components/request-field";
 import {
   OtherWay,
@@ -19,6 +19,44 @@ import type { Problems } from "@/lib/requests";
 import { airportField, parseRequest, SENDER_FIELDS } from "@/lib/requests";
 import { sendRequest } from "@/lib/requests-api";
 import { useRequestForms } from "@/lib/use-request-forms";
+
+interface Draft {
+  answers: Map<string, string[]>;
+  attempts: Map<string, string>;
+}
+
+const drafts = new Map<string, Draft>();
+
+function warnBeforeLeaving(event: BeforeUnloadEvent) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+
+function dropDraft(slug: string) {
+  drafts.delete(slug);
+  if (drafts.size === 0) {
+    window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }
+}
+
+function restoreAnswers(
+  fieldset: HTMLFieldSetElement,
+  answers: Draft["answers"]
+) {
+  for (const input of fieldset.querySelectorAll<
+    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+  >("input, select, textarea")) {
+    const values = answers.get(input.name) ?? [];
+    if (
+      input instanceof HTMLInputElement &&
+      (input.type === "checkbox" || input.type === "radio")
+    ) {
+      input.checked = values.includes(input.value);
+    } else {
+      input.value = values[0] ?? "";
+    }
+  }
+}
 
 function Received({ received }: { received: SenderRequestReceived }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -60,15 +98,69 @@ function OpenForm({
   definition: FormDefinition;
   retentionDays: number;
 }) {
+  const { slug } = definition;
   const [problems, setProblems] = useState<Problems>({});
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [received, setReceived] = useState<SenderRequestReceived | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
-  // One id for each set of answers sent from this page: if the reply gets lost, sending
-  // them again gives the first reference instead of a second request.
-  const attempts = useRef(new Map<string, string>());
+  const [restored, setRestored] = useState(() => drafts.has(slug));
+  const attempts = useRef(
+    drafts.get(slug)?.attempts ?? new Map<string, string>()
+  );
+  const questions = useRef<HTMLFieldSetElement>(null);
+  const fields = [
+    ...airportField(airports),
+    ...definition.fields,
+    ...SENDER_FIELDS,
+  ];
+
+  useLayoutEffect(() => {
+    const draft = drafts.get(slug);
+    if (draft && questions.current) {
+      restoreAnswers(questions.current, draft.answers);
+    }
+  }, [slug]);
+
+  function remember(data: FormData) {
+    const answers = new Map<string, string[]>();
+    for (const { name } of fields) {
+      const values = data
+        .getAll(name)
+        .filter(
+          (value): value is string => typeof value === "string" && value !== ""
+        );
+      if (values.length > 0) {
+        answers.set(name, values);
+      }
+    }
+    if (answers.size === 0) {
+      dropDraft(slug);
+      return;
+    }
+    const draft = { answers, attempts: attempts.current };
+    if (drafts.size === 0) {
+      window.addEventListener("beforeunload", warnBeforeLeaving);
+    }
+    drafts.set(slug, draft);
+    return draft;
+  }
+
+  function clearForm() {
+    const fieldset = questions.current;
+    if (fieldset) {
+      restoreAnswers(fieldset, new Map());
+    }
+    dropDraft(slug);
+    attempts.current.clear();
+    setRestored(false);
+    setProblems({});
+    setMessage(null);
+    setTurnstileToken(null);
+    setTurnstileReset((n) => n + 1);
+    fieldset?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+  }
 
   function read(data: FormData) {
     // Answers that were sent before may be stored, so a day that has passed since
@@ -85,7 +177,9 @@ function OpenForm({
       return;
     }
     const form = event.currentTarget;
-    const parsed = read(new FormData(form));
+    const data = new FormData(form);
+    const draft = remember(data);
+    const parsed = read(data);
     if (!parsed.ok) {
       setProblems(parsed.problems);
       setMessage("Please correct the marked answers.");
@@ -108,6 +202,10 @@ function OpenForm({
         turnstile_token: turnstileToken ?? undefined,
       });
       if (result.ok) {
+        if (drafts.get(slug) === draft) {
+          dropDraft(slug);
+          attempts.current.clear();
+        }
         setReceived(result.data);
         return;
       }
@@ -124,11 +222,6 @@ function OpenForm({
   if (received) {
     return <Received received={received} />;
   }
-  const fields = [
-    ...airportField(airports),
-    ...definition.fields,
-    ...SENDER_FIELDS,
-  ];
   return (
     <form
       className="space-y-6"
@@ -141,8 +234,31 @@ function OpenForm({
           {definition.notice}
         </p>
       ) : null}
+      {restored ? (
+        <div className="bg-gaa-mist text-gaa-ink flex flex-wrap items-center gap-x-4 rounded-[10px] px-4 py-2">
+          <p>Your answers were kept.</p>
+          <Button
+            className="text-gaa-green min-h-11 px-0 font-bold underline"
+            disabled={sending}
+            onClick={clearForm}
+            type="button"
+            variant="link"
+          >
+            Clear the form
+          </Button>
+        </div>
+      ) : null}
       {/* A change made while sending would be lost with the form. */}
-      <fieldset className="min-w-0 space-y-6" disabled={sending}>
+      <fieldset
+        className="min-w-0 space-y-6"
+        disabled={sending}
+        onChange={(event) => {
+          if (event.currentTarget.form) {
+            remember(new FormData(event.currentTarget.form));
+          }
+        }}
+        ref={questions}
+      >
         {fields.map((field) => (
           <RequestFieldInput
             field={field}
@@ -202,6 +318,7 @@ export function RequestForm({ slug }: { slug: string }) {
     <OpenForm
       airports={state.forms.airports}
       definition={definition}
+      key={definition.slug}
       retentionDays={state.forms.retention_days}
     />
   );

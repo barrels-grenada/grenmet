@@ -88,4 +88,9 @@ export const answerSendSchema = z.object({
   known_finding_id: z
     .union([z.string().max(40), z.null().nullable()])
     .optional(),
+  /**
+   * Seen Key
+   * The client_key of the answer that the sender saw at this point, empty when it had none. Refuses this one (409 `newer_answer`) when another answer counts now. Leave it out for answers that waited offline.
+   */
+  seen_key: z.union([z.string().max(100), z.null().nullable()]).optional(),
 });

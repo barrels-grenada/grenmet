@@ -21,6 +21,10 @@ export type StaffAddOutcome =
 export interface StaffAddFields {
   departmentId: string;
   email: string;
+  /** The account the page showed; the API refuses when the email has another one. */
+  expectedUserId?: string;
+  /** The version the page showed; the API refuses when it changed since. */
+  expectedVersion?: string;
   firstName: string;
   gradeId: string;
   lastName: string;
@@ -45,6 +49,8 @@ export async function addStaffMember(
     grade_id: fields.gradeId,
     first_name: fields.firstName || null,
     last_name: fields.lastName || null,
+    expected_user_id: fields.expectedUserId ?? null,
+    expected_version: fields.expectedVersion ?? null,
   });
   if (!parsed.success) {
     return { ok: false, reason: "invalid" };

@@ -22,7 +22,7 @@ router = APIRouter(tags=["janitorial"])
     "/staff",
     response_model=schemas.JanitorialStaffList,
     summary="List the contractor and cleaning staff",
-    description="Returns the cleaning contractor(s) and staff, with names and emails from Barrels Login.",
+    description="Returns the cleaning contractors and staff, with names from Barrels Login. Superusers and holders of janitorial.scope.manage or janitorial.staff.manage get everybody, with email and badge number. Others get the people rostered in their granted buildings, and with janitorial.shifts.manage also those they may roster at their sites; email and badge number are then null.",
     responses={**FORBIDDEN, **UNAVAILABLE},
 )
 async def list_staff(
@@ -36,7 +36,7 @@ async def list_staff(
     response_model=schemas.JanitorialContractor,
     status_code=status.HTTP_201_CREATED,
     summary="Add a cleaning contractor",
-    description="Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    description="Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
     responses=ACCESS_WRITE,
     dependencies=[Depends(require_contractor_step_up)],
 )
@@ -54,7 +54,7 @@ async def create_contractor(
     "/contractors/{contractor_id}",
     response_model=schemas.JanitorialContractor,
     summary="Update a cleaning contractor",
-    description="Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
+    description="Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
     responses=ACCESS_WRITE,
 )
 async def update_contractor(
@@ -75,7 +75,7 @@ async def update_contractor(
     "/contractors/{contractor_id}/organisation",
     response_model=schemas.JanitorialContractor,
     summary="Link a cleaning contractor to its organisation",
-    description="Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    description="Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
     responses=ACCESS_WRITE,
     dependencies=[Depends(require_access_step_up)],
 )
@@ -97,7 +97,7 @@ async def set_contractor_organisation(
     response_model=schemas.JanitorialStaffMember,
     status_code=status.HTTP_201_CREATED,
     summary="Add a staff member",
-    description="Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    description="Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
     responses=ACCESS_WRITE,
     dependencies=[Depends(require_access_step_up)],
 )
@@ -115,7 +115,7 @@ async def create_staff(
     "/staff/{staff_id}",
     response_model=schemas.JanitorialStaffMember,
     summary="Update a staff member",
-    description="Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
+    description="Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
     responses=ACCESS_WRITE,
 )
 async def update_staff(
@@ -150,7 +150,7 @@ async def list_grants(
     response_model=list[schemas.JanitorialGrant],
     status_code=status.HTTP_201_CREATED,
     summary="Grant buildings to a person",
-    description="Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    description="Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
     responses=ACCESS_WRITE,
     dependencies=[Depends(require_access_step_up)],
 )
@@ -168,7 +168,7 @@ async def create_grants(
     "/grants/{grant_id}/revoke",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Revoke a building grant",
-    description="Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+    description="Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
     responses=ACCESS_WRITE,
     dependencies=[Depends(require_access_step_up)],
 )

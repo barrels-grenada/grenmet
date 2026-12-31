@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadPayPeriods } from "@/lib/hr-payroll-periods";
 import PayrollPage from "./page";
@@ -14,7 +15,11 @@ vi.mock("@/lib/session", () => ({
   })),
 }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
-vi.mock("@/lib/hr-payroll-periods", () => ({ loadPayPeriods: vi.fn() }));
+vi.mock("@/lib/hr-access", () => ({ loadMyPermissionKeys: vi.fn() }));
+vi.mock("@/lib/hr-payroll-periods", () => ({
+  loadPayPeriods: vi.fn(),
+  PAY_PERIODS_PER_PAGE: 50,
+}));
 
 const GAA = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -23,13 +28,20 @@ const GAA = {
   scope: "ALL" as const,
 };
 
-function params(orgSlug: string) {
-  return { params: Promise.resolve({ orgSlug }) };
+function params(orgSlug: string, query: Record<string, string> = {}) {
+  return {
+    params: Promise.resolve({ orgSlug }),
+    searchParams: Promise.resolve(query),
+  };
 }
 
 beforeEach(() => {
   vi.mocked(loadMyOrganisations).mockReset();
   vi.mocked(loadPayPeriods).mockReset();
+  vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    keys: new Set(),
+    ok: true,
+  });
   vi.mocked(loadMyOrganisations).mockResolvedValue({
     ok: true,
     organisations: [GAA],
@@ -52,7 +64,7 @@ describe("payroll (/<orgSlug>/payroll)", () => {
       total: 1,
     });
     render(await PayrollPage(params("gaa")));
-    expect(loadPayPeriods).toHaveBeenCalledWith("tok-1", GAA.id);
+    expect(loadPayPeriods).toHaveBeenCalledWith("tok-1", GAA.id, 1);
     const row = within(
       screen.getByRole("list", { name: "Pay periods" })
     ).getByRole("listitem");
@@ -102,15 +114,15 @@ describe("payroll (/<orgSlug>/payroll)", () => {
     expect(loadPayPeriods).not.toHaveBeenCalled();
   });
 
-  it("says when the list is cut at the API limit", async () => {
+  it("shows older periods on further pages", async () => {
     vi.mocked(loadPayPeriods).mockResolvedValue({
       ok: true,
       periods: [],
       total: 73,
     });
-    render(await PayrollPage(params("gaa")));
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Showing the newest 0 of 73 pay periods"
-    );
+    render(await PayrollPage(params("gaa", { page: "2" })));
+    expect(loadPayPeriods).toHaveBeenCalledWith("tok-1", GAA.id, 2);
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(screen.queryByText("No pay periods yet.")).toBeNull();
   });
 });

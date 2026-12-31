@@ -56,7 +56,7 @@ export function janitorialRevokeGrantMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/janitorial/grants/{grant_id}/revoke`
- * @description Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
+ * @description Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).
  * @summary Revoke a building grant
  */
 export function useJanitorialRevokeGrant<TContext>(

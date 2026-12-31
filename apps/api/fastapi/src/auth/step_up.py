@@ -46,6 +46,9 @@ STEP_UP_APP_KEY = "barrels-admin"
 #: is them where they read it (#3934). Every console check still asks for
 #: ``barrels-admin`` by name, so a stamp here never opens the console.
 STEP_UP_APP_KEYS = (STEP_UP_APP_KEY, "hr", "gaa-admin")
+#: Operations sessions take a code too, for the Janitor access writes alone (#5225).
+#: Every other check refuses their stamp unless it passes ``include_ops=True``.
+OPS_APP_KEY = "ops"
 #: What a step-up stamp can approve (#4247). Every registered passkey action other than
 #: ``view_pay`` is stored as ``other_admin``.
 ACTION_VIEW_PAY = "view_pay"
@@ -121,6 +124,8 @@ async def require_step_up(
     token: str,
     app_key: str | None = STEP_UP_APP_KEY,
     action: str = ACTION_OTHER_ADMIN,
+    *,
+    include_ops: bool = False,
 ) -> LoginSession:
     """Refuse unless this ``app_key`` session passed two-step sign-in and stepped up
     within the window. Returns the session row. ``app_key=None`` means a session that
@@ -128,10 +133,16 @@ async def require_step_up(
 
     ``action`` is what the caller protects (``view_pay`` or ``other_admin``). A stamp
     that named an action opens only that one (#4247); a stamp that named none keeps its
-    session-wide scope."""
+    session-wide scope.
+
+    An Operations session is refused whatever its stamp, unless ``include_ops=True``
+    (#5225). The session row decides, not ``app_key``: a staff app's token names no app,
+    so callers that pass on what the token says pass None."""
     await require_mfa_session(session, user, token=token, app_key=app_key)
     login_session = await _login_session(session, token)
     if login_session is None or not is_fresh(login_session.step_up_verified_at):
+        raise StepUpRequiredError()
+    if login_session.app_name == OPS_APP_KEY and not include_ops:
         raise StepUpRequiredError()
     if login_session.step_up_action not in (None, action):
         raise StepUpRequiredError()
@@ -148,6 +159,8 @@ async def require_step_up(
 
 #: The GMS portal's app key: its own session steps up with ``gaa-admin`` as the app.
 GMS_PORTAL_APP_KEY = "gaa-admin"
+#: Barrels HR, for the writes whose screens live there (``also``).
+HR_APP_KEY = "hr"
 
 
 async def require_step_up_on_console(
@@ -157,8 +170,14 @@ async def require_step_up_on_console(
     *,
     console_only: bool = False,
     include_holders: bool = False,
+    include_ops: bool = False,
+    also: tuple[str, ...] = (),
 ) -> None:
     """Step-up for a superuser's role and access writes.
+
+    ``also`` names further apps whose own screens make this one write, such as Barrels
+    HR for the roles of a job (ADR-0055). Their session needs the same fresh code; it
+    never counts with ``console_only``.
 
     ``include_holders=True`` asks a non-superuser key holder for the same step-up
     (console or GMS portal session) instead of skipping them (#3424).
@@ -170,16 +189,26 @@ async def require_step_up_on_console(
     with no session (``POST /auth/token``) or a session of any other app cannot step
     up and gets 403 ``step_up_required``. ``console_only=True`` accepts the console
     session alone (writes that touch console access, see
-    ``require_step_up_for_console_roles``)."""
+    ``require_step_up_for_console_roles``). ``include_ops=True`` also accepts an
+    Operations session's own step-up, for the Janitor access writes made there (#5225);
+    ``console_only`` wins over it."""
     if not user.is_superuser and not include_holders:
         return
     login_session = await _login_session(session, token)
-    allowed = (
-        (STEP_UP_APP_KEY,) if console_only else (STEP_UP_APP_KEY, GMS_PORTAL_APP_KEY)
-    )
+    allowed: tuple[str, ...] = (STEP_UP_APP_KEY,)
+    if not console_only:
+        allowed += (GMS_PORTAL_APP_KEY, *also)
+        if include_ops:
+            allowed += (OPS_APP_KEY,)
     if login_session is None or login_session.app_name not in allowed:
         raise StepUpRequiredError()
-    await require_step_up(session, user, token, app_key=login_session.app_name)
+    await require_step_up(
+        session,
+        user,
+        token,
+        app_key=login_session.app_name,
+        include_ops=include_ops,
+    )
 
 
 async def require_step_up_on_portal(
@@ -301,13 +330,14 @@ async def verify_step_up(
 ) -> None:
     """Check an authenticator code and stamp the session. Raises on every failure.
 
-    Order: the session must be a two-step ``barrels-admin``, ``hr`` or ``gaa-admin`` session (403), the account
-    must not be locked (429), then the code is checked. A wrong code counts toward the
+    Order: the session must be a two-step ``barrels-admin``, ``hr``, ``gaa-admin`` or ``ops``
+    session (403), the account must not be locked (429), then the code is checked. A wrong code counts toward the
     factor lockout and is audited; a right one clears the count and is audited."""
     login_session = await _login_session(session, token)
     app_key = (
         login_session.app_name
-        if login_session is not None and login_session.app_name in STEP_UP_APP_KEYS
+        if login_session is not None
+        and login_session.app_name in (*STEP_UP_APP_KEYS, OPS_APP_KEY)
         else STEP_UP_APP_KEY
     )
     await require_mfa_session(session, user, token=token, app_key=app_key)
@@ -325,7 +355,7 @@ async def verify_step_up(
     login_session.step_up_credential_id = None
     login_session.step_up_action = stamp_action(action)
     session.add(login_session)
-    await record_security(session, user, AUDIT_STEP_UP)
+    await record_security(session, user, AUDIT_STEP_UP, app=login_session.app_name)
     await session.commit()
 
 

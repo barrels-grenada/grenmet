@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -28,6 +29,9 @@ vi.mock("@barrelsgd/auth", () => ({
   }),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/components/account-changed/own-page", () => ({
+  ownPage: async (body: ReactNode) => body,
+}));
 vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => mocks.on }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -86,6 +90,9 @@ const REMOVED_BY =
   /^Words removed in 2 places .* by Example Admin, 24 Dec 15:00/u;
 const ANOTHER = /^Night shift/u;
 const CANNOT_UNDO = /cannot be undone/u;
+const REMARK = /^What you agreed/u;
+const NO_ROLE = /Signing one needs the role/u;
+const NOT_COMPARED = /not compared with the records again/u;
 const WEATHER = /^Weather: your note/u;
 
 const NEWEST: HandoverPublic = {
@@ -319,6 +326,74 @@ it("keeps the shift and the text when the page would offer another shift", async
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: SIGN })).toBeNull()
   );
+});
+
+it("keeps the typed handover when the record cannot be read again", async () => {
+  const page = () => Page({ searchParams: Promise.resolve({}) });
+  const { rerender } = render(await page());
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: "Showers" },
+  });
+  mocks.handovers.mockResolvedValue({ message: "No answer.", ok: false });
+  rerender(await page());
+  expect(screen.getByText("No answer.")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLTextAreaElement>(WEATHER).value).toBe(
+    "Showers"
+  );
+  mocks.handovers.mockResolvedValue(pageOf([NEWEST]));
+  rerender(await page());
+  expect(screen.getByLabelText<HTMLTextAreaElement>(WEATHER).value).toBe(
+    "Showers"
+  );
+});
+
+it("asks before a remark is lost, and is empty again once it is signed", async () => {
+  await open();
+  const asks = () =>
+    !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  const remark = screen.getByLabelText<HTMLTextAreaElement>(REMARK);
+  fireEvent.change(remark, { target: { value: "Agreed" } });
+  expect(asks()).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
+  await waitFor(() => expect(remark.value).toBe(""));
+  expect(asks()).toBe(false);
+});
+
+it("tells a reader without the shift role that they cannot sign", async () => {
+  await open();
+  expect(screen.queryByText(NO_ROLE)).toBeNull();
+  cleanup();
+  mocks.handovers.mockResolvedValue({
+    data: { ...pageOf([NEWEST]).data, can_accept: false, can_write: false },
+    ok: true,
+  });
+  await open();
+  expect(screen.getByText(NO_ROLE)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: ACCEPT })).toBeNull();
+  expect(screen.queryByLabelText(WEATHER)).toBeNull();
+});
+
+it("says that the filled-in lines were not compared again", async () => {
+  await open();
+  expect(screen.queryByText(NOT_COMPARED)).toBeNull();
+  cleanup();
+  mocks.handovers.mockResolvedValue(
+    pageOf([
+      {
+        ...NEWEST,
+        lines: [
+          {
+            as_of: null,
+            heading: "weather",
+            source: "Latest METAR",
+            text: "No METAR found",
+          },
+        ],
+      },
+    ])
+  );
+  await open();
+  expect(screen.getByText(NOT_COMPARED)).toBeTruthy();
 });
 
 it("leaves every way off the page to the browser once something is typed", async () => {

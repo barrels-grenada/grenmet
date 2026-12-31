@@ -20,7 +20,9 @@ type StoresCreateStockMovementOptions = {
   body: StockMovementCreate;
   path?: never;
   query?: never;
-  headers?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
 };
 
 export const storesCreateStockMovementMutationKey = () =>
@@ -49,10 +51,11 @@ export function storesCreateStockMovementMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ body }) => {
+    mutationFn: async ({ body, headers }) => {
       return storesCreateStockMovement({
         ...config,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },
@@ -61,7 +64,7 @@ export function storesCreateStockMovementMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/stores/stock-movements`
- * @description Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant.
+ * @description Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant. An optional Idempotency-Key replays the first answer for the same request after checking the caller's current access. Replays include Idempotency-Replayed: true. Reusing the key for a different request returns 409.
  * @summary Record a receipt, issue or stock-count adjustment
  */
 export function useStoresCreateStockMovement<TContext>(

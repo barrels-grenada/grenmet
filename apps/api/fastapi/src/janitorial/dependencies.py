@@ -50,10 +50,12 @@ async def require_access_step_up(
     """Route dependency for a change to who sees records (ADR-0070 section 3).
 
     The rule of ``POST /auth/role-assignments``: a superuser needs a recent code on their
-    console or GMS portal session, and a key holder who is not a superuser is not asked.
+    console, GMS portal or Operations session, and a key holder who is not a superuser is not asked.
     A cookie session has no token to carry a code, so a superuser is refused there."""
     if bearer is not None:
-        await step_up.require_step_up_on_console(main, user, bearer.credentials)
+        await step_up.require_step_up_on_console(
+            main, user, bearer.credentials, include_ops=True
+        )
     elif user.is_superuser:
         raise step_up.StepUpRequiredError()
 

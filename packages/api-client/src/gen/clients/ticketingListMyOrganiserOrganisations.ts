@@ -24,7 +24,7 @@ type TicketingListMyOrganiserOrganisationsResponses = {
 /**
  * `GET /api/v1/ticketing/me/organisations`
  * @description The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold ticketing.events.manage or ticketing.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.
- * @summary List the organisations I can run Printix for
+ * @summary List the organisations I can run Scanner for
  */
 export function ticketingListMyOrganiserOrganisations<
   ThrowOnError extends boolean = true,

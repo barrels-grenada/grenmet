@@ -54,6 +54,11 @@ export default async function JanitorStaffPage() {
           canManageStaff={access.canManageStaff}
           contractors={people.contractors}
           grants={grants}
+          hasBuilding={
+            access.canManageStaff ||
+            access.buildingIds === null ||
+            access.buildingIds.length > 0
+          }
           staff={people.staff}
         />
       </SecurityUrlProvider>

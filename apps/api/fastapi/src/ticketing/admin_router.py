@@ -14,6 +14,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
 
 from src.auth import step_up
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.models import User
 from src.dependencies import SessionDep, TokenDep
 from src.models import ApiError
@@ -58,7 +59,7 @@ _FIND_OR_CONFLICT = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT}
     "/events",
     response_model=TicketingEventPublic,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a Printix event",
+    summary=f"Create a {SCANNER_APP_NAME} event",
     description=(
         "Creates an open event with a name, a date and the time it closes at the "
         "gate. The close time must be in the future and not before the event date. "
@@ -93,9 +94,9 @@ async def create_event_endpoint(
 @router.get(
     "/events",
     response_model=TicketingEventPage,
-    summary="List Printix events",
+    summary=f"List {SCANNER_APP_NAME} events",
     description=(
-        "Every Printix event, newest date first, whatever its organisation (including "
+        f"Every {SCANNER_APP_NAME} event, newest date first, whatever its organisation (including "
         "events with none). Organisers use the organisation route instead."
     ),
     responses=_UNAUTHENTICATED,
@@ -111,7 +112,7 @@ async def list_events_endpoint(
 @router.post(
     "/events/{event_id}/organisation",
     response_model=TicketingEventPublic,
-    summary="Set the organisation that owns a Printix event",
+    summary=f"Set the organisation that owns a {SCANNER_APP_NAME} event",
     description=(
         "Sets or clears (null) the organisation that owns the event. Organisers of that "
         "organisation see the event at once; events with none are visible only here. "
@@ -138,7 +139,7 @@ async def set_event_organisation_endpoint(
 @router.post(
     "/events/{event_id}/close",
     response_model=TicketingEventPublic,
-    summary="Close a Printix event",
+    summary=f"Close a {SCANNER_APP_NAME} event",
     description=(
         "Closes the event: every scan answers event_closed, no new pairing is made, "
         "and no ticket is voided, restored or imported. Revoking a pairing stays "
@@ -156,7 +157,7 @@ async def close_event_endpoint(
 @router.get(
     "/events/{event_id}/summary",
     response_model=TicketingEventSummary,
-    summary="Printix event summary",
+    summary=f"{SCANNER_APP_NAME} event summary",
     description=(
         "Issued, void, admitted and not-yet-in counts, duplicate scans refused, and "
         "admissions per gate."
@@ -220,7 +221,7 @@ async def import_tickets_endpoint(
 @router.get(
     "/events/{event_id}/tickets",
     response_model=TicketingTicketPage,
-    summary="List Printix tickets",
+    summary=f"List {SCANNER_APP_NAME} tickets",
     description=(
         "Tickets of one event, in printed-number order (digits numerically), with "
         "optional filters. The total counts every ticket that matches. Barcode values "
@@ -256,7 +257,7 @@ async def list_tickets_endpoint(
 @router.post(
     "/tickets/{ticket_id}/void",
     response_model=TicketingTicketPublic,
-    summary="Void a Printix ticket",
+    summary=f"Void a {SCANNER_APP_NAME} ticket",
     description=(
         "A void ticket is refused at the gate. An admitted ticket cannot be voided, "
         "and nothing changes after the event closes. Voiding a void ticket changes "
@@ -275,7 +276,7 @@ async def void_ticket_endpoint(
 @router.post(
     "/tickets/{ticket_id}/unvoid",
     response_model=TicketingTicketPublic,
-    summary="Restore a void Printix ticket",
+    summary=f"Restore a void {SCANNER_APP_NAME} ticket",
     description=(
         "Makes a void ticket valid again. Refused after the event closes. A valid "
         "ticket changes nothing."
@@ -382,11 +383,11 @@ def _member_access(
 @router.get(
     "/organisations/{organisation_id}/members",
     response_model=TicketingMemberAccessPage,
-    summary="List an organisation's members with their Printix access",
+    summary=f"List an organisation's members with their {SCANNER_APP_NAME} access",
     description=(
-        "Active members of any organisation, each with the Printix bundle they hold "
+        f"Active members of any organisation, each with the {SCANNER_APP_NAME} bundle they hold "
         "(none, gate lead or organiser), whether they hold it through an owner or "
-        "admin role, and whether their account can sign in to Printix now."
+        f"admin role, and whether their account can sign in to {SCANNER_APP_NAME} now."
     ),
     responses=_FIND,
 )
@@ -428,14 +429,14 @@ async def list_member_access_endpoint(
 @router.put(
     "/organisations/{organisation_id}/members/{membership_id}/access",
     response_model=TicketingMemberAccess,
-    summary="Set a member's Printix access (audited)",
+    summary=f"Set a member's {SCANNER_APP_NAME} access (audited)",
     description=(
-        "Sets the member's Printix access to none, gate_lead or organiser, replacing "
-        "any other Printix bundle, and gives or removes the ticketing-member sign-in role "
-        "in the same step. The role is removed only when the person has no other Printix "
-        "access, and their Printix sessions end with it. Owners and admins hold every "
-        "Printix permission already: any value but none only gives them the sign-in "
-        "role, and none is refused. The organisation needs Printix turned on. A reason "
+        f"Sets the member's {SCANNER_APP_NAME} access to none, gate_lead or organiser, replacing "
+        f"any other {SCANNER_APP_NAME} bundle, and gives or removes the ticketing-member sign-in role "
+        f"in the same step. The role is removed only when the person has no other {SCANNER_APP_NAME} "
+        f"access, and their {SCANNER_APP_NAME} sessions end with it. Owners and admins hold every "
+        f"{SCANNER_APP_NAME} permission already: any value but none only gives them the sign-in "
+        f"role, and none is refused. The organisation needs {SCANNER_APP_NAME} turned on. A reason "
         "is required and recorded with the actor and target. Needs a fresh "
         "step-up (403 `step_up_required`)."
     ),
@@ -477,13 +478,13 @@ async def set_member_access_endpoint(
     "/organisations/{organisation_id}/members",
     response_model=TicketingMemberAccess,
     status_code=status.HTTP_201_CREATED,
-    summary="Add a person to a Printix organisation (audited)",
+    summary=f"Add a person to a {SCANNER_APP_NAME} organisation (audited)",
     description=(
         "Adds an existing account (by user id or email) to the organisation as a plain "
         "member and gives them gate_lead or organiser access plus the ticketing-member "
         "sign-in role, in one step. An email with no account is refused with 404: the "
         "person creates a Barrels account first. 409 when already a member (use the "
-        "access route) or when the organisation does not have Printix turned on. "
+        f"access route) or when the organisation does not have {SCANNER_APP_NAME} turned on. "
         "Needs a fresh step-up (403 `step_up_required`)."
     ),
     responses=_FIND_OR_CONFLICT,

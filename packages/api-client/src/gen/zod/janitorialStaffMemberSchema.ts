@@ -44,6 +44,10 @@ export const janitorialStaffMemberSchema = z.object({
    */
   active: z.boolean(),
   /**
+   * Canroster
+   */
+  canRoster: z.boolean(),
+  /**
    * Revision
    */
   revision: z.int(),

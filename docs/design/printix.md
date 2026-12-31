@@ -10,11 +10,10 @@ colors:
   stop: "#b91c1c"
 ---
 
-# Printix Scanner
+# Scanner
 
-The ticket scanning app for Printix, the security-printed ticket product run as
-a collaboration with Barrels Grenada (`apps/pwa/printix`). Printix keeps its own
-name and look, with Barrels shown where it helps (for example on sign-in). No GAA
+The ticket scanning app for security-printed tickets, owned and run by Barrels
+Grenada (`apps/pwa/printix`, formerly Printix). Scanner keeps its own look, with Barrels shown where it helps (for example on sign-in). No GAA
 or GMS marks, and no `--gm-*` tokens.
 
 One dark look only. Gate staff work at night, a dark screen saves battery, and

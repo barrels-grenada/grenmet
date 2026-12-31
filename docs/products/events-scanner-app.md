@@ -1,9 +1,9 @@
-# Barrels Events Scanner app: decisions and specifications
+# Scanner app: decisions and specifications
 
-Formerly the Printix Scanner (`apps/pwa/printix`, package `@barrelsgd/pwa-printix`).
+Formerly Printix Scanner, then Barrels Events Scanner (`apps/pwa/printix`, package `@barrelsgd/pwa-printix`).
 
 **Status:** Active reference  
-**Owner:** Barrels product (Barrels Events Scanner)  
+**Owner:** Barrels product (Scanner)  
 **Last updated:** 2026-12-27
 
 > Moved from `apps/pwa/printix/AGENTS.md` (#3145) to keep the Codex instruction budget free. Every
@@ -25,11 +25,11 @@ project create` now tries to convert the app to a Worker). See "Address and API
 origin" below. Response headers live in `public/_headers`. Lane spec:
 `docs/design/printix.md`. Rehearsal and event-day steps: `docs/archive/printix-rehearsal-checklist.md`. Decision record: `docs/adr/0060-printix-ticket-registry-and-pairing-auth.md`.
 
-The Printix brand was retired on 7 Dec 2026 (ADR-0076): this is the Barrels
-Events Scanner, security-printed event tickets and the gate scanner, owned and run
+The Printix brand was retired on 7 Dec 2026 (ADR-0076): this is
+Scanner, security-printed event tickets and the gate scanner, owned and run
 by Barrels Grenada with Barrels branding (the code rename continues, #2851). Never add GAA or GMS marks or `--gm-*` tokens. Barrels
 Events keeps selling online tickets; this app does all gate scanning. The icons
-in `public/icons/` are placeholders until final Barrels Events Scanner artwork is supplied.
+in `public/icons/` are placeholders until final Scanner artwork is supplied.
 
 ## What exists
 
@@ -214,7 +214,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   `https://auth.barrels.gd`; staging builds set `https://auth.staging.barrels.gd`).
   Errors map to plain
   words in `errors.ts` (`problemOf`, `problemMessage`): a refused redeem (403,
-  or any other status as "did not finish"), not set up for Printix (403),
+  or any other status as "did not finish"), not set up for Scanner (403),
   no authenticator (403 with a structured `code` of `authenticator_required` or
   `mfa_enrolment_required`, or text ending with one of those codes; a structured
   code is preferred over text, and the code is never shown), rate limit (429,
@@ -249,7 +249,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
     to `localStorage` (a test checks this).
   - The chosen organisation id is kept in `sessionStorage` under
     `printix-organiser.organisation`, per tab.
-- **Screens** (`organiser-app.tsx`): choose an organisation (none: "no Printix role
+- **Screens** (`organiser-app.tsx`): choose an organisation (none: "no Scanner role
   yet"; one: opened straight away; several: a picker, with "Switch organisation"
   afterwards), events (paged 50, with the person's role; empty state), one event
   (`CountBar` from the scanner, plus void, refused duplicates and offline

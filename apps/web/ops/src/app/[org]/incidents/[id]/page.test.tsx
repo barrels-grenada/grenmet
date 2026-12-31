@@ -79,6 +79,8 @@ beforeEach(() => {
     const request = input instanceof Request ? input : new Request(input, init);
     if (request.method !== "GET") return write(request);
     if (request.url.includes("/cases/org/")) return safety(request.url);
+    if (request.url.includes("/requests/org/"))
+      return Response.json({ detail: "No right" }, { status: 403 });
     if (!request.url.endsWith("/organisations/mine")) return read();
     return Response.json([
       {
@@ -136,6 +138,19 @@ async function post(name: string, route: typeof check, code: string) {
 }
 
 describe("the incident page", () => {
+  it("keeps the page links and form controls sized for phone and tablet", async () => {
+    await show();
+    for (const name of ["All incidents", "Write an action"]) {
+      expect(screen.getByRole("link", { name })).toHaveClass("max-lg:min-h-11");
+    }
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveClass("min-h-11");
+    }
+    for (const field of screen.getAllByRole("textbox")) {
+      expect(field).toHaveClass("text-base", "md:text-base", "lg:text-sm");
+    }
+  });
+
   it.each(["open", "closed"] as const)(
     "says in every form who opened it (%s)",
     async (status) => {

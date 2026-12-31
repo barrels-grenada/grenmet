@@ -18,6 +18,8 @@ const shell = vi.hoisted(() => ({
 }));
 const askSwitches = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/switched-on", () => ({ switchedOn: askSwitches }));
+const moved = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/services-moved", () => ({ servicesMoved: moved }));
 vi.mock("@/lib/server-session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   authApiFetch: staffCheck,
@@ -69,6 +71,7 @@ beforeEach(() => {
   readCookie.mockResolvedValue("admin-session");
   staffCheck.mockResolvedValue({});
   askSwitches.mockResolvedValue(new Set());
+  moved.mockResolvedValue(false);
 });
 
 describe("shared staff MFA admission", () => {
@@ -146,6 +149,27 @@ describe("the menu of the signed-in person", () => {
     });
     render(await AdminLayout({ children: <p>page</p> }));
     expect(shell.menuRights).toEqual({ janitor: true, janitorProblems: true });
+  });
+
+  it("has no Janitor once it has moved to Operations", async () => {
+    signIn();
+    moved.mockResolvedValue(true);
+    myAccess.mockResolvedValue({
+      is_superuser: false,
+      permission_keys: ["janitorial.view"],
+    });
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(shell.menuRights).toEqual({
+      janitor: false,
+      janitorProblems: false,
+    });
+  });
+
+  it("asks nothing about the move for people without Janitor", async () => {
+    signIn();
+    myAccess.mockResolvedValue({ is_superuser: false, permission_keys: [] });
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(moved).not.toHaveBeenCalled();
   });
 
   it("has the message about another account beside the page", async () => {

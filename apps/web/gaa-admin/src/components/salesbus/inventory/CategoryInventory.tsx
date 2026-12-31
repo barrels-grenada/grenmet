@@ -89,7 +89,7 @@ export function CategoryInventory({
       ) : null}
       {stocking ? (
         <StockDialog
-          item={stocking}
+          item={items.find((item) => item.id === stocking.id) ?? stocking}
           locations={locations}
           onClose={() => setStocking(null)}
         />

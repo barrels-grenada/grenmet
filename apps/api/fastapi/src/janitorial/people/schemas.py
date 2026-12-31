@@ -55,6 +55,8 @@ class JanitorialStaffMember(BaseModel):
     role: StaffRole
     badgeNo: str | None
     active: bool
+    # Whether the reader may give this person a new shift.
+    canRoster: bool
     revision: int
 
 

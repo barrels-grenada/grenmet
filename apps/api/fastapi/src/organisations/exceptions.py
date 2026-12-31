@@ -335,6 +335,17 @@ class PairingCodeCancelledError(AppException):
         )
 
 
+class PairingCodeForOtherUseError(AppException):
+    """The agent said what it needs, and the code is for something else. Not spent."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This pairing code is for another purpose, organisation or station. It was "
+            "not used.",
+            status.HTTP_412_PRECONDITION_FAILED,
+        )
+
+
 class DeviceTokenInvalidError(AppException):
     """Missing, malformed, unknown, expired or revoked device token: one message.
 

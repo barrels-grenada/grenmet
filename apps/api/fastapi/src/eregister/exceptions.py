@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from fastapi import status
 
-from src.exceptions import AppException, NotFoundError
+from src.exceptions import AppException, AuthorizationError, NotFoundError
 
 
 class ObservationNotFoundError(NotFoundError):
@@ -20,6 +20,13 @@ class HourHeldError(AppException):
             "Another observation now holds this hour; correct that one instead",
             status.HTTP_409_CONFLICT,
         )
+
+
+class StationOutOfUseError(AuthorizationError):
+    """The station was taken out of use in the station register (403)."""
+
+    def __init__(self) -> None:
+        super().__init__("This station is out of use, so nothing was stored")
 
 
 class ReadingBatchTooLargeError(AppException):

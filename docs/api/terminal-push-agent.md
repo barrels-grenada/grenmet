@@ -16,7 +16,7 @@ The following routes share the prefix `/organisations`. See `src/organisations/p
 | Route | Behaviour |
 | --- | --- |
 | `POST /admin/push-agents/pairing-codes` | `organisations.push_agents.pair` and fresh step-up. Returns one `bpc_` code (`bpcs_` with a purpose) for an organisation and label. Default 60 minutes, range 5 to 2880. |
-| `POST /public/push-agents/pairings` | Exchange `code` and optional `agent_version` once. The server locks the code. Unknown code 401, used 409, expired or cancelled 410, suspended organisation 403. Limit 10 attempts per minute per source address. |
+| `POST /public/push-agents/pairings` | Exchange `code` and optional `agent_version` once. The server locks the code. Unknown code 401, used 409, expired or cancelled 410, suspended organisation 403. With `purpose`, `organisation_id` or `binding_id`, a code for something else gets 412. No refusal uses the code up. Limit 10 attempts per minute per source address. |
 | `POST /public/push-agents/heartbeats` | Send `Authorization: Bearer bdt_…` and optional version every 300 seconds. The server checks revocation again when it stamps `last_heartbeat_at`. |
 | `GET /admin/push-agents` | `organisations.push_agents.read` lists devices, optionally by organisation. Only the token prefix is visible. |
 | `POST /admin/push-agents/{device_id}/revoke` | `organisations.push_agents.revoke` and fresh step-up. Repeating it keeps the first revocation time. |

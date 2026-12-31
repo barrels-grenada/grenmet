@@ -80,6 +80,26 @@ describe("PairingCodeForm", () => {
     expect(screen.getByLabelText("What the device is")).toHaveFocus();
   });
 
+  it("asks for the station of a weather station and names it with the code", async () => {
+    actions.createPairingCodeAction.mockResolvedValue({
+      ...MADE,
+      station: "AWS-1",
+    });
+    render(<PairingCodeForm organisationId="org_1" />);
+    expect(screen.queryByLabelText("Station number")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("What it sends"), {
+      target: { value: "station_readings" },
+    });
+    const station = screen.getByLabelText("Station number");
+    expect(station).toBeRequired();
+    fireEvent.change(station, { target: { value: "AWS-1" } });
+    await submit();
+    const sent = actions.createPairingCodeAction.mock.calls[0]?.[0] as FormData;
+    expect(sent.get("use")).toBe("station_readings");
+    expect(sent.get("station")).toBe("AWS-1");
+    expect(screen.getByRole("region")).toHaveTextContent("station AWS-1 only");
+  });
+
   it("says when the code could not be copied", async () => {
     writeText.mockRejectedValue(new Error("denied"));
     render(<PairingCodeForm organisationId="org_1" />);

@@ -22,7 +22,9 @@ winner. The route asks for the device again after the body has been read, before
 and once more after storing, directly before the commit: a device that was removed, has expired or whose organisation was suspended during
 the upload stores nothing. **Decision:** a removal in the moment between that check and the
 commit does not stop the batch, because closing that gap would hold a lock across two
-databases. The route commits the batch before updating the device's `last_upload_at`
+databases. A binding that is a station of the register with `active` false gets 403
+(`require_in_use`), for uploads of every organisation, because the register has none.
+The route commits the batch before updating the device's `last_upload_at`
 in the application database. A failed timestamp update leaves the receipt valid.
 A device may store 32 MiB in a UTC day (`DAILY_BYTES`, about 150,000 usual readings).
 `station_upload_allowance` (migration `eregister_0018`) keeps the size of the rows that the

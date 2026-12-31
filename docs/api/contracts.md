@@ -3080,13 +3080,13 @@ window errors have a stable `type` and a `loc` of
 | --- | --- |
 | 200 | Accept the receipt only when the three counts add up to the batch size. |
 | 422 with `reading_too_early` | Keep the indicated reading queued for a later retry. Retry any remaining readings separately. |
-| 422 with `reading_too_old` | Set aside the indicated reading and retry any remaining readings separately. |
-| 400, 413, other 422 | Content error. Halve the batch and retry each half. Set aside a single failing reading. Size or count over the limit gives 413. Invalid JSON, an empty list or an invalid reading gives 422. |
+| 422 with `reading_too_old` | The API never takes it. Keep it out of later batches and in the archive, and retry any remaining readings separately. |
+| 413, other 422 | Content error. Halve the batch and retry each half. Set aside a single failing reading. Size or count over the limit gives 413. Invalid JSON, an empty list or an invalid reading gives 422. |
 | 401 | Stop and keep the queue until paired again. The token is missing, invalid, unknown, expired or revoked. User sessions, API keys and other schemes also fail. |
-| 403 | Keep the queue. Check device purpose and organisation suspension. |
+| 403 | Keep the queue. Check device purpose, organisation suspension and whether the station is out of use in the station register. |
 | 404 | Keep the queue. Check the binding and `ORG_PUSH_AGENTS_ENABLED`. A wrong binding reveals nothing about the station. |
 | 429 | Wait for `Retry-After` seconds. Uploads allow 30 per minute per device and share the 120 per minute address limit with heartbeats. A device may also store 32 MiB in a UTC day, about 150,000 usual readings; the batch that reaches it is stored whole, and `Retry-After` then points to the next UTC day. Duplicates and conflicts store nothing and use none of it. |
-| 503, other server errors or lost reply | Back off and retry the unchanged batch. Database outages give 503. |
+| 400, 408, 503, other server errors or lost reply | Back off and retry the unchanged batch. 400 and 408 come from the way there, not from the content. Database outages give 503. |
 
 The receipt gives UTC `received_at` and integer counts `stored`, `duplicates`
 and `conflicts`. The first reading for an organisation, binding, instant and tag stays

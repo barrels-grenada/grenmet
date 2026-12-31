@@ -46,6 +46,7 @@ export function organisationsPairPushAgentMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | OrganisationsPairPushAgentStatus429
     >,
@@ -65,7 +66,7 @@ export function organisationsPairPushAgentMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/organisations/public/push-agents/pairings`
- * @description No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired or cancelled one, 403 for a suspended organisation (the code is not spent).
+ * @description No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired or cancelled one, 403 for a suspended organisation. With `purpose`, `organisation_id` or `binding_id`, 412 for a code that is for something else. A refusal never spends the code.
  * @summary Pair an on-site push agent with its one-time code
  */
 export function useOrganisationsPairPushAgent<TContext>(
@@ -73,6 +74,7 @@ export function useOrganisationsPairPushAgent<TContext>(
     mutation?: UseMutationOptions<
       PushAgentPaired,
       ResponseErrorConfig<
+        | ApiError
         | ApiError
         | ApiError
         | ApiError
@@ -113,6 +115,7 @@ export function useOrganisationsPairPushAgent<TContext>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | ValidationErrorResponse
       | OrganisationsPairPushAgentStatus429
     >,
@@ -123,6 +126,7 @@ export function useOrganisationsPairPushAgent<TContext>(
   return useMutation<
     PushAgentPaired,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError
@@ -143,6 +147,7 @@ export function useOrganisationsPairPushAgent<TContext>(
   ) as UseMutationResult<
     PushAgentPaired,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError

@@ -15,6 +15,7 @@ from src.organisations.push_agents_router import UploadDevice
 
 from .exceptions import (
     ReadingBatchTooLargeError,
+    StationOutOfUseError,
     UploadAllowanceUsedError,
     UploadCutOffError,
 )
@@ -94,6 +95,22 @@ async def _used_today(register: AsyncSession, device_id: str, day: date) -> int:
         ).returning(_allowance.c.stored_bytes)
     )
     return used or 0
+
+
+async def require_in_use(register: AsyncSession, binding_id: str) -> None:
+    """Refuse a station that the station register has out of use. The row stays locked
+    until the commit, so the two cannot pass each other. A station that is not in the
+    register is known by its pairing alone. The register has no organisation: an id in
+    it means the same station for every organisation."""
+    in_use = await register.scalar(
+        sa.text(
+            "SELECT active FROM observations.stations WHERE station_id = :station"
+            " FOR SHARE"
+        ),
+        {"station": binding_id},
+    )
+    if in_use is False:
+        raise StationOutOfUseError()
 
 
 async def store(

@@ -10,7 +10,7 @@ vi.mock("@/app/(console)/organisations/printix-actions", () => {
 const REASON_LABEL = /^Reason/u;
 const ANN_ROW = /Ann Lee/u;
 const BO_ROW = /Bo Reid/u;
-const NO_ACCESS_OPTION = /No Printix access/u;
+const NO_ACCESS_OPTION = /No Scanner access/u;
 
 const organiser = {
   access: "organiser",
@@ -31,12 +31,12 @@ const owner = {
   role: "owner",
 };
 
-describe("Printix access panel", () => {
+describe("Scanner access panel", () => {
   it("shows the add form even with no members", () => {
     render(<PrintixAccessPanel count={0} organisationId="org_1" rows={[]} />);
     expect(screen.getByRole("status")).toHaveTextContent("No active members.");
     expect(
-      screen.getByRole("form", { name: "Add person to Printix" })
+      screen.getByRole("form", { name: "Add person to Scanner" })
     ).toBeInTheDocument();
   });
 
@@ -95,7 +95,7 @@ describe("Printix access panel", () => {
 
   it("offers only organiser and gate lead when adding", () => {
     render(<PrintixAccessPanel count={0} organisationId="org_1" rows={[]} />);
-    const add = screen.getByRole("form", { name: "Add person to Printix" });
+    const add = screen.getByRole("form", { name: "Add person to Scanner" });
     const options = within(add).getAllByRole("option");
     expect(
       options.map((option) => (option as HTMLOptionElement).value)

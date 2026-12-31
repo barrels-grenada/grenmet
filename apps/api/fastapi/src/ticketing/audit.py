@@ -9,6 +9,7 @@ hash and every ticket's barcode value, so history never holds a credential.
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import registry
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.models import User
 
 from .models import TicketingEvent, TicketingPairing, TicketingTicket
@@ -28,7 +29,7 @@ def register() -> None:
         TicketingEvent,
         record_type="printix_event",
         entity_type="printix_event",
-        label="Printix event",
+        label=f"{SCANNER_APP_NAME} event",
     )
     registry.track(
         TicketingPairing,
@@ -36,7 +37,7 @@ def register() -> None:
         entity_type="printix_event",
         entity_id_attr="event_id",
         exclude=("token_hash",),
-        label="Printix gate pairing",
+        label=f"{SCANNER_APP_NAME} gate pairing",
     )
     registry.track(
         TicketingTicket,
@@ -44,5 +45,5 @@ def register() -> None:
         entity_type="printix_event",
         entity_id_attr="event_id",
         exclude=("barcode_value",),
-        label="Printix ticket",
+        label=f"{SCANNER_APP_NAME} ticket",
     )

@@ -10,6 +10,7 @@ from . import access
 from .catalogue.router import router as catalogue_router
 from .dependencies import JanitorialSession, get_session
 from .people.router import router as people_router
+from .responses import FORBIDDEN
 from .schemas import (
     AreaView,
     BuildingView,
@@ -51,10 +52,12 @@ async def get_access(*, user: BrowserUser, session: JanitorialSession) -> Any:
     "/spec",
     response_model=list[BuildingView],
     summary="Get the janitorial catalogue",
-    description="Returns the building, section, area, and task hierarchy used by the janitorial workflow.",
-    responses={**AUTHENTICATED},
+    description="Returns the building, section, area, and task hierarchy of the buildings the user may act on. Needs janitorial.view.",
+    responses={**AUTHENTICATED, **FORBIDDEN},
 )
-async def spec(_user: BrowserUser, session: Session) -> list[BuildingView]:
+async def spec(user: BrowserUser, session: Session) -> list[BuildingView]:
+    access.require_view(user)
+    scope = await access.building_scope(session, user)
     result = await session.execute(
         text("""
         SELECT b.id AS building_id, b.name AS building_name, b.sort_order AS building_order,
@@ -80,7 +83,9 @@ async def spec(_user: BrowserUser, session: Session) -> list[BuildingView]:
         ORDER BY b.sort_order, s.sort_order NULLS FIRST, a.sort_order, t.sort_order
     """)
     )
-    rows = result.mappings().all()
+    rows = [
+        row for row in result.mappings() if scope is None or row["building_id"] in scope
+    ]
     bundle_result = await session.execute(
         text("""
         SELECT abr.area_id, tb.id AS bundle_id, tb.name AS bundle_name,

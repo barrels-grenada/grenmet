@@ -13,6 +13,7 @@ import type {
 import { cache } from "react";
 import { loadFailure, membershipFor } from "@/lib/actions";
 import { getIncident, OpsApiError } from "@/lib/api";
+import { fieldMenu } from "@/lib/field-menu";
 import type { SafetyScope } from "@/lib/safety/api";
 import {
   getAccess,
@@ -133,6 +134,8 @@ async function open(
 /** Whether to show Safety in the menu. No answer means no menu item, never an error. */
 export const hasSafety = cache(
   async (accessToken: string, slug: string): Promise<boolean> => {
+    // Asked together, so that the menu does not wait for one after the other.
+    fieldMenu(slug);
     try {
       return (await open(accessToken, slug)).kind === "ok";
     } catch {

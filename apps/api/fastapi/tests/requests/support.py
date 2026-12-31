@@ -73,6 +73,14 @@ DETAILS: dict[str, dict[str, Any]] = {
     },
 }
 
+ITEM = {
+    "category": "bag",
+    "description": "Blue backpack",
+    "found_on": PAST,
+    "place_found": "Gate 2",
+    "storage_place": "Shelf 4",
+}
+
 EVERY_KIND = tuple(kind.value for kind in RequestKind)
 
 
@@ -152,6 +160,12 @@ class Desk:
             for row in listed.json()["data"]
             if row["reference"] == sent.json()["reference"]
         )
+
+    async def item_id(self) -> str:
+        """Record a found item as the owner."""
+        made = await self.post("/found-items", self.owner_headers, ITEM)
+        assert made.status_code == 201, made.text
+        return str(made.json()["id"])
 
     @property
     def owner_headers(self) -> dict[str, str]:

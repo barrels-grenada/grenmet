@@ -4,12 +4,14 @@
  */
 
 import * as z from "zod";
+import { foundItemSeenSchema } from "./foundItemSeenSchema.js";
 
 /**
  * FoundItemUpdate
  * Only the fields sent are changed; none may be null.
  */
 export const foundItemUpdateSchema = z.strictObject({
+  seen: z.union([foundItemSeenSchema, z.null().nullable()]).optional(),
   /**
    * Description
    */

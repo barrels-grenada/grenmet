@@ -13,4 +13,9 @@ export const findingNotSolvedSchema = z.object({
    * Note
    */
   note: z.string().min(1).max(2000),
+  /**
+   * State Key
+   * The `state_key` of the finding the person looked at
+   */
+  state_key: z.union([z.string().max(64), z.null().nullable()]).optional(),
 });

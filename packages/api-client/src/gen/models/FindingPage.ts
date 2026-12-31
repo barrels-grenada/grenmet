@@ -4,10 +4,12 @@
  */
 
 import type { FindingPublic } from "./FindingPublic.js";
+import type { PlaceCount } from "./PlaceCount.js";
 import type { SeverityCounts } from "./SeverityCounts.js";
 
 export type FindingPage = {
   data: FindingPublic[];
   count: number;
   by_severity: SeverityCounts;
+  by_place: PlaceCount[];
 };

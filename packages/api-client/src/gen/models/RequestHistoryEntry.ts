@@ -4,12 +4,15 @@
  */
 
 import type { RequestAction } from "./RequestAction.js";
+import type { RequestMailState } from "./RequestMailState.js";
 
 export type RequestHistoryEntry = {
   action: RequestAction;
   actor_user_id: string | null;
+  actor_name: string | null;
   text: string | null;
   sent_to_sender: boolean;
+  mail: RequestMailState | null;
   /**
    * Format: `date-time`
    */

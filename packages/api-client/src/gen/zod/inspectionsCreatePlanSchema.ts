@@ -19,6 +19,14 @@ export const inspectionsCreatePlanHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const inspectionsCreatePlanHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * PlanPublic
  */
 export const inspectionsCreatePlanStatus201Schema = planPublicSchema;
@@ -80,4 +88,5 @@ export const inspectionsCreatePlanBodySchema = planCreateSchema;
 export const inspectionsCreatePlanHeadersSchema = z.object({
   "X-Barrels-Organisation":
     inspectionsCreatePlanHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": inspectionsCreatePlanHeaderIdempotencyKeySchema,
 });

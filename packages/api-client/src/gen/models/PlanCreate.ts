@@ -11,10 +11,9 @@ export type PlanCreate = {
    */
   template_id: string;
   /**
-   * @minLength 1
-   * @maxLength 120
+   * @description Defaults to the checklist name and location.
    */
-  name: string;
+  name?: string | null;
   location?: string | null;
   assignee_user_id?: string | null;
   frequency: PlanFrequency;

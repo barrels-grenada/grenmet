@@ -14,7 +14,9 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
+import { cn } from "@barrelsgd/ui/lib/utils";
 import { useId, useRef, useState, useTransition } from "react";
+import { useLeaveQuestion } from "@/lib/leave-question";
 import { useNamedAction } from "@/lib/page-account-client";
 import { SHIFTS, USUAL_SETTING } from "@/lib/shift/duties";
 import type { ShiftHours } from "@/lib/shift/shift-status";
@@ -304,9 +306,13 @@ export function DutiesForm({
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
   const named = useNamedAction();
   const add = useRef<HTMLButtonElement>(null);
+
+  useLeaveQuestion(changed);
+
   const problems = new Map(
     rows.map((row) => [row.id, problemsOf(row, rows, hours)])
   );
@@ -316,10 +322,13 @@ export function DutiesForm({
     setChanged(true);
     setError(null);
     setSaved(false);
+    setAsking(false);
   }
 
   function save(next: ShiftDuty[] | null) {
     setError(null);
+    setSaved(false);
+    setAsking(false);
     start(async () => {
       const outcome = await named((account) =>
         saveDuties(account, next, before)
@@ -344,6 +353,7 @@ export function DutiesForm({
   return (
     <form
       className="space-y-4"
+      data-unsent={changed ? "" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if ([...problems.values()].some((of) => Object.keys(of).length > 0)) {
@@ -391,7 +401,29 @@ export function DutiesForm({
       <p aria-live="polite" className="text-sm">
         {saved ? "Saved." : ""}
       </p>
-      <div className="flex flex-wrap gap-2">
+      {asking ? (
+        <div className="space-y-2" role="alert">
+          <p className="text-sm font-medium">
+            The usual list takes the place of the saved one for everybody, at
+            once.{changed ? " Your changes here are lost too." : ""} Go back to
+            it?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button className={TOUCH} onClick={() => save(null)} type="button">
+              Yes, use the usual list
+            </Button>
+            <Button
+              className={TOUCH}
+              onClick={() => setAsking(false)}
+              type="button"
+              variant="outline"
+            >
+              No, keep this list
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <div className={cn("flex flex-wrap gap-2", asking && "hidden")}>
         <Button
           className={TOUCH}
           disabled={pending}
@@ -422,7 +454,7 @@ export function DutiesForm({
           <Button
             className={TOUCH}
             disabled={pending}
-            onClick={() => save(null)}
+            onClick={() => setAsking(true)}
             type="button"
             variant="outline"
           >

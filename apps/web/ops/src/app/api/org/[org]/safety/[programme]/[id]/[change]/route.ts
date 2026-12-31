@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleAction } from "@/lib/action-route";
+import { keptTextPage } from "@/lib/kept-text";
 import { CHANGES, changeIssue, isChange } from "@/lib/safety/changes";
-import { keptTextPage } from "@/lib/safety/kept-text";
 
 export const dynamic = "force-dynamic";
 

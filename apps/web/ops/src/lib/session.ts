@@ -1,13 +1,12 @@
 import "server-only";
 
 import { isAuthApiError } from "@barrelsgd/auth";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import {
   exchangeSessionForAccessToken,
   readSessionCookie,
-} from "@barrelsgd/auth/server";
-import { redirect } from "next/navigation";
-import { cache } from "react";
-import { getAuthConfig } from "@/lib/auth-config";
+} from "@/lib/server-session";
 
 export interface OpsSession {
   accessToken: string;
@@ -30,14 +29,12 @@ export const getSession = cache(() => readSession(false));
 export const getSessionForPoll = () => readSession(true);
 
 async function readSession(background: boolean): Promise<OpsSession | null> {
-  const config = getAuthConfig();
-  const sessionToken = await readSessionCookie(config);
+  const sessionToken = await readSessionCookie();
   if (!sessionToken) return null;
   try {
     const { access_token, user } = await exchangeSessionForAccessToken(
-      config,
       sessionToken,
-      { background }
+      background
     );
     if (!user.is_active) return null;
     return {

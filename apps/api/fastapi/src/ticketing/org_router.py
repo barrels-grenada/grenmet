@@ -20,6 +20,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, File, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.dependencies import SessionDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
@@ -75,7 +76,7 @@ _IMPORT = {
 @router.get(
     "/events",
     response_model=TicketingEventPage,
-    summary="List my organisation's Printix events",
+    summary=f"List my organisation's {SCANNER_APP_NAME} events",
     description=(
         "The events of the organisation named in X-Barrels-Organisation, newest date "
         "first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app "
@@ -100,7 +101,7 @@ async def list_org_events_endpoint(
 @router.get(
     "/events/{event_id}/summary",
     response_model=TicketingEventSummary,
-    summary="Printix event summary for my organisation",
+    summary=f"{SCANNER_APP_NAME} event summary for my organisation",
     description=(
         "The same summary as the administrator route, for an event of the organisation "
         "named in X-Barrels-Organisation. Needs ticketing.events.manage or "
@@ -383,7 +384,7 @@ async def list_org_pairings_endpoint(
     "/events",
     response_model=TicketingEventPublic,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a Printix event for my organisation",
+    summary=f"Create a {SCANNER_APP_NAME} event for my organisation",
     description=(
         "Creates an open event owned by the organisation named in X-Barrels-Organisation "
         "(never taken from the body). The close time must be in the future and not before "
@@ -411,7 +412,7 @@ async def create_org_event_endpoint(
 @router.post(
     "/events/{event_id}/close",
     response_model=TicketingEventPublic,
-    summary="Close my organisation's Printix event",
+    summary=f"Close my organisation's {SCANNER_APP_NAME} event",
     description=(
         "Closes the event: every scan answers event_closed and no ticket is voided, restored "
         "or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage."

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadRosterDepartments } from "@/lib/hr-roster";
@@ -21,6 +21,7 @@ vi.mock("@/lib/hr-terminal", () => ({
   loadTerminalUsers: vi.fn(),
 }));
 vi.mock("./actions", () => ({
+  importPunchesAction: vi.fn(),
   decideAgainAction: vi.fn(),
   linkDeviceAction: vi.fn(),
   removeLinkAction: vi.fn(),
@@ -91,6 +92,15 @@ describe("Terminal punches (/<orgSlug>/terminal)", () => {
     expect(
       screen.getByRole("button", { name: "Decide again" })
     ).toBeInTheDocument();
+  });
+
+  it("has a form to upload an export", async () => {
+    render(await TerminalPage(props()));
+    const upload = screen.getByRole("form", { name: "Upload an export" });
+    expect(within(upload).getByLabelText("Export file")).toBeRequired();
+    expect(
+      within(upload).getByLabelText("Name of the terminal")
+    ).toBeRequired();
   });
 
   it("passes only a valid outcome and offset to the API", async () => {

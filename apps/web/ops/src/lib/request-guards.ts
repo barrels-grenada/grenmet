@@ -1,8 +1,14 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
+import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { reportFormPage } from "@/lib/report-pages";
+import { requestFormPage } from "@/lib/requests/pages";
+import { workFormPage } from "@/lib/work/pages";
+
+/** The page that is asked for, set by `proxy.ts`: a layout does not know its address. */
+export const RETURN_TO_HEADER = "x-return-to";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
@@ -52,7 +58,13 @@ function formPage(pathname: string): string {
   if (issue) return `/${org}/safety/${issue[1]}`;
   if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
   if (LOG_AIRPORT_POST.test(route)) return `/${org}/log/airports`;
-  return reportFormPage(org, route) ?? "/";
+  return (
+    reportFormPage(org, route) ??
+    inspectionFormPage(org, route) ??
+    workFormPage(org, route) ??
+    requestFormPage(org, route) ??
+    "/"
+  );
 }
 
 export function signInAfterPost(request: Request) {

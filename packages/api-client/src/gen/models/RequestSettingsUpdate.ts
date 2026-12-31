@@ -4,6 +4,7 @@
  */
 
 import type { RequestKind } from "./RequestKind.js";
+import type { RequestSettingsValues } from "./RequestSettingsValues.js";
 
 export type RequestSettingsUpdate = {
   open_kinds: RequestKind[];
@@ -14,4 +15,5 @@ export type RequestSettingsUpdate = {
    * @maximum 730
    */
   retention_days: number;
+  seen?: RequestSettingsValues | null;
 };

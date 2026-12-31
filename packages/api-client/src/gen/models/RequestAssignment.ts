@@ -3,10 +3,13 @@
  * Do not edit manually.
  */
 
+import type { RequestSeen } from "./RequestSeen.js";
+
 /**
  * @description A person, a team, both, or neither to clear the assignment.
  */
 export type RequestAssignment = {
+  seen?: RequestSeen | null;
   assignee_user_id?: string | null;
   team?: string | null;
 };

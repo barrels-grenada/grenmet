@@ -81,6 +81,16 @@ JOB_ROLES = ReleaseSwitch(
     staging=True,
 )
 
+#: Bus, Janitor and SalesBus are in Operations: GMS Admin sends their addresses there and
+#: takes Janitor out of its menu. Not on live in the first days of the eRegister trial.
+OPS_AIRPORT_SERVICES = ReleaseSwitch(
+    key="ops-airport-services",
+    issue=5225,
+    remove_by=date(2027, 3, 26),
+    staging=True,
+    screen_only=True,
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
@@ -88,6 +98,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     MET_SHIFT_PAGE,
     MET_TAF_CODE_RULES,
     JOB_ROLES,
+    OPS_AIRPORT_SERVICES,
 )
 
 

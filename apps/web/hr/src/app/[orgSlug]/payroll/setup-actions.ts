@@ -45,7 +45,7 @@ const NOT_CHECKED = "We could not check this just now. Try again.";
 const CONFIRM_AGAIN: SetupFormState = {
   code: true,
   message:
-    "Not saved: your confirmation has run out. Enter a new code below and save again. To use a passkey, load the page again.",
+    "Not saved: your confirmation has run out. Enter a new code below and save again. To use a passkey, open Pay rates in another tab and confirm there, then save here again with the code left empty.",
   status: "error",
 };
 const TABLE_MOVED =

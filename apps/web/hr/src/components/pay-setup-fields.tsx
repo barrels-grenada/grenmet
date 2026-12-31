@@ -114,7 +114,6 @@ export function PaySetupForm({
           inputMode="numeric"
           label="Authenticator code"
           name="step_up_code"
-          required
         />
       ) : null}
       <Button

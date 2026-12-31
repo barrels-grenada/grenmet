@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import type { FormEvent, RefObject } from "react";
 import {
   startTransition,
@@ -18,11 +19,16 @@ interface FormState {
 export const TYPED_ON =
   "What you typed while it was saving is still here, but not saved yet.";
 
+/** The connection went, or the server broke off: nobody knows what became of the save. */
+export const NO_ANSWER =
+  "There was no answer, so it may be saved or not. What you typed is still here. Check your connection and look whether it is saved before you try again.";
+
 /**
  * A form that keeps what was typed when saving fails. React empties a form after
  * every action, a refused one too; here only a saved one goes back to the values it
  * is given, and with `keep` not even that one. What is typed while it is saving stays
- * too, and the message says so. With scripts off the action still runs
+ * too, and the message says so. So does everything when no answer comes back, where React
+ * would show the error page instead of the form. With scripts off the action still runs
  * as a plain form.
  */
 export function useKeptForm<State extends FormState>(
@@ -39,7 +45,22 @@ export function useKeptForm<State extends FormState>(
   state: Awaited<State>;
 } {
   const ref = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState(save, idle);
+  // The plain form, which also works with scripts off: only the action itself will do there.
+  const [plain, action, plainPending] = useActionState(save, idle);
+  const [scripted, submit, submitPending] = useActionState(
+    async (previous: Awaited<State>, data: FormData): Promise<State> => {
+      try {
+        return await save(previous === idle ? plain : previous, data);
+      } catch (error) {
+        // A redirect is thrown too.
+        unstable_rethrow(error);
+        return { ...previous, message: NO_ANSWER, status: "error" };
+      }
+    },
+    idle
+  );
+  const state = scripted === idle ? plain : scripted;
+  const pending = plainPending || submitPending;
   // Whether a field was changed since the last save began, and what that means for its answer.
   const touched = useRef(false);
   const [typedOn, setTypedOn] = useState(false);
@@ -74,7 +95,7 @@ export function useKeptForm<State extends FormState>(
     };
     event.currentTarget.addEventListener("input", note, { once: true });
     event.currentTarget.addEventListener("change", note, { once: true });
-    startTransition(() => action(data));
+    startTransition(() => submit(data));
   };
   return {
     form: { action, onSubmit, ref },

@@ -85,12 +85,19 @@ def restored() -> layout.EmailCard:
     return layout.with_subject(RESTORED_SUBJECT, card)
 
 
-def sign_in_attempt(wipe_at: datetime) -> layout.EmailCard:
+def sign_in_attempt(
+    wipe_at: datetime, *, new_password: bool = False
+) -> layout.EmailCard:
+    asked, not_sent = (
+        ("set a new password for", "link")
+        if new_password
+        else ("sign in with", "sign-in code")
+    )
     card = layout.EmailCard(
         title="Your account is closed",
         paragraphs=(
-            "Someone asked to sign in with this address. The account is closed, so we "
-            "did not send a sign-in code.",
+            f"Someone asked to {asked} this address. The account is closed, so we "
+            f"did not send a {not_sent}.",
             f"You can restore the account until {final_date(wipe_at)}.",
             "If this was not you, you do not have to do anything.",
         ),

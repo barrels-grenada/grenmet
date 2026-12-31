@@ -163,9 +163,10 @@ async def close(
     from src.rewards import service as rewards_service
 
     user = await organisation_grants.lock_user(session, user_id)
-    if closure := await pending(session, user_id):
+    earlier = await pending(session, user_id)
+    if earlier and not user.is_active:
         # A second click, or two devices: one closure and one mail.
-        return closure
+        return earlier
     if not user.is_active:
         raise AuthorizationError("This account is switched off")
     # Asked again after the lock: both can change while a request waits.
@@ -183,6 +184,9 @@ async def close(
         raise AuthorizationError(ERROR_SUPERUSER_DELETE_SELF)
 
     now = utc_now()
+    if earlier:
+        # The owner deletes it again: the mail of the new closure says all there is to say.
+        await end_if_active(session, user, earlier, now, tell_owner=False)
     closure = AccountClosure(
         user_id=user_id,
         closed_at=now,
@@ -246,7 +250,6 @@ async def restore(
     administrator can ask for its removal. ``new_email`` is told too: the caller moves
     the account there."""
     from src.auth import app_service
-    from src.domains import account_closure_steps
     from src.organisations import grants as organisation_grants
 
     user = await organisation_grants.lock_user(session, user_id, refuse_deleted=False)
@@ -285,10 +288,7 @@ async def restore(
         await forget_kept_authenticator(session, user_id)
     elif len(addresses) > 1:
         await _keep_authenticator_at(session, closure, user, addresses[-1])
-    steps = account_closure_steps()
-    for domain, state in closure.paused.items():
-        if domain in steps:
-            await steps[domain][1](session, user_id, state)
+    await _resume(session, closure)
     _end(closure, RESTORED, now)
     # A sign-in that was under way while the account closed must not wake up now.
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
@@ -307,6 +307,54 @@ async def restore(
             session, user, closure, closure_emails.restored(), "restored", address
         )
     return closure
+
+
+async def end_if_active(
+    session: AsyncSession,
+    user: User,
+    closure: AccountClosure,
+    now: datetime,
+    *,
+    tell_owner: bool = True,
+) -> bool:
+    """End the open closure of an account that is active: something other than
+    ``restore`` opened it, such as an API server on an older release. What was paused
+    goes on; the ways in and the sessions stay, because somebody is using them. The
+    caller holds the account lock."""
+    # The row too: switching an account off (HR, an administrator) takes only that one.
+    await session.refresh(user, ["is_active"], with_for_update=True)
+    if not user.is_active:
+        return False
+    await _resume(session, closure)
+    _end(closure, RESTORED, now)
+    await session.flush()
+    await _audit(
+        session,
+        closure,
+        action="account_restored",
+        actor_id=None,
+        changes={
+            "account": ("closed", "open"),
+            "reason": (None, "The account was active already"),
+        },
+    )
+    logger.error(
+        "A closed account was active without a restore; its closure is ended",
+        extra={"user_id": str(user.id)},
+    )
+    if tell_owner:
+        # They were promised a wipe on a date, and it will not come.
+        await _mail(session, user, closure, closure_emails.restored(), "restored")
+    return True
+
+
+async def _resume(session: AsyncSession, closure: AccountClosure) -> None:
+    from src.domains import account_closure_steps
+
+    steps = account_closure_steps()
+    for domain, state in closure.paused.items():
+        if domain in steps:
+            await steps[domain][1](session, closure.user_id, state)
 
 
 async def lock_pending(
@@ -598,11 +646,14 @@ async def _audit(
     closure: AccountClosure,
     *,
     action: str,
-    actor_id: uuid.UUID,
+    actor_id: uuid.UUID | None,
     changes: dict[str, tuple[object, object]],
 ) -> None:
+    """``actor_id`` None: nobody did it, also in the request of a signed-in person."""
     from src.audit import service as audit
+    from src.audit.listener import ACTOR_KEY
 
+    before = session.info.get(ACTOR_KEY)
     audit.set_actor(session, actor_id)
     await audit.record_change(
         session,
@@ -613,6 +664,8 @@ async def _audit(
         action=action,
         changes=changes,
     )
+    if actor_id is None:
+        audit.set_actor(session, before)
 
 
 async def _mail(
@@ -650,7 +703,7 @@ async def queue_reminder(session: AsyncSession, closure: AccountClosure) -> None
 
     user = await session.get(User, closure.user_id)
     if user is None or user.is_active:
-        # Active without a restore: the wipe refuses it, so no date to announce.
+        # Active without a restore: the next run ends the closure, so no date to announce.
         return
     card = closure_emails.reminder(closure.wipe_at)
     await outbox_handlers.enqueue_email(

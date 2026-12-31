@@ -691,7 +691,7 @@ async def recover_password(
             token=password_reset_token,
         )
     elif user:
-        await closed_accounts.answer_sign_in_request(session, user)
+        await closed_accounts.answer_sign_in_request(session, user, new_password=True)
     return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
 
 

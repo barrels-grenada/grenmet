@@ -169,13 +169,15 @@ async def _spend(session: AsyncSession, proof: str) -> UUID:
     return UUID(str(challenge.data["closure"]))
 
 
-async def answer_sign_in_request(session: AsyncSession, user: User) -> None:
+async def answer_sign_in_request(
+    session: AsyncSession, user: User, *, new_password: bool = False
+) -> None:
     """Somebody asked for a sign-in code or a password link for a closed account. The
     reply on the page stays the usual one; the mailbox gets the way back instead."""
     closure = await closures.restorable(session, user)
     if closure is None or not email_settings.EMAILS_ENABLED:
         return
-    card = closure_emails.sign_in_attempt(closure.wipe_at)
+    card = closure_emails.sign_in_attempt(closure.wipe_at, new_password=new_password)
     # In the background, like the code it replaces, so the reply takes as long.
     task = asyncio.get_running_loop().create_task(_deliver(user.email, card))
     _pending.add(task)

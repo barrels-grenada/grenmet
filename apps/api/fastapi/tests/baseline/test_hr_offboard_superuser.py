@@ -8,6 +8,7 @@ conflict on this route uses generic wording, not the auth route's message.
 """
 
 import uuid
+from datetime import timedelta
 
 import pyotp
 import pytest
@@ -18,15 +19,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import closures, service, totp
 from src.auth import superuser_invitation as invitations
+from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
 from src.auth.exceptions import LastSuperuserError
 from src.auth.models import RoleAssignmentScope, User
 from src.hr.models import Grade
 from src.staff.models import StaffCredential
+from src.utils import timezones
 from src.utils.datetime import utc_now
+from src.worker.closed_accounts import sweep_closed_accounts
 from tests.factories import (
     assign_role,
     make_department,
+    make_employee,
     make_role_with_permission,
     make_user,
 )
@@ -261,3 +266,57 @@ async def test_an_account_its_owner_closed_is_refused(
     assert "owner deleted this account" in response.json()["detail"]
     credential = await db_async.get_one(StaffCredential, target.id)
     assert credential.revoked_at is not None
+
+
+@pytest.mark.parametrize("contract_days", [None, 90])
+async def test_somebody_hired_again_is_offboarded_and_wiped_from_the_next_day(
+    async_client: AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    contract_days: int | None,
+) -> None:
+    admin = await _hr_admin(db_async)
+    headers = await _headers(db_async, admin, mfa_verified=False)
+    target = await make_user(db_async)
+    await _staff_with_credential(db_async, target)
+    await closures.close(db_async, user_id=target.id, erase_business_contacts=False)
+    await db_async.execute(
+        update(AccountClosure)
+        .where(AccountClosure.user_id == target.id)
+        .values(wipe_at=utc_now() - timedelta(hours=1))
+    )
+    await db_async.commit()
+    employment = await make_employee(db_async, user=target, department_id=OWN_DEPT)
+    today = timezones.local_today()
+    if contract_days:
+        employment.end_date = today + timedelta(days=contract_days)
+        await db_async.commit()
+
+    response = await async_client.post(_url(target.id), headers=headers)
+
+    assert response.status_code == 200, response.text
+    await db_async.refresh(employment)
+    assert employment.end_date == today
+    again = await async_client.post(_url(target.id), headers=headers)
+    assert again.status_code == 409, again.text
+    assert await sweep_closed_accounts({}) == 0  # today is still a working day
+    monkeypatch.setattr(timezones, "local_today", lambda: today + timedelta(days=1))
+    assert await sweep_closed_accounts({}) == 1
+    await db_async.refresh(target)
+    assert service.is_anonymised(target)
+
+
+async def test_an_open_account_keeps_its_employment_dates_when_offboarded(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    admin = await _hr_admin(db_async)
+    headers = await _headers(db_async, admin, mfa_verified=False)
+    target = await make_user(db_async)
+    await _staff_with_credential(db_async, target)
+    employment = await make_employee(db_async, user=target, department_id=OWN_DEPT)
+
+    response = await async_client.post(_url(target.id), headers=headers)
+
+    assert response.status_code == 200, response.text
+    await db_async.refresh(employment)
+    assert employment.end_date is None

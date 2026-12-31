@@ -1,4 +1,5 @@
-"""The hourly job of closed accounts (#5140): remind their owners, then wipe.
+"""The hourly job of closed accounts (#5140): end the closures of accounts that are
+active again, remind the owners of the others, then wipe.
 
 Imports are inside the job: the worker health probe loads this module without them."""
 
@@ -32,6 +33,18 @@ async def sweep_closed_accounts(ctx: dict[str, Any]) -> int:
     now = utc_now()
     failed = False
     wiped = 0
+    async with async_session_factory() as session:
+        active = await _find_active(session)
+    for user_id in active:
+        async with async_session_factory() as session:
+            try:
+                await _end_if_active(session, user_id, now)
+            except Exception:
+                failed = True
+                logger.exception(
+                    "Ending the closure of an active account failed",
+                    extra={"user_id": str(user_id)},
+                )
     async with async_session_factory() as session:
         reminders, due = await _find(session, now)
     for closure_id in reminders:
@@ -71,6 +84,34 @@ async def sweep_closed_accounts(ctx: dict[str, Any]) -> int:
         extra={"reminders": len(reminders), "due": len(due), "wiped": wiped},
     )
     return wiped
+
+
+async def _find_active(session: AsyncSession) -> list[UUID]:
+    from sqlalchemy import select
+
+    from src.auth.closure_models import AccountClosure
+    from src.auth.models import User
+
+    rows = await session.scalars(
+        select(AccountClosure.user_id)
+        .join(User, User.id == AccountClosure.user_id)
+        .where(AccountClosure.ended_at.is_(None), User.is_active)
+        .order_by(AccountClosure.wipe_at)
+        .limit(BATCH)
+    )
+    return list(rows.all())
+
+
+async def _end_if_active(session: AsyncSession, user_id: UUID, now: datetime) -> None:
+    from src.auth import closures
+    from src.auth.models import User
+
+    closure = await closures.lock_pending(session, user_id)
+    if closure is None:
+        return
+    user = await session.get_one(User, user_id)
+    if await closures.end_if_active(session, user, closure, now):
+        await session.commit()  # commit: one account per transaction
 
 
 async def _find(
@@ -137,12 +178,7 @@ async def _wipe(session: AsyncSession, user_id: UUID, now: datetime) -> bool:
         await session.commit()  # commit: one account per transaction
         return True
     if user.is_active:
-        # Only a restore opens a closed account, and it ends the closure. Something else
-        # opened this one: somebody may be using it, so a person decides.
-        logger.error(
-            "A closed account is active again without a restore; not wiped",
-            extra={"user_id": str(user_id)},
-        )
+        # Opened since this run began, and not by a restore: the next run ends its closure.
         return False
     # Hired while the account was closed: refuses, and HR ends the employment first.
     await service.require_no_live_employment(session, user)

@@ -35,7 +35,8 @@ const { default: PersonPage } = await import("./page");
 const PATTERN_GRANT_REVOKE = /Grant|Revoke/u;
 const PATTERN_CLOSED_UNTIL = /29 January 2027/u;
 const PATTERN_SUPERUSER_CAN = /A superuser can restore it/u;
-const PATTERN_NOT_IN_ROLE = /Your role does not show this section/u;
+const PATTERN_NOT_IN_ROLE = /Your role does not show/u;
+const PATTERN_ROLES = /roles/u;
 const PATTERN_CONSOLE_STAFF = /console-staff/u;
 
 const ROW_PATTERN_0 = PATTERN_CONSOLE_STAFF;
@@ -146,7 +147,7 @@ describe("person page", () => {
   });
 
   it.each([
-    [false, 0, 2],
+    [false, 0, 1],
     [true, 2, 0],
   ])(
     "asks only a superuser (%s) to sign in again when the role lists are refused",
@@ -158,6 +159,25 @@ describe("person page", () => {
       });
       api.listRoles.mockRejectedValueOnce(refused);
       api.listRoleAssignments.mockRejectedValueOnce(refused);
+      render(await PersonPage(params(ID)));
+      expect(screen.queryAllByRole("alert")).toHaveLength(alerts);
+      expect(screen.queryAllByText(PATTERN_NOT_IN_ROLE)).toHaveLength(quiet);
+      expect(
+        screen.queryAllByRole("heading", { name: PATTERN_ROLES })
+      ).toHaveLength(alerts);
+    }
+  );
+
+  it.each([
+    [false, 0, 1],
+    [true, 1, 0],
+  ])(
+    "asks only a superuser (%s) to sign in again when the person is refused",
+    async (isSuperuser, alerts, quiet) => {
+      gate.requireGate.mockResolvedValueOnce({ ...STAFF, isSuperuser });
+      api.getUser.mockRejectedValueOnce(
+        Object.assign(new Error("api"), { detail: "x", status: 403 })
+      );
       render(await PersonPage(params(ID)));
       expect(screen.queryAllByRole("alert")).toHaveLength(alerts);
       expect(screen.queryAllByText(PATTERN_NOT_IN_ROLE)).toHaveLength(quiet);

@@ -11,7 +11,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import app_service, service, totp
+from src.auth import app_service, closure_emails, service, totp
 from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
 from src.auth.models import Session, User, UserRoleLink
@@ -602,3 +602,14 @@ async def test_an_administrator_still_deletes_at_once(
     # The owner's choice at the closing still counts.
     assert erased == [user.id]
     assert (await closure_of(db_async, user)).outcome == "wiped"
+
+
+def test_the_mail_says_what_was_asked_for() -> None:
+    until = utc_now()
+    code = " ".join(closure_emails.sign_in_attempt(until).paragraphs)
+    link = " ".join(closure_emails.sign_in_attempt(until, new_password=True).paragraphs)
+    assert "asked to sign in with this address" in code
+    assert "did not send a sign-in code" in code
+    assert "asked to set a new password for this address" in link
+    assert "did not send a link" in link
+    assert "sign in" not in link

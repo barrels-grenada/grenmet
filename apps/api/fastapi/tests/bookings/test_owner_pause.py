@@ -9,6 +9,7 @@ from src.auth import closures, service
 from src.auth.models import User
 from src.bookings.models import Booking, BookingStatus
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
+from src.utils.datetime import utc_now
 from tests.bookings.test_owner_leaves import _owner, _profile, _self_created
 from tests.factories import make_user
 
@@ -117,3 +118,21 @@ async def test_a_co_owner_who_is_switched_off_counts_as_before(
     await service.delete_user(session=db_async, user=owner)
 
     assert (await _profile(db_async, studio.org_id)).owner_left_at is None
+
+
+async def test_it_starts_again_when_the_account_was_switched_on_without_a_restore(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    studio, _pending, _confirmed = await _self_created(db_async, async_client)
+    owner = await _owner(db_async, studio.org_id)
+    await closures.close(db_async, user_id=owner.id, erase_business_contacts=False)
+    owner.is_active = True
+    await db_async.commit()
+
+    closure = await closures.lock_pending(db_async, owner.id)
+    assert closure is not None
+    assert await closures.end_if_active(db_async, owner, closure, utc_now())
+    await db_async.commit()
+
+    profile = await _profile(db_async, studio.org_id)
+    assert (profile.enabled, profile.listed) == (True, True)

@@ -16,12 +16,12 @@ from tests.factories import make_user
 
 
 @pytest.fixture
-def answered(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    sent: list[str] = []
+def answered(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    sent: list[tuple[str, str]] = []
 
     async def _deliver(email: str, card: EmailCard) -> None:
         assert card.code is None
-        sent.append(email)
+        sent.append((email, card.paragraphs[0]))
 
     monkeypatch.setattr(closed_accounts, "_deliver", _deliver)
     monkeypatch.setattr(
@@ -30,12 +30,19 @@ def answered(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return sent
 
 
-@pytest.mark.parametrize("path", ["email-code/start", "password/recovery"])
+@pytest.mark.parametrize(
+    ("path", "asked"),
+    [
+        ("email-code/start", "asked to sign in with"),
+        ("password/recovery", "asked to set a new password for"),
+    ],
+)
 async def test_a_sign_in_request_is_answered_by_mail_only(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
-    answered: list[str],
+    answered: list[tuple[str, str]],
     path: str,
+    asked: str,
 ) -> None:
     user = await make_user(db_async)
     await close(async_client, user)
@@ -45,11 +52,15 @@ async def test_a_sign_in_request_is_answered_by_mail_only(
     )
     assert known.status_code == 200, known.text
     assert known.json() == unknown.json()
-    assert answered == [user.email]
+    [(address, words)] = answered
+    assert address == user.email
+    assert asked in words
 
 
 async def test_an_account_an_administrator_switched_off_gets_no_such_mail(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, answered: list[str]
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    answered: list[tuple[str, str]],
 ) -> None:
     user = await make_user(db_async)
     user.is_active = False

@@ -22,7 +22,7 @@ from src.hr.constants import (
     ERROR_TIMESHEET_SELF_SUBMIT_ONLY_OWN,
     ERROR_TIMESHEET_SUBMIT_FOR_USER_NOT_ALLOWED,
 )
-from src.hr.dependencies import get_timesheet_or_404
+from src.hr.dependencies import get_timesheet_or_404, lock_form
 from src.hr.exceptions import (
     HRPermissionDeniedError,
     HRValidationError,
@@ -270,13 +270,6 @@ async def submit_timesheet(
     signature_version: uuid.UUID | None = None,
     rule_override_reason: str | None = None,
 ) -> Timesheet:
-    await session.execute(
-        select(Timesheet)
-        .where(Timesheet.id == timesheet_id)
-        .with_for_update()
-        # The route loaded it before this waited: it may have been submitted since.
-        .execution_options(populate_existing=True)
-    )
     timesheet = await get_timesheet_or_404(session=session, timesheet_id=timesheet_id)
     if timesheet.status not in {TimesheetStatus.DRAFT, TimesheetStatus.RETURNED}:
         raise HRValidationError(ERROR_TIMESHEET_ALREADY_SUBMITTED)
@@ -302,6 +295,11 @@ async def submit_timesheet(
     await _validate_department_membership(
         session, timesheet.user_id, timesheet.department_id
     )
+    timesheet = await lock_form(
+        session, Timesheet, timesheet_id, TimesheetNotFoundError
+    )
+    if timesheet.status not in {TimesheetStatus.DRAFT, TimesheetStatus.RETURNED}:
+        raise HRValidationError(ERROR_TIMESHEET_ALREADY_SUBMITTED)
     policy = await _get_or_create_policy(
         session=session, department_id=timesheet.department_id
     )
@@ -423,10 +421,8 @@ async def delete_draft_timesheet(
     require_permission(
         current_user=current_user, permission_key="timesheet.submit.self"
     )
-    timesheet = await session.scalar(
-        select(Timesheet).where(Timesheet.id == timesheet_id).with_for_update()
-    )
-    if timesheet is None or timesheet.user_id != current_user.id:
+    timesheet = await get_timesheet_or_404(session=session, timesheet_id=timesheet_id)
+    if timesheet.user_id != current_user.id:
         raise TimesheetNotFoundError()
     employment = await session.scalar(
         select(EmploymentRecord).where(EmploymentRecord.user_id == current_user.id)
@@ -439,6 +435,9 @@ async def delete_draft_timesheet(
         raise HRPermissionDeniedError(
             "Timesheet department must match the employee's active employment"
         )
+    timesheet = await lock_form(
+        session, Timesheet, timesheet_id, TimesheetNotFoundError
+    )
     if timesheet.status != TimesheetStatus.DRAFT:
         raise HRValidationError("Only an unsubmitted draft timesheet can be deleted")
     has_history = await session.scalar(
@@ -504,6 +503,11 @@ async def approve_timesheet(
         )
         await session.refresh(timesheet)
         return timesheet
+    timesheet = await lock_form(
+        session, Timesheet, timesheet_id, TimesheetNotFoundError
+    )
+    if timesheet.status != TimesheetStatus.SUBMITTED:
+        raise HRValidationError(ERROR_TIMESHEET_NOT_SUBMITTED)
     from src.staff.models import StaffCredential
 
     if await session.get(StaffCredential, timesheet.user_id):

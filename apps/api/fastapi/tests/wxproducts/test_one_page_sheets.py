@@ -219,7 +219,11 @@ def test_an_alert_that_ended_before_the_issue_is_not_in_force():
 
 
 def test_each_sheet_puts_its_own_hazards_first_and_numbers_them_like_the_matrix():
-    items = [alert("Heat"), alert("Coastal flood"), alert("Thunderstorm")]
+    # A square of the colour of these yellow warnings.
+    items = [
+        alert(title, likelihood="Low")
+        for title in ("Heat", "Coastal flood", "Thunderstorm")
+    ]
     result = context(items)
     names = [item["title"] for item in result["advisories"]]
     assert names == ["Thunderstorm", "Coastal flood", "Heat"]

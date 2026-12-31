@@ -25,6 +25,26 @@ const props = {
 };
 
 describe("QuickActions", () => {
+  it("gives both submit buttons a 44px minimum below lg", () => {
+    render(<QuickActions {...props} />);
+    for (const name of ["Add entry", "Open incident"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass(
+        "max-lg:min-h-11"
+      );
+    }
+  });
+
+  it("uses base text below lg on inputs, selects and text areas", () => {
+    render(<QuickActions {...props} />);
+    for (const field of [
+      screen.getByLabelText("Title"),
+      screen.getByRole("combobox"),
+      screen.getByLabelText(WHAT_HAPPENED),
+    ]) {
+      expect(field).toHaveClass("text-base", "lg:text-sm");
+    }
+  });
+
   it("renders real forms that post without scripts", () => {
     render(<QuickActions {...props} />);
     const forms = document.querySelectorAll("form");

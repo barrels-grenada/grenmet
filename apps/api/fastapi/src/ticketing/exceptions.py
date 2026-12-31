@@ -1,12 +1,13 @@
 """Printix errors. Every refusal is a typed ``AppException`` (ADR-0060)."""
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.exceptions import AppException, AuthenticationError, AuthorizationError
 
 from . import constants
 
 
 class TicketingNotFound(AppException):
-    def __init__(self, message: str = "Printix record not found") -> None:
+    def __init__(self, message: str = f"{SCANNER_APP_NAME} record not found") -> None:
         super().__init__(message, 404)
 
 
@@ -76,5 +77,6 @@ class TicketingOrganisationIneligible(AppException):
 
     def __init__(self) -> None:
         super().__init__(
-            "This organisation is not active or is not entitled to Printix.", 422
+            f"This organisation is not active or is not entitled to {SCANNER_APP_NAME}.",
+            422,
         )

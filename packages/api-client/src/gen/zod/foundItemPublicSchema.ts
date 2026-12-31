@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { foundItemStateSchema } from "./foundItemStateSchema.js";
+import { foundItemStepSchema } from "./foundItemStepSchema.js";
 import { propertyCategorySchema } from "./propertyCategorySchema.js";
 
 /**
@@ -71,4 +72,8 @@ export const foundItemPublicSchema = z.object({
    * Created At
    */
   created_at: z.iso.datetime(),
+  /**
+   * Steps
+   */
+  steps: z.array(foundItemStepSchema),
 });

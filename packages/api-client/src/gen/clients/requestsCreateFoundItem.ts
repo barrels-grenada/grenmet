@@ -20,12 +20,14 @@ type RequestsCreateFoundItemResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "404": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/requests/org/found-items`
- * @description Answers the reference to write on the item's label.
+ * @description Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.
  * @summary Record a found item
  */
 export function requestsCreateFoundItem<ThrowOnError extends boolean = true>(
@@ -36,6 +38,7 @@ export function requestsCreateFoundItem<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

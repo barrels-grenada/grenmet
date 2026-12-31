@@ -1,6 +1,6 @@
 import type { PublicHolidayPublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
-import { HolidayForm } from "@/components/holiday-form";
+import { HolidayForm, RemoveHolidayForm } from "@/components/holiday-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import {
@@ -65,6 +65,7 @@ export default async function SetupHolidayPage({
           permission="roster.holidays.manage"
         />
         <HolidayForm holiday={holiday} orgSlug={organisation.slug} />
+        <RemoveHolidayForm holiday={holiday} orgSlug={organisation.slug} />
       </>
     );
   }

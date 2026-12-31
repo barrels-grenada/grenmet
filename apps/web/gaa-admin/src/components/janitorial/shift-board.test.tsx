@@ -1,8 +1,15 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import type { ComponentProps } from "react";
 import {
   afterAll,
   afterEach,
@@ -24,6 +31,7 @@ import {
 import { weekDays } from "@/lib/janitorial/week";
 import { cellAssignments, ShiftBoard } from "./shift-board";
 
+const NO_BUILDING_HERE = /No building is assigned to you at this airport/u;
 const ASSIGN = /^Assign to/u;
 
 const BASE = "http://localhost";
@@ -37,7 +45,10 @@ beforeAll(() => {
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-function renderBoard(canManage = true) {
+function renderBoard(
+  canManage = true,
+  changes: Partial<ComponentProps<typeof ShiftBoard>> = {}
+) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ShiftBoard
@@ -45,10 +56,12 @@ function renderBoard(canManage = true) {
         buildings={catalogue.buildings}
         canManage={canManage}
         days={weekDays("2026-10-05")}
+        hasBuilding
         patterns={shiftBoard.patterns}
         siteId={1}
         staff={staffList.staff}
         zones={shiftBoard.zones}
+        {...changes}
       />
     </QueryClientProvider>
   );
@@ -154,6 +167,35 @@ describe("ShiftBoard", () => {
         expectedRevision: 1,
       })
     );
+  });
+
+  it("offers only who may get a new shift, and keeps the other names", () => {
+    const [maria, kevin] = staffList.staff;
+    renderBoard(true, {
+      staff: [{ ...maria, canRoster: false }, kevin],
+    } as Partial<ComponentProps<typeof ShiftBoard>>);
+    expect(screen.getByText("Maria Joseph")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: ASSIGN })[0] as HTMLElement
+    );
+    const choice = screen.getByLabelText("Staff member");
+    expect(
+      within(choice)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual(["Kevin Paul"]);
+  });
+
+  it("says that no building is assigned, and offers nothing to add", () => {
+    renderBoard(true, {
+      assignments: [],
+      buildings: [],
+      hasBuilding: false,
+      patterns: [],
+      zones: [],
+    });
+    expect(screen.getByText(NO_BUILDING_HERE)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("is read-only without shift management", () => {

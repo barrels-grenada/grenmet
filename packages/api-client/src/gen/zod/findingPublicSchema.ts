@@ -64,6 +64,10 @@ export const findingPublicSchema = z.object({
    */
   raised_by: z.uuid(),
   /**
+   * Raised By Name
+   */
+  raised_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Raised At
    */
   raised_at: z.iso.datetime(),
@@ -96,9 +100,49 @@ export const findingPublicSchema = z.object({
    */
   work_order_repaired_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Work Order Repaired By Name
+   */
+  work_order_repaired_by_name: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Work Order Assigned To
+   */
+  work_order_assigned_to: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Work Order Assigned To Name
+   */
+  work_order_assigned_to_name: z
+    .union([z.string(), z.null().nullable()])
+    .optional(),
+  /**
+   * Work Order Team
+   */
+  work_order_team: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Work Order Taken
+   */
+  work_order_taken: z.boolean(),
+  /**
    * Awaiting Check
    */
   awaiting_check: z.boolean(),
+  /**
+   * Can Solve
+   */
+  can_solve: z.boolean().optional().default(false),
+  /**
+   * Can Mark Not Solved
+   */
+  can_mark_not_solved: z.boolean().optional().default(false),
+  /**
+   * Repairer Unknown
+   */
+  repairer_unknown: z.boolean(),
+  /**
+   * Closed By Repairer
+   */
+  closed_by_repairer: z.boolean(),
   severity_lowered_from: z.union([severitySchema, z.null().nullable()]),
   /**
    * Severity Lowered By
@@ -125,6 +169,10 @@ export const findingPublicSchema = z.object({
    */
   closed_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Closed By Name
+   */
+  closed_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Closed At
    */
   closed_at: z.union([z.iso.datetime(), z.null().nullable()]),
@@ -132,4 +180,9 @@ export const findingPublicSchema = z.object({
    * Closing Note
    */
   closing_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * State Key
+   * Another one after every change that matters to a check. Send it back with `solve` and `not-solved`
+   */
+  state_key: z.string(),
 });

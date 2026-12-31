@@ -52,7 +52,6 @@ def register() -> None:
         (HazardClass, "hazard_class", "Hazard class"),
         (HazardClassSeed, "hazard_class_seed", "Hazard class list seed"),
         (CaseRiskAssessment, "case_risk_assessment", "Case risk assessment"),
-        (CaseAction, "case_action", "Corrective action"),
     ):
         registry.track(
             model,
@@ -61,6 +60,15 @@ def register() -> None:
             entity_id_attr="organisation_id",
             label=label,
         )
+    # Why somebody was no owner of an action is said of a person.
+    registry.track(
+        CaseAction,
+        record_type="case_action",
+        entity_type=SUBJECT,
+        entity_id_attr="organisation_id",
+        sensitive=("owner_corrections",),
+        label="Corrective action",
+    )
     # A case made from a report without sign-in carries a stranger's words (description)
     # and place detail (location) from it. The trail says that they changed, never what
     # they were, so removing the report's content later leaves no copy here. Only the

@@ -42,6 +42,12 @@ export const requestsSaveRequestSettingsStatus401Schema = apiErrorSchema;
 export const requestsSaveRequestSettingsStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const requestsSaveRequestSettingsStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -55,6 +61,7 @@ export const requestsSaveRequestSettingsErrorSchema = z.union([
   requestsSaveRequestSettingsStatus400Schema,
   requestsSaveRequestSettingsStatus401Schema,
   requestsSaveRequestSettingsStatus403Schema,
+  requestsSaveRequestSettingsStatus409Schema,
   requestsSaveRequestSettingsStatus422Schema,
 ]);
 

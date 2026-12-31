@@ -24,6 +24,9 @@ export const ONCE_REASONS: Record<string, string> = {
 /** Said when a form comes without what the page put in it. */
 export const STALE_FORM = "Reload the page and try again.";
 
+/** The account ID from `WriterField`. `handleAction` requires a matching writer on every write. */
+export const writer = z.uuid(STALE_FORM);
+
 export const requestId = z.uuid(STALE_FORM).optional();
 
 /** The header for a generated operation; none for a form without an id. */

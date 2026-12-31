@@ -52,6 +52,17 @@ describe("forms (/<orgSlug>/forms)", () => {
     ).toHaveAttribute("href", "/gaa/forms/status");
   });
 
+  it("links time sheets and parking to this app", async () => {
+    render(await FormsPage({ params: Promise.resolve({ orgSlug: "gaa" }) }));
+    expect(screen.getByRole("link", { name: "Timesheet" })).toHaveAttribute(
+      "href",
+      "/gaa/me/timesheets/new"
+    );
+    expect(
+      screen.getByRole("link", { name: "Parking application" })
+    ).toHaveAttribute("href", "/gaa/me/parking");
+  });
+
   it("refuses a foreign slug", async () => {
     render(await FormsPage({ params: Promise.resolve({ orgSlug: "x" }) }));
     expect(

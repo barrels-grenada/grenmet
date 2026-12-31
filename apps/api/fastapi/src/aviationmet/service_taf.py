@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
+from pydantic import ValidationError
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -111,6 +112,15 @@ def _apply(taf: Taf, payload: TafCreate | TafUpdate) -> None:
     taf.forecast = payload.forecast.model_dump(mode="json")
 
 
+def _as_read(forecast: dict[str, Any]) -> dict[str, Any]:
+    """A stored forecast with every field in it, so that one stored before a field
+    existed compares as equal. One that today's form would refuse stays as it is."""
+    try:
+        return TafForecast.model_validate(forecast).model_dump(mode="json")
+    except ValidationError:
+        return forecast
+
+
 def delta_against(old: Taf, new: Taf) -> dict[str, list[str]]:
     """What an AMD changes against the TAF it amends."""
     changed: list[str] = []
@@ -118,8 +128,9 @@ def delta_against(old: Taf, new: Taf) -> dict[str, list[str]]:
         changed.append("valid_from")
     if new.valid_to != old.valid_to:
         changed.append("valid_to")
+    before, after = _as_read(old.forecast), _as_read(new.forecast)
     for part in ("base", "changes"):
-        if new.forecast.get(part) != old.forecast.get(part):
+        if after.get(part) != before.get(part):
             changed.append(part)
     return {"changed": changed}
 

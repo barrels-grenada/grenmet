@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
+  CarFront,
   CircleCheckBig,
   ClipboardList,
   FilePenLine,
@@ -13,11 +14,13 @@ import {
   Landmark,
   ReceiptText,
   Settings,
+  Smartphone,
   Timer,
   Users,
   Wallet,
 } from "lucide-react";
-import { LEAVE_APPROVAL_KEY } from "@/lib/leave-approval-shared";
+import { APPROVAL_KEY, PUNCH_KEYS } from "@/lib/approval-shared";
+import { PARKING_ISSUE_KEY, PARKING_READ_KEY } from "@/lib/parking-shared";
 
 /**
  * Permission keys that open a link, checked against what the API already
@@ -35,6 +38,13 @@ const PAYROLL_KEYS = [
   "hr.payroll.rates.manage",
   "hr.payroll.tables.confirm",
 ].join(ANY);
+
+const DOCUMENT_KEYS = [
+  "hr.document.read.department",
+  "hr.document.manage",
+].join(ANY);
+
+const PARKING_KEYS = [PARKING_READ_KEY, PARKING_ISSUE_KEY].join(ANY);
 
 const READ_SIGN_KEYS = [
   "hr.read_sign.read",
@@ -122,6 +132,12 @@ export function hrNavigation({
           icon: <FileText />,
         },
         {
+          id: "my-parking",
+          title: "My parking",
+          url: `${base}/me/parking`,
+          icon: <CarFront />,
+        },
+        {
           id: "my-training",
           title: "My training",
           url: `${base}/me/training`,
@@ -147,11 +163,18 @@ export function hrNavigation({
           tab: true,
         },
         {
-          id: "leave-approvals",
-          title: "Leave approvals",
-          url: `${base}/leave/approvals`,
+          id: "approvals",
+          title: "Approvals",
+          url: `${base}/approvals`,
           icon: <CircleCheckBig />,
-          requires: LEAVE_APPROVAL_KEY,
+          requires: APPROVAL_KEY,
+        },
+        {
+          id: "phone-punches",
+          title: "Phone punches",
+          url: `${base}/approvals/punches`,
+          icon: <Smartphone />,
+          requires: PUNCH_KEYS.join(ANY),
         },
         {
           id: "forms",
@@ -191,6 +214,20 @@ export function hrNavigation({
           url: `${base}/staff`,
           icon: <Users />,
           requires: "hr.staff.read",
+        },
+        {
+          id: "staff-documents",
+          title: "Staff documents",
+          url: `${base}/documents`,
+          icon: <FileText />,
+          requires: DOCUMENT_KEYS,
+        },
+        {
+          id: "parking",
+          title: "Parking permits",
+          url: `${base}/parking`,
+          icon: <CarFront />,
+          requires: PARKING_KEYS,
         },
         {
           id: "payroll",

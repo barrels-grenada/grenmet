@@ -5,6 +5,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { RosterEdit, RosterMove } from "@/components/roster-edit";
@@ -17,6 +18,8 @@ import {
 } from "@/lib/hr-roster";
 import { loadAssignableShifts, loadRosterPeople } from "@/lib/hr-roster-edit";
 import { formatRecordDate } from "@/lib/my-record-format";
+import type { QueryValue } from "@/lib/page-query";
+import { first, hrefWith } from "@/lib/page-query";
 import {
   addDays,
   cappedWindow,
@@ -35,9 +38,20 @@ export const dynamic = "force-dynamic";
 /** How many days of the person's own shifts to list. */
 const OWN_ROSTER_DAYS = 28;
 
+const DONE: Record<string, string | undefined> = {
+  created: "Roster started. It is a draft: put people on it, then publish it.",
+  held: "Imported as a draft. It is not published, because it breaks roster rules. Look at it and publish it below.",
+  imported: "Imported.",
+  published: "Imported and published. Staff on it are told.",
+};
+
 interface RosterProps {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ department?: string; period?: string }>;
+  searchParams: Promise<{
+    department?: string;
+    done?: QueryValue;
+    period?: string;
+  }>;
 }
 
 const PERIOD_STATUS: Record<string, string> = {
@@ -118,10 +132,12 @@ export default async function RosterPage({
     return null;
   }
   const periods = await loadRosterPeriods(accessToken, department.id);
+  const done = DONE[first(query.done) ?? ""];
 
   return (
     <OrganisationPage account={gate.account}>
       {header}
+      {done ? <DoneMessage>{done}</DoneMessage> : null}
       <DepartmentLinks
         current={department}
         departments={departments.value}
@@ -131,6 +147,16 @@ export default async function RosterPage({
         <h2 className="text-lg font-semibold" id="roster-heading">
           {department.name}
         </h2>
+        {periods.ok && periods.value.callerActions.includes("edit") ? (
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+            href={hrefWith(`/${organisation.slug}/roster/new`, {
+              department: department.id,
+            })}
+          >
+            Start or import a roster
+          </Link>
+        ) : null}
         {periods.ok ? (
           await periodView({
             accessToken,

@@ -315,6 +315,9 @@ describe("NowView", () => {
       "href",
       "/gaa?wall=1"
     );
+    for (const name of ["Incidents", "Ops log", "Wall screen"]) {
+      expect(screen.getByRole("link", { name })).toHaveClass("max-lg:min-h-11");
+    }
     expect(
       screen.getByRole("region", { name: "Quick actions" })
     ).toBeInTheDocument();

@@ -116,7 +116,7 @@ async def test_budget_switch_controls_signer_checks(
 
     monkeypatch.setattr(database, "async_session_factory", session_factory)
     monkeypatch.setattr(
-        flags, "settings", settings.model_copy(update={"ENVIRONMENT": "staging"})
+        flags, "settings", settings.model_copy(update={"ENVIRONMENT": "production"})
     )
     user = await requester(db_async)
     sent = await asked(async_client, user, submit=True)
@@ -133,7 +133,7 @@ async def test_budget_switch_controls_signer_checks(
     assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 1
 
     monkeypatch.setattr(
-        flags, "settings", settings.model_copy(update={"ENVIRONMENT": "staging"})
+        flags, "settings", settings.model_copy(update={"ENVIRONMENT": "production"})
     )
     await manager(db_async)
     assert not await budget_signers.note_state(db_async, req, sent["reference"])

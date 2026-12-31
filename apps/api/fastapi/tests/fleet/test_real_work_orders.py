@@ -6,6 +6,7 @@ the two modules and the outbox."""
 import asyncio
 import json
 from datetime import timedelta
+from importlib import import_module
 from typing import Any
 from uuid import uuid4
 
@@ -19,10 +20,7 @@ from src.organisations import service
 from src.organisations.models import Membership
 from src.outbox import Outbox
 from src.utils.datetime import utc_now
-from src.workorders import (
-    outbox_handlers,  # noqa: F401  (registers the topic)
-    schemas,
-)
+from src.workorders import schemas
 from src.workorders import service as orders
 from src.workorders.models import (
     WorkOrder,
@@ -34,6 +32,9 @@ from tests.organisations.support import headers_for
 from tests.utils.lock_waits import wait_until_blocked
 
 from .support import World, phone
+
+# Importing the handlers registers the work order topic with the outbox.
+import_module("src.workorders.outbox_handlers")
 
 ORDERS = "/api/v1/workorders/org/orders"
 

@@ -347,7 +347,7 @@ suite was not needed.
 - **Locally.** Run the domain you changed. A run over several large domains, a `--shard`
   slice or the whole suite stops at the start (`tests/broad_run.py`), because CI runs
   it on the pull request; `BROAD_API_TESTS="<reason>"` allows it for work that must
-  not be pushed yet. To repeat a CI failure, run the failed file. The fuzz suite is skipped
+  not be pushed yet (`docker compose exec` needs it as `-e`). To repeat a CI failure, run the failed file. The fuzz suite is skipped
   by default: run it with `pytest -m fuzz`, or run everything with
   `pnpm verify:changed --full`. `pnpm verify:backend -m fuzz` runs only fuzz.
 

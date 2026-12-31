@@ -8,7 +8,7 @@
 
 This guide lists the container commands for the local Docker stack. In a task worktree
 on the host, run the same tools through `scripts/agents/api-env.sh` (disposable test
-database, worker count, `pytest --shard i/n`, `-m fuzz`): see the
+database, worker count, `-m fuzz`): see the
 [API agent guide](../../apps/api/fastapi/AGENTS.md) and
 [API development](development.md). CI runs the affected
 tests on every pull request and the full suite in the merge queue, so a broad run

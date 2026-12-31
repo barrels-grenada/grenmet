@@ -768,7 +768,12 @@ class _ShardSelector:
 def _stop_broad_run(config: pytest.Config) -> None:
     """GitHub CI runs the broad suites, not a developer machine (tests/broad_run.py)."""
     option = config.option
-    if option.help or option.collectonly or option.keyword or option.markexpr == "fuzz":
+    no_tests = (
+        option.help or option.collectonly or option.markers or option.showfixtures
+    )
+    named = option.keyword and not option.keyword.lstrip().startswith("not ")
+    # --last-failed is missing with "-p no:cacheprovider".
+    if no_tests or named or option.markexpr == "fuzz" or getattr(option, "lf", False):
         return
     seconds = seconds_beyond_one_domain(
         config.args,

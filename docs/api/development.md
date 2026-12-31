@@ -149,7 +149,7 @@ docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec a
 ./scripts/dev.sh start
 ./scripts/dev.sh logs-api
 ./scripts/dev.sh migrate
-./scripts/dev.sh test-cov
+./scripts/dev.sh test-cov <domain>
 ./scripts/format.sh
 ./scripts/lint.sh
 ```

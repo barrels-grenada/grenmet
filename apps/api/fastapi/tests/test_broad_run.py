@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,6 +16,8 @@ DURATIONS = {
     "tests/hr/test_b.py": 500.0,
     "tests/hr/forms/test_c.py": 400.0,
     "tests/test_drift.py": 20.0,
+    "tests/test_synop_codes.py": 700.0,
+    "tests/test_synop_forms.py": 300.0,
 }
 
 
@@ -23,13 +28,14 @@ def beyond(*args: str, start: Path = API) -> float:
 @pytest.mark.parametrize(
     ("args", "seconds"),
     [
-        (["tests"], 920.0),
-        (["."], 920.0),
+        (["tests"], 1920.0),
+        (["."], 1920.0),
         (["tests/bookings", "tests/hr/"], 900.0),
         (["tests/bookings"], 0.0),
         (["tests/hr", "tests/hr/forms/test_c.py"], 0.0),
         (["tests/bookings", "tests/test_drift.py"], 20.0),
         (["tests/bookings/test_a.py::test_one", "tests/hr"], 0.0),
+        (["tests/test_synop_codes.py", "tests/test_synop_forms.py"], 0.0),
         (["tests/unknown"], 0.0),
         (["tests/book"], 0.0),
     ],
@@ -41,8 +47,8 @@ def test_only_work_beyond_the_largest_domain_counts(
 
 
 def test_paths_are_read_from_where_pytest_was_started() -> None:
-    assert beyond("apps/api/fastapi/tests", start=Path("/work")) == 920.0
-    assert beyond(str(API / "tests"), start=Path("/elsewhere")) == 920.0
+    assert beyond("apps/api/fastapi/tests", start=Path("/work")) == 1920.0
+    assert beyond(str(API / "tests"), start=Path("/elsewhere")) == 1920.0
 
 
 def test_a_broad_run_is_refused_only_on_a_developer_machine() -> None:
@@ -63,6 +69,32 @@ def test_the_real_suite_is_broad_and_every_single_domain_is_not() -> None:
         return seconds_beyond_one_domain([arg], root, root, durations)
 
     assert refusal(measured("tests"), {}) is not None
-    domains = {name.split("/")[1] for name in durations if name.count("/") > 1}
-    assert domains
-    assert all(measured(f"tests/{domain}") == 0 for domain in domains)
+    folders = {name.split("/")[1] for name in durations if name.count("/") > 1}
+    assert folders
+    assert all(measured(f"tests/{folder}") == 0 for folder in folders)
+    # eRegister keeps its tests directly in tests/, not in a folder of its own.
+    eregister = [name for name in durations if name.startswith("tests/test_eregister_")]
+    assert len(eregister) > 1
+    assert seconds_beyond_one_domain(eregister, root, root, durations) == 0
+
+
+def test_a_symlinked_checkout_is_measured_too(tmp_path: Path) -> None:
+    (tmp_path / "real" / "tests").mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path / "real")
+    assert seconds_beyond_one_domain([str(link / "tests")], link, link, DURATIONS) > 0
+
+
+def test_pytest_itself_stops_the_whole_suite() -> None:
+    environ = {k: v for k, v in os.environ.items() if k not in {"CI", ALLOW}}
+    run = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "tests"],
+        cwd=Path(__file__).parents[1],
+        env=environ,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert run.returncode == pytest.ExitCode.USAGE_ERROR
+    assert ALLOW in run.stderr

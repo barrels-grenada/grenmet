@@ -15,6 +15,13 @@ ALLOW = "BROAD_API_TESTS"
 LIMIT_SECONDS = 600
 
 
+def _domain(file: Path) -> str:
+    """``hr/forms/test_a.py`` and ``test_hr_a.py`` both belong to ``hr``."""
+    if len(file.parts) > 1:
+        return file.parts[0]
+    return file.stem.removeprefix("test_").split("_")[0]
+
+
 def seconds_beyond_one_domain(
     args: Sequence[str],
     invoked_from: Path,
@@ -22,6 +29,7 @@ def seconds_beyond_one_domain(
     durations: Mapping[str, float],
 ) -> float:
     """Measured seconds the arguments select, without the largest single domain."""
+    api_root = api_root.resolve()
     tests = api_root / "tests"
     # A node id (file.py::test) is a narrow choice and costs nothing here.
     chosen = [(invoked_from / arg).resolve() for arg in args if "::" not in arg]
@@ -30,8 +38,7 @@ def seconds_beyond_one_domain(
         file = api_root / name
         if not any(file == path or path in file.parents for path in chosen):
             continue
-        # A file directly in tests/ belongs to no domain and counts by itself.
-        domain = file.relative_to(tests).parts[0]
+        domain = _domain(file.relative_to(tests))
         domains[domain] = domains.get(domain, 0.0) + seconds
     return sum(domains.values()) - max(domains.values(), default=0.0)
 

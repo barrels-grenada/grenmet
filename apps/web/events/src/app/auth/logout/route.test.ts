@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const FAILED = "https://auth.test/signed-out?app=events&done=not-ended";
+const CHECK = "https://auth.test/signed-out?app=events";
 const PAGE = "text/html,application/xhtml+xml";
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const signOutOfBrowser = vi.hoisted(() => vi.fn());
@@ -17,6 +18,7 @@ vi.mock("@barrelsgd/auth/server", () => ({
 }));
 vi.mock("@/lib/auth-config", () => ({
   authConfig: {},
+  getSignedOutUrl: () => CHECK,
   getSignOutFailedUrl: () => FAILED,
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
@@ -70,6 +72,14 @@ describe("events logout", () => {
     const page = await post("https://events.test", PAGE);
     expect(page.headers.get("location")).toBe(FAILED);
     expect(clearSessionCookieOnResponse).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks auth's page when this app had no sign-in left to end", async () => {
+    readSessionCookie.mockResolvedValue(null);
+    const page = await post("https://events.test", PAGE);
+    expect(page.headers.get("location")).toBe(CHECK);
+    expect(await (await post()).json()).toEqual({ check: CHECK, ok: true });
+    expect(signOutOfBrowser).not.toHaveBeenCalled();
   });
 
   it("ends nothing for a page that was opened for another account", async () => {

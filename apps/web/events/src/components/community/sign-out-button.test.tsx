@@ -31,6 +31,23 @@ describe("SignOutButton", () => {
     expect(options.body.get("account")).toBe("ada");
   });
 
+  it("opens auth's page when Events had no sign-in left to end", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    const check = "https://auth.test/signed-out?app=events";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ check, ok: true }))
+    );
+    render(<SignOutButton account="ada" />);
+
+    fireEvent.click(screen.getByRole("button", BUTTON));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(check));
+    expect(replace).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it("says so when somebody else is signed in now", async () => {
     vi.stubGlobal(
       "fetch",

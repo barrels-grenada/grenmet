@@ -94,7 +94,7 @@ const CHOOSE_SIGN_OUT_ALL = /choose Sign out everywhere under Your devices/u;
 const MAY_STILL_SHOW = /may still show your name/u;
 const APPS_HERE_ENDED = /ended your Barrels sign-in here and the apps/u;
 const CHECK_THE_APPS = /sign out there if your name stays/u;
-const NOT_CONFIRMED = /could not confirm that the apps/u;
+const NOT_CONFIRMED = /an app you opened here may still be/u;
 const OTHER_DEVICES = /Your other devices are still signed in/u;
 const EVERYWHERE = /ended your Barrels sessions everywhere/u;
 const MAY_BE_SIGNED_IN_HERE =
@@ -414,7 +414,7 @@ describe("the this-device landing (done=phone)", () => {
     await show({ done: "not-ended" });
     expect(
       screen.getByRole("heading", {
-        name: "Your sign-in was cleared on this device",
+        name: "We could not confirm the sign-out",
       })
     ).toBeTruthy();
     expect(screen.getByText(NOT_CONFIRMED)).toBeTruthy();

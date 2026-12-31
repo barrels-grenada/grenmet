@@ -6,8 +6,10 @@ import type { PayrollRead } from "@/lib/hr-payroll-config";
 
 const SECTIONS = [
   { slug: "", label: "Pay periods" },
+  { slug: "/items", label: "Pay items" },
   { slug: "/rates", label: "Pay rates" },
   { slug: "/tables", label: "Pay tables" },
+  { slug: "/people", label: "People" },
   { slug: "/export-settings", label: "Export settings" },
 ] as const;
 
@@ -107,23 +109,24 @@ export function PayrollList({
 
 export const ROW_CLASS = "flex flex-col gap-1 px-4 py-3 text-sm";
 
-/** Where changes still happen. */
-export function PortalNote({ href }: { href?: string | null }) {
+/** In place of a pay period that could not be read. */
+export function PeriodUnavailable({ notGranted }: { notGranted: boolean }) {
+  if (notGranted) {
+    return (
+      <PayrollSection
+        id="no-period-heading"
+        title="No access to this pay period"
+      >
+        <p className="text-muted-foreground">
+          The pay period is not here, or payroll is not open to you in this
+          organisation. Ask the owner of this organisation if you need it.
+        </p>
+      </PayrollSection>
+    );
+  }
   return (
-    <p className="text-muted-foreground text-sm">
-      Changing these, and confirming tables, stays in the staff portal, which
-      checks your access and two-step verification again.
-      {href ? (
-        <>
-          {" "}
-          <a
-            className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-            href={href}
-          >
-            Open payroll in the staff portal
-          </a>
-        </>
-      ) : null}
+    <p className="text-muted-foreground" role="alert">
+      We could not load this pay period just now. Refresh the page to try again.
     </p>
   );
 }

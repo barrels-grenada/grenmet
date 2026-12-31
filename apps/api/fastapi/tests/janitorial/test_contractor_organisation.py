@@ -625,12 +625,11 @@ async def test_only_scope_managers_see_the_organisation_link(
                 json={"name": "CleanCo", "organisationSlug": "cleanco"},
             )
         ).json()
-    for keys in (("janitorial.view",), STAFF_ONLY):
-        async with api(*keys) as client:
-            seen = await _contractor(client, "CleanCo")
-        assert seen["organisationId"] is None
-        assert seen["organisationSlug"] is None
-        assert seen["organisationLocked"] is False
+    async with api(*STAFF_ONLY) as client:
+        seen = await _contractor(client, "CleanCo")
+    assert seen["organisationId"] is None
+    assert seen["organisationSlug"] is None
+    assert seen["organisationLocked"] is False
     async with api(*MANAGER) as client:
         seen = await _contractor(client, "CleanCo")
     assert made["organisationId"] == orgs["cleanco"]

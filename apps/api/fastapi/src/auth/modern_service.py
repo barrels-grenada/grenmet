@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
 from src import recipients
-from src.auth import account_notices, breached_passwords, service, terms
+from src.auth import account_notices, breached_passwords, closures, service, terms
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
@@ -302,14 +302,22 @@ async def email_confirm(
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await peek(session, body.token, "email")
     await breached_passwords.refuse_if_breached(body.new_password, session=session)
+    # Lazy import: app_service imports this module.
+    from src.auth import app_service
+
     challenge = await consume(session, body.token, "email")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):
         raise AppException("Account is not available for verification", 400)
     first_password = user.password_setup_pending
+    # The first proof of the mailbox: the same set-up as after the first emailed code.
+    drop = await app_service.drops_authenticator(session, user)
+    await app_service._retire_unverified_password(
+        session, user, drop_authenticator=drop
+    )
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
-    user.email_verified_at = utc_now()
+    await app_service.mailbox_proved(session, user)
     user.password_setup_pending = False
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
     session.add(user)
@@ -561,7 +569,8 @@ async def google_complete(
     audit = RefusedSignInAudit(session, method="google")
     audit.user_id = user.id if user else None
     async with audit:
-        if not user or not user.is_active:
+        closure = await closures.restorable(session, user)
+        if not user or not (user.is_active or closure):
             raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
         domain = claims["email"].rsplit("@", 1)[-1].lower()
         if claims["email"].lower() != user.email.lower():
@@ -583,6 +592,8 @@ async def google_complete(
                 "Use verified email/password; Google must manage this email domain.",
                 403,
             )
+        if closure:
+            raise closures.ClosedAccountError(closure)
     token = await issue(
         session,
         "google-login",
@@ -614,8 +625,9 @@ async def google_finish(
     # (password, authenticator, devices, sessions, identities), as an email code does.
     from src.auth import app_service
 
-    await app_service._retire_unverified_password(session, user)
-    if user.totp_enabled:
+    # The authenticator comes first where it stays: the refusal below is saved.
+    drop = await app_service.drops_authenticator(session, user)
+    if user.totp_enabled and not drop:
         if await factor_lockout.is_locked(str(user.id)):
             raise AppException(
                 "Account temporarily locked due to repeated failed logins", 429
@@ -628,6 +640,9 @@ async def google_finish(
                 "Invalid authenticator code. Start Google sign-in again.", 400
             )
         await factor_lockout.reset(str(user.id))
+    await app_service._retire_unverified_password(
+        session, user, drop_authenticator=drop
+    )
     identity = await session.get(
         ExternalIdentity, (challenge.data["subject"], "google")
     )
@@ -640,7 +655,7 @@ async def google_finish(
                 subject=challenge.data["subject"], provider="google", user_id=user.id
             )
         )
-    user.email_verified_at = utc_now()
+    await app_service.mailbox_proved(session, user)
     await terms.record_given(
         session,
         user.id,
@@ -728,11 +743,15 @@ async def account_security(
         .scalars()
         .all()
     )
-    # What began with the sign-in that asks. Ending one staff app ends all of these
-    # (``sessions.end_sign_in``), so the page keeps them apart from other devices.
+    # What this browser opened: with the sign-in that asks, or with an earlier one here.
+    # "Sign out" ends all of these (``sessions.end_sign_in``), so the page keeps them
+    # apart from other devices.
     here = session_id_of(token) if token else None
     this_sign_in = {
         row.signed_in_at or row.created_at for row in sessions if row.id == here
+    }
+    this_browser = {
+        row.browser_id for row in sessions if row.id == here and row.browser_id
     }
     return AccountSecurityPublic(
         privileged_mfa_required=await service.holds_user_admin_key(session, user),
@@ -761,7 +780,8 @@ async def account_security(
                 ip_address=row.ip_address,
                 last_used_at=row.last_used_at,
                 expires_at=row.expires_at,
-                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in,
+                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in
+                or row.browser_id in this_browser,
             )
             for row in sessions
         ],

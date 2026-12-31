@@ -205,8 +205,8 @@ async def send_batch(session: AsyncSession, message: outbox.OutboxMessage) -> No
 async def still_wanted(session: AsyncSession, dedupe_key: str) -> bool:
     """Send-time check for a queued "now open" mail (called by the email sender).
 
-    False when the row is no longer confirmed on its app's list, or its address is
-    suppressed now. Keys of other mail return True, so the caller's other checks decide."""
+    False when the row is no longer confirmed on its app's list, its reader closed their
+    account since (#5140), or its address is suppressed now. Keys of other mail return True, so the caller's other checks decide."""
     parts = dedupe_key.split(":")
     if len(parts) != 3 or parts[0] != "app-open":
         return True
@@ -218,6 +218,8 @@ async def still_wanted(session: AsyncSession, dedupe_key: str) -> bool:
         session, row_id, app_waitlist.list_key(parts[1])
     )
     if row is None or row.email is None:
+        return False
+    if await service.waits_for_closed_account(session, row.id):
         return False
     return not await notification_service.is_suppressed(
         session=session, email=row.email

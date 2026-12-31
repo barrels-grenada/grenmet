@@ -21,6 +21,8 @@ export function getAuthConfig(): AuthConfig {
   };
 }
 
+export const getAuthAppUrl = () => getAuthConfig().authAppUrl;
+
 /**
  * Where Log out lands (ADR-0017). Returning straight to the app would sign the
  * browser back in through the live account session, so auth explains first.

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type {
+  AnswerPublic,
   CaseRiskGridPublic,
   IncidentCheckUpdate,
   IncidentDetail,
@@ -32,6 +33,8 @@ import {
 import { findMembership } from "@/lib/organisations";
 
 export interface Again {
+  /** The answer that a point of an inspection has now. */
+  answer?: AnswerPublic;
   /** The risk grid as it is now, when that is what changed. */
   grid?: CaseRiskGridPublic;
   now?: { label: string; text: string }[];
@@ -41,7 +44,13 @@ export interface Again {
 
 export type ActionResult =
   /** `to` is the page to show next, when it is not the form's own (encoded). */
-  | { kind: "ok"; message: string; to?: string }
+  | {
+      /** The person may not see the form's page any more: leave it at once. */
+      gone?: true;
+      kind: "ok";
+      message: string;
+      to?: string;
+    }
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }
@@ -55,7 +64,8 @@ export type ActionResult =
   | { kind: "no-log"; message: string }
   /** No clear answer came back: it may be saved. */
   | { kind: "unsure"; message: string }
-  | { kind: "failed"; message: string };
+  /** `refused`: the post was wrong, so sending it again as it is cannot help. */
+  | { kind: "failed"; message: string; refused?: true };
 
 export interface EntryInput {
   location?: string;
@@ -76,13 +86,24 @@ const FORBIDDEN =
 const CONFLICT =
   "The incident cannot do that now: it may be closed already, or a required checklist item is not done.";
 
+/** The API answered no. Anything else (no answer, a broken one) is a fault. */
+export function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof OpsApiError && error.status >= 400 && error.status < 500
+  );
+}
+
 export function failure(error: unknown): ActionResult {
   if (error instanceof OpsApiError) {
     if (error.status === 401) return { kind: "signed-out" };
     if (error.status === 403) return { kind: "forbidden", message: FORBIDDEN };
     if (error.status === 409) return { kind: "conflict", message: CONFLICT };
   }
-  return { kind: "failed", message: "That did not go through. Try again." };
+  const failed = {
+    kind: "failed",
+    message: "That did not go through. Try again.",
+  } as const;
+  return isRefusal(error) ? { ...failed, refused: true } : failed;
 }
 
 export async function organisationId(accessToken: string, slug: string) {

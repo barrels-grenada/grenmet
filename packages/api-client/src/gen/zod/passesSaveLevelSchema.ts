@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { passLevelInputSchema } from "./passLevelInputSchema.js";
+import { passLevelSaveSchema } from "./passLevelSaveSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -69,9 +70,9 @@ export const passesSaveLevelErrorSchema = z.union([
 ]);
 
 /**
- * PassLevelInput
+ * PassLevelSave
  */
-export const passesSaveLevelBodySchema = passLevelInputSchema;
+export const passesSaveLevelBodySchema = passLevelSaveSchema;
 
 export const passesSaveLevelHeadersSchema = z.object({
   "X-Barrels-Organisation": passesSaveLevelHeaderXBarrelsOrganisationSchema,

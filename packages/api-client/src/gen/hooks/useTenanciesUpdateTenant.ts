@@ -12,12 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { tenanciesUpdateTenant } from "../clients/tenanciesUpdateTenant.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { TenancyTenantInput } from "../models/TenancyTenantInput.js";
 import type { TenancyTenantPublic } from "../models/TenancyTenantPublic.js";
+import type { TenancyTenantUpdate } from "../models/TenancyTenantUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type TenanciesUpdateTenantOptions = {
-  body: TenancyTenantInput;
+  body: TenancyTenantUpdate;
   path: {
     tenant_id: string;
   };
@@ -67,7 +67,7 @@ export function tenanciesUpdateTenantMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/tenancies/org/tenants/{tenant_id}`
- * @description Replace the details of the company renting space.
+ * @description Replaces the company, or changes only the edited fields when seen is supplied. A stale edit returns 409.
  * @summary Update a tenant
  */
 export function useTenanciesUpdateTenant<TContext>(

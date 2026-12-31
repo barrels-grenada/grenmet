@@ -28,6 +28,7 @@ from tests.stores.budget_support import (
     director,
     general_manager,
     manager,
+    new_try,
     person,
     read,
     requester,
@@ -136,7 +137,7 @@ async def test_the_deputy_of_one_organisation_is_not_shown_to_or_set_by_another(
     deputy = await general_manager(db_async)
     outsider = await _outsider(db_async)
     url = f"{API}/budget-deputy"
-    named = {"user_id": str(deputy.id)}
+    named = {"user_id": str(deputy.id), "replaces": None}
 
     # Someone employed elsewhere cannot be named.
     refused = await async_client.put(url, headers=auth(outsider), json=named)
@@ -146,3 +147,21 @@ async def test_the_deputy_of_one_organisation_is_not_shown_to_or_set_by_another(
 
     theirs = await async_client.get(url, headers=auth(outsider))
     assert str(deputy.id) not in theirs.text
+
+
+async def test_a_budget_draft_cannot_be_filed_from_another_organisations_page(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    employee = await _outsider(db_async)
+    headers = new_try(employee)
+    url = f"{API}/budget-requests"
+    refused = await async_client.post(
+        url, headers={**headers, "X-Barrels-Organisation": "gaa"}, json=BODY
+    )
+    assert refused.status_code == 403, refused.text
+    assert (await async_client.get(url, headers=auth(employee))).json()["count"] == 0
+    saved = await async_client.post(
+        url, headers={**headers, "X-Barrels-Organisation": OTHER}, json=BODY
+    )
+    assert saved.status_code == 201, saved.text
+    assert saved.json()["organisation_id"] == OTHER

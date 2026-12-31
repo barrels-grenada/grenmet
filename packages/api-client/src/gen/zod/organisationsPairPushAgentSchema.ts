@@ -46,6 +46,12 @@ export const organisationsPairPushAgentStatus409Schema = apiErrorSchema;
 export const organisationsPairPushAgentStatus410Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const organisationsPairPushAgentStatus412Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -69,6 +75,7 @@ export const organisationsPairPushAgentErrorSchema = z.union([
   organisationsPairPushAgentStatus404Schema,
   organisationsPairPushAgentStatus409Schema,
   organisationsPairPushAgentStatus410Schema,
+  organisationsPairPushAgentStatus412Schema,
   organisationsPairPushAgentStatus422Schema,
   organisationsPairPushAgentStatus429Schema,
 ]);

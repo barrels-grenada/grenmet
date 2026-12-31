@@ -54,7 +54,7 @@ export interface NavUserSignOut {
 
 export interface NavUserProps {
   readonly links?: readonly NavUserLink[];
-  /** One or more sign-out choices ("Sign out", "Sign out of all apps"). */
+  /** One or more sign-out choices ("Sign out", "Sign out everywhere"). */
   readonly signOut: NavUserSignOut | readonly NavUserSignOut[];
   readonly user: NavUserData;
 }

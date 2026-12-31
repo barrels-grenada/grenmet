@@ -726,3 +726,40 @@ it("does not offer superuser account actions to ordinary staff", () => {
     screen.queryByRole("button", { name: "Activate account" })
   ).not.toBeInTheDocument();
 });
+
+it("offers nothing that opens an account which is switched off or deleted by its owner", async () => {
+  const blockers = ["inactive", "staff_approval"];
+  server.use(
+    http.get("http://localhost/api/v1/auth/onboarding/test-user", () =>
+      HttpResponse.json({
+        user_id: user.id,
+        email_verified: true,
+        password_setup_pending: false,
+        activation_pending: false,
+        can_issue_activation: false,
+        admin_activated: false,
+        apps: [
+          {
+            app: "gaa-admin",
+            label: "GMS Admin",
+            available: false,
+            requires_mfa_sign_in: false,
+            blockers,
+          },
+        ],
+      })
+    )
+  );
+  mount();
+  expect(
+    await screen.findByText(
+      "Account is disabled. Review this before enabling access."
+    )
+  ).toBeInTheDocument();
+  for (const name of ["Activate account", "Resend verification email"]) {
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  }
+  expect(
+    screen.queryByRole("link", { name: "Open Users" })
+  ).not.toBeInTheDocument();
+});

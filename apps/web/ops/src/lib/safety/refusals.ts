@@ -113,12 +113,12 @@ export function refusal(error: unknown): ActionResult {
       case 403:
         return { kind: "forbidden", message: why ?? FORBIDDEN };
       case 404:
-        return { kind: "failed", message: GONE };
+        return { kind: "failed", message: GONE, refused: true };
       case 409:
         return { kind: "conflict", message: why ?? CONFLICT };
       case 400:
       case 422:
-        return { kind: "failed", message: why ?? INVALID };
+        return { kind: "failed", message: why ?? INVALID, refused: true };
       default:
     }
   }

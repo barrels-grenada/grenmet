@@ -10,6 +10,22 @@ import { budgetRequestPublicSchema } from "./budgetRequestPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * X-Barrels-Organisation
+ * When supplied, must match the caller's current employer.
+ */
+export const storesCreateBudgetRequestHeaderXBarrelsOrganisationSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
+ * Idempotency-Key
+ * Required. Client-chosen key (for example a UUID) that makes a retried request safe.
+ */
+export const storesCreateBudgetRequestHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * BudgetRequestPublic
  */
 export const storesCreateBudgetRequestStatus201Schema =
@@ -69,3 +85,9 @@ export const storesCreateBudgetRequestErrorSchema = z.union([
  * Saves a draft; sending it for decision is a separate step (``submit``).
  */
 export const storesCreateBudgetRequestBodySchema = budgetRequestCreateSchema;
+
+export const storesCreateBudgetRequestHeadersSchema = z.object({
+  "X-Barrels-Organisation":
+    storesCreateBudgetRequestHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": storesCreateBudgetRequestHeaderIdempotencyKeySchema,
+});

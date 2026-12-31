@@ -4,18 +4,21 @@ Installed from the wxproducts manifest's ``registrations`` (see
 ``src/shift_records.py``). States only: no text and no author leaves here.
 """
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from src import shift_records
 from src.shift_records import ProductState, Unavailable, in_time
+from src.utils.timezones import GRENADA
 
 from . import database
 
 #: Far above what is issued in a few days; more would hide some, so it is refused.
 MAX_PRODUCTS = 500
+#: A draft without an issue time counts while somebody worked on it this shortly before.
+UNDATED_DRAFT = timedelta(days=1)
 
 
 async def product_states(first: date, last: date) -> list[ProductState]:
@@ -31,6 +34,7 @@ async def _product_states(first: date, last: date) -> list[ProductState]:
         raise Unavailable
     issued = func.coalesce(AuthoredProduct.draft["values"]["issuedAt"].astext, "")
     published = AuthoredProduct.published["values"]["issuedAt"].astext
+    worked_on = datetime.combine(first, time(), GRENADA) - UNDATED_DRAFT
     day_range = (first.isoformat(), last.isoformat())
     try:
         async with session:
@@ -45,7 +49,7 @@ async def _product_states(first: date, last: date) -> list[ProductState]:
                     )
                     .where(
                         or_(
-                            issued == "",
+                            and_(issued == "", AuthoredProduct.updated_at >= worked_on),
                             func.left(issued, 10).between(*day_range),
                             func.left(published, 10).between(*day_range),
                         )

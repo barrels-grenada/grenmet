@@ -185,6 +185,7 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.janitorial.register"),
     *_product("src.models_guidance.register"),
     NOTIFICATIONS,
+    *_product("src.guarding.register"),
     *_product("src.passes.register"),
     PAYMENTS,
     REWARDS,
@@ -197,6 +198,7 @@ DOMAINS: tuple[Domain, ...] = (
     *_product("src.wxproducts.register"),
     *_product("src.requests.register"),
     *_product("src.carpark.register"),
+    *_product("src.staff_tickets.register"),
 )
 
 if TYPE_CHECKING:
@@ -293,6 +295,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "auth.onboarding",
     "auth.modern",
     "auth.session_lock",
+    "auth.closed_accounts",
     "auth.passkeys",
     "auth.app",
     "auth.account_apps",
@@ -320,6 +323,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "workorders.org",
     "tenancies.org",
     "passes.org",
+    "guarding.org",
     "cases.org",
     "cases.public",
     "commerce.org",
@@ -338,6 +342,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "carpark.org",
     "carpark.public",
     "carpark.admin",
+    "staff_tickets.staff_tickets",
 )
 
 
@@ -446,6 +451,24 @@ def account_deletion_steps(
                     f"account deletion step {path!r} must live in src.{domain.name}"
                 )
             steps.append(resolve_function(path))
+    return steps
+
+
+def account_closure_steps(
+    domains: Iterable[Domain] = DOMAINS,
+) -> dict[str, tuple[Callable[..., Any], Callable[..., Any]]]:
+    """Each registered module's pause and resume for a closed account, by module name."""
+    steps: dict[str, tuple[Callable[..., Any], Callable[..., Any]]] = {}
+    for domain in domains:
+        if domain.account_closure is None:
+            continue
+        for path in domain.account_closure:
+            if not path.startswith(f"src.{domain.name}."):
+                raise ValueError(
+                    f"account closure step {path!r} must live in src.{domain.name}"
+                )
+        pause, resume = domain.account_closure
+        steps[domain.name] = (resolve_function(pause), resolve_function(resume))
     return steps
 
 

@@ -28,9 +28,20 @@ PERSON = re.compile(
 FREE = re.compile(
     r"(^|_)(note|notes|comment|comments|message|body|reason|description|details|text|remarks?"
     r"|payload|changes|snapshot|answers|data|meta|metadata|props|context|content|summary"
-    r"|reply|response|caption|alt|pdf|raw|html|statement|params)(_|$)",
+    r"|reply|response|caption|alt|pdf|raw|html|statement|params)(_|$)"
+    # What somebody reported or did, as in the staff tickets.
+    r"|^what$",
     re.I,
 )
+#: Free text whose name says nothing: as a pattern it would match many tables.
+NAMED = frozenset({"staff_tickets.ticket.place"})
+#: Columns whose name says nothing, and that still hold somebody's words or say something
+#: about a person. Named one by one, so the patterns stay narrow.
+ALSO: dict[str, tuple[str, ...]] = {
+    "guarding.report": ("action_taken", "outcome", "closed_alone"),
+    "guarding.shift": ("accepted_alone",),
+    "guarding.workplace": ("airport",),
+}
 #: Columns of these types hold a value; a UUID or integer link does not.
 VALUE_TYPES = (String, Text, JSON, LargeBinary, Date, INET)
 
@@ -53,7 +64,12 @@ def person_columns() -> dict[str, list[str]]:
         for column in table.columns:
             if column.foreign_keys or not _carries_value(column):
                 continue
-            if PERSON.search(column.name) or FREE.search(column.name):
+            if (
+                PERSON.search(column.name)
+                or FREE.search(column.name)
+                or f"{table.fullname}.{column.name}" in NAMED
+                or column.name in ALSO.get(table.fullname, ())
+            ):
                 found[table.fullname].append(column.name)
     return dict(found)
 

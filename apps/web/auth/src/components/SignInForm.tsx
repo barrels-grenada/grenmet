@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { signInAction } from "@/app/actions";
 import { initialSignInState } from "@/app/actions-types";
+import { AgreementLine } from "@/components/agreement-line";
 import { AskWhenSignedInField } from "@/components/ask-when-signed-in";
 import { CodeField } from "@/components/code-field";
 import {
   errorBoxClass,
+  inlineLinkClass,
   inputClass,
   labelClass,
   primaryButtonClass,
@@ -18,6 +20,7 @@ import {
 import { OrDivider } from "@/components/or-divider";
 import { PasswordField } from "@/components/password-field";
 import { GoogleSignInLink } from "@/components/sign-in-options";
+import { RESTORE_PATH } from "@/lib/closed-account";
 import { SIGN_IN_HREF, signInPath } from "@/lib/sign-in-links";
 
 interface SignInFormProps {
@@ -71,6 +74,14 @@ export function SignInForm({
         {state.error ? (
           <div className={errorBoxClass} role="alert">
             {state.error}
+            {state.closed ? (
+              <>
+                {" "}
+                <Link className={inlineLinkClass} href={RESTORE_PATH}>
+                  Restore your account
+                </Link>
+              </>
+            ) : null}
           </div>
         ) : null}
 
@@ -158,6 +169,7 @@ export function SignInForm({
         <>
           <OrDivider />
           <GoogleSignInLink returnTo={returnTo} />
+          <AgreementLine />
         </>
       )}
     </div>

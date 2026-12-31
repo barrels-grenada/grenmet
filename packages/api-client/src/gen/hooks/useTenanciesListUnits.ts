@@ -22,6 +22,7 @@ type TenanciesListUnitsOptions = {
   path?: never;
   query?: {
     q?: string | null;
+    unit_id?: string | null;
     page?: number;
     size?: number;
   };

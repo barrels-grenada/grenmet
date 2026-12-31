@@ -10,10 +10,9 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { reportError } from "@/lib/report-error";
-import { describePayrollFailure } from "../payroll-failure";
+import type { FormProblem } from "../form-problem";
+import { FormNotice, FormStepUp, problemFrom } from "../form-problem";
 import { parseMoneyToMinor } from "../payroll-money";
-import { PayrollProblem } from "../payroll-states";
 
 export interface EmployeeOption {
   name: string;
@@ -39,9 +38,7 @@ export function BasicPayForm({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [reason, setReason] = useState("");
-  const [problem, setProblem] = useState<{ text: string; mfa: boolean } | null>(
-    null
-  );
+  const [problem, setProblem] = useState<FormProblem>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,111 +77,107 @@ export function BasicPayForm({
         },
       });
       toast.success("Basic pay recorded");
-      setAmount("");
-      setReason("");
+      // Only what was saved: somebody may be typing the next one already.
+      setAmount((now) => (now === amount ? "" : now));
+      setReason((now) => (now === reason ? "" : now));
       router.refresh();
     } catch (error) {
-      const failure = describePayrollFailure(error);
-      if (failure.kind === "unexpected") {
-        reportError(error, "hr-payroll-basic-pay");
-      }
-      setProblem({ text: failure.message, mfa: failure.kind === "mfa" });
+      setProblem(problemFrom(error, "hr-payroll-basic-pay"));
     }
   }
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="basic-pay-employee">Employee</FieldLabel>
-          <NativeSelect
-            id="basic-pay-employee"
-            onChange={(e) => setUserId(e.target.value)}
-            value={userId}
-          >
-            <option value="">Choose an employee</option>
-            {employees.map((person) => (
-              <option key={person.user_id} value={person.user_id}>
-                {person.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="basic-pay-basis">Paid as</FieldLabel>
-          <NativeSelect
-            id="basic-pay-basis"
-            onChange={(e) => setBasis(e.target.value as PayBasis)}
-            value={basis}
-          >
-            <option value="SALARIED">Salary (monthly amount)</option>
-            <option value="HOURLY">Hourly rate</option>
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="basic-pay-amount">
-            {basis === "SALARIED"
-              ? "Monthly basic pay (XCD)"
-              : "Hourly rate (XCD)"}
-          </FieldLabel>
-          <Input
-            id="basic-pay-amount"
-            inputMode="decimal"
-            onChange={(e) => setAmount(e.target.value)}
-            value={amount}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="basic-pay-hours">
-            Standard hours per month
-          </FieldLabel>
-          <Input
-            id="basic-pay-hours"
-            inputMode="decimal"
-            onChange={(e) => setHours(e.target.value)}
-            value={hours}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="basic-pay-from">Starts on</FieldLabel>
-          <Input
-            id="basic-pay-from"
-            onChange={(e) => setFrom(e.target.value)}
-            type="date"
-            value={from}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="basic-pay-to">Ends on (optional)</FieldLabel>
-          <Input
-            id="basic-pay-to"
-            onChange={(e) => setTo(e.target.value)}
-            type="date"
-            value={to}
-          />
-        </Field>
-        <Field className="sm:col-span-2">
-          <FieldLabel htmlFor="basic-pay-reason">
-            Reason for the change (optional)
-          </FieldLabel>
-          <Input
-            id="basic-pay-reason"
-            onChange={(e) => setReason(e.target.value)}
-            value={reason}
-          />
-        </Field>
-      </div>
-      {problem ? (
-        <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
-          {problem.text}
-        </PayrollProblem>
-      ) : null}
-      <p className="text-muted-foreground text-xs">
-        Needs two-step verification. You cannot set your own pay.
-      </p>
-      <Button disabled={create.isPending} type="submit">
-        Save basic pay
-      </Button>
-    </form>
+    <div className="w-full space-y-3">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="basic-pay-employee">Employee</FieldLabel>
+            <NativeSelect
+              id="basic-pay-employee"
+              onChange={(e) => setUserId(e.target.value)}
+              value={userId}
+            >
+              <option value="">Choose an employee</option>
+              {employees.map((person) => (
+                <option key={person.user_id} value={person.user_id}>
+                  {person.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="basic-pay-basis">Paid as</FieldLabel>
+            <NativeSelect
+              id="basic-pay-basis"
+              onChange={(e) => setBasis(e.target.value as PayBasis)}
+              value={basis}
+            >
+              <option value="SALARIED">Salary (monthly amount)</option>
+              <option value="HOURLY">Hourly rate</option>
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="basic-pay-amount">
+              {basis === "SALARIED"
+                ? "Monthly basic pay (XCD)"
+                : "Hourly rate (XCD)"}
+            </FieldLabel>
+            <Input
+              id="basic-pay-amount"
+              inputMode="decimal"
+              onChange={(e) => setAmount(e.target.value)}
+              value={amount}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="basic-pay-hours">
+              Standard hours per month
+            </FieldLabel>
+            <Input
+              id="basic-pay-hours"
+              inputMode="decimal"
+              onChange={(e) => setHours(e.target.value)}
+              value={hours}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="basic-pay-from">Starts on</FieldLabel>
+            <Input
+              id="basic-pay-from"
+              onChange={(e) => setFrom(e.target.value)}
+              type="date"
+              value={from}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="basic-pay-to">Ends on (optional)</FieldLabel>
+            <Input
+              id="basic-pay-to"
+              onChange={(e) => setTo(e.target.value)}
+              type="date"
+              value={to}
+            />
+          </Field>
+          <Field className="sm:col-span-2">
+            <FieldLabel htmlFor="basic-pay-reason">
+              Reason for the change (optional)
+            </FieldLabel>
+            <Input
+              id="basic-pay-reason"
+              onChange={(e) => setReason(e.target.value)}
+              value={reason}
+            />
+          </Field>
+        </div>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <p className="text-muted-foreground text-xs">
+          Needs two-step verification. You cannot set your own pay.
+        </p>
+        <Button disabled={create.isPending} type="submit">
+          Save basic pay
+        </Button>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }

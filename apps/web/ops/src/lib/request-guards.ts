@@ -1,8 +1,20 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
+import { budgetFormPage } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
+import { fleetFormPage } from "@/lib/fleet/pages";
+import { airportQuery, securityFormPage } from "@/lib/guarding/pages";
+import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { passFormPage } from "@/lib/passes/pages";
 import { reportFormPage } from "@/lib/report-pages";
+import { requestFormPage } from "@/lib/requests/pages";
+import { tenancyFormPage } from "@/lib/tenancies/pages";
+import { ticketFormPage } from "@/lib/tickets/pages";
+import { workFormPage } from "@/lib/work/pages";
+
+/** The page that is asked for, set by `proxy.ts`: a layout does not know its address. */
+export const RETURN_TO_HEADER = "x-return-to";
 
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
@@ -38,6 +50,8 @@ const SAFETY_POST =
 
 /** Both session checks use the path because the proxy has no route params. */
 function formPage(pathname: string): string {
+  const ticket = ticketFormPage(pathname);
+  if (ticket) return ticket;
   const [, org, route] = ORG_POST.exec(pathname) ?? [];
   if (!(org && route) || org.length > 100) return "/";
   if (route === "incident" || route === "log-entry") return `/${org}`;
@@ -52,13 +66,28 @@ function formPage(pathname: string): string {
   if (issue) return `/${org}/safety/${issue[1]}`;
   if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
   if (LOG_AIRPORT_POST.test(route)) return `/${org}/log/airports`;
-  return reportFormPage(org, route) ?? "/";
+  return (
+    reportFormPage(org, route) ??
+    inspectionFormPage(org, route) ??
+    fleetFormPage(org, route) ??
+    passFormPage(org, route) ??
+    securityFormPage(org, route) ??
+    tenancyFormPage(org, route) ??
+    budgetFormPage(org, route) ??
+    workFormPage(org, route) ??
+    requestFormPage(org, route) ??
+    "/"
+  );
 }
 
 export function signInAfterPost(request: Request) {
-  const page = formPage(new URL(request.url).pathname);
+  const { pathname, searchParams } = new URL(request.url);
+  const page = formPage(pathname);
+  const query = page.endsWith("/security/reports/new")
+    ? airportQuery(searchParams.get("airport"))
+    : "";
   const url = new URL("/signin", getRequestOrigin(request.headers));
-  url.searchParams.set("returnTo", page);
+  url.searchParams.set("returnTo", page + query);
   const response = NextResponse.redirect(url, {
     headers: { "Cache-Control": "no-store" },
     status: 303,

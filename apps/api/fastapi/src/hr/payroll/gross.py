@@ -408,6 +408,7 @@ async def create_rate(
         session, actor, item.organisation_id, access.RATES_MANAGE
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     if payload.rate_kind == RateKind.HOURLY_MULTIPLIER and payload.multiplier is None:
         raise AppException("A multiplier rate needs a multiplier", 400)
     if payload.rate_kind == RateKind.FIXED_AMOUNT and payload.amount_minor is None:
@@ -504,6 +505,7 @@ async def create_basic_pay(
         session, actor, payload.organisation_id, access.RATES_MANAGE
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     if actor.id == payload.user_id:
         raise AppException("You cannot set your own basic pay", 403)
     employment = await session.scalar(

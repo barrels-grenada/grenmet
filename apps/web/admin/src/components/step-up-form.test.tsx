@@ -13,6 +13,7 @@ const action = vi.hoisted(() => ({
 vi.mock("@/app/(console)/step-up-actions", () => action);
 
 const HEADING = "Confirm it's you";
+const PASSKEY = /passkey/u;
 const OPENED = { stepUp: true };
 
 function codeInput(): HTMLInputElement {
@@ -29,6 +30,15 @@ beforeEach(() => {
 });
 
 describe("StepUpForm", () => {
+  it("offers no passkey where the API takes none", () => {
+    render(<StepUpForm passkey={false} />);
+    expect(codeInput()).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Use your passkey" })
+    ).toBeNull();
+    expect(screen.queryByText(PASSKEY)).toBeNull();
+  });
+
   it("submits the six-digit code to the step-up action", async () => {
     action.verifyStepUpAction.mockResolvedValue({ outcome: "verified" });
     render(<StepUpForm />);
@@ -168,7 +178,37 @@ describe("StepUpForm", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
-  it("re-opens after a Cancel with no earlier result", async () => {
+  it("leaves only the result, and the button to press again, after a right code", async () => {
+    action.verifyStepUpAction.mockResolvedValue({
+      outcome: "verified",
+      minutes: 10,
+    });
+    const onVerified = vi.fn();
+    function Host({ open }: { open: boolean }) {
+      return (
+        <main>
+          <button type="button">Create flag</button>
+          {open ? (
+            <StepUpForm attempt={OPENED} onVerified={onVerified} />
+          ) : null}
+        </main>
+      );
+    }
+    const { rerender } = render(<Host open={false} />);
+    const opener = screen.getByRole("button", { name: "Create flag" });
+    opener.focus();
+    rerender(<Host open />);
+
+    submit("123456");
+
+    await waitFor(() => expect(onVerified).toHaveBeenCalledTimes(1));
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Verified for 10");
+    expect(opener).toHaveFocus();
+  });
+
+  it("opens again after a right code, with no earlier result", async () => {
     action.verifyStepUpAction.mockResolvedValue({
       outcome: "verified",
       minutes: 10,
@@ -178,7 +218,6 @@ describe("StepUpForm", () => {
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent("Verified")
     );
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     rerender(<StepUpForm attempt={{ stepUp: true }} />);
 

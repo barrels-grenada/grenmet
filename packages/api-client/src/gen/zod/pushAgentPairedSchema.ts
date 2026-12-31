@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { pushAgentPurposeSchema } from "./pushAgentPurposeSchema.js";
 
 /**
  * PushAgentPaired
@@ -21,6 +22,11 @@ export const pushAgentPairedSchema = z.object({
    * Label
    */
   label: z.string(),
+  purpose: z.union([pushAgentPurposeSchema, z.null().nullable()]).optional(),
+  /**
+   * Binding Id
+   */
+  binding_id: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Device Token
    * The device credential, sent as `Authorization: Bearer <token>`. Shown once; only its hash is stored.

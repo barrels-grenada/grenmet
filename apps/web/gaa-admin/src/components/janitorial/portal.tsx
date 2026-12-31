@@ -61,6 +61,8 @@ export function JanitorHeader({
   );
 }
 
+export const NOTHING_TO_SHOW = "Nothing to show for your buildings.";
+
 const SITE_NAMES: Record<SiteCode, string> = {
   GND: "MBIA",
   CRU: "Lauriston",
@@ -147,6 +149,11 @@ export function AppaBadge({ level }: { level: number | null }) {
     </Badge>
   );
 }
+
+/** What somebody reads who sees nothing because they hold no building. */
+export const NO_BUILDING = "No building is assigned to you";
+export const ASK_FOR_BUILDING =
+  "Ask a Janitorial manager to give you a building on the Staff page.";
 
 export function InactiveBadge({ active }: { active: boolean }) {
   return active ? null : <Badge variant="light-light">Inactive</Badge>;

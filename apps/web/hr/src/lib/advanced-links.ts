@@ -16,24 +16,9 @@ export const ADVANCED_LINKS: readonly AdvancedLink[] = [
     path: "/hr-setup",
   },
   {
-    description: "Pay periods, pay rates, tables, deductions and exports.",
-    label: "Payroll",
-    path: "/hr/payroll",
-  },
-  {
-    description: "Importing a terminal export file.",
-    label: "Terminal export import",
-    path: "/hr/terminal",
-  },
-  {
     description: "HR forms and their submissions.",
     label: "Forms",
     path: "/hr/forms",
-  },
-  {
-    description: "Parking allocations.",
-    label: "Parking",
-    path: "/hr/parking",
   },
   {
     description: "HR reports.",

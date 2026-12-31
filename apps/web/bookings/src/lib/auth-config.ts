@@ -23,3 +23,17 @@ export function getAuthConfig(): AuthConfig {
     sessionCookieName: env.BOOKINGS_SESSION_COOKIE_NAME,
   };
 }
+
+/** Auth's page after a sign-out: it says whether this browser is still signed in. */
+export function getSignedOutUrl(): string {
+  const url = new URL("/signed-out", getAuthConfig().authAppUrl);
+  url.searchParams.set("app", APP_NAME);
+  return url.toString();
+}
+
+/** The same page for a sign-out that was not confirmed: it says so and offers it again. */
+export function getSignOutFailedUrl(): string {
+  const url = new URL(getSignedOutUrl());
+  url.searchParams.set("done", "not-ended");
+  return url.toString();
+}

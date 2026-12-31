@@ -56,6 +56,23 @@ describe("AccountButton", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it.each([
+    [502, "You may still be signed in"],
+    [409, "Nobody was signed out"],
+  ] as const)(
+    "explains a failed sign-out (%s) and stays on the page",
+    async (status, message) => {
+      const send = respond({ signedIn: true, accountId: "ada", notice: true });
+      render(<AccountButton appLabel="Signal" />);
+      const button = await screen.findByRole("button", { name: "Sign out" });
+      send.mockResolvedValue(new Response(null, { status }));
+      fireEvent.click(button);
+      expect((await screen.findByRole("alert")).textContent).toContain(message);
+      const body = send.mock.calls[1]?.[1]?.body as FormData;
+      expect(body.get("account")).toBe("ada");
+    }
+  );
+
   it("treats an unreachable status route as signed out", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     render(<AccountButton appLabel="Signal" />);

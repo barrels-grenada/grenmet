@@ -206,6 +206,15 @@ ORGANISATION = frozenset(
         "fleet.vehicle",
         "fleet.vehicle_check",
         "fleet.vehicle_event",
+        "guarding.duty",
+        "guarding.patrol",
+        "guarding.post",
+        "guarding.report",
+        "guarding.report_note",
+        "guarding.round",
+        "guarding.round_point",
+        "guarding.shift",
+        "guarding.workplace",
         "hr.absentee_report",
         "hr.approval_action_log",
         "hr.attendance_correction",
@@ -276,6 +285,7 @@ ORGANISATION = frozenset(
         "org.public_site",
         "org.upload",
         "organisation_position",
+        "passes.conditions",
         "payments.connected_account",
         "payments.dispute",
         "payments.ledger_entry",
@@ -288,6 +298,11 @@ ORGANISATION = frozenset(
         "rewards.review_flag",
         "rewards.trail",
         "rewards.venue",
+        # What staff report (`what`, `place`) and answer; nothing about the person is
+        # asked, but the words can name somebody. It goes two
+        # years after the ticket closes (`staff_tickets/jobs.py`); an open one stays.
+        "staff_tickets.ticket",
+        "staff_tickets.ticket_event",
         "stores.budget_request",
         "stores.budget_request_decision",
         "stores.item",
@@ -598,6 +613,7 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
         "number",
         "valid_from",
         "valid_to",
+        "previous_valid_to",
     ),
     "inspections.inspection": (
         "id",

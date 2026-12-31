@@ -24,12 +24,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-414 variables.
+415 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `60` |
 | `ACCOUNT_APP_URL` | api: auth; web: account, auth, bookings | no | no | api auth, web account, web bookings: `"http://localhost:3018"`; web auth: unset |
+| `ACCOUNT_RESTORE_DAYS` | api: auth | no | no | `30` |
 | `ACCOUNT_SESSION_COOKIE_NAME` | web: account | no | no | `"account_session"` |
 | `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | hidden (secret) |
 | `ACCOUNT_SSO_ENABLED` | web: auth | no | no | unset |
@@ -204,7 +205,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `INTERNAL_CALLER_NETWORK` | api: settings | no | no | `"172.31.250.0/24"` |
 | `JANITORIAL_DATABASE_URL` | api: janitorial | yes | no | hidden (secret) |
 | `JANITORIAL_DB_NAME` | api: janitorial/migrations/env | no | no | computed |
-| `JANITOR_APP_URL` | api: auth; web: gaa-admin | no | no | api auth: `"https://janitor.barrels.gd"`; web gaa-admin: unset |
+| `JANITOR_APP_URL` | api: auth; web: gaa-admin, ops | no | no | api auth: `"https://janitor.barrels.gd"`; web gaa-admin, web ops: unset |
 | `LEARN_SITE_URL` | web: learn | no | no | see `apps/web/learn/src/env.ts` |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | api: auth | no | no | `900` |
 | `LOGIN_LOCKOUT_SECONDS` | api: auth | no | no | `900` |
@@ -279,7 +280,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OPEN_METEO_ENABLED` | api: forecast_verification | no | no | `false` |
 | `OPEN_METEO_READ_TIMEOUT_SECONDS` | api: forecast_verification | no | no | `30.0` |
 | `OPEN_METEO_STALE_AFTER_HOURS` | api: forecast_verification | no | no | `50` |
-| `OPS_APP_URL` | api: auth | no | no | `"http://localhost:3044"` |
+| `OPS_APP_URL` | api: auth; web: gaa-admin | no | no | api auth: `"http://localhost:3044"`; web gaa-admin: unset |
 | `OPS_SESSION_COOKIE_NAME` | web: ops | no | no | `"ops_session"` |
 | `OPS_SSO_CLIENT_SECRET` | api: auth; web: ops | yes | no | hidden (secret) |
 | `ORG_PUSH_AGENTS_ENABLED` | api: organisations | no | no | `false` |

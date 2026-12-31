@@ -3,7 +3,7 @@ import { env } from "@/lib/env";
 
 /**
  * Registry key in apps/api/fastapi/src/auth/apps.py (ADR-0017). The site has no
- * account button; sign-in exists only for forms that need an account, such as the
+ * account button; sign-in, and the sign-out beside it, exist only for forms that need an account, such as the
  * climate data request.
  */
 export const APP_NAME = "weather";

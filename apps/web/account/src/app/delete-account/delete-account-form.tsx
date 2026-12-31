@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { unstable_rethrow } from "next/navigation";
 import {
   startTransition,
   useActionState,
@@ -14,16 +15,35 @@ import {
   inputClass,
   labelClass,
 } from "@/components/form-styles";
+import type { DeleteAccountState } from "@/lib/delete-account";
 import {
   CONFIRM_FIELD,
+  DAYS_FIELD,
   DELETE_CONFIRMATION,
   DELETE_IDLE,
+  DELETE_UNKNOWN,
   ERASE_FIELD,
   isDeleteConfirmed,
 } from "@/lib/delete-account";
 import { ACCOUNT_FIELD } from "@/lib/page-account";
+import { reportError } from "@/lib/report-error";
 import { useHydrated } from "@/lib/use-hydrated";
 import { deleteMyAccountAction } from "./actions";
+
+/** The answer can get lost on the way: the page stays, and says what is not known. */
+async function deleteOrSayUnknown(
+  previous: DeleteAccountState,
+  formData: FormData
+): Promise<DeleteAccountState> {
+  try {
+    return await deleteMyAccountAction(previous, formData);
+  } catch (error) {
+    // The way to "Your account is closed" is a redirect.
+    unstable_rethrow(error);
+    reportError(error, "account-delete");
+    return { status: "error", message: DELETE_UNKNOWN };
+  }
+}
 
 /**
  * The typed confirmation, the opt-in erase of business contact records, and
@@ -31,14 +51,17 @@ import { deleteMyAccountAction } from "./actions";
  */
 export function DeleteAccountForm({
   account,
+  days = 0,
   email,
 }: {
   /** The id of the account that the page was opened for: no other is deleted. */
   readonly account: string;
+  /** Days in which it can be restored; 0 when it is wiped at once. */
+  readonly days?: number;
   readonly email: string;
 }) {
   const [state, formAction, pending] = useActionState(
-    deleteMyAccountAction,
+    deleteOrSayUnknown,
     DELETE_IDLE
   );
   const [typed, setTyped] = useState("");
@@ -56,6 +79,12 @@ export function DeleteAccountForm({
 
   return (
     <div className="max-w-md space-y-5">
+      <noscript>
+        <p className={errorBoxClass}>
+          Deleting your account needs JavaScript. Turn it on for this site, or
+          open this page in another browser.
+        </p>
+      </noscript>
       {state.status === "reauth" && confirmedFor !== state ? (
         <ConfirmItsYou
           hasPassword={state.hasPassword}
@@ -75,6 +104,7 @@ export function DeleteAccountForm({
           </div>
         ) : null}
         <input name={ACCOUNT_FIELD} type="hidden" value={account} />
+        <input name={DAYS_FIELD} type="hidden" value={days} />
         <input name={ERASE_FIELD} type="hidden" value={erase ? "on" : ""} />
         <div className="flex items-start gap-3">
           <input
@@ -106,7 +136,10 @@ export function DeleteAccountForm({
           />
           <p className="text-muted-foreground text-sm" id={hintId}>
             This deletes the account of{" "}
-            <span className="wrap-anywhere">{email}</span>. It cannot be undone.
+            <span className="wrap-anywhere">{email}</span>.{" "}
+            {days > 0
+              ? `You can restore it for ${days} days. After that it cannot be undone.`
+              : "It cannot be undone."}
           </p>
         </div>
         <Button

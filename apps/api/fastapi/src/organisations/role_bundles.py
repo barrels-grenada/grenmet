@@ -331,6 +331,50 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "passes.visitors.read",
             }
         ),
+        # Security shifts. A ladder: each role holds the one before it. All grant-only.
+        "guarding-officer": frozenset(
+            {
+                "guarding.board.read",
+                "guarding.duties.write",
+                "guarding.rounds.write",
+                "guarding.reports.write",
+            }
+        ),
+        "guarding-supervisor": frozenset(
+            {
+                "guarding.board.read",
+                "guarding.duties.write",
+                "guarding.rounds.write",
+                "guarding.reports.write",
+                "guarding.duties.assign",
+                "guarding.people.read",
+                "guarding.reports.read",
+                "guarding.reports.link",
+                "guarding.reports.close",
+                "guarding.shifts.start",
+                "guarding.shifts.handover",
+                "guarding.shifts.accept",
+            }
+        ),
+        "guarding-manager": frozenset(
+            {
+                "guarding.board.read",
+                "guarding.duties.write",
+                "guarding.rounds.write",
+                "guarding.reports.write",
+                "guarding.duties.assign",
+                "guarding.people.read",
+                "guarding.reports.read",
+                "guarding.reports.link",
+                "guarding.reports.close",
+                "guarding.shifts.start",
+                "guarding.shifts.handover",
+                "guarding.shifts.accept",
+                "guarding.setup.read",
+                "guarding.setup.manage",
+                "guarding.history.read",
+            }
+        ),
         # Keys and vehicles (#1873). Ordinary keys; only what a key opens is grant-only,
         # so that role stands alone.
         "fleet-driver": frozenset(
@@ -446,6 +490,27 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "inspections.plans.read",
                 "inspections.inspections.read",
                 "inspections.findings.read",
+            }
+        ),
+        # Reads every inspection and finding, also those about a person's work, and changes
+        # nothing. Given by name for the time of an audit, never by default, together with
+        # "workorders-auditor" (a role belongs to one product).
+        "inspections-auditor": frozenset(
+            {
+                "inspections.templates.read",
+                "inspections.plans.read",
+                "inspections.inspections.read",
+                "inspections.persons.read",
+                "inspections.findings.read",
+                "inspections.results.read",
+            }
+        ),
+        "workorders-auditor": frozenset(
+            {
+                "workorders.orders.read",
+                "workorders.assets.read",
+                "workorders.templates.read",
+                "workorders.schedules.read",
             }
         ),
         # Requests (#1892). The desk works the inbox; assistance, approval and one
@@ -948,6 +1013,18 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Security desk",
             "Issue, check and receive passes and record losses and visits.",
         ),
+        "guarding-officer": (
+            "Security officer",
+            "Take a post, walk patrol rounds and write security reports. The Security manager also chooses the airport.",
+        ),
+        "guarding-supervisor": (
+            "Security supervisor",
+            "Officer work, plus run and hand over shifts, place people and close reports. The Security manager also chooses the airport.",
+        ),
+        "guarding-manager": (
+            "Security shift manager",
+            "Supervisor work at every airport, plus set up posts and patrols, choose who works where and read the change history.",
+        ),
         "fleet-driver": (
             "Driver",
             "Read and check vehicles, report faults and hand over your keys.",
@@ -996,6 +1073,14 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "inspections-viewer": (
             "Inspection viewer",
             "Read checklists, plans, inspections and findings.",
+        ),
+        "inspections-auditor": (
+            "Inspection auditor",
+            "Read every inspection and finding, also those about a person's work. Changes nothing.",
+        ),
+        "workorders-auditor": (
+            "Work order auditor",
+            "Read every work order, asset, template and schedule. Changes nothing.",
         ),
         "requests-officer": (
             "Requests officer",

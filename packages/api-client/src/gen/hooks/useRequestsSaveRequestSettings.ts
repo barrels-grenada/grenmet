@@ -40,7 +40,7 @@ export function requestsSaveRequestSettingsMutationOptions<TContext = unknown>(
   return mutationOptions<
     RequestSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RequestsSaveRequestSettingsOptions,
     TContext
@@ -59,7 +59,7 @@ export function requestsSaveRequestSettingsMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/requests/org/settings`
- * @description Replaces every setting. A form is public once its kind is open.
+ * @description Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.
  * @summary Save the request settings
  */
 export function useRequestsSaveRequestSettings<TContext>(
@@ -67,7 +67,7 @@ export function useRequestsSaveRequestSettings<TContext>(
     mutation?: UseMutationOptions<
       RequestSettingsPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
       RequestsSaveRequestSettingsOptions,
       TContext
@@ -96,7 +96,7 @@ export function useRequestsSaveRequestSettings<TContext>(
   ) as UseMutationOptions<
     RequestSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RequestsSaveRequestSettingsOptions,
     TContext
@@ -105,7 +105,7 @@ export function useRequestsSaveRequestSettings<TContext>(
   return useMutation<
     RequestSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RequestsSaveRequestSettingsOptions,
     TContext
@@ -119,7 +119,7 @@ export function useRequestsSaveRequestSettings<TContext>(
   ) as UseMutationResult<
     RequestSettingsPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     RequestsSaveRequestSettingsOptions,
     TContext

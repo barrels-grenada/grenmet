@@ -5,8 +5,8 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { custodySchema } from "./custodySchema.js";
 import { keyEventPublicSchema } from "./keyEventPublicSchema.js";
-import { keyStepSchema } from "./keyStepSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -75,9 +75,9 @@ export const fleetFoundKeyErrorSchema = z.union([
 ]);
 
 /**
- * KeyStep
+ * Custody
  */
-export const fleetFoundKeyBodySchema = keyStepSchema;
+export const fleetFoundKeyBodySchema = custodySchema;
 
 export const fleetFoundKeyPathSchema = z.object({
   key_id: fleetFoundKeyPathKeyIdSchema,

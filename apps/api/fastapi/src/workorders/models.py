@@ -48,6 +48,8 @@ class WorkOrderStep(str, Enum):
     CANCELLED = "cancelled"
     EDITED = "edited"
     FINDING_SOLVED = "finding_solved"
+    FINDING_CHANGED = "finding_changed"
+    FINDING_ACCEPTED = "finding_accepted"
 
 
 class WorkOrderRow:
@@ -173,6 +175,8 @@ class WorkOrder(WorkOrderRow, Base):
         sa.String(20), default=WorkOrderStatus.OPEN.value
     )
     version: Mapped[int] = mapped_column(default=1)
+    #: The last version its source was told; an edit raises only ``version``.
+    announced_version: Mapped[int | None]
     waiting_reason: Mapped[str | None] = mapped_column(sa.String(500))
     waiting_until: Mapped[date | None]
     waiting_since: Mapped[datetime | None]
@@ -186,6 +190,11 @@ class WorkOrder(WorkOrderRow, Base):
     source_id: Mapped[str | None] = mapped_column(sa.String(100))
     #: The newest request this order answers; every message about it carries this.
     request_id: Mapped[str | None] = mapped_column(sa.String(100))
+    #: What the source said last. Its next news changes the order only where this
+    #: differs, so what a person set on the order stays.
+    source_change: Mapped[int | None]
+    source_priority: Mapped[str | None] = mapped_column(sa.String(10))
+    source_solve_before: Mapped[date | None]
     schedule_id: Mapped[str | None] = mapped_column(
         sa.ForeignKey("workorders.schedule.id")
     )
@@ -233,6 +242,9 @@ class WorkOrderCheck(WorkOrderRow, Base):
     done_by: Mapped[uuid.UUID | None]
     done_at: Mapped[datetime | None]
     done_recorded_at: Mapped[datetime | None]
+    #: When it was last set or cleared, by the clock of whoever did it. An older change
+    #: that arrives later is left out.
+    changed_at: Mapped[datetime | None]
 
 
 class WorkOrderLine(WorkOrderRow, Base):

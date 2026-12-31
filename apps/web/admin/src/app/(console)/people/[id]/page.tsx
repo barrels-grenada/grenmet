@@ -3,11 +3,13 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
 import {
   PersonAssignments,
   PersonRoles,
 } from "@/components/people/person-panels";
+import { RestoreAccount } from "@/components/people/restore-account";
 import { StaffOnly } from "@/components/staff-only";
 import { StepUpPrompt } from "@/components/step-up-prompt";
 import {
@@ -17,7 +19,7 @@ import {
   listRoles,
 } from "@/lib/roles-api";
 import { unreadable } from "@/lib/roles-errors";
-import { isUuid, roleNoticeFor } from "@/lib/roles-form";
+import { isUuid, roleNoticeFor, SIGN_IN_AGAIN_MESSAGE } from "@/lib/roles-form";
 import { requireGate } from "@/lib/staff-gate";
 
 export const metadata: Metadata = { title: "Person" };
@@ -29,14 +31,34 @@ function one(value: string | string[] | undefined): string | undefined {
   return (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
 }
 
-type Section<T> = { ok: true; value: T } | { message: string; ok: false };
+type Section<T> =
+  | { ok: true; value: T }
+  | { message: string; notAllowed: boolean; ok: false };
+
+const PERSON_NOT_IN_ROLE =
+  "Your role does not show this person. A superuser can open it.";
+const REST_NOT_IN_ROLE =
+  "Your role does not show everything about this person. A superuser can see the rest.";
+
+/** To a limited administrator a refusal is no fault: signing in again changes nothing. */
+function isNotAllowed(message: string, isSuperuser: boolean): boolean {
+  return !isSuperuser && message === SIGN_IN_AGAIN_MESSAGE;
+}
 
 /** One read that may fail on its own. API refusals become a message for that section. */
-async function section<T>(work: Promise<T>): Promise<Section<T>> {
+async function section<T>(
+  work: Promise<T>,
+  isSuperuser: boolean
+): Promise<Section<T>> {
   try {
     return { ok: true, value: await work };
   } catch (error) {
-    return { message: unreadable(error, "admin-people"), ok: false };
+    const message = unreadable(error, "admin-people");
+    return {
+      message,
+      notAllowed: isNotAllowed(message, isSuperuser),
+      ok: false,
+    };
   }
 }
 
@@ -45,6 +67,37 @@ function Unavailable({ message }: { message: string }) {
     <p className="text-destructive text-sm" role="alert">
       {message}
     </p>
+  );
+}
+
+function NotAllowed({ message }: { message: string }) {
+  return <p className="text-muted-foreground text-sm">{message}</p>;
+}
+
+/** A section the role does not show is left out; one sentence at the end says so. */
+function isShown(part: Section<unknown>): boolean {
+  return part.ok || !part.notAllowed;
+}
+
+function PersonSection<T>({
+  children,
+  id,
+  part,
+  title,
+}: {
+  children: (value: T) => ReactNode;
+  id: string;
+  part: Section<T>;
+  title: string;
+}) {
+  if (!isShown(part)) return null;
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <h2 className="text-lg font-semibold" id={id}>
+        {title}
+      </h2>
+      {part.ok ? children(part.value) : <Unavailable message={part.message} />}
+    </section>
   );
 }
 
@@ -71,9 +124,41 @@ function OrganisationList({
   );
 }
 
-function statusOf(user: { is_active: boolean; registration_pending: boolean }) {
-  if (!user.is_active) return "Inactive";
+function statusOf(user: {
+  closed_until?: string | null;
+  is_active: boolean;
+  registration_pending: boolean;
+}) {
+  if (!user.is_active) {
+    return user.closed_until ? "Deleted by its owner" : "Inactive";
+  }
   return user.registration_pending ? "Pending approval" : "Active";
+}
+
+function ClosedAccount({
+  canRestore,
+  user,
+}: {
+  canRestore: boolean;
+  user: Awaited<ReturnType<typeof getUser>>;
+}) {
+  if (user.is_active || !user.closed_until || !user.closure_id) return null;
+  if (!canRestore) {
+    return (
+      <p className="max-w-2xl rounded-md border p-4 text-sm">
+        The owner deleted this account. A superuser can restore it until it is
+        erased.
+      </p>
+    );
+  }
+  return (
+    <RestoreAccount
+      closedUntil={user.closed_until}
+      closureId={user.closure_id}
+      email={user.email}
+      userId={user.id}
+    />
+  );
 }
 
 export default async function PersonPage({
@@ -95,19 +180,25 @@ export default async function PersonPage({
     user = await getUser(token, id);
   } catch (error) {
     if (isAuthApiError(error) && error.status === 404) notFound();
-    return <Unavailable message={unreadable(error, "admin-people")} />;
+    const message = unreadable(error, "admin-people");
+    return isNotAllowed(message, gate.isSuperuser) ? (
+      <NotAllowed message={PERSON_NOT_IN_ROLE} />
+    ) : (
+      <Unavailable message={message} />
+    );
   }
 
   const [roles, assignments, listing] = await Promise.all([
-    section(listRoles(token)),
-    section(listRoleAssignments(token, id)),
+    section(listRoles(token), gate.isSuperuser),
+    section(listRoleAssignments(token, id), gate.isSuperuser),
     section(
       listPeople(token, { page: 1, search: user.email, size: 50 }).then(
         (page) =>
           page.data.find(
             (row) => row.email.toLowerCase() === user.email.toLowerCase()
           ) ?? null
-      )
+      ),
+      gate.isSuperuser
     ),
   ]);
   const noticeCode = one((await searchParams).notice);
@@ -149,48 +240,43 @@ export default async function PersonPage({
         </p>
       ) : null}
 
-      <section aria-labelledby="orgs-heading" className="space-y-3">
-        <h2 className="text-lg font-semibold" id="orgs-heading">
-          Organisations
-        </h2>
-        {listing.ok ? (
-          <OrganisationList organisations={row?.organisations ?? []} />
-        ) : (
-          <Unavailable message={listing.message} />
-        )}
-      </section>
+      <ClosedAccount canRestore={gate.isSuperuser} user={user} />
 
-      <section aria-labelledby="roles-heading" className="space-y-3">
-        <h2 className="text-lg font-semibold" id="roles-heading">
-          Console roles
-        </h2>
-        {roles.ok ? (
+      <PersonSection id="orgs-heading" part={listing} title="Organisations">
+        {(person) => (
+          <OrganisationList organisations={person?.organisations ?? []} />
+        )}
+      </PersonSection>
+
+      <PersonSection id="roles-heading" part={roles} title="Console roles">
+        {({ data }) => (
           <PersonRoles
             assignedRoleIds={assignedRoleIds}
             heldNames={row ? new Set(row.role_names) : undefined}
-            roles={roles.value.data}
+            roles={data}
             userId={id}
           />
-        ) : (
-          <Unavailable message={roles.message} />
         )}
-      </section>
+      </PersonSection>
 
-      <section aria-labelledby="assign-heading" className="space-y-3">
-        <h2 className="text-lg font-semibold" id="assign-heading">
-          Organisation roles
-        </h2>
-        {assignments.ok ? (
+      <PersonSection
+        id="assign-heading"
+        part={assignments}
+        title="Organisation roles"
+      >
+        {({ data }) => (
           <PersonAssignments
-            assignments={assignments.value.data}
+            assignments={data}
             organisationNames={organisationNames}
             roleNames={roleNames}
             userId={id}
           />
-        ) : (
-          <Unavailable message={assignments.message} />
         )}
-      </section>
+      </PersonSection>
+
+      {[listing, roles, assignments].every(isShown) ? null : (
+        <NotAllowed message={REST_NOT_IN_ROLE} />
+      )}
     </>
   );
 }

@@ -27,7 +27,7 @@ type TenanciesIssueItemResponses = {
 
 /**
  * `POST /api/v1/tenancies/org/items`
- * @description Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.
+ * @description Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409. The same handout sent again with the same Idempotency-Key answers the first one.
  * @summary Issue keys or equipment
  */
 export function tenanciesIssueItem<ThrowOnError extends boolean = true>(
@@ -38,6 +38,7 @@ export function tenanciesIssueItem<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

@@ -252,6 +252,22 @@ async def test_no_answer_is_not_an_answer(
     assert {row.list: row.answered_at for row in rows} == {"metar": NOW, "taf": later}
 
 
+async def test_a_report_that_cannot_be_read_is_logged_and_the_others_count(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger=report_lookup.logger.name)
+    broken = [{"rawOb": METAR}, {"rawOb": "METAR TGPY 2415Z 09012KT"}]
+    nil = [{"rawTAF": TAF}, {"rawTAF": "TAF AMD TGPY 241700Z 2418/2518 CNL"}]
+    assert await report_lookup.run(db_async, now=NOW, client=_site(broken, nil)) == 2
+    await db_async.commit()
+    rows = (await db_async.scalars(select(ReportLookup))).all()
+    assert {row.list: row.answered_at for row in rows} == {"metar": NOW, "taf": NOW}
+    # A cancelled or missing report is no fault, so only the first list says anything.
+    assert [r.getMessage() for r in caplog.records if "could not read" in r.msg] == [
+        "aviationmet report lookup could not read 1 of 2 reports in the metar list"
+    ]
+
+
 async def test_an_answer_that_never_ends_is_given_up(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

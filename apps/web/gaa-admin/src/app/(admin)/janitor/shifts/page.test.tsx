@@ -22,14 +22,23 @@ import {
   managerAccess,
   shiftBoard,
   staffList,
+  viewerAccess,
 } from "@/lib/janitorial/test-fixtures";
 import JanitorShiftsPage from "./page";
 
+const NO_BUILDING_HERE = /No building is assigned to you at this airport/u;
 const CANCEL_MARIA = /^Cancel Maria Joseph/u;
 
-async function renderPage(params: Record<string, string>) {
-  queries.getJanitorialAccess.mockResolvedValue(managerAccess);
-  queries.getJanitorialCatalogue.mockResolvedValue(catalogue);
+async function renderPage(
+  params: Record<string, string>,
+  access: Partial<typeof managerAccess> = {},
+  buildings = catalogue.buildings
+) {
+  queries.getJanitorialAccess.mockResolvedValue({
+    ...managerAccess,
+    ...access,
+  });
+  queries.getJanitorialCatalogue.mockResolvedValue({ ...catalogue, buildings });
   queries.getJanitorialShiftBoard.mockResolvedValue(shiftBoard);
   queries.getJanitorialStaff.mockResolvedValue(staffList);
   const page = await JanitorShiftsPage({
@@ -55,6 +64,34 @@ describe("JanitorShiftsPage", () => {
       "href",
       "/janitor/shifts?site=GND&week=2026-10-12"
     );
+  });
+
+  it("says so at an airport where the reader has no building", async () => {
+    await renderPage(
+      { site: "GND", week: "2026-10-07" },
+      { buildingIds: [9] },
+      []
+    );
+    expect(screen.getByText(NO_BUILDING_HERE)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add zone" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not infer missing access from an empty board", async () => {
+    queries.getJanitorialAccess.mockResolvedValueOnce(viewerAccess);
+    queries.getJanitorialShiftBoard.mockResolvedValueOnce({
+      assignments: [],
+      patterns: [],
+      zones: [],
+    });
+    await renderPage({});
+    expect(
+      screen.getByText("No zones yet, so there is no roster.")
+    ).toBeVisible();
+    expect(
+      screen.getAllByText("Nothing to show for your buildings.")
+    ).toHaveLength(2);
   });
 
   it("shows scheduled assignments in the week roster", async () => {

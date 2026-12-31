@@ -32,6 +32,22 @@ class GmsProduct(str, Enum):
     ADVISORY = "Advisory"
 
 
+# CAP certainty and severity on the axes of the impact-based matrix. The colour a source
+# declares is authoritative; the mapping only positions the mark.
+LIKELIHOOD_FROM_CERTAINTY = {
+    "Observed": "High",
+    "Likely": "Medium",
+    "Possible": "Low",
+    "Unlikely": "Very low",
+}
+IMPACT_FROM_SEVERITY = {
+    "Minor": "Minor",
+    "Moderate": "Significant",
+    "Severe": "Severe",
+    "Extreme": "Severe",
+}
+
+
 OFFERED_PRODUCTS = (GmsProduct.OUTLOOK, GmsProduct.WATCH, GmsProduct.WARNING)
 
 

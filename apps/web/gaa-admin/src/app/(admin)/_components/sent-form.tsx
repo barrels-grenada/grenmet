@@ -19,6 +19,7 @@ import {
 } from "@barrelsgd/ui/components/ui/native-select";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { useId, useState, useTransition } from "react";
+import { useLeaveQuestion } from "@/lib/leave-question";
 import { useNamedAction } from "@/lib/page-account-client";
 import { grenadaClock, grenadaDate } from "@/lib/shift/clock";
 import { lastTime, newestEntry, zulu } from "@/lib/shift/sent-reports";
@@ -94,6 +95,9 @@ export function SentForm({
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const named = useNamedAction();
+  const typed = (chosen === NEW_SPECI && speci !== "") || time !== "";
+
+  useLeaveQuestion(typed);
 
   const keyOf = (report: SendableReport) => `${report.kind} ${report.forAt}`;
   const picked = reports.find((report) => keyOf(report) === chosen);
@@ -178,7 +182,7 @@ export function SentForm({
       </summary>
       <form
         className="space-y-3 pb-3"
-        data-unsent={(isNew && speci) || time ? "" : undefined}
+        data-unsent={typed ? "" : undefined}
         onSubmit={(event) => {
           event.preventDefault();
           const at = lastTime(time, new Date());

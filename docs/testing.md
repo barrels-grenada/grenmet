@@ -344,7 +344,10 @@ suite was not needed.
   `API Coverage Floor`, `gaa-admin Tests (shard i/3)`) are aggregated by those jobs and
   need not be added to branch protection; `build` lists `gaa-admin-tests` in its
   `needs`.
-- **Locally.** `pytest --shard 2/8` reproduces a CI slice. The fuzz suite is skipped
+- **Locally.** Run the domain you changed. A run over several large domains, a `--shard`
+  slice or the whole suite stops at the start (`tests/broad_run.py`), because CI runs
+  the affected tests on the pull request and the whole suite in the merge queue; `BROAD_API_TESTS="<reason>"` allows it for work that must
+  not be pushed yet (`docker compose exec` needs it as `-e`). To repeat a CI failure, run the failed file. The fuzz suite is skipped
   by default: run it with `pytest -m fuzz`, or run everything with
   `pnpm verify:changed --full`. `pnpm verify:backend -m fuzz` runs only fuzz.
 
@@ -431,7 +434,7 @@ commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
 most 120 days ahead. It names every skipped journey, and the job summary
 labels each missing-account skip as accepted or not. Adding or extending an entry
 is owner-merge. The list (#4343, review by 2027-01-31) holds the admin console
-journeys, which skip when their sign-in secrets are not set, and the Printix
+journeys, which skip when their sign-in secrets are not set, and the Scanner
 rehearsal, which is run by hand.
 
 **Parked products warn (#1634).** The staging journeys of the specs in
@@ -439,7 +442,7 @@ rehearsal, which is run by hand.
 When they are all that failed, `safe-list-reporter.ts` passes the run and names
 each one "warning, parked product" in the log and the job summary, and
 `release-readiness.mjs` lists them as `WARN`. Only the parked products listed
-here may be parked: Bookings, Events, Events Scanner (`printix`), Games,
+here may be parked: Bookings, Events, Scanner (`printix`), Games,
 Salesbus and Shop Keeper. A list with a parse error, no reason, an unknown spec
 or any other name parks nothing. Each entry names an issue and a review date.
 Any run-level error still fails the run, and skips are judged as above. The

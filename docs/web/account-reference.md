@@ -17,7 +17,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
-  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none ends only this app's session; in an outage only this app's session ends (`signOutOfAllAppsResponse`, `@barrelsgd/auth`). Registry key `account`
+  `/auth/logout` (the avatar menu's "Sign out") ends the account session and every browser app opened here (ADR-0086, "one Sign out"); `/auth/logout-all` ("Sign out everywhere" on Your devices) ends every session on every device and lands on auth's "signed out of your Barrels account" page (`all=1`). The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none, or an outage, ends this device only (`signOutOfAllAppsResponse`, `refuseSignOutOfOther`, `@barrelsgd/auth`). Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
   (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
@@ -103,7 +103,7 @@ src/app/
   notifications/page.tsx       ← notification preferences: server read of `GET /notifications/preferences` (`lib/notification-preferences-api.ts`), then a bell and an email switch per notification that save at once through the generated `useNotificationsUpdateNotificationPreferences` hook (`components/notification-preferences/`); urgent bells and always-emailed notifications are locked
   delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
   your-data/page.tsx           ← Download your data (#2921): what the file holds and what it does not (`FactsList`), then `export-form.tsx` (client): two outline buttons, "Readable page (HTML)" and "File for another service (JSON)", that POST `/api/v1/auth/users/me/export` through the same-origin proxy and save the answer as a download; `actions.ts` `exportProofAction` gives the "Confirm it's you" needs (`lib/account-api-client.ts`); `lib/personal-export.ts` holds the path, the file name and the 429 wording
-  account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted"; reads nothing
+  account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted", or with `?until=<date>` "Your account is closed", the final date and a link to auth `/restore` (#5140); reads nothing of the person
   auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. Not used for delete, email, password or two-step changes any more (#3083: they use the inline `components/confirm-its-you.tsx` through `components/confirm-gate.tsx`); it stays for the staff authenticator check, passkey removal and the notifications gate. If ending the sessions fails (anything but an ended session), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. The form names the account it was drawn for: when another one is signed in, nothing ends and that page shows `?notice=account-changed`; auth then gets the same id through `/auth/start`, so it asks who is signing in when somebody else is signed in there. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   bookings/claim/page.tsx      ← claim past guest bookings by verified email (ADR-0058, #2225): server read of `GET /bookings/me/claimable` (`lib/claim-bookings-api.ts`), tick rows or "Claim all" (`claim-form.tsx`), server action `actions.ts` posts `POST /bookings/me/claim` through the generated client; one neutral sentence for every `not_claimable`; 403 `email_verification_required` links to auth `/verify-email`, 429 and 401 are explained, other failures throw to `error.tsx`; linked from My bookings
@@ -116,7 +116,7 @@ src/app/
 
 ## Header
 
-`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, `AvatarMenu`); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
+`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, and `AvatarMenu`, which is the shared `AccountMenu` with the theme choice); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
 
 ## Finish your profile
 
@@ -213,7 +213,7 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   recovery codes that arrive then stay behind "Show new codes". The
   new password is checked and taken when the confirmation is sent; its field is locked
   until the answer is there.
-- Redirects after a change are fixed paths; sign out everywhere ends every app through the
+- Redirects after a change are fixed paths; Sign out everywhere ends every session on all devices and opens the
   auth signed-out page. None of them takes a path from user input.
 - The shared components (`settings-rows.tsx`, `password-field.tsx`,
   `code-field.tsx`, `form-styles.ts`) are copies from `auth`; a copy is the
@@ -266,6 +266,12 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   next sign-in asks for the authenticator; #2366). Other 4xx keep `/auth/start`.
 - Preference errors never show the API's wording (`lib/notification-preferences.ts`);
   only 5xx and network failures are reported (`account-notification-preferences`).
+
+- **30 days to restore (#5140):** the page asks `GET /auth/users/me/deletion-terms`
+  (`lib/deletion-terms.ts`). Above 0 days it adds "What happens first"
+  (`closingFacts`, follows `auth/closures.py`) and says how long it can be undone; at 0,
+  on a 404 from an older API or when the lookup fails it keeps to "It cannot be
+  undone". The final date comes from the answer to the deletion, not from the page.
 
 ## Download your data (#2921)
 

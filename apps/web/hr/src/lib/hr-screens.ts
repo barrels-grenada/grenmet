@@ -1,7 +1,6 @@
 /**
- * The forms and reports hubs. Each form is still a screen in the GMS/GAA staff
- * portal (#2273, slice 4); the hub links there by path and the portal checks
- * access again. Reports point at live registers, here or in the portal.
+ * The forms and reports hubs. Every form is a screen of this app, which decides access
+ * itself. Reports point at live registers, here or in the portal.
  */
 export interface HubLink {
   description: string;
@@ -21,27 +20,61 @@ export const FORM_LINKS: readonly HubLink[] = [
   {
     label: "Shift exchange",
     description: "Swap a duty with a colleague. Submitted for approval.",
-    ownPath: "/forms/shift-exchange",
+    ownPath: "/forms/shift-exchange/new",
   },
   {
     label: "Absentee report",
     description: "Log an unplanned absence. Submitted for approval.",
-    ownPath: "/forms/absentee",
+    ownPath: "/forms/absentee/new",
   },
   {
     label: "Daily status report",
     description: "Daily status sign-off. Filed as a record.",
-    ownPath: "/forms/status",
+    ownPath: "/forms/status/new",
   },
   {
     label: "Timesheet",
-    description: "Hours for the pay period. Filed as a record.",
-    portalPath: "/hr/timesheet",
+    description: "Hours for a period of up to 31 days. Submitted for approval.",
+    ownPath: "/me/timesheets/new",
   },
   {
     label: "Parking application",
-    description: "Parking allocations and applications.",
-    portalPath: "/hr/parking",
+    description: "Apply for a permit or renew one. Submitted for approval.",
+    ownPath: "/me/parking",
+  },
+];
+
+/** Where the forms a person sent, or kept as a draft, are found again. */
+export const FILED_LINKS: readonly HubLink[] = [
+  {
+    label: "My leave",
+    description: "Leave requests, drafts and returned ones.",
+    ownPath: "/me/leave",
+  },
+  {
+    label: "My shift exchanges",
+    description: "Exchanges you asked for, and requests to you.",
+    ownPath: "/forms/shift-exchange",
+  },
+  {
+    label: "My absentee reports",
+    description: "Reports about you, and those you sent for a colleague.",
+    ownPath: "/forms/absentee",
+  },
+  {
+    label: "Daily status reports",
+    description: "Your reports, and those of departments you may read.",
+    ownPath: "/forms/status",
+  },
+  {
+    label: "My time sheets",
+    description: "Time sheets, drafts and returned ones.",
+    ownPath: "/me/timesheets",
+  },
+  {
+    label: "My parking",
+    description: "Applications and permits.",
+    ownPath: "/me/parking",
   },
 ];
 

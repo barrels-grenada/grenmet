@@ -1,139 +1,111 @@
 # Deploying alongside the legacy poller
 
-Runs the collector on `ppcr-maurice` **while the legacy system stays in
-production**. Nothing here touches `/home/data/Sutron_Linux`.
+Host names, network addresses, accounts, paths, installed software and the
+legacy polling schedule are kept in the site's private records.
 
-## The one hard constraint
+## Install the collector
 
-Only one process can hold `/dev/ttyS1`. Legacy's cron opens it **23 times an
-hour**, not the 6 its code suggests:
+1. Check that the service account can open the serial port and write to the
+   archive and handoff directories. The collector needs Python 3.14. Use a
+   standalone interpreter if the legacy poller needs the system Python.
+2. Install the collector wheel in a virtual environment. Adapt the supplied
+   service and timer to the site's interpreter, account, serial port, station,
+   directories and schedule. Keep writes limited to the collector's directories.
+3. Check the legacy schedule before deploying. Only one process can hold the
+   serial port. Pick a free slot and leave `Persistent=true` off so a missed
+   run does not overlap a legacy poll.
+4. Install the adapted units and reload systemd. Start
+   `sutron-collector.service` once in a free slot. Check its journal, the
+   SQLite archive, the SURFACE handoff and the next legacy output.
 
-```bash
-00 02 05 09 10 12 15 19 20 22 25 29 30 35 40 44 45 49 50 52 54 56 58
-```
-
-Most of those runs only refresh local files; only `:00 :10 :20 :30 :40 :50`
-also write a `.asc` and a database row. The other cron jobs (`sendCIMH1.sh`,
-`sendunsent.py`) transfer over the network and never touch the port.
-
-The timer therefore fires at `:07 :17 :27 :37 :47 :57` — the free minutes at a
-ten-minute cadence. Verify this against `crontab -l` before deploying; if
-legacy's schedule has changed, recompute rather than assuming.
-
-Do not enable `Persistent=true`: a catch-up burst after downtime could land on
-top of a legacy poll.
-
-## Blocker to resolve first: Python version
-
-The collector requires Python 3.14. The edge PC runs Python 2 for the legacy
-system and may have no suitable Python 3 at all.
-
-Check what is there (the harvest already captured this in
-`environment/python-version.txt`):
-
-```bash
-python3 --version
-```
-
-**Measured on ppcr-maurice (2026-08-15): Python 3.6.9**, on Ubuntu 18.04
-(systemd 237). That is far below what the collector needs, and 3.6 is long out
-of support.
-
-**Do not upgrade the system Python** — the legacy system depends on what is
-installed. Install a standalone interpreter instead, which leaves the system
-untouched:
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-~/.local/bin/uv python install 3.14.7
-```
-
-Outbound access was verified on 2026-08-15: `pypi.org` and `github.com` both
-returned 200. Note `curl` is **not installed** on that machine and a plain
-request to `astral.sh` returns 403 (its CDN blocks Python's default
-user-agent) — neither indicates a network problem. Test with `python3` and a
-host that does not filter by user-agent.
-
-## Verified environment (ppcr-maurice, 2026-08-15)
-
-| | |
-| --- | --- |
-| OS | Ubuntu 18.04, systemd 237 |
-| System Python | 2.7.17 (legacy) and 3.6.9 |
-| Timezone | AST (UTC−4), no daylight saving |
-| Network | `10.0.30.2/24`, outbound internet working |
-| Serial port | `/dev/ttyS1`, contended 23×/hour by legacy cron |
-
-## Install
-
-```bash
-mkdir -p /home/data/sutron-ng/outgoing /home/data/sutron-ng/archive
-cd /home/data/sutron-ng
-
-uv venv --python 3.14.7 venv
-./venv/bin/pip install /path/to/sutron_collector-*.whl
-
-sudo cp sutron-collector.service sutron-collector.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-```
-
-The `data` user must be in the `dialout` group to open the serial port:
-
-```bash
-groups data | grep -q dialout || sudo usermod -aG dialout data
-```
-
-## Dry run before enabling the timer
-
-Run once by hand, in a free minute (`:07 :17 :27 :37 :47`), and confirm a file
-appears:
-
-```bash
-sudo systemctl start sutron-collector.service
-journalctl -u sutron-collector.service -n 20 --no-pager
-ls -l /home/data/sutron-ng/outgoing/
-ls -l /home/data/sutron-ng/archive/observations.db
-```
-
-Then confirm the legacy system is unaffected — its own output should continue
-appearing on the ten-minute mark:
-
-```bash
-ls -lt /home/data/Sutron_Linux/FTP_Files/*.asc | head -3
-```
-
-## Enable
+Enable the timer after the dry run:
 
 ```bash
 sudo systemctl enable --now sutron-collector.timer
 systemctl list-timers sutron-collector.timer
 ```
 
-Confirm the next run is at :07, :17, :27, :37, :47 or :57.
+Check the next run against the legacy schedule. To stop scheduling new polls,
+run `sudo systemctl disable --now sutron-collector.timer`.
 
-## Rollback
+SURFACE pulls its handoff files over FTP. Configure the ingestion record for the
+station, folder, file pattern, SURFACE decoder and removal after ingestion.
+Create any missing variables before the first pull. Site-specific ingestion
+settings are kept in the site's private records.
 
-One command, instant, no cleanup:
+## Optional delivery to the station API
+
+Before the first real station, both sides must be up to date: the server on a
+release that checks what a pairing code is for (it answers 412 to a wrong one),
+and this program at 0.2.0 or later. A copy at 0.1.0 does not send what the code
+must be for, so a wrong code is used up: install the newer one over it.
+
+Follow the [pairing checks](../README.md#station-delivery) before starting.
+Run these commands as the service account with the collector on its path.
+Use one archive per station and put the state file in a private directory.
+Set `API_URL` to the HTTPS base including `/api/v1`, without credentials or query
+parameters. Set `STATION_ID` to the numeric ID used by `poll` in the archive.
+Set `ARCHIVE` and `STATE_FILE` to the site's chosen paths.
 
 ```bash
-sudo systemctl disable --now sutron-collector.timer
+sutron-collector pair --api-url "$API_URL" --station-id "$STATION_ID" --state-file "$STATE_FILE"
+sutron-collector push --store "$ARCHIVE" --state-file "$STATE_FILE"
 ```
 
-The legacy system is untouched by this and keeps running either way.
+Enter the one-use code at the hidden prompt. Check the label, station,
+expiry and token prefix before pushing. Keep the state file at mode 0600.
+The first push includes the whole archive. To exclude earlier readings add
+`--since` with an inclusive timestamp and timezone to every scheduled push.
+The excluded count applies to that run only.
 
-## What the service is prevented from doing
+- **Ready** sends waiting readings and prints `pending=N`. The heartbeat
+  includes the count and, when within the API's clock window, the oldest time.
+  A concurrent run exits.
+- **Waiting** keeps unconfirmed readings for retry. Exit 1 reports failure.
+  The collector's back-off is capped at one hour. An upload 429 can
+  schedule a wait of up to 26 hours using the server's `Retry-After`.
+  During an upload wait, heartbeats continue on scheduled runs.
+  An upload 400 or 408 says that the batch did not arrive well. It waits
+  unchanged for the next try, as after a 503.
+  Status 0 means there was no usable response.
+  A 403 or 404 also keeps everything. The run says what it can mean: sending
+  switched off on the server, a wrong address, a station out of use, a suspended
+  organisation, or a pairing for another station. It also says whom to ask.
+  After every failure the run prints the time of the next try in UTC.
+- **Stopped** follows a 401. Exit 3 persists across restarts when the stop is
+  saved. If the journal reports a failed save, stop the push timer and free
+  space. Obtain a new code for the same organisation and station and run
+  `pair` with `--replace`. After confirming delivery, revoke the old device
+  if still active. Polls continue independently.
+- **Set aside** means a single reading was refused (413 or 422) or
+  exceeds the size limit. It stays in the archive with the reason in
+  `push_delivery.result`, is named in the journal and is excluded from
+  `pending=N`. The run also prints `refused=N`. A corrected logger line
+  becomes eligible again. If the cause was on the server, stop the push timer
+  and clear the refusal receipts to send those readings again:
 
-`ProtectSystem=strict` with `ReadWritePaths` for `outgoing/` and `archive/`
-limits writes to the handoff and durable SQLite archive. `ProtectHome=read-only`
-makes `/home/data/Sutron_Linux` readable but not writable, so a bug in the
-collector cannot damage the legacy system even by accident.
+  ```bash
+  sqlite3 "$ARCHIVE" "DELETE FROM push_delivery WHERE result LIKE 'HTTP %'"
+  ```
 
-## Still to configure (outside this machine)
+- **Damaged time** means a reading in the archive has no usable time. It is
+  named once in the journal, also with `--since`, stays in the archive with that
+  reason and is not sent. All others go on, and so does the heartbeat.
+- **Older than 90 days** readings are never sent, because the API does not take
+  them. They stay in the archive and count as pending.
+- **Clock ahead** readings stay pending until they are within the upload
+  window. Check the station's clock. Readings retain their recorded time.
+- **Conflicts** count as sent. The API gives a count and the journal lists
+  the batch's candidate tags and times.
 
-1. Somewhere for `outgoing/` to be served from by FTP — SURFACE **pulls**, it
-   does not accept pushes.
-2. A `StationFileIngestion` record in SURFACE: the FTP server, the folder,
-   the Maurice Bishop station, `file_pattern` `surface_78958_*.csv`, decoder
-   `SURFACE`, and `delete_from_server` set so files do not accumulate.
-3. The three variables listed in `NEW_SURFACE_VARIABLES`
-   (`PRESQFE`, `PRESQFF`, `WNDGUSTD`), created before the first ingestion.
+Adapt the push service to use the same paths. Install the adapted push service
+and timer, then reload systemd:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now sutron-push.timer
+journalctl -u sutron-push.service -n 20 --no-pager
+```
+
+`sudo systemctl disable --now sutron-push.timer` stops scheduling deliveries.
+The polling timer and serial port are independent.

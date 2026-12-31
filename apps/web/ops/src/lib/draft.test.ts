@@ -66,7 +66,7 @@ describe("draftFor", () => {
         })
       );
       expect(draftFor((name) => jar.get(name), who)?.reason).toBe(
-        "This log is archived"
+        "This log is archived."
       );
     }
   });

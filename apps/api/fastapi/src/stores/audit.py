@@ -114,6 +114,8 @@ def register() -> None:
             "budgeted_amount_minor",
             "requested_amount_minor",
             "receipt_note",
+            "client_key",
+            "client_hash",
         ),
     )
     registry.track(

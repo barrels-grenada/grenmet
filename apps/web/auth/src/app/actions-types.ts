@@ -1,4 +1,6 @@
 export interface SignInState {
+  /** The account is closed and can still be restored: offer the way back (#5140). */
+  closed?: boolean;
   email: string;
   error: string | null;
   // What the form should offer next: the authenticator step.

@@ -61,7 +61,7 @@ export function hrCreatePayItemRateMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/payroll/rates`
- * @description Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. An open-ended earlier rate ends the day before.
+ * @description Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required). An open-ended earlier rate ends the day before.
  * @summary Add a dated pay item rate
  */
 export function useHrCreatePayItemRate<TContext>(

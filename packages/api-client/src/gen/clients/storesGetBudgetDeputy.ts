@@ -23,7 +23,7 @@ type StoresGetBudgetDeputyResponses = {
 
 /**
  * `GET /api/v1/stores/budget-deputy`
- * @description Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.
+ * @description Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.
  * @summary The organisation's budget deputy
  */
 export function storesGetBudgetDeputy<ThrowOnError extends boolean = true>(

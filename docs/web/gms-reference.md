@@ -19,10 +19,17 @@ data request form (`/climate/data-request`, lead decision on #4067): signed out 
 shows "Sign in to request data", a link to `/auth/start?returnTo=...` that goes
 through the one front door (auth.barrels.gd, ADR-0017, registry key `weather`,
 host-only cookie `WEATHER_SESSION_COOKIE_NAME`, secret `WEATHER_SSO_CLIENT_SECRET`).
-Routes: `src/app/auth/{start,callback,me}`, `src/lib/auth-config.ts`. The form reads
+Routes: `src/app/auth/{start,callback,me,logout}`, `src/lib/auth-config.ts`. The form reads
 `/auth/me` in the browser (the page stays static), locks name and email to the
 account, and `POST /api/data-request` forwards to `POST /contact/me/data-requests`
-with the account's token. Do not add other sign-in entry points without a new owner
+with the account's token. It sends the account it shows along: 409, with the request left
+in place, when another one is signed in now. Above the form stands who is signed in, with Sign out
+(`POST /auth/logout`: this device, with all that was opened on it, ADR-0086).
+An untouched request signs out immediately. If the person has entered text, dates
+or choices, the form asks whether to sign out and lose the request or keep writing.
+An unsuccessful sign-out leaves the request in place and explains what happened.
+A sign-in that was not finished lands on the form with `?sign_in=expired`, and the
+sign-in step says so. Do not add other sign-in entry points without a new owner
 decision.
 
 ## Data sources — no database
@@ -377,7 +384,7 @@ src/app/
 
 ## Forms
 
-`/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/me/data-requests` with the token of the signed-in account (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; a sign-in and consent are required.
+`/climate/data-request` renders `DataRequestForm` (`components/pages/data-request-form.tsx`), which posts to `src/app/api/data-request/route.ts`, a validate-and-proxy handler for FastAPI `POST /api/v1/contact/me/data-requests` with the token of the signed-in account (stored, emailed to `GMS_DATA_REQUEST_RECIPIENT`, confirmation to the requester). Schema in `src/lib/data-request.ts`; a sign-in and consent are required. When the sign-in ended while the form was open, the text stays on the page and the sign-in opens in a new tab; the request then goes out only for the account the form was opened with.
 
 `/climate/newsletter` has the GMS Weather Brief sign-up (the daily newsletter; name decided 5 Dec 2026, #1240) (`NewsletterSignup` -> `src/app/api/newsletter/subscribe/route.ts` -> FastAPI list `gms-newsletter`, double opt-in, Turnstile when enabled; the consent wording is `NEWSLETTER_CONSENT` in `src/lib/newsletter-signup.ts`; accepted sign-ups count as `newsletter_signup_submitted`). `/alerts/get-alerts` has email sign-up (`AlertEmailSignup` -> `src/app/api/alerts/subscribe/route.ts` -> FastAPI list `gms-alerts`, double opt-in) and a "Get browser notifications" button (`BrowserNotifications` -> `src/app/api/alerts/push/route.ts`, service worker `public/sw.js`). The service worker is registered and permission asked only on the button click. CAP stays the source. WhatsApp and SMS are not offered.
 

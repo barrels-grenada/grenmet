@@ -9,9 +9,8 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { reportError } from "@/lib/report-error";
-import { describePayrollFailure } from "../payroll-failure";
-import { PayrollProblem } from "../payroll-states";
+import type { FormProblem } from "../form-problem";
+import { FormNotice, FormStepUp, problemFrom } from "../form-problem";
 import {
   BANK_COLUMN_LABEL,
   GL_ACCOUNT_LABEL,
@@ -42,9 +41,7 @@ export function ExportSettingsForm({
   const [accounts, setAccounts] = useState<Record<string, string>>(
     settings.gl_accounts
   );
-  const [problem, setProblem] = useState<{ text: string; mfa: boolean } | null>(
-    null
-  );
+  const [problem, setProblem] = useState<FormProblem>(null);
 
   function toggleColumn(key: string, checked: boolean) {
     setColumns((current) =>
@@ -74,79 +71,77 @@ export function ExportSettingsForm({
       toast.success("Export settings saved");
       router.refresh();
     } catch (error) {
-      const failure = describePayrollFailure(error);
-      if (failure.kind === "unexpected") {
-        reportError(error, "hr-payroll-export-settings");
-      }
-      setProblem({ text: failure.message, mfa: failure.kind === "mfa" });
+      setProblem(problemFrom(error, "hr-payroll-export-settings"));
     }
   }
 
   return (
-    <form className="space-y-8" onSubmit={onSubmit}>
-      <fieldset className="space-y-3">
-        <legend className="text-base font-semibold">Bank file columns</legend>
-        <p className="text-muted-foreground text-sm">
-          Columns appear in the order the file lists them. {NOT_STORED_NOTE}
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {settings.available_bank_columns.map((key) => (
-            <div className="flex min-h-11 items-center gap-3 text-sm" key={key}>
-              <Checkbox
-                checked={columns.includes(key)}
-                id={`bank-${key}`}
-                onCheckedChange={(checked) =>
-                  toggleColumn(key, checked === true)
-                }
-              />
-              <FieldLabel htmlFor={`bank-${key}`}>
-                {BANK_COLUMN_LABEL[key] ?? key}
-              </FieldLabel>
-            </div>
-          ))}
-        </div>
-      </fieldset>
+    <div className="w-full space-y-3">
+      <form className="space-y-8" onSubmit={onSubmit}>
+        <fieldset className="space-y-3">
+          <legend className="text-base font-semibold">Bank file columns</legend>
+          <p className="text-muted-foreground text-sm">
+            Columns appear in the order the file lists them. {NOT_STORED_NOTE}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {settings.available_bank_columns.map((key) => (
+              <div
+                className="flex min-h-11 items-center gap-3 text-sm"
+                key={key}
+              >
+                <Checkbox
+                  checked={columns.includes(key)}
+                  id={`bank-${key}`}
+                  onCheckedChange={(checked) =>
+                    toggleColumn(key, checked === true)
+                  }
+                />
+                <FieldLabel htmlFor={`bank-${key}`}>
+                  {BANK_COLUMN_LABEL[key] ?? key}
+                </FieldLabel>
+              </div>
+            ))}
+          </div>
+        </fieldset>
 
-      <fieldset className="space-y-3">
-        <legend className="text-base font-semibold">GL account codes</legend>
-        <p className="text-muted-foreground text-sm">
-          Leave a code empty if the journal does not need it yet.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {Object.keys(GL_ACCOUNT_LABEL).map((key) => (
-            <Field key={key}>
-              <FieldLabel htmlFor={`gl-${key}`}>
-                {GL_ACCOUNT_LABEL[key]}
-              </FieldLabel>
-              <Input
-                autoComplete="off"
-                className="font-mono"
-                id={`gl-${key}`}
-                maxLength={60}
-                onChange={(event) =>
-                  setAccounts((current) => ({
-                    ...current,
-                    [key]: event.target.value,
-                  }))
-                }
-                value={accounts[key] ?? ""}
-              />
-            </Field>
-          ))}
-        </div>
-      </fieldset>
+        <fieldset className="space-y-3">
+          <legend className="text-base font-semibold">GL account codes</legend>
+          <p className="text-muted-foreground text-sm">
+            Leave a code empty if the journal does not need it yet.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Object.keys(GL_ACCOUNT_LABEL).map((key) => (
+              <Field key={key}>
+                <FieldLabel htmlFor={`gl-${key}`}>
+                  {GL_ACCOUNT_LABEL[key]}
+                </FieldLabel>
+                <Input
+                  autoComplete="off"
+                  className="font-mono"
+                  id={`gl-${key}`}
+                  maxLength={60}
+                  onChange={(event) =>
+                    setAccounts((current) => ({
+                      ...current,
+                      [key]: event.target.value,
+                    }))
+                  }
+                  value={accounts[key] ?? ""}
+                />
+              </Field>
+            ))}
+          </div>
+        </fieldset>
 
-      {problem ? (
-        <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
-          {problem.text}
-        </PayrollProblem>
-      ) : null}
-      <p className="text-muted-foreground text-xs">
-        Needs two-step verification.
-      </p>
-      <Button disabled={save.isPending} type="submit">
-        Save export settings
-      </Button>
-    </form>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <p className="text-muted-foreground text-xs">
+          Needs two-step verification.
+        </p>
+        <Button disabled={save.isPending} type="submit">
+          Save export settings
+        </Button>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }

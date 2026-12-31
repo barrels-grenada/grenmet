@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { inspectionsCreateAirfieldStarter } from "../clients/inspectionsCreateAirfieldStarter.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -21,6 +22,7 @@ type InspectionsCreateAirfieldStarterOptions = {
   query?: never;
   headers?: {
     "X-Barrels-Organisation"?: string | null;
+    "Idempotency-Key"?: string | null;
   };
 };
 
@@ -43,7 +45,12 @@ export function inspectionsCreateAirfieldStarterMutationOptions<
   return mutationOptions<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateAirfieldStarterOptions,
     TContext
@@ -69,7 +76,12 @@ export function useInspectionsCreateAirfieldStarter<TContext>(
     mutation?: UseMutationOptions<
       TemplateDetail,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | InspectionConflict
+        | ValidationErrorResponse
       >,
       InspectionsCreateAirfieldStarterOptions,
       TContext
@@ -99,7 +111,12 @@ export function useInspectionsCreateAirfieldStarter<TContext>(
   ) as UseMutationOptions<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateAirfieldStarterOptions,
     TContext
@@ -108,7 +125,12 @@ export function useInspectionsCreateAirfieldStarter<TContext>(
   return useMutation<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateAirfieldStarterOptions,
     TContext
@@ -122,7 +144,12 @@ export function useInspectionsCreateAirfieldStarter<TContext>(
   ) as UseMutationResult<
     TemplateDetail,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | InspectionConflict
+      | ValidationErrorResponse
     >,
     InspectionsCreateAirfieldStarterOptions,
     TContext

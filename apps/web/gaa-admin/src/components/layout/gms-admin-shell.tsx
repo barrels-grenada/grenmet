@@ -62,11 +62,11 @@ export function GmsAdminShell({
             { href: "/profile", icon: <CircleUser />, label: "My GMS profile" },
           ],
           signOut: [
-            { action: "/auth/logout", label: "Log out" },
+            { action: "/auth/logout", fields: { account: user.id } },
             {
               action: "/auth/logout-all",
               fields: { account: user.id },
-              label: "Log out on every device",
+              label: "Sign out everywhere",
             },
           ],
           user,

@@ -24,11 +24,11 @@ export const takeBackSchema = z.strictObject({
     .union([z.string().max(2000).regex(/\S/), z.null().nullable()])
     .optional(),
   /**
-   * Loan Id
-   */
-  loan_id: z.uuid(),
-  /**
    * Custody Id
    */
   custody_id: z.uuid(),
+  /**
+   * Loan Id
+   */
+  loan_id: z.uuid(),
 });

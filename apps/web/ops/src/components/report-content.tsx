@@ -78,7 +78,10 @@ function Line({ base, line }: { base: string; line: OpsLogReportLine }) {
     <li className="space-y-1 py-3">
       <p className="break-words whitespace-pre-wrap">
         {page ? (
-          <a className="underline underline-offset-2" href={page}>
+          <a
+            className="underline underline-offset-2 max-lg:inline-block max-lg:min-h-11 max-lg:max-w-full max-lg:content-center"
+            href={page}
+          >
             {line.text}
           </a>
         ) : (
@@ -86,7 +89,7 @@ function Line({ base, line }: { base: string; line: OpsLogReportLine }) {
         )}
       </p>
       {facts.length > 0 || line.late ? (
-        <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm break-words whitespace-pre-wrap">
+        <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm whitespace-pre-wrap">
           {line.late ? <Late /> : null}
           {facts.join(" · ")}
         </p>

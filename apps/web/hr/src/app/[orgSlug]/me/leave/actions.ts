@@ -1,11 +1,20 @@
 "use server";
 
+import type { LeaveRequestPublic } from "@barrelsgd/api-client";
 import { leaveTypeSchema } from "@barrelsgd/api-client";
+import type { Route } from "next";
 import { revalidatePath } from "next/cache";
-import { submitLeaveRequest } from "@/lib/hr-leave-request";
+import { redirect } from "next/navigation";
+import type { LeaveRequestOutcome } from "@/lib/hr-leave-request";
+import {
+  resubmitLeaveRequest,
+  submitLeaveRequest,
+} from "@/lib/hr-leave-request";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyLeaveRequests } from "@/lib/hr-my-leave";
 import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
+  canChangeLeave,
   checkLeaveDates,
   FORM_LEAVE_TYPES,
   isUuid,
@@ -24,6 +33,54 @@ function text(data: FormData, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+const CHANGED =
+  "This request was changed or sent since this page was opened. Open My leave to see it.";
+
+/**
+ * The person's own request that the form changes, read again now: null for a new one,
+ * or a message. `shown_at` is the last change the page showed, so an old tab does not
+ * write over a newer one.
+ */
+async function requestToChange(
+  accessToken: string,
+  organisationId: string,
+  data: FormData
+): Promise<LeaveRequestPublic | null | string> {
+  const id = text(data, "request_id");
+  if (!id) {
+    return null;
+  }
+  const load = await loadMyLeaveRequests(accessToken, organisationId);
+  if (!load.ok) {
+    return load.reason === "unavailable" ? TRY_AGAIN : NO_ACCESS;
+  }
+  const request = load.list.data.find((item) => item.id === id);
+  return request &&
+    canChangeLeave(request) &&
+    request.updated_at === text(data, "shown_at")
+    ? request
+    : CHANGED;
+}
+
+const NO_EMPLOYMENT = {
+  "not-employed": "You have no current employment record in this organisation.",
+  "not-granted": NO_ACCESS,
+  unavailable: TRY_AGAIN,
+};
+
+function whyNotSent(outcome: Exclude<LeaveRequestOutcome, { ok: true }>) {
+  switch (outcome.reason) {
+    case "refused":
+      return outcome.message;
+    case "no-working-days":
+      return "Those dates have no working days. Check the dates or enter the days.";
+    case "invalid":
+      return "Check the leave type and dates.";
+    default:
+      return TRY_AGAIN;
+  }
+}
+
 /** Why the request is not signed yet, or null. */
 function checkSignature(version: string, data: FormData): string | null {
   if (!version) {
@@ -36,7 +93,7 @@ function checkSignature(version: string, data: FormData): string | null {
 }
 
 /**
- * Request leave from My leave. The organisation comes from the slug and is
+ * Request leave from My leave, or change a returned or unsent request and send it. The organisation comes from the slug and is
  * checked against the person's own list; the department comes from their own
  * employment read again here, never from the form. The person must tick the
  * signing consent, which sends the saved signature version the page showed; the
@@ -61,8 +118,23 @@ export async function requestLeaveAction(
     return { status: "error", message: NO_ACCESS };
   }
 
+  const existing = await requestToChange(
+    session.accessToken,
+    access.organisation.id,
+    data
+  );
+  if (typeof existing === "string") {
+    return { status: "error", message: existing };
+  }
+
   const leaveType = leaveTypeSchema.safeParse(text(data, "leave_type"));
-  if (!(leaveType.success && FORM_LEAVE_TYPES.includes(leaveType.data))) {
+  if (
+    !(
+      leaveType.success &&
+      (FORM_LEAVE_TYPES.includes(leaveType.data) ||
+        leaveType.data === existing?.leave_type)
+    )
+  ) {
     return { status: "error", message: "Choose a leave type." };
   }
   const startDate = text(data, "start_date");
@@ -106,16 +178,7 @@ export async function requestLeaveAction(
     access.organisation.id
   );
   if (!employment.ok) {
-    if (employment.reason === "unavailable") {
-      return { status: "error", message: TRY_AGAIN };
-    }
-    if (employment.reason === "not-employed") {
-      return {
-        status: "error",
-        message: "You have no current employment record in this organisation.",
-      };
-    }
-    return { status: "error", message: NO_ACCESS };
+    return { status: "error", message: NO_EMPLOYMENT[employment.reason] };
   }
   const departmentId = employment.employment.department_id;
   if (!departmentId) {
@@ -126,7 +189,7 @@ export async function requestLeaveAction(
     };
   }
 
-  const outcome = await submitLeaveRequest(session.accessToken, {
+  const fields = {
     coApproverUserIds: coApprovers.userIds,
     daysRequested: days,
     departmentId,
@@ -135,26 +198,24 @@ export async function requestLeaveAction(
     note,
     signatureVersion,
     startDate,
-  });
+  };
+  const outcome = existing
+    ? await resubmitLeaveRequest(session.accessToken, existing, fields)
+    : await submitLeaveRequest(session.accessToken, fields);
+  if (existing) {
+    // Also after a refusal: the change may be saved although it was not sent.
+    revalidatePath(`/${orgSlug}/me/leave`, "layout");
+  }
   if (outcome.ok) {
     revalidatePath(`/${orgSlug}/me/leave`);
+    if (existing) {
+      // Its page has nothing to show any more, so the list says it.
+      redirect(`/${access.organisation.slug}/me/leave?sent=1` as Route);
+    }
     return {
       status: "done",
       message: "Your leave request was sent and is waiting for approval.",
     };
   }
-  if (outcome.reason === "refused") {
-    return { status: "error", message: outcome.message };
-  }
-  if (outcome.reason === "no-working-days") {
-    return {
-      status: "error",
-      message:
-        "Those dates have no working days. Check the dates or enter the days.",
-    };
-  }
-  if (outcome.reason === "invalid") {
-    return { status: "error", message: "Check the leave type and dates." };
-  }
-  return { status: "error", message: TRY_AGAIN };
+  return { status: "error", message: whyNotSent(outcome) };
 }

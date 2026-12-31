@@ -25,7 +25,7 @@ type OrganisationsCreatePushAgentPairingCodeResponses = {
 
 /**
  * `POST /api/v1/organisations/admin/push-agents/pairing-codes`
- * @description Control plane, needs `organisations.push_agents.pair` and a fresh step-up. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.
+ * @description Control plane, needs `organisations.push_agents.pair` and a fresh step-up. Set purpose and binding_id together or omit both. Pairing fixes both on the device. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.
  * @summary Make a one-time pairing code for an on-site push agent
  */
 export function organisationsCreatePushAgentPairingCode<

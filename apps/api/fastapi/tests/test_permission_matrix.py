@@ -96,6 +96,18 @@ EXCEPTIONS: dict[tuple[str, str], str] = {
 MEMBER_ROUTES: tuple[tuple[str, str, str], ...] = (
     (
         "GET",
+        "/fleet/org/me",
+        "The caller's own fleet keys. A member without one gets an empty list and still "
+        "sees the page of the keys they hold.",
+    ),
+    (
+        "GET",
+        "/guarding/org/me",
+        "The caller's own Security keys. A member without one gets an empty list, so the "
+        "menu leaves the pages out.",
+    ),
+    (
+        "GET",
         "/fleet/org/keys/mine",
         "Members see only keys they hold or have been offered.",
     ),

@@ -60,7 +60,7 @@ export async function readHeaderPerson(
   }
 }
 
-/** Where Sign out goes: the sign-in site asks first, then ends the sessions. */
+/** Where Sign out goes: the sign-in site asks first, then signs out of this device. */
 export function signOutPage(authOrigin: string, returnTo: string): string {
   return `${authOrigin}/sign-out?${new URLSearchParams({ returnTo })}`;
 }

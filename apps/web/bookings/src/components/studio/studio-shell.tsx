@@ -20,7 +20,7 @@ export interface StudioShellProps {
   /** The customers' booking page (`/<public slug>`), when the business has one. */
   publicHref: string | null;
   /** The signed-in person. */
-  user: { email: string; name: string };
+  user: { email: string; id: string; name: string };
 }
 
 /** The Barrels Bookings mark: a navy "B", the same in every business's studio. */
@@ -116,7 +116,10 @@ export function StudioShell({
         ) : null
       }
       themeSwitcher={false}
-      user={{ user, signOut: { action: "/auth/logout" } }}
+      user={{
+        user: { email: user.email, name: user.name },
+        signOut: { action: "/auth/logout", fields: { account: user.id } },
+      }}
     >
       <div className="mx-auto w-full max-w-4xl">
         {paused ? (
@@ -133,12 +136,15 @@ export function StudioShell({
 /** The frame without a business: the picker, and pages reached with no session. */
 export function StudioPlainFrame({
   children,
-  userName,
-}: Readonly<{ children: React.ReactNode; userName?: string }>) {
+  user,
+}: Readonly<{
+  children: React.ReactNode;
+  user?: { name: string; userId: string };
+}>) {
   return (
     <div className="bg-ground min-h-dvh">
       <StudioSkipLink />
-      {userName ? (
+      {user ? (
         <header className="border-border bg-background border-b">
           <div className="mx-auto flex min-h-14 w-full max-w-4xl items-center justify-between gap-3 px-4 md:px-8">
             <span className="text-foreground font-bold">
@@ -146,9 +152,10 @@ export function StudioPlainFrame({
             </span>
             <div className="flex items-center gap-3">
               <span className="text-foreground/80 hidden text-sm sm:inline">
-                {userName}
+                {user.name}
               </span>
               <form action="/auth/logout" method="post">
+                <input name="account" type="hidden" value={user.userId} />
                 <button
                   className={cn(
                     FOCUS,

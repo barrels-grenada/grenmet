@@ -35,6 +35,10 @@ Port **3009**. Package: `@barrelsgd/web-events`. Design lane:
   cookie, no shared domain. `lib/session.ts` `getSession()` exchanges it for an Events token;
   `data/viewer.ts` gives `getViewer()` (guest stand-in when signed out; cached per request, so the console shell and the page share one read) and
   `requireViewer(returnTo)` for member pages.
+- The site header shows a signed-in member the shared `AccountMenu` (`@barrelsgd/ui`):
+  name and email, My plans (`/me`), the Barrels account and Sign out
+  (`POST /auth/logout`, this device). The account link is `AUTH_APP_URL`: the front
+  door sends a signed-in person on to their account.
 - Client components run writes through `useMemberAction`; visitors are sent to
   `/sign-in?returnTo=…` with a full-page load (`goToSignIn`, `lib/navigation.ts`).
   Never link to `/sign-in` with `next/link` or `router.push`: `/sign-in` redirects to

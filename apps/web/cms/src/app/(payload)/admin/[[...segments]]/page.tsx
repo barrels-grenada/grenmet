@@ -13,7 +13,11 @@ export const generateMetadata = ({ params, searchParams }: Args) =>
   generatePageMetadata({ config, params, searchParams });
 export default async function Page({ params, searchParams }: Args) {
   const payload = await getPayload({ config });
-  const { user } = await payload.auth({ headers: await headers() });
-  if (!user) redirect("/signin");
+  const incoming = await headers();
+  const { user } = await payload.auth({ headers: incoming });
+  if (!user) {
+    const returnTo = incoming.get("x-cms-page") || "/admin";
+    redirect(`/signin?${new URLSearchParams({ returnTo })}`);
+  }
   return RootPage({ config, params, searchParams, importMap });
 }

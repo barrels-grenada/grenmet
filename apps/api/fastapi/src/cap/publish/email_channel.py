@@ -28,6 +28,7 @@ from src.subscriptions.models import ListSubscription, SubscriptionStatus
 logger = logging.getLogger(__name__)
 
 TEMPLATE = "cap-alert"
+_SUBJECT_LIMIT = 300
 
 
 def written(content: AlertContent) -> tuple[str, dict[str, Any]]:
@@ -35,7 +36,12 @@ def written(content: AlertContent) -> tuple[str, dict[str, Any]]:
 
     Also read right before the send (``cap/mail_check.py``).
     """
-    return f"{content.label}: {content.headline}", {
+    subject = f"{content.label}: {content.headline}"
+    if content.withdrawal_action and content.headline.startswith(f"{content.label}:"):
+        subject = content.headline
+    if len(subject) > _SUBJECT_LIMIT:
+        subject = f"{subject[: _SUBJECT_LIMIT - 1]}…"
+    return subject, {
         "label": content.label,
         "headline": content.headline,
         "event": content.event,

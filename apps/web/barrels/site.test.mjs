@@ -429,10 +429,10 @@ test("a test copy links to no live app; the main build only to live ones", () =>
   }
 });
 
-test("the Authority's website is an open tile in the airport band", () => {
+test("the Authority's website is a link in the travel band", () => {
   const html = read("index.html");
   const airport = html.slice(
-    html.indexOf('id="airport"'),
+    html.indexOf('id="travel"'),
     html.indexOf('id="business"')
   );
   assert.ok(airport.includes('href="https://gaa.barrels.gd"'));
@@ -790,6 +790,9 @@ const tilesIn = (html) =>
     name: tile.match(TILE_NAME)?.[1],
     tile,
   }));
+const FOOT_LINK = /<li data-[^>]*data-name="([^"]+)"[^>]*><a href="([^"]+)">/gu;
+const footLinksIn = (html) =>
+  [...html.matchAll(FOOT_LINK)].map(([, name, href]) => ({ href, name }));
 const homeWith = (statuses) =>
   renderStore({
     apps: appCatalogue.apps.map((app) => ({
@@ -802,7 +805,8 @@ const homeWith = (statuses) =>
   });
 
 test("every live app the home page names is a tile that opens its own address", () => {
-  const tiles = tilesIn(read("index.html"));
+  const html = read("index.html");
+  const tiles = [...tilesIn(html), ...footLinksIn(html)];
   const hrefs = tiles.map(({ href }) => href);
   for (const { app: id, path = "" } of AREAS.flatMap((area) => area.entries)) {
     const app = storeApps.find((entry) => entry.id === id);
@@ -1171,7 +1175,7 @@ test("only catalogue apps appear: no hidden or unlisted id is in the built site"
   }
 });
 
-test("the home page has a name, a search, three bands and Coming soon", () => {
+test("the home page has a name, a search, four bands and Coming soon", () => {
   const html = read("index.html");
   assert.ok(html.includes("<h1>Apps for Grenada</h1>"));
   assert.ok(html.includes('id="store-search-input"'), "search entry");
@@ -1181,7 +1185,7 @@ test("the home page has a name, a search, three bands and Coming soon", () => {
     )
   );
   const bands = html.match(BAND) ?? [];
-  assert.equal(bands.length, 3);
+  assert.equal(bands.length, 4);
   for (const [index, { title }] of AREAS.entries())
     assert.ok(bands[index].includes(`<h2>${title}<`), title);
   assert.ok(html.includes(">Coming soon</h2>"));
@@ -1200,13 +1204,22 @@ test("bands open without a script, one at a time, the first one open", () => {
 test("an app moves by itself when its status changes in the catalogue", () => {
   const soonIds = (html) => [...html.matchAll(SOON_ENTRY)].map(([, id]) => id);
   const names = (html) => tilesIn(html).map(({ name }) => name);
-  assert.ok(soonIds(homeWith({})).includes("education"));
-  const opened = homeWith({ education: "live" });
-  assert.ok(!soonIds(opened).includes("education"), "no circle once live");
-  assert.ok(names(opened).includes("Learn"), "a tile once live");
-  const removed = homeWith({ education: "hidden", games: "hidden" });
-  assert.ok(!soonIds(removed).includes("education"));
+  assert.ok(soonIds(homeWith({})).includes("janitor"));
+  const opened = homeWith({ janitor: "live" });
+  assert.ok(!soonIds(opened).includes("janitor"), "no circle once live");
+  assert.ok(names(opened).includes("Janitor"), "a tile once live");
+  const removed = homeWith({ games: "hidden", janitor: "hidden" });
+  assert.ok(!soonIds(removed).includes("janitor"));
   assert.ok(!names(removed).includes("Games"), "a hidden app has no tile");
+});
+
+test("Learn is open: a tile in everyday life, and no Notify me", () => {
+  const html = read("index.html");
+  const band = html.match(BAND)?.[1] ?? "";
+  assert.ok(
+    tilesIn(band).some(({ href }) => href === "https://learn.barrels.gd")
+  );
+  assert.ok(!html.includes('data-soon-id="education"'));
 });
 
 test("pages of an app show only while that app is live", () => {
@@ -1215,16 +1228,20 @@ test("pages of an app show only while that app is live", () => {
   assert.ok(!homeWith({ events: "soon" }).includes(path));
 });
 
-test("the airport band says who owns the service, and staff get one sign-in link", () => {
+test("the travel band says who owns the service, and staff get one sign-in link", () => {
   const html = read("index.html");
-  const band = html.match(BAND)?.[1] ?? "";
+  const band = html.match(BAND)?.[2] ?? "";
   assert.ok(
     band.includes(
       "These services belong to the Grenada Airports Authority. Barrels Grenada makes the software."
     )
   );
+  assert.deepEqual(
+    footLinksIn(band).map(({ name }) => name),
+    ["Airports Authority", "Airport staff"]
+  );
+  assert.equal(footLinksIn(html).length, 2, "no other band has these links");
   assert.ok(band.includes('href="https://account.barrels.gd/apps"'));
-  assert.equal(html.split("Airport staff</b>").length, 2, "one staff tile");
 });
 
 const pointer = (values) => ({
@@ -1288,7 +1305,6 @@ test("every size has its own band layout, and a last row is always full", () => 
   const tablet = mediaRules(rules, "(min-width: 40rem)");
   const desktop = mediaRules(rules, "(min-width: 64rem)");
   assert.equal(across(rules), "2");
-  assert.equal(across(desktop), "3");
   assert.ok(columns(tablet), "the picture stands beside the tiles on a tablet");
   assert.notEqual(columns(tablet), columns(desktop));
   assert.ok(
@@ -1352,9 +1368,31 @@ test("the build refuses a catalogue with no live apps, no lead app or a non-http
 test("search finds every tile and every coming-soon app by name and by line", () => {
   const html = read("index.html");
   const items = [...html.matchAll(/data-search="([^"]+)"/gu)];
-  assert.equal(items.length, tilesIn(html).length + SOON_APPS.length);
+  assert.equal(
+    items.length,
+    tilesIn(html).length + footLinksIn(html).length + SOON_APPS.length
+  );
+  assert.ok(items.some(([, text]) => text.startsWith("airports authority")));
   assert.ok(items.some(([, text]) => text.includes("credit book")));
   assert.ok(html.includes("data-search-results hidden"), "results start shut");
+});
+
+test("a search result shows the app's icon, never a lead tile's picture", () => {
+  // One piece per app that search can find, the lead tiles included.
+  const pieces = read("index.html").split('data-search="').slice(1);
+  const lead = pieces.filter((piece) =>
+    piece.slice(0, piece.indexOf("</li>")).includes('class="picture')
+  );
+  assert.ok(lead.length > 0, "a lead tile can be found by search");
+  for (const piece of pieces) {
+    const icons = piece
+      .slice(0, piece.indexOf("</li>"))
+      .match(/<svg[^>]* class="glyph"/gu);
+    assert.equal(icons?.length, 1, piece.slice(0, 40));
+  }
+  const script = read("store.mjs");
+  assert.ok(script.includes('item.querySelector("svg.glyph")'));
+  assert.ok(!script.includes('querySelector("svg")'), "the first svg is used");
 });
 
 // Every pair apart and every circle inside, with a pixel for rounding.
@@ -1433,7 +1471,7 @@ const WORK_WITH_US_SITEMAP =
 const SIGNUP_ACTION =
   /class="button-link"\s+href="https:\/\/bookings\.barrels\.gd\/studio\/signup"\s*>Start taking bookings/u;
 test("the business sections lead with self-serve bookings signup (#3348)", () => {
-  const band = read("index.html").match(BAND)?.[2] ?? "";
+  const band = read("index.html").match(BAND)?.[3] ?? "";
   const [first] = tilesIn(band);
   assert.equal(first.name, "Start taking bookings");
   assert.equal(first.href, "https://bookings.barrels.gd/studio/signup");

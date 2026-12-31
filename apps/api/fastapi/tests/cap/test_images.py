@@ -1205,3 +1205,52 @@ def test_a_part_that_has_ended_leaves_the_card_and_the_map(
         now=now,
     )
     assert _open(png).getpixel((5, 5)) == want
+
+
+@pytest.mark.parametrize(
+    ("message_type", "standing"), [("Cancel", "current"), ("Alert", "cancelled")]
+)
+def test_withdrawn_all_clear_on_both_pictures(
+    monkeypatch: pytest.MonkeyPatch, message_type: str, standing: picture.Standing
+) -> None:
+    card, colour = _card(
+        monkeypatch,
+        _part(all_clear=True, headline="Flood over"),
+        message_type=message_type,
+        standing=standing,
+    )
+    assert colour == picture.GREY
+    assert "Flood over" not in card
+    block = InfoBlock(
+        severity="Minor",
+        event="Flood",
+        expires=_ENDS,
+        areas=(_area(polygons=[_SEA_BOX]),),
+        all_clear=True,
+    )
+    blocks = [block]
+    seen: list[str] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: object
+    ) -> None:
+        real(self, xy, text, **kwargs)
+        seen.append(text)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ImageDraw.ImageDraw, "text", record)
+        png = render_area_map(
+            identifier=_IDENTIFIER,
+            sent=_SENT,
+            message_type=message_type,
+            blocks=blocks,
+            standing=standing,
+            now=_NOW,
+        )
+
+    assert png
+    for words in (card, " ".join(seen)):
+        assert "ALL CLEAR WITHDRAWN" in words
+        assert "Check the warnings now in force" in words
+        assert "CANCELLED" not in words

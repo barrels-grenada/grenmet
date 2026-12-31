@@ -10,6 +10,7 @@ invitations are membership history and stay.
 import hashlib
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -326,7 +327,9 @@ async def test_an_invitation_sent_during_the_deletion_leaves_no_address(
     sent: list[str] = []
     unsubscribe = subscriptions.erase_for_deleted_account
 
-    async def invited_meanwhile(session: AsyncSession, *, email: str) -> object:
+    async def invited_meanwhile(
+        session: AsyncSession, *, email: str, **choices: Any
+    ) -> object:
         invited = await async_client.post(
             f"/api/v1/organisations/{org_id}/invitations",
             json={"email": address, "role": "member"},
@@ -334,7 +337,7 @@ async def test_an_invitation_sent_during_the_deletion_leaves_no_address(
         )
         assert invited.status_code == 201, invited.text
         sent.append(invited.json()["id"])
-        return await unsubscribe(session, email=email)
+        return await unsubscribe(session, email=email, **choices)
 
     monkeypatch.setattr(subscriptions, "erase_for_deleted_account", invited_meanwhile)
 

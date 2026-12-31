@@ -75,6 +75,10 @@ LINK_CANCELLED = "cancels a link: takes a way in away"
 UNGATED_ACCESS_WRITES: dict[tuple[str, str], str] = {
     (
         "POST",
+        "/api/v1/auth/closed-account/wipe",
+    ): "the owner deletes their own closed account for good; clearing the approval mark on the emptied row gives nobody access",
+    (
+        "POST",
         "/api/v1/auth/onboarding/accounts",
     ): "creates an account with no role or app access; only the address owner, or a link that is itself gated, can open it",
     (

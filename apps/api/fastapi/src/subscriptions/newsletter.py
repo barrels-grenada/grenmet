@@ -316,13 +316,17 @@ def props(
 
 async def still_wanted(session: AsyncSession, dedupe_key: str) -> bool:
     """Whether the reader of a queued newsletter is still subscribed. The key ends with
-    the subscription id. A row that is gone (erased) is not subscribed."""
+    the subscription id. A row that is gone (erased) is not subscribed, and one whose
+    account is closed waits for the restore."""
     try:
         subscription_id = uuid.UUID(dedupe_key.rpartition(":")[2])
     except ValueError:
         return False
     status = await session.scalar(
-        select(ListSubscription.status).where(ListSubscription.id == subscription_id)
+        select(ListSubscription.status).where(
+            ListSubscription.id == subscription_id,
+            ~service.paused_for_closed_account(),
+        )
     )
     return status == SubscriptionStatus.CONFIRMED.value
 

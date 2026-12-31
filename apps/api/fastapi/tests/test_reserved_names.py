@@ -83,7 +83,7 @@ def test_every_reserved_name_is_a_valid_lowercase_label() -> None:
         assert re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name), name
 
 
-@pytest.mark.parametrize("app", ["bookings", "hr"])
+@pytest.mark.parametrize("app", ["bookings", "hr", "ops"])
 def test_tenant_path_apps_route_folders_are_reserved(app: str) -> None:
     """A tenant slug is a path under these hosts; it must not shadow a route."""
     app_dir = REPO / "apps" / "web" / app / "src" / "app"

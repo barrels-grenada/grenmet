@@ -43,7 +43,7 @@ barrelsgd/
 │       ├── bus/                # Staff bus, for drivers and riders
 │       ├── janitor/            # Janitor
 │       ├── carpark/            # Barrels Parking
-│       ├── printix/            # Ticket scanner (becoming the Barrels Events Scanner)
+│       ├── printix/            # Scanner (ticket scanner)
 │       ├── salesbus/           # Salesbus point of sale
 │       └── shopkeeper/         # Shop Keeper
 ├── packages/
@@ -158,7 +158,7 @@ select a member with `--package`, similar to pnpm's `--filter`:
 
 ```bash
 uv sync --frozen --package fast-back
-uv run --frozen --package fast-back pytest
+(cd apps/api/fastapi && uv run --frozen --package fast-back pytest tests/<domain>)
 
 uv sync --frozen --package wxwatch
 uv run --frozen --package wxwatch python scripts/scrapy-wxwatch/run_crawlers.py goes19

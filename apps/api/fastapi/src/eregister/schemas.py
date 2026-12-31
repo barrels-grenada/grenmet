@@ -1,5 +1,5 @@
+from datetime import UTC, datetime, timedelta
 from datetime import date as CalendarDate
-from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID, uuid4
 
@@ -14,14 +14,68 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from src.auth import shown_names
 from src.models import BaseModel, UtcDateTime, datetime_to_gmt_str
+from src.utils.datetime import device_timestamp
+from src.utils.query_types import SqlText
 
 from . import transitions
+from .exceptions import ReadingBatchTooLargeError
 from .transitions import RegisterState
 
 ObservationKind = Literal["SYNOP", "METAR", "SPECI"]
+MAX_STATION_READINGS = 500
+
+
+class StationReading(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    observed_at: UtcDateTime
+    tag: str = Field(pattern=r"^[A-Z0-9_]{1,16}$")
+    value: SqlText = Field(max_length=256)
+    status: list[Annotated[SqlText, Field(max_length=64)]] = Field(max_length=32)
+    raw: SqlText = Field(max_length=2048)
+
+    @field_validator("observed_at", mode="before")
+    @classmethod
+    def _observed_at(cls, value: object) -> datetime:
+        # The time is part of the reading's permanent key.
+        observed_at = device_timestamp(value)
+        now = datetime.now(UTC)
+        if observed_at < now - timedelta(days=90):
+            raise PydanticCustomError(
+                "reading_too_old", "Reading is more than 90 days old."
+            )
+        if observed_at > now + timedelta(minutes=10):
+            raise PydanticCustomError(
+                "reading_too_early",
+                "Reading is more than 10 minutes ahead of the server clock.",
+            )
+        return observed_at.astimezone(UTC)
+
+
+class StationReadingBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    readings: list[StationReading] = Field(
+        min_length=1, max_length=MAX_STATION_READINGS
+    )
+
+    @field_validator("readings", mode="before")
+    @classmethod
+    def _limit_before_validating_rows(cls, value: object) -> object:
+        if isinstance(value, list) and len(value) > MAX_STATION_READINGS:
+            raise ReadingBatchTooLargeError()
+        return value
+
+
+class StationReadingReceipt(BaseModel):
+    received_at: UtcDateTime
+    stored: int = Field(ge=0)
+    duplicates: int = Field(ge=0)
+    conflicts: int = Field(ge=0)
 
 
 class SynopWorkbook(BaseModel):

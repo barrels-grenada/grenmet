@@ -1,5 +1,6 @@
 """TAF lifecycle: draft, check, issue, AMD, CNL, two-person rule, archive (#4101)."""
 
+import copy
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
@@ -10,10 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.aviationmet import transitions
+from src.aviationmet import service_taf, transitions
 from src.aviationmet.models import Taf, TafStatus
 from src.aviationmet.rendering_taf import render_taf
-from src.aviationmet.schemas_taf import TafUpdate
+from src.aviationmet.schemas_taf import TafForecast, TafUpdate
 from src.organisations.role_bundles import ROLE_BUNDLES
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_warning_routes import (
@@ -243,6 +244,21 @@ async def test_only_the_drafter_edits_and_a_stale_revision_is_refused(
     # Once checked, a draft edit is a 409.
     late = await async_client.put(url, headers=world.h(world.forecaster), json=_body())
     assert late.status_code == 409, late.text
+
+
+async def test_a_field_that_was_not_stored_yet_is_no_change() -> None:
+    body = _body()
+    now = {"valid_from": utc_now(), "valid_to": utc_now()}
+    forecast = TafForecast.model_validate(body["forecast"]).model_dump(mode="json")
+    older = copy.deepcopy(forecast)
+    del older["base"]["vertical_visibility_ft"]
+    old, new = Taf(forecast=older, **now), Taf(forecast=forecast, **now)
+    assert service_taf.delta_against(old, new) == {"changed": []}
+    new.forecast = copy.deepcopy(forecast) | {"changes": []}
+    assert service_taf.delta_against(old, new) == {"changed": ["changes"]}
+    # One that the form refuses today is still compared.
+    old.forecast = {"base": {}, "changes": []}
+    assert service_taf.delta_against(old, new) == {"changed": ["base"]}
 
 
 async def test_amd_supersedes_the_issued_taf_and_records_the_delta(

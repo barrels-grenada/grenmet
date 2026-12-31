@@ -22,6 +22,10 @@ interface FormState {
 export const TYPED_ON =
   "What you typed while it was saving is still here, but not saved yet.";
 
+/** The same for a form that makes a new entry each time: saving again would make another. */
+export const TYPED_AFTER_NEW =
+  "What you typed while it was saving is not part of it. It is still here for you to copy; saving again would make another entry.";
+
 /** The connection went, or the server broke off: nobody knows what became of the save. */
 export const NO_ANSWER =
   "There was no answer, so it may be saved or not. What you typed is still here. Check your connection and look whether it is saved before you try again.";
@@ -38,7 +42,7 @@ export const NO_ANSWER =
 export function useKeptForm<State extends FormState>(
   save: (state: Awaited<State>, data: FormData) => Promise<State>,
   idle: Awaited<State>,
-  { keep = false }: { keep?: boolean } = {}
+  { keep = false, typed = TYPED_ON }: { keep?: boolean; typed?: string } = {}
 ): {
   form: {
     action: (data: FormData) => void;
@@ -125,7 +129,7 @@ export function useKeptForm<State extends FormState>(
     sending: submitPending && !asDraft,
     state:
       typedOn && state.status === "done"
-        ? { ...state, message: `${state.message} ${TYPED_ON}` }
+        ? { ...state, message: `${state.message} ${typed}` }
         : state,
   };
 }

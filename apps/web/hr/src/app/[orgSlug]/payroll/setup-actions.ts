@@ -23,13 +23,9 @@ import {
   wantsCode,
 } from "@/lib/hr-payroll-work";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
-import {
-  confirmStepUp,
-  parseStepUpCode,
-  STEP_UP_MESSAGES,
-} from "@/lib/hr-step-up";
 import { formText, openAction, refused } from "@/lib/organisation-action";
 import { isUuid } from "@/lib/page-query";
+import { CONFIRM_AGAIN, confirmTyped } from "@/lib/pay-confirm";
 import { GL_ACCOUNT } from "@/lib/pay-export-words";
 import { parseMinor, percentToFraction } from "@/lib/pay-money";
 import {
@@ -41,13 +37,6 @@ import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot change payroll in this organisation.";
 const NOT_CHECKED = "We could not check this just now. Try again.";
-/** The form then asks for the code, so that nothing typed is lost. */
-const CONFIRM_AGAIN: SetupFormState = {
-  code: true,
-  message:
-    "Not saved: your confirmation has run out. Enter a new code below and save again. To use a passkey, open Pay rates in another tab and confirm there, then save here again with the code left empty.",
-  status: "error",
-};
 const TABLE_MOVED =
   "Not done: this table has changed since you opened the page. Load the page again and look at it once more.";
 const SLOW =
@@ -129,18 +118,9 @@ async function save<Body>(
     return opened.state;
   }
   const { accessToken, organisation } = opened;
-  const typed = formText(data, "step_up_code");
-  if (typed) {
-    // Its own name: a table has a code too.
-    const answer = new FormData();
-    answer.set("code", typed);
-    const code = parseStepUpCode(answer);
-    const result = code
-      ? await confirmStepUp(accessToken, code, "view_pay")
-      : "malformed";
-    if (result !== "verified") {
-      return { ...CONFIRM_AGAIN, message: STEP_UP_MESSAGES[result] };
-    }
+  const unconfirmed = await confirmTyped(accessToken, data);
+  if (unconfirmed) {
+    return unconfirmed;
   }
   const body = await read(organisation.id, accessToken);
   if (typeof body === "string") {

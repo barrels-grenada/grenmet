@@ -200,6 +200,28 @@ describe("a change of a pay period", () => {
     expect(state.message).toContain("may be done already");
   });
 
+  it.each(["issue", "refresh"])(
+    "asks for a new code in the form before %s",
+    async (change) => {
+      reply = () =>
+        HttpResponse.json(
+          { code: "step_up_required", detail: "Confirm", errors: [] },
+          { status: 403 }
+        );
+      const send = (values: Record<string, string> = {}) =>
+        changePayPeriodAction(
+          SETUP_FORM_IDLE,
+          fields({ change, sure: "on", ...values })
+        );
+      const state = await send();
+      expect(state).toMatchObject({ code: true, status: "error" });
+      expect(state.message).toContain("Enter a new code below");
+      asked.mockClear();
+      expect(await send({ step_up_code: "12" })).toMatchObject({ code: true });
+      expect(asked).not.toHaveBeenCalled();
+    }
+  );
+
   it("says how to get the second sign-in step", async () => {
     refuse(403, "Set up two-step verification (code_x)");
     const state = await changePayPeriodAction(

@@ -84,11 +84,18 @@ archive. See [setup, delivery states and recovery after a 401](deploy/README.md#
 The server owner must turn on `ORG_PUSH_AGENTS_ENABLED` before pairing. Give
 `pair --station-id` the archive's numeric station ID, the one used by `poll`.
 
+The code must be made for weather station readings and starts with `bpcs_`. The
+program checks this first and sends the server what it needs, so a code for
+something else is refused without being used up. The program also says in words
+what a refusal can mean:
+
 - **404** — Check the HTTPS API base and ask the server owner to confirm the
-  switch is on before retrying.
+  switch is on before retrying. The code was not used.
 - **409** — The code was already used. Check for a working state file. If the
   pairing did not complete locally, request a fresh code.
 - **410** — The code expired or was cancelled. Request a fresh code.
+- **412** — The code is for something else or for another station. With
+  `--replace` it must be for the station that is paired now.
 
 Use `--replace` when pairing again with an existing state file.
 

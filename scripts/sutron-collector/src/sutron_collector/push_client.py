@@ -15,6 +15,31 @@ AGENTS = "/organisations/public/push-agents"
 MAX_REPLY = 64 * 1024
 MAX_BACKOFF = 3600
 MAX_UPLOAD_DELAY = 26 * 3600
+PURPOSE = "station_readings"
+#: The server starts a code with a purpose like this. Any other code can pair a device,
+#: but never a station.
+PURPOSE_CODE = "bpcs_"
+#: What a refusal can mean, in words: the server's own text is never shown.
+PAIR_WORDS = {
+    0: "No usable answer. Check the API address and the connection. The code may have "
+    "been used: if it is refused next time, ask for a new one.",
+    401: "The server does not know this code. Check that all of it was entered.",
+    403: "The organisation is suspended. The code was not used.",
+    404: "The API address may be wrong, or the server has pairing switched off. The "
+    "code was not used.",
+    409: "The code was already used. Ask for a new one.",
+    410: "The code expired or was cancelled. Ask for a new one.",
+    412: "The code is for something else or for another station. It was not used.",
+    429: "Too many attempts. Wait a minute. The code was not used.",
+}
+PUSH_WORDS = {
+    0: "No usable answer from the server. Check the connection.",
+    403: "The server refuses this station. It may be out of use, its organisation "
+    "suspended, or the pairing made for something else.",
+    404: "The server may have sending switched off, the API address may be wrong, or "
+    "the pairing may be for another station.",
+    429: "The server asks to wait.",
+}
 
 
 def early_readings(response: http.client.HTTPResponse) -> set[int]:
@@ -154,10 +179,17 @@ class Client:
         except http.client.HTTPException, OSError, ValueError, RecursionError:
             raise Refusal() from None
 
-    def pair(self, code: str, archive_station_id: int) -> tuple[Device, str]:
-        body = encode({"code": code, "agent_version": VERSION})
-        reply = self.post(AGENTS + "/pairings", body)
-        if not code or reply.get("purpose") != "station_readings":
+    def pair(
+        self, code: str, archive_station_id: int, old: Device | None = None
+    ) -> tuple[Device, str]:
+        """A code works once, so the server is told what is needed and refuses (412)
+        a code for anything else without using it."""
+        needs = {"code": code, "agent_version": VERSION, "purpose": PURPOSE}
+        if old:
+            needs["organisation_id"] = old.organisation_id
+            needs["binding_id"] = old.binding_id
+        reply = self.post(AGENTS + "/pairings", encode(needs))
+        if reply.get("purpose") != PURPOSE:
             raise ValueError
         device = Device(
             self.url,
@@ -168,14 +200,17 @@ class Client:
             reply["expires_at"],
             archive_station_id,
         )
-        label = reply["label"]
-        if not isinstance(label, str) or not label.isprintable():
+        secrets = (code, device.device_token)
+        if any(secret in device.binding_id for secret in secrets):
             raise ValueError
-        if any(
-            secret in label + device.binding_id
-            for secret in (code, device.device_token)
+        # Only shown. The code is used by now: an odd label must not lose the pairing.
+        label = reply.get("label")
+        if (
+            not isinstance(label, str)
+            or not label.isprintable()
+            or any(secret in label for secret in secrets)
         ):
-            raise ValueError
+            label = "(label not shown)"
         return device, label
 
     def heartbeat(

@@ -60,8 +60,12 @@ The excluded count applies to that run only.
   The collector's back-off is capped at one hour. An upload 429 can
   schedule a wait of up to 26 hours using the server's `Retry-After`.
   During an upload wait, heartbeats continue on scheduled runs.
-  An upload 400 keeps the batch waiting for retry.
+  An upload 400 or 408 says that the batch did not arrive well. It waits
+  unchanged for the next try, as after a 503.
   Status 0 means there was no usable response.
+  A 403 or 404 also keeps everything. The run says what it can mean: sending
+  switched off on the server, a wrong address, a station out of use, a suspended
+  organisation, or a pairing for another station.
 - **Stopped** follows a 401. Exit 3 persists across restarts when the stop is
   saved. If the journal reports a failed save, stop the push timer and free
   space. Obtain a new code for the same organisation and station and run
@@ -78,8 +82,11 @@ The excluded count applies to that run only.
   sqlite3 "$ARCHIVE" "DELETE FROM push_delivery WHERE result LIKE 'HTTP %'"
   ```
 
-- **Older than 90 days** readings stay in the archive and count as pending.
-  The API cannot accept them.
+- **Damaged time** means a reading in the archive has no usable time. It is
+  named once in the journal, stays in the archive with that reason and is not
+  sent. All others go on, and so does the heartbeat.
+- **Older than 90 days** readings are never sent, because the API does not take
+  them. They stay in the archive and count as pending.
 - **Clock ahead** readings stay pending until they are within the upload
   window. Check the station's clock. Readings retain their recorded time.
 - **Conflicts** count as sent. The API gives a count and the journal lists

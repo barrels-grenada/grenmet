@@ -29,6 +29,17 @@ AND o.station_id = ?
 """
 
 
+DAMAGED = "damaged time"
+
+
+def sound_time(value: object) -> bool:
+    """A time with a zone, as the archive writes it."""
+    try:
+        return datetime.fromisoformat(value).utcoffset() is not None  # type: ignore[arg-type]
+    except TypeError, ValueError:
+        return False
+
+
 def match_destination(db: sqlite3.Connection, device: Device) -> bool:
     db.execute("""
         CREATE TABLE IF NOT EXISTS push_destination (
@@ -96,6 +107,28 @@ class Queue:
             ).fetchone()[0]
             print(f"excluded={excluded}")
             self.where += " AND julianday(o.observed_at) >= julianday(?)"
+
+    def set_aside_damaged(self) -> None:
+        """No server takes a reading without a usable time, and as the oldest one it
+        would stop the heartbeat. It is reported once and stays in the archive."""
+        self.db.create_function("sound_time", 1, sound_time, deterministic=True)
+        damaged = self.db.execute(
+            "SELECT o.station_id, o.observed_at, o.tag, o.raw_line "
+            + self.where
+            + " AND (julianday(o.observed_at) IS NULL"
+            + " OR NOT sound_time(o.observed_at))",
+            self.params,
+        ).fetchall()
+        with self.db:
+            self.db.executemany(
+                "INSERT OR REPLACE INTO push_delivery VALUES (?, ?, ?, ?, ?, NULL)",
+                [(*row, DAMAGED) for row in damaged],
+            )
+        for row in damaged:
+            print(
+                f"set aside {row['tag']} {row['observed_at']!r} ({DAMAGED})",
+                file=sys.stderr,
+            )
 
     def pending(self) -> tuple[int, str | None]:
         # SQLite takes the bare column from the row supplying the sole MIN.

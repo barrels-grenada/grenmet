@@ -21,6 +21,9 @@ from sutron_collector.models import CollectedBatch
 from sutron_collector.push_client import (
     MAX_BACKOFF,
     MAX_UPLOAD_DELAY,
+    PAIR_WORDS,
+    PURPOSE_CODE,
+    PUSH_WORDS,
     Client,
     Device,
     Refusal,
@@ -221,10 +224,20 @@ def _pair(args: argparse.Namespace, old: Device | None) -> int:
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         code = getpass.getpass("Pairing code: ").strip()
+    if not code.startswith(PURPOSE_CODE):
+        print(
+            "This is not a code for a weather station: those start with "
+            f"{PURPOSE_CODE}. The code was not used. Ask for one made for weather "
+            "station readings.",
+            file=sys.stderr,
+        )
+        return 1
     try:
-        device, label = client.pair(code, args.station_id)
+        device, label = client.pair(code, args.station_id, old)
     except Refusal as error:
         print(f"Pairing failed (status {error.status}).", file=sys.stderr)
+        if words := PAIR_WORDS.get(error.status):
+            print(words, file=sys.stderr)
         return 1
     if old and (old.organisation_id, old.binding_id) != (
         device.organisation_id,
@@ -288,6 +301,7 @@ def _push(
                 print("Waiting for retry.")
                 return 0
             queue = Queue(db, since, station_id)
+            queue.set_aside_damaged()
             if not upload_wait:
                 try:
                     queue.drain(client, device, clock())
@@ -338,6 +352,8 @@ def _push(
             device.heartbeat_retry_at = 0
         _save(args.state_file, device)
         print(f"Retry scheduled (status {failures[0].status}).", file=sys.stderr)
+        if words := PUSH_WORDS.get(failures[0].status):
+            print(f"{words} Readings are kept.", file=sys.stderr)
         return 1
     if upload_wait:
         if device.heartbeat_retry_at:

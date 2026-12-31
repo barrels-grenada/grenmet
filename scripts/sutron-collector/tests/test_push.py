@@ -24,7 +24,7 @@ from sutron_collector.parser import parse_response
 from sutron_collector.push_queue import Queue, Reading
 from sutron_collector.store import ObservationStore
 
-CODE = "bpc_test_only"
+CODE = "bpcs_test_only"
 TOKEN = "bdt_1234abcd_" + "t" * 43
 NEW_TOKEN = "bdt_abcd1234_" + "n" * 43
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -213,7 +213,11 @@ def test_pair_saves_privately_and_prints_only_prefix(
     assert json.loads(station.state.read_text())["archive_station_id"] == 1
     [(path, auth, body)] = station.calls
     assert (path, auth) == (PAIR, None)
-    assert body == {"code": CODE, "agent_version": "0.1.0"}
+    assert body == {
+        "code": CODE,
+        "agent_version": "0.1.0",
+        "purpose": "station_readings",
+    }
     output = capsys.readouterr().out
     for field in ("Test collector", "station-1", "2027-01-01", "1234abcd"):
         assert field in output
@@ -336,6 +340,84 @@ def test_receipts_require_the_same_destination(
     output = capsys.readouterr()
     assert not output.out
     assert output.err.count("\n") == 1 and "original pairing" in output.err
+
+
+def test_a_code_without_a_station_is_not_sent_to_the_server(
+    station: Station,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for code in ("bpc_for_a_terminal", ""):
+        monkeypatch.setattr("getpass.getpass", lambda prompt, code=code: code)
+        assert station.pair() == 1
+        output = capsys.readouterr()
+        assert "not used" in output.err and "bpcs_" in output.err
+        assert "for_a_terminal" not in output.out + output.err
+    assert not station.calls and not station.state.exists()
+
+
+def test_a_replacement_names_the_station_that_its_code_must_be_for(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert station.pair() == 0
+    station.status = 412
+    assert station.pair("--replace") == 1
+    needs = station.calls[-1][2]
+    assert (needs["organisation_id"], needs["binding_id"]) == ("test", "station-1")
+    assert "another station. It was not used" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("label", ["Hall\n1", "Hall\u00a01", None, f"for {CODE}"])
+def test_an_odd_label_does_not_lose_the_pairing(
+    station: Station, label: str | None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.pairing["label"] = label
+    assert station.pair() == 0
+    assert TOKEN in station.state.read_text()
+    output = capsys.readouterr().out
+    assert "label not shown" in output and CODE not in output
+
+
+@pytest.mark.parametrize("status, words", [(403, "out of use"), (404, "switched off")])
+def test_a_refused_push_says_what_it_can_mean(
+    station: Station, status: int, words: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    station.status = station.beat_status = status
+    assert station.push() == 1
+    error = capsys.readouterr().err
+    assert words in error and "Readings are kept" in error
+    station.status = 404
+    assert station.pair("--replace") == 1
+    assert "switched off" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "time",
+    ["", "5", "damaged", "2026-01-01", "2026-13-01T00:00:00+00:00"]
+    + ["2026-01-01T00:00:00", "20260101T000000+00:00"],
+)
+@pytest.mark.parametrize("good", [False, True])
+def test_a_damaged_time_is_reported_once_and_the_station_stays_in_contact(
+    station: Station, time: str, good: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0)
+    with closing(sqlite3.connect(station.archive)) as db, db:
+        db.execute("UPDATE observations SET observed_at = ?", (time,))
+    if good:
+        station.poll(1)
+    assert station.pair() == station.push() == 0
+    error = capsys.readouterr().err
+    assert f"set aside AT {time!r} (damaged time)" in error
+    assert station.beats[-1]["pending_count"] == 0
+    assert len(station.saved) == good
+    assert station.push() == 0
+    assert "damaged" not in capsys.readouterr().err
+    assert len(station.beats) == 2
+    with closing(sqlite3.connect(station.archive)) as db:
+        kept = db.execute("SELECT count(*) FROM observations").fetchone()
+    assert kept == (1 + good,)
 
 
 def test_replacement_for_another_address_leaves_the_code_unused(

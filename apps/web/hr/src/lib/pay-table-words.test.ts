@@ -60,11 +60,13 @@ it.each([
   );
 });
 
-it("tells a person's own amount only when there is one", () => {
+it("tells a person's own amount only when there is one that is taken", () => {
+  const own = { ...DATES, employee_amount_minor: 15_050 } as never;
+  expect(enrolmentWords(own, "FIXED")).toBe("XCD 150.50. From 1 January 2027.");
+  expect(enrolmentWords(own, "PERCENT_OF_BASIC")).toBe(
+    "Own amount XCD 150.50, not used for this kind of deduction. From 1 January 2027."
+  );
   expect(
-    enrolmentWords({ ...DATES, employee_amount_minor: 15_050 } as never)
-  ).toBe("XCD 150.50. From 1 January 2027.");
-  expect(
-    enrolmentWords({ ...DATES, employee_amount_minor: null } as never)
+    enrolmentWords({ ...DATES, employee_amount_minor: null } as never, "FIXED")
   ).toBe("From 1 January 2027.");
 });

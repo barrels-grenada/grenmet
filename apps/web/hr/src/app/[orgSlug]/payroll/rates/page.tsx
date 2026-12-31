@@ -23,7 +23,7 @@ import { stepUpNotice } from "@/lib/hr-step-up";
 import { formatMinorAmount } from "@/lib/my-record-format";
 import { plainNumber } from "@/lib/pay-money";
 import { personChoice } from "@/lib/pay-people";
-import { datesWords } from "@/lib/pay-table-words";
+import { datesWords, takesItemRate } from "@/lib/pay-table-words";
 
 export const metadata: Metadata = {
   title: "Pay rates",
@@ -119,7 +119,7 @@ export default async function PayRatesPage({
         {canManage && rates.ok && items.ok ? (
           <ItemRateForm
             items={items.data.data
-              .filter((item) => item.is_active)
+              .filter((item) => item.is_active && takesItemRate(item))
               .map((item) => ({ label: item.name, value: item.id }))}
             orgSlug={organisation.slug}
           />

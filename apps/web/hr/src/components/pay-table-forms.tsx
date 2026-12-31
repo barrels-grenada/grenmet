@@ -221,15 +221,19 @@ export function EnrolForm({
   orgSlug,
   people,
 }: {
-  deductions: Choice[];
+  /** `fixed`: somebody can have an amount of their own. */
+  deductions: (Choice & { fixed: boolean })[];
   orgSlug: string;
   people: Choice[];
 }) {
+  const [chosen, setChosen] = useState("");
+  const fixed = deductions.some((item) => item.fixed && item.value === chosen);
   return (
     <AddPanel title="Set up a deduction for somebody">
       <PaySetupForm
         action={enrolEmployeeAction}
         label="Save this person's deduction"
+        onReset={() => setChosen("")}
         orgSlug={orgSlug}
       >
         <PaySelect
@@ -242,12 +246,15 @@ export function EnrolForm({
           choices={[CHOOSE, ...deductions]}
           label="Deduction"
           name="deduction_type_id"
+          onChange={(event) => setChosen(event.target.value)}
           required
         />
-        <FigureField
-          label="Own amount (XCD, empty for the usual one)"
-          name="amount"
-        />
+        {fixed ? (
+          <FigureField
+            label="Own amount (XCD, empty for the usual one)"
+            name="amount"
+          />
+        ) : null}
         <DateFields hint="Give the last day if you know it: it cannot be added later." />
         <PayField
           label="Reference of the signed authorisation"

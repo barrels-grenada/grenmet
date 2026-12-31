@@ -45,6 +45,30 @@ const PERSON = "55555555-5555-4555-8555-555555555555";
 const ITEM = "66666666-6666-4666-8666-666666666666";
 const TABLE = "77777777-7777-4777-8777-777777777777";
 
+const DEDUCTION = {
+  code: "D",
+  confirmation_note: null,
+  confirmed_at: null,
+  confirmed_by_name: null,
+  confirmed_by_user_id: null,
+  created_by_name: "Sam",
+  created_by_user_id: PERSON,
+  effective_from: "2027-01-01",
+  effective_to: null,
+  employee_amount_minor: null,
+  employee_rate: null,
+  employee_share: null,
+  employer_amount_minor: null,
+  employer_rate: null,
+  is_active: true,
+  name: "Deduction",
+  organisation_id: "org-1",
+  premium_minor: null,
+  requires_authorisation: true,
+  rule_state: "CONFIRMED",
+  source_note: null,
+};
+
 const asked = vi.fn();
 let status = 409;
 let tables: () => Response;
@@ -59,10 +83,29 @@ const PROVENANCE = {
   rule_state: "PROVISIONAL",
 };
 
+const BASIC_ITEM = "88888888-8888-4888-8888-888888888888";
+const PERCENTAGE = "99999999-9999-4999-8999-999999999999";
+
 const server = setupServer(
   http.get(`${BASE}/items`, () =>
     HttpResponse.json({
       data: [
+        {
+          accepts_manual_lines: false,
+          code: "BASIC",
+          effective_from: "2026-01-01",
+          effective_to: null,
+          id: BASIC_ITEM,
+          is_active: true,
+          kind: "OTHER",
+          method: "BASIC_SALARY",
+          name: "Basic salary",
+          organisation_id: "org-1",
+          params: {},
+          rule_state: "PROVISIONAL",
+          source_reference: null,
+          unit: "HOURS",
+        },
         {
           accepts_manual_lines: true,
           code: "NIGHT",
@@ -114,7 +157,10 @@ beforeEach(() => {
   status = 409;
   tables = () =>
     HttpResponse.json({
-      deduction_types: [],
+      deduction_types: [
+        { ...DEDUCTION, id: PERCENTAGE, kind: "PERCENT_OF_BASIC" },
+        { ...DEDUCTION, id: ITEM, kind: "FIXED" },
+      ],
       social_insurance: [],
       tax_tables: [
         {
@@ -364,6 +410,18 @@ describe("a save of the payroll set-up", () => {
       "pay item of this organisation",
     ],
     [
+      "a rate for the basic salary",
+      addItemRateAction,
+      { ...RATE, pay_item_id: BASIC_ITEM },
+      "pay item of this organisation",
+    ],
+    [
+      "an own amount for a percentage",
+      enrolEmployeeAction,
+      { ...ENROL, amount: "150", deduction_type_id: PERCENTAGE },
+      "only for a fixed deduction",
+    ],
+    [
       "half a guarantee",
       addItemRateAction,
       {
@@ -413,6 +471,18 @@ describe("a save of the payroll set-up", () => {
     ],
     ["no columns", saveExportSettingsAction, {}, "at least one column"],
   ];
+
+  it("takes an own amount for a fixed deduction", async () => {
+    await enrolEmployeeAction(
+      SETUP_FORM_IDLE,
+      fields({ ...ENROL, amount: "150.50", deduction_type_id: ITEM })
+    );
+    expect(asked).toHaveBeenCalledWith(
+      "POST",
+      "/employee-deductions",
+      expect.objectContaining({ employee_amount_minor: 15_050 })
+    );
+  });
 
   it.each(WRONG)("refuses %s", async (_name, action, values, words) => {
     const state = await action(SETUP_FORM_IDLE, fields(values));

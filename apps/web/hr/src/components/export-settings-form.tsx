@@ -15,6 +15,9 @@ export function ExportSettingsForm({
   columns: string[];
   orgSlug: string;
 }) {
+  // The boxes are sent from the top down, so the saved columns come first, in their order.
+  const saved = columns.filter((key) => available.includes(key));
+  const rest = available.filter((key) => !saved.includes(key));
   return (
     <PaySetupForm
       action={saveExportSettingsAction}
@@ -26,7 +29,7 @@ export function ExportSettingsForm({
         <legend className="font-medium">
           Bank file columns, in this order
         </legend>
-        {available.map((key) => (
+        {[...saved, ...rest].map((key) => (
           <label className="flex min-h-11 items-center gap-2" key={key}>
             <input
               defaultChecked={columns.includes(key)}

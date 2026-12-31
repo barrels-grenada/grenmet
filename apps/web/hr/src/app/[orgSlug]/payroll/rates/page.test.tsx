@@ -112,6 +112,12 @@ describe("pay rates (/<orgSlug>/payroll/rates)", () => {
         data: [
           { id: "i1", is_active: true, name: "Overtime" },
           { id: "i2", is_active: false, name: "Old item" },
+          {
+            id: "i3",
+            is_active: true,
+            method: "BASIC_SALARY",
+            name: "Basic salary",
+          },
         ],
       }),
     } as never);
@@ -125,6 +131,10 @@ describe("pay rates (/<orgSlug>/payroll/rates)", () => {
     ).toHaveValue("i1");
     expect(
       screen.queryByRole("option", { hidden: true, name: "Old item" })
+    ).not.toBeInTheDocument();
+    // Its amount comes from the basic pay above, never from an item rate.
+    expect(
+      screen.queryByRole("option", { hidden: true, name: "Basic salary" })
     ).not.toBeInTheDocument();
   });
 

@@ -24,7 +24,11 @@ import { formText, openAction, refused } from "@/lib/organisation-action";
 import { isUuid } from "@/lib/page-query";
 import { GL_ACCOUNT } from "@/lib/pay-export-words";
 import { parseMinor, percentToFraction } from "@/lib/pay-money";
-import { isTableKind } from "@/lib/pay-table-words";
+import {
+  isTableKind,
+  takesItemRate,
+  takesOwnAmount,
+} from "@/lib/pay-table-words";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot change payroll in this organisation.";
@@ -226,7 +230,11 @@ export async function addItemRateAction(
         return items.reason === "unavailable" ? NOT_CHECKED : NO_ACCESS;
       }
       const itemId = formText(data, "pay_item_id");
-      if (!items.data.data.some((item) => item.id === itemId)) {
+      if (
+        !items.data.data.some(
+          (item) => item.id === itemId && takesItemRate(item)
+        )
+      ) {
         return "Choose a pay item of this organisation.";
       }
       return {
@@ -391,6 +399,22 @@ export async function addDeductionTypeAction(
   });
 }
 
+/** Why somebody can't have an amount of their own for this deduction, or null. */
+async function ownAmountProblem(
+  token: string,
+  organisationId: string,
+  typeId: string
+): Promise<string | null> {
+  const tables = await loadStatutoryTables(token, organisationId);
+  if (!tables.ok) {
+    return tables.reason === "step-up" ? CONFIRM_AGAIN : NOT_CHECKED;
+  }
+  const type = tables.data.deduction_types.find((row) => row.id === typeId);
+  return takesOwnAmount(type?.kind)
+    ? null
+    : "An own amount counts only for a fixed deduction. Leave it empty.";
+}
+
 export async function enrolEmployeeAction(
   _previous: SetupFormState,
   data: FormData
@@ -398,7 +422,7 @@ export async function enrolEmployeeAction(
   return await save(data, {
     done: "Saved. It is taken once the person confirms it under My deductions.",
     noun: "employee deduction",
-    read: (organisationId) => {
+    read: async (organisationId, token) => {
       const person = formText(data, "user_id");
       const type = formText(data, "deduction_type_id");
       if (!(isUuid(person) && isUuid(type))) {
@@ -417,14 +441,20 @@ export async function enrolEmployeeAction(
       if (reference.length < NOTE_MIN) {
         return "Give the reference of the person's signed authorisation, 3 characters or more. It cannot be added later.";
       }
-      return {
-        ...dates,
-        authorisation_reference: reference,
-        deduction_type_id: type,
-        employee_amount_minor: minor,
-        organisation_id: organisationId,
-        user_id: person,
-      };
+      const problem =
+        minor === null
+          ? null
+          : await ownAmountProblem(token, organisationId, type);
+      return (
+        problem ?? {
+          ...dates,
+          authorisation_reference: reference,
+          deduction_type_id: type,
+          employee_amount_minor: minor,
+          organisation_id: organisationId,
+          user_id: person,
+        }
+      );
     },
     write: enrolEmployee,
   });

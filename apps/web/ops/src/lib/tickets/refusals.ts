@@ -1,6 +1,6 @@
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError } from "@/lib/api";
-import { SAVED_ALREADY } from "@/lib/once";
+import { SAVED_ALREADY, STILL_SAVING } from "@/lib/once";
 
 const CHANGED =
   "Somebody changed this ticket after you opened it, so nothing was saved. Look at it as it is now before you decide.";
@@ -10,6 +10,9 @@ const TICKET_UNSURE =
 /** FastAPI's words (`src/staff_tickets/service.py`) and ours. */
 const REASONS: Record<string, string> = {
   "This form was already sent with other words": SAVED_ALREADY,
+  "This form is still being saved. Try again in a moment.": STILL_SAVING,
+  "The ticket is being changed. Try again in a moment.":
+    "The ticket is being saved at this moment, so this was not done. Wait a moment, then send it again.",
   "Nobody handles this kind of ticket yet":
     "Nobody looks after that kind of ticket at the moment, so nothing was sent. Your text is still here: report it as another kind, or tell somebody directly.",
   "That person is not in the team of this ticket":

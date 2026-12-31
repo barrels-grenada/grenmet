@@ -118,6 +118,14 @@ describe("report something", () => {
     );
   });
 
+  it("says when the first try is still being saved", async () => {
+    refuse(409, "This form is still being saved. Try again in a moment.");
+    expect(await (await send(FORM)).json()).toMatchObject({
+      kind: "conflict",
+      message: expect.stringContaining("first try is still being saved"),
+    });
+  });
+
   it("says when somebody sent too many", async () => {
     refuse(429, "Too many tickets in one hour. Try again later.");
     const response = await send(FORM);

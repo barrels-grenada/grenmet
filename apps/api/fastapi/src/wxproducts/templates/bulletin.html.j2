@@ -1,40 +1,45 @@
-{% extends "base.html.j2" %}
-{% from "_macros.html.j2" import matrix_grid, kv %}
-{% block banner %}
-  <div class="warn risk-{{ level_colour or 'grey' }}">
-    {{ icon(hazard_icon, "warn-icon", tone_for(level_colour)) }}
-    <div>
-      <p class="warn-title">{{ level_title }} · {{ hazard_name }}{% if kind_word %} {{ kind_word }}{% endif %}</p>
-      <p class="period"><b>{{ period_word }}</b> {{ period_line }}</p>
-      {% if area %}<p><b>Areas</b> {{ area }}</p>{% endif %}
-      {% if sectors %}<p><b>Sectors</b> {{ sectors }}</p>{% endif %}
-      {% if notice %}<p><b>Notice</b> {{ notice }}</p>{% endif %}
-    </div>
+{% extends "weather.html.j2" %}
+{% from "_weather.html.j2" import conditions_box, impact_box %}
+{% block band %}
+  <div class="level risk-{{ alert.colour or 'grey' }}">
+    {{ picture(hazard_icon, "Hazard symbol", tone_for(alert.colour)) }}
+    <div><h2>{{ alert.card }}</h2>{% if alert.action %}<p>{{ alert.action }}</p>{% endif %}</div>
   </div>
 {% endblock %}
 {% block content %}
-<div class="typed">
-    {% if synopsis %}<p class="big">{{ synopsis }}</p>{% endif %}
-
-    <section class="impacts">
-      <div class="ibf">
-        {{ matrix_grid(matrix) }}
-        <div>
-          <p class="ratings">{% if likelihood and impact %}How likely: {{ likelihood | lower }}. How strong the impact: {{ impact | lower }}.{% else %}Likelihood and impact not assessed.{% endif %}</p>
-          <div class="advice">
-            {% if impacts %}<div><h2>What to expect</h2><p>{{ impacts }}</p></div>{% endif %}
-            {% if response %}<div><h2>What to do</h2><p>{{ response }}</p></div>{% endif %}
-          </div>
+{% set advice %}
+      <div class="box">
+        <h2 class="head">Impacts and advice</h2>
+        <div class="text">
+          {% if synopsis %}<p class="say">{{ synopsis }}</p>{% endif %}
+          {% if impacts_text %}<h3>What to expect</h3><p>{{ impacts_text }}</p>{% endif %}
+          {% if response %}<h3>What to do</h3><p>{{ response }}</p>{% endif %}
+          {% if not (synopsis or impacts_text or response) %}<p>No impacts or advice were given.</p>{% endif %}
         </div>
       </div>
-    </section>
-
-    {% set conditions = [] %}
-    {% for tile in tiles %}{% set _ = conditions.append((tile.label, tile.value)) %}{% endfor %}
-    <section class="cols two">
-      {{ kv("Weather", conditions) }}
-      {{ kv("Details", details) }}
-    </section>
+{% endset %}
+{% macro details(across) %}
+    <div class="box">
+      <h2 class="head">Details</h2>
+      <table class="facts">
+        {% for pair in facts | batch(across) %}
+        <tr>{% for label, value in pair %}<th scope="row">{{ label }}</th><td{% if pair | length < across %} colspan="3"{% endif %}>{{ value }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </table>
+    </div>
+{% endmacro %}
+{% set likely = impact_box(matrix, [alert], "") %}
+{% set weather = conditions_box(cells) if cells else "" %}
+{# Long advice takes the width; short details then stand in the space beside the matrix. #}
+{% set beside = long and (cells | length + 1) // 2 + facts | length < 8 %}
+{% if long %}
+  <section>{{ advice }}</section>
+  <section class="row"><div class="left">{{ weather }}{% if beside %}{{ details(1) }}{% endif %}</div>{{ likely }}</section>
+{% else %}
+  <section class="row"><div class="left">{{ advice }}{{ weather }}</div>{{ likely }}</section>
+{% endif %}
+{% if not beside %}
+  <section>{{ details(2) }}</section>
+{% endif %}
 {% include "guidance.html.j2" %}
-</div>
 {% endblock %}

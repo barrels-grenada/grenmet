@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { issueBlockers } from "@/lib/pay-issue-blockers";
 import {
   isPayFile,
+  lineOrigin,
   quantityWords,
   suggestStart,
 } from "@/lib/pay-period-shared";
@@ -101,5 +102,16 @@ describe("what stops the approval for issue", () => {
       "No income tax or social insurance was worked out.",
       "You do not have the payroll approval permission.",
     ]);
+  });
+});
+
+describe("lineOrigin", () => {
+  it.each([
+    ["COMPUTED", "attendance", "From attendance"],
+    ["COMPUTED", "basic_pay", "Worked out"],
+    ["MANUAL", "manual", "Entered by hand"],
+    ["REVERSAL", "attendance", "Reversal"],
+  ] as const)("names a %s line of %s", (line_kind, source_type, words) => {
+    expect(lineOrigin({ line_kind, source_type })).toBe(words);
   });
 });

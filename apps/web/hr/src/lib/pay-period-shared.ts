@@ -2,6 +2,7 @@ import type {
   PayCalendarPublic,
   PayItemUnit,
   PayLineKind,
+  PayLinePublic,
   PayPeriodPublic,
   PayPeriodStatus,
   PayRunKind,
@@ -33,12 +34,21 @@ export const RUN_LABEL: Record<PayRunKind, string> = {
   ADJUSTMENT: "Corrections to earlier periods",
 };
 
-export const LINE_KIND_LABEL: Record<PayLineKind, string> = {
-  COMPUTED: "From attendance",
+const LINE_KIND_LABEL: Record<PayLineKind, string> = {
+  COMPUTED: "Worked out",
   MANUAL: "Entered by hand",
   REVERSAL: "Reversal",
   REPLACEMENT: "Replacement",
 };
+
+/** Where a line comes from. Basic pay is worked out too, but not from attendance. */
+export function lineOrigin(
+  line: Pick<PayLinePublic, "line_kind" | "source_type">
+): string {
+  return line.line_kind === "COMPUTED" && line.source_type === "attendance"
+    ? "From attendance"
+    : LINE_KIND_LABEL[line.line_kind];
+}
 
 export function periodName(
   period: Pick<PayPeriodPublic, "end_date" | "start_date">

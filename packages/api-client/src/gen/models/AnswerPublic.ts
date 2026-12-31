@@ -26,9 +26,9 @@ export type AnswerPublic = {
   raise_now: boolean;
   known_finding_id: string | null;
   /**
-   * Format: `uuid`
+   * @description Null for somebody else's answer in an inspection of a person's work that the caller may not read about; its words, place, photos and level are left out too.
    */
-  answered_by: string;
+  answered_by: string | null;
   answered_by_name?: string | null;
   /**
    * Format: `date-time`

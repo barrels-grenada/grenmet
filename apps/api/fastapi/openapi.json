@@ -152772,9 +152772,17 @@
             "title": "Known Finding Id"
           },
           "answered_by": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Answered By"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By",
+            "description": "Null for somebody else's answer in an inspection of a person's work that the caller may not read about; its words, place, photos and level are left out too."
           },
           "answered_by_name": {
             "anyOf": [

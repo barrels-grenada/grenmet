@@ -372,7 +372,13 @@ class AnswerPublic(BaseModel):
     longitude: float | None
     raise_now: bool
     known_finding_id: str | None
-    answered_by: uuid.UUID
+    answered_by: uuid.UUID | None = Field(
+        description=(
+            "Null for somebody else's answer in an inspection of a person's work that "
+            "the caller may not read about; its words, place, photos and level are "
+            "left out too."
+        )
+    )
     answered_by_name: str | None = None
     client_time: UtcDateTime
     received_at: UtcDateTime

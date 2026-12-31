@@ -363,8 +363,9 @@ _WORDS: dict[str, object] = {
     "location": None,
     "latitude": None,
     "longitude": None,
-    "severity": None,
 }
+#: And of an answer in a small team: who gave it, and how serious they called it.
+_WHOSE: dict[str, object] = {"answered_by": None, "severity": None}
 
 
 def answer_public(
@@ -383,7 +384,7 @@ def answer_public(
                 for name in AnswerPublic.model_fields
                 if name not in ("replaced", "needs_decision", "answered_by_name")
             },
-            **({} if words else _WORDS),
+            **({} if words else _WORDS | _WHOSE),
             "replaced": replaced,
             "needs_decision": needs_decision,
         }

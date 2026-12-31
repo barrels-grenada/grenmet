@@ -1186,12 +1186,15 @@ async def test_a_helper_reads_their_own_answers_and_not_whose_the_others_are(
     assert words(answers["helper"]) == said
     theirs = answers["starter"]
     assert words(theirs) == (None, None, [], None)
+    assert (theirs["answered_by"], theirs["answered_by_name"]) == (None, None)
     for reader in (org.inspector, org.owner):
         for key, answer in (await read(reader)).items():
             assert (answer["note"], answer["severity"]) == (f"Said by {key}", "high")
+            assert answer["answered_by"] is not None
     # Somebody who answered nothing reads only which points failed.
     for answer in (await read(org.viewer)).values():
         assert (answer["result"], *words(answer)) == ("fail", None, None, [], None)
+        assert answer["answered_by"] is None
 
 
 async def test_a_fault_is_answered_only_at_its_own_point(org: Org) -> None:

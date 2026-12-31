@@ -1597,6 +1597,10 @@ solving a finding publishes `inspections.finding_solved`, and a change of its se
 date or photos after an order was asked for publishes `inspections.finding_changed`,
 and accepting it then publishes `inspections.finding_accepted`.
 
+In an inspection of a person's work, `answered_by` and `answered_by_name` of somebody
+else's answer are null for a caller without `inspections.persons.read` who did not
+start it. `answered_by` was never null before (breaking change, January 2027).
+
 ## Pagination
 
 The standard helper is `src.pagination`:

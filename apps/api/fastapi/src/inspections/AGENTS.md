@@ -25,7 +25,7 @@ Checklists, plans, inspections and findings for an organisation (ADR-0067,
 - `person_work` subjects, and the words, photos and findings of such an inspection,
   are shown only with `inspections.persons.read` or to the inspector who started it
   (`readers.shows_person`, `readers.readable`). Others read their own answers in full,
-  and of the rest neither the words nor the level. Its work order
+  and of the rest neither the words, who gave them, nor the level. Its work order
   carries the
   checklist's name of the fault and no more.
 - The starter checklist stays a draft: the authority approves and publishes it.

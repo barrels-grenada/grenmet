@@ -82,8 +82,9 @@ export const answerPublicSchema = z.object({
   known_finding_id: z.union([z.string(), z.null().nullable()]),
   /**
    * Answered By
+   * Null for somebody else's answer in an inspection of a person's work that the caller may not read about; its words, place, photos and level are left out too.
    */
-  answered_by: z.uuid(),
+  answered_by: z.union([z.uuid(), z.null().nullable()]),
   /**
    * Answered By Name
    */

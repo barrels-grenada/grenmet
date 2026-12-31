@@ -26,11 +26,19 @@ import {
 } from "@/lib/janitorial/test-fixtures";
 import JanitorShiftsPage from "./page";
 
+const NO_BUILDING_HERE = /No building is assigned to you at this airport/u;
 const CANCEL_MARIA = /^Cancel Maria Joseph/u;
 
-async function renderPage(params: Record<string, string>) {
-  queries.getJanitorialAccess.mockResolvedValue(managerAccess);
-  queries.getJanitorialCatalogue.mockResolvedValue(catalogue);
+async function renderPage(
+  params: Record<string, string>,
+  access: Partial<typeof managerAccess> = {},
+  buildings = catalogue.buildings
+) {
+  queries.getJanitorialAccess.mockResolvedValue({
+    ...managerAccess,
+    ...access,
+  });
+  queries.getJanitorialCatalogue.mockResolvedValue({ ...catalogue, buildings });
   queries.getJanitorialShiftBoard.mockResolvedValue(shiftBoard);
   queries.getJanitorialStaff.mockResolvedValue(staffList);
   const page = await JanitorShiftsPage({
@@ -58,33 +66,16 @@ describe("JanitorShiftsPage", () => {
     );
   });
 
-  it("explains a missing building without telling the viewer to add a zone", async () => {
-    queries.getJanitorialAccess.mockResolvedValueOnce({
-      ...viewerAccess,
-      buildingIds: [],
-    });
-    queries.getJanitorialCatalogue.mockResolvedValueOnce({
-      ...catalogue,
-      buildings: [],
-    });
-    queries.getJanitorialShiftBoard.mockResolvedValueOnce({
-      assignments: [],
-      patterns: [],
-      zones: [],
-    });
-    await renderPage({});
-
+  it("says so at an airport where the reader has no building", async () => {
+    await renderPage(
+      { site: "GND", week: "2026-10-07" },
+      { buildingIds: [9] },
+      []
+    );
+    expect(screen.getByText(NO_BUILDING_HERE)).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "No building is assigned to you at this airport. Ask a Janitorial administrator to assign you one."
-      )
-    ).toBeVisible();
-    expect(
-      screen.queryByText("Add a zone below to start the roster.")
-    ).toBeNull();
-    expect(
-      screen.getAllByText("Nothing to show for your buildings.")
-    ).toHaveLength(2);
+      screen.queryByRole("button", { name: "Add zone" })
+    ).not.toBeInTheDocument();
   });
 
   it("does not infer missing access from an empty board", async () => {
@@ -96,8 +87,11 @@ describe("JanitorShiftsPage", () => {
     });
     await renderPage({});
     expect(
+      screen.getByText("No zones yet, so there is no roster.")
+    ).toBeVisible();
+    expect(
       screen.getAllByText("Nothing to show for your buildings.")
-    ).toHaveLength(3);
+    ).toHaveLength(2);
   });
 
   it("shows scheduled assignments in the week roster", async () => {

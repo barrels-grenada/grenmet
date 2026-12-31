@@ -35,7 +35,12 @@ import {
   saveShiftPattern,
   saveZone,
 } from "./api";
-import { InactiveBadge, NOTHING_TO_SHOW } from "./portal";
+import {
+  ASK_FOR_BUILDING,
+  InactiveBadge,
+  NO_BUILDING,
+  NOTHING_TO_SHOW,
+} from "./portal";
 import { RecordTable } from "./record-table";
 import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 
@@ -80,6 +85,7 @@ export function ShiftBoard({
   buildings: JanitorialBuilding[];
   canManage: boolean;
   days: string[];
+  /** False when no building at this airport is assigned to the reader. */
   hasBuilding: boolean;
   patterns: JanitorialShiftPattern[];
   siteId: number;
@@ -106,13 +112,10 @@ export function ShiftBoard({
   const patternName = (id: number) =>
     patterns.find((pattern) => pattern.id === id)?.name ?? "Shift";
   const activeZones = zones.filter((zone) => zone.active);
-  const emptyRoster = hasBuilding
-    ? NOTHING_TO_SHOW
-    : "No building is assigned to you at this airport. Ask a Janitorial administrator to assign you one.";
   const canAssign =
     canManage &&
     patterns.some((pattern) => pattern.active) &&
-    staff.some((member) => member.active);
+    staff.some((member) => member.canRoster);
 
   async function onCancel(row: JanitorialShiftAssignment) {
     try {
@@ -124,6 +127,15 @@ export function ShiftBoard({
     }
   }
 
+  if (!hasBuilding) {
+    return (
+      <Panel title="Week roster">
+        <PanelEmpty>
+          {NO_BUILDING} at this airport. {ASK_FOR_BUILDING}
+        </PanelEmpty>
+      </Panel>
+    );
+  }
   return (
     <div className="space-y-4">
       <Panel
@@ -132,9 +144,9 @@ export function ShiftBoard({
       >
         {activeZones.length === 0 ? (
           <PanelEmpty>
-            {canManage && hasBuilding
+            {canManage
               ? "Add a zone below to start the roster."
-              : emptyRoster}
+              : "No zones yet, so there is no roster."}
           </PanelEmpty>
         ) : (
           <div className="@container">
@@ -231,7 +243,7 @@ export function ShiftBoard({
         <Panel description="Named shifts at this airport." title="Shifts">
           {patterns.length === 0 ? (
             <PanelEmpty>
-              {canManage && hasBuilding ? "No shifts yet." : NOTHING_TO_SHOW}
+              {canManage ? "No shifts yet." : NOTHING_TO_SHOW}
             </PanelEmpty>
           ) : (
             <ul className="divide-border divide-y">
@@ -282,7 +294,7 @@ export function ShiftBoard({
         >
           {zones.length === 0 ? (
             <PanelEmpty>
-              {canManage && hasBuilding ? "No zones yet." : NOTHING_TO_SHOW}
+              {canManage ? "No zones yet." : NOTHING_TO_SHOW}
             </PanelEmpty>
           ) : (
             <ul className="divide-border divide-y">
@@ -347,7 +359,7 @@ export function ShiftBoard({
           day={editing.day}
           onClose={close}
           patterns={patterns.filter((pattern) => pattern.active)}
-          staff={staff.filter((member) => member.active)}
+          staff={staff.filter((member) => member.canRoster)}
           zone={editing.zone}
         />
       ) : null}

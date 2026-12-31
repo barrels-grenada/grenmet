@@ -12,6 +12,7 @@ import Link from "next/link";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import { NeedsAccess } from "@/components/access/needs-access";
 import {
+  ASK_FOR_BUILDING,
   JanitorHeader,
   Kpi,
   NO_BUILDING,
@@ -89,7 +90,9 @@ export default async function JanitorProgrammePage({
       <div className="space-y-6">
         {header}
         <PanelEmpty>
-          {access.buildingIds.length === 0 ? NO_BUILDING : NOTHING_TO_SHOW}
+          {access.buildingIds.length === 0
+            ? `${NO_BUILDING}. ${ASK_FOR_BUILDING}`
+            : NOTHING_TO_SHOW}
         </PanelEmpty>
       </div>
     );

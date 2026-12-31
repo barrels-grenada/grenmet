@@ -59,7 +59,7 @@ describe("JanitorProgrammePage", () => {
     );
     expect(
       screen.getByText(
-        "No building is assigned to you. Ask a Janitorial administrator to assign you one."
+        "No building is assigned to you. Ask a Janitorial manager to give you a building on the Staff page."
       )
     ).toBeVisible();
     expect(

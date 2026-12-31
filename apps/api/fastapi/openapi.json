@@ -73672,7 +73672,7 @@
           "janitorial"
         ],
         "summary": "List the contractor and cleaning staff",
-        "description": "Returns the cleaning contractor(s) and staff, with names and emails from Barrels Login.",
+        "description": "Returns the cleaning contractors and staff, with names from Barrels Login. Superusers and holders of janitorial.scope.manage or janitorial.staff.manage get everybody, with email and badge number. Others get the people rostered in their granted buildings, and with janitorial.shifts.manage also those they may roster at their sites; email and badge number are then null.",
         "operationId": "janitorialListStaff",
         "responses": {
           "200": {
@@ -74784,7 +74784,7 @@
           "janitorial"
         ],
         "summary": "Add a shift pattern",
-        "description": "Adds a named shift (start and end time) at a site. A shift ending before it starts runs past midnight.",
+        "description": "Adds a named shift (start and end time) at a site where the user holds a building. A shift ending before it starts runs past midnight.",
         "operationId": "janitorialCreateShiftPattern",
         "requestBody": {
           "content": {
@@ -74885,7 +74885,7 @@
           "janitorial"
         ],
         "summary": "Update a shift pattern",
-        "description": "Renames, retimes or (de)activates a shift. Send the revision you last read.",
+        "description": "Renames, retimes or (de)activates a shift at a site where the user holds a building. Send the revision you last read.",
         "operationId": "janitorialUpdateShiftPattern",
         "security": [
           {
@@ -77504,7 +77504,7 @@
           "janitorial"
         ],
         "summary": "Get the janitorial catalogue",
-        "description": "Returns the building, section, area, and task hierarchy used by the janitorial workflow.",
+        "description": "Returns the building, section, area, and task hierarchy of the buildings the user may act on. Needs janitorial.view.",
         "operationId": "janitorialSpec",
         "responses": {
           "200": {
@@ -77542,7 +77542,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Insufficient permission or building out of scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -192392,6 +192392,10 @@
             "type": "boolean",
             "title": "Active"
           },
+          "canRoster": {
+            "type": "boolean",
+            "title": "Canroster"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -192408,6 +192412,7 @@
           "role",
           "badgeNo",
           "active",
+          "canRoster",
           "revision"
         ],
         "title": "JanitorialStaffMember"

@@ -41,7 +41,12 @@ import {
   saveContractor,
   saveStaff,
 } from "./api";
-import { InactiveBadge, NO_BUILDING, NOTHING_TO_SHOW } from "./portal";
+import {
+  ASK_FOR_BUILDING,
+  InactiveBadge,
+  NO_BUILDING,
+  NOTHING_TO_SHOW,
+} from "./portal";
 import { DetailCell, RecordTable } from "./record-table";
 import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 import { SaveProblem, saveFailure } from "./save-failure";
@@ -106,13 +111,16 @@ export function StaffManager({
   canManageStaff: boolean;
   contractors: JanitorialContractor[];
   grants: JanitorialGrant[] | null;
+  /** False when the reader sees nobody because no building is assigned to them. */
   hasBuilding: boolean;
   shiftsOnly: boolean;
   staff: JanitorialStaffMember[];
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const close = () => setEditing(null);
-  const emptyList = hasBuilding ? NOTHING_TO_SHOW : NO_BUILDING;
+  const emptyList = hasBuilding
+    ? NOTHING_TO_SHOW
+    : `${NO_BUILDING}. ${ASK_FOR_BUILDING}`;
   const contractorName = (id: string) =>
     contractors.find((contractor) => contractor.id === id)?.name ?? "—";
 

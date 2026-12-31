@@ -110,7 +110,7 @@ describe("JanitorStaffPage", () => {
     await renderPage({ ...viewerAccess, buildingIds: [] });
     expect(
       screen.getAllByText(
-        "No building is assigned to you. Ask a Janitorial administrator to assign you one."
+        "No building is assigned to you. Ask a Janitorial manager to give you a building on the Staff page."
       )
     ).toHaveLength(2);
     expect(screen.queryByText("No contractor registered yet.")).toBeNull();

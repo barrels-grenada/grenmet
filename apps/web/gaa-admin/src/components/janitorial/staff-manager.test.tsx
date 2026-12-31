@@ -32,6 +32,7 @@ import {
 import { catalogue, grants, staffList } from "@/lib/janitorial/test-fixtures";
 import { groupGrants, StaffManager } from "./staff-manager";
 
+const NO_BUILDING_AT_ALL = /^No building is assigned to you\./u;
 const LOCK_NOTE = "Photos already exist";
 const PASSKEY = /passkey/iu;
 const EDIT = /^Edit /u;
@@ -961,6 +962,27 @@ describe("StaffManager", () => {
         "any-pointer-coarse:size-11"
       );
     }
+  });
+
+  it("says that no building is assigned to somebody who sees nobody", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <StaffManager
+          buildings={[]}
+          canManageScope={false}
+          canManageStaff={false}
+          contractors={[]}
+          grants={null}
+          hasBuilding={false}
+          shiftsOnly={false}
+          staff={[]}
+        />
+      </QueryClientProvider>
+    );
+    expect(screen.getAllByText(NO_BUILDING_AT_ALL)).toHaveLength(2);
+    expect(
+      screen.queryByText("No contractor registered yet.")
+    ).not.toBeInTheDocument();
   });
 
   it("adds a staff member by Barrels Login email", async () => {

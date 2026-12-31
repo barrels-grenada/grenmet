@@ -57,7 +57,7 @@ export function TableStateAction({
         state === "PROVISIONAL" ? "Table reopened" : "Table confirmed"
       );
       setOpen(false);
-      setNote("");
+      setNote((now) => (now === note ? "" : now));
       router.refresh();
     } catch (error) {
       setProblem(problemFrom(error, "hr-payroll-table-state"));

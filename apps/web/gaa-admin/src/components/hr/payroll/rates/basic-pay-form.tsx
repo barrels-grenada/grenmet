@@ -77,8 +77,9 @@ export function BasicPayForm({
         },
       });
       toast.success("Basic pay recorded");
-      setAmount("");
-      setReason("");
+      // Only what was saved: somebody may be typing the next one already.
+      setAmount((now) => (now === amount ? "" : now));
+      setReason((now) => (now === reason ? "" : now));
       router.refresh();
     } catch (error) {
       setProblem(problemFrom(error, "hr-payroll-basic-pay"));

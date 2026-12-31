@@ -42,5 +42,14 @@ export function FormNotice({
 
 /** The code form, after the form it belongs to: a form cannot stand in a form. */
 export function FormStepUp({ problem }: { problem: FormProblem }) {
-  return problem?.stepUp ? <PayrollStepUpForm /> : null;
+  return problem?.stepUp ? (
+    <div className="space-y-2">
+      {/* A passkey is asked for on another page, and what was typed would be gone. */}
+      <PayrollStepUpForm offerPasskey={false} />
+      <p className="text-muted-foreground text-sm">
+        To use a passkey, open Pay rates in another tab and confirm there. Then
+        save here again.
+      </p>
+    </div>
+  ) : null;
 }

@@ -191,6 +191,8 @@ describe("ItemRateForm saving", () => {
     type("Multiple (for example 1.5)", "2");
     save();
     const code = await screen.findByLabelText("Authenticator code");
+    // Leaving for a passkey would drop what was typed.
+    expect(screen.queryByText("Use your passkey")).toBeNull();
     expect(code.closest("form")?.parentElement?.closest("form")).toBeNull();
     expect(screen.getByLabelText("Multiple (for example 1.5)")).toHaveProperty(
       "value",

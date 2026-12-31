@@ -12,7 +12,7 @@ import {
   TableStateForm,
   TaxTableForm,
 } from "@/components/pay-table-forms";
-import { TYPED_ON } from "@/lib/use-kept-form";
+import { NO_ANSWER, TYPED_ON } from "@/lib/use-kept-form";
 
 vi.mock("@/app/[orgSlug]/payroll/setup-actions", () => ({
   addDeductionTypeAction: vi.fn(),
@@ -113,7 +113,10 @@ describe("the payroll set-up forms", () => {
     });
     type("Name", "Union dues");
     fireEvent.submit(screen.getByRole("form", { hidden: true }));
-    expect(await screen.findByLabelText("Authenticator code")).toBeRequired();
+    // Not required: whoever used a passkey in another tab leaves it empty.
+    expect(
+      await screen.findByLabelText("Authenticator code")
+    ).not.toBeRequired();
     expect(screen.getByLabelText("Name")).toHaveValue("Union dues");
     type("Authenticator code", "123456");
     fireEvent.submit(screen.getByRole("form", { hidden: true }));
@@ -121,6 +124,20 @@ describe("the payroll set-up forms", () => {
     const data = vi.mocked(addDeductionTypeAction).mock.calls[1]?.[1];
     expect(data?.get("step_up_code")).toBe("123456");
     expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+  });
+
+  it("keeps the form and its words when no answer comes back", async () => {
+    vi.mocked(addDeductionTypeAction).mockRejectedValueOnce(
+      new TypeError("Failed to fetch")
+    );
+    show(<DeductionTypeForm orgSlug="gaa" />);
+    type("Name", "Union dues");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await screen.findByText(NO_ANSWER);
+    expect(screen.getByLabelText("Name")).toHaveValue("Union dues");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await screen.findByText("Saved.");
+    expect(addDeductionTypeAction).toHaveBeenCalledTimes(2);
   });
 
   it("keeps what is typed while it saves, and says so", async () => {

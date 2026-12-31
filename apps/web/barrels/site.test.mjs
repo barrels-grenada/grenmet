@@ -1377,6 +1377,24 @@ test("search finds every tile and every coming-soon app by name and by line", ()
   assert.ok(html.includes("data-search-results hidden"), "results start shut");
 });
 
+test("a search result shows the app's icon, never a lead tile's picture", () => {
+  // One piece per app that search can find, the lead tiles included.
+  const pieces = read("index.html").split('data-search="').slice(1);
+  const lead = pieces.filter((piece) =>
+    piece.slice(0, piece.indexOf("</li>")).includes('class="picture')
+  );
+  assert.ok(lead.length > 0, "a lead tile can be found by search");
+  for (const piece of pieces) {
+    const icons = piece
+      .slice(0, piece.indexOf("</li>"))
+      .match(/<svg[^>]* class="glyph"/gu);
+    assert.equal(icons?.length, 1, piece.slice(0, 40));
+  }
+  const script = read("store.mjs");
+  assert.ok(script.includes('item.querySelector("svg.glyph")'));
+  assert.ok(!script.includes('querySelector("svg")'), "the first svg is used");
+});
+
 // Every pair apart and every circle inside, with a pixel for rounding.
 const assertPacked = (circles, width, height, label) => {
   assert.ok(isApart(circles), `${label}: apart`);

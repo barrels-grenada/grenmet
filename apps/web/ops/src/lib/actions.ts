@@ -44,7 +44,13 @@ export interface Again {
 
 export type ActionResult =
   /** `to` is the page to show next, when it is not the form's own (encoded). */
-  | { kind: "ok"; message: string; to?: string }
+  | {
+      /** The person may not see the form's page any more: leave it at once. */
+      gone?: true;
+      kind: "ok";
+      message: string;
+      to?: string;
+    }
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }

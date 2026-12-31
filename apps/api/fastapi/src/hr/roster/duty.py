@@ -8,7 +8,8 @@ ends the next day.
 """
 
 import uuid
-from datetime import datetime, time, timedelta
+from collections.abc import Collection, Iterable
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,12 +22,14 @@ from src.hr.roster.models import (
     ShiftCategory,
 )
 from src.notifications import gms
+from src.staff import on_shift
 from src.staff.departments import GMS_DEPARTMENT_IDS
 from src.utils.timezones import GRENADA
 
 
 def register() -> None:
     gms.set_duty_roster(gms_duty_roster)
+    on_shift.set_roster(on_shift_among)
 
 
 def _clock(value: str | None) -> time | None:
@@ -72,14 +75,37 @@ async def gms_duty_roster(
             RosterAssignment.assignment_date.in_((today - timedelta(days=1), today)),
         )
     )
-    on_duty: set[uuid.UUID] = set()
-    covered = False
-    for user_id, assignment_date, shift in rows.all():
-        if assignment_date == today:
-            covered = True
-        if shift.category != ShiftCategory.WORK:
-            continue
-        day = datetime.combine(assignment_date, time(0), tzinfo=GRENADA)
-        if _on_shift(shift, day, moment):
-            on_duty.add(user_id)
-    return on_duty, covered
+    found = [(user_id, day, shift) for user_id, day, shift in rows.all()]
+    return _working(found, moment), any(day == today for _, day, _ in found)
+
+
+async def on_shift_among(
+    session: AsyncSession, people: Collection[uuid.UUID], now: datetime
+) -> set[uuid.UUID]:
+    """Those of ``people`` whom a published roster of any department has on shift."""
+    moment = now.astimezone(GRENADA)
+    today = moment.date()
+    rows = await session.execute(
+        select(RosterAssignment.user_id, RosterAssignment.assignment_date, ShiftCatalog)
+        .join(RosterPeriod, RosterPeriod.id == RosterAssignment.roster_period_id)
+        .join(ShiftCatalog, ShiftCatalog.code == RosterAssignment.shift_code)
+        .where(
+            RosterAssignment.user_id.in_(list(people)),
+            RosterPeriod.status.in_(ROSTER_VISIBLE_PERIOD_STATUSES),
+            RosterAssignment.assignment_date.in_((today - timedelta(days=1), today)),
+        )
+    )
+    return _working(((user, day, shift) for user, day, shift in rows.all()), moment)
+
+
+def _working(
+    rows: Iterable[tuple[uuid.UUID, date, ShiftCatalog]], moment: datetime
+) -> set[uuid.UUID]:
+    return {
+        user_id
+        for user_id, assignment_date, shift in rows
+        if shift.category == ShiftCategory.WORK
+        and _on_shift(
+            shift, datetime.combine(assignment_date, time(0), tzinfo=GRENADA), moment
+        )
+    }

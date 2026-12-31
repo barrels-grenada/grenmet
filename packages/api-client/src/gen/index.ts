@@ -1240,6 +1240,18 @@ export { rewardsRequestRedemption } from "./clients/rewardsRequestRedemption.js"
 export { rewardsReverseGift } from "./clients/rewardsReverseGift.js";
 export { rewardsUpdateProgram } from "./clients/rewardsUpdateProgram.js";
 export { rewardsWithdrawFromLeaderboard } from "./clients/rewardsWithdrawFromLeaderboard.js";
+export { staffTicketsAssign } from "./clients/staffTicketsAssign.js";
+export { staffTicketsFinish } from "./clients/staffTicketsFinish.js";
+export { staffTicketsGet } from "./clients/staffTicketsGet.js";
+export { staffTicketsGetOptions } from "./clients/staffTicketsGetOptions.js";
+export { staffTicketsListMine } from "./clients/staffTicketsListMine.js";
+export { staffTicketsListTeam } from "./clients/staffTicketsListTeam.js";
+export { staffTicketsListTeamPeople } from "./clients/staffTicketsListTeamPeople.js";
+export { staffTicketsPassOn } from "./clients/staffTicketsPassOn.js";
+export { staffTicketsReopen } from "./clients/staffTicketsReopen.js";
+export { staffTicketsReport } from "./clients/staffTicketsReport.js";
+export { staffTicketsWithdraw } from "./clients/staffTicketsWithdraw.js";
+export { staffTicketsWrite } from "./clients/staffTicketsWrite.js";
 export { storageCompleteUpload } from "./clients/storageCompleteUpload.js";
 export { storageCreateUpload } from "./clients/storageCreateUpload.js";
 export { storageGetFile } from "./clients/storageGetFile.js";
@@ -8120,6 +8132,71 @@ export {
   useRewardsWithdrawFromLeaderboard,
 } from "./hooks/useRewardsWithdrawFromLeaderboard.js";
 export {
+  staffTicketsAssignMutationKey,
+  staffTicketsAssignMutationOptions,
+  useStaffTicketsAssign,
+} from "./hooks/useStaffTicketsAssign.js";
+export {
+  staffTicketsFinishMutationKey,
+  staffTicketsFinishMutationOptions,
+  useStaffTicketsFinish,
+} from "./hooks/useStaffTicketsFinish.js";
+export type { StaffTicketsGetQueryKey } from "./hooks/useStaffTicketsGet.js";
+export {
+  staffTicketsGetQueryKey,
+  staffTicketsGetQueryOptions,
+  useStaffTicketsGet,
+} from "./hooks/useStaffTicketsGet.js";
+export type { StaffTicketsGetOptionsQueryKey } from "./hooks/useStaffTicketsGetOptions.js";
+export {
+  staffTicketsGetOptionsQueryKey,
+  staffTicketsGetOptionsQueryOptions,
+  useStaffTicketsGetOptions,
+} from "./hooks/useStaffTicketsGetOptions.js";
+export type { StaffTicketsListMineQueryKey } from "./hooks/useStaffTicketsListMine.js";
+export {
+  staffTicketsListMineQueryKey,
+  staffTicketsListMineQueryOptions,
+  useStaffTicketsListMine,
+} from "./hooks/useStaffTicketsListMine.js";
+export type { StaffTicketsListTeamQueryKey } from "./hooks/useStaffTicketsListTeam.js";
+export {
+  staffTicketsListTeamQueryKey,
+  staffTicketsListTeamQueryOptions,
+  useStaffTicketsListTeam,
+} from "./hooks/useStaffTicketsListTeam.js";
+export type { StaffTicketsListTeamPeopleQueryKey } from "./hooks/useStaffTicketsListTeamPeople.js";
+export {
+  staffTicketsListTeamPeopleQueryKey,
+  staffTicketsListTeamPeopleQueryOptions,
+  useStaffTicketsListTeamPeople,
+} from "./hooks/useStaffTicketsListTeamPeople.js";
+export {
+  staffTicketsPassOnMutationKey,
+  staffTicketsPassOnMutationOptions,
+  useStaffTicketsPassOn,
+} from "./hooks/useStaffTicketsPassOn.js";
+export {
+  staffTicketsReopenMutationKey,
+  staffTicketsReopenMutationOptions,
+  useStaffTicketsReopen,
+} from "./hooks/useStaffTicketsReopen.js";
+export {
+  staffTicketsReportMutationKey,
+  staffTicketsReportMutationOptions,
+  useStaffTicketsReport,
+} from "./hooks/useStaffTicketsReport.js";
+export {
+  staffTicketsWithdrawMutationKey,
+  staffTicketsWithdrawMutationOptions,
+  useStaffTicketsWithdraw,
+} from "./hooks/useStaffTicketsWithdraw.js";
+export {
+  staffTicketsWriteMutationKey,
+  staffTicketsWriteMutationOptions,
+  useStaffTicketsWrite,
+} from "./hooks/useStaffTicketsWrite.js";
+export {
   storageCompleteUploadMutationKey,
   storageCompleteUploadMutationOptions,
   useStorageCompleteUpload,
@@ -11876,7 +11953,14 @@ export type { ThreadDetail } from "./models/ThreadDetail.js";
 export type { ThreadDetailPropertiesKindEnum } from "./models/ThreadDetailPropertiesKindEnum.js";
 export { threadDetailPropertiesKindEnum } from "./models/ThreadDetailPropertiesKindEnum.js";
 export type { ThreadSummary } from "./models/ThreadSummary.js";
+export type { TicketAction } from "./models/TicketAction.js";
+export { ticketAction } from "./models/TicketAction.js";
+export type { TicketAssign } from "./models/TicketAssign.js";
+export type { TicketCreate } from "./models/TicketCreate.js";
 export type { TicketDetail } from "./models/TicketDetail.js";
+export type { TicketDetailPublic } from "./models/TicketDetailPublic.js";
+export type { TicketEventPublic } from "./models/TicketEventPublic.js";
+export type { TicketFinish } from "./models/TicketFinish.js";
 export type { TicketingAccess } from "./models/TicketingAccess.js";
 export { ticketingAccess } from "./models/TicketingAccess.js";
 export type { TicketingArrivalBucket } from "./models/TicketingArrivalBucket.js";
@@ -11931,7 +12015,23 @@ export type { TicketingTicketPage } from "./models/TicketingTicketPage.js";
 export type { TicketingTicketPublic } from "./models/TicketingTicketPublic.js";
 export type { TicketingTicketStatus } from "./models/TicketingTicketStatus.js";
 export { ticketingTicketStatus } from "./models/TicketingTicketStatus.js";
+export type { TicketKind } from "./models/TicketKind.js";
+export { ticketKind } from "./models/TicketKind.js";
+export type { TicketKindPublic } from "./models/TicketKindPublic.js";
+export type { TicketListPublic } from "./models/TicketListPublic.js";
+export type { TicketMessageCreate } from "./models/TicketMessageCreate.js";
+export type { TicketOptionsPublic } from "./models/TicketOptionsPublic.js";
+export type { TicketPassOn } from "./models/TicketPassOn.js";
+export type { TicketPerson } from "./models/TicketPerson.js";
+export type { TicketPublic } from "./models/TicketPublic.js";
+export type { TicketReopen } from "./models/TicketReopen.js";
+export type { TicketRights } from "./models/TicketRights.js";
+export type { TicketState } from "./models/TicketState.js";
+export { ticketState } from "./models/TicketState.js";
 export type { TicketSummary } from "./models/TicketSummary.js";
+export type { TicketTeamPeoplePublic } from "./models/TicketTeamPeoplePublic.js";
+export type { TicketTeamPublic } from "./models/TicketTeamPublic.js";
+export type { TicketWithdraw } from "./models/TicketWithdraw.js";
 export type { TideEvent } from "./models/TideEvent.js";
 export type { TideEventPropertiesEventTypeEnum } from "./models/TideEventPropertiesEventTypeEnum.js";
 export { tideEventPropertiesEventTypeEnum } from "./models/TideEventPropertiesEventTypeEnum.js";
@@ -29943,6 +30043,162 @@ export { staffMePublicSchema } from "./zod/staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./zod/staffOrganiserRowSchema.js";
 export { staffRecordSchema } from "./zod/staffRecordSchema.js";
 export { staffSetupSchema } from "./zod/staffSetupSchema.js";
+export {
+  staffTicketsAssignBodySchema,
+  staffTicketsAssignErrorSchema,
+  staffTicketsAssignPathSchema,
+  staffTicketsAssignPathTicketIdSchema,
+  staffTicketsAssignResponseSchema,
+  staffTicketsAssignStatus200Schema,
+  staffTicketsAssignStatus401Schema,
+  staffTicketsAssignStatus403Schema,
+  staffTicketsAssignStatus404Schema,
+  staffTicketsAssignStatus409Schema,
+  staffTicketsAssignStatus422Schema,
+  staffTicketsAssignStatus429Schema,
+} from "./zod/staffTicketsAssignSchema.js";
+export {
+  staffTicketsFinishBodySchema,
+  staffTicketsFinishErrorSchema,
+  staffTicketsFinishPathSchema,
+  staffTicketsFinishPathTicketIdSchema,
+  staffTicketsFinishResponseSchema,
+  staffTicketsFinishStatus200Schema,
+  staffTicketsFinishStatus401Schema,
+  staffTicketsFinishStatus403Schema,
+  staffTicketsFinishStatus404Schema,
+  staffTicketsFinishStatus409Schema,
+  staffTicketsFinishStatus422Schema,
+  staffTicketsFinishStatus429Schema,
+} from "./zod/staffTicketsFinishSchema.js";
+export {
+  staffTicketsGetOptionsErrorSchema,
+  staffTicketsGetOptionsResponseSchema,
+  staffTicketsGetOptionsStatus200Schema,
+  staffTicketsGetOptionsStatus401Schema,
+  staffTicketsGetOptionsStatus403Schema,
+  staffTicketsGetOptionsStatus404Schema,
+  staffTicketsGetOptionsStatus422Schema,
+} from "./zod/staffTicketsGetOptionsSchema.js";
+export {
+  staffTicketsGetErrorSchema,
+  staffTicketsGetPathSchema,
+  staffTicketsGetPathTicketIdSchema,
+  staffTicketsGetResponseSchema,
+  staffTicketsGetStatus200Schema,
+  staffTicketsGetStatus401Schema,
+  staffTicketsGetStatus403Schema,
+  staffTicketsGetStatus404Schema,
+  staffTicketsGetStatus422Schema,
+} from "./zod/staffTicketsGetSchema.js";
+export {
+  staffTicketsListMineErrorSchema,
+  staffTicketsListMineQueryClosedSchema,
+  staffTicketsListMineQueryPageSchema,
+  staffTicketsListMineQuerySchema,
+  staffTicketsListMineQuerySizeSchema,
+  staffTicketsListMineResponseSchema,
+  staffTicketsListMineStatus200Schema,
+  staffTicketsListMineStatus401Schema,
+  staffTicketsListMineStatus403Schema,
+  staffTicketsListMineStatus404Schema,
+  staffTicketsListMineStatus422Schema,
+} from "./zod/staffTicketsListMineSchema.js";
+export {
+  staffTicketsListTeamPeopleErrorSchema,
+  staffTicketsListTeamPeoplePathKindSchema,
+  staffTicketsListTeamPeoplePathSchema,
+  staffTicketsListTeamPeopleResponseSchema,
+  staffTicketsListTeamPeopleStatus200Schema,
+  staffTicketsListTeamPeopleStatus401Schema,
+  staffTicketsListTeamPeopleStatus403Schema,
+  staffTicketsListTeamPeopleStatus404Schema,
+  staffTicketsListTeamPeopleStatus422Schema,
+} from "./zod/staffTicketsListTeamPeopleSchema.js";
+export {
+  staffTicketsListTeamErrorSchema,
+  staffTicketsListTeamPathKindSchema,
+  staffTicketsListTeamPathSchema,
+  staffTicketsListTeamQueryMineSchema,
+  staffTicketsListTeamQueryPageSchema,
+  staffTicketsListTeamQuerySchema,
+  staffTicketsListTeamQuerySizeSchema,
+  staffTicketsListTeamQueryStateSchema,
+  staffTicketsListTeamResponseSchema,
+  staffTicketsListTeamStatus200Schema,
+  staffTicketsListTeamStatus401Schema,
+  staffTicketsListTeamStatus403Schema,
+  staffTicketsListTeamStatus404Schema,
+  staffTicketsListTeamStatus422Schema,
+} from "./zod/staffTicketsListTeamSchema.js";
+export {
+  staffTicketsPassOnBodySchema,
+  staffTicketsPassOnErrorSchema,
+  staffTicketsPassOnPathSchema,
+  staffTicketsPassOnPathTicketIdSchema,
+  staffTicketsPassOnResponseSchema,
+  staffTicketsPassOnStatus200Schema,
+  staffTicketsPassOnStatus401Schema,
+  staffTicketsPassOnStatus403Schema,
+  staffTicketsPassOnStatus404Schema,
+  staffTicketsPassOnStatus409Schema,
+  staffTicketsPassOnStatus422Schema,
+  staffTicketsPassOnStatus429Schema,
+} from "./zod/staffTicketsPassOnSchema.js";
+export {
+  staffTicketsReopenBodySchema,
+  staffTicketsReopenErrorSchema,
+  staffTicketsReopenPathSchema,
+  staffTicketsReopenPathTicketIdSchema,
+  staffTicketsReopenResponseSchema,
+  staffTicketsReopenStatus200Schema,
+  staffTicketsReopenStatus401Schema,
+  staffTicketsReopenStatus403Schema,
+  staffTicketsReopenStatus404Schema,
+  staffTicketsReopenStatus409Schema,
+  staffTicketsReopenStatus422Schema,
+  staffTicketsReopenStatus429Schema,
+} from "./zod/staffTicketsReopenSchema.js";
+export {
+  staffTicketsReportBodySchema,
+  staffTicketsReportErrorSchema,
+  staffTicketsReportResponseSchema,
+  staffTicketsReportStatus201Schema,
+  staffTicketsReportStatus401Schema,
+  staffTicketsReportStatus403Schema,
+  staffTicketsReportStatus404Schema,
+  staffTicketsReportStatus409Schema,
+  staffTicketsReportStatus422Schema,
+  staffTicketsReportStatus429Schema,
+} from "./zod/staffTicketsReportSchema.js";
+export {
+  staffTicketsWithdrawBodySchema,
+  staffTicketsWithdrawErrorSchema,
+  staffTicketsWithdrawPathSchema,
+  staffTicketsWithdrawPathTicketIdSchema,
+  staffTicketsWithdrawResponseSchema,
+  staffTicketsWithdrawStatus200Schema,
+  staffTicketsWithdrawStatus401Schema,
+  staffTicketsWithdrawStatus403Schema,
+  staffTicketsWithdrawStatus404Schema,
+  staffTicketsWithdrawStatus409Schema,
+  staffTicketsWithdrawStatus422Schema,
+  staffTicketsWithdrawStatus429Schema,
+} from "./zod/staffTicketsWithdrawSchema.js";
+export {
+  staffTicketsWriteBodySchema,
+  staffTicketsWriteErrorSchema,
+  staffTicketsWritePathSchema,
+  staffTicketsWritePathTicketIdSchema,
+  staffTicketsWriteResponseSchema,
+  staffTicketsWriteStatus201Schema,
+  staffTicketsWriteStatus401Schema,
+  staffTicketsWriteStatus403Schema,
+  staffTicketsWriteStatus404Schema,
+  staffTicketsWriteStatus409Schema,
+  staffTicketsWriteStatus422Schema,
+  staffTicketsWriteStatus429Schema,
+} from "./zod/staffTicketsWriteSchema.js";
 export { staffUpdateSchema } from "./zod/staffUpdateSchema.js";
 export { stationCreatePropertiesSourceKindEnumSchema } from "./zod/stationCreatePropertiesSourceKindEnumSchema.js";
 export { stationCreateSchema } from "./zod/stationCreateSchema.js";
@@ -31176,7 +31432,13 @@ export { threadCreateSchema } from "./zod/threadCreateSchema.js";
 export { threadDetailPropertiesKindEnumSchema } from "./zod/threadDetailPropertiesKindEnumSchema.js";
 export { threadDetailSchema } from "./zod/threadDetailSchema.js";
 export { threadSummarySchema } from "./zod/threadSummarySchema.js";
+export { ticketActionSchema } from "./zod/ticketActionSchema.js";
+export { ticketAssignSchema } from "./zod/ticketAssignSchema.js";
+export { ticketCreateSchema } from "./zod/ticketCreateSchema.js";
+export { ticketDetailPublicSchema } from "./zod/ticketDetailPublicSchema.js";
 export { ticketDetailSchema } from "./zod/ticketDetailSchema.js";
+export { ticketEventPublicSchema } from "./zod/ticketEventPublicSchema.js";
+export { ticketFinishSchema } from "./zod/ticketFinishSchema.js";
 export { ticketingAccessSchema } from "./zod/ticketingAccessSchema.js";
 export {
   ticketingAddMemberBodySchema,
@@ -31703,7 +31965,21 @@ export {
   ticketingVoidTicketStatus409Schema,
   ticketingVoidTicketStatus422Schema,
 } from "./zod/ticketingVoidTicketSchema.js";
+export { ticketKindPublicSchema } from "./zod/ticketKindPublicSchema.js";
+export { ticketKindSchema } from "./zod/ticketKindSchema.js";
+export { ticketListPublicSchema } from "./zod/ticketListPublicSchema.js";
+export { ticketMessageCreateSchema } from "./zod/ticketMessageCreateSchema.js";
+export { ticketOptionsPublicSchema } from "./zod/ticketOptionsPublicSchema.js";
+export { ticketPassOnSchema } from "./zod/ticketPassOnSchema.js";
+export { ticketPersonSchema } from "./zod/ticketPersonSchema.js";
+export { ticketPublicSchema } from "./zod/ticketPublicSchema.js";
+export { ticketReopenSchema } from "./zod/ticketReopenSchema.js";
+export { ticketRightsSchema } from "./zod/ticketRightsSchema.js";
+export { ticketStateSchema } from "./zod/ticketStateSchema.js";
 export { ticketSummarySchema } from "./zod/ticketSummarySchema.js";
+export { ticketTeamPeoplePublicSchema } from "./zod/ticketTeamPeoplePublicSchema.js";
+export { ticketTeamPublicSchema } from "./zod/ticketTeamPublicSchema.js";
+export { ticketWithdrawSchema } from "./zod/ticketWithdrawSchema.js";
 export { tideEventPropertiesEventTypeEnumSchema } from "./zod/tideEventPropertiesEventTypeEnumSchema.js";
 export { tideEventSchema } from "./zod/tideEventSchema.js";
 export { tidesResponseSchema } from "./zod/tidesResponseSchema.js";

@@ -462,6 +462,14 @@
     },
     "skip": [
       {
+        "path": "/api/v1/staff-tickets/me",
+        "reason": "404 until the ops-tickets release switch is on"
+      },
+      {
+        "path": "/api/v1/staff-tickets/options",
+        "reason": "404 until the ops-tickets release switch is on"
+      },
+      {
         "path": "/api/v1/eregister/org/old-hours",
         "reason": "lists who entered each waiting hour, so no monitoring account reads it"
       },

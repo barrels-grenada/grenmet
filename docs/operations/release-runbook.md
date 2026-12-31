@@ -1074,8 +1074,8 @@ test. Not run against a production database.
 ### Reverting the station readings migration (eRegister)
 
 Going back below `eregister_0017` by hand (`alembic -c src/eregister/alembic.ini downgrade`)
-removes the table `station_readings` with every stored station reading. A rollback of the images
-does not do this.
+refuses while the table `station_readings` holds readings, because it would remove them. Copy the
+readings and empty the table first. A rollback of the images does not run this step.
 
 ### CMS migrations (Payload, database `gms_cms`)
 

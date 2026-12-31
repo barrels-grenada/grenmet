@@ -57,8 +57,9 @@ def reminder(wipe_at: datetime) -> layout.EmailCard:
     card = layout.EmailCard(
         title=REMINDER_SUBJECT,
         paragraphs=(
-            "You closed your Barrels account. We will delete your personal details on "
-            f"{final_date(wipe_at)}, and nobody can bring them back after that.",
+            "You closed your Barrels account. You can restore it until "
+            f"{final_date(wipe_at)}. After that we delete your personal details, and "
+            "nobody can bring them back.",
             "If that is what you want, you do not have to do anything. To keep the "
             "account, restore it before then.",
             "Weather warnings and newsletters to this address stop on that date too. If "

@@ -72,7 +72,7 @@ export function RestoreAccount({
         </div>
         <div className="flex items-start gap-3">
           <input
-            aria-describedby="restore-authenticator-help"
+            aria-describedby="restore-authenticator-help restore-authenticator-later"
             className="mt-1 size-4 shrink-0"
             defaultChecked={state.values.removeAuthenticator}
             id="restore-authenticator"
@@ -88,9 +88,13 @@ export function RestoreAccount({
               className="text-muted-foreground text-sm"
               id="restore-authenticator-help"
             >
-              Only when the owner lost it, or somebody else set it up. Whoever
-              reads the mailbox can then sign in with the code alone. The owner
-              is told by email.
+              Tick this when the owner lost it, or when somebody else may have
+              set it up. Whoever reads the mailbox can then sign in with the
+              code alone. The owner is told by email.
+            </p>
+            <p className="text-sm font-medium" id="restore-authenticator-later">
+              Ask the owner first. If it is not theirs and you leave it on, they
+              cannot sign in, and it cannot be removed after the restore.
             </p>
           </div>
         </div>
@@ -103,7 +107,7 @@ export function RestoreAccount({
           {pending ? "Restoring…" : "Restore account"}
         </Button>
       </form>
-      {state.stepUp ? <StepUpForm attempt={state} /> : null}
+      {state.stepUp ? <StepUpForm attempt={state} passkey={false} /> : null}
     </section>
   );
 }

@@ -114,7 +114,7 @@ async function check(
         code,
         email,
         error:
-          "That code was not accepted. Try the current code from your authenticator app.",
+          "That did not work. Try the current code from your authenticator app. If we emailed you more than 10 minutes ago, ask for a new email first.",
         refused,
         step: "second",
       };

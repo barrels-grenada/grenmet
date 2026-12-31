@@ -638,12 +638,22 @@ async def _second_step_then_retire(
 ) -> None:
     """The authenticator first, where it stays: a missing or wrong code is saved as a
     failure, and must not save the clean-up with it."""
-    if not await drops_authenticator(session, user):
+    drop = await drops_authenticator(session, user)
+    if not drop:
         await _require_totp(session, user, totp_code)
-    await _retire_unverified_password(session, user)
+    await _retire_unverified_password(session, user, drop_authenticator=drop)
 
 
-async def _retire_unverified_password(session: AsyncSession, user: User) -> None:
+async def mailbox_proved(session: AsyncSession, user: User) -> None:
+    """The person has proved this address. It ends what a closing kept for it."""
+    user.email_verified_at = utc_now()
+    session.add(user)
+    await closures.forget_kept_authenticator(session, user.id)
+
+
+async def _retire_unverified_password(
+    session: AsyncSession, user: User, *, drop_authenticator: bool
+) -> None:
     """Undo whatever an unproven mailbox was given before the owner proved it.
 
     The old public sign-up let anyone register someone else's address with their
@@ -653,15 +663,15 @@ async def _retire_unverified_password(session: AsyncSession, user: User) -> None
     of it, revokes every session and leaves the account needing a password through
     a verified flow. Only self-registered accounts (registration_pending) qualify:
     administrator-created accounts (create_user, seeds, staff onboarding) keep
-    their passwords, and admin-activated accounts are exempt.
+    their passwords, and admin-activated accounts are exempt. The caller decided about
+    the authenticator (``drops_authenticator``) before it asked for a code of it.
     """
     if not await _never_proved(session, user):
         return
     user.hashed_password = await get_password_hash_async(secrets.token_urlsafe(32))
     user.password_setup_pending = True
-    if await drops_authenticator(session, user):
+    if drop_authenticator:
         clear_authenticator(user)
-    await closures.forget_kept_authenticator(session, user.id)
     await revoke_access_material(session, user)
     await record_security(session, user, "pw_retired")
 
@@ -873,8 +883,7 @@ async def email_code_verify(
     await terms.record_given(session, user.id, agreement, created=created)
     await session.delete(challenge)
     if user.email_verified_at is None:
-        user.email_verified_at = utc_now()
-        session.add(user)
+        await mailbox_proved(session, user)
     await record_security(session, user, "code_sign_in")
     await session.commit()
     await _require_app_authenticator(session, app, user)
@@ -1057,8 +1066,8 @@ async def google_finish(
                 subject=challenge.data["subject"], provider="google", user_id=user.id
             )
         )
-    user.email_verified_at = user.email_verified_at or utc_now()
-    session.add(user)
+    if user.email_verified_at is None:
+        await mailbox_proved(session, user)
     await session.commit()
     async with audit:
         await ensure_member(session, user, app)
@@ -1815,8 +1824,7 @@ async def _finish_account_sign_in(
         )
     await session.delete(challenge)
     if user.email_verified_at is None:
-        user.email_verified_at = utc_now()
-        session.add(user)
+        await mailbox_proved(session, user)
     if challenge.data.get("newsletter") is True:
         # The proven mailbox is the double opt-in proof (#3976).
         from src.subscriptions import service as subscriptions

@@ -6,13 +6,17 @@ import httpx
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import app_service, closures, totp
+from src.auth import app_service, closures, modern_service, totp
+from src.auth.account_security import recovery_hash
 from src.auth.config import auth_settings
 from src.auth.models import User
+from src.auth.modern_models import ExternalIdentity
+from src.auth.permissions import seed_permissions_and_roles_async
 from src.notifications.models import OutboundEmail
 from src.organisations import grants
 from src.utils.datetime import utc_now
@@ -351,6 +355,70 @@ async def test_the_first_code_ends_the_protection(
     assert (await closure_of(db_async, user)).kept_authenticator is not None
     await _still_asked(async_client, db_async, user, secret)
     assert (await closure_of(db_async, user)).kept_authenticator is None
+
+
+async def test_it_stays_when_its_secret_is_encrypted_again(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, secret = await _closed(async_client, db_async)
+    await _restored(async_client, db_async, user, email=new_address)
+    stored = user.totp_secret
+    user.totp_secret = totp.encrypt_secret(secret)
+    await db_async.commit()
+    assert user.totp_secret != stored
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_the_same_address_in_other_capitals_keeps_its_proof(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, secret = await _closed(async_client, db_async)
+    typed = user.email.replace("@example", "@Example").capitalize()
+    answer, _ = await _restored(async_client, db_async, user, email=typed)
+    assert answer.status_code == 200, answer.text
+    assert user.email_verified_at is not None
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_a_google_sign_in_that_is_refused_leaves_it_protected(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    new_address: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Somebody else has that Google account: found after the authenticator was right."""
+    await seed_permissions_and_roles_async(db_async)
+    for name, value in (
+        ("GOOGLE_CLIENT_ID", "test-google-client"),
+        ("EVENTS_GOOGLE_REDIRECT_URI", "https://events.example.test/cb"),
+        ("EVENTS_SSO_CLIENT_SECRET", SecretStr("events-test-client-secret")),
+    ):
+        monkeypatch.setattr(auth_settings, name, value)
+    user, secret = await _closed(async_client, db_async)
+    await _restored(async_client, db_async, user, email=new_address)
+    token = await modern_service.issue(
+        db_async,
+        "gl:events",
+        user_id=user.id,
+        data={"subject": f"google-{user.id}", "email": user.email},
+    )
+    other = await make_user(db_async)
+    db_async.add(
+        ExternalIdentity(
+            subject=f"google-{user.id}", provider="google", user_id=other.id
+        )
+    )
+    recovery = "abcd-efgh-ijkl"
+    user.mfa_recovery_hashes = [recovery_hash(recovery)]
+    await db_async.commit()
+
+    refused = await async_client.post(
+        f"{AUTH}/apps/events/google/finish",
+        json={"challenge": token, "totp_code": recovery},
+    )
+
+    assert refused.status_code == 409, refused.text
+    await _still_asked(async_client, db_async, user, secret)
 
 
 async def test_a_mistyped_address_is_corrected_while_it_is_closed(

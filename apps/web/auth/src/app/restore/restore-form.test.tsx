@@ -51,6 +51,32 @@ async function toChoice() {
 }
 
 describe("RestoreForm", () => {
+  it("offers a new email code at the authenticator step too", async () => {
+    restoreAction.mockResolvedValueOnce({
+      code: "123456",
+      email: EMAIL,
+      error: null,
+      step: "second",
+    });
+    render(<RestoreForm />);
+    fireEvent.change(screen.getByLabelText("Email address of the account"), {
+      target: { value: EMAIL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send me a code" }));
+    restoreAction.mockResolvedValueOnce({
+      email: EMAIL,
+      error: null,
+      step: "code",
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Email me a new code" })
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Check your email" })
+    ).toBeInTheDocument();
+    expect(lastForm().get("intent")).toBe("send");
+  });
+
   it("asks for the email address, then the code", async () => {
     restoreAction.mockResolvedValueOnce({
       email: EMAIL,

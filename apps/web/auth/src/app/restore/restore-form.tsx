@@ -94,6 +94,9 @@ function EmailStep({ action, busy, state }: StepProps) {
 function ResendForm({ action, busy, state }: StepProps) {
   const secondsLeft = useResendCountdown(state.resendAfterSeconds, busy);
   const mailLink = mailLinkFor(state.email);
+  // At the authenticator step "a new code" alone could mean the app's.
+  const label =
+    state.step === "second" ? "Email me a new code" : "Send a new code";
   return (
     <div className="flex flex-col items-center">
       {mailLink ? (
@@ -115,7 +118,7 @@ function ResendForm({ action, busy, state }: StepProps) {
         >
           {secondsLeft > 0
             ? `Send a new code in ${secondsLeft} ${secondsLeft === 1 ? "second" : "seconds"}`
-            : "Send a new code"}
+            : label}
         </button>
       </form>
     </div>
@@ -177,7 +180,7 @@ function CodeStep({
           Continue
         </button>
       </form>
-      {second ? null : <ResendForm action={action} busy={busy} state={state} />}
+      <ResendForm action={action} busy={busy} state={state} />
     </AuthColumns>
   );
 }
@@ -239,7 +242,7 @@ function ChooseStep(props: StepProps) {
         <AuthHeading title="Bring your account back?">
           Your details are still here.
           {state.restorableUntil
-            ? ` They are deleted for good on ${finalDate(state.restorableUntil)}, unless you restore the account first.`
+            ? ` You can restore the account until ${finalDate(state.restorableUntil)}. After that they are deleted for good.`
             : null}
         </AuthHeading>
       }
@@ -267,8 +270,9 @@ function ChooseStep(props: StepProps) {
               I did not delete it. Somebody else did
             </label>
             <p className="text-muted-foreground text-body" id={notMeHintId}>
-              We then also remove the password, passkeys and Google sign-in, so
-              that only a code sent to this email address opens the account.
+              We then also remove the password, passkeys and Google sign-in. To
+              sign in you need a code sent to this email address, and your
+              authenticator app if the account uses one.
             </p>
           </div>
         </div>

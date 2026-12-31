@@ -54,6 +54,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # First, so that nobody closes an account between the look and the drop.
+    op.execute("LOCK TABLE account_closure IN ACCESS EXCLUSIVE MODE")
     # The only record of when a closed account is wiped, and of what a restore opens.
     waiting = sa.text("SELECT 1 FROM account_closure WHERE ended_at IS NULL LIMIT 1")
     if op.get_bind().execute(waiting).first():

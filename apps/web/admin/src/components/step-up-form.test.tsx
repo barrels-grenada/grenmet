@@ -13,6 +13,7 @@ const action = vi.hoisted(() => ({
 vi.mock("@/app/(console)/step-up-actions", () => action);
 
 const HEADING = "Confirm it's you";
+const PASSKEY = /passkey/u;
 const OPENED = { stepUp: true };
 
 function codeInput(): HTMLInputElement {
@@ -29,6 +30,15 @@ beforeEach(() => {
 });
 
 describe("StepUpForm", () => {
+  it("offers no passkey where the API takes none", () => {
+    render(<StepUpForm passkey={false} />);
+    expect(codeInput()).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Use your passkey" })
+    ).toBeNull();
+    expect(screen.queryByText(PASSKEY)).toBeNull();
+  });
+
   it("submits the six-digit code to the step-up action", async () => {
     action.verifyStepUpAction.mockResolvedValue({ outcome: "verified" });
     render(<StepUpForm />);

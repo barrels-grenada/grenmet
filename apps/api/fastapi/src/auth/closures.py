@@ -18,6 +18,7 @@ route or the job commits.
 """
 
 import hashlib
+import hmac
 import logging
 import secrets
 import uuid
@@ -29,7 +30,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
-from src.auth import account_notices, closure_emails, service, usernames
+from src.auth import account_notices, closure_emails, service, totp, usernames
 from src.auth.account_security import record_security
 from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
@@ -44,6 +45,7 @@ from src.auth.models import Session as LoginSession
 from src.auth.modern_models import AuthChallenge
 from src.exceptions import AppException, AuthorizationError
 from src.utils.datetime import utc_now
+from src.utils.email_hash import get_pepper
 
 logger = logging.getLogger(__name__)
 
@@ -384,11 +386,15 @@ async def before_admin_change(
 
 
 def _authenticator_mark(user: User, address: str) -> str | None:
-    """Names one authenticator at one address, and tells neither."""
-    if not user.totp_enabled:
+    """Names one authenticator at one address, and tells neither: keyed, and made from
+    the secret itself, because its stored form changes when it is encrypted again."""
+    if not user.totp_enabled or not user.totp_secret:
         return None
-    named = f"{user.id}:{address.lower()}:{user.totp_secret}"
-    return hashlib.sha256(named.encode()).hexdigest()
+    secret = user.totp_secret
+    if totp.is_encrypted(secret):
+        secret = totp.decrypt_secret(secret)
+    named = f"kept-authenticator:{user.id}:{address.lower()}:{secret}"
+    return hmac.new(get_pepper().encode(), named.encode(), hashlib.sha256).hexdigest()
 
 
 async def authenticator_kept(session: AsyncSession, user: User) -> bool:
@@ -397,20 +403,23 @@ async def authenticator_kept(session: AsyncSession, user: User) -> bool:
     the closed account here. Another address or authenticator is not covered, nor is an
     account that was open when it moved: there the code clears it, so that the owner
     gets in when somebody else had set it."""
-    mark = _authenticator_mark(user, user.email)
-    if mark is None:
-        return False
-    found = await session.scalar(
-        select(AccountClosure.id)
-        .where(
-            AccountClosure.user_id == user.id, AccountClosure.kept_authenticator == mark
+    marks = await _marks(session, user.id)
+    return bool(marks) and _authenticator_mark(user, user.email) in marks
+
+
+async def _marks(session: AsyncSession, user_id: uuid.UUID) -> set[str | None]:
+    """Read first, so that an account without one never needs its secret read."""
+    rows = await session.scalars(
+        select(AccountClosure.kept_authenticator).where(
+            AccountClosure.user_id == user_id,
+            AccountClosure.kept_authenticator.is_not(None),
         )
-        .limit(1)
     )
-    return found is not None
+    return set(rows.all())
 
 
 async def forget_kept_authenticator(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Part of the step that proves the address, never of one that can still refuse."""
     await session.execute(
         update(AccountClosure)
         .where(
@@ -430,16 +439,9 @@ async def before_address_change(
         await session.flush()
         return
     # Open: only the move that was part of its restore counts, once.
-    await session.execute(
-        update(AccountClosure)
-        .where(
-            AccountClosure.user_id == user.id,
-            AccountClosure.kept_authenticator.is_not(None),
-            AccountClosure.kept_authenticator
-            != (_authenticator_mark(user, new_email) or ""),
-        )
-        .values(kept_authenticator=None)
-    )
+    marks = await _marks(session, user.id)
+    if marks and _authenticator_mark(user, new_email) not in marks:
+        await forget_kept_authenticator(session, user.id)
 
 
 async def _keep_authenticator_at(

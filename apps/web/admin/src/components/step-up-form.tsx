@@ -27,6 +27,8 @@ interface StepUpFormProps {
   readonly attempt?: unknown;
   /** Called on Cancel after the form hides, for a host that owns the dismissal. */
   readonly onCancel?: () => void;
+  /** False for an action of superusers only: the API takes no passkey for those. */
+  readonly passkey?: boolean;
 }
 
 /**
@@ -56,9 +58,11 @@ function restoreFocus(opener: Element | null) {
  * for a second refusal may find the body. Both keep the opener already known.
  */
 function StepUpCodeForm({
+  offerPasskey,
   onDismiss,
   opener,
 }: {
+  readonly offerPasskey: boolean;
   readonly onDismiss: () => void;
   readonly opener: RefObject<HTMLElement | null>;
 }) {
@@ -112,22 +116,25 @@ function StepUpCodeForm({
         Confirm it's you
       </h2>
       <p className="text-muted-foreground" id={hintId}>
-        This change needs a current code from your authenticator app, or your
-        passkey. The action is not repeated for you.
+        This change needs a current code from your authenticator app
+        {offerPasskey ? ", or your passkey" : ""}. The action is not repeated
+        for you.
       </p>
-      <form
-        action={passkeyAction}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <button
-          className={BUTTON}
-          disabled={passkeyPending}
-          onClick={rememberPasskeyStepUp}
-          type="submit"
+      {offerPasskey ? (
+        <form
+          action={passkeyAction}
+          className="flex flex-wrap items-center gap-2"
         >
-          Use your passkey
-        </button>
-      </form>
+          <button
+            className={BUTTON}
+            disabled={passkeyPending}
+            onClick={rememberPasskeyStepUp}
+            type="submit"
+          >
+            Use your passkey
+          </button>
+        </form>
+      ) : null}
       <form action={action} className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1">
           Authenticator code
@@ -168,7 +175,11 @@ function StepUpCodeForm({
  * after a result, so screen readers announce it. Cancel hides the form and
  * returns focus to where it was.
  */
-export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
+export function StepUpForm({
+  attempt,
+  onCancel,
+  passkey = true,
+}: StepUpFormProps) {
   // A new attempt remounts the code form (`key`) and undoes a Cancel.
   const [current, setCurrent] = useState({
     attempt,
@@ -194,6 +205,7 @@ export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
   return (
     <StepUpCodeForm
       key={current.generation}
+      offerPasskey={passkey}
       onDismiss={dismiss}
       opener={opener}
     />

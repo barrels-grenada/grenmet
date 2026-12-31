@@ -275,7 +275,8 @@ async def update_user(
         password = user_data["password"]
         hashed_password = await get_password_hash_async(password)
         extra_data["hashed_password"] = hashed_password
-    if user_in.email and user_in.email != db_user.email:
+    # The same address in other capitals is the same mailbox: its proof stays.
+    if user_in.email and user_in.email.lower() != db_user.email.lower():
         await ensure_email_change_allowed(session=session, user=db_user)
         from src.auth import closures
 

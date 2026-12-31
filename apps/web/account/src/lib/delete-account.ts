@@ -49,7 +49,7 @@ export function closingFacts(days: number): readonly string[] {
     "In that time you get no newsletters. Weather warnings by email keep coming until the final date, if you signed up for them. A business still writes to you about a booking you already made, so cancel first what you no longer want.",
     "Access that others gave you ends today and does not come back by itself: staff roles, app access and organisations that have another owner. Open reward redemption codes are cancelled.",
     "If you take bookings as a business that has no other owner, it stops taking new ones until you restore your account.",
-    "On the final date we remove your details for good, as listed below. You can also ask for that sooner, from the link in the email.",
+    "After the final date we remove your details for good, as listed below. You can also ask for that sooner, from the link in the email.",
   ];
 }
 

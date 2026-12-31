@@ -20,7 +20,7 @@ export function parkingActionLabel(value: ParkingAction): string {
 
 /**
  * The conditions of the paper form (`RULES` in `hr/parking/pdf.py`), word for word:
- * the person signs them. A test compares the two.
+ * the person signs them. `tests/hr/test_parking_conditions.py` compares the two.
  */
 export const PARKING_CONDITIONS = [
   "A $40.00 fee is charged for each vehicle decal for one year, or any part thereof.",

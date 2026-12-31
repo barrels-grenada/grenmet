@@ -103,6 +103,7 @@ OPS_BUDGET = ReleaseSwitch(
     key="ops-budget",
     issue=1873,
     remove_by=date(2027, 3, 26),
+    staging=True,
 )
 
 #: Every switch of this file, one a line. Remove its constant with its line.

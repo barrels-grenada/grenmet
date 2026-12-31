@@ -307,6 +307,11 @@ async def email_confirm(
     if not user or not user.is_active or user.email != challenge.data.get("email"):
         raise AppException("Account is not available for verification", 400)
     first_password = user.password_setup_pending
+    # Lazy import: app_service imports this module.
+    from src.auth import app_service
+
+    # The first proof of the mailbox: the same set-up as after the first emailed code.
+    await app_service._retire_unverified_password(session, user)
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
     user.email_verified_at = utc_now()

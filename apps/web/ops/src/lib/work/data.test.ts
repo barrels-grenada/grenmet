@@ -5,11 +5,19 @@ const membershipFor = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  /** The client throws its own error; only the real `send` makes it ours. */
+  const answered = async (call: object) => {
+    try {
+      return await request(call);
+    } catch (cause) {
+      throw new Error("The client's own error", { cause });
+    }
+  };
   const client = createFetch({
     baseURL: "https://api.test",
     transport: async ({ body, headers, method, url }) =>
       Response.json(
-        await request({
+        await answered({
           body: body === undefined ? undefined : JSON.parse(String(body)),
           key: headers["Idempotency-Key"],
           method,
@@ -22,7 +30,13 @@ vi.mock("@/lib/api", async () => {
     _organisation,
     _parser,
     operation
-  ) => (await operation(client)) as never;
+  ) => {
+    try {
+      return (await operation(client)) as never;
+    } catch (error) {
+      throw (error as Error).cause ?? error;
+    }
+  };
   return { ...actual, orgRequest };
 });
 vi.mock("@/lib/actions", async () => {

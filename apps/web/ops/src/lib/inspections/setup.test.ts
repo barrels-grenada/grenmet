@@ -358,6 +358,7 @@ describe("changing a checklist", () => {
     ).resolves.toEqual({
       kind: "failed",
       message: "Say how serious a fault is at: Lights",
+      refused: true,
     });
     expect(written()).toEqual([]);
   });

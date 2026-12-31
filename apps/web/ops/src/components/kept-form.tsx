@@ -53,6 +53,10 @@ const OTHER_FORM_LAST: Said = {
   next: "reload",
   text: "Saved. Another part of this page has unsaved text or a photo. Copy the text before you read the page again.",
 };
+const OTHER_SENDING: Said = {
+  next: "reload",
+  text: "Saved. Another part of this page is still being saved, so the page was not refreshed. Wait until that is done, then read the page again.",
+};
 const STILL_SENDING: Said = {
   text: "Another part of this page is still being saved, so nothing was sent. Wait a moment, then press the button again.",
 };
@@ -229,12 +233,16 @@ export function KeptForm({
 
   function wentIn(form: HTMLFormElement, to: string | undefined) {
     unsaved.delete(form);
-    if (unsaved.size === 0) {
+    if (unsaved.size === 0 && underWay.size === 0) {
       goTo(nextPage(to, window.location.href));
       return;
     }
     setDone(true);
     setBusy(false);
+    if (unsaved.size === 0) {
+      setSaid(OTHER_SENDING);
+      return;
+    }
     setSaid(last || ends ? OTHER_FORM_LAST : OTHER_FORM);
   }
 

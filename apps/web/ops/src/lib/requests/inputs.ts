@@ -23,10 +23,12 @@ const seen = z
   .string(STALE_FORM)
   .regex(/^\d{1,6}$/u, STALE_FORM)
   .transform(Number);
+/** FastAPI takes two lists of 200 ids, each of 40 characters at most. */
+const MAX_PRINT = 2 * 200 * 41;
 /** The found items the page showed (`itemsPrint`). */
 const items = z
   .string(STALE_FORM)
-  .max(4000, STALE_FORM)
+  .max(MAX_PRINT, STALE_FORM)
   .regex(/^[\w,]*\/[\w,]*$/u, STALE_FORM);
 const shown = { writer, seen, items };
 

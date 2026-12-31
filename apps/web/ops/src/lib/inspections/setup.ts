@@ -233,7 +233,7 @@ const RACED = "Somebody else saved this checklist since you opened it";
 
 const REFUSALS: Record<Refused | "raced", ActionResult> = {
   changed: { kind: "conflict", message: CHECKLIST_CONFLICT },
-  last: { kind: "failed", message: LAST_POINT },
+  last: { kind: "failed", message: LAST_POINT, refused: true },
   raced: { kind: "conflict", message: CHECKLIST_CONFLICT },
   twice: { kind: "conflict", message: SAVED_ALREADY },
 };
@@ -344,6 +344,7 @@ export const CHECKLIST_CHANGES: {
           return {
             kind: "failed",
             message: `Say how serious a fault is at: ${first.label}`,
+            refused: true,
           };
         }
         const path = { template_id: safeId(id) };

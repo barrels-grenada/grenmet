@@ -247,9 +247,11 @@ describe("recording an answer", () => {
     api(() => ({ replaced: false }));
     await expect(record({ answer: "not_checked" })).resolves.toMatchObject({
       kind: "failed",
+      refused: true,
     });
     await expect(record({ answer: "pass" }, "other")).resolves.toMatchObject({
       kind: "failed",
+      refused: true,
     });
     expect(request.mock.calls.map(([call]) => call.method)).toEqual([
       "GET",

@@ -211,6 +211,42 @@ describe("KeptForm", () => {
     expect(goTo).not.toHaveBeenCalled();
   });
 
+  it("does not leave the page while another form is on its way", async () => {
+    goTo.mockClear();
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((action: string) =>
+        action === "/check"
+          ? new Promise<Response>((resolve) => {
+              finish = resolve;
+            })
+          : Promise.resolve(Response.json({ kind: "ok" }))
+      )
+    );
+    render(
+      <>
+        <KeptForm
+          action="/check"
+          stay={{ prepare: () => undefined, saved: () => "Kept" }}
+        >
+          <button type="submit">Done</button>
+        </KeptForm>
+        <KeptForm action="/note">
+          <button type="submit">Add note</button>
+        </KeptForm>
+      </>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(goTo).not.toHaveBeenCalled();
+    finish(Response.json({ kind: "ok" }));
+    expect(await screen.findByText("Kept")).toBeInTheDocument();
+  });
+
   it("does not end the record while another form is on its way", async () => {
     let finish: (response: Response) => void = () => undefined;
     const fetchMock = vi.fn().mockReturnValue(

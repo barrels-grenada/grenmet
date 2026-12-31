@@ -197,6 +197,17 @@ const MOVED_ON = new Set([
   "Work order is locked",
 ]);
 
+/** Our words for a refusal that has its own; null leaves it to `write`. */
+function refusedWith(form: string, error: unknown): string | null {
+  if (!(error instanceof OpsApiError)) return null;
+  // 404 is the person. A second send after no answer finds a newer version.
+  if (form === "work-give" && REFUSED_GIVE.has(error.status)) {
+    return GIVE_CONFLICT;
+  }
+  if (MOVED_ON.has(error.detail ?? "")) return WORK_CONFLICT;
+  return error.detail === OPENED_AGAIN ? TICK_NOT_KEPT : null;
+}
+
 function change(
   form: keyof typeof WORK_SUBJECT,
   run: (client: ClientInstance, path: { order_id: string }) => Promise<unknown>,
@@ -216,12 +227,8 @@ function change(
         const message = notKept(order);
         if (message) return { kind: "conflict", message };
       } catch (error) {
-        if (error instanceof OpsApiError && MOVED_ON.has(error.detail ?? "")) {
-          return { kind: "conflict", message: WORK_CONFLICT };
-        }
-        if (error instanceof OpsApiError && error.detail === OPENED_AGAIN) {
-          return { kind: "conflict", message: TICK_NOT_KEPT };
-        }
+        const message = refusedWith(form, error);
+        if (message) return { kind: "conflict", message };
         throw error;
       }
       return { kind: "ok", message: WORK_SUBJECT[form] };
@@ -267,21 +274,13 @@ export const WORK_CHANGES: {
       }).unwrap()
     ),
   give: ({ person, version }) =>
-    change("work-give", async (client, path) => {
-      try {
-        return await workordersAssignOrder({
-          body: { assigned_to: person, version },
-          client,
-          path,
-        }).unwrap();
-      } catch (error) {
-        // 404 is the person. A second send after no answer finds a newer version.
-        if (error instanceof OpsApiError && REFUSED_GIVE.has(error.status)) {
-          throw new OpsApiError(409, GIVE_CONFLICT);
-        }
-        throw error;
-      }
-    }),
+    change("work-give", (client, path) =>
+      workordersAssignOrder({
+        body: { assigned_to: person, version },
+        client,
+        path,
+      }).unwrap()
+    ),
   note: ({ request, text }) =>
     change("work-note", (client, path) =>
       workordersCreateComment({

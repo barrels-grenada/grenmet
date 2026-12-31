@@ -206,9 +206,11 @@ export function recordAnswer(
     const criterion = (await read()).sections
       .flatMap((section) => section.criteria)
       .find((point) => point.key === input.criterion);
-    if (!criterion) return { kind: "failed", message: STALE_FORM };
+    if (!criterion) {
+      return { kind: "failed", message: STALE_FORM, refused: true };
+    }
     const problem = answerProblem(criterion, input);
-    if (problem) return { kind: "failed", message: problem };
+    if (problem) return { kind: "failed", message: problem, refused: true };
     const body = {
       ...answerBody(criterion, input),
       client_key: input.request ?? crypto.randomUUID(),

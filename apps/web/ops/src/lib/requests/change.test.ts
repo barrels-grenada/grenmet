@@ -31,7 +31,7 @@ import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { detail, line, OFFICER } from "@/test/request-fixtures";
 import { changeRequest, REQUEST_CONFLICT } from "./change";
-import { changeRequestSchema } from "./inputs";
+import { changeRequestSchema, itemsPrint } from "./inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const SEEN = { collected_item_ids: [], found_item_ids: [], history: 1 };
@@ -102,6 +102,18 @@ describe("one step on a request", () => {
           },
         },
       },
+    ]);
+  });
+
+  it("takes as many found items as FastAPI does", async () => {
+    const ids = Array.from(
+      { length: 200 },
+      (_, at) => `fnd_${String(at).padStart(36, "0")}`
+    );
+    const items = itemsPrint({ collected_item_ids: ids, found_item_ids: ids });
+    await change({ change: "complete", answer: "", items, seen: "3" });
+    expect(calls()).toMatchObject([
+      { body: { seen: { collected_item_ids: ids, found_item_ids: ids } } },
     ]);
   });
 

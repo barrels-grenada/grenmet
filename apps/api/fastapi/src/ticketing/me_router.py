@@ -9,6 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED
 
@@ -23,7 +24,7 @@ router = APIRouter(prefix="/ticketing/me", tags=["ticketing-me"])
 @router.get(
     "/organisations",
     response_model=list[TicketingOrganiserOrganisation],
-    summary="List the organisations I can run Printix for",
+    summary=f"List the organisations I can run {SCANNER_APP_NAME} for",
     description=(
         "The organisations where the signed-in person is an active member, the "
         "organisation is entitled to printix, and they hold ticketing.events.manage or "

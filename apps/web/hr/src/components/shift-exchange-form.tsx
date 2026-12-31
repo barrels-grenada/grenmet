@@ -40,7 +40,7 @@ export function ShiftExchangeForm({
   departmentName: string;
   orgSlug: string;
   signature: SignatureChoice;
-  /** The portal screen where a signature is saved; absent when not configured. */
+  /** The screen where the person saves a signature. */
   signatureHref?: string;
 }) {
   const id = useId();

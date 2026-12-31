@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { ActionResult } from "@/lib/actions";
-import { failure, loadFailure, membershipFor } from "@/lib/actions";
+import { failure, isRefusal, loadFailure, membershipFor } from "@/lib/actions";
 import { OpsApiError } from "@/lib/api";
 import { ONCE_REASONS } from "@/lib/once";
 
@@ -35,15 +35,8 @@ export function refusal(error: unknown, conflict: string): ActionResult {
     return { kind: "conflict", message: said ?? conflict };
   }
   return said && (result.kind === "failed" || result.kind === "forbidden")
-    ? { kind: result.kind, message: said }
+    ? { ...result, message: said }
     : result;
-}
-
-/** The API said no. Anything else (no answer, a broken one) leaves it open. */
-export function wasRefused(error: unknown): boolean {
-  return (
-    error instanceof OpsApiError && error.status >= 400 && error.status < 500
-  );
 }
 
 const UNSURE =
@@ -66,7 +59,7 @@ export async function write(
   try {
     return await run(membership.organisation.id);
   } catch (error) {
-    return wasRefused(error)
+    return isRefusal(error)
       ? refusal(error, conflict)
       : { kind: "unsure", message: UNSURE };
   }

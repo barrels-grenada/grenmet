@@ -10360,8 +10360,12 @@ export type { FoundItemHandOver } from "./models/FoundItemHandOver.js";
 export type { FoundItemMatch } from "./models/FoundItemMatch.js";
 export type { FoundItemPage } from "./models/FoundItemPage.js";
 export type { FoundItemPublic } from "./models/FoundItemPublic.js";
+export type { FoundItemSeen } from "./models/FoundItemSeen.js";
 export type { FoundItemState } from "./models/FoundItemState.js";
 export { foundItemState } from "./models/FoundItemState.js";
+export type { FoundItemStep } from "./models/FoundItemStep.js";
+export { foundItemStep } from "./models/FoundItemStep.js";
+export type { FoundItemUnmatch } from "./models/FoundItemUnmatch.js";
 export type { FoundItemUpdate } from "./models/FoundItemUpdate.js";
 export type { FoundReportPublic } from "./models/FoundReportPublic.js";
 export type { Frequency } from "./models/Frequency.js";
@@ -11378,20 +11382,26 @@ export type { RequestFormsPublic } from "./models/RequestFormsPublic.js";
 export type { RequestHistoryEntry } from "./models/RequestHistoryEntry.js";
 export type { RequestKind } from "./models/RequestKind.js";
 export { requestKind } from "./models/RequestKind.js";
+export type { RequestMailState } from "./models/RequestMailState.js";
+export { requestMailState } from "./models/RequestMailState.js";
 export type { RequestNoteCreate } from "./models/RequestNoteCreate.js";
 export type { RequestPersonErased } from "./models/RequestPersonErased.js";
 export type { RequestPersonExport } from "./models/RequestPersonExport.js";
 export type { RequestPersonLookup } from "./models/RequestPersonLookup.js";
 export type { RequestPersonRecord } from "./models/RequestPersonRecord.js";
 export type { RequestReopen } from "./models/RequestReopen.js";
+export type { RequestSeen } from "./models/RequestSeen.js";
 export type { RequestSettingsPublic } from "./models/RequestSettingsPublic.js";
 export type { RequestSettingsUpdate } from "./models/RequestSettingsUpdate.js";
+export type { RequestSettingsValues } from "./models/RequestSettingsValues.js";
 export type { RequestState } from "./models/RequestState.js";
 export { requestState } from "./models/RequestState.js";
 export type { RequestStatus } from "./models/RequestStatus.js";
 export { requestStatus } from "./models/RequestStatus.js";
 export type { RequestStatusLookup } from "./models/RequestStatusLookup.js";
 export type { RequestStatusPublic } from "./models/RequestStatusPublic.js";
+export type { RequestStep } from "./models/RequestStep.js";
+export { requestStep } from "./models/RequestStep.js";
 export type { RequisitionApprove } from "./models/RequisitionApprove.js";
 export type { RequisitionCreate } from "./models/RequisitionCreate.js";
 export type { RequisitionDeliver } from "./models/RequisitionDeliver.js";
@@ -11578,6 +11588,7 @@ export type { SectorOutlookItemPropertiesSourceEnum } from "./models/SectorOutlo
 export { sectorOutlookItemPropertiesSourceEnum } from "./models/SectorOutlookItemPropertiesSourceEnum.js";
 export type { SecurityProof } from "./models/SecurityProof.js";
 export type { SecuritySessionPublic } from "./models/SecuritySessionPublic.js";
+export type { SeenForm } from "./models/SeenForm.js";
 export type { SenderRequestCreate } from "./models/SenderRequestCreate.js";
 export type { SenderRequestDetail } from "./models/SenderRequestDetail.js";
 export type { SenderRequestPage } from "./models/SenderRequestPage.js";
@@ -12207,6 +12218,9 @@ export { workflowAction } from "./models/WorkflowAction.js";
 export type { WorkflowActionRequest } from "./models/WorkflowActionRequest.js";
 export type { WorkflowConfigurationInput } from "./models/WorkflowConfigurationInput.js";
 export type { WorkflowConfigurationPublic } from "./models/WorkflowConfigurationPublic.js";
+export type { WorkflowInboxFact } from "./models/WorkflowInboxFact.js";
+export type { WorkflowInboxFactPropertiesKindEnum } from "./models/WorkflowInboxFactPropertiesKindEnum.js";
+export { workflowInboxFactPropertiesKindEnum } from "./models/WorkflowInboxFactPropertiesKindEnum.js";
 export type { WorkflowInboxItem } from "./models/WorkflowInboxItem.js";
 export type { WorkflowInboxList } from "./models/WorkflowInboxList.js";
 export type { WorkflowInstanceCreate } from "./models/WorkflowInstanceCreate.js";
@@ -21226,7 +21240,10 @@ export { foundItemHandOverSchema } from "./zod/foundItemHandOverSchema.js";
 export { foundItemMatchSchema } from "./zod/foundItemMatchSchema.js";
 export { foundItemPageSchema } from "./zod/foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./zod/foundItemPublicSchema.js";
+export { foundItemSeenSchema } from "./zod/foundItemSeenSchema.js";
 export { foundItemStateSchema } from "./zod/foundItemStateSchema.js";
+export { foundItemStepSchema } from "./zod/foundItemStepSchema.js";
+export { foundItemUnmatchSchema } from "./zod/foundItemUnmatchSchema.js";
 export { foundItemUpdateSchema } from "./zod/foundItemUpdateSchema.js";
 export { foundReportPublicSchema } from "./zod/foundReportPublicSchema.js";
 export { frequencySchema } from "./zod/frequencySchema.js";
@@ -28766,18 +28783,22 @@ export { requestDecisionSchema } from "./zod/requestDecisionSchema.js";
 export { requestFormsPublicSchema } from "./zod/requestFormsPublicSchema.js";
 export { requestHistoryEntrySchema } from "./zod/requestHistoryEntrySchema.js";
 export { requestKindSchema } from "./zod/requestKindSchema.js";
+export { requestMailStateSchema } from "./zod/requestMailStateSchema.js";
 export { requestNoteCreateSchema } from "./zod/requestNoteCreateSchema.js";
 export { requestPersonErasedSchema } from "./zod/requestPersonErasedSchema.js";
 export { requestPersonExportSchema } from "./zod/requestPersonExportSchema.js";
 export { requestPersonLookupSchema } from "./zod/requestPersonLookupSchema.js";
 export { requestPersonRecordSchema } from "./zod/requestPersonRecordSchema.js";
 export { requestReopenSchema } from "./zod/requestReopenSchema.js";
+export { requestSeenSchema } from "./zod/requestSeenSchema.js";
 export { requestSettingsPublicSchema } from "./zod/requestSettingsPublicSchema.js";
 export { requestSettingsUpdateSchema } from "./zod/requestSettingsUpdateSchema.js";
+export { requestSettingsValuesSchema } from "./zod/requestSettingsValuesSchema.js";
 export { requestStateSchema } from "./zod/requestStateSchema.js";
 export { requestStatusLookupSchema } from "./zod/requestStatusLookupSchema.js";
 export { requestStatusPublicSchema } from "./zod/requestStatusPublicSchema.js";
 export { requestStatusSchema } from "./zod/requestStatusSchema.js";
+export { requestStepSchema } from "./zod/requestStepSchema.js";
 export {
   requestsApproveRequestBodySchema,
   requestsApproveRequestErrorSchema,
@@ -28829,6 +28850,7 @@ export {
 export {
   requestsCreateFoundItemBodySchema,
   requestsCreateFoundItemErrorSchema,
+  requestsCreateFoundItemHeaderIdempotencyKeySchema,
   requestsCreateFoundItemHeadersSchema,
   requestsCreateFoundItemHeaderXBarrelsOrganisationSchema,
   requestsCreateFoundItemResponseSchema,
@@ -28836,6 +28858,8 @@ export {
   requestsCreateFoundItemStatus400Schema,
   requestsCreateFoundItemStatus401Schema,
   requestsCreateFoundItemStatus403Schema,
+  requestsCreateFoundItemStatus404Schema,
+  requestsCreateFoundItemStatus409Schema,
   requestsCreateFoundItemStatus422Schema,
 } from "./zod/requestsCreateFoundItemSchema.js";
 export {
@@ -29096,6 +29120,7 @@ export {
   requestsSaveRequestSettingsStatus400Schema,
   requestsSaveRequestSettingsStatus401Schema,
   requestsSaveRequestSettingsStatus403Schema,
+  requestsSaveRequestSettingsStatus409Schema,
   requestsSaveRequestSettingsStatus422Schema,
 } from "./zod/requestsSaveRequestSettingsSchema.js";
 export {
@@ -29115,6 +29140,7 @@ export {
   requestsSendRequestStatus503Schema,
 } from "./zod/requestsSendRequestSchema.js";
 export {
+  requestsStartRequestBodySchema,
   requestsStartRequestErrorSchema,
   requestsStartRequestHeadersSchema,
   requestsStartRequestHeaderXBarrelsOrganisationSchema,
@@ -29130,6 +29156,7 @@ export {
   requestsStartRequestStatus422Schema,
 } from "./zod/requestsStartRequestSchema.js";
 export {
+  requestsUnmatchFoundItemBodySchema,
   requestsUnmatchFoundItemErrorSchema,
   requestsUnmatchFoundItemHeadersSchema,
   requestsUnmatchFoundItemHeaderXBarrelsOrganisationSchema,
@@ -29914,6 +29941,7 @@ export { sectorOutlookItemSchema } from "./zod/sectorOutlookItemSchema.js";
 export { sectorOutlookSchema } from "./zod/sectorOutlookSchema.js";
 export { securityProofSchema } from "./zod/securityProofSchema.js";
 export { securitySessionPublicSchema } from "./zod/securitySessionPublicSchema.js";
+export { seenFormSchema } from "./zod/seenFormSchema.js";
 export { senderRequestCreateSchema } from "./zod/senderRequestCreateSchema.js";
 export { senderRequestDetailSchema } from "./zod/senderRequestDetailSchema.js";
 export { senderRequestPageSchema } from "./zod/senderRequestPageSchema.js";
@@ -30222,6 +30250,8 @@ export {
 export {
   storesCreateStockMovementBodySchema,
   storesCreateStockMovementErrorSchema,
+  storesCreateStockMovementHeaderIdempotencyKeySchema,
+  storesCreateStockMovementHeadersSchema,
   storesCreateStockMovementResponseSchema,
   storesCreateStockMovementStatus201Schema,
   storesCreateStockMovementStatus400Schema,
@@ -30234,6 +30264,8 @@ export {
 export {
   storesDeliverRequisitionBodySchema,
   storesDeliverRequisitionErrorSchema,
+  storesDeliverRequisitionHeaderIdempotencyKeySchema,
+  storesDeliverRequisitionHeadersSchema,
   storesDeliverRequisitionPathRequisitionIdSchema,
   storesDeliverRequisitionPathSchema,
   storesDeliverRequisitionResponseSchema,
@@ -32559,6 +32591,8 @@ export { workflowActionRequestSchema } from "./zod/workflowActionRequestSchema.j
 export { workflowActionSchema } from "./zod/workflowActionSchema.js";
 export { workflowConfigurationInputSchema } from "./zod/workflowConfigurationInputSchema.js";
 export { workflowConfigurationPublicSchema } from "./zod/workflowConfigurationPublicSchema.js";
+export { workflowInboxFactPropertiesKindEnumSchema } from "./zod/workflowInboxFactPropertiesKindEnumSchema.js";
+export { workflowInboxFactSchema } from "./zod/workflowInboxFactSchema.js";
 export { workflowInboxItemSchema } from "./zod/workflowInboxItemSchema.js";
 export { workflowInboxListSchema } from "./zod/workflowInboxListSchema.js";
 export { workflowInstanceCreateSchema } from "./zod/workflowInstanceCreateSchema.js";

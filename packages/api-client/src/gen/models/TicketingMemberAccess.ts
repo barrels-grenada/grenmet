@@ -7,7 +7,7 @@ import type { MembershipRole } from "./MembershipRole.js";
 import type { TicketingAccess } from "./TicketingAccess.js";
 
 /**
- * @description One member of an organisation and what they can do in Printix.
+ * @description One member of an organisation and what they can do in Scanner.
  */
 export type TicketingMemberAccess = {
   membership_id: string;
@@ -19,15 +19,15 @@ export type TicketingMemberAccess = {
   full_name: string;
   role: MembershipRole;
   /**
-   * @description The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access.
+   * @description The Scanner bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Scanner permission through their role and show none here; see full_access.
    */
   access: TicketingAccess;
   /**
-   * @description True for owners and admins, who need no Printix bundle.
+   * @description True for owners and admins, who need no Scanner bundle.
    */
   full_access: boolean;
   /**
-   * @description True when the account may sign in to the Printix app now.
+   * @description True when the account may sign in to the Scanner app now.
    */
   can_sign_in: boolean;
 };

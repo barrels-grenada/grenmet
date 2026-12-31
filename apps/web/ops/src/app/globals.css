@@ -36,3 +36,109 @@
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Bus, Janitor and Stores have the small desk controls of GMS Admin. Under a finger
+   each is at least 44 px (dialogs too, which stand outside the page). Here and not in
+   the pages, which stay the same as in GMS Admin until they are taken out there. */
+@media (pointer: coarse) {
+  body:has([data-service])
+    :is(
+      [data-slot="button"],
+      [data-slot="input"],
+      [data-slot="select-trigger"],
+      [data-slot="native-select"],
+      .maplibregl-ctrl-group button
+    ) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* As wide as its words: the row scrolls sideways, tabs never cover each other. */
+  body:has([data-service]) [data-slot="tabs-trigger"] {
+    flex: none;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* The small round button in a badge ("Cancel", "Remove"). */
+  [data-service] [data-slot="badge"] {
+    height: auto;
+  }
+
+  [data-service] [data-slot="badge"] button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* The week roster: days wide enough for a name beside that button, and the whole name. */
+  [data-service] [data-slot="table"]:has(td [data-slot="badge"] button) {
+    min-width: 84rem;
+  }
+
+  [data-service] td [data-slot="badge"]:has(> button) .truncate {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  [data-service] td a:not([data-slot]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+
+/* Document print: the off-screen [data-print-root] paper (portaled to <body>)
+   is the only thing printed; everything else is hidden. See components/document/. */
+[data-print-root] {
+  display: none;
+}
+
+@media print {
+  /* A page of its own, so that other pages keep the printer's margins. */
+  @page document {
+    size: Letter;
+    margin: 0;
+  }
+
+  /* Only while a document is on the page (the document desk): other pages print as
+     they are. */
+  html:has([data-print-root]),
+  body:has(> [data-print-root]) {
+    width: 8.5in !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  body:has(> [data-print-root]) > *:not([data-print-root]) {
+    display: none !important;
+  }
+
+  [data-print-root] {
+    display: block !important;
+    width: 8.5in !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    page: document;
+  }
+
+  [data-print-root] [data-print-paper] {
+    width: 8.5in !important;
+    height: auto !important;
+    min-height: 11in;
+    margin: 0 !important;
+    box-shadow: none !important;
+    break-inside: auto;
+  }
+
+  [data-print-root] [data-print-paper],
+  [data-print-root] [data-print-paper] * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

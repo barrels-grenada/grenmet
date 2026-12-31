@@ -52,8 +52,8 @@ white mark inside the maskable safe zone. **Open:** the mark still needs a
 careful final redraw and a check that no similar mark is in use in Grenada or
 the region; treat the current files as working drafts until then.
 
-**Home page (owner decision, 27 Dec 2026).** The three bars of the mark open as
-three bands, and the apps that are not open yet are circles you can push. It
+**Home page (owner decisions, 27 and 30 Dec 2026).** The bars of the mark open as
+four bands, and the apps that are not open yet are circles you can push. It
 replaces the store layout of #2701 (featured strip, shelves, listing by category
 and store nav), and with it the rule that an empty category still shows. In
 order:
@@ -66,22 +66,23 @@ order:
   under the field while typing, from every tile and every coming-soon app.
 - **Weather warnings:** only while GMS has a warning in force, above the apps,
   with a link to the Alert hub.
-- **Bands:** "For everyone" (yellow), "At the airport" (blue) and "For your
-  business" (coral). One is open at a time and the first starts open. A band is
+- **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
+  "Everyday life" (coral), "Travel" (blue) and "For your business" (light blue).
+  Staff and internal apps are never tiles. One is open at a time and the first starts open. A band is
   a native `<details>`, so it works without scripts. Closed bands are narrower
   than the open one, as in the mark. Each size has its own layout: on a phone the
   picture tile is on top with two tiles a row below it; on an upright tablet it
   stands beside two columns of tiles, as tall as all of them; from 64 rem
-  (a tablet on its side, and desktop) beside three, or two at the airport. A last
+  (a tablet on its side, and desktop) beside two wider ones. A last
   row is always full. The first tile of a band is large and has
   a picture; the other tiles have an icon built from rounded bars and dots. The
   whole tile is the link. A tile can also be one page of an app ("Run an event").
-- **The airport band** says that the services belong to the Grenada Airports
+- **The travel band** says that the services belong to the Grenada Airports
   Authority and that Barrels makes the software (ADR-0033), and uses no Authority
-  or GMS logo. It has one "Airport staff" link for everybody, because the page
-  does not know who is staff.
+  or GMS logo. Under its tiles are two small links: the Authority's own website,
+  and "Airport staff" for everybody, because the page does not know who is staff.
 - **Coming soon:** the apps are a plain list with Notify me. The script draws them
-  as dashed circles beside the chosen app's entry. Four to six circles is the aim, more than nine is a list.
+  as dashed circles beside the chosen app's entry. Three to six circles is the aim, more than nine is a list.
 - **Newsletter**, then the shared footer.
 
 The header has the brand, the app grid and Sign in. Links to pages (Work with us,
@@ -127,6 +128,15 @@ beneath its content while the card is open, sized for the card with that note,
 so nothing stays hidden behind it; Read more opens inside the card, which
 scrolls if it is taller than the screen (#2636). Browser opt-out disables
 analytics without counting as an explicit saved choice.
+
+**Work with us and Services.** Both use blocks in the home page's colours
+(`.offer` with a tone class). Services has four: our own apps first, then apps
+and websites, IT support, and data, AI and training. Every service is named once,
+there. Both open with the home page's moving pictures (the same backdrop and
+rules). Work with us has our own apps, then bubbles to tap for what we can build,
+each opening its group on Services or the contact form. It lists no clients: the
+apps speak for themselves (owner decision, 30 Dec 2026). The bubbles grow as they
+scroll into view, and stay still with `prefers-reduced-motion`.
 
 **Notify me (#2495).** Each coming-soon entry's "Notify me" link opens an inline
 form in the entry: a visible "Email address" label, the Turnstile check (it

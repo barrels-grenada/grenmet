@@ -8950,7 +8950,10 @@ export { foundItemHandOverSchema } from "./foundItemHandOverSchema.js";
 export { foundItemMatchSchema } from "./foundItemMatchSchema.js";
 export { foundItemPageSchema } from "./foundItemPageSchema.js";
 export { foundItemPublicSchema } from "./foundItemPublicSchema.js";
+export { foundItemSeenSchema } from "./foundItemSeenSchema.js";
 export { foundItemStateSchema } from "./foundItemStateSchema.js";
+export { foundItemStepSchema } from "./foundItemStepSchema.js";
+export { foundItemUnmatchSchema } from "./foundItemUnmatchSchema.js";
 export { foundItemUpdateSchema } from "./foundItemUpdateSchema.js";
 export { foundReportPublicSchema } from "./foundReportPublicSchema.js";
 export { frequencySchema } from "./frequencySchema.js";
@@ -16490,18 +16493,22 @@ export { requestDecisionSchema } from "./requestDecisionSchema.js";
 export { requestFormsPublicSchema } from "./requestFormsPublicSchema.js";
 export { requestHistoryEntrySchema } from "./requestHistoryEntrySchema.js";
 export { requestKindSchema } from "./requestKindSchema.js";
+export { requestMailStateSchema } from "./requestMailStateSchema.js";
 export { requestNoteCreateSchema } from "./requestNoteCreateSchema.js";
 export { requestPersonErasedSchema } from "./requestPersonErasedSchema.js";
 export { requestPersonExportSchema } from "./requestPersonExportSchema.js";
 export { requestPersonLookupSchema } from "./requestPersonLookupSchema.js";
 export { requestPersonRecordSchema } from "./requestPersonRecordSchema.js";
 export { requestReopenSchema } from "./requestReopenSchema.js";
+export { requestSeenSchema } from "./requestSeenSchema.js";
 export { requestSettingsPublicSchema } from "./requestSettingsPublicSchema.js";
 export { requestSettingsUpdateSchema } from "./requestSettingsUpdateSchema.js";
+export { requestSettingsValuesSchema } from "./requestSettingsValuesSchema.js";
 export { requestStateSchema } from "./requestStateSchema.js";
 export { requestStatusLookupSchema } from "./requestStatusLookupSchema.js";
 export { requestStatusPublicSchema } from "./requestStatusPublicSchema.js";
 export { requestStatusSchema } from "./requestStatusSchema.js";
+export { requestStepSchema } from "./requestStepSchema.js";
 export {
   requestsApproveRequestBodySchema,
   requestsApproveRequestErrorSchema,
@@ -16553,6 +16560,7 @@ export {
 export {
   requestsCreateFoundItemBodySchema,
   requestsCreateFoundItemErrorSchema,
+  requestsCreateFoundItemHeaderIdempotencyKeySchema,
   requestsCreateFoundItemHeadersSchema,
   requestsCreateFoundItemHeaderXBarrelsOrganisationSchema,
   requestsCreateFoundItemResponseSchema,
@@ -16560,6 +16568,8 @@ export {
   requestsCreateFoundItemStatus400Schema,
   requestsCreateFoundItemStatus401Schema,
   requestsCreateFoundItemStatus403Schema,
+  requestsCreateFoundItemStatus404Schema,
+  requestsCreateFoundItemStatus409Schema,
   requestsCreateFoundItemStatus422Schema,
 } from "./requestsCreateFoundItemSchema.js";
 export {
@@ -16820,6 +16830,7 @@ export {
   requestsSaveRequestSettingsStatus400Schema,
   requestsSaveRequestSettingsStatus401Schema,
   requestsSaveRequestSettingsStatus403Schema,
+  requestsSaveRequestSettingsStatus409Schema,
   requestsSaveRequestSettingsStatus422Schema,
 } from "./requestsSaveRequestSettingsSchema.js";
 export {
@@ -16839,6 +16850,7 @@ export {
   requestsSendRequestStatus503Schema,
 } from "./requestsSendRequestSchema.js";
 export {
+  requestsStartRequestBodySchema,
   requestsStartRequestErrorSchema,
   requestsStartRequestHeadersSchema,
   requestsStartRequestHeaderXBarrelsOrganisationSchema,
@@ -16854,6 +16866,7 @@ export {
   requestsStartRequestStatus422Schema,
 } from "./requestsStartRequestSchema.js";
 export {
+  requestsUnmatchFoundItemBodySchema,
   requestsUnmatchFoundItemErrorSchema,
   requestsUnmatchFoundItemHeadersSchema,
   requestsUnmatchFoundItemHeaderXBarrelsOrganisationSchema,
@@ -17638,6 +17651,7 @@ export { sectorOutlookItemSchema } from "./sectorOutlookItemSchema.js";
 export { sectorOutlookSchema } from "./sectorOutlookSchema.js";
 export { securityProofSchema } from "./securityProofSchema.js";
 export { securitySessionPublicSchema } from "./securitySessionPublicSchema.js";
+export { seenFormSchema } from "./seenFormSchema.js";
 export { senderRequestCreateSchema } from "./senderRequestCreateSchema.js";
 export { senderRequestDetailSchema } from "./senderRequestDetailSchema.js";
 export { senderRequestPageSchema } from "./senderRequestPageSchema.js";
@@ -17946,6 +17960,8 @@ export {
 export {
   storesCreateStockMovementBodySchema,
   storesCreateStockMovementErrorSchema,
+  storesCreateStockMovementHeaderIdempotencyKeySchema,
+  storesCreateStockMovementHeadersSchema,
   storesCreateStockMovementResponseSchema,
   storesCreateStockMovementStatus201Schema,
   storesCreateStockMovementStatus400Schema,
@@ -17958,6 +17974,8 @@ export {
 export {
   storesDeliverRequisitionBodySchema,
   storesDeliverRequisitionErrorSchema,
+  storesDeliverRequisitionHeaderIdempotencyKeySchema,
+  storesDeliverRequisitionHeadersSchema,
   storesDeliverRequisitionPathRequisitionIdSchema,
   storesDeliverRequisitionPathSchema,
   storesDeliverRequisitionResponseSchema,
@@ -20283,6 +20301,8 @@ export { workflowActionRequestSchema } from "./workflowActionRequestSchema.js";
 export { workflowActionSchema } from "./workflowActionSchema.js";
 export { workflowConfigurationInputSchema } from "./workflowConfigurationInputSchema.js";
 export { workflowConfigurationPublicSchema } from "./workflowConfigurationPublicSchema.js";
+export { workflowInboxFactPropertiesKindEnumSchema } from "./workflowInboxFactPropertiesKindEnumSchema.js";
+export { workflowInboxFactSchema } from "./workflowInboxFactSchema.js";
 export { workflowInboxItemSchema } from "./workflowInboxItemSchema.js";
 export { workflowInboxListSchema } from "./workflowInboxListSchema.js";
 export { workflowInstanceCreateSchema } from "./workflowInstanceCreateSchema.js";

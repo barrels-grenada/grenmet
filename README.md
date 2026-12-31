@@ -43,7 +43,7 @@ barrelsgd/
 │       ├── bus/                # Staff bus, for drivers and riders
 │       ├── janitor/            # Janitor
 │       ├── carpark/            # Barrels Parking
-│       ├── printix/            # Ticket scanner (becoming the Barrels Events Scanner)
+│       ├── printix/            # Scanner (ticket scanner)
 │       ├── salesbus/           # Salesbus point of sale
 │       └── shopkeeper/         # Shop Keeper
 ├── packages/

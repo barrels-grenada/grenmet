@@ -61,7 +61,7 @@ export function ticketingCloseOrgEventMutationOptions<TContext = unknown>(
 /**
  * `POST /api/v1/ticketing/org/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage.
- * @summary Close my organisation's Printix event
+ * @summary Close my organisation's Scanner event
  */
 export function useTicketingCloseOrgEvent<TContext>(
   options: {

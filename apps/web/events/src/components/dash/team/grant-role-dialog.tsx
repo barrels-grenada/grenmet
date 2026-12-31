@@ -208,6 +208,12 @@ export function GrantRoleDialog({
                       <span className="text-caption text-muted-foreground block">
                         {bundle.description}
                       </span>
+                      {bundle.needs_two_step && reason === null ? (
+                        <span className="text-caption text-muted-foreground block">
+                          You can give this role only when you signed in with
+                          two-step sign-in.
+                        </span>
+                      ) : null}
                       {reason ? (
                         <span className="text-caption text-muted-foreground block">
                           {reason}

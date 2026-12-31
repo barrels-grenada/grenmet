@@ -169,6 +169,13 @@ export function HandoverView({
           </section>
         );
       })}
+      {handover.lines.length > 0 ? (
+        <p className="text-muted-foreground text-xs">
+          The lines with a source were filled in on the page of the person who
+          handed over, and are kept as that person signed them. They were not
+          compared with the records again.
+        </p>
+      ) : null}
       <Signatures handover={handover} />
       <Removals correctable={correctable} handover={handover} />
     </div>

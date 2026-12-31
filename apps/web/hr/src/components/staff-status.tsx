@@ -53,6 +53,20 @@ export function hasHrDetails(member: HrDetails): boolean {
   );
 }
 
+/**
+ * Whether the person's employment here is over or not active. A list has no employment
+ * status: there it is a complete record that is a draft again.
+ */
+export function employmentNotActive(
+  member: HrDetails &
+    Pick<StaffSetup, "status"> &
+    Partial<Pick<StaffRecord, "employment_status">>
+): boolean {
+  return member.employment_status
+    ? member.employment_status !== "ACTIVE"
+    : member.status === "draft" && hasHrDetails(member);
+}
+
 /** One status, in priority order. The date is the server's UTC calendar day. */
 export function getStaffStatus(
   member: StaffStatusMember,
@@ -61,12 +75,7 @@ export function getStaffStatus(
   if (member.status === "inactive") {
     return state("Staff credential withdrawn", "Withdrawn");
   }
-  if (
-    member.employment_status
-      ? member.employment_status !== "ACTIVE"
-      : member.status === "draft" && hasHrDetails(member)
-  ) {
-    // Older APIs use a complete draft for inactive employment.
+  if (employmentNotActive(member)) {
     return state("Employment not active", "Inactive");
   }
   if (member.status !== "ready" && member.status !== "draft") {

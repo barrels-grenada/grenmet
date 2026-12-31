@@ -27,7 +27,7 @@ type RequestsHandOverFoundItemResponses = {
 
 /**
  * `POST /api/v1/requests/org/found-items/{item_id}/hand-over`
- * @description Records who collected it, after their identity was checked. Final.
+ * @description Records who collected it, after their identity was checked. Final. Send the match that was shown as `matched_request_id`: another one now is a 409.
  * @summary Hand a found item over
  */
 export function requestsHandOverFoundItem<ThrowOnError extends boolean = true>(

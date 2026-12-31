@@ -26,7 +26,7 @@ type JanitorialUpdateShiftPatternResponses = {
 
 /**
  * `PATCH /api/v1/janitorial/shift-patterns/{pattern_id}`
- * @description Renames, retimes or (de)activates a shift. Send the revision you last read.
+ * @description Renames, retimes or (de)activates a shift at a site where the user holds a building. Send the revision you last read.
  * @summary Update a shift pattern
  */
 export function janitorialUpdateShiftPattern<

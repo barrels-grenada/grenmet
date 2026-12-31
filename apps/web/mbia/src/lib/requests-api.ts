@@ -40,6 +40,14 @@ export async function loadRequestForms(
   }
 }
 
+/** The API's own words when too many people send at once (`SendingBusyError`). */
+const BUSY = "The form is busy. Please try again in a minute.";
+
+function isBusy(error: ResponseError): boolean {
+  const { detail } = (error.data ?? {}) as { detail?: unknown };
+  return error.status === 503 && detail === BUSY;
+}
+
 /**
  * Refusals the visitor can act on come back as a message. A fault is reported
  * first. A network failure is thrown to the caller.
@@ -58,7 +66,7 @@ function refusal(
     422: "Please check your answers and try again.",
     429: "Too many tries from this connection. Please try again later.",
   };
-  const message = messages[error.status];
+  const message = isBusy(error) ? BUSY : messages[error.status];
   if (message) {
     return { ok: false, message };
   }

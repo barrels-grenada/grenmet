@@ -1636,6 +1636,12 @@ UNCLASSIFIED: dict[Call, str] = {
         "janitorial.scope.manage",
     ): GUARD,
     (
+        "src/janitorial/staff_scope.py",
+        "sees_everybody",
+        "janitorial.staff.manage",
+    ): READ_ONLY,
+    ("src/janitorial/staff_scope.py", "visible", "janitorial.shifts.manage"): READ_ONLY,
+    (
         "src/janitorial/work/problems.py",
         "photo_link",
         "janitorial.shifts.manage",
@@ -1715,11 +1721,6 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/stores/service.py", "_authority", "stores.manage"): GUARD,
     ("src/stores/service.py", "_load", "stores.view"): GUARD,
     (
-        "src/stores/service.py",
-        "record_movement",
-        "stores.manage",
-    ): "record a stock movement (a write)",
-    (
         "src/subscriptions/router.py",
         "send_newsletter_test",
         "newsletter.send_test",
@@ -1798,7 +1799,6 @@ _ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "pull",
             "send_notice",
             "bulk_assignments",
-            "record_movement",
             "clock_checked",
             "admin_change_username",
             "resend_verification",

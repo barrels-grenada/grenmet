@@ -31,6 +31,7 @@ modules, GMS tokens or client branding.
   marked `aria-current`; filtered by the person's keys) and the signed-in user with
   Sign out in the footer; a slim top bar with the sidebar toggle and search; on
   phones a bottom tab bar (Overview, Organisations, Moderation, Audit) and "More".
+  The document keeps keyboard focus above the tab bar with matching scroll padding.
   Light only: no theme switcher or layout controls. Navigation lives in
   `src/components/console-nav.tsx`. Overview (`PageHeader`) shows status tiles
   (OK, Problem or Unknown, then what was seen), "Needs a decision" (one list,

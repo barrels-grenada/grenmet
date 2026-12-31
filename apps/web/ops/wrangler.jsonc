@@ -34,6 +34,8 @@
     "AUTH_API_V1_STR": "/api/v1",
     "AUTH_APP_URL": "https://auth.barrels.gd",
     "GMS_SITE_URL": "https://weather.barrels.gd",
+    // The address in the QR labels of the cleaning areas (/janitor).
+    "JANITOR_APP_URL": "https://janitor.barrels.gd",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
@@ -62,6 +64,7 @@
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
         "GMS_SITE_URL": "https://weather.staging.barrels.gd",
+        "JANITOR_APP_URL": "https://janitor.staging.barrels.gd",
         "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }

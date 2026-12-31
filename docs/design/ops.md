@@ -51,7 +51,7 @@ at the foot of the sidebar. Colours stay the GMS palette.
    log) with its open items, newest first.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
-2. **Home (`/`):** sends a person with one organisation straight to its Now view,
+2. **Home (`/`):** sends a person with one organisation and no airport service straight to its Now view,
    lists several, and says "No organisation yet" for none. Signed-out visitors go
    to sign-in (a Barrels account is required, no guest view).
 
@@ -246,13 +246,38 @@ it waits for text that is not saved yet.
    list. The order offers them "close it" or "send it back" with a reason, never to the
    person who did the work; FastAPI refuses that too.
 
+13. **Requests (`/<org>/requests`, `.../<id>`):** what the public sent with the website
+   forms. The list opens on "New", with a link for each state, a choice of kind and
+   "Only what is assigned to me". A row without a person or team says "Nobody has it
+   yet". One request shows what was sent, who sent it and the history. Under each step
+   that wrote to the sender stands what became of the mail; "not sent" is bold. Under
+   "Received" stands why no confirmation went out, for example the daily limit.
+   "What to do now" holds only the steps this person may take. "Take it" assigns the
+   request to oneself and starts the work in one press. The answer has one box and two
+   buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
+   filled in for the officer: an answer, a reason and a decision are always their own.
+
+14. **Found items (`/<org>/requests/found-items`, `.../<id>`):** what is in storage, with
+   a choice of state, kind and day, and a form to record one. The day is filled with
+   today and says so; the only airport is filled; the kind of item never is. From a lost
+   property request "Look for it in the found items" opens this list on the same kind,
+   from the day it was lost, and the item offers "This is the item of the request". After
+   the match the request opens, because the sender still has to be told. The name of the
+   person who collects and the look at their photo ID are never filled in.
+
+15. **Request settings (`/<org>/requests/settings`):** one form: which forms are open on
+   the website, the airports, the teams and the days until details are removed. The text
+   above the ticks says that a ticked form is public as soon as it is saved, and opening
+   one needs a second tick that somebody reads its requests every working day. A person
+   who may only read the settings gets them as text.
+
 Inspections and work orders follow the room that is left beside the menu, not the
 screen (`@container`, `FIELDS` and `BESIDE` in `src/components/controls.ts`). A phone
 gets one column. A tablet upright gets the short fields of a form in pairs. A tablet
 sideways and a desktop also get each point beside its answer, and a work order beside
 its notes and photos.
 
-13. **Vehicles (`/<org>/vehicles`, `.../<id>`, `.../<id>/check`):** in the menu only for
+16. **Vehicles (`/<org>/vehicles`, `.../<id>`, `.../<id>/check`):** in the menu only for
    a person who may read them. FastAPI gives the driving advice: "Check first", "May
    drive" or "Do not drive", an icon with words and the reasons. Those to check stand first.
    - *Check:* one point under the other, "OK" or "Fault" with nothing chosen
@@ -268,7 +293,7 @@ its notes and photos.
    - *Details (`.../new`, `.../<id>/edit`):* places in use are offered to pick from. A
      change sends only the fields that differ from what the form showed.
 
-14. **Keys (`/<org>/keys`, `/new`, `/<id>`):** in the menu for every member while the product
+17. **Keys (`/<org>/keys`, `/new`, `/<id>`):** in the menu for every member while the product
    is on, because anybody can hold a key. First "Offered to you" (two answers), then
    "Keys you have" with "Pass it to a colleague", then the key desk for its officers.
    - *Desk:* where the key is, in words with an icon; "Late" and "The holder is no longer
@@ -281,7 +306,7 @@ its notes and photos.
    - *Places:* what a key opens shows only when FastAPI sends it. It is never in an
      address, so the search is by number.
 
-15. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
+18. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
    `/settings`):** in the menu for who can apply or works with passes.
    - *Applicant:* own applications with their state and reason. A renewal that could not
      outlast the present pass is refused with the first day on which it is possible. A new one is filled in from
@@ -297,7 +322,7 @@ its notes and photos.
      chosen from the colleagues or written.
    - *Settings:* levels, and the text of the conditions, each a new version.
 
-16. **Tenants (`/<org>/tenancies`, `/new`, `/<id>`, `/<id>/check`, `/units`, `/companies`,
+19. **Tenants (`/<org>/tenancies`, `/new`, `/<id>`, `/<id>/check`, `/units`, `/companies`,
    `/companies/<id>`, `/lists`):** in the menu for everybody with a tenancy role. The roles
    are small, so every page shows only the parts and steps of the person who looks.
    - *List:* a choice of tenancies: end date near or passed, without valid insurance,
@@ -314,7 +339,7 @@ its notes and photos.
      officer's name comes from the account.
    - *Not here:* the export of what is held about one person.
 
-17. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`, `/deputy`):** in the menu for who may read
+20. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`, `/deputy`):** in the menu for who may read
    budget requests, only in the organisation the person is employed in.
    - *List:* opens on the first list with something to do: requests that wait for this
      person, then for the accounts office the approved ones, else their own. Only the
@@ -331,6 +356,52 @@ its notes and photos.
      whom and when, whether they can sign and how many requests wait. A new one is chosen
      from the people who hold the role; without any, the page names the role that is needed.
    - *Not here:* attachments.
+
+**How the request pages work (#1892).** For whoever changes them:
+
+- Reads are in `src/lib/requests/load.ts` and `found.ts`. Every step on a request is one
+  row of `changeRequestSchema` (`inputs.ts`), sent by `change.ts`. Every code of FastAPI
+  has its words in `words.ts`, where a missing one fails the type check.
+- The menu shows Requests only when FastAPI lets the person read them (`menuFor`).
+- A refused form answers 422 and only a fault answers 502, because monitoring counts
+  every 502. A new refusal of kind `failed` needs `refused: true` (`actions.ts`).
+- A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
+- Every form carries `writer` and is refused without it. One that decides or mails also
+  carries `seen` (the length of the history).
+  When somebody else did something since, nothing is sent and the text stays. One's own
+  steps do not count. `items` does the same for its found items, and the forms of an item
+  carry the match that was shown. FastAPI compares them under its lock, so two people
+  who press in the same second cannot both go through. The settings
+  and the edit of an item are compared there with what was shown as well.
+- FastAPI leaves passenger assistance out for a person who may not read it. Never say
+  here how many are left out.
+- No name or text of a request in an address, browser title, cookie or log.
+- The pages read on the server for each request and keep no client cache, so one
+  organisation's requests cannot show in another.
+- An item is matched only with `?request=<id>`, on the way from a lost property request.
+- Saving the settings opens and closes the public forms: opening one needs `staffed`.
+
+## Airport services
+
+Bus (`/bus`), Janitor (`/janitor`) and Stores (`/stores`, "Salesbus" in GMS Admin) came
+from GMS Admin, which keeps Met Office work only.
+
+- **Who gets in.** They stand beside `/<org>`, not under it: most airport staff and the
+  cleaning contractor's supervisor are members of no organisation here. The gate is the
+  one of GMS Admin (`GET /auth/staff/me`), and the API decides per call what a person sees
+  and does. Nobody has gained or lost a page by the move.
+- **Menu.** Inside a service its own pages lead and take the phone's tab bar; elsewhere
+  one group "Airport services" lists those the person has a right to. A right that cannot
+  be read hides the link, never the page.
+- **Home (`/`)** lists the person's services above their organisations. Somebody with one
+  organisation and no service still goes straight to the Now view.
+- **Look.** The pages are the ones of GMS Admin, with its small desk controls. Under a
+  finger every button, field and link in a table is at least 44 px (`globals.css`,
+  `[data-service]`). Tables wider than the screen scroll inside their own frame.
+- **Until GMS Admin drops its pages** each repair goes to both apps;
+  `src/services-copy.test.ts` compares them.
+- **Not here:** Resources (all Met Office material) and the IT tickets page (advice only,
+  it files nothing) stay in GMS Admin.
 
 ## States
 

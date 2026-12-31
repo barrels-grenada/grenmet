@@ -103,8 +103,9 @@ Tests: `tests/aviationmet/test_taf_iwxxm.py`.
 ## Met Office shift
 
 - **Met Office shift handover** (`handover_router.py`, `service_handover.py`,
-  `schemas_handover.py`; keys `aviationmet.handovers.{read,write,accept}`, held only by the role
-  `aviationmet-shift` and organisation admins). Separate from the ops log's handover on
+  `schemas_handover.py`; keys `aviationmet.handovers.{read,write,accept}`, held by the role
+  `aviationmet-shift`). Organisation owners and admins read without that role, but writing and
+  accepting are signatures and need it from them too (`grants.granted_keys`). Separate from the ops log's handover on
   purpose: the Met Office shares its organisation with the airport's log readers. An
   organisation's handovers form one line under one advisory lock: a new one names the newest
   it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no

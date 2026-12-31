@@ -59,7 +59,7 @@ export function janitorialUpdateContractorMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/janitorial/contractors/{contractor_id}`
- * @description Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new name needs none.
+ * @description Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new name needs none.
  * @summary Update a cleaning contractor
  */
 export function useJanitorialUpdateContractor<TContext>(

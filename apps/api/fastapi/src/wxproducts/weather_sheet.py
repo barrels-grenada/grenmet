@@ -106,6 +106,28 @@ def _wind(by: dict[str, list[dict[str, str]]]) -> tuple[str, str]:
     return " ".join(filter(None, (first("Wind direction"), speed))), first("Gusts")
 
 
+TIDE_ICONS = {"arrow-up-to-line": "tide-high", "arrow-down-to-line": "tide-low"}
+
+
+def _add_tides(
+    cells: list[dict[str, str]], by: dict[str, list[dict[str, str]]]
+) -> None:
+    for icon, name in (("tide-high", "High tide"), ("tide-low", "Low tide")):
+        found = by.get(name, []) + by.get(f"{name}s", [])
+        if not found:
+            continue
+        # A height without its tide could be read for the other one.
+        complete = all(tile["more"] for tile in found)
+        heights = [tile["more"].removesuffix(" ft") for tile in found if complete]
+        cells.append(
+            {
+                "icon": icon,
+                "value": ", ".join(clock(tile["value"]) for tile in found),
+                "label": f"{name}, {' and '.join(heights)} ft" if heights else name,
+            }
+        )
+
+
 def conditions(kind: str, tiles: list[dict[str, str]]) -> list[dict[str, str]]:
     """The cells of the Conditions box, in reading order, only what is given."""
     by = _by_label(tiles)
@@ -147,16 +169,7 @@ def conditions(kind: str, tiles: list[dict[str, str]]) -> list[dict[str, str]]:
     if swell := by.get("Swell"):
         more = swell[0]["more"]
         add("ship", swell[0]["value"], f"Swell, {more}" if more else "Swell")
-    for icon, name in (("tide-high", "High tide"), ("tide-low", "Low tide")):
-        found = by.get(name, []) + by.get(f"{name}s", [])
-        # A height without its tide could be read for the other one.
-        complete = bool(found) and all(tile["more"] for tile in found)
-        heights = [tile["more"].removesuffix(" ft") for tile in found if complete]
-        add(
-            icon,
-            ", ".join(clock(tile["value"]) for tile in found),
-            f"{name}, {' and '.join(heights)} ft" if heights else name,
-        )
+    _add_tides(cells, by)
     # Each sun event once: an issue with tomorrow's sunrise leaves out today's.
     if "Sunrise tomorrow" not in by:
         one("sunrise", "Sunrise", "Sunrise")
@@ -167,6 +180,60 @@ def conditions(kind: str, tiles: list[dict[str, str]]) -> list[dict[str, str]]:
     for cell in cells:
         if cell["icon"] in ("sunrise", "sunset"):
             cell["value"] = clock(cell["value"])
+    return cells
+
+
+def plain_cells(tiles: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Every value of a hazard bulletin as a cell, the wind direction with its speed."""
+    by = _by_label(tiles)
+    joined = "Wind direction" in by and "Wind speed" in by
+    cells = []
+    for tile in tiles:
+        if joined and tile["label"] == "Wind direction":
+            continue
+        if joined and tile["label"] == "Wind speed":
+            tile = tile | {"value": _wind(by)[0], "label": "Wind"}
+        cells.append(tile | {"icon": TIDE_ICONS.get(tile["icon"], tile["icon"])})
+    return cells
+
+
+def marine_conditions(
+    tiles: list[dict[str, str]], visibility: str, sky: list[tuple[str, str, str]]
+) -> list[dict[str, str]]:
+    """The cells of the Marine Forecast, two a row: wind, sea, swell and visibility,
+    tides, then `sky`, the sun and moon as (icon, value, label)."""
+    by = _by_label(tiles)
+    value = {label: found[0]["value"] for label, found in by.items()}
+    cells = []
+
+    def add(icon: str, value: str, label: str, more: str = "") -> None:
+        if value:
+            label = f"{label}, {more}" if more else label
+            cells.append({"icon": icon, "value": value, "label": label})
+
+    def bracket(text: str) -> tuple[str, str]:
+        """ "1.5–2.5 m (5–8 ft)" as the metres and the feet."""
+        first, _, second = text.partition(" (")
+        return first, second.replace(")", "", 1)
+
+    wind, gusts = _wind(by)
+    waves, feet = bracket(value.get("Wave height", ""))
+    sea, (sight, term) = value.get("Sea state", ""), bracket(visibility)
+    given = sum(map(bool, (wind, gusts, sea, waves, "Swell" in by, sight)))
+    joined = given % 2 == 1 and bool(wind and gusts)
+    add("wind", wind, "Wind", f"gusts {gusts}" if joined else "")
+    if not joined:
+        add("wind", gusts, "Gusts")
+    add("waves", sea, "Seas")
+    add("wave-height", waves, "Waves", feet)
+    if "Swell" in by:
+        tile = by["Swell"][0]
+        height, feet = bracket(tile["value"])
+        add("ship", height, "Swell", ", ".join(filter(None, (tile["more"], feet))))
+    add("eye", sight, "Visibility", term)
+    _add_tides(cells, by)
+    for icon, text, label in sky:
+        add(icon, text, label)
     return cells
 
 
@@ -194,13 +261,15 @@ def name_alerts(items: list[dict[str, Any]]) -> None:
         level, title = str(item.get("colour", "")), str(item.get("title", "")).strip()
         name = LEVEL_NAMES.get(level, "")
         # An official title that says its word already ("Hurricane Warning") is not
-        # told twice; one that says another word keeps both.
-        kind = _word(item)
-        said = title.lower().endswith(f" {kind}")
-        inside = title if said else _said_after(title)
-        lead = " ".join(filter(None, (name, "" if said and name else kind)))
-        item["card"] = f"{lead[:1].upper()}{lead[1:]}: {title}"
-        item["tag"] = f"{lead[:1].upper()}{lead[1:]}: {inside}"
+        # told twice; one that says another word keeps both. With no level to name, any
+        # of these words in the title is enough. Such a title keeps its capitals.
+        kind, last = _word(item), title.lower().rpartition(" ")[2]
+        official = last in (*PRODUCT_WORDS, "alert")
+        said = last == kind or (official and not name)
+        lead = " ".join(filter(None, (name, "" if said else kind)))
+        lead = f"{lead[:1].upper()}{lead[1:]}: " if lead else ""
+        item["card"] = f"{lead}{title}"
+        item["tag"] = f"{lead}{title if official else _said_after(title)}"
         item["action"] = ACTIONS.get(level, "Level not given")
         likelihood, impact = item.get("likelihood"), item.get("impact")
         item["rating"] = (
@@ -224,12 +293,12 @@ def _touches(item: dict[str, Any], day: str) -> bool:
 
 
 def day_columns(
-    days: list[dict[str, Any]], alerts: list[dict[str, Any]], *, all_known: bool
+    days: list[dict[str, Any]], alerts: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """The next four days, each with the alerts known to touch it.
 
-    A day never says that it has none: the snapshot leaves out a bulletin that is
-    published already and starts later. `more_online` sends the reader to weather.gd.
+    A day never says that these are all, or that it has none: the snapshot leaves out a
+    bulletin that is published already and starts later.
     """
     columns = []
     for day in days:
@@ -262,7 +331,6 @@ def day_columns(
                 "weather": weather,
                 "lines": [(name, text) for name, text in lines if text],
                 "alerts": touching,
-                "more_online": not touching or not all_known,
             }
         )
     given = any(c["weather"] or c["temperatures"] or c["lines"] for c in columns)

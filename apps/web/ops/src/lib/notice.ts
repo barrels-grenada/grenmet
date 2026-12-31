@@ -7,6 +7,7 @@ import { FLEET_SUBJECT } from "@/lib/fleet/pages";
 import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { PASS_SUBJECT } from "@/lib/passes/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
+import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
 import { TENANCY_SUBJECT } from "@/lib/tenancies/pages";
 import { WORK_SUBJECT, WORK_TYPED } from "@/lib/work/pages";
 
@@ -67,6 +68,7 @@ const SUBJECT = {
   "handover-withdraw": "Handover withdrawn.",
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
+  ...REQUEST_SUBJECT,
   ...BUDGET_SUBJECT,
   ...INSPECTION_SUBJECT,
   ...FLEET_SUBJECT,
@@ -113,6 +115,7 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "reopen",
   "comment",
   ...REPORT_TYPED,
+  ...REQUEST_TYPED,
 ]);
 /** These lose it with every refusal, a wrong field too. */
 const EMPTIED: ReadonlySet<FormKind> = new Set([

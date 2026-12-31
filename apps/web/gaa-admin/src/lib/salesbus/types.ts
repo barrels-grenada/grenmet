@@ -25,6 +25,9 @@ export const AWAITING_DELIVERY: RequisitionStatus[] = [
   "PARTIALLY_DELIVERED",
 ];
 
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+
+/** A moment as its day in Grenada; a plain day (`needed_by`) as that day. */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "";
   const date = new Date(value);
@@ -33,6 +36,6 @@ export function formatDate(value: string | null | undefined): string {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: "America/Grenada",
+    timeZone: DAY_ONLY.test(value) ? "UTC" : "America/Grenada",
   });
 }

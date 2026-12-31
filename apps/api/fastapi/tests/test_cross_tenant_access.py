@@ -95,6 +95,7 @@ from src.storage.models import OrgUpload, UploadStatus
 from src.ticketing.models import TicketingScanExport
 from src.utils.datetime import utc_now
 from src.webhooks_out import delivery, ssrf
+from tests.aviationmet.test_warning_routes import _grant as grant_role
 from tests.bookings.test_bookings_api import _booking, _configure
 from tests.events import conftest as events_conftest
 from tests.events.support import OVERRIDDEN, SessionFactory
@@ -1333,6 +1334,9 @@ async def aviationmet_coordination(w: World) -> Params:
 
 async def aviationmet_handover(w: World) -> Params:
     """A shift handover of A, written by somebody else than the owner who acts on it."""
+    # Accepting is a signature: an owner needs the shift role for it too.
+    for tenant in (w.a, w.b):
+        await grant_role(w.db, tenant.org_id, tenant.owner, "aviationmet-shift")
     writer = await _member_with(w, w.a, "aviationmet-shift")
     start = datetime.now(UTC) - timedelta(hours=8)
     made = await _made(

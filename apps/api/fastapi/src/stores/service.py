@@ -262,7 +262,6 @@ async def list_stock(
 async def record_movement(
     session: AsyncSession, ctx: Context, payload: StockMovementCreate
 ) -> StockMovement:
-    await access.require_organisation_wide_manage(session, ctx)
     item = await _item_in_org(session, ctx, payload.item_id)
     location = await _location_in_org(session, ctx, payload.location_id)
     if not item.is_active or not location.is_active:
@@ -296,8 +295,7 @@ async def record_movement(
         reason=reason,
     )
     assert movement is not None
-    await session.commit()
-    await session.refresh(movement)
+    await session.flush()
     logger.info(
         "Stock movement recorded",
         extra={"item_id": str(item.id), "kind": payload.kind.value, "delta": delta},
@@ -583,15 +581,18 @@ async def reject_requisition(
     return req
 
 
-async def deliver_requisition(
-    session: AsyncSession,
-    ctx: Context,
-    requisition_id: uuid.UUID,
-    payload: RequisitionDeliver,
+async def lock_for_delivery(
+    session: AsyncSession, ctx: Context, requisition_id: uuid.UUID
 ) -> Requisition:
     req, _, manage = await _load(session, ctx, requisition_id, lock=True)
     if req.department_id not in manage:
         raise StoresPermissionError("No stores authority for this department")
+    return req
+
+
+async def deliver_requisition(
+    session: AsyncSession, ctx: Context, req: Requisition, payload: RequisitionDeliver
+) -> Requisition:
     if req.status not in OPEN_FOR_DELIVERY:
         raise StoresStateError("Only an approved requisition can be delivered")
     location = await _location_in_org(session, ctx, payload.location_id)
@@ -640,8 +641,7 @@ async def deliver_requisition(
     await notifications.delivered(
         session, req, reference(req.number), complete=complete, actor_id=ctx.user.id
     )
-    await session.commit()
-    await session.refresh(req)
+    await session.flush()
     logger.info(
         "Requisition delivered",
         extra={"requisition_id": str(req.id), "status": req.status.value},

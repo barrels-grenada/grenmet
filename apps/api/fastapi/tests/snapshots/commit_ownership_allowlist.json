@@ -436,8 +436,6 @@
   "stores/service.py::create_item": 1,
   "stores/service.py::create_location": 1,
   "stores/service.py::create_requisition": 1,
-  "stores/service.py::deliver_requisition": 1,
-  "stores/service.py::record_movement": 1,
   "stores/service.py::reject_requisition": 1,
   "stores/service.py::submit_requisition": 1,
   "stores/service.py::update_item": 1,

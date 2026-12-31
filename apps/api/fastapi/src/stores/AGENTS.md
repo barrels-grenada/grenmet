@@ -14,6 +14,7 @@
 - The requester can never approve or reject their own requisition, whatever they hold. Approval may lower line quantities, never raise them; at least one line must stay above zero.
 - Delivery locks the requisition and the stock rows (stable item order), writes `ISSUE` movements and updates line `delivered_quantity` in **one transaction**. A shortfall (409) or an over-delivery (422) changes nothing.
 - Stock is never negative: `stock_level.quantity >= 0` is a DB check as well as a service check. Every change goes through `stock.apply_movement` and leaves a `stock_movement` ledger row (receipt, issue, adjustment). An adjustment sets the **counted** level, needs a reason and is audited like every tracked model.
+- Stock movements and deliveries accept an optional `Idempotency-Key`. The route checks current authority before replaying with `Idempotency-Replayed: true` and commits the booking and stored answer together.
 - Items, locations and requisition lines are never deleted — deactivate. SKU is unique per organisation (case-insensitive check).
 - A requisition outside the caller's reach answers 404, not 403.
 
@@ -25,9 +26,10 @@
 
 Roles are seeded (`stores-requester`, `stores-approver`, `stores-keeper`) and not changed on existing roles. A superuser grants them in gaa-admin: **Users** → open the person → **Manage user** → role assignments → pick the role, a scope and, for `DEPARTMENT`, the department. Everyone must also have an active HR employment record (it fixes their organisation and department).
 
-- `stores-requester`: scope `SELF` is enough; requisitions always file under the employment department.
-- `stores-approver`: scope `DEPARTMENT` + the department they approve (or `ALL` for every department of the organisation). They cannot approve their own requisitions.
-- `stores-keeper`: scope `ALL` to maintain the catalogue, locations and stock (organisation-wide manage); a `DEPARTMENT` keeper can deliver only that department's requisitions.
+- **`stores.view` counts only from an `ALL` grant** (#4255): it shows the whole organisation's stock, so a stores role held only for `SELF` or a `DEPARTMENT` does not open the pages.
+- `stores-requester`: scope `ALL`; requisitions always file under the employment department.
+- `stores-approver`: scope `DEPARTMENT` + the department they approve (or `ALL` for every department of the organisation), and `stores-requester` for `ALL` beside a `DEPARTMENT` grant. They cannot approve their own requisitions.
+- `stores-keeper`: scope `ALL` to maintain the catalogue, locations and stock (organisation-wide manage); a `DEPARTMENT` keeper can deliver only that department's requisitions, and also needs `stores-requester` for `ALL`.
 
 With no UI: `POST /api/v1/auth/role-assignments` (superuser) with `{"user_id": "<uuid>", "role_id": "<uuid of the stores role>", "scope": "DEPARTMENT", "department_id": "<department id>", "organisation_id": "<org id>"}`; list roles with `GET /api/v1/auth/roles` to find the `role_id`.
 

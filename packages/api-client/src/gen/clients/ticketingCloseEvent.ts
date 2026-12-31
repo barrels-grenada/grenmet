@@ -25,7 +25,7 @@ type TicketingCloseEventResponses = {
 /**
  * `POST /api/v1/ticketing/admin/events/{event_id}/close`
  * @description Closes the event: every scan answers event_closed, no new pairing is made, and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Closing a closed event changes nothing.
- * @summary Close a Printix event
+ * @summary Close a Scanner event
  */
 export function ticketingCloseEvent<ThrowOnError extends boolean = true>(
   options: Options<

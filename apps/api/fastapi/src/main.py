@@ -28,6 +28,7 @@ from src import database as main_database
 from src import idempotency, operational_metrics, rls, turnstile
 from src.auth import app_service, devices, modern_service
 from src.auth.config import auth_settings
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.lockout import rate_limit_store_warning
 from src.auth.startup_secrets import check_api_secrets
 from src.cases.report_schemas import PublicReportForm
@@ -188,19 +189,19 @@ OPENAPI_TAGS = [
     },
     {
         "name": "ticketing-me",
-        "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session).",
+        "description": f"{SCANNER_APP_NAME} self service: the organisations the signed-in organiser may run {SCANNER_APP_NAME} for (printix app session).",
     },
     {
         "name": "ticketing-org",
-        "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session).",
+        "description": f"{SCANNER_APP_NAME} organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session).",
     },
     {
         "name": "ticketing-admin",
-        "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in).",
+        "description": f"{SCANNER_APP_NAME} ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in).",
     },
     {
         "name": "ticketing-scanner",
-        "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret.",
+        "description": f"{SCANNER_APP_NAME} at the gate: admit a scanned ticket and read the live count, authenticated by a gate pairing secret.",
     },
     {"name": "audit", "description": "Record change history."},
     {

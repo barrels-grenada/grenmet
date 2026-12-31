@@ -4,7 +4,12 @@ import type { Route } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { PageRefusal } from "@/lib/page-account";
-import { NOT_SIGNED_IN, pageAccountRefusal } from "@/lib/page-account";
+import {
+  NOT_CHECKED,
+  NOT_SIGNED_IN,
+  pageAccountRefusal,
+} from "@/lib/page-account";
+import { reportError } from "@/lib/report-error";
 import type { HrSession } from "@/lib/session";
 import { getSession, requireSession } from "@/lib/session";
 
@@ -31,7 +36,8 @@ export function notDonePath(back: string): Route {
  *
  * A page that was locked, or whose sign-in ended, as the form was sent is answered with a
  * refusal too: a visit of the sign-in page would lose what was typed. The form then has
- * the page look at the sign-in (`AccountForm`).
+ * the page look at the sign-in (`AccountForm`). So is one that was sent while the server
+ * did not answer: the error page would lose it too.
  */
 export async function requirePageSession(
   returnTo: string,
@@ -40,7 +46,14 @@ export async function requirePageSession(
   | { refusal: null; session: HrSession }
   | { refusal: PageRefusal; session: HrSession | null }
 > {
-  const session = await getSession();
+  let session: HrSession | null;
+  try {
+    session = await getSession();
+  } catch (error) {
+    if (!(await isAction())) throw error;
+    reportError(error, "hr-page-session");
+    return { refusal: NOT_CHECKED, session: null };
+  }
   if (!session) {
     return (await isAction())
       ? { refusal: NOT_SIGNED_IN, session }

@@ -931,9 +931,10 @@ async def test_an_old_page_does_not_answer_over_what_it_never_showed(org: Org) -
     assert [a["client_key"] for a in detail["answers"]] == ["ben"]
     assert [a["client_key"] for a in detail["replaced_answers"]] == ["ann"]
     # She sees Ben's answer now, and still wants hers.
-    await org.answer(inspection, "depth", key="again", seen_key="ben", **stale)
-    # The same answer again, after its reply was lost.
-    await org.answer(inspection, "depth", key="again", seen_key="ben", **stale)
+    again = {"key": "again", "at": utc_now(), "seen_key": "ben", **stale}
+    await org.answer(inspection, "depth", **again)
+    # The same answer again, with the same time, after its reply was lost.
+    await org.answer(inspection, "depth", **again)
     # One that waited offline names nothing, and the newest time wins.
     await org.answer(inspection, "depth", key="queued", number=4)
     detail = await org.call("GET", f"/inspections/{inspection}")

@@ -257,11 +257,13 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: [],
     frame: [],
   },
-  // Staff operations picture, server-rendered. Nothing beyond self.
+  // Staff operations picture and airport services. Browser API calls use the
+  // same-origin proxy and the map worker is same-origin. The photos of a reported
+  // cleaning problem (/janitor/problems) load from the object store.
   ops: {
     script: [],
     connect: [],
-    img: [],
+    img: [OBJECT_STORE],
     frame: [],
   },
 };

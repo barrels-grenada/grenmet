@@ -19,7 +19,13 @@ import { INSPECTION_PAGE } from "@/lib/inspections/pages";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { PASS_PAGE } from "@/lib/passes/pages";
 import { REPORT_PAGE } from "@/lib/report-pages";
-import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
+import {
+  isSameOrigin,
+  RETURN_TO_HEADER,
+  signInAfterPost,
+  wantsJson,
+} from "@/lib/request-guards";
+import { REQUEST_PAGE } from "@/lib/requests/pages";
 import { TENANCY_PAGE } from "@/lib/tenancies/pages";
 import { WORK_PAGE } from "@/lib/work/pages";
 
@@ -74,6 +80,9 @@ export function proxy(request: NextRequest) {
   // A client-sent CSP request header must never reach Next or pick the nonce.
   requestHeaders.delete("content-security-policy");
   requestHeaders.delete("content-security-policy-report-only");
+  // Overwrites what a client sent under this name.
+  const { pathname, search } = request.nextUrl;
+  requestHeaders.set(RETURN_TO_HEADER, `${pathname}${search}`);
   const forwarded = csp[0];
   if (forwarded) {
     requestHeaders.set(forwarded.key, forwarded.value);
@@ -122,6 +131,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     TENANCY_PAGE,
     BUDGET_PAGE,
     WORK_PAGE,
+    REQUEST_PAGE,
   ];
   if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
@@ -185,6 +195,9 @@ function route(
     return next();
   }
   if (!request.cookies.get(env.OPS_SESSION_COOKIE_NAME)?.value) {
+    // The calls of the service pages: that route itself says "signed out", also to a
+    // POST without a body, which looks like a form here.
+    if (pathname.startsWith("/api/v1/")) return next();
     if (pathname.startsWith("/api/")) {
       return withCsp(signedOutApi(request));
     }
@@ -202,6 +215,6 @@ function route(
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|api/photos/|api/org/[A-Za-z0-9-]{1,100}/(?:tenancies/[A-Za-z0-9_-]{1,100}/check-save|inspections/[A-Za-z0-9_-]{1,100}/finish|security/register/report)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs|api/photos/|api/org/[A-Za-z0-9-]{1,100}/(?:tenancies/[A-Za-z0-9_-]{1,100}/check-save|inspections/[A-Za-z0-9_-]{1,100}/finish|security/register/report)$).*)",
   ],
 };

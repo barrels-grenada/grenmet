@@ -8,6 +8,7 @@ import {
   appIcon,
   assertStoreCatalogue,
   homeSoonApps,
+  iconHtml,
   loadCatalogue,
   loadSharedHeader,
   renderBackdrop,
@@ -101,12 +102,16 @@ ${renderSharedHeaderHtml({
   // Plain, not encoded, so a test copy can point it at the staging addresses.
   signInHref: "https://auth.barrels.gd/?returnTo=https://barrels.gd/",
 })}\n<script src="/shared-header.mjs" type="module"></script>`;
+const ICON_PARTIAL = /^icon-([a-z]+)-([a-z]+)$/u;
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
   const html = readFileSync(new URL(page, directory), "utf8").replace(
     /<!-- @(?:include )?([\w-]+) -->/gu,
     (_, name) => {
+      // An app picture: <!-- @icon-calendar-deep --> (icon, then tone).
+      const [, icon, tone] = name.match(ICON_PARTIAL) ?? [];
+      if (icon) return iconHtml({ icon, tone });
       if (!(name in partials)) throw new Error(`Unknown partial: ${name}`);
       return partials[name];
     }

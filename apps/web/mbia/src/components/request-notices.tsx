@@ -16,13 +16,13 @@ export function ContactLink() {
 /**
  * What to do without the form. Messages from the contact page can be read by staff who
  * may not see assistance requests, so a passenger who needs help is not sent there. The
- * words are those of the travel tips.
+ * travel tips ask for 48 hours.
  */
 export function OtherWay({ kind }: { kind?: RequestKind }) {
   return kind === "assistance" ? (
     <>
-      tell your airline, travel agent or tour organizer which help you need, at
-      least 48 hours before departure
+      tell your airline, travel agent or tour organizer which help you need, as
+      early as you can, if possible at least 48 hours before departure
     </>
   ) : (
     <ContactLink />

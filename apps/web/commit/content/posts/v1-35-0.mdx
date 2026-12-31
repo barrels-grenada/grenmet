@@ -1,0 +1,38 @@
+---
+title: One sign-in for every app
+summary: Version 1.35.0 gives every Barrels app the same sign-in, lets people ask to join an organisation, gives the weather PDFs a new layout, and moves much of HR into the HR app.
+date: 2026-12-31
+release: 1.35.0
+apps: [barrels, account, gms, admin, api]
+highlights:
+  - "One sign-in page for every app, on phone, tablet and desktop."
+  - "Ask to join an organisation instead of reaching a dead end."
+  - "The weather PDFs have a new layout."
+  - "Shifts, time sheets, documents and approvals in the HR app."
+---
+
+<New>
+<Entry app="account">Added "Ask to join": name your organisation, and its administrator decides. #5120</Entry>
+<Entry app="account">Welcomed new staff with an invitation and a page about their work. #5120</Entry>
+<Entry app="admin">Set who may use Parking on the organisation's page. #5222</Entry>
+<Entry app="api">Recorded shifts, time sheets, staff documents and parking applications in the HR app. #5237 #5250 #5254</Entry>
+<Entry app="api">Ran a pay period from the hours to the payslips in the HR app. #5265</Entry>
+<Entry app="api">Put every HR approval in one list in the HR app. #5236</Entry>
+</New>
+
+<Improved>
+<Entry app="barrels">Gave every app one sign-in page, with email first and other ways one step away. #5120</Entry>
+<Entry app="barrels">Renamed the home page "Apps for Grenada", with a shorter header and one footer. #5233</Entry>
+<Entry app="gms">Put the conditions beside the impact matrix in the morning, midday and evening forecast PDFs. #5234</Entry>
+<Entry app="gms">Gave the Marine Forecast, hazard alert and Tropical Weather Outlook PDFs the same layout. #5240</Entry>
+<Entry app="barrels">Put our own apps first and our services in three groups, on shorter Services and Work with us pages. #5238</Entry>
+<Entry app="barrels">Put the apps on the home page into four groups, and renamed the ticket scanner Scanner. #5258</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="barrels">Showed one clear page with "Try again" when a sign-in fails. #5120</Entry>
+<Entry app="gms">Made every weather PDF meet the archive standard it names. #5234</Entry>
+<Entry app="api">Stopped a second HR answer from overwriting a rejection made at the same moment. #5239</Entry>
+<Entry app="gms">Marked an alert on the impact matrix only on a square of its own colour. #5256</Entry>
+<Entry app="api">Counted a repeated stock movement or delivery once. #5248</Entry>
+</Fixed>

@@ -11,7 +11,7 @@
 {% set word_line %}
   {% if word %}<section><p class="word"><b>Word of the day: {{ word }}.</b> {{ definition }}</p></section>{% endif %}
 {% endset %}
-{{ headline(sky_picture(condition_icon, "Weather symbol"), period, summary, weather_note, advisories, none_in_force) }}
+{{ headline(sky_picture(symbol, symbol_name), period, summary, weather_note, advisories, none_in_force) }}
   <section class="row">
 {{ conditions_box(cells) }}
 {{ impact_box(matrix, advisories, none_in_force) }}
@@ -26,10 +26,24 @@
         <tr>{% for day in days %}<td>{% if day.icon %}{{ sky_picture(day.icon, "Weather symbol") }}{% endif %}<b class="degrees">{{ day.temperatures or "—" }}</b></td>{% endfor %}</tr>
         <tr>{% for day in days %}<td>{% if day.weather %}<b>{{ day.weather }}</b>{% endif %}{% for name, text in day.lines %}<p>{{ name }}: {{ text }}</p>{% endfor %}</td>{% endfor %}</tr>
         {% if days_named %}
-        <tr>{% for day in days %}<td class="day-alerts">{% for item in day.alerts %}<p class="day-tag risk-{{ item.colour or 'grey' }}">{{ number(item, several) }}{{ item.tag }}</p>{% endfor %}{% if day.more_online %}<p>See weather.gd</p>{% endif %}</td>{% endfor %}</tr>
+        <tr>{% for day in days %}<td class="day-alerts">{% for item in day.alerts %}<p class="day-tag risk-{{ item.colour or 'grey' }}">{{ number(item, several) }}{{ item.tag }}</p>{% endfor %}<p>See weather.gd</p></td>{% endfor %}</tr>
         {% endif %}
       </tbody>
     </table>
+  </section>
+  {% endif %}
+
+  {% if texts %}
+  <section class="texts{% if texts | string | length > long_summary %} long{% endif %}">
+    {% for text in texts %}
+    <div class="box">
+      <h2 class="head">{{ text.heading }}</h2>
+      <div class="text">
+        {% if text.lead %}<p><b>{{ text.lead }}</b></p>{% endif %}
+        {% for line in text.lines if line %}<p>{{ line }}</p>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
   </section>
   {% endif %}
 

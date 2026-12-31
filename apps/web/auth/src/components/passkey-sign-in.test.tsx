@@ -294,7 +294,10 @@ describe("PasskeySignIn", () => {
       </details>
     );
     await screen.findByLabelText(CODE_LABEL);
-    expect(container.querySelector("details")).toHaveAttribute("open");
+    // The box is drawn before the effect that opens the list has run.
+    await waitFor(() =>
+      expect(container.querySelector("details")).toHaveAttribute("open")
+    );
   });
 
   it("reports an unexpected browser error and still shows the fallback", async () => {

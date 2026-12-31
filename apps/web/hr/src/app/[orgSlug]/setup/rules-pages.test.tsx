@@ -27,7 +27,10 @@ vi.mock("@/lib/hr-staff", () => ({ loadOrganisationGrades: vi.fn() }));
 vi.mock("@/lib/hr-setup-holidays", () => ({ loadHolidays: vi.fn() }));
 vi.mock("@/lib/hr-setup-shifts", () => ({ loadShiftTypes: vi.fn() }));
 vi.mock("./grades/actions", () => ({ saveGradeAction: vi.fn() }));
-vi.mock("./holidays/actions", () => ({ saveHolidayAction: vi.fn() }));
+vi.mock("./holidays/actions", () => ({
+  removeHolidayAction: vi.fn(),
+  saveHolidayAction: vi.fn(),
+}));
 vi.mock("./shifts/actions", () => ({ saveShiftAction: vi.fn() }));
 
 const GAA = {

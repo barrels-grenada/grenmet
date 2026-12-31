@@ -1,4 +1,4 @@
-# ticketing domain (the Barrels Events Scanner backend, formerly printix) — agent context
+# ticketing domain (the Scanner backend, formerly printix) — agent context
 
 **Owner:** Barrels Grenada (ADR-0076, #2851; the Printix brand was retired 7 Dec 2026). Never add GAA or GMS to anything a gate or promoter sees. Decision records: ADR-0060 (registry and pairing auth), ADR-0061, ADR-0076.
 

@@ -205,7 +205,7 @@
           "login"
         ],
         "summary": "Step up this admin or HR session",
-        "description": "Verify a current authenticator code on a barrels-admin, hr or gaa-admin session that already passed two-step sign-in (an hr session reads the whole organisation's pay with it, #3934). Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
+        "description": "Verify a current authenticator code on a barrels-admin, hr, gaa-admin or ops session that already passed two-step sign-in (an hr session reads the whole organisation's pay with it, #3934; an ops session changes Janitor access with it and nothing else, #5225). Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
         "operationId": "authStepUpSession",
         "requestBody": {
           "content": {
@@ -44519,11 +44519,32 @@
           "stores"
         ],
         "summary": "Record a receipt, issue or stock-count adjustment",
-        "description": "Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant.",
+        "description": "Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant. An optional Idempotency-Key replays the first answer for the same request after checking the caller's current access. Replays include Idempotency-Replayed: true. Reusing the key for a different request returns 409.",
         "operationId": "storesCreateStockMovement",
         "security": [
           {
             "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -45582,7 +45603,7 @@
           "stores"
         ],
         "summary": "Deliver approved quantities from a store location",
-        "description": "Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.",
+        "description": "Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery. An optional Idempotency-Key replays the first answer for the same request after checking the caller's current access. Replays include Idempotency-Replayed: true. Reusing the key for a different request returns 409.",
         "operationId": "storesDeliverRequisition",
         "security": [
           {
@@ -45599,6 +45620,25 @@
               "format": "uuid",
               "title": "Requisition Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -73772,7 +73812,7 @@
           "janitorial"
         ],
         "summary": "List the contractor and cleaning staff",
-        "description": "Returns the cleaning contractor(s) and staff, with names and emails from Barrels Login.",
+        "description": "Returns the cleaning contractors and staff, with names from Barrels Login. Superusers and holders of janitorial.scope.manage or janitorial.staff.manage get everybody, with email and badge number. Others get the people rostered in their granted buildings, and with janitorial.shifts.manage also those they may roster at their sites; email and badge number are then null.",
         "operationId": "janitorialListStaff",
         "responses": {
           "200": {
@@ -73841,7 +73881,7 @@
           "janitorial"
         ],
         "summary": "Add a staff member",
-        "description": "Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateStaff",
         "requestBody": {
           "content": {
@@ -73942,7 +73982,7 @@
           "janitorial"
         ],
         "summary": "Add a cleaning contractor",
-        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateContractor",
         "requestBody": {
           "content": {
@@ -74043,7 +74083,7 @@
           "janitorial"
         ],
         "summary": "Update a cleaning contractor",
-        "description": "Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
+        "description": "Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
         "operationId": "janitorialUpdateContractor",
         "security": [
           {
@@ -74156,7 +74196,7 @@
           "janitorial"
         ],
         "summary": "Link a cleaning contractor to its organisation",
-        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetContractorOrganisation",
         "security": [
           {
@@ -74269,7 +74309,7 @@
           "janitorial"
         ],
         "summary": "Update a staff member",
-        "description": "Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
+        "description": "Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
         "operationId": "janitorialUpdateStaff",
         "security": [
           {
@@ -74455,7 +74495,7 @@
           "janitorial"
         ],
         "summary": "Grant buildings to a person",
-        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateGrants",
         "requestBody": {
           "content": {
@@ -74560,7 +74600,7 @@
           "janitorial"
         ],
         "summary": "Revoke a building grant",
-        "description": "Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialRevokeGrant",
         "security": [
           {
@@ -74884,7 +74924,7 @@
           "janitorial"
         ],
         "summary": "Add a shift pattern",
-        "description": "Adds a named shift (start and end time) at a site. A shift ending before it starts runs past midnight.",
+        "description": "Adds a named shift (start and end time) at a site where the user holds a building. A shift ending before it starts runs past midnight.",
         "operationId": "janitorialCreateShiftPattern",
         "requestBody": {
           "content": {
@@ -74985,7 +75025,7 @@
           "janitorial"
         ],
         "summary": "Update a shift pattern",
-        "description": "Renames, retimes or (de)activates a shift. Send the revision you last read.",
+        "description": "Renames, retimes or (de)activates a shift at a site where the user holds a building. Send the revision you last read.",
         "operationId": "janitorialUpdateShiftPattern",
         "security": [
           {
@@ -75622,7 +75662,7 @@
           "janitorial"
         ],
         "summary": "Set a site's client organisation",
-        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteClient",
         "security": [
           {
@@ -75736,7 +75776,7 @@
           "janitorial"
         ],
         "summary": "Link a contractor to a site it serves",
-        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteContractor",
         "security": [
           {
@@ -77604,7 +77644,7 @@
           "janitorial"
         ],
         "summary": "Get the janitorial catalogue",
-        "description": "Returns the building, section, area, and task hierarchy used by the janitorial workflow.",
+        "description": "Returns the building, section, area, and task hierarchy of the buildings the user may act on. Needs janitorial.view.",
         "operationId": "janitorialSpec",
         "responses": {
           "200": {
@@ -77642,7 +77682,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Insufficient permission or building out of scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -98977,7 +99017,7 @@
           "staff-setup"
         ],
         "summary": "Choose the roles a job suggests",
-        "description": "Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up; audited.",
+        "description": "Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrSaveJobRoles",
         "security": [
           {
@@ -99085,7 +99125,7 @@
           "staff-setup"
         ],
         "summary": "Use the ready-made list of a department",
-        "description": "Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up; audited.",
+        "description": "Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrUseJobRolesStarter",
         "requestBody": {
           "content": {
@@ -99172,7 +99212,7 @@
           "staff-setup"
         ],
         "summary": "Confirm the roles of a person's job",
-        "description": "Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up; audited.",
+        "description": "Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrConfirmJobRoles",
         "security": [
           {
@@ -99463,7 +99503,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Create a Printix event",
+        "summary": "Create a Scanner event",
         "description": "Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date. Sending an `organisation_id` (not null) gives that organisation's organisers the event, so it needs a fresh step-up (403 `step_up_required`); without one it does not.",
         "operationId": "ticketingCreateEvent",
         "security": [
@@ -99528,8 +99568,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List Printix events",
-        "description": "Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.",
+        "summary": "List Scanner events",
+        "description": "Every Scanner event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.",
         "operationId": "ticketingListEvents",
         "security": [
           {
@@ -99615,7 +99655,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Set the organisation that owns a Printix event",
+        "summary": "Set the organisation that owns a Scanner event",
         "description": "Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingSetEventOrganisation",
         "security": [
@@ -99704,7 +99744,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Close a Printix event",
+        "summary": "Close a Scanner event",
         "description": "Closes the event: every scan answers event_closed, no new pairing is made, and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Closing a closed event changes nothing.",
         "operationId": "ticketingCloseEvent",
         "security": [
@@ -99783,7 +99823,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Printix event summary",
+        "summary": "Scanner event summary",
         "description": "Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.",
         "operationId": "ticketingEventSummary",
         "security": [
@@ -99995,7 +100035,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List Printix tickets",
+        "summary": "List Scanner tickets",
         "description": "Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.",
         "operationId": "ticketingListTickets",
         "security": [
@@ -100138,7 +100178,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Void a Printix ticket",
+        "summary": "Void a Scanner ticket",
         "description": "A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.",
         "operationId": "ticketingVoidTicket",
         "security": [
@@ -100227,7 +100267,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Restore a void Printix ticket",
+        "summary": "Restore a void Scanner ticket",
         "description": "Makes a void ticket valid again. Refused after the event closes. A valid ticket changes nothing.",
         "operationId": "ticketingUnvoidTicket",
         "security": [
@@ -100575,8 +100615,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List an organisation's members with their Printix access",
-        "description": "Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.",
+        "summary": "List an organisation's members with their Scanner access",
+        "description": "Active members of any organisation, each with the Scanner bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Scanner now.",
         "operationId": "ticketingListMemberAccess",
         "security": [
           {
@@ -100679,8 +100719,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Add a person to a Printix organisation (audited)",
-        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).",
+        "summary": "Add a person to a Scanner organisation (audited)",
+        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Scanner turned on. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingAddMember",
         "security": [
           {
@@ -100777,8 +100817,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Set a member's Printix access (audited)",
-        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
+        "summary": "Set a member's Scanner access (audited)",
+        "description": "Sets the member's Scanner access to none, gate_lead or organiser, replacing any other Scanner bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Scanner access, and their Scanner sessions end with it. Owners and admins hold every Scanner permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Scanner turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingSetMemberAccess",
         "security": [
           {
@@ -101224,7 +101264,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "List my organisation's Printix events",
+        "summary": "List my organisation's Scanner events",
         "description": "The events of the organisation named in X-Barrels-Organisation, newest date first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.",
         "operationId": "ticketingListOrgEvents",
         "security": [
@@ -101337,7 +101377,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Create a Printix event for my organisation",
+        "summary": "Create a Scanner event for my organisation",
         "description": "Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs ticketing.events.manage.",
         "operationId": "ticketingCreateOrgEvent",
         "security": [
@@ -101434,7 +101474,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Printix event summary for my organisation",
+        "summary": "Scanner event summary for my organisation",
         "description": "The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.",
         "operationId": "ticketingOrgEventSummary",
         "security": [
@@ -102561,7 +102601,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Close my organisation's Printix event",
+        "summary": "Close my organisation's Scanner event",
         "description": "Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage.",
         "operationId": "ticketingCloseOrgEvent",
         "security": [
@@ -103170,7 +103210,7 @@
         "tags": [
           "ticketing-me"
         ],
-        "summary": "List the organisations I can run Printix for",
+        "summary": "List the organisations I can run Scanner for",
         "description": "The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold ticketing.events.manage or ticketing.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.",
         "operationId": "ticketingListMyOrganiserOrganisations",
         "responses": {
@@ -103379,7 +103419,7 @@
           "monitoring"
         ],
         "summary": "Report an error from a phone app",
-        "description": "Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.",
+        "description": "Public, anonymous, no cookie. A phone app (for example the Scanner app) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.",
         "operationId": "monitoringReportClientError",
         "requestBody": {
           "content": {
@@ -150241,7 +150281,7 @@
           "requests"
         ],
         "summary": "Save the request settings",
-        "description": "Replaces every setting. A form is public once its kind is open.",
+        "description": "Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.",
         "operationId": "requestsSaveRequestSettings",
         "security": [
           {
@@ -150321,6 +150361,16 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -150658,6 +150708,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenForm",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -152032,7 +152092,7 @@
           "requests"
         ],
         "summary": "Record a found item",
-        "description": "Answers the reference to write on the item's label.",
+        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.",
         "operationId": "requestsCreateFoundItem",
         "security": [
           {
@@ -152057,6 +152117,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -152112,6 +152191,26 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -152235,7 +152334,7 @@
           "requests"
         ],
         "summary": "Edit a found item",
-        "description": "Only while the item is still held.",
+        "description": "Only while the item is still held. With `seen`, only while those fields are still as they were shown.",
         "operationId": "requestsUpdateFoundItem",
         "security": [
           {
@@ -152491,7 +152590,7 @@
           "requests"
         ],
         "summary": "Undo a match",
-        "description": "The item goes back to storage.",
+        "description": "The item goes back to storage. With `matched_request_id`, only while it is still matched to that request.",
         "operationId": "requestsUnmatchFoundItem",
         "security": [
           {
@@ -152529,6 +152628,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundItemUnmatch",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -152609,7 +152718,7 @@
           "requests"
         ],
         "summary": "Hand a found item over",
-        "description": "Records who collected it, after their identity was checked. Final.",
+        "description": "Records who collected it, after their identity was checked. Final. Send the match that was shown as `matched_request_id`: another one now is a 409.",
         "operationId": "requestsHandOverFoundItem",
         "security": [
           {
@@ -178833,6 +178942,17 @@
             ],
             "title": "Review Note"
           },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
           "employee_name": {
             "type": "string",
             "title": "Employee Name"
@@ -187799,6 +187919,18 @@
       },
       "FoundItemHandOver": {
         "properties": {
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          },
           "handed_over_to": {
             "type": "string",
             "maxLength": 120,
@@ -187845,12 +187977,17 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "can_add": {
+            "type": "boolean",
+            "title": "Can Add"
           }
         },
         "type": "object",
         "required": [
           "data",
-          "count"
+          "count",
+          "can_add"
         ],
         "title": "FoundItemPage"
       },
@@ -187958,6 +188095,13 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FoundItemStep"
+            },
+            "type": "array",
+            "title": "Steps"
           }
         },
         "type": "object",
@@ -187976,9 +188120,54 @@
           "identity_checked",
           "disposal_note",
           "released_at",
-          "created_at"
+          "created_at",
+          "steps"
         ],
         "title": "FoundItemPublic"
+      },
+      "FoundItemSeen": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "place_found": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Found"
+          },
+          "storage_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Place"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FoundItemSeen",
+        "description": "What the page showed of the fields that are changed."
       },
       "FoundItemState": {
         "type": "string",
@@ -187990,8 +188179,48 @@
         ],
         "title": "FoundItemState"
       },
+      "FoundItemStep": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "match",
+          "unmatch",
+          "hand_over",
+          "dispose"
+        ],
+        "title": "FoundItemStep"
+      },
+      "FoundItemUnmatch": {
+        "properties": {
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FoundItemUnmatch"
+      },
       "FoundItemUpdate": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundItemSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "type": "string",
             "maxLength": 500,
@@ -192176,7 +192405,7 @@
           "source"
         ],
         "title": "HandoverLine",
-        "description": "One fact that the system filled in, with where it came from."
+        "description": "One fact that the writer's page filled in from the records, with where it came\nfrom. Stored as sent and signed; the API does not compare it with the records."
       },
       "HandoverNote": {
         "properties": {
@@ -200366,6 +200595,10 @@
             "type": "boolean",
             "title": "Active"
           },
+          "canRoster": {
+            "type": "boolean",
+            "title": "Canroster"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -200382,6 +200615,7 @@
           "role",
           "badgeNo",
           "active",
+          "canRoster",
           "revision"
         ],
         "title": "JanitorialStaffMember"
@@ -229170,6 +229404,16 @@
       },
       "RequestAnswer": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "anyOf": [
               {
@@ -229191,6 +229435,16 @@
       },
       "RequestAnswerRequired": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "type": "string",
             "maxLength": 1000,
@@ -229240,16 +229494,34 @@
             },
             "type": "array",
             "title": "Data"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Teams"
           }
         },
         "type": "object",
         "required": [
-          "data"
+          "data",
+          "teams"
         ],
         "title": "RequestAssignees"
       },
       "RequestAssignment": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "assignee_user_id": {
             "anyOf": [
               {
@@ -229337,6 +229609,17 @@
             ],
             "title": "Actor User Id"
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
           "text": {
             "anyOf": [
               {
@@ -229352,6 +229635,16 @@
             "type": "boolean",
             "title": "Sent To Sender"
           },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestMailState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -229362,8 +229655,10 @@
         "required": [
           "action",
           "actor_user_id",
+          "actor_name",
           "text",
           "sent_to_sender",
+          "mail",
           "created_at"
         ],
         "title": "RequestHistoryEntry"
@@ -229379,6 +229674,16 @@
           "cold_storage"
         ],
         "title": "RequestKind"
+      },
+      "RequestMailState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "sent",
+          "not_sent"
+        ],
+        "title": "RequestMailState",
+        "description": "What became of the mail one step sent."
       },
       "RequestNoteCreate": {
         "properties": {
@@ -229604,6 +229909,16 @@
       },
       "RequestReopen": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "maxLength": 1000,
@@ -229617,6 +229932,42 @@
           "reason"
         ],
         "title": "RequestReopen"
+      },
+      "RequestSeen": {
+        "properties": {
+          "history": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "History"
+          },
+          "found_item_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Collected Item Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "history",
+          "found_item_ids",
+          "collected_item_ids"
+        ],
+        "title": "RequestSeen",
+        "description": "What the page showed when the person decided."
       },
       "RequestSettingsPublic": {
         "properties": {
@@ -229644,6 +229995,10 @@
           "retention_days": {
             "type": "integer",
             "title": "Retention Days"
+          },
+          "can_change": {
+            "type": "boolean",
+            "title": "Can Change"
           }
         },
         "type": "object",
@@ -229651,11 +230006,69 @@
           "open_kinds",
           "airports",
           "teams",
-          "retention_days"
+          "retention_days",
+          "can_change"
         ],
         "title": "RequestSettingsPublic"
       },
       "RequestSettingsUpdate": {
+        "properties": {
+          "open_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/RequestKind"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Open Kinds"
+          },
+          "airports": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Airports"
+          },
+          "teams": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Teams"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 730.0,
+            "minimum": 90.0,
+            "title": "Retention Days"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSettingsValues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open_kinds",
+          "airports",
+          "teams",
+          "retention_days"
+        ],
+        "title": "RequestSettingsUpdate"
+      },
+      "RequestSettingsValues": {
         "properties": {
           "open_kinds": {
             "items": {
@@ -229700,7 +230113,7 @@
           "teams",
           "retention_days"
         ],
-        "title": "RequestSettingsUpdate"
+        "title": "RequestSettingsValues"
       },
       "RequestState": {
         "type": "string",
@@ -229789,6 +230202,22 @@
         ],
         "title": "RequestStatusPublic",
         "description": "The state, the decision and the date, and nothing else about the request."
+      },
+      "RequestStep": {
+        "type": "string",
+        "enum": [
+          "start",
+          "wait",
+          "assign",
+          "note",
+          "complete",
+          "decline",
+          "approve",
+          "reject",
+          "reopen",
+          "match"
+        ],
+        "title": "RequestStep"
       },
       "RequisitionApprove": {
         "properties": {
@@ -231945,6 +232374,10 @@
           "grantable": {
             "type": "boolean",
             "title": "Grantable"
+          },
+          "needs_two_step": {
+            "type": "boolean",
+            "title": "Needs Two Step"
           }
         },
         "type": "object",
@@ -231954,7 +232387,8 @@
           "description",
           "product",
           "permissions",
-          "grantable"
+          "grantable",
+          "needs_two_step"
         ],
         "title": "RoleBundlePublic",
         "description": "A role bundle an organisation may hand out (entitled products only)."
@@ -236494,6 +236928,23 @@
         ],
         "title": "SecuritySessionPublic"
       },
+      "SeenForm": {
+        "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SeenForm"
+      },
       "SendObservationBody": {
         "anyOf": [
           {
@@ -236681,6 +237132,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -236796,12 +237258,30 @@
             "type": "array",
             "title": "History"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RequestStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
           "found_item_ids": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collected Item Ids"
+          },
+          "can_open_found_items": {
+            "type": "boolean",
+            "title": "Can Open Found Items"
           }
         },
         "type": "object",
@@ -236814,6 +237294,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at",
@@ -236823,7 +237304,10 @@
           "closed_at",
           "contact_removed_at",
           "history",
-          "found_item_ids"
+          "steps",
+          "found_item_ids",
+          "collected_item_ids",
+          "can_open_found_items"
         ],
         "title": "SenderRequestDetail"
       },
@@ -236929,6 +237413,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -236961,6 +237456,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at"
@@ -251598,17 +252094,17 @@
           },
           "access": {
             "$ref": "#/components/schemas/TicketingAccess",
-            "description": "The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access."
+            "description": "The Scanner bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Scanner permission through their role and show none here; see full_access."
           },
           "full_access": {
             "type": "boolean",
             "title": "Full Access",
-            "description": "True for owners and admins, who need no Printix bundle."
+            "description": "True for owners and admins, who need no Scanner bundle."
           },
           "can_sign_in": {
             "type": "boolean",
             "title": "Can Sign In",
-            "description": "True when the account may sign in to the Printix app now."
+            "description": "True when the account may sign in to the Scanner app now."
           }
         },
         "type": "object",
@@ -251623,7 +252119,7 @@
           "can_sign_in"
         ],
         "title": "TicketingMemberAccess",
-        "description": "One member of an organisation and what they can do in Printix."
+        "description": "One member of an organisation and what they can do in Scanner."
       },
       "TicketingMemberAccessPage": {
         "properties": {
@@ -251649,7 +252145,7 @@
           "entitled": {
             "type": "boolean",
             "title": "Entitled",
-            "description": "Whether the organisation has the Printix app turned on."
+            "description": "Whether the organisation has the Scanner app turned on."
           }
         },
         "type": "object",
@@ -251723,7 +252219,7 @@
           "reason"
         ],
         "title": "TicketingMemberAdd",
-        "description": "Add an existing account to the organisation with a Printix access."
+        "description": "Add an existing account to the organisation with a Scanner access."
       },
       "TicketingOfflineAdmission": {
         "properties": {
@@ -252065,7 +252561,7 @@
           "can_manage_gates"
         ],
         "title": "TicketingOrganiserOrganisation",
-        "description": "An organisation the signed-in person may run Printix organiser routes for."
+        "description": "An organisation the signed-in person may run Scanner organiser routes for."
       },
       "TicketingPairingCreate": {
         "properties": {
@@ -264881,6 +265377,28 @@
         ],
         "title": "WorkflowConfigurationPublic"
       },
+      "WorkflowInboxFact": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkflowInboxFactPropertiesKindEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "WorkflowInboxFact",
+        "description": "One line of a form, for the approver. ``code`` is a stored code, ``date`` ISO."
+      },
       "WorkflowInboxItem": {
         "properties": {
           "instance_id": {
@@ -265034,6 +265552,13 @@
               }
             ],
             "title": "Days"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowInboxFact"
+            },
+            "type": "array",
+            "title": "Facts"
           }
         },
         "type": "object",
@@ -267127,6 +267652,15 @@
           "admin"
         ]
       },
+      "WorkflowInboxFactPropertiesKindEnum": {
+        "type": "string",
+        "enum": [
+          "text",
+          "date",
+          "code"
+        ],
+        "default": "text"
+      },
       "WorkflowStepInstancePublicPropertiesPurposeEnum": {
         "type": "string",
         "enum": [
@@ -267500,19 +268034,19 @@
     },
     {
       "name": "ticketing-me",
-      "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session)."
+      "description": "Scanner self service: the organisations the signed-in organiser may run Scanner for (printix app session)."
     },
     {
       "name": "ticketing-org",
-      "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session)."
+      "description": "Scanner organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session)."
     },
     {
       "name": "ticketing-admin",
-      "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in)."
+      "description": "Scanner ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in)."
     },
     {
       "name": "ticketing-scanner",
-      "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret."
+      "description": "Scanner at the gate: admit a scanned ticket and read the live count, authenticated by a gate pairing secret."
     },
     {
       "name": "audit",

@@ -29,6 +29,9 @@ export const env = createEnv({
     // Barrels HR (apps/web/hr, hr.barrels.gd). When set, the HR dashboard links
     // to it ("Open the new HR site"); unset keeps the portal as it was (#2273).
     HR_APP_URL: z.string().url().optional(),
+    // Operations, where Bus, Janitor and SalesBus move to (`lib/services-moved.ts`).
+    // When unset, they stay here.
+    OPS_APP_URL: z.string().url().optional(),
     // Janitor app origin; area QR labels link to `${JANITOR_APP_URL}/a/<signed value>`.
     // When unset, only the app's own scanner can read a label (the page says so).
     JANITOR_APP_URL: z.string().url().optional(),
@@ -70,6 +73,7 @@ export const env = createEnv({
     CAP_API_URL: process.env.CAP_API_URL,
     CAP_DESK_URL: process.env.CAP_DESK_URL,
     HR_APP_URL: process.env.HR_APP_URL,
+    OPS_APP_URL: process.env.OPS_APP_URL,
     JANITOR_APP_URL: process.env.JANITOR_APP_URL,
     TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
     VISITOR_IP_PROXY_HOPS: process.env.VISITOR_IP_PROXY_HOPS,

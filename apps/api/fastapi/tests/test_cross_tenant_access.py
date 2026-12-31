@@ -135,6 +135,7 @@ APPS = (
     "inspections",
     "tenancies",
     "passes",
+    "guarding",
     "requests",
     "safety",
     "carpark",
@@ -162,6 +163,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "inspections": _tables("inspections"),
     "tenancies": _tables("tenancies"),
     "passes": _tables("passes"),
+    "guarding": _tables("guarding"),
     "requests": _tables("requests"),
     "carpark": _tables("carpark"),
     "aviationmet": _tables("aviationmet"),
@@ -1677,6 +1679,70 @@ async def visitor_out(w: World) -> Params:
     return {"visitor_id": row["id"]}
 
 
+GUARDING = "/guarding/org"
+GUARD_REPORT = {
+    "airport": "TGPY",
+    "kind": "other",
+    "happened_at": "2026-12-01T12:00:00Z",
+    "place": "Matrix place",
+    "text": "Matrix text",
+}
+GUARD_ALONE = {"alone_reason": "Matrix reason"}
+
+
+async def _guards(w: World) -> None:
+    for tenant in (w.a, w.b):
+        tenant.owner = await _member_with(w, tenant, "guarding-manager")
+
+
+async def guard_person(w: World) -> Params:
+    await _guards(w)
+    return {"user_id": str(w.a.owner.id)}
+
+
+async def guard_post(w: World) -> Params:
+    await _guards(w)
+    row = await _made(w, f"{GUARDING}/posts", {"airport": "TGPY", "name": "Post"})
+    return {"post_id": row["id"]}
+
+
+async def guard_duty(w: World) -> Params:
+    params = await guard_post(w)
+    return {"duty_id": (await _made(w, f"{GUARDING}/duties", dict(params)))["id"]}
+
+
+async def guard_patrol(w: World) -> Params:
+    await _guards(w)
+    row = await _made(
+        w,
+        f"{GUARDING}/patrols",
+        {"airport": "TGPY", "name": "Patrol", "points": ["Point"]},
+    )
+    return {"patrol_id": row["id"]}
+
+
+async def guard_round(w: World) -> Params:
+    row = await _made(w, f"{GUARDING}/rounds", dict(await guard_patrol(w)))
+    return {"round_id": row["id"], "point_id": row["points"][0]["id"]}
+
+
+async def guard_shift(w: World) -> Params:
+    await _guards(w)
+    row = await _made(w, f"{GUARDING}/shifts/start", {"airport": "TGPY"})
+    return {"shift_id": row["id"]}
+
+
+async def guard_handover(w: World) -> Params:
+    params = await guard_shift(w)
+    await _made(w, f"{GUARDING}/shifts/{params['shift_id']}/handover", {})
+    return params
+
+
+async def guard_report(w: World) -> Params:
+    await _guards(w)
+    return {"report_id": (await _made(w, f"{GUARDING}/reports", GUARD_REPORT))["id"]}
+
+
 def fleet_phone(**values: object) -> dict[str, Any]:
     return {
         "client_key": str(uuid.uuid4()),
@@ -2745,6 +2811,59 @@ CASES: list[Case] = [
     Case("POST", PASS_PATH + "/revoke", pass_revocable, REASON),
     Case("POST", "/passes/org/cards/{pass_id}/return", pass_issued),
     Case("POST", "/passes/org/visitors/{visitor_id}/return", visitor_out),
+    # guarding
+    Case(
+        "PUT",
+        GUARDING + "/setup/staff/{user_id}",
+        guard_person,
+        {"airports": ["TGPY"], "shown": []},
+    ),
+    Case(
+        "PATCH", GUARDING + "/posts/{post_id}", guard_post, {"revision": 1, "name": "B"}
+    ),
+    Case(
+        "PATCH",
+        GUARDING + "/patrols/{patrol_id}",
+        guard_patrol,
+        {"revision": 1, "name": "B", "points": ["Point"]},
+    ),
+    Case("POST", GUARDING + "/duties/{duty_id}/leave", guard_duty, {}),
+    Case("GET", GUARDING + "/rounds/{round_id}", guard_round),
+    Case(
+        "POST",
+        GUARDING + "/rounds/{round_id}/points/{point_id}",
+        guard_round,
+        {"result": "ok"},
+    ),
+    Case(
+        "POST",
+        GUARDING + "/rounds/{round_id}/finish",
+        guard_round,
+        {"reason": "Matrix"},
+    ),
+    Case("GET", GUARDING + "/shifts/{shift_id}", guard_shift),
+    Case("POST", GUARDING + "/shifts/{shift_id}/handover", guard_shift, {}),
+    Case("POST", GUARDING + "/shifts/{shift_id}/accept", guard_handover, GUARD_ALONE),
+    Case("GET", GUARDING + "/reports/{report_id}", guard_report),
+    Case(
+        "POST",
+        GUARDING + "/reports/{report_id}/notes",
+        guard_report,
+        {"text": "Matrix"},
+    ),
+    Case(
+        "POST",
+        GUARDING + "/reports/{report_id}/close",
+        guard_report,
+        {"outcome": "Matrix", **GUARD_ALONE},
+    ),
+    Case(
+        "PUT",
+        GUARDING + "/reports/{report_id}/incident",
+        guard_report,
+        {"incident_id": "inc_0123456789abcdef"},
+        control_ok=False,  # no such incident: 422
+    ),
     Case("GET", "/fleet/org/keys/{key_id}", fleet_key),
     Case(
         "PATCH",

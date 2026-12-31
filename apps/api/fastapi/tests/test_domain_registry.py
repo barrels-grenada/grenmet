@@ -509,6 +509,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     from src.domains import account_deletion_steps
     from src.events import account_deletion as events_deletion
     from src.fleet import account_deletion as fleet_deletion
+    from src.guarding import account_deletion as guarding_deletion
     from src.hr import account_deletion as hr_deletion
     from src.inspections import account_deletion as inspections_deletion
     from src.opslog import account_deletion as opslog_deletion
@@ -535,6 +536,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
         events_deletion.on_account_deleted,
         hr_deletion.on_account_deleted,
         fleet_deletion.on_account_deleted,
+        guarding_deletion.on_account_deleted,
         passes_deletion.on_account_deleted,
         rewards_social_deletion.on_account_deleted,
         stores_deletion.on_account_deleted,

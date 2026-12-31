@@ -3466,6 +3466,156 @@ export {
   useForecastVerificationOrgTafs,
 } from "./useForecastVerificationOrgTafs.js";
 export {
+  guardingAcceptShiftMutationKey,
+  guardingAcceptShiftMutationOptions,
+  useGuardingAcceptShift,
+} from "./useGuardingAcceptShift.js";
+export {
+  guardingAddReportNoteMutationKey,
+  guardingAddReportNoteMutationOptions,
+  useGuardingAddReportNote,
+} from "./useGuardingAddReportNote.js";
+export {
+  guardingAssignPostMutationKey,
+  guardingAssignPostMutationOptions,
+  useGuardingAssignPost,
+} from "./useGuardingAssignPost.js";
+export {
+  guardingCheckPointMutationKey,
+  guardingCheckPointMutationOptions,
+  useGuardingCheckPoint,
+} from "./useGuardingCheckPoint.js";
+export {
+  guardingCloseReportMutationKey,
+  guardingCloseReportMutationOptions,
+  useGuardingCloseReport,
+} from "./useGuardingCloseReport.js";
+export {
+  guardingCreatePatrolMutationKey,
+  guardingCreatePatrolMutationOptions,
+  useGuardingCreatePatrol,
+} from "./useGuardingCreatePatrol.js";
+export {
+  guardingCreatePostMutationKey,
+  guardingCreatePostMutationOptions,
+  useGuardingCreatePost,
+} from "./useGuardingCreatePost.js";
+export {
+  guardingCreateReportMutationKey,
+  guardingCreateReportMutationOptions,
+  useGuardingCreateReport,
+} from "./useGuardingCreateReport.js";
+export {
+  guardingFinishRoundMutationKey,
+  guardingFinishRoundMutationOptions,
+  useGuardingFinishRound,
+} from "./useGuardingFinishRound.js";
+export type { GuardingGetBoardQueryKey } from "./useGuardingGetBoard.js";
+export {
+  guardingGetBoardQueryKey,
+  guardingGetBoardQueryOptions,
+  useGuardingGetBoard,
+} from "./useGuardingGetBoard.js";
+export type { GuardingGetMeQueryKey } from "./useGuardingGetMe.js";
+export {
+  guardingGetMeQueryKey,
+  guardingGetMeQueryOptions,
+  useGuardingGetMe,
+} from "./useGuardingGetMe.js";
+export type { GuardingGetReportQueryKey } from "./useGuardingGetReport.js";
+export {
+  guardingGetReportQueryKey,
+  guardingGetReportQueryOptions,
+  useGuardingGetReport,
+} from "./useGuardingGetReport.js";
+export type { GuardingGetRoundQueryKey } from "./useGuardingGetRound.js";
+export {
+  guardingGetRoundQueryKey,
+  guardingGetRoundQueryOptions,
+  useGuardingGetRound,
+} from "./useGuardingGetRound.js";
+export type { GuardingGetSetupQueryKey } from "./useGuardingGetSetup.js";
+export {
+  guardingGetSetupQueryKey,
+  guardingGetSetupQueryOptions,
+  useGuardingGetSetup,
+} from "./useGuardingGetSetup.js";
+export type { GuardingGetShiftQueryKey } from "./useGuardingGetShift.js";
+export {
+  guardingGetShiftQueryKey,
+  guardingGetShiftQueryOptions,
+  useGuardingGetShift,
+} from "./useGuardingGetShift.js";
+export {
+  guardingHandOverShiftMutationKey,
+  guardingHandOverShiftMutationOptions,
+  useGuardingHandOverShift,
+} from "./useGuardingHandOverShift.js";
+export {
+  guardingLeavePostMutationKey,
+  guardingLeavePostMutationOptions,
+  useGuardingLeavePost,
+} from "./useGuardingLeavePost.js";
+export {
+  guardingLinkReportMutationKey,
+  guardingLinkReportMutationOptions,
+  useGuardingLinkReport,
+} from "./useGuardingLinkReport.js";
+export type { GuardingListPeopleQueryKey } from "./useGuardingListPeople.js";
+export {
+  guardingListPeopleQueryKey,
+  guardingListPeopleQueryOptions,
+  useGuardingListPeople,
+} from "./useGuardingListPeople.js";
+export type { GuardingListReportsQueryKey } from "./useGuardingListReports.js";
+export {
+  guardingListReportsQueryKey,
+  guardingListReportsQueryOptions,
+  useGuardingListReports,
+} from "./useGuardingListReports.js";
+export type { GuardingListRoundsQueryKey } from "./useGuardingListRounds.js";
+export {
+  guardingListRoundsQueryKey,
+  guardingListRoundsQueryOptions,
+  useGuardingListRounds,
+} from "./useGuardingListRounds.js";
+export type { GuardingListShiftsQueryKey } from "./useGuardingListShifts.js";
+export {
+  guardingListShiftsQueryKey,
+  guardingListShiftsQueryOptions,
+  useGuardingListShifts,
+} from "./useGuardingListShifts.js";
+export {
+  guardingSetAirportsMutationKey,
+  guardingSetAirportsMutationOptions,
+  useGuardingSetAirports,
+} from "./useGuardingSetAirports.js";
+export {
+  guardingStartRoundMutationKey,
+  guardingStartRoundMutationOptions,
+  useGuardingStartRound,
+} from "./useGuardingStartRound.js";
+export {
+  guardingStartShiftMutationKey,
+  guardingStartShiftMutationOptions,
+  useGuardingStartShift,
+} from "./useGuardingStartShift.js";
+export {
+  guardingTakePostMutationKey,
+  guardingTakePostMutationOptions,
+  useGuardingTakePost,
+} from "./useGuardingTakePost.js";
+export {
+  guardingUpdatePatrolMutationKey,
+  guardingUpdatePatrolMutationOptions,
+  useGuardingUpdatePatrol,
+} from "./useGuardingUpdatePatrol.js";
+export {
+  guardingUpdatePostMutationKey,
+  guardingUpdatePostMutationOptions,
+  useGuardingUpdatePost,
+} from "./useGuardingUpdatePost.js";
+export {
   hrActionLeaveRequestMutationKey,
   hrActionLeaveRequestMutationOptions,
   useHrActionLeaveRequest,

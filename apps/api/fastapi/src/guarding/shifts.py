@@ -163,6 +163,11 @@ async def _standing(
     since: datetime,
     now: datetime,
 ) -> _Standing:
+    # All of it as it was at ``now``: who leaves or finishes a moment later, while this
+    # is read, still stood there. Otherwise a handover would show the post empty.
+    on_duty = (Duty.started_at <= now) & (
+        Duty.ended_at.is_(None) | (Duty.ended_at > now)
+    )
     posts = (
         await session.scalars(
             select(Post)
@@ -171,9 +176,7 @@ async def _standing(
                 Post.airport == airport,
                 Post.archived_at.is_(None)
                 # A post taken out of use while somebody stands there stays in sight.
-                | select(Duty.id)
-                .where(Duty.post_id == Post.id, Duty.ended_at.is_(None))
-                .exists(),
+                | select(Duty.id).where(Duty.post_id == Post.id, on_duty).exists(),
             )
             .order_by(Post.name, Post.id)
         )
@@ -182,7 +185,7 @@ async def _standing(
     duties: dict[uuid.UUID, list[Duty]] = defaultdict(list)
     for duty in await session.scalars(
         select(Duty)
-        .where(Duty.post_id.in_(post_ids), Duty.ended_at.is_(None))
+        .where(Duty.post_id.in_(post_ids), on_duty)
         .order_by(Duty.started_at, Duty.id)
     ):
         duties[duty.post_id].append(duty)
@@ -193,13 +196,13 @@ async def _standing(
             .distinct(Duty.post_id)
             .where(
                 Duty.post_id.in_(post_ids),
-                Duty.ended_at >= now - NOTE_STANDS,
+                Duty.ended_at.between(now - NOTE_STANDS, now),
                 Duty.note.is_not(None),
             )
             .order_by(Duty.post_id, Duty.ended_at.desc(), Duty.id)
         )
     }
-    done = Round.finished_at.is_not(None)
+    done = Round.finished_at.is_not(None) & (Round.finished_at <= now)
     whole = Round.stopped_reason.is_(None)
     counted = await session.execute(
         select(
@@ -207,11 +210,12 @@ async def _standing(
             func.count().filter(done, whole),
             func.count().filter(done, ~whole),
             func.count().filter(~done),
-            func.max(Round.finished_at).filter(whole),
+            func.max(Round.finished_at).filter(done, whole),
         )
         .where(
             Round.organisation_id == organisation_id,
             Round.airport == airport,
+            Round.started_at <= now,
             # A round over the change of shift counts for the shift it ended in.
             (Round.finished_at >= since) | ~done,
         )
@@ -234,14 +238,15 @@ async def _standing(
 
 
 async def _open_reports(
-    session: AsyncSession, organisation_id: str, airport: str
+    session: AsyncSession, organisation_id: str, airport: str, now: datetime
 ) -> int:
     return (
         await session.scalar(
             select(func.count(Report.id)).where(
                 Report.organisation_id == organisation_id,
                 Report.airport == airport,
-                Report.closed_at.is_(None),
+                Report.created_at <= now,
+                Report.closed_at.is_(None) | (Report.closed_at > now),
             )
         )
         or 0
@@ -261,7 +266,7 @@ async def _summary(session: AsyncSession, row: Shift, now: datetime) -> s.Stored
         select(func.count(Report.id)).where(
             Report.organisation_id == row.organisation_id,
             Report.airport == row.airport,
-            Report.created_at >= row.started_at,
+            Report.created_at.between(row.started_at, now),
         )
     )
     return s.StoredSummary(
@@ -289,7 +294,9 @@ async def _summary(session: AsyncSession, row: Shift, now: datetime) -> s.Stored
             for count in [standing.rounds.get(patrol.id, _PatrolCount())]
         ],
         reports_written=written or 0,
-        reports_open=await _open_reports(session, row.organisation_id, row.airport),
+        reports_open=await _open_reports(
+            session, row.organisation_id, row.airport, now
+        ),
     )
 
 
@@ -354,7 +361,22 @@ async def board(
                 select(Patrol.airport).where(
                     Patrol.organisation_id == organisation_id,
                     Patrol.archived_at.is_(None),
-                )
+                ),
+                # What still runs stays in sight after its last post or patrol is
+                # taken out of use, so somebody can end it.
+                select(Shift.airport).where(
+                    Shift.organisation_id == organisation_id,
+                    Shift.handed_over_at.is_(None),
+                ),
+                select(Post.airport)
+                .join(Duty, Duty.post_id == Post.id)
+                .where(
+                    Duty.organisation_id == organisation_id, Duty.ended_at.is_(None)
+                ),
+                select(Round.airport).where(
+                    Round.organisation_id == organisation_id,
+                    Round.finished_at.is_(None),
+                ),
             )
         )
         if may.has(code)
@@ -455,7 +477,7 @@ async def board(
             for count in [standing.rounds.get(patrol.id, _PatrolCount())]
         ],
         my_round_id=my_round,
-        reports_open=await _open_reports(session, organisation_id, airport)
+        reports_open=await _open_reports(session, organisation_id, airport, now)
         if may_read
         else None,
     )

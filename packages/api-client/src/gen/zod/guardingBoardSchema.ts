@@ -14,7 +14,7 @@ import { guardShiftPublicSchema } from "./guardShiftPublicSchema.js";
 export const guardingBoardSchema = z.object({
   /**
    * Airports
-   * The caller's airports that have a post or a patrol.
+   * The caller's airports that have a post or a patrol, or where a shift, a duty or a round still runs.
    */
   airports: z.array(z.string()),
   /**

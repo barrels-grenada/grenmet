@@ -83,7 +83,7 @@ async def test_the_history_keeps_no_words_and_only_a_manager_reads_it(
     assert "unattended_item" not in kept
     masked = registry.sensitive_fields("guarding_duty")
     assert {"officer_id", "post_id"} <= masked
-    assert "airport" in registry.sensitive_fields("guarding_report")
+    assert {"airport", "round_point_id"} <= registry.sensitive_fields("guarding_report")
     assert await _may_read(w.db, w.manager, w.org)
     for person in (w.owner, w.supervisor, w.plain):
         assert not await _may_read(w.db, person, w.org)

@@ -216,6 +216,8 @@ class Round(Base):
     officer_id: Mapped[uuid.UUID]
     started_at: Mapped[datetime] = mapped_column(default=utc_now)
     finished_at: Mapped[datetime | None]
+    #: The walker, or a supervisor; NULL when the account was closed.
+    finished_by: Mapped[uuid.UUID | None]
     #: Why the round ended with points not checked; NULL for a complete round.
     stopped_reason: Mapped[str | None] = mapped_column(sa.String(500))
 

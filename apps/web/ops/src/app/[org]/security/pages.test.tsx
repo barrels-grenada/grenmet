@@ -46,6 +46,8 @@ const ALONE = /Why nobody else can/u;
 const STOP = /with 1 point not checked/u;
 const NOT_READ = /airport incidents could not be read/u;
 const NO_AIRPORT = /has not chosen your airport yet/u;
+const WHY = /Why it ends, with 1 point/u;
+const ENDED_BY = /by Ada Example: Not here any more/u;
 const NOBODY = /Nobody has accepted it yet/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -55,7 +57,7 @@ async function show(page: Promise<React.ReactElement>) {
 const ok = (data: object) => ({
   kind: "ok",
   organisationName: "Example Airport",
-  data: { can: new Set(), userId: "u-me", ...data },
+  data: { can: new Set(), userId: "u-me", walking: [], ...data },
 });
 const can = (...keys: string[]) => ({
   can: new Set(keys.map((key) => `guarding.${key}`)),
@@ -258,6 +260,30 @@ describe("the board", () => {
     expect(button("Start the shift")).not.toBeNull();
   });
 
+  it("shows a supervisor who is walking, with a way to the round", async () => {
+    loads.loadBoard.mockResolvedValue(
+      ok({
+        ...can("duties.assign"),
+        board: board(),
+        people: [],
+        walking: [
+          {
+            id: "r-7",
+            officer: OTHER,
+            patrol_name: "Patrol A",
+            started_at: AT,
+          },
+        ],
+      })
+    );
+    await open();
+    expect(
+      screen
+        .getByRole("link", { name: "Open this round: Patrol A, Ben Example" })
+        .getAttribute("href")
+    ).toBe("/gaa/security/rounds/r-7");
+  });
+
   it("says so when the product or the role is missing", async () => {
     loads.loadBoard.mockResolvedValue({ kind: "no-access" });
     await open();
@@ -282,6 +308,7 @@ describe("a round", () => {
   const round = (extra: object = {}) => ({
     airport: "TGPY",
     finished_at: null,
+    finished_by: null,
     officer: ME,
     patrol_name: "Patrol A",
     points: [
@@ -318,6 +345,51 @@ describe("a round", () => {
   });
 });
 
+describe("the round of somebody who cannot end it", () => {
+  const theirs = {
+    airport: "TGPY",
+    finished_at: null as string | null,
+    finished_by: null as object | null,
+    officer: OTHER,
+    patrol_name: "Patrol A",
+    points: [
+      { checked_at: null, id: "b", name: "Point 1", position: 1, result: null },
+    ],
+    points_checked: 0,
+    points_total: 1,
+    started_at: AT,
+    stopped_reason: null as string | null,
+  };
+
+  it("is ended by a supervisor with a reason, who checks no point", async () => {
+    loads.loadRound.mockResolvedValue(
+      ok({ ...can("rounds.write", "duties.assign"), round: theirs })
+    );
+    await show(RoundPage({ params }));
+    expect(screen.getByText("End the round of Ben Example")).toBeDefined();
+    expect(screen.getByText(WHY)).toBeDefined();
+    expect(screen.queryAllByRole("button")).toHaveLength(1);
+    expect(button("End the round")?.closest("form")?.action).toContain(
+      "/api/org/gaa/security/rounds/r-1/finish"
+    );
+  });
+
+  it("says who ended it", async () => {
+    loads.loadRound.mockResolvedValue(
+      ok({
+        round: {
+          ...theirs,
+          finished_at: AT,
+          finished_by: ME,
+          stopped_reason: "Not here any more",
+        },
+      })
+    );
+    await show(RoundPage({ params }));
+    expect(screen.getByText(ENDED_BY)).toBeDefined();
+  });
+});
+
 describe("two people", () => {
   const report = {
     action_taken: null,
@@ -328,6 +400,7 @@ describe("two people", () => {
     created_at: AT,
     happened_at: AT,
     id: "r-1",
+    in_charge: true,
     incident_id: null,
     incident_title: null,
     kind: "threat",
@@ -457,5 +530,17 @@ describe("two people", () => {
     );
     await show(ReportPage({ params, searchParams: none }));
     expect(screen.getByText(NOT_READ)).toBeDefined();
+  });
+
+  it("does not offer to close the own report of another airport", async () => {
+    loads.loadReport.mockResolvedValue(
+      ok({
+        ...can("reports.close"),
+        incidents: undefined,
+        report: { ...report, in_charge: false },
+      })
+    );
+    await show(ReportPage({ params, searchParams: none }));
+    expect(button("Close the report")).toBeNull();
   });
 });

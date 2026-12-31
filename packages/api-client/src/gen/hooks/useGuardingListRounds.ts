@@ -22,6 +22,7 @@ type GuardingListRoundsOptions = {
   path?: never;
   query: {
     airport: string;
+    is_open?: boolean | null;
     page?: number;
     size?: number;
   };
@@ -75,7 +76,7 @@ export function guardingListRoundsQueryOptions(
 
 /**
  * `GET /api/v1/guarding/org/rounds`
- * @description Newest first, for one airport.
+ * @description Newest first, for one airport. `is_open` keeps those that are under way, or those that ended.
  * @summary List rounds
  */
 export function useGuardingListRounds<

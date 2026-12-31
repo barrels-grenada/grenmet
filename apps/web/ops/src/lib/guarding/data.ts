@@ -10,6 +10,7 @@ import {
   guardingGetShift,
   guardingListPeople,
   guardingListReports,
+  guardingListRounds,
   guardingListShifts,
   guardingMeSchema,
   guardingSetupSchema,
@@ -17,6 +18,7 @@ import {
   guardReportDetailSchema,
   guardReportPageSchema,
   guardRoundDetailSchema,
+  guardRoundPageSchema,
   guardShiftDetailSchema,
   guardShiftPageSchema,
 } from "@barrelsgd/api-client";
@@ -45,13 +47,25 @@ async function meOf(token: string, orgId: string) {
   return { can: new Set(can), userId: user_id };
 }
 
+/** One round for each guard, so an airport never comes near this. */
+const WALKING = 100;
+
 const boardOf = (token: string, orgId: string, airport?: string) =>
   orgRequest(token, orgId, guardingBoardSchema, (client) =>
     guardingGetBoard({ client, query: { airport } }).unwrap()
   );
 export type Board = Awaited<ReturnType<typeof boardOf>>;
 
-/** How things stand, and for a supervisor who can be placed. */
+const walkingAt = (token: string, orgId: string, airport: string) =>
+  orgRequest(token, orgId, guardRoundPageSchema, (client) =>
+    guardingListRounds({
+      client,
+      query: { airport, is_open: true, size: WALKING },
+    }).unwrap()
+  );
+export type Walking = Awaited<ReturnType<typeof walkingAt>>["data"];
+
+/** How things stand, and for a supervisor who can be placed and who is walking. */
 export function loadBoard(token: string, slug: string, airport?: string) {
   return load(token, slug, async (orgId) => {
     const [me, board] = await Promise.all([
@@ -59,15 +73,21 @@ export function loadBoard(token: string, slug: string, airport?: string) {
       boardOf(token, orgId, airport),
     ]);
     const at = board.airport;
-    const people =
-      at &&
-      me.can.has("guarding.duties.assign") &&
-      me.can.has("guarding.people.read")
-        ? await orgRequest(token, orgId, guardPeopleSchema, (client) =>
+    const assigns = at && me.can.has("guarding.duties.assign");
+    const [people, walking] = await Promise.all([
+      assigns && me.can.has("guarding.people.read")
+        ? orgRequest(token, orgId, guardPeopleSchema, (client) =>
             guardingListPeople({ client, query: { airport: at } }).unwrap()
           )
-        : null;
-    return { ...me, board, people: people?.data ?? [] };
+        : null,
+      assigns ? walkingAt(token, orgId, at) : null,
+    ]);
+    return {
+      ...me,
+      board,
+      people: people?.data ?? [],
+      walking: walking?.data ?? [],
+    };
   });
 }
 
@@ -174,7 +194,9 @@ export function loadReport(
       ),
     ]);
     const incidents =
-      me.can.has("guarding.reports.link") && !report.incident_id
+      me.can.has("guarding.reports.link") &&
+      report.in_charge &&
+      !report.incident_id
         ? await openIncidents(token, orgId, page)
         : undefined;
     return { ...me, incidents, report };

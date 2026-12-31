@@ -40,12 +40,16 @@ export const NO_FIELD_WORK: FieldMenu = {
   work: false,
 };
 
-/** The rights in one product, or null when it is off or does not answer. */
-async function held(
-  asked: Promise<ReadonlySet<string>>
-): Promise<ReadonlySet<string> | null> {
+/** Longer than an answer takes: a slow one costs its own menu item, not the page. */
+const PATIENCE_MS = 1500;
+
+/** The answer, or null when the product is off, fails or takes too long. */
+async function inTime<T>(
+  asked: Promise<T>,
+  late: Promise<null>
+): Promise<T | null> {
   try {
-    return await asked;
+    return await Promise.race([asked, late]);
   } catch {
     return null;
   }
@@ -56,14 +60,21 @@ const rights = async (asked: Promise<{ can: string[] }>) =>
 
 /** What to show in the menu. No answer means no menu item, never an error. */
 export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // One end for all, counted from here: together they never hold the page up longer.
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), PATIENCE_MS);
+  });
+  const held = <T>(asked: Promise<T>) => inTime(asked, late);
   try {
-    const session = await getSession();
+    const session = await held(getSession());
     if (!session) return NO_FIELD_WORK;
     const { accessToken } = session;
-    const membership = await membershipFor(accessToken, slug);
+    const membership = await held(membershipFor(accessToken, slug));
     if (!membership) return NO_FIELD_WORK;
     const { id } = membership.organisation;
-    // Each product answers for itself: one that is off hides only its own items.
+    // Each product answers for itself: one that is off or slow hides only its
+    // own items.
     const [inspections, work, fleet, passes, tenancies, security, budget] =
       await Promise.all([
         held(
@@ -84,15 +95,12 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
         held(rights(passMe(accessToken, id))),
         held(rights(tenancyMe(accessToken, id))),
         held(rights(guardingMe(accessToken, id))),
-        budgetAccess(accessToken, id)
-          .then(
-            (access) =>
-              access.can_read_budget_requests || access.can_manage_budget_deputy
-          )
-          .catch(() => false),
+        held(budgetAccess(accessToken, id)),
       ]);
     return {
-      budget,
+      budget:
+        budget !== null &&
+        (budget.can_read_budget_requests || budget.can_manage_budget_deputy),
       inspections: inspections?.has("inspections.inspections.read") ?? false,
       keys: fleet !== null,
       passes: (passes?.size ?? 0) > 0,
@@ -103,20 +111,7 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
     };
   } catch {
     return NO_FIELD_WORK;
-  }
-});
-
-/** Longer than an answer takes: a slow one costs menu items, not the page. */
-const PATIENCE_MS = 1500;
-
-export async function fieldMenuSoon(slug: string): Promise<FieldMenu> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<FieldMenu>((resolve) => {
-    timer = setTimeout(() => resolve(NO_FIELD_WORK), PATIENCE_MS);
-  });
-  try {
-    return await Promise.race([fieldMenu(slug), late]);
   } finally {
     clearTimeout(timer);
   }
-}
+});

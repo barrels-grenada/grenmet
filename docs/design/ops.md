@@ -343,7 +343,8 @@ its notes and photos.
    - *Relieving:* its own form, with what the other person said. Taking another post ends the
      one before.
    - *One round:* the points in walking order, "In order" and "Problem" with each. A problem
-     asks what is wrong and becomes a security report. Ending early asks for the reason.
+     asks what is wrong and becomes a security report. Ending early asks for the reason. A
+     supervisor sees who is walking under “Under way now” and can end that round; the page then says who ended it.
    - *Handover:* shows how things stand, asks what the next shift has to know and keeps both.
      Another person accepts it. The person who wrote it can accept it only with a reason,
      which stays on the record.

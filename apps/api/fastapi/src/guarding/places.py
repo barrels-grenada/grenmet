@@ -85,16 +85,9 @@ async def guards(
     """Active members who may stand at a post of this airport, by name."""
     managers = await _holders(session, organisation_id, EVERYWHERE)
     listed = await _listed(session, organisation_id)
-    return await people.sorted_by_name(
-        session,
-        [
-            user_id
-            for user_id in await _holders(
-                session, organisation_id, "guarding.duties.write"
-            )
-            if user_id in managers or airport in listed.get(user_id, ())
-        ],
-    )
+    holders = await _holders(session, organisation_id, "guarding.duties.write")
+    here = {i for i in holders if i in managers or airport in listed.get(i, ())}
+    return await people.sorted_by_name(session, await people.active(session, here))
 
 
 async def staff(
@@ -145,6 +138,7 @@ async def _end_work(
         .execution_options(populate_existing=True)
     ):
         walk.finished_at = now
+        walk.finished_by = org.user.id
         walk.stopped_reason = "This person no longer works at this airport."
     await session.flush()
 

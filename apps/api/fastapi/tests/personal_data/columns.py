@@ -31,6 +31,13 @@ FREE = re.compile(
     r"|reply|response|caption|alt|pdf|raw|html|statement|params)(_|$)",
     re.I,
 )
+#: Columns whose name says nothing, and that still hold somebody's words or say something
+#: about a person. Named one by one, so the patterns stay narrow.
+ALSO: dict[str, tuple[str, ...]] = {
+    "guarding.report": ("action_taken", "outcome", "closed_alone"),
+    "guarding.shift": ("accepted_alone",),
+    "guarding.workplace": ("airport",),
+}
 #: Columns of these types hold a value; a UUID or integer link does not.
 VALUE_TYPES = (String, Text, JSON, LargeBinary, Date, INET)
 
@@ -53,7 +60,11 @@ def person_columns() -> dict[str, list[str]]:
         for column in table.columns:
             if column.foreign_keys or not _carries_value(column):
                 continue
-            if PERSON.search(column.name) or FREE.search(column.name):
+            if (
+                PERSON.search(column.name)
+                or FREE.search(column.name)
+                or column.name in ALSO.get(table.fullname, ())
+            ):
                 found[table.fullname].append(column.name)
     return dict(found)
 

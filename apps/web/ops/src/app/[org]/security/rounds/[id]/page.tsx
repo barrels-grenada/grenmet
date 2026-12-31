@@ -72,21 +72,27 @@ function CheckPoint({
   );
 }
 
-function Finish({ action, left }: Readonly<{ action: string; left: number }>) {
+/** `who` when a supervisor ends the round of somebody else. */
+function Finish({
+  action,
+  left,
+  who,
+}: Readonly<{ action: string; left: number; who?: string }>) {
   if (left === 0) {
     return (
       <KeptForm action={action}>
         <button className={BUTTON} type="submit">
-          Finish the round
+          {who ? `End the round of ${who}` : "Finish the round"}
         </button>
       </KeptForm>
     );
   }
   return (
-    <Fold title="Stop before the end">
+    <Fold title={who ? `End the round of ${who}` : "Stop before the end"}>
       <KeptForm action={action} className={CARD}>
         <label className="block">
-          Why you stop, with {count(left, "point")} not checked
+          {who ? "Why it ends" : "Why you stop"}, with {count(left, "point")}{" "}
+          not checked
           <textarea
             className={FIELD}
             maxLength={500}
@@ -96,7 +102,7 @@ function Finish({ action, left }: Readonly<{ action: string; left: number }>) {
           />
         </label>
         <button className={BUTTON} type="submit">
-          Stop the round
+          {who ? "End the round" : "Stop the round"}
         </button>
       </KeptForm>
     </Fold>
@@ -125,6 +131,17 @@ export default async function RoundPage({
           !round.finished_at &&
           round.officer.user_id === userId &&
           can.has("guarding.rounds.write");
+        // The API answers for the airport.
+        const others =
+          !round.finished_at &&
+          round.officer.user_id !== userId &&
+          can.has("guarding.rounds.write") &&
+          can.has("guarding.duties.assign");
+        const by =
+          round.finished_by &&
+          round.finished_by.user_id !== round.officer.user_id
+            ? ` by ${nameOf(round.finished_by)}`
+            : "";
         return (
           <>
             <a className={LINK} href={`${base}?airport=${round.airport}`}>
@@ -141,8 +158,8 @@ export default async function RoundPage({
             {round.finished_at ? (
               <p className="break-words">
                 {round.stopped_reason
-                  ? `Stopped early at ${when(round.finished_at)}: ${round.stopped_reason}`
-                  : `Finished at ${when(round.finished_at)}.`}
+                  ? `Stopped early at ${when(round.finished_at)}${by}: ${round.stopped_reason}`
+                  : `Finished at ${when(round.finished_at)}${by}.`}
               </p>
             ) : null}
             <ol className="divide-y">
@@ -158,10 +175,11 @@ export default async function RoundPage({
                 </li>
               ))}
             </ol>
-            {mine ? (
+            {mine || others ? (
               <Finish
                 action={`${api}/finish`}
                 left={round.points_total - round.points_checked}
+                who={others ? nameOf(round.officer) : undefined}
               />
             ) : null}
           </>

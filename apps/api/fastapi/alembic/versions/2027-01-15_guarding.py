@@ -225,6 +225,7 @@ def upgrade() -> None:
         sa.Column("officer_id", sa.Uuid(), nullable=False),
         sa.Column("started_at", sa.DateTime(), nullable=False),
         sa.Column("finished_at", sa.DateTime(), nullable=True),
+        sa.Column("finished_by", sa.Uuid(), nullable=True),
         sa.Column("stopped_reason", sa.String(length=500), nullable=True),
         sa.ForeignKeyConstraint(
             ["organisation_id"],

@@ -26,6 +26,10 @@ export type GuardRoundDetail = {
    */
   started_at: string;
   finished_at: string | null;
+  /**
+   * @description Who ended it: the person who walked it, or a supervisor.
+   */
+  finished_by: GuardPerson | null;
   stopped_reason: string | null;
   points_total: number;
   points_checked: number;

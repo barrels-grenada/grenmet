@@ -271,7 +271,9 @@ export default async function ReportPage({
             mayWrite={can.has("guarding.reports.write")}
             report={report}
           />
-          {!report.closed_at && can.has("guarding.reports.close") ? (
+          {!report.closed_at &&
+          report.in_charge &&
+          can.has("guarding.reports.close") ? (
             <Close
               action={`${api}/close`}
               own={report.reported_by.user_id === userId}

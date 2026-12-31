@@ -67,7 +67,7 @@ export function guardingFinishRoundMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/guarding/org/rounds/{round_id}/finish`
- * @description A round with points not checked needs a reason and counts as stopped, not as complete.
+ * @description Your own, or another person's at your airport with `guarding.duties.assign`. A round with points not checked needs a reason and counts as stopped, not as complete.
  * @summary Finish a round
  */
 export function useGuardingFinishRound<TContext>(

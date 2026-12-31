@@ -9300,6 +9300,7 @@ export {
   guardingListRoundsHeadersSchema,
   guardingListRoundsHeaderXBarrelsOrganisationSchema,
   guardingListRoundsQueryAirportSchema,
+  guardingListRoundsQueryIsOpenSchema,
   guardingListRoundsQueryPageSchema,
   guardingListRoundsQuerySchema,
   guardingListRoundsQuerySizeSchema,

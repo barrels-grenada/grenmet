@@ -22,7 +22,7 @@ vi.mock("@/lib/tenancies/data", () => ({ tenancyMe }));
 const budgetAccess = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/budget/data", () => ({ budgetAccess }));
 
-import { fieldMenu, fieldMenuSoon, NO_FIELD_WORK } from "./field-menu";
+import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -104,10 +104,25 @@ it("offers nothing without an answer, a membership or a session", async () => {
 it("does not hold up the page when the answer is slow", async () => {
   vi.useFakeTimers();
   try {
-    orgRequest.mockReturnValue(new Promise(() => undefined));
-    const menu = fieldMenuSoon("slow");
+    const never = new Promise<never>(() => undefined);
+    orgRequest.mockReturnValue(never);
+    guardingMe.mockReturnValue(never);
+    budgetAccess.mockReturnValue(never);
+    passMe.mockResolvedValue({ can: ["passes.applications.submit"] });
+    rightsOf.mockResolvedValue(new Set(["fleet.vehicles.read"]));
+    const menu = fieldMenu("slow");
     await vi.advanceTimersByTimeAsync(1500);
-    expect(await menu).toEqual(NO_FIELD_WORK);
+    // Only the slow ones are missing.
+    expect(await menu).toEqual({
+      ...NO_FIELD_WORK,
+      keys: true,
+      passes: true,
+      vehicles: true,
+    });
+    membershipFor.mockReturnValue(never);
+    const nothing = fieldMenu("slower");
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await nothing).toEqual(NO_FIELD_WORK);
   } finally {
     vi.useRealTimers();
   }

@@ -17,6 +17,13 @@ export const guardingListRoundsQueryAirportSchema = z
   .regex(/^[A-Z]{4}$/);
 
 /**
+ * Is Open
+ */
+export const guardingListRoundsQueryIsOpenSchema = z
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -94,6 +101,7 @@ export const guardingListRoundsErrorSchema = z.union([
 
 export const guardingListRoundsQuerySchema = z.object({
   airport: guardingListRoundsQueryAirportSchema,
+  is_open: guardingListRoundsQueryIsOpenSchema,
   page: guardingListRoundsQueryPageSchema,
   size: guardingListRoundsQuerySizeSchema,
 });

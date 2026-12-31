@@ -44,4 +44,8 @@ export type GuardReportDetail = {
    */
   incident_id: string | null;
   incident_title: string | null;
+  /**
+   * @description The caller works with this airport. Closing and linking need this and the key; the own report of another airport can only be read and added to.
+   */
+  in_charge: boolean;
 };

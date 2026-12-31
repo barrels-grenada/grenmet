@@ -81,4 +81,9 @@ export const guardReportDetailSchema = z.object({
    * Incident Title
    */
   incident_title: z.union([z.string(), z.null().nullable()]),
+  /**
+   * In Charge
+   * The caller works with this airport. Closing and linking need this and the key; the own report of another airport can only be read and added to.
+   */
+  in_charge: z.boolean(),
 });

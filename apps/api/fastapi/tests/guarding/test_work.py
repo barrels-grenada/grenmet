@@ -3,9 +3,12 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import delete, select, update
 
+from src.guarding import shifts
 from src.guarding.models import Duty, Shift
+from src.organisations import record_links
+from src.organisations.models import Membership, MembershipGrant, MembershipStatus
 from src.utils.datetime import utc_now
 from tests.incidents import support as incidents
 from tests.organisations.support import headers_for
@@ -167,7 +170,55 @@ async def test_a_complete_round_counts_and_keeps_no_reason(w: World) -> None:
 async def test_only_the_person_who_walks_writes_in_a_round(w: World) -> None:
     path, points = await _round(w)
     await w.call(points[0], {"result": "ok"}, by=w.supervisor, code=404)
-    await w.call(f"{path}/finish", {"reason": "x"}, by=w.supervisor, code=404)
+    await w.call(f"{path}/finish", {"reason": "x"}, by=w.other, code=403)
+
+
+@pytest.mark.parametrize("gone", ["role", "membership", "account"])
+async def test_a_supervisor_ends_the_work_of_a_guard_who_is_gone(
+    w: World, gone: str
+) -> None:
+    duty = await w.take(await w.post(), w.officer)
+    path, _ = await _round(w)
+    if gone == "account":
+        w.officer.is_active = False
+    else:
+        member = (
+            await w.db.scalars(
+                select(Membership).where(
+                    Membership.organisation_id == w.org,
+                    Membership.user_id == w.officer.id,
+                )
+            )
+        ).one()
+        if gone == "membership":
+            member.status = MembershipStatus.REMOVED.value
+        await w.db.execute(
+            delete(MembershipGrant).where(MembershipGrant.membership_id == member.id)
+        )
+    await w.db.commit()
+    running = await w.call(f"/rounds?airport={HERE}&is_open=true", by=w.supervisor)
+    assert [f"/rounds/{r['id']}" for r in running["data"]] == [path]
+    await w.call(f"{path}/finish", {}, by=w.supervisor, code=422)
+    body = {"reason": "Not here any more"}
+    done = await w.call(f"{path}/finish", body, by=w.supervisor)
+    assert done["finished_by"]["user_id"] == str(w.supervisor.id)
+    assert done["officer"]["user_id"] == str(w.officer.id)
+    await w.call(f"/duties/{duty['id']}/leave", {}, by=w.supervisor)
+    board = await w.board(w.supervisor)
+    assert board["posts"][0]["officers"] == []
+    assert board["patrols"][0]["walking"] == 0
+    ended = await w.call(f"/rounds?airport={HERE}&is_open=false", by=w.supervisor)
+    assert ended["count"] == 1
+
+
+async def test_nobody_is_placed_whose_account_is_switched_off(w: World) -> None:
+    post = await w.post()
+    w.officer.is_active = False
+    await w.db.commit()
+    people = await w.call(f"/people?airport={HERE}", by=w.supervisor)
+    assert str(w.officer.id) not in {p["user_id"] for p in people["data"]}
+    body = {"post_id": post, "officer_id": str(w.officer.id)}
+    await w.call("/duties/assign", body, by=w.supervisor, code=422)
 
 
 # --- reports ------------------------------------------------------------------------
@@ -202,8 +253,13 @@ async def test_a_repeated_send_makes_one_report(w: World) -> None:
 
 
 async def test_a_report_is_not_about_the_future(w: World) -> None:
-    body = REPORT | {"happened_at": "2099-01-01T00:00:00Z"}
-    await w.call("/reports", body, by=w.officer, code=422)
+    for when in (
+        "2099-01-01T00:00:00Z",
+        "0001-01-01T00:00:00+04:00",
+        "9999-12-31T23:59:00-04:00",
+    ):
+        body = REPORT | {"happened_at": when}
+        await w.call("/reports", body, by=w.officer, code=422)
 
 
 async def test_signs_that_nobody_sees_are_no_reason(w: World) -> None:
@@ -482,6 +538,9 @@ async def test_only_a_new_link_needs_an_open_incident(w: World) -> None:
     assert (await w.call(f"/reports/{second['id']}", by=w.supervisor))[
         "incident_id"
     ] is None
+    # Nobody can name the open incidents as a kind of their own, for example in a case.
+    assert record_links.is_known("incidents.incident")
+    assert not record_links.is_known("incidents.open_incident")
 
 
 async def test_readable_text_error_names_the_field(w: World) -> None:
@@ -503,11 +562,47 @@ async def test_running_round_survives_retiring_the_only_patrol(w: World) -> None
     }
     await w.call(f"/patrols/{patrol}", change, by=w.manager, method="PATCH")
     board = await w.call("/board", by=w.officer)
-    assert board["airport"] is None
+    # The airport stays in sight for as long as somebody walks there.
+    assert board["airports"] == [HERE]
     assert board["my_round_id"] == walk["id"]
     path = f"/rounds/{board['my_round_id']}"
     for point in walk["points"]:
         await w.call(f"{path}/points/{point['id']}", {"result": "ok"}, by=w.officer)
     finished = await w.call(f"{path}/finish", {}, by=w.officer)
     assert finished["finished_at"]
-    assert (await w.call("/board", by=w.officer))["my_round_id"] is None
+    board = await w.call("/board", by=w.officer)
+    assert (board["my_round_id"], board["airport"]) == (None, None)
+
+
+async def test_a_running_shift_stays_in_sight_without_its_last_post(w: World) -> None:
+    post = await w.post()
+    shift = await w.call("/shifts/start", {"airport": HERE}, by=w.supervisor, code=201)
+    change = {"revision": 1, "name": "Post A", "archived": True}
+    await w.call(f"/posts/{post}", change, by=w.manager, method="PATCH")
+    board = await w.call("/board", by=w.supervisor)
+    assert (board["airports"], board["shift"]["id"]) == ([HERE], shift["id"])
+    await w.call(f"/shifts/{shift['id']}/handover", {}, by=w.supervisor)
+    assert (await w.call("/board", by=w.supervisor))["airports"] == []
+
+
+async def test_a_handover_shows_the_moment_it_names(w: World) -> None:
+    """Who leaves, relieves or reports while the handover is written comes after it."""
+    post, patrol = await w.post(), await w.patrol()
+    await w.call("/shifts/start", {"airport": HERE}, by=w.supervisor, code=201)
+    duty = await w.take(post, w.officer)
+    walk = await w.call("/rounds", {"patrol_id": patrol}, by=w.officer, code=201)
+    moment = utc_now()
+    relief = {"relieves": duty["id"], "note": "Later"}
+    await w.take(post, w.other, **relief)
+    await w.call(f"/rounds/{walk['id']}/finish", {"reason": "Later"}, by=w.officer)
+    await w.call("/reports", REPORT, by=w.officer, code=201)
+    shift = (await w.db.scalars(select(Shift))).one()
+    then = await shifts._summary(w.db, shift, moment)
+    assert then.posts[0].officer_ids == [w.officer.id]
+    assert then.posts[0].note is None
+    assert (then.patrols[0].walking, then.patrols[0].stopped) == (1, 0)
+    assert (then.reports_written, then.reports_open) == (0, 0)
+    now = await shifts._summary(w.db, shift, utc_now())
+    assert now.posts[0].officer_ids == [w.other.id]
+    assert (now.patrols[0].walking, now.patrols[0].stopped) == (0, 1)
+    assert (now.reports_written, now.reports_open) == (1, 1)

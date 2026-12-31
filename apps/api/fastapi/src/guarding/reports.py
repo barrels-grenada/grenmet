@@ -23,6 +23,9 @@ from .models import GuardReportKind, Report, ReportCounter, ReportNote
 INCIDENT = "incidents.incident"
 #: Allowance for a phone clock that runs a little ahead.
 CLOCK_SKEW = timedelta(minutes=5)
+#: An earlier year is a slip of the pen. The first and last hours of the calendar cannot
+#: change their time zone at all.
+EARLIEST_YEAR = 2000
 
 
 async def _visible(
@@ -83,6 +86,8 @@ async def write(
 ) -> uuid.UUID:
     now = utc_now()
     happened = payload.happened_at
+    if not EARLIEST_YEAR <= happened.year <= now.year + 1:
+        raise AppValidationError("Check the year of the date.")
     if happened.tzinfo is not None:
         happened = happened.astimezone(UTC).replace(tzinfo=None)
     if happened > now + CLOCK_SKEW:
@@ -156,7 +161,15 @@ async def _incident_title(
     session: AsyncSession, org: OrgContext, incident_id: str, *, new_link: bool = False
 ) -> str | None:
     """Null when it is gone or this person may not read incidents."""
-    ref = ("incidents.open_incident" if new_link else INCIDENT, incident_id)
+    ref = (INCIDENT, incident_id)
+    if new_link:
+        link = await record_links.resolve_new_link(
+            session,
+            organisation_id=org.organisation_id,
+            membership=org.membership,
+            ref=ref,
+        )
+        return link.title if link else None
     found = await record_links.resolve(
         session,
         organisation_id=org.organisation_id,
@@ -203,6 +216,7 @@ async def detail(
         ],
         incident_id=row.incident_id if title else None,
         incident_title=title,
+        in_charge=(await places.mine(session, org)).has(row.airport),
     )
 
 

@@ -40,6 +40,10 @@ export const guardRoundPublicSchema = z.object({
    */
   finished_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Who ended it: the person who walked it, or a supervisor.
+   */
+  finished_by: z.union([guardPersonSchema, z.null().nullable()]),
+  /**
    * Stopped Reason
    */
   stopped_reason: z.union([z.string(), z.null().nullable()]),

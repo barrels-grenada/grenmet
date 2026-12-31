@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.exceptions import AppValidationError
+from src.exceptions import AppValidationError, AuthorizationError
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
@@ -37,7 +37,9 @@ async def _present(
             .group_by(RoundPoint.round_id)
         )
     }
-    named = await people.names(session, [row.officer_id for row in rows])
+    named = await people.names(
+        session, [i for row in rows for i in (row.officer_id, row.finished_by)]
+    )
     return [
         s.GuardRoundPublic(
             id=row.id,
@@ -47,6 +49,7 @@ async def _present(
             officer=named.of(row.officer_id),
             started_at=row.started_at,
             finished_at=row.finished_at,
+            finished_by=named.maybe(row.finished_by),
             stopped_reason=row.stopped_reason,
             points_total=counts[row.id].total,
             points_checked=counts[row.id].checked,
@@ -91,10 +94,19 @@ async def detail(
 
 
 async def page(
-    session: AsyncSession, org: OrgContext, airport: str, paging: PaginationParams
+    session: AsyncSession,
+    org: OrgContext,
+    airport: str,
+    paging: PaginationParams,
+    *,
+    is_open: bool | None = None,
 ) -> s.GuardRoundPage:
     (await places.mine(session, org)).need(airport)
-    mine = (Round.organisation_id == org.organisation_id, Round.airport == airport)
+    mine = [Round.organisation_id == org.organisation_id, Round.airport == airport]
+    if is_open is not None:
+        mine.append(
+            Round.finished_at.is_(None) if is_open else Round.finished_at.is_not(None)
+        )
     count = await session.scalar(select(func.count(Round.id)).where(*mine))
     rows = await session.scalars(
         select(Round)
@@ -166,18 +178,11 @@ async def start(
     return row.id
 
 
-async def _own_running(
-    session: AsyncSession, org: OrgContext, round_id: uuid.UUID
-) -> Round:
-    """Only the person who walks a round writes in it."""
+async def _locked(session: AsyncSession, org: OrgContext, round_id: uuid.UUID) -> Round:
     await people.hold(session, org)
     row = await session.scalar(
         select(Round)
-        .where(
-            Round.organisation_id == org.organisation_id,
-            Round.id == round_id,
-            Round.officer_id == org.user.id,
-        )
+        .where(Round.organisation_id == org.organisation_id, Round.id == round_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
@@ -193,7 +198,9 @@ async def check(
     point_id: uuid.UUID,
     payload: s.GuardPointCheck,
 ) -> None:
-    row = await _own_running(session, org, round_id)
+    row = await _locked(session, org, round_id)
+    if row.officer_id != org.user.id:  # only the person who walks a round checks points
+        raise GuardingNotFoundError("Round")
     point = await session.scalar(
         select(RoundPoint).where(
             RoundPoint.round_id == row.id, RoundPoint.id == point_id
@@ -237,7 +244,13 @@ async def check(
 async def finish(
     session: AsyncSession, org: OrgContext, round_id: uuid.UUID, reason: str | None
 ) -> None:
-    row = await _own_running(session, org, round_id)
+    """The person who walks it ends it. A supervisor of the airport can too: a guard who
+    fell ill or lost the role cannot do it any more."""
+    row = await _locked(session, org, round_id)
+    if row.officer_id != org.user.id:
+        (await places.mine(session, org)).need(row.airport, "Round")
+        if "guarding.duties.assign" not in await people.rights(session, org):
+            raise AuthorizationError("Only a supervisor ends another person's round.")
     if row.finished_at is not None:
         if row.stopped_reason not in (None, reason):
             raise GuardingConflictError("This round is finished already.")
@@ -248,5 +261,6 @@ async def finish(
             f"{missed} points are not checked. Check them, or say why you stop."
         )
     row.finished_at = utc_now()
+    row.finished_by = org.user.id
     row.stopped_reason = reason if missed else None
     await session.flush()

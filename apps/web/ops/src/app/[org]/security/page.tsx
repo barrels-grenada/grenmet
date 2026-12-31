@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LeavePost, PostCard } from "@/components/guarding/post-card";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
-import type { Board } from "@/lib/guarding/data";
+import type { Board, Walking } from "@/lib/guarding/data";
 import { airportFrom, loadBoard } from "@/lib/guarding/data";
 import { airportQuery } from "@/lib/guarding/pages";
 import { count, nameOf, roundWords } from "@/lib/guarding/words";
@@ -17,10 +17,11 @@ interface Part {
   base: string;
   board: Board;
   can: ReadonlySet<string>;
+  walking: Walking;
 }
 
 /** What this person is doing now stands first: on a phone it is all they need. */
-function Mine({ api, base, board }: Part) {
+function Mine({ api, base, board }: Omit<Part, "walking">) {
   const here = board.posts.flatMap((post) =>
     post.officers.filter((o) => o.is_me).map((duty) => ({ duty, post }))
   )[0];
@@ -57,7 +58,13 @@ function Mine({ api, base, board }: Part) {
   );
 }
 
-function Shift({ airport, api, base, board, can }: Part & { airport: string }) {
+function Shift({
+  airport,
+  api,
+  base,
+  board,
+  can,
+}: Omit<Part, "walking"> & { airport: string }) {
   const { handover, shift } = board;
   const page = (id: string) => `${base}/shifts/${encodeURIComponent(id)}`;
   return (
@@ -110,7 +117,7 @@ function Shift({ airport, api, base, board, can }: Part & { airport: string }) {
   );
 }
 
-function Rounds({ api, board, can }: Omit<Part, "base">) {
+function Rounds({ api, base, board, can, walking }: Part) {
   return (
     <section aria-labelledby="rounds">
       <h2 className="text-lg font-semibold" id="rounds">
@@ -144,6 +151,30 @@ function Rounds({ api, board, can }: Omit<Part, "base">) {
           </li>
         ))}
       </ul>
+      {walking.length > 0 ? (
+        <>
+          <h3 className="font-semibold">Under way now</h3>
+          <ul className="divide-y">
+            {walking.map((round) => (
+              <li className="space-y-2 py-4" key={round.id}>
+                <p className="break-words">
+                  {round.patrol_name}: {nameOf(round.officer)}, since{" "}
+                  {when(round.started_at)}.
+                </p>
+                <a
+                  className={LINK}
+                  href={`${base}/rounds/${encodeURIComponent(round.id)}`}
+                >
+                  Open this round
+                  <span className="sr-only">
+                    : {round.patrol_name}, {nameOf(round.officer)}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }
@@ -195,7 +226,7 @@ export default async function SecurityPage({
       title="security"
       what="The Security board"
     >
-      {({ board, can, people }) => {
+      {({ board, can, people, walking }) => {
         const part = { api, base, board, can };
         return (
           <>
@@ -248,7 +279,7 @@ export default async function SecurityPage({
                     ))}
                   </ul>
                 </section>
-                <Rounds {...part} />
+                <Rounds {...part} walking={walking} />
               </>
             ) : (
               <p className="max-w-xl">

@@ -182,7 +182,7 @@ async def leave_post(
     "/org/rounds",
     response_model=s.GuardRoundPage,
     summary="List rounds",
-    description="Newest first, for one airport.",
+    description="Newest first, for one airport. `is_open` keeps those that are under way, or those that ended.",
     operation_id="guardingListRounds",
     responses=READ_ERRORS,
 )
@@ -192,8 +192,9 @@ async def list_rounds(
     org: d.BoardReader,
     paging: PaginationDep,
     airport: AirportQuery,
+    is_open: bool | None = None,
 ) -> Any:
-    return await rounds.page(session, org, airport, paging)
+    return await rounds.page(session, org, airport, paging, is_open=is_open)
 
 
 @router.post(
@@ -254,7 +255,7 @@ async def check_point(
     "/org/rounds/{round_id}/finish",
     response_model=s.GuardRoundDetail,
     summary="Finish a round",
-    description="A round with points not checked needs a reason and counts as stopped, not as complete.",
+    description="Your own, or another person's at your airport with `guarding.duties.assign`. A round with points not checked needs a reason and counts as stopped, not as complete.",
     operation_id="guardingFinishRound",
     responses=WRITE_ERRORS,
 )

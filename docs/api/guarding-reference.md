@@ -39,7 +39,7 @@ caller's keys, and an empty list to a member without a role.
 | Officer | POST /rounds, /rounds/{round_id}/points/{point_id}, /rounds/{round_id}/finish | rounds.write |
 | Officer | POST /reports, /reports/{report_id}/notes; GET /reports and /reports/{report_id} for their own | reports.write |
 | `guarding-supervisor` | GET /people?airport= | people.read |
-| Supervisor | POST /duties/assign; leave for another person | duties.assign |
+| Supervisor | POST /duties/assign; leave a post and finish a round for another person | duties.assign |
 | Supervisor | GET /reports and /reports/{report_id}, all of their airports | reports.read |
 | Supervisor | PUT /reports/{report_id}/incident | reports.link |
 | Supervisor | POST /reports/{report_id}/close | reports.close |
@@ -55,21 +55,26 @@ caller's keys, and an empty list to a member without a role.
 - **Posts.** A person is at one post at a time: taking another ends the first at the same
   moment. A post can hold several people. `relieves` ends the duty of the person who
   leaves and carries their `note`, which stands on the board for 24 hours. Leaving twice
-  with another note is 409, so no note is lost in silence.
+  with another note is 409, so no note is lost in silence. Only an active account can be
+  placed.
 - **Rounds.** A round copies the points of its patrol when it starts. One round at a time
-  for each person, and only they write in it. A point is `ok` or `problem`; a problem needs
-  a text, makes a security report of kind `patrol` in the same step and cannot be taken
-  back. Finishing with points not checked needs a reason and counts as stopped. The
-  server's clock counts; a round needs a connection.
-- **Shifts.** One runs at an airport at a time. Duties, rounds and reports do not need one.
-  The handover keeps who stood where, the rounds and the number of reports at that moment,
-  and never changes. Another person accepts it. A missing acceptance does not stop the
-  next shift. The preview and the record include notes from the last 24 hours and
-  rounds that count for this shift, even if the patrol has since been retired.
+  for each person, and only they check its points. A supervisor of the airport can end it,
+  also after the guard lost the role or left; `finished_by` says who did. A point is `ok`
+  or `problem`; a problem needs a text, makes a security report of kind `patrol` in the
+  same step and cannot be taken back. Finishing with points not checked needs a reason and
+  counts as stopped. The server's clock counts; a round needs a connection.
+- **Shifts.** One runs at an airport at a time. Duties, rounds and reports do not need
+  one. The handover keeps who stood where, the rounds and the number of reports at that
+  moment, and never changes. Another person accepts it. A missing acceptance does not stop
+  the next shift. A shift, duty or round that still runs keeps its airport in sight, also
+  when the last post and patrol there are out of use. The preview and the record include
+  notes from the last 24 hours and rounds that count for this shift, even if the patrol
+  has since been retired.
 - **Reports.** The reference is `SEC-<year>-<number>`, by organisation and Grenada year.
   The first text never changes; notes are added, also after closing. Closing needs an
-  outcome. A report can name one open airport incident that the caller may read; readers of
-  incidents do not see the report. Nothing is deleted automatically.
+  outcome, and like linking it belongs to people who work at that airport (`in_charge`). A
+  report can name one open airport incident that the caller may read; readers of incidents
+  do not see the report. Nothing is deleted automatically.
 - **Two people.** Closing your own report and accepting your own handover is 409 without
   `alone_reason`. The reason stays on the record as `closed_alone` or `accepted_alone`.
 

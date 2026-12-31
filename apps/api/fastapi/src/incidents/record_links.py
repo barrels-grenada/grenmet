@@ -58,4 +58,4 @@ async def _open_for_link(
 
 def register() -> None:
     record_links.register(KIND, _resolve)
-    record_links.register("incidents.open_incident", _open_for_link)
+    record_links.register_new_link(KIND, _open_for_link)

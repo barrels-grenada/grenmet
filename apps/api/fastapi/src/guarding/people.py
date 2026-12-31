@@ -3,9 +3,11 @@
 import uuid
 from collections.abc import Collection, Iterable
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
+from src.auth.models import User
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 
@@ -22,6 +24,15 @@ async def hold(session: AsyncSession, org: OrgContext, *others: uuid.UUID) -> No
     records, so this does too; an account that is deleted meanwhile writes nothing."""
     await grants.hold_accounts(session, org.user.id, *others)
     await grants.refuse_deleted_account(session, org.user.id)
+
+
+async def active(session: AsyncSession, ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """Those whose account is not switched off. A membership can outlast that."""
+    return set(
+        await session.scalars(
+            select(User.id).where(User.id.in_(ids), User.is_active.is_(True))
+        )
+    )
 
 
 class Names:

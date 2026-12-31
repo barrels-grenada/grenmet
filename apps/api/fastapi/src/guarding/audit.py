@@ -57,6 +57,7 @@ def register() -> None:
         "officer_id",
         "post_id",
         "patrol_id",
+        "round_point_id",
         "placed_by",
         "reported_by",
         "incident_id",

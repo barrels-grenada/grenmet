@@ -114,7 +114,8 @@ async def test_the_own_report_of_another_airport_is_read_and_not_closed(
     w = split
     report = await w.call("/reports", REPORT, by=w.second, code=201)
     path = f"/reports/{report['id']}"
-    await w.call(path, by=w.second)
+    assert (await w.call(path, by=w.second))["in_charge"] is False
+    assert (await w.call(path, by=w.supervisor))["in_charge"] is True
     await w.call(f"{path}/close", {"outcome": "Ended", **ALONE}, by=w.second, code=403)
     await w.call(f"{path}/close", {"outcome": "Ended"}, by=w.supervisor)
 

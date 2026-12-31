@@ -127512,7 +127512,7 @@
           "guarding"
         ],
         "summary": "List rounds",
-        "description": "Newest first, for one airport.",
+        "description": "Newest first, for one airport. `is_open` keeps those that are under way, or those that ended.",
         "operationId": "guardingListRounds",
         "security": [
           {
@@ -127531,6 +127531,22 @@
               "title": "Airport"
             },
             "description": "ICAO location indicator, e.g. TGPY."
+          },
+          {
+            "name": "is_open",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Open"
+            }
           },
           {
             "name": "page",
@@ -128008,7 +128024,7 @@
           "guarding"
         ],
         "summary": "Finish a round",
-        "description": "A round with points not checked needs a reason and counts as stopped, not as complete.",
+        "description": "Your own, or another person's at your airport with `guarding.duties.assign`. A round with points not checked needs a reason and counts as stopped, not as complete.",
         "operationId": "guardingFinishRound",
         "security": [
           {
@@ -190032,6 +190048,11 @@
               }
             ],
             "title": "Incident Title"
+          },
+          "in_charge": {
+            "type": "boolean",
+            "title": "In Charge",
+            "description": "The caller works with this airport. Closing and linking need this and the key; the own report of another airport can only be read and added to."
           }
         },
         "type": "object",
@@ -190052,7 +190073,8 @@
           "closed_alone",
           "notes",
           "incident_id",
-          "incident_title"
+          "incident_title",
+          "in_charge"
         ],
         "title": "GuardReportDetail"
       },
@@ -190271,6 +190293,17 @@
             ],
             "title": "Finished At"
           },
+          "finished_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuardPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who ended it: the person who walked it, or a supervisor."
+          },
           "stopped_reason": {
             "anyOf": [
               {
@@ -190311,6 +190344,7 @@
           "officer",
           "started_at",
           "finished_at",
+          "finished_by",
           "stopped_reason",
           "points_total",
           "points_checked",
@@ -190464,6 +190498,17 @@
             ],
             "title": "Finished At"
           },
+          "finished_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuardPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who ended it: the person who walked it, or a supervisor."
+          },
           "stopped_reason": {
             "anyOf": [
               {
@@ -190497,6 +190542,7 @@
           "officer",
           "started_at",
           "finished_at",
+          "finished_by",
           "stopped_reason",
           "points_total",
           "points_checked",
@@ -191007,7 +191053,7 @@
             },
             "type": "array",
             "title": "Airports",
-            "description": "The caller's airports that have a post or a patrol."
+            "description": "The caller's airports that have a post or a patrol, or where a shift, a duty or a round still runs."
           },
           "airport": {
             "anyOf": [

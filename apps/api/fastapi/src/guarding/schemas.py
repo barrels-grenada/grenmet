@@ -307,6 +307,9 @@ class GuardRoundPublic(BaseModel):
     officer: GuardPerson
     started_at: UtcDateTime
     finished_at: UtcDateTime | None
+    finished_by: GuardPerson | None = Field(
+        description="Who ended it: the person who walked it, or a supervisor."
+    )
     stopped_reason: str | None
     points_total: int
     points_checked: int
@@ -375,6 +378,9 @@ class GuardReportDetail(GuardReportPublic):
         description="The linked airport incident, for people who may read it."
     )
     incident_title: str | None
+    in_charge: bool = Field(
+        description="The caller works with this airport. Closing and linking need this and the key; the own report of another airport can only be read and added to."
+    )
 
 
 class GuardReportPage(PaginatedResponse[GuardReportPublic]):
@@ -417,7 +423,7 @@ class GuardBoardPatrol(BaseModel):
 
 class GuardingBoard(BaseModel):
     airports: list[str] = Field(
-        description="The caller's airports that have a post or a patrol."
+        description="The caller's airports that have a post or a patrol, or where a shift, a duty or a round still runs."
     )
     airport: str | None = Field(
         description="The one shown; null when nothing is set up."

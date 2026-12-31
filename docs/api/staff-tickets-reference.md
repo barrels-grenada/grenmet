@@ -32,9 +32,9 @@ is closed: sending one answers 409.
 | `POST /{id}/assign` | Team | Take it, or give it to a colleague |
 | `POST /{id}/pass-on` | Team | To the other team; `null` when the caller can no longer open it |
 | `POST /{id}/finish` | Team | Closes it with a word on what was done, which the reporter reads |
-| `POST /{id}/reopen` | Reporter, team | Within 30 days, with what is still wrong |
+| `POST /{id}/reopen` | Reporter, team | Within 30 days, with what is still wrong. 409 when nobody is in the team any more |
 | `POST /{id}/withdraw` | Reporter | No longer needed |
-| `POST /{id}/messages` | Reporter, team | Both sides read it. 60 an hour |
+| `POST /{id}/messages` | Reporter, team | Both sides read it. 60 an hour. `kind` is the one the page showed: 409 when the ticket went to another team since |
 
 Every step carries the `version` the page showed and answers 409 when the ticket changed
 since. Somebody else's ticket is 404 everywhere.

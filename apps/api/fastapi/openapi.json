@@ -243583,6 +243583,10 @@
       },
       "TicketMessageCreate": {
         "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind",
+            "description": "The kind the page showed, so that another team never gets the message"
+          },
           "text": {
             "type": "string",
             "maxLength": 2000,
@@ -243597,6 +243601,7 @@
         },
         "type": "object",
         "required": [
+          "kind",
           "text",
           "once"
         ],

@@ -159,7 +159,7 @@ async def list_team_people(
 async def get_ticket(
     *, session: SessionDep, ctx: TicketContext, ticket_id: uuid.UUID
 ) -> Any:
-    ticket = await service.load(session, ctx, ticket_id)
+    ticket = await service.load(session, ctx, ticket_id, to_change=False)
     return await service.to_detail(session, ctx, ticket)
 
 

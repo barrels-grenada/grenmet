@@ -299,7 +299,8 @@ describe("signOutOfAllAppsResponse", () => {
   function api(
     signedIn: string | number,
     logoutAllStatus = 200,
-    lockedFor: string | null = null
+    lockedFor: string | null = null,
+    logoutStatus = 200
   ) {
     const calls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
@@ -313,7 +314,7 @@ describe("signOutOfAllAppsResponse", () => {
       }
       if (path !== "access-token") {
         calls.push(path);
-        const status = path === "logout-all" ? logoutAllStatus : 200;
+        const status = path === "logout-all" ? logoutAllStatus : logoutStatus;
         return Promise.resolve(Response.json({ message: "x" }, { status }));
       }
       if (typeof signedIn === "number") {
@@ -415,6 +416,15 @@ describe("signOutOfAllAppsResponse", () => {
       expect(cookieCleared(response)).toBe(true);
     }
   );
+
+  it("says so when the API confirmed nothing at all", async () => {
+    jar.set("weather_session", "secret");
+    api(ANN, 503, null, 503);
+    const response = await press(drawnFor(ANN));
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?done=not-ended"
+    );
+  });
 
   it("does not claim every session ended without a cookie", async () => {
     const calls = api(ANN);

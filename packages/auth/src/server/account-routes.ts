@@ -168,12 +168,13 @@ async function isOfOther(
  * for: `everywhere` only when the API confirmed it; `kept` (nothing) when another
  * account is signed in now; `here` when no session was left, in an outage, or when
  * the form names no account (a page from before an update), so a sign-out is never
- * refused and nobody who asked for one stays signed in.
+ * refused and nobody who asked for one stays signed in. `not-ended` when the API
+ * confirmed nothing at all.
  */
 async function endAllSessions(
   config: AuthConfig,
   account: string | null
-): Promise<"everywhere" | "here" | "kept"> {
+): Promise<"everywhere" | "here" | "kept" | "not-ended"> {
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) return "here";
   try {
@@ -189,8 +190,8 @@ async function endAllSessions(
   // Locked, it still belongs to its person, and is not another one's to end.
   if (account && (await isOfOther(config, account))) return "kept";
   // This browser only: never reach another person's other devices.
-  await logoutSession(config, sessionToken).catch(() => undefined);
-  return "here";
+  const signOut = await signOutOfBrowser(config, sessionToken);
+  return signOut.ended ? "here" : "not-ended";
 }
 
 /**
@@ -265,10 +266,9 @@ export async function signOutOfAllAppsResponse(
   if (ended === "kept") {
     return nobodySignedOut();
   }
-  const response = NextResponse.redirect(
-    input.signedOutUrl({ all: ended === "everywhere" }),
-    303
-  );
+  const landing = new URL(input.signedOutUrl({ all: ended === "everywhere" }));
+  if (ended === "not-ended") landing.searchParams.set("done", "not-ended");
+  const response = NextResponse.redirect(landing, 303);
   clearSessionCookieOnResponse(config, response);
   return response;
 }

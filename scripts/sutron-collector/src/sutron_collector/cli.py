@@ -207,6 +207,17 @@ def _pair(args: argparse.Namespace, old: Device | None) -> int:
         print("Already paired. Use --replace to pair again.", file=sys.stderr)
         return 1
     client = Client(args.api_url, args.allow_local_http)
+    if old:
+        # Checked before the code is used, because the code works once.
+        paired = Client(old.url, allow_local_http=True)
+        if not client.same_address(paired):
+            print(
+                "The API address differs from the paired one. Use a new state file.",
+                file=sys.stderr,
+            )
+            return 1
+        # The receipts in the archive hold the address as it was first written.
+        client.url = old.url
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         code = getpass.getpass("Pairing code: ").strip()
@@ -331,6 +342,7 @@ def _push(
     if upload_wait:
         if device.heartbeat_retry_at:
             device.heartbeat_retry_at = 0
+            device.failures = 0
             _save(args.state_file, device)
     elif device.failures:
         device.failures = 0

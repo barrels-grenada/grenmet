@@ -110,8 +110,15 @@ sutron-collector push --store "$OLD_ARCHIVE" --state-file "$STATE_FILE"
 
 Use the existing pairing for that station and check the pending count again.
 
-To send the archive to a different destination, pause both timers and make a
-copy of the closed archive. In the copy you plan to send, clear both delivery
+To send the archive to a different destination, pause both timers, wait for
+running jobs to finish and copy the archive with SQLite itself, which includes
+the newest polls:
+
+```bash
+sqlite3 "$ARCHIVE" ".backup '$ARCHIVE_COPY'"
+```
+
+In the copy you plan to send, clear both delivery
 tables in one transaction and keep `observations` intact:
 
 ```bash
@@ -119,7 +126,10 @@ sqlite3 "$ARCHIVE_COPY" 'BEGIN; DROP TABLE IF EXISTS push_delivery; DROP TABLE I
 ```
 
 Pair with a new state file and push the copy. The sender recreates the delivery
-tables and sends eligible readings again. Re-pairing with `--replace` for the
+tables and sends eligible readings again. Before you restart the timers, set
+polling and pushing to the same archive and the push to its state file.
+
+Re-pairing with `--replace` for the
 same API address, organisation and binding keeps the existing receipts.
 
 ## Phase 1 boundary

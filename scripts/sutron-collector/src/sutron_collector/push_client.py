@@ -116,6 +116,13 @@ class Client:
         self.port = parts.port
         self.secure = parts.scheme == "https"
 
+    def same_address(self, other: Client) -> bool:
+        def address(client: Client) -> tuple[bool, str, int, str]:
+            port = client.port or (443 if client.secure else 80)
+            return client.secure, client.host, port, client.base
+
+        return address(self) == address(other)
+
     def post(self, route: str, body: bytes, token: str = "") -> dict[str, Any]:
         headers = {
             "Content-Type": "application/json",

@@ -338,6 +338,28 @@ def test_receipts_require_the_same_destination(
     assert output.err.count("\n") == 1 and "original pairing" in output.err
 
 
+def test_replacement_for_another_address_leaves_the_code_unused(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert station.pair() == 0
+    state = station.state.read_bytes()
+    station.url = station.url.replace("127.0.0.1", "localhost")
+    assert station.pair("--replace") == 1
+    assert "new state file" in capsys.readouterr().err
+    assert len(station.calls) == 1
+    assert station.state.read_bytes() == state
+
+
+def test_replacement_accepts_the_same_address_written_differently(
+    station: Station,
+) -> None:
+    station.poll(0)
+    assert station.pair() == station.push() == 0
+    station.url = station.url.replace("http://", "HTTP://") + "/"
+    assert station.pair("--replace") == station.push() == 0
+    assert len(station.uploads) == 1
+
+
 @pytest.mark.parametrize("legacy", [False, True])
 def test_rotation_keeps_receipts_and_records_the_destination(
     station: Station, legacy: bool
@@ -516,6 +538,7 @@ def test_heartbeat_retry_keeps_the_upload_deadline(station: Station) -> None:
     station.now += timedelta(minutes=1)
     station.beat_status = 200
     assert station.push() == 0
+    assert json.loads(station.state.read_text())["failures"] == 0
     assert len(station.beats) == 3 and len(station.uploads) == 1
     station.now += timedelta(minutes=7)
     station.status = 200

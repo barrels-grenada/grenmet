@@ -11,6 +11,7 @@ from src import idempotency
 from src.dependencies import SessionDep
 from src.idempotency import OptionalIdempotencyKey
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationDep
 from src.utils.text import refuse_nul
@@ -34,9 +35,8 @@ async def _once[Record: (models.Tenancy, models.IssuedItem)](
     payload: schemas.TenancyInput,
     model: type[Record],
     make: Callable[[], Awaitable[Record]],
-) -> Record:
-    """Make the record once per person and key, and answer it as it is now. Only its id
-    is kept for a replay, never what it says about a person."""
+) -> Record | schemas.TenancyPublic:
+    """Make the record once per person and key. Keep only its id for a replay."""
     if key is None:
         row = await make()
         await session.commit()
@@ -58,8 +58,23 @@ async def _once[Record: (models.Tenancy, models.IssuedItem)](
     row = await service.get(
         session, model, org.organisation_id, uuid.UUID(result.body["id"])
     )
+    answer: Record | schemas.TenancyPublic = row
+    if (
+        result.replayed
+        and isinstance(payload, schemas.TenancyCreate)
+        and not await grants.has_org_permission(
+            session, membership=org.membership, permission_key="tenancies.leases.read"
+        )
+    ):
+        answer = schemas.TenancyPublic(
+            **payload.model_dump(),
+            id=row.id,
+            status=models.TenancyStatus.DRAFT,
+            end_reason=None,
+            ended_on=None,
+        )
     await session.commit()
-    return row
+    return answer
 
 
 def _contacts(row: models.Tenant) -> schemas.TenancyContacts:

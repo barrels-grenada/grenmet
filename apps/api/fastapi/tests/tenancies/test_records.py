@@ -25,6 +25,7 @@ from src.tenancies.register import DOMAIN as TENANCIES
 from src.tenancies.register import KEY_HANDED_OUT, KEY_TAKEN_BACK
 from src.utils.timezones import local_today
 from tests.factories import make_user
+from tests.organisations.support import headers_for
 
 from .support import (
     API,
@@ -484,6 +485,37 @@ async def test_a_key_going_out_and_back_is_published_to_a_reader(
         )
     )
     assert seen == (expected if read else [])
+
+
+async def test_a_lease_replay_shows_the_draft_until_the_person_can_read_leases(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    manager = await world(db_async)
+    org = manager["X-Barrels-Organisation"]
+    user = await make_user(db_async)
+    await organisations.add_member(
+        db_async, organisation_id=org, user_id=user.id, role=MembershipRole.MEMBER
+    )
+    await grant(db_async, org, user, "drafter")
+    once = headers_for(user, org) | {"Idempotency-Key": str(uuid.uuid4())}
+    body = await draft(async_client, manager)
+    first = await post(async_client, once, "/leases", body)
+    path = f"/leases/{first['id']}"
+    await post(async_client, manager, path + "/activate")
+    await post(async_client, manager, path + "/notice")
+    ended = await post(async_client, manager, path + "/end", {"reason": "Moved out"})
+    assert ended["end_reason"] == "Moved out"
+
+    async def replay_as_drafter() -> dict[str, Any]:
+        replay = await async_client.post(API + "/leases", headers=once, json=body)
+        assert replay.status_code == 201
+        assert replay.headers["Idempotency-Replayed"] == "true"
+        result: dict[str, Any] = replay.json()
+        return result
+
+    assert await replay_as_drafter() == first
+    await grant(db_async, org, user, "viewer")
+    assert await replay_as_drafter() == ended
 
 
 async def test_the_same_new_record_sent_twice_is_one_record(

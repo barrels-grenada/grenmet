@@ -25,7 +25,8 @@ from sutron_collector.push_queue import Queue, Reading
 from sutron_collector.store import ObservationStore
 
 CODE = "bpc_test_only"
-TOKEN = "bdt_1234abcd_test_only_secret"
+TOKEN = "bdt_1234abcd_" + "t" * 43
+NEW_TOKEN = "bdt_abcd1234_" + "n" * 43
 START = datetime(2026, 1, 1, tzinfo=UTC)
 PAIR = "/api/v1/organisations/public/push-agents/pairings"
 BEAT = "/api/v1/organisations/public/push-agents/heartbeats"
@@ -51,6 +52,7 @@ class Station:
             "heartbeat_interval_seconds": 300,
         }
         self.calls: list[tuple[str, str | None, Body]] = []
+        self.user_agents: list[str | None] = []
         self.uploads: list[bytes] = []
         self.beats: list[Body] = []
         self.saved: set[tuple[str, str]] = set()
@@ -66,9 +68,13 @@ class Station:
             return self.status, self.pairing
         if path == BEAT:
             self.beats.append(body)
+            if body["pending_count"] > 1_000_000:
+                return 422, {}
             oldest = body.get("oldest_pending_at")
-            if oldest and datetime.fromisoformat(oldest) > (
-                (self.server_now or self.now) + timedelta(minutes=10)
+            if oldest and not (
+                datetime(2000, 1, 1, tzinfo=UTC)
+                <= datetime.fromisoformat(oldest)
+                <= (self.server_now or self.now) + timedelta(minutes=10)
             ):
                 return 422, {}
             return self.beat_status, {}
@@ -148,6 +154,7 @@ def serving(station: Station) -> Iterator[None]:
             data = self.rfile.read(int(self.headers["Content-Length"]))
             body = json.loads(data)
             station.calls.append((self.path, self.headers.get("Authorization"), body))
+            station.user_agents.append(self.headers.get("User-Agent"))
             status, reply = station.respond(self.path, body, data)
             if self.path == READINGS and station.lose_reply:
                 return
@@ -302,6 +309,55 @@ def test_144_offline_polls_in_old_archive_arrive_oldest_first(station: Station) 
     )
 
 
+def test_station_requests_send_the_versioned_user_agent(station: Station) -> None:
+    station.poll(0)
+    assert station.pair() == station.push() == 0
+    assert station.user_agents == ["barrels-station-sender/0.1.0"] * 3
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("url", None), ("organisation_id", "org_other"), ("binding_id", "station-2")],
+)
+def test_receipts_require_the_same_destination(
+    station: Station, field: str, value: str | None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0)
+    assert station.pair() == station.push() == 0
+    capsys.readouterr()
+    calls = station.calls.copy()
+    state = json.loads(station.state.read_text())
+    state[field] = (
+        value if value is not None else station.url.replace("127.0.0.1", "localhost")
+    )
+    station.state.write_text(json.dumps(state))
+    assert station.push() == 1
+    assert station.calls == calls
+    output = capsys.readouterr()
+    assert not output.out
+    assert output.err.count("\n") == 1 and "original pairing" in output.err
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_rotation_keeps_receipts_and_records_the_destination(
+    station: Station, legacy: bool
+) -> None:
+    station.poll(0)
+    assert station.pair() == station.push() == 0
+    if legacy:
+        with closing(sqlite3.connect(station.archive)) as db:
+            db.execute("DROP TABLE IF EXISTS push_destination")
+    station.pairing["device_token"] = NEW_TOKEN
+    assert station.pair("--replace") == station.push() == 0
+    assert len(station.uploads) == 1
+    assert station.calls[-1][:2] == (BEAT, f"Bearer {NEW_TOKEN}")
+    with closing(sqlite3.connect(station.archive)) as db:
+        destination = db.execute(
+            "SELECT api_url, organisation_id, binding_id FROM push_destination"
+        ).fetchone()
+    assert destination == (station.url, "test", "station-1")
+
+
 def test_lost_reply_replays_same_bytes_after_another_poll(station: Station) -> None:
     station.poll(0)
     station.poll(10)
@@ -428,20 +484,46 @@ def test_upload_retry_after_is_kept_across_runs(
         )
     }
     assert station.push() == 1
-    calls = len(station.calls)
+    state = station.state.read_bytes()
     station.now += timedelta(hours=1)
     assert station.push() == 0
-    assert len(station.calls) == calls
+    assert station.calls[-1][0] == BEAT and len(station.beats) == 2
+    assert station.beats[-1]["pending_count"] == 1
     station.now += timedelta(hours=capped - 1, seconds=-1)
     assert station.push() == 0
-    assert len(station.calls) == calls
+    assert len(station.beats) == 3 and len(station.uploads) == 1
+    assert station.state.read_bytes() == state
     station.status = 200
     station.now += timedelta(seconds=1)
     assert station.push() == 0
     assert len(station.saved) == 1
 
 
-@pytest.mark.parametrize("status", [400, 413, 422])
+def test_heartbeat_retry_keeps_the_upload_deadline(station: Station) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    station.status = 429
+    station.headers = {"Retry-After": "600"}
+    assert station.push() == 1
+    station.now += timedelta(minutes=1)
+    station.beat_status = 503
+    station.headers = {"Retry-After": "120"}
+    assert station.push() == 1
+    calls = len(station.calls)
+    station.now += timedelta(minutes=1)
+    assert station.push() == 0
+    assert len(station.calls) == calls
+    station.now += timedelta(minutes=1)
+    station.beat_status = 200
+    assert station.push() == 0
+    assert len(station.beats) == 3 and len(station.uploads) == 1
+    station.now += timedelta(minutes=7)
+    station.status = 200
+    assert station.push() == 0
+    assert len(station.saved) == 1
+
+
+@pytest.mark.parametrize("status", [413, 422])
 def test_only_the_bad_reading_in_500_is_set_aside_with_a_reason(
     station: Station, status: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -581,6 +663,27 @@ def test_heartbeat_omits_a_future_oldest_time(
     assert "oldest_pending_at" not in station.beats[-1]
 
 
+def test_heartbeat_caps_the_pending_count(
+    station: Station, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    monkeypatch.setattr(Queue, "pending", lambda self: (1_000_001, START.isoformat()))
+    assert station.push() == 0
+    assert station.beats[-1]["pending_count"] == 1_000_000
+
+
+@pytest.mark.parametrize("minute, omitted", [(-1, True), (0, False)])
+def test_heartbeat_respects_the_oldest_time_floor(
+    station: Station, minute: int, omitted: bool
+) -> None:
+    floor = datetime(2000, 1, 1, tzinfo=UTC)
+    station.poll(int((floor - START).total_seconds() // 60) + minute)
+    assert station.pair() == station.push() == 0
+    assert station.beats[-1]["pending_count"] == 1
+    assert ("oldest_pending_at" not in station.beats[-1]) is omitted
+
+
 def test_retry_waits_for_corrected_clock_while_new_readings_go_on(
     station: Station,
 ) -> None:
@@ -656,17 +759,20 @@ def test_failed_rename_preserves_the_working_pairing(
         raise OSError
 
     monkeypatch.setattr(os, "replace", fail)
-    station.pairing["device_token"] = "bdt_abcd1234_new_test_secret"
+    station.pairing["device_token"] = NEW_TOKEN
     assert station.pair("--replace") == 1
     assert station.state.read_bytes() == previous
 
 
-def test_short_token_is_never_printed(
-    station: Station, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("token", ["key_" + "t" * 43, "bdt_" + "t" * 31])
+def test_unexpected_token_is_never_saved_or_printed(
+    station: Station, token: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    station.pairing["device_token"] = "short"
-    station.pair()
-    assert "short" not in capsys.readouterr().out
+    station.pairing["device_token"] = token
+    assert station.pair() == 1
+    assert not station.state.exists()
+    output = capsys.readouterr()
+    assert not output.out and token not in output.err
 
 
 def test_code_on_command_line_is_rejected_without_echo(
@@ -755,20 +861,17 @@ def test_refused_pairing_keeps_old_state(station: Station, status: int) -> None:
 
 
 def test_connection_refused_keeps_readings_and_defers_the_next_call(
-    station: Station,
+    station: Station, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     station.poll(0)
     assert station.pair() == 0
-    with socket.socket() as unavailable:
-        unavailable.bind(("127.0.0.1", 0))
-        port = unavailable.getsockname()[1]
-        state = json.loads(station.state.read_text())
-        state["url"] = f"http://127.0.0.1:{port}"
-        station.state.write_text(json.dumps(state))
+    with monkeypatch.context() as patch:
+
+        def refuse(*args: object, **kwargs: object) -> None:
+            raise ConnectionRefusedError
+
+        patch.setattr(socket, "create_connection", refuse)
         assert station.push() == 1
-    state = json.loads(station.state.read_text())
-    state["url"] = station.url
-    station.state.write_text(json.dumps(state))
     station.push()
     assert len(station.calls) == 1
     station.now += timedelta(hours=1)
@@ -828,19 +931,18 @@ def test_many_refused_readings_in_front_do_not_stop_the_good_ones(
     assert all(reported.count(f"set aside BAD{i} ") == 1 for i in range(40))
 
 
-@pytest.mark.parametrize("status", [400, 422])
 def test_a_wholly_refused_batch_is_kept_with_reasons_and_newer_ones_go_on(
-    station: Station, status: int, capsys: pytest.CaptureFixture[str]
+    station: Station, capsys: pytest.CaptureFixture[str]
 ) -> None:
     station.poll(0, "\n".join(f"T{i} 1 G" for i in range(500)))
     assert station.pair() == 0
-    station.status = status
+    station.status = 422
     assert station.push() == 0
     assert station.beats[-1]["pending_count"] == 0
     assert capsys.readouterr().err.count("set aside") == 500
     with closing(sqlite3.connect(station.archive)) as db:
         kept = db.execute("SELECT result, count(*) FROM push_delivery").fetchone()
-        assert kept == (f"HTTP {status}", 500)
+        assert kept == ("HTTP 422", 500)
     calls = len(station.uploads)
     assert station.push() == 0
     assert len(station.uploads) == calls
@@ -849,6 +951,20 @@ def test_a_wholly_refused_batch_is_kept_with_reasons_and_newer_ones_go_on(
     station.poll(10)
     assert station.push() == 0
     assert len(station.saved) == 1
+
+
+def test_upload_400_retries_the_batch(station: Station) -> None:
+    station.poll(0, "AT 1 G\nRH 2 G")
+    assert station.pair() == 0
+    station.status = 400
+    assert station.push() == 1
+    assert len(station.uploads) == 1
+    assert station.beats[-1]["pending_count"] == 2
+    station.status = 200
+    station.now += timedelta(minutes=1)
+    assert station.push() == 0
+    assert station.uploads[0] == station.uploads[1]
+    assert len(station.saved) == 2
 
 
 def test_refusals_mixed_with_good_readings_are_all_settled_in_one_run(

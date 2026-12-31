@@ -59,13 +59,15 @@ The excluded count applies to that run only.
 - **Waiting** keeps unconfirmed readings for retry. Exit 1 reports failure.
   The collector's back-off is capped at one hour. An upload 429 can
   schedule a wait of up to 26 hours using the server's `Retry-After`.
+  During an upload wait, heartbeats continue on scheduled runs.
+  An upload 400 keeps the batch waiting for retry.
   Status 0 means there was no usable response.
 - **Stopped** follows a 401. Exit 3 persists across restarts when the stop is
   saved. If the journal reports a failed save, stop the push timer and free
   space. Obtain a new code for the same organisation and station and run
   `pair` with `--replace`. After confirming delivery, revoke the old device
   if still active. Polls continue independently.
-- **Set aside** means a single reading was refused (400, 413 or 422) or
+- **Set aside** means a single reading was refused (413 or 422) or
   exceeds the size limit. It stays in the archive with the reason in
   `push_delivery.result`, is named in the journal and is excluded from
   `pending=N`. The run also prints `refused=N`. A corrected logger line

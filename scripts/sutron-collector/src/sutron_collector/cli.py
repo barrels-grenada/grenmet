@@ -25,7 +25,7 @@ from sutron_collector.push_client import (
     Device,
     Refusal,
 )
-from sutron_collector.push_queue import Queue
+from sutron_collector.push_queue import Queue, match_destination
 from sutron_collector.store import ObservationStore
 from sutron_collector.surface_export import render_surface_csv, surface_filename
 from sutron_collector.transport import SerialSettings, SerialTransport
@@ -221,8 +221,9 @@ def _pair(args: argparse.Namespace, old: Device | None) -> int:
     ):
         print("Replacement must match the paired station.", file=sys.stderr)
         return 1
-    prefix = device.device_token.removeprefix("bdt_")[:8]
-    if prefix == device.device_token or code in prefix:
+    token = device.device_token
+    prefix = token[4:12]
+    if not token.startswith("bdt_") or len(token) < 4 + 32 or code in prefix:
         print("Pairing failed: unexpected token form.", file=sys.stderr)
         return 1
     _save(args.state_file, device)
@@ -245,15 +246,10 @@ def _push(
             "Pair again with --replace to set the archive station ID.", file=sys.stderr
         )
         return 1
-    seconds = clock().timestamp()
-    retry_limit = MAX_UPLOAD_DELAY if device.upload_limited else MAX_BACKOFF
-    if seconds < device.retry_at <= seconds + retry_limit:
-        print("Waiting for retry.")
-        return 0
     client = Client(device.url, args.allow_local_http)
     since = datetime.fromisoformat(args.since) if args.since else None
-    failures: list[Refusal] = []
-    upload_limit: Refusal | None = None
+    upload_error: Refusal | None = None
+    heartbeat_error: Refusal | None = None
     with args.store.open("rb") as archive:
         fcntl.flock(archive, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(sqlite3.connect(args.store)) as db:
@@ -264,23 +260,39 @@ def _push(
             if first is not None and (first != station_id or last != station_id):
                 print("The archive does not match the paired station.", file=sys.stderr)
                 return 1
+            if not match_destination(db, device):
+                print(
+                    "Use the original pairing or follow the archive move instructions.",
+                    file=sys.stderr,
+                )
+                return 1
+            seconds = clock().timestamp()
+            retry_at = device.retry_at
+            upload_wait = device.upload_limited and (
+                seconds < retry_at <= seconds + MAX_UPLOAD_DELAY
+            )
+            if device.upload_limited:
+                retry_at = device.heartbeat_retry_at
+            if seconds < retry_at <= seconds + MAX_BACKOFF:
+                print("Waiting for retry.")
+                return 0
             queue = Queue(db, since, station_id)
-            try:
-                queue.drain(client, device, clock())
-            except Refusal as error:
-                failures.append(error)
-                if error.status == 429:
-                    upload_limit = error
+            if not upload_wait:
+                try:
+                    queue.drain(client, device, clock())
+                except Refusal as error:
+                    upload_error = error
             if queue.refused:
                 print(f"refused={queue.refused}, kept with the reason for each")
-            if not failures or failures[0].status != 401:
+            if upload_error is None or upload_error.status != 401:
                 count, oldest = queue.pending()
                 print(f"pending={count}")
                 omit_oldest = queue.too_early(oldest, clock())
                 try:
                     client.heartbeat(device, count, oldest, omit_oldest=omit_oldest)
                 except Refusal as error:
-                    failures.append(error)
+                    heartbeat_error = error
+    failures = [error for error in (upload_error, heartbeat_error) if error is not None]
     if any(error.status == 401 for error in failures):
         print("Stopped (401). Pair again with --replace.", file=sys.stderr)
         device.stopped = True
@@ -297,19 +309,34 @@ def _push(
         backoff = min(
             MAX_BACKOFF, 30 * 2 ** min(device.failures, 7) * (1 + jitter() / 4)
         )
-        delay = max(backoff, *(error.delay(now) for error in failures))
-        if upload_limit is not None:
-            delay = max(delay, upload_limit.delay(now, MAX_UPLOAD_DELAY))
         device.failures += 1
-        device.retry_at = now.timestamp() + delay
-        device.upload_limited = delay > MAX_BACKOFF
+        if upload_error is not None and upload_error.status == 429:
+            delay = max(backoff, upload_error.delay(now, MAX_UPLOAD_DELAY))
+            device.retry_at = now.timestamp() + delay
+            device.upload_limited = upload_wait = True
+        if upload_wait:
+            device.heartbeat_retry_at = (
+                now.timestamp() + max(backoff, heartbeat_error.delay(now))
+                if heartbeat_error is not None
+                else 0
+            )
+        else:
+            delay = max(backoff, *(error.delay(now) for error in failures))
+            device.retry_at = now.timestamp() + delay
+            device.upload_limited = False
+            device.heartbeat_retry_at = 0
         _save(args.state_file, device)
         print(f"Retry scheduled (status {failures[0].status}).", file=sys.stderr)
         return 1
-    if device.failures:
+    if upload_wait:
+        if device.heartbeat_retry_at:
+            device.heartbeat_retry_at = 0
+            _save(args.state_file, device)
+    elif device.failures:
         device.failures = 0
         device.retry_at = 0
         device.upload_limited = False
+        device.heartbeat_retry_at = 0
         _save(args.state_file, device)
     return 0
 

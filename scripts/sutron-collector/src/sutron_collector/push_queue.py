@@ -3,13 +3,14 @@
 import sqlite3
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sutron_collector.push_client import Client, Device, Refusal, encode
 
 LIMIT = 256 * 1024
 MAX_AGE = timedelta(days=90)
 MAX_AHEAD = timedelta(minutes=10)
+MIN_HEARTBEAT_TIME = datetime(2000, 1, 1, tzinfo=UTC)
 PREFIX = b'{"readings":['
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS push_delivery (
@@ -26,6 +27,24 @@ WHERE (d.result IS NULL OR d.result IN ('retry', 'waiting', 'old')
        OR d.raw_line != o.raw_line)
 AND o.station_id = ?
 """
+
+
+def match_destination(db: sqlite3.Connection, device: Device) -> bool:
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS push_destination (
+            id INTEGER PRIMARY KEY CHECK (id = 1), api_url TEXT NOT NULL,
+            organisation_id TEXT NOT NULL, binding_id TEXT NOT NULL
+        )
+        """)
+    destination = (device.url.rstrip("/"), device.organisation_id, device.binding_id)
+    current = db.execute(
+        "SELECT api_url, organisation_id, binding_id FROM push_destination WHERE id = 1"
+    ).fetchone()
+    if current is not None:
+        return tuple(current) == destination
+    with db:
+        db.execute("INSERT INTO push_destination VALUES (1, ?, ?, ?)", destination)
+    return True
 
 
 @dataclass
@@ -90,7 +109,7 @@ class Queue:
     def too_early(self, oldest: str | None, now: datetime) -> bool:
         if oldest is None:
             return False
-        if datetime.fromisoformat(oldest) > now + MAX_AHEAD:
+        if not MIN_HEARTBEAT_TIME <= datetime.fromisoformat(oldest) <= now + MAX_AHEAD:
             print(f"check clock {oldest}", file=sys.stderr)
             return True
         return oldest in self.early
@@ -145,7 +164,7 @@ class Queue:
             except KeyError, TypeError, ValueError:
                 raise Refusal() from None
         except Refusal as error:
-            if error.status not in (400, 413, 422):
+            if error.status not in (413, 422):
                 raise
             early = [row for idx, row in enumerate(rows) if idx in error.early]
             if early:

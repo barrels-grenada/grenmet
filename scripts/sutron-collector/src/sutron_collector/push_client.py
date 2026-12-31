@@ -76,6 +76,7 @@ class Device:
     failures: int = 0
     retry_at: float = 0
     upload_limited: bool = False
+    heartbeat_retry_at: float = 0
 
     def __post_init__(self) -> None:
         if not all((self.device_id, self.organisation_id, self.binding_id)):
@@ -116,7 +117,10 @@ class Client:
         self.secure = parts.scheme == "https"
 
     def post(self, route: str, body: bytes, token: str = "") -> dict[str, Any]:
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": f"barrels-station-sender/{VERSION}",
+        }
         if token:
             headers["Authorization"] = f"Bearer {token}"
         kind = (
@@ -172,7 +176,7 @@ class Client:
     ) -> None:
         body: dict[str, str | int | None] = {
             "agent_version": VERSION,
-            "pending_count": count,
+            "pending_count": min(count, 1_000_000),
         }
         if not omit_oldest:
             body["oldest_pending_at"] = oldest

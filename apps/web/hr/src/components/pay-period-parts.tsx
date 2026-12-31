@@ -32,7 +32,7 @@ import type { IssueBlocker } from "@/lib/pay-issue-blockers";
 import type { PayFile } from "@/lib/pay-period-shared";
 import {
   dayOf,
-  LINE_KIND_LABEL,
+  lineOrigin,
   PAY_FILE_WORDS,
   PAY_FILES,
   PERIOD_DONE,
@@ -319,7 +319,7 @@ export function PayLines({
             <p className="text-muted-foreground">
               {[
                 line.work_date ? formatRecordDate(line.work_date) : null,
-                LINE_KIND_LABEL[line.line_kind],
+                lineOrigin(line),
                 line.run_kind === "ADJUSTMENT"
                   ? "corrects an earlier period"
                   : null,

@@ -120,7 +120,10 @@ describe("report something", () => {
 
   it("says when somebody sent too many", async () => {
     refuse(429, "Too many tickets in one hour. Try again later.");
-    expect(await (await send(FORM)).json()).toMatchObject({
+    const response = await send(FORM);
+    // A refusal is no fault: monitoring counts every 502.
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
       kind: "failed",
       message: expect.stringContaining("many in the last hour"),
     });
@@ -174,7 +177,7 @@ describe("the steps of a ticket", () => {
     answer = () => Response.json(null);
     expect(
       await (await take("pass-on", { ...V, kind: "other" })).json()
-    ).toMatchObject({ kind: "ok", to: "/tickets" });
+    ).toMatchObject({ gone: true, kind: "ok", to: "/tickets" });
   });
 
   it("says when somebody was first", async () => {
@@ -188,11 +191,14 @@ describe("the steps of a ticket", () => {
   });
 
   it.each([
-    [403, "forbidden"],
-    [404, "failed"],
-  ])("says that nothing was saved after a %i", async (status, kind) => {
+    [403, "forbidden", 403],
+    [404, "failed", 422],
+    [422, "failed", 422],
+  ])("says that nothing was saved after a %i", async (status, kind, ours) => {
     refuse(status, "No");
-    expect(await (await take("withdraw", V)).json()).toMatchObject({
+    const response = await take("withdraw", V);
+    expect(response.status).toBe(ours);
+    expect(await response.json()).toMatchObject({
       kind,
       message: expect.stringContaining("Nothing was saved"),
     });

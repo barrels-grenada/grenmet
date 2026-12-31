@@ -8,11 +8,13 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const goTo = vi.hoisted(() => vi.fn());
+const leaveFor = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/next-page", async () => ({
   ...(await vi.importActual<typeof import("@/lib/next-page")>(
     "@/lib/next-page"
   )),
   goTo,
+  leaveFor,
 }));
 
 import { KeptForm } from "./kept-form";
@@ -99,6 +101,43 @@ describe("KeptForm", () => {
       remark: "A long day",
       intent: "send",
     });
+  });
+
+  it("leaves a page that the person may not see any more, whatever is typed there", async () => {
+    goTo.mockClear();
+    render(
+      <>
+        <KeptForm action="/api/tickets/1/write">
+          <textarea aria-label="Message" name="text" />
+        </KeptForm>
+        <KeptForm action="/api/tickets/1/pass-on">
+          <input aria-label="Reason" name="reason" />
+          <button type="submit">Pass on</button>
+        </KeptForm>
+      </>
+    );
+    const message = screen.getByLabelText("Message");
+    const reason = screen.getByLabelText("Reason");
+    fireEvent.input(message, { target: { value: "Which printer?" } });
+    fireEvent.input(reason, { target: { value: "Not ours" } });
+    expect(leaving()).toBe(true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => {
+        // Typed while the answer was on its way.
+        fireEvent.input(reason, { target: { value: "Not ours at all" } });
+        const said = { gone: true, kind: "ok", message: "Ok", to: "/tickets" };
+        return Promise.resolve(Response.json(said, { status: 201 }));
+      })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pass on" }));
+    await waitFor(() =>
+      expect(leaveFor).toHaveBeenCalledWith(
+        new URL("/tickets", window.location.href).href
+      )
+    );
+    expect(goTo).not.toHaveBeenCalled();
+    expect(leaving()).toBe(false);
   });
 
   it("leaves the page after a success, also when it stands on #new", async () => {

@@ -38,6 +38,7 @@ export function refusal(error: unknown): ActionResult {
       case 404:
         return {
           kind: "failed",
+          refused: true,
           message:
             "Nothing was saved: you can no longer open this ticket. It may be with another team now.",
         };
@@ -51,11 +52,13 @@ export function refusal(error: unknown): ActionResult {
       case 422:
         return {
           kind: "failed",
+          refused: true,
           message: "Nothing was saved. Check what you filled in.",
         };
       case 429:
         return {
           kind: "failed",
+          refused: true,
           message:
             "You sent many in the last hour, so this one was not sent. Your text is still here. Wait a while, then send it again.",
         };

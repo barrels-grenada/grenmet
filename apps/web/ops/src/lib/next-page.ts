@@ -16,6 +16,11 @@ export function nextPage(to: string | undefined, here: string): string {
   return next.href;
 }
 
+/** Leaves the page for good: the way back does not lead to it. */
+export function leaveFor(address: string) {
+  window.location.replace(address);
+}
+
 /** Leaves the page. Apart, so a check can see where a form goes. */
 export function goTo(address: string) {
   window.location.assign(address);

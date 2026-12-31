@@ -25,8 +25,10 @@ async function run(
 ): Promise<ActionResult> {
   try {
     const ticket = await step();
-    const to = ticket ? pageOf(ticket.id) : "/tickets";
-    return { kind: "ok", message: TICKET_SUBJECT[form], to };
+    const message = TICKET_SUBJECT[form];
+    return ticket
+      ? { kind: "ok", message, to: pageOf(ticket.id) }
+      : { gone: true, kind: "ok", message, to: "/tickets" };
   } catch (error) {
     return refusal(error);
   }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
 import { WriterField } from "@/components/writer";
 import type { Again } from "@/lib/actions";
-import { goTo, nextPage } from "@/lib/next-page";
+import { goTo, leaveFor, nextPage } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
 
@@ -34,6 +34,8 @@ export interface Stay {
 
 interface Answer {
   again?: Again;
+  /** Saving it took the page away from this person. */
+  gone?: boolean;
   kind?: string;
   message?: string;
   to?: string;
@@ -286,6 +288,12 @@ export function KeptForm({
         stay !== undefined,
         last
       );
+      if (answer?.kind === "ok" && answer.gone) {
+        // Whatever still stands here has nowhere to go, so nothing asks to stay.
+        unsaved.clear();
+        leaveFor(nextPage(answer.to, window.location.href));
+        return;
+      }
       const same = typed() === sent;
       if (answer?.kind === "ok" && same && !stay) {
         wentIn(form, answer.to);

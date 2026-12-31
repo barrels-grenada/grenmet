@@ -24,13 +24,8 @@ the reports and rounds that are their own. Whoever holds `setup.read` works with
 airport. The list alone gives nothing: the role is checked on every request. A person who
 gets a Security role back finds the airports that were chosen before.
 
-Known limits. A supervisor can place a person who also works at another airport, and that
-ends the post they had there: somebody stands at one post. Report numbers count for the whole
-organisation, so a gap shows that others wrote reports. The change
-history hides whom and where from everybody without `audit.view_sensitive`, the security
-manager included. Readers of the platform's whole log still see who changed something and
-when, and a guard who takes a post is that person. A platform superuser sees all values. What
-was written is in no history.
+A person stands at one post, so a new post ends the one before, also at another airport.
+Report numbers count for the whole organisation.
 
 ## Roles, routes and keys
 
@@ -99,8 +94,8 @@ record, which can include later changes.
 
 ## Records and people
 
-Officers read a handover without the number of reports. The change history leaves out every name of a place, text, reason and kind of report. A
-deleted account ends its open post and round and leaves the list of airports; the records keep its id, which then names
+Officers read a handover without the number of reports. A deleted
+account ends its open post and round and leaves the list of airports; the records keep its id, which then names
 nobody. The personal data download says that these records belong to the organisation.
 
 S.R.O. 9 of 2026 (Civil Aviation Security Regulations), regulation 44, asks an aerodrome

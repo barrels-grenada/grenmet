@@ -13,6 +13,7 @@ from src.auth.onboarding_schemas import AdminReasonText
 from src.models import BaseModel, UtcDateTime
 from src.organisations.models import (
     GrantInactiveReason,
+    JoinRequestStatus,
     MembershipRole,
     MembershipStatus,
     OrganisationKind,
@@ -122,6 +123,51 @@ class InvitationPublic(BaseModel):
 
 class InvitationAccept(BaseModel):
     token: str = Field(min_length=10, max_length=200)
+
+
+class JoinRequestCreate(BaseModel):
+    organisation: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)
+    ] = Field(description="The organisation's name, or its code.")
+    app: str | None = Field(
+        default=None,
+        max_length=50,
+        description="Key of the app the person could not open. Unknown keys are ignored.",
+    )
+
+
+class MyJoinRequestPublic(BaseModel):
+    """The person's own request. It repeats what they typed and never says whether an
+    organisation was found."""
+
+    id: str
+    typed_name: str
+    app_label: str | None = None
+    status: JoinRequestStatus
+    created_at: UtcDateTime
+
+
+class JoinRequestPublic(BaseModel):
+    """One open request, as the organisation's owners and admins see it."""
+
+    id: str
+    user_id: uuid.UUID
+    full_name: str | None = None
+    email: str
+    app_label: str | None = None
+    already_member: bool
+    created_at: UtcDateTime
+
+
+class JoinRequestAdminPublic(JoinRequestPublic):
+    """Control-plane row: also what was typed, and the organisation when one was found."""
+
+    typed_name: str
+    organisation: OrganisationSummary | None = None
+
+
+class JoinRequestDecide(BaseModel):
+    accept: bool
 
 
 class OrganisationAdminPublic(OrganisationSummary):
@@ -388,6 +434,8 @@ class RoleBundlePublic(BaseModel):
     product: str
     permissions: list[str]
     grantable: bool  # the caller holds every key and the product's team-manage key
+    #: Giving or ending it is refused until the caller's session has two-step sign-in.
+    needs_two_step: bool
 
 
 class MembershipGrantCreate(BaseModel):

@@ -1,4 +1,5 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
+import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import {
   MAIN_CONTENT_ID,
   SkipLink,
@@ -39,24 +40,21 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
     <>
       <SkipLink />
       <main
-        className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
+        className="flex min-h-dvh flex-col justify-center p-6"
         id={MAIN_CONTENT_ID}
       >
-        <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
-        <p className="text-muted-foreground" role="alert">
-          Your session may have ended or the sign-in link may have expired. Try
-          again, or contact the Grenada Meteorological Service if it keeps
-          happening.
-        </p>
-        <a
-          className="hover:bg-muted w-fit rounded-md border px-3 py-1.5 text-sm"
-          href={start}
+        <SignInNotFinished
+          app="GMS Pro"
+          help="Contact the Grenada Meteorological Service if it keeps happening."
+          retryHref={start}
         >
-          Try again
-        </a>
-        <a className="text-sm underline underline-offset-4" href={ALERTS_URL}>
-          Read warnings without signing in
-        </a>
+          <a
+            className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+            href={ALERTS_URL}
+          >
+            Read warnings without signing in
+          </a>
+        </SignInNotFinished>
       </main>
     </>
   );

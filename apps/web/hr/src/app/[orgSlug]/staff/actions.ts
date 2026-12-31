@@ -72,7 +72,11 @@ export async function addStaffAction(
   });
   if (outcome.ok) {
     revalidatePath(`/${orgSlug}/staff`);
-    return { status: "done", message: outcome.result.message };
+    return {
+      addedId: outcome.result.user_id,
+      message: outcome.result.message,
+      status: "done",
+    };
   }
   if (outcome.reason === "refused") {
     return { status: "error", message: outcome.message };

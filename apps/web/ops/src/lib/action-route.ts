@@ -10,6 +10,7 @@ import {
   DRAFT_PATH_COOKIE,
   draftCookies,
   SIGNED_OUT_REASON,
+  sentence,
 } from "@/lib/draft";
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody } from "@/lib/inputs";
@@ -36,6 +37,12 @@ const STATUS: Record<ActionResult["kind"], number> = {
   unsure: 502,
 };
 
+/** 502 only for a fault: monitoring counts it, and a refused form is none. */
+function statusOf(result: ActionResult): number {
+  return result.kind === "failed" && result.refused ? 422 : STATUS[result.kind];
+}
+
+/** As the API or the field check worded it: a draft keeps only listed reasons. */
 export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
@@ -46,7 +53,7 @@ export interface Refusal {
   message: string;
   /** What the record says now, when somebody else changed it. */
   now?: { label: string; text: string }[];
-  /** What was posted; null when it was too long to read. */
+  /** What the current writer posted, or null if it was too long or had no matching writer. */
   raw: unknown;
   status: number;
 }
@@ -120,8 +127,12 @@ async function validateAndRun<S extends z.ZodType>(
 ): Promise<Outcome> {
   const refusal = notOpenedBy(raw, userId);
   if (refusal) {
-    const status = STATUS[refusal.kind];
-    return { invalid: false, own: null, result: refusal, status };
+    return {
+      invalid: false,
+      own: null,
+      result: refusal,
+      status: statusOf(refusal),
+    };
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -130,7 +141,7 @@ async function validateAndRun<S extends z.ZodType>(
     return { invalid: true, own: raw, result, status: 422 };
   }
   const result = await run(parsed.data);
-  return { invalid: false, own: raw, result, status: STATUS[result.kind] };
+  return { invalid: false, own: raw, result, status: statusOf(result) };
 }
 
 /** The page a script opens next: the one the action named, or, for a form that
@@ -152,7 +163,7 @@ function answerJson(
   const answer = NextResponse.json(
     {
       kind: result.kind,
-      message: messageOf(result),
+      message: sentence(messageOf(result)),
       ...(result.kind === "conflict" && result.again
         ? { again: result.again }
         : {}),
@@ -221,7 +232,7 @@ export async function handleAction<S extends z.ZodType>(
   }
   if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
     return answerRefused({
-      message: NOT_SHOWN[result.kind] ?? messageOf(result),
+      message: sentence(NOT_SHOWN[result.kind] ?? messageOf(result)),
       now: nowOf(result),
       // Never show one person's words to another.
       raw: own,
@@ -335,7 +346,8 @@ function setFlash(
   response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
     httpOnly: true,
     maxAge: FLASH_MAX_AGE,
-    path,
+    // A cookie belongs to a page, not to a place on it.
+    path: path.split(AFTER_PATH, 1)[0],
     sameSite: "lax",
     secure: isSecure(request),
   });

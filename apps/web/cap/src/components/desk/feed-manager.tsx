@@ -16,9 +16,9 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { createFeed, deleteFeed, updateFeed } from "@/app/desk/feeds/actions";
-import { grenadaTime } from "@/components/desk/desk-panels";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import { FeedSecurityFlag } from "@/components/desk/feed-security-flag";
+import { grenadaTime } from "@/lib/desk/board-time";
 import type { DeskError } from "@/lib/desk/errors";
 import { pageAccount } from "@/lib/desk/page-account";
 

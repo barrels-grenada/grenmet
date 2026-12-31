@@ -12,6 +12,7 @@ import {
   inputClass,
   labelClass,
   primaryButtonClass,
+  quietActionClass,
   textLinkClass,
 } from "@/components/form-styles";
 import { OrDivider } from "@/components/or-divider";
@@ -62,13 +63,6 @@ export function SignInForm({
 
   return (
     <div className="space-y-6">
-      {needsCode ? null : (
-        <>
-          <GoogleSignInLink returnTo={returnTo} />
-          <OrDivider />
-        </>
-      )}
-
       <form action={formAction} className="space-y-5">
         <input name="returnTo" type="hidden" value={returnTo ?? ""} />
         <input name="appName" type="hidden" value={appName ?? ""} />
@@ -153,12 +147,19 @@ export function SignInForm({
         ) : null}
         {!needsCode && codeHref ? (
           <p className="text-center">
-            <Link className={`${textLinkClass} text-body-sm`} href={codeHref}>
+            <Link className={quietActionClass} href={codeHref}>
               Email me a code instead
             </Link>
           </p>
         ) : null}
       </form>
+
+      {needsCode ? null : (
+        <>
+          <OrDivider />
+          <GoogleSignInLink returnTo={returnTo} />
+        </>
+      )}
     </div>
   );
 }

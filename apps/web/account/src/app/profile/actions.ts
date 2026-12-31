@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus, setMyUsername } from "@/lib/account-username-api";
+import { setNewsletter } from "@/lib/newsletter-api";
 import { ACCOUNT_FIELD, accountRefusal } from "@/lib/page-account";
 import type {
   AddressFormState,
@@ -63,6 +64,24 @@ function nameProblem(value: string, which: "first" | "last"): string | null {
 }
 
 /**
+ * The newsletter box of the first-sign-in flow. An unticked box changes nothing (a
+ * person may be on the list already), and a failure never keeps a name from being
+ * saved: the switch is on the account home too.
+ */
+async function joinNewsletterIfAsked(
+  accessToken: string,
+  formData: FormData
+): Promise<void> {
+  if (!readField(formData, "onboarding")) return;
+  if (readField(formData, "newsletter") !== "on") return;
+  try {
+    await setNewsletter(accessToken, true);
+  } catch (error) {
+    reportError(error, "account-newsletter");
+  }
+}
+
+/**
  * Save the person's own first and last name. The API is the judge of the
  * values; this only refuses an empty or over-long field before calling it.
  * Nothing the person typed is reported.
@@ -111,6 +130,7 @@ export async function saveNameAction(
       values,
     };
   }
+  await joinNewsletterIfAsked(session.accessToken, formData);
   revalidateProfilePages();
   // Inside the first-sign-in flow (#3427) go on to the next step; the target is fixed.
   redirect(

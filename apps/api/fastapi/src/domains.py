@@ -245,6 +245,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "notifications.notifications",
     "organisations.organisations",
     "organisations.push_agents",
+    "organisations.join_requests",
     "feature_flags.feature_flags",
     "contacts.contacts",
     "hazard_library.profiles",
@@ -336,6 +337,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "carpark.me",
     "carpark.org",
     "carpark.public",
+    "carpark.admin",
 )
 
 

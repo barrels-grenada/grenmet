@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/app-name";
 import { BUTTON_SECONDARY } from "@/organiser/styles";
 
 interface OrganiserHeaderProps {
@@ -19,7 +20,7 @@ export function OrganiserHeader({
   return (
     <header className="border-px-rule flex flex-wrap items-start justify-between gap-4 border-b pb-4">
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-px-muted text-sm">Printix organiser</p>
+        <p className="text-px-muted text-sm">{APP_NAME} organiser</p>
         {organisationName ? (
           <p className="text-lg font-semibold break-words">
             {organisationName}

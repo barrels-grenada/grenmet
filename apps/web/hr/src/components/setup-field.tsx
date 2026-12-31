@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DoneMessage } from "@/components/done-message";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 export const SELECT_CLASS =
@@ -18,8 +19,10 @@ export function SetupMessage({ state }: { state: SetupFormState }) {
   if (!state.message) {
     return null;
   }
-  return (
-    <p role={state.status === "error" ? "alert" : "status"}>{state.message}</p>
+  return state.status === "error" ? (
+    <p role="alert">{state.message}</p>
+  ) : (
+    <DoneMessage>{state.message}</DoneMessage>
   );
 }
 

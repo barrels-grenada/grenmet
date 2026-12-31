@@ -225,12 +225,13 @@ async def list_pending_clock_punches(
                 **ClockPunchPublic.model_validate(
                     punch, from_attributes=True
                 ).model_dump(),
+                organisation_id=organisation_id,
                 employee_name=name,
                 site_name=site_name,
                 shift_date=shift_date,
                 shift_code=shift_code,
             )
-            for punch, name, site_name, shift_date, shift_code in rows
+            for punch, name, site_name, shift_date, shift_code, organisation_id in rows
         ],
         count=total,
     )

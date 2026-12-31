@@ -6,6 +6,7 @@
 - An airport's car parks and how full each one is, recorded by staff by hand. Contract: `docs/api/carpark-reference.md`. No payment, fee, ticket or number plate.
 - The database schema `carpark` in the main database: `car_park` and `fullness_record`. Every row carries `organisation_id`, and services filter on it in SQL.
 - The entitlement `carpark` (no organisation has it by default), the `carpark.*` keys in `register.py`, and the sign-in key `app.carpark.access`, held through the role `carpark-member`. Parking roles inside an organisation: `carpark-attendant` (see and record), `carpark-manager` (the same, and add and change), `carpark-team` (give those roles).
+- Who may use Parking, set in Barrels Admin: `access.py`, `admin_router.py`. It gives the parking role and the sign-in role together; `src/ticketing/onboarding.py` is the same idea for Scanner, kept apart so that either product can be removed.
 
 ## Invariants
 - Imports the kernel and the platform, never another product (`tests/test_module_boundaries.py`).

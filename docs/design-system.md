@@ -38,8 +38,8 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   4b. **`elections`** (Elections Grenada, a separate consumer brand) — Source Serif 4 +
       Inter like `signal`, with its own `--el-*` palette; see `docs/design/elections.md`.
   4d. **`auth`** (the shared sign-in at `auth.barrels.gd`, a Barrels platform screen) —
-      the Barrels platform look decided 2026-11-15: the shared Barrels tokens and
-      Inter, like `account`; no Met Office palette or logo. The Met Office sites keep
+      the Barrels "Plain" skin and Manrope, like `barrels` and `account` (`--auth-*` in its
+      `globals.css`, after the generated block); no Met Office palette or logo. The Met Office sites keep
       their own look.
   4c. **`events`** (Barrels Events, a Barrels consumer brand) — Bricolage Grotesque
       (display) + Inter (body); see `docs/design/events.md`.
@@ -52,7 +52,7 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   typography-free — colors only, by the file's own design) are out of scope.
 
   **Phone apps:** an earlier exploration floated one shared "PWA lane" font treatment;
-  it was not adopted. The phone apps under `apps/pwa` (Printix, Shop Keeper, Salesbus,
+  it was not adopted. The phone apps under `apps/pwa` (Scanner, Shop Keeper, Salesbus,
   Janitor) are built on `packages/pwa-kit` and each has its own lane spec in
   `docs/design/`.
 
@@ -71,7 +71,7 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   `monoColumns` prop for this; `gaa-admin`'s `eregister.tsx` already used bare
   `font-mono` throughout and now resolves through the deliberate token instead of the
   browser's generic system-mono stack.
-- Official PDFs, bulletins, forms, and fixed-output documents use Noto Sans through `--brand-font-document` and `font-document`. Forecast, bulletin and outlook PDFs are
+- Official PDFs, bulletins, forms, and fixed-output documents use Noto Sans through `--brand-font-document` and `font-document`; the weather PDFs, except the Climate Bulletin, set their headings in Cabin. Forecast, bulletin and outlook PDFs are
   rendered by FastAPI (WeasyPrint, Noto Sans, `--gm-*` tokens mirrored in
   `src/wxproducts/forecast_pdf.py`); gaa-admin has no in-browser wxproducts print
   layouts left.
@@ -330,7 +330,7 @@ pnpm design-system:audit
 
 ### Account menu (composed)
 
-`AccountMenu` (`@barrelsgd/ui/components/account-menu`) is the corner control every Barrels app shows: a "Sign in" link when signed out, and when signed in a 44 px avatar button that opens the person's name and email, "Manage your Barrels account" (the account app), an optional "Your apps" list and "Sign out". It is presentational: the app reads its own session and env and passes the values and its own `/auth/logout` (or a Server Action) in. Colours come only from semantic tokens, so each lane's theme applies. Bookings is the first app to use it.
+`AccountMenu` (`@barrelsgd/ui/components/account-menu`) is the corner control every Barrels app shows: a "Sign in" link when signed out, and when signed in a 44 px avatar button that opens the person's name and email, "Manage your Barrels account" (the account app), an optional "Your apps" list and "Sign out". It is presentational: the app reads its own session and env and passes the values and its own `/auth/logout` (or a Server Action) in. Colours come only from semantic tokens, so each lane's theme applies. Bookings is the first app to use it. A static site without a session passes `HeaderAccount` (`components/header-account`) instead: it asks the sign-in site for the first name and photo and then draws the same menu.
 
 ---
 
@@ -496,7 +496,7 @@ App-local aliases are acceptable during migration only when they resolve back to
 The next v1 milestone is foundation compliance, not component migration. Apps should converge first on shared colors, typography, spacing, radius, shadows, and light-mode behavior.
 
 Noto Sans is the Barrels design-system default and flows through `--brand-font-sans`
-(`gms`, `docs`, `cap`, `gmsdash`, `admin`; `auth` loads Inter); `gaa-admin` overrides it to Inter by default via its
+(`gms`, `docs`, `cap`, `gmsdash`, `admin`; `auth` loads Manrope); `gaa-admin` overrides it to Inter by default via its
 font-switcher registry (see Confirmed v1 decisions, above). Official bulletins, PDFs, and
 fixed-output documents use Noto Sans through `--brand-font-document` and the
 `font-document` Tailwind alias. (No `--gm-font-document` or `font-gm-document` token
@@ -541,7 +541,7 @@ covers the web apps.
 |---|---|---|
 | `gms` | Public web reference app | Keep this as the lowest-drift public implementation and validate public patterns here first. |
 | `gaa-admin` | Internal dashboard normalization target; hosts the cap/hr/wxwatch/wxproducts/salesbus modules | Preserve operational density while mapping TailAdmin aliases back to design-system tokens. Keep Noto Sans/A4 dimensions inside the wxproducts and hr document modules; the shell itself defaults to Inter. |
-| `auth` | Barrels platform lane (decided 2026-11-15): shared Barrels tokens and Inter, no GMS palette or logo | Align sign-in/sign-up surfaces with design-system radii, shadows, and semantic colors. |
+| `auth` | Barrels platform lane: the "Plain" skin and Manrope, as `barrels` and `account`; no GMS palette or logo | Align sign-in/sign-up surfaces with design-system radii, shadows, and semantic colors. |
 | `docs` | Documentation-template cleanup lane | Keep content-template measurements local until the public shell is rebuilt. |
 | `mbia` | Not yet on the generated foundation block; imports `@barrelsgd/ui/styles/globals` directly | Highest hard-coded-color count outside `gaa-admin`/`docs`; bring under the same audit/doc coverage as the other apps. |
 | `signal` | Not yet on the generated foundation block; imports `@barrelsgd/ui/styles/globals` directly | Uses `Source_Serif_4` instead of the shared sans; carries app-local `--signal-*` tokens unmapped to the design system. |

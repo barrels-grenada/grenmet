@@ -30,6 +30,13 @@ function closesByItself(panel) {
 const grid = document.querySelector(".shared-header-grid");
 if (grid) {
   closesByItself(grid);
+  // Browsers keep the scroll of a closed list; it always opens at the top.
+  grid.addEventListener("toggle", () => {
+    const list = grid.querySelector(".shared-header-grid-list");
+    if (list) {
+      list.scrollTop = 0;
+    }
+  });
 }
 // A button elsewhere on the page can open the app grid: <button data-open-apps>.
 for (const opener of document.querySelectorAll("[data-open-apps]")) {

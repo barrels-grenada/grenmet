@@ -342,9 +342,21 @@ async function handoffResultScreen(
       );
     case "denied":
       return (
-        <Notice title={`You don't have access to ${result.label}`}>
-          Ask an administrator to give your account access, then try again.
-        </Notice>
+        <AuthShell>
+          <AuthHeading title={`You don't have access to ${result.label}`}>
+            Name the organisation you work for. Its administrator decides, and
+            you get an email.
+          </AuthHeading>
+          <a
+            className={PRIMARY_BUTTON}
+            href={`/organisations/join?${new URLSearchParams({ app: request.app })}`}
+          >
+            Ask to join
+          </a>
+          <a className="text-sm underline" href="/">
+            Go to your account
+          </a>
+        </AuthShell>
       );
     default:
       return null;

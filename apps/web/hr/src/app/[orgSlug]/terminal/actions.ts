@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { loadRosterDepartments } from "@/lib/hr-roster";
+import { writeFailureMessage } from "@/lib/hr-setup-write";
 import type { TerminalWrite } from "@/lib/hr-terminal";
 import {
   addTerminalUser,
+  importTerminalPunches,
   loadTerminalMembers,
   loadTerminalUsers,
   removeTerminalUser,
@@ -13,7 +15,12 @@ import {
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requirePageSession } from "@/lib/page-session";
 import { countsSummary } from "@/lib/terminal-format";
-import type { TerminalState } from "@/lib/terminal-state";
+import type { TerminalImportState, TerminalState } from "@/lib/terminal-state";
+import {
+  TERMINAL_FILE_LIMIT_BYTES,
+  TERMINAL_FILE_TOO_LARGE,
+  TERMINAL_NAME_MAX,
+} from "@/lib/terminal-state";
 
 const NO_ACCESS = "You cannot manage terminal punches in this organisation.";
 const UNAVAILABLE = "We could not check this just now. Try again.";
@@ -199,5 +206,56 @@ export async function removeLinkAction(
   return {
     status: "done",
     message: `Removed device ID ${mapping.device_user_id} from ${mapping.employee_name}.`,
+  };
+}
+
+/** Import the log exported from a terminal. The API checks who may, for the department. */
+export async function importPunchesAction(
+  orgSlug: string,
+  departmentId: string,
+  _previous: TerminalImportState,
+  data: FormData
+): Promise<TerminalImportState> {
+  const rawName = data.get("terminal");
+  const terminal = typeof rawName === "string" ? rawName.trim() : "";
+  const refuse = (message: string) => ({ ...error(message), terminal });
+  const checked = await check(orgSlug, departmentId, data);
+  if (!checked.ok) {
+    return { ...checked.state, terminal };
+  }
+  if (!terminal || terminal.length > TERMINAL_NAME_MAX) {
+    return refuse(
+      `Name the terminal in at most ${TERMINAL_NAME_MAX} characters, for example "Main gate".`
+    );
+  }
+  const file = data.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return refuse("Choose the file exported from the terminal.");
+  }
+  if (file.size > TERMINAL_FILE_LIMIT_BYTES) {
+    return refuse(TERMINAL_FILE_TOO_LARGE);
+  }
+  const body = new FormData();
+  body.set("file", file);
+  body.set("department_id", departmentId);
+  body.set("terminal", terminal);
+  const outcome = await importTerminalPunches(checked.accessToken, body);
+  if (!outcome.ok) {
+    if (outcome.reason !== "unavailable") {
+      return refuse(writeFailureMessage(outcome, "file"));
+    }
+    return refuse(
+      outcome.status === 413
+        ? TERMINAL_FILE_TOO_LARGE
+        : "We could not tell whether the file was imported. Upload it again: nothing is imported twice."
+    );
+  }
+  const { duplicates, errors, new_punches, outcomes } = outcome.value;
+  revalidatePath(`/${orgSlug}/terminal`);
+  return {
+    message: `${new_punches} new ${new_punches === 1 ? "punch" : "punches"} imported.`,
+    result: { duplicates, errors, new_punches, outcomes },
+    status: "done",
+    terminal,
   };
 }

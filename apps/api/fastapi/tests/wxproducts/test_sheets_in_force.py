@@ -2,13 +2,18 @@
 
 import json
 from datetime import UTC, datetime
+from functools import partial
 from uuid import uuid4
 
 import pytest
 
 from src import advisory_snapshot
 from src.cap.catalogue import HAZARD_GROUPS
-from src.wxproducts import forecast_pdf
+from src.forecasts.advisories import (
+    IMPACT_FROM_SEVERITY,
+    LIKELIHOOD_FROM_CERTAINTY,
+)
+from src.wxproducts import forecast_pdf, weather_sheet
 from src.wxproducts.schemas import PublicPublishedProduct
 from tests.wxproducts.test_one_page_sheets import (
     alert,
@@ -19,20 +24,21 @@ from tests.wxproducts.test_one_page_sheets import (
 )
 
 TITLES = [event for group in HAZARD_GROUPS for event in group.events]
-NONE_SAID = ("No warning in force", "No small craft advisory")
+NONE_SAID = (
+    "No warning in force",
+    "No alert in force",
+    "No alert was in force",
+    "No small craft advisory",
+)
 
 
 def html(kind: str, values: dict[str, str]) -> str:
     """The sheet's words before layout: fast enough for every title on the list."""
-    build = (
-        forecast_pdf.marine_forecast_context
-        if kind == "marine-forecast"
-        else lambda v, **kw: forecast_pdf.forecast_context(kind, v, **kw)
-    )
-    context = build(values, status="", revision="r1")
-    name = "marine" if kind == "marine-forecast" else "forecast"
-    template = forecast_pdf._environment().get_template(f"{name}.html.j2")
-    return template.render(**context, density="normal")
+    if kind != "marine-forecast":
+        context = forecast_pdf.forecast_context(kind, values, status="", revision="r1")
+    else:
+        context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
+    return forecast_pdf.weather_html(context)
 
 
 @pytest.mark.parametrize("kind", ["evening", "marine-forecast"])
@@ -49,7 +55,7 @@ def test_no_warning_is_said_once_when_nothing_is_in_force():
     page = html(
         "marine-forecast", sheet_values("marine-forecast", long=False, items=[])
     )
-    assert page.count("No warning in force at 6:55 a.m., Thu 24 Sep") == 1
+    assert page.count("No alert in force at 6:55 a.m., Thu 24 Sep") == 1
     assert page.count("No small craft advisory in force at 6:55 a.m., Thu 24 Sep.") == 1
 
 
@@ -223,10 +229,10 @@ def test_very_long_text_loses_no_word(kind, keys):
     page_words = []
     for page in document.pages:
         for box in page._page_box.descendants():
-            # Only what lands above the footer (the 16.5mm bottom margin) counts.
+            # Only what lands above the footer (the 40mm bottom margin) counts.
             if (
                 type(box).__name__ == "TextBox"
-                and box.position_y + box.height <= page.height - 16.5 * 96 / 25.4 + 1
+                and box.position_y + box.height <= page.height - 40 * 96 / 25.4 + 1
                 and box.position_x + box.width <= page.width
             ):
                 page_words += box.text.split()
@@ -245,21 +251,28 @@ def test_the_no_warning_line_is_one_line():
         for box in page._page_box.descendants()
         if type(box).__name__ == "TextBox"
     ]
-    assert "No warning in force at 6:55 a.m., Thu 24 Sep" in boxes
+    assert "No alert in force at 6:55 a.m., Thu 24 Sep" in boxes
 
 
-def test_a_title_that_names_its_own_row_is_printed_once():
+def test_an_official_title_is_not_told_twice_that_it_is_a_warning():
     part = alert("Hurricane Warning")
     values = sheet_values("morning", long=False, items=[part])
     text = printed(render("morning", values))
-    assert text.replace("CAP Hurricane Warning", "").count("Hurricane Warning") == 1
+    assert "Yellow: Hurricane Warning" in text
+    assert "warning: hurricane" not in text.lower()
 
 
 @pytest.mark.parametrize(
     ("end", "expected"),
     [
-        ("2026-09-25T00:00", "until 12:00 midnight at the end of Thu 24 Sep"),
-        ("2026-09-25T07:00", "until 7:00 a.m., Fri 25 Sep"),
+        (
+            "2026-09-25T00:00",
+            "7:00 a.m., Thu 24 Sep to 12:00 midnight at the end of Thu 24 Sep",
+        ),
+        (
+            "2026-09-25T07:00",
+            "7:00 a.m., Thursday 24 September to 7:00 a.m., Friday 25 September 2026",
+        ),
     ],
 )
 def test_the_valid_line_names_the_day_of_a_midnight_like_the_period(end, expected):
@@ -333,8 +346,8 @@ def test_an_all_clear_says_so_in_its_title():
         "notice": "All clear",
     }
     text = printed(render("flood", values))
-    assert "All clear · Flood / Heavy Rain" in text
-    assert "Heavy Rain alert" not in text
+    assert "ALL CLEAR: FLOOD / HEAVY RAIN" in text
+    assert "alert: flood" not in text.lower()
 
 
 def test_sectors_are_printed_once_in_words():
@@ -342,8 +355,8 @@ def test_sectors_are_printed_once_in_words():
         "sectors": "marine,tourism"
     }
     context = forecast_pdf.bulletin_context("marine", values, status="", revision="r")
-    assert "marine,tourism" not in dict(context["details"]).values()
-    assert context["sectors"]
+    assert dict(context["facts"])["Sectors"] == "Tourism & outdoors, Marine"
+    assert "marine,tourism" not in dict(context["facts"]).values()
 
 
 @pytest.mark.parametrize("value", ["0001-01-01T00:00", "9999-12-31T23:59"])
@@ -351,7 +364,7 @@ def test_a_time_at_the_end_of_the_calendar_stops_no_sheet(value):
     broken = alert("Flood", validFrom=value, validTo=value, issuedAt=value)
     values = sheet_values("morning", long=False, items=[broken])
     assert "Until further notice" in html("morning", values)
-    assert forecast_pdf._span_text(value, value) == "—"
+    assert weather_sheet.valid_line({"validFrom": value, "validTo": value}) == "—"
 
 
 @pytest.mark.parametrize(
@@ -366,5 +379,145 @@ def test_a_time_at_the_end_of_the_calendar_stops_no_sheet(value):
 def test_a_marine_bulletin_prints_tides_and_sun_on_the_12_hour_clock(stored, expected):
     values = {"level": "Yellow", "highTides": stored, "sunset": "17:52"}
     context = forecast_pdf.bulletin_context("marine", values, status="", revision="r1")
-    tiles = {tile["label"]: tile["value"] for tile in context["tiles"]}
-    assert (tiles["High tides"], tiles["Sunset"]) == (expected, "5:52 p.m.")
+    cells = {cell["label"]: cell["value"] for cell in context["cells"]}
+    assert (cells["High tides"], cells["Sunset"]) == (expected, "5:52 p.m.")
+
+
+@pytest.mark.parametrize("level", ["Green", "Yellow", ""])
+def test_an_all_clear_is_named_at_every_level_and_keeps_the_typed_text(level):
+    # Older issues had other levels, or none.
+    values = sheet_values("flood", long=False, items=[]) | {
+        "level": level,
+        "notice": " All clear",
+        "response": "Stay out of rivers.",
+    }
+    text = printed(render("flood", values))
+    assert "all clear" in text.lower()
+    assert "Stay out of rivers." in text
+    assert not any(word in text for word in weather_sheet.ACTIONS.values())
+
+
+@pytest.mark.parametrize("notice", ["Information", "Update", "Watch", "Advisory"])
+def test_every_notice_is_on_the_page(notice):
+    values = sheet_values("flood", long=False, items=[]) | {
+        "level": "Green",
+        "notice": notice,
+    }
+    assert notice.lower() in printed(render("flood", values)).lower()
+
+
+def test_a_note_to_the_author_is_not_a_unit():
+    values = sheet_values("cyclone", long=False, items=[]) | {"wind": "85"}
+    values |= {"movement": "85"}
+    assert "include units" not in printed(render("cyclone", values))
+
+
+def test_many_short_lines_lose_no_word():
+    lines = [f"Line {number:03d}." for number in range(110)]
+    values = sheet_values("flood", long=False, items=[]) | {
+        "response": "\n".join(lines)
+    }
+    text = printed(render("flood", values))
+    assert all(line in text for line in lines)
+
+
+def marked(context) -> list[tuple[str, list[int]]]:
+    return [
+        (square["colour"], square["marks"])
+        for row in context["matrix"]
+        for square in row
+        if square["marks"]
+    ]
+
+
+@pytest.mark.parametrize("kind", ["morning", "midday", "evening", "marine-forecast"])
+@pytest.mark.parametrize(
+    ("colour", "certainty", "severity", "agrees"),
+    [
+        ("red", "Observed", "Extreme", True),
+        ("orange", "Likely", "Severe", True),
+        ("yellow", "Possible", "Moderate", True),
+        # The words of these warnings lead to an orange square.
+        ("red", "Likely", "Extreme", False),
+        ("yellow", "Likely", "Moderate", False),
+    ],
+)
+def test_a_warning_is_never_marked_on_another_colour(
+    kind, colour, certainty, severity, agrees
+):
+    warning = alert(
+        "Flood",
+        colour,
+        likelihood=LIKELIHOOD_FROM_CERTAINTY[certainty],
+        impact=IMPACT_FROM_SEVERITY[severity],
+    )
+    values = sheet_values(kind, long=False, items=[warning])
+    build = (
+        forecast_pdf.marine_forecast_context
+        if kind == "marine-forecast"
+        else partial(forecast_pdf.forecast_context, kind)
+    )
+    context = build(values, status="", revision="r")
+    assert marked(context) == ([(colour, [1])] if agrees else [])
+    text = printed(render(kind, values))
+    assert f"{colour} warning: flood" in text.lower()
+    assert ("No square is marked" in text) is not agrees
+
+
+@pytest.mark.parametrize(("impact", "agrees"), [("Minimal", True), ("Minor", False)])
+def test_a_green_alert_is_never_marked_on_yellow(impact, agrees):
+    values = sheet_values("flood", long=False, items=[]) | {
+        "level": "Green",
+        "likelihood": "Medium",
+        "impact": impact,
+    }
+    context = forecast_pdf.bulletin_context("flood", values, status="", revision="r")
+    assert marked(context) == ([("green", [1])] if agrees else [])
+    assert ("No square is marked" in printed(render("flood", values))) is not agrees
+
+
+@pytest.mark.parametrize("others", [1, 2, 3])
+def test_an_unmarked_alert_among_others_is_named(others):
+    items = [alert("Flood", "red", likelihood="Medium", impact="Severe")] + [
+        alert(f"Wind {n}", "orange") for n in range(others)
+    ]
+    values = sheet_values("morning", long=False, items=items)
+    context = forecast_pdf.forecast_context("morning", values, status="", revision="r")
+    assert marked(context) == [("orange", list(range(2, others + 2)))]
+    assert "Not marked (square of another colour): 1" in printed(
+        render("morning", values)
+    )
+
+
+@pytest.mark.parametrize("others", [0, 1, 2, 3])
+def test_an_outlook_without_a_level_is_never_marked(others):
+    outlook = alert("Flood", "", likelihood="Low", impact="Severe")
+    items = [alert(f"Wind {n}", "orange") for n in range(others)] + [outlook]
+    values = sheet_values("morning", long=False, items=items)
+    context = forecast_pdf.forecast_context("morning", values, status="", revision="r")
+    number = next(a["number"] for a in context["advisories"] if not a["colour"])
+    assert number not in [mark for _, marks in marked(context) for mark in marks]
+    assert sum(len(marks) for _, marks in marked(context)) == others
+    text = printed(render("morning", values))
+    if others:
+        assert f"Not marked (no level): {number}" in text
+    else:
+        assert "No square is marked: the alert has no level" in text
+    assert ("Each number is an alert" in text) is (others > 1)
+
+
+@pytest.mark.parametrize("marks", [True, False])
+@pytest.mark.parametrize("kind", ["morning", "midday", "evening", "marine-forecast"])
+def test_the_longest_reason_keeps_the_pages(kind, marks):
+    """Both reasons in one line, beside the longest text."""
+    items = [
+        alert("Flood", "", likelihood="Low", impact="Severe"),
+        alert("Wind", "red", likelihood="Medium", impact="Severe"),
+        alert("Heat", "orange" if marks else "yellow"),
+        alert("Dust", "orange" if marks else "yellow"),
+    ]
+    values = sheet_values(kind, long=True, items=items)
+    document = render(kind, values)
+    assert "(no level, or a square of another colour)" in printed(document)
+    assert ("Each number is an alert" in printed(document)) is marks
+    assert len(document.pages) == 2

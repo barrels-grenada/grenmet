@@ -22,7 +22,7 @@ class InspectionRepairerError(AppException):
 
     def __init__(self) -> None:
         super().__init__(
-            "The person who did the repair cannot mark it solved",
+            "The person who did or had the work cannot mark it solved",
             status.HTTP_403_FORBIDDEN,
         )
         self.extra = {"code": "repaired_by_you"}

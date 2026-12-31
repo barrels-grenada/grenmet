@@ -27,7 +27,8 @@ function resultLink(item) {
     : item.querySelector("a").href;
   const icon = document.createElement("span");
   icon.className = `icon ${item.dataset.tone}`;
-  icon.append(item.querySelector("svg").cloneNode(true));
+  // By class: a lead tile's large picture comes before its icon.
+  icon.append(item.querySelector("svg.glyph").cloneNode(true));
   const text = document.createElement("span");
   const line = document.createElement("small");
   line.textContent = item.dataset.line;
@@ -81,7 +82,6 @@ if (input && status && results) {
 
 function setupCircles() {
   const pool = panel.querySelector("[data-soon-circles]");
-  const toggle = panel.querySelector("[data-soon-toggle]");
   const entries = [...panel.querySelectorAll("[data-soon-id]")];
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   let circles = [];
@@ -96,7 +96,7 @@ function setupCircles() {
     button.className = "circle";
     const name = document.createElement("span");
     name.textContent = entry.dataset.name;
-    button.append(entry.querySelector("svg").cloneNode(true), name);
+    button.append(entry.querySelector("svg.glyph").cloneNode(true), name);
     return button;
   });
   pool.append(...buttons);
@@ -177,18 +177,12 @@ function setupCircles() {
       if (drag.release(event)) move();
     });
 
-  const show = (asCircles) => {
-    panel.classList.toggle("has-circles", asCircles);
-    pool.hidden = !asCircles;
-    toggle.textContent = asCircles ? "Show as a list" : "Show as circles";
-    if (asCircles) place();
-  };
-  toggle.addEventListener("click", () => show(pool.hidden));
-  toggle.hidden = false;
   // A link to one app (#soon-<id>) opens with that app chosen.
   const linked = entries.find(({ id }) => `#${id}` === location.hash);
   chooseSoon((linked ?? entries[0]).dataset.soonId);
-  show(true);
+  panel.classList.add("has-circles");
+  pool.hidden = false;
+  place();
   new ResizeObserver(place).observe(pool);
 }
 

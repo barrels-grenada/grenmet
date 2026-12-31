@@ -279,6 +279,27 @@ describe("PasskeySignIn", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens a closed 'More ways to sign in' when the email box started a passkey that needs an answer", async () => {
+    supportedBrowser({ autofill: true });
+    webauthn.startAuthentication.mockResolvedValue(CREDENTIAL);
+    actions.finishPasskeySignIn.mockResolvedValue({
+      ok: false,
+      error: PASSKEY_CODE_NEEDED,
+      needsCode: true,
+    });
+    const { container } = render(
+      <details>
+        <summary>More ways to sign in</summary>
+        <PasskeySignIn returnTo={null} />
+      </details>
+    );
+    await screen.findByLabelText(CODE_LABEL);
+    // The box is drawn before the effect that opens the list has run.
+    await waitFor(() =>
+      expect(container.querySelector("details")).toHaveAttribute("open")
+    );
+  });
+
   it("reports an unexpected browser error and still shows the fallback", async () => {
     supportedBrowser({ autofill: false });
     const broken = new Error("browser broke");

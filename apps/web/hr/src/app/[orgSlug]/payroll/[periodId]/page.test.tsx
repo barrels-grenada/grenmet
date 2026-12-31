@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadPayPeriod } from "@/lib/hr-payroll-period";
+import { loadLineChoices, loadPayLines } from "@/lib/hr-payroll-work";
 import PayPeriodPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -10,6 +11,11 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-payroll-period", () => ({ loadPayPeriod: vi.fn() }));
+vi.mock("@/lib/hr-payroll-work", async (original) => ({
+  ...(await original<typeof import("@/lib/hr-payroll-work")>()),
+  loadLineChoices: vi.fn(),
+  loadPayLines: vi.fn(),
+}));
 
 const GAA = {
   id: "gaa",
@@ -17,15 +23,85 @@ const GAA = {
   name: "Grenada Airports Authority",
   scope: "ALL" as const,
 };
+const MONEY = /XCD/u;
+const SOMEBODY_ELSE = /somebody else must approve it/u;
+const REMOVE = /^Remove/u;
 const PERIOD_ID = "33333333-3333-4333-8333-333333333333";
 
-function params(orgSlug: string) {
-  return { params: Promise.resolve({ orgSlug, periodId: PERIOD_ID }) };
+function params(orgSlug: string, query: Record<string, string> = {}) {
+  return {
+    params: Promise.resolve({ orgSlug, periodId: PERIOD_ID }),
+    searchParams: Promise.resolve(query),
+  };
+}
+
+function period(
+  status: string,
+  allowed: string[],
+  more: Record<string, unknown> = {}
+) {
+  vi.mocked(loadPayPeriod).mockResolvedValue({
+    ok: true,
+    detail: {
+      period: {
+        id: PERIOD_ID,
+        calendar_name: "Monthly",
+        start_date: "2026-11-01",
+        end_date: "2026-11-30",
+        status,
+        submitted_at: null,
+      },
+      totals: [
+        {
+          pay_item_id: "i1",
+          code: "OT",
+          name: "Overtime",
+          unit: "HOURS",
+          rule_state: "PROVISIONAL",
+          run_kind: "REGULAR",
+          quantity: "12.50",
+          line_count: 3,
+        },
+      ],
+      employee_count: 4,
+      line_count: 3,
+      allowed_actions: allowed,
+      prepared_by_caller: false,
+      overtime_bands_available: true,
+      ...more,
+    } as never,
+  });
+}
+
+function line(kind: string, name: string) {
+  return {
+    id: `line-${name}`,
+    employee_name: name,
+    employee_number: null,
+    line_kind: kind,
+    pay_item_name: "Call-out",
+    quantity: "2",
+    reason: "Storm",
+    rule_state: "CONFIRMED",
+    run_kind: "REGULAR",
+    unit: "COUNT",
+    work_date: "2026-11-03",
+  };
 }
 
 beforeEach(() => {
   vi.mocked(loadMyOrganisations).mockReset();
   vi.mocked(loadPayPeriod).mockReset();
+  vi.mocked(loadPayLines).mockReset();
+  vi.mocked(loadPayLines).mockResolvedValue({
+    data: { count: 0, data: [] },
+    ok: true,
+  });
+  vi.mocked(loadLineChoices).mockReset();
+  vi.mocked(loadLineChoices).mockResolvedValue({
+    data: { items: [], people: [] },
+    ok: true,
+  });
   vi.mocked(loadMyOrganisations).mockResolvedValue({
     ok: true,
     organisations: [GAA],
@@ -34,44 +110,108 @@ beforeEach(() => {
 
 describe("pay period (/<orgSlug>/payroll/<periodId>)", () => {
   it("shows status and quantities, no amounts", async () => {
-    vi.mocked(loadPayPeriod).mockResolvedValue({
-      ok: true,
-      detail: {
-        period: {
-          id: PERIOD_ID,
-          calendar_name: "Monthly",
-          start_date: "2026-11-01",
-          end_date: "2026-11-30",
-          status: "IN_REVIEW",
-        },
-        totals: [
-          {
-            pay_item_id: "i1",
-            code: "OT",
-            name: "Overtime",
-            unit: "HOURS",
-            rule_state: "CONFIRMED",
-            run_kind: "REGULAR",
-            quantity: "12.50",
-            line_count: 3,
-          },
-        ],
-        employee_count: 4,
-        line_count: 3,
-        allowed_actions: ["approve"],
-        prepared_by_caller: false,
-        overtime_bands_available: true,
-      } as never,
-    });
+    period("IN_REVIEW", ["approve", "return"]);
     render(await PayPeriodPage(params("gaa")));
     expect(loadPayPeriod).toHaveBeenCalledWith("tok-1", GAA.id, PERIOD_ID);
     expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
     const row = within(
-      screen.getByRole("list", { name: "Pay item totals" })
+      screen.getByRole("list", { name: "This period" })
     ).getByRole("listitem");
     expect(row).toHaveTextContent("Overtime");
     expect(row).toHaveTextContent("12.50 hours");
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(row).toHaveTextContent("Provisional");
+    expect(screen.queryByText(MONEY)).toBeNull();
+  });
+
+  it.each([
+    [
+      "OPEN",
+      ["compute", "add_line", "submit"],
+      ["Work out the hours", "Send for approval", "Add a line by hand"],
+    ],
+    [
+      "IN_REVIEW",
+      ["approve", "return"],
+      ["Approve the hours", "Return to the preparer"],
+    ],
+    ["EXPORTED", ["export", "close"], ["Hours file (CSV)", "Close the period"]],
+  ])(
+    "offers for %s only what the API allows",
+    async (status, allowed, names) => {
+      period(status, allowed);
+      render(await PayPeriodPage(params("gaa")));
+      expect(
+        screen
+          .getAllByRole("form")
+          .map((form) => form.getAttribute("aria-label"))
+      ).toEqual(names);
+    }
+  );
+
+  it("offers nothing to somebody who only reads", async () => {
+    period("OPEN", []);
+    render(await PayPeriodPage(params("gaa")));
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByText("Next step")).toBeNull();
+    expect(loadLineChoices).not.toHaveBeenCalled();
+  });
+
+  it("tells the preparer that somebody else approves", async () => {
+    period("IN_REVIEW", [], { prepared_by_caller: true });
+    render(await PayPeriodPage(params("gaa")));
+    expect(screen.getByText(SOMEBODY_ELSE)).toBeInTheDocument();
+  });
+
+  it("removes only lines entered by hand, and only while the period is open", async () => {
+    vi.mocked(loadPayLines).mockResolvedValue({
+      data: {
+        count: 60,
+        data: [line("MANUAL", "Ann"), line("COMPUTED", "Ben")],
+      },
+      ok: true,
+    } as never);
+    period("OPEN", ["compute", "add_line", "submit"]);
+    const { unmount } = render(
+      await PayPeriodPage(params("gaa", { page: "2" }))
+    );
+    expect(loadPayLines).toHaveBeenCalledWith("tok-1", PERIOD_ID, 2);
+    expect(screen.getAllByRole("button", { name: REMOVE })).toHaveLength(1);
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    unmount();
+    period("IN_REVIEW", ["approve"]);
+    render(await PayPeriodPage(params("gaa")));
+    expect(screen.queryByRole("button", { name: REMOVE })).toBeNull();
+  });
+
+  it("says what was done and why a file did not come, in fixed words only", async () => {
+    period("APPROVED", ["export"]);
+    const { unmount } = render(
+      await PayPeriodPage(params("gaa", { done: "removed", file: "refused" }))
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The line is removed."
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "the file is not ready"
+    );
+    unmount();
+    render(
+      await PayPeriodPage(params("gaa", { done: "<b>", file: "toString" }))
+    );
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not show failed lines as an empty list", async () => {
+    vi.mocked(loadPayLines).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    period("OPEN", []);
+    render(await PayPeriodPage(params("gaa")));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not load the pay lines"
+    );
   });
 
   it("explains a refusal without an alert", async () => {

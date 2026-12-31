@@ -299,10 +299,11 @@ async def reject_punch(
 
 async def list_pending(
     *, session: AsyncSession, current_user: User, limit: int, offset: int
-) -> tuple[list[tuple[ClockPunch, str, str, date, str]], int]:
+) -> tuple[list[tuple[ClockPunch, str, str, date, str, str]], int]:
     """Pending phone punches the caller may review (``_reviewable``), never their own.
 
-    Rows are (punch, employee_name, site_name, shift_date, shift_code).
+    Rows are (punch, employee_name, site_name, shift_date, shift_code,
+    organisation_id).
     """
     require_any_permission(
         current_user=current_user, permission_keys=REVIEW_PERMISSIONS
@@ -320,8 +321,10 @@ async def list_pending(
                 ClockSite.name,
                 RosterAssignment.assignment_date,
                 RosterAssignment.shift_code,
+                Department.organisation_id,
             )
             .join(User, User.id == ClockPunch.user_id)
+            .join(Department, Department.id == ClockPunch.department_id)
             .join(ClockSite, ClockSite.id == ClockPunch.clock_site_id)
             .join(
                 RosterAssignment,

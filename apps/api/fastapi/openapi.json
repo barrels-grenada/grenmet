@@ -205,7 +205,7 @@
           "login"
         ],
         "summary": "Step up this admin or HR session",
-        "description": "Verify a current authenticator code on a barrels-admin, hr or gaa-admin session that already passed two-step sign-in (an hr session reads the whole organisation's pay with it, #3934). Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
+        "description": "Verify a current authenticator code on a barrels-admin, hr, gaa-admin or ops session that already passed two-step sign-in (an hr session reads the whole organisation's pay with it, #3934; an ops session changes Janitor access with it and nothing else, #5225). Recovery codes are refused. On success the session may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). A wrong code counts on the sign-in factor lockout (429 when locked). Every success and failure is audited.",
         "operationId": "authStepUpSession",
         "requestBody": {
           "content": {
@@ -23967,6 +23967,67 @@
         }
       }
     },
+    "/api/v1/hr/me/work": {
+      "get": {
+        "tags": [
+          "hr"
+        ],
+        "summary": "Say where I work",
+        "description": "Returns the caller's own live employment as names: organisation, department, job and active supervisor. The account app may call it. No user ID is accepted; no leave, dates or contact details are returned.",
+        "operationId": "hrGetMyWork",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HrMyWorkPublic"
+                  },
+                  "type": "array",
+                  "title": "Response Hrgetmywork"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/hr/organisations/{organisation_id}": {
       "patch": {
         "tags": [
@@ -44458,11 +44519,32 @@
           "stores"
         ],
         "summary": "Record a receipt, issue or stock-count adjustment",
-        "description": "Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant.",
+        "description": "Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant. An optional Idempotency-Key replays the first answer for the same request after checking the caller's current access. Replays include Idempotency-Replayed: true. Reusing the key for a different request returns 409.",
         "operationId": "storesCreateStockMovement",
         "security": [
           {
             "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -45521,7 +45603,7 @@
           "stores"
         ],
         "summary": "Deliver approved quantities from a store location",
-        "description": "Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.",
+        "description": "Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery. An optional Idempotency-Key replays the first answer for the same request after checking the caller's current access. Replays include Idempotency-Replayed: true. Reusing the key for a different request returns 409.",
         "operationId": "storesDeliverRequisition",
         "security": [
           {
@@ -45538,6 +45620,25 @@
               "format": "uuid",
               "title": "Requisition Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -52600,6 +52701,641 @@
             "PushAgentDevice": []
           }
         ]
+      }
+    },
+    "/api/v1/organisations/me/join-requests": {
+      "get": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "List your own requests to join",
+        "description": "Open and declined requests of the last 90 days, newest first.",
+        "operationId": "organisationsListMyJoinRequests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyJoinRequestPublic"
+                  },
+                  "type": "array",
+                  "title": "Response Organisationslistmyjoinrequests"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "Ask to join an organisation",
+        "description": "Names the organisation by its name or code. The answer never says whether it was found. Its owners and admins get an email and decide; asking gives no access. Needs a verified email (403). 409 when you are already a member and name no app, or have 5 open requests. The same request twice is one request. At most 10 requests an hour per account.",
+        "operationId": "organisationsAskToJoin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyJoinRequestPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Organisationsasktojoin"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organisations/me/join-requests/{request_id}": {
+      "delete": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "Cancel your own request to join",
+        "description": "409 when it was already answered.",
+        "operationId": "organisationsWithdrawJoinRequest",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/admin/join-requests": {
+      "get": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "List every open request to join",
+        "description": "Needs `organisations.platform.read`. Also shows requests whose name matched no organisation, and requests to an organisation without an administrator.",
+        "operationId": "organisationsListJoinRequestsAdmin",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JoinRequestAdminPublic"
+                  },
+                  "type": "array",
+                  "title": "Response Organisationslistjoinrequestsadmin"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organisations/admin/join-requests/{request_id}/decision": {
+      "post": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "Answer any request to join (audited)",
+        "description": "Needs `organisations.join_requests.decide` and a fresh step-up; accepting adds a member, so it also needs a superuser with an enrolled authenticator. A request that matched no organisation can only be declined (409).",
+        "operationId": "organisationsDecideJoinRequestAdmin",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequestDecide"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/join-requests": {
+      "get": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "List open requests to join this organisation",
+        "description": "Owners and admins only, from an account or account-app session.",
+        "operationId": "organisationsListOrgJoinRequests",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JoinRequestPublic"
+                  },
+                  "title": "Response Organisationslistorgjoinrequests"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/join-requests/{request_id}/decision": {
+      "post": {
+        "tags": [
+          "organisations"
+        ],
+        "summary": "Accept or decline a request to join",
+        "description": "Owners and admins only. Accepting makes the person a plain member; app access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.",
+        "operationId": "organisationsDecideOrgJoinRequest",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the account app."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequestDecide"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "No paid login is left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/feature-flags/public/evaluate": {
@@ -64406,7 +65142,7 @@
           "wxproducts"
         ],
         "summary": "Download a published weather product as PDF",
-        "description": "Anonymous PDF of the product's published revision, the same sheet GMS issued, for its permanent page and feed entry. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.",
+        "description": "Anonymous PDF of the product's published revision, for its permanent page and feed entry. It has the words and numbers of that revision, drawn in the current layout. Stays available after the product expires; withdrawn or unknown products are 404. The rendered sheet is reused for repeat requests of the same published revision.",
         "operationId": "wxproductsPublicProductPdf",
         "parameters": [
           {
@@ -72976,7 +73712,7 @@
           "janitorial"
         ],
         "summary": "List the contractor and cleaning staff",
-        "description": "Returns the cleaning contractor(s) and staff, with names and emails from Barrels Login.",
+        "description": "Returns the cleaning contractors and staff, with names from Barrels Login. Superusers and holders of janitorial.scope.manage or janitorial.staff.manage get everybody, with email and badge number. Others get the people rostered in their granted buildings, and with janitorial.shifts.manage also those they may roster at their sites; email and badge number are then null.",
         "operationId": "janitorialListStaff",
         "responses": {
           "200": {
@@ -73045,7 +73781,7 @@
           "janitorial"
         ],
         "summary": "Add a staff member",
-        "description": "Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateStaff",
         "requestBody": {
           "content": {
@@ -73146,7 +73882,7 @@
           "janitorial"
         ],
         "summary": "Add a cleaning contractor",
-        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateContractor",
         "requestBody": {
           "content": {
@@ -73247,7 +73983,7 @@
           "janitorial"
         ],
         "summary": "Update a cleaning contractor",
-        "description": "Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
+        "description": "Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new name needs none.",
         "operationId": "janitorialUpdateContractor",
         "security": [
           {
@@ -73360,7 +74096,7 @@
           "janitorial"
         ],
         "summary": "Link a cleaning contractor to its organisation",
-        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetContractorOrganisation",
         "security": [
           {
@@ -73473,7 +74209,7 @@
           "janitorial"
         ],
         "summary": "Update a staff member",
-        "description": "Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
+        "description": "Changes a staff member's contractor, role, badge number or active state. Send the revision you last read. Switching somebody on or off, or moving them to another contractor, decides whether they can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new role or badge number needs none.",
         "operationId": "janitorialUpdateStaff",
         "security": [
           {
@@ -73659,7 +74395,7 @@
           "janitorial"
         ],
         "summary": "Grant buildings to a person",
-        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialCreateGrants",
         "requestBody": {
           "content": {
@@ -73764,7 +74500,7 @@
           "janitorial"
         ],
         "summary": "Revoke a building grant",
-        "description": "Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Ends a building grant. The grant is kept in history. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialRevokeGrant",
         "security": [
           {
@@ -74088,7 +74824,7 @@
           "janitorial"
         ],
         "summary": "Add a shift pattern",
-        "description": "Adds a named shift (start and end time) at a site. A shift ending before it starts runs past midnight.",
+        "description": "Adds a named shift (start and end time) at a site where the user holds a building. A shift ending before it starts runs past midnight.",
         "operationId": "janitorialCreateShiftPattern",
         "requestBody": {
           "content": {
@@ -74189,7 +74925,7 @@
           "janitorial"
         ],
         "summary": "Update a shift pattern",
-        "description": "Renames, retimes or (de)activates a shift. Send the revision you last read.",
+        "description": "Renames, retimes or (de)activates a shift at a site where the user holds a building. Send the revision you last read.",
         "operationId": "janitorialUpdateShiftPattern",
         "security": [
           {
@@ -74826,7 +75562,7 @@
           "janitorial"
         ],
         "summary": "Set a site's client organisation",
-        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteClient",
         "security": [
           {
@@ -74940,7 +75676,7 @@
           "janitorial"
         ],
         "summary": "Link a contractor to a site it serves",
-        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).",
+        "description": "Records that the contractor serves the site from startsOn until endsOn (open-ended when null). Repeating the call changes the dates and needs expectedRevision (the link's revision as last read; stale or missing is 409). Superusers and janitorial.scope.manage holders only (403); an unknown site or inactive contractor is 404. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).",
         "operationId": "janitorialSetSiteContractor",
         "security": [
           {
@@ -76808,7 +77544,7 @@
           "janitorial"
         ],
         "summary": "Get the janitorial catalogue",
-        "description": "Returns the building, section, area, and task hierarchy used by the janitorial workflow.",
+        "description": "Returns the building, section, area, and task hierarchy of the buildings the user may act on. Needs janitorial.view.",
         "operationId": "janitorialSpec",
         "responses": {
           "200": {
@@ -76846,7 +77582,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Insufficient permission or building out of scope",
             "content": {
               "application/json": {
                 "schema": {
@@ -89921,6 +90657,58 @@
         }
       }
     },
+    "/api/v1/auth/onboarding/staff-invitation": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Read a staff invitation",
+        "description": "Public endpoint for the link in the Add staff email: the organisation, department, job, who added the person and the address the invitation is for. Changes nothing, does not spend the link and establishes no session; the person signs in as usual. Works for 7 days.",
+        "operationId": "authReadStaffInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffInvitationToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvitationPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown, ended or replaced link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/password/setup": {
       "post": {
         "tags": [
@@ -98129,7 +98917,7 @@
           "staff-setup"
         ],
         "summary": "Choose the roles a job suggests",
-        "description": "Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up; audited.",
+        "description": "Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrSaveJobRoles",
         "security": [
           {
@@ -98237,7 +99025,7 @@
           "staff-setup"
         ],
         "summary": "Use the ready-made list of a department",
-        "description": "Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up; audited.",
+        "description": "Fill the jobs of a department that have no roles yet from its ready-made list. Jobs with roles stay as they are, and nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrUseJobRolesStarter",
         "requestBody": {
           "content": {
@@ -98324,7 +99112,7 @@
           "staff-setup"
         ],
         "summary": "Confirm the roles of a person's job",
-        "description": "Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up; audited.",
+        "description": "Give and end exactly the chosen roles in one transaction. Refused as a whole when the job or a role changed since the page was read (409). Nobody confirms their own roles, a superuser included. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.",
         "operationId": "hrConfirmJobRoles",
         "security": [
           {
@@ -98615,7 +99403,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Create a Printix event",
+        "summary": "Create a Scanner event",
         "description": "Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date. Sending an `organisation_id` (not null) gives that organisation's organisers the event, so it needs a fresh step-up (403 `step_up_required`); without one it does not.",
         "operationId": "ticketingCreateEvent",
         "security": [
@@ -98680,8 +99468,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List Printix events",
-        "description": "Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.",
+        "summary": "List Scanner events",
+        "description": "Every Scanner event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.",
         "operationId": "ticketingListEvents",
         "security": [
           {
@@ -98767,7 +99555,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Set the organisation that owns a Printix event",
+        "summary": "Set the organisation that owns a Scanner event",
         "description": "Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingSetEventOrganisation",
         "security": [
@@ -98856,7 +99644,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Close a Printix event",
+        "summary": "Close a Scanner event",
         "description": "Closes the event: every scan answers event_closed, no new pairing is made, and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Closing a closed event changes nothing.",
         "operationId": "ticketingCloseEvent",
         "security": [
@@ -98935,7 +99723,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Printix event summary",
+        "summary": "Scanner event summary",
         "description": "Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.",
         "operationId": "ticketingEventSummary",
         "security": [
@@ -99147,7 +99935,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List Printix tickets",
+        "summary": "List Scanner tickets",
         "description": "Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.",
         "operationId": "ticketingListTickets",
         "security": [
@@ -99290,7 +100078,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Void a Printix ticket",
+        "summary": "Void a Scanner ticket",
         "description": "A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.",
         "operationId": "ticketingVoidTicket",
         "security": [
@@ -99379,7 +100167,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Restore a void Printix ticket",
+        "summary": "Restore a void Scanner ticket",
         "description": "Makes a void ticket valid again. Refused after the event closes. A valid ticket changes nothing.",
         "operationId": "ticketingUnvoidTicket",
         "security": [
@@ -99727,8 +100515,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List an organisation's members with their Printix access",
-        "description": "Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.",
+        "summary": "List an organisation's members with their Scanner access",
+        "description": "Active members of any organisation, each with the Scanner bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Scanner now.",
         "operationId": "ticketingListMemberAccess",
         "security": [
           {
@@ -99831,8 +100619,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Add a person to a Printix organisation (audited)",
-        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).",
+        "summary": "Add a person to a Scanner organisation (audited)",
+        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Scanner turned on. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingAddMember",
         "security": [
           {
@@ -99929,8 +100717,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Set a member's Printix access (audited)",
-        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
+        "summary": "Set a member's Scanner access (audited)",
+        "description": "Sets the member's Scanner access to none, gate_lead or organiser, replacing any other Scanner bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Scanner access, and their Scanner sessions end with it. Owners and admins hold every Scanner permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Scanner turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingSetMemberAccess",
         "security": [
           {
@@ -100376,7 +101164,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "List my organisation's Printix events",
+        "summary": "List my organisation's Scanner events",
         "description": "The events of the organisation named in X-Barrels-Organisation, newest date first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.",
         "operationId": "ticketingListOrgEvents",
         "security": [
@@ -100489,7 +101277,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Create a Printix event for my organisation",
+        "summary": "Create a Scanner event for my organisation",
         "description": "Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs ticketing.events.manage.",
         "operationId": "ticketingCreateOrgEvent",
         "security": [
@@ -100586,7 +101374,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Printix event summary for my organisation",
+        "summary": "Scanner event summary for my organisation",
         "description": "The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.",
         "operationId": "ticketingOrgEventSummary",
         "security": [
@@ -101713,7 +102501,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Close my organisation's Printix event",
+        "summary": "Close my organisation's Scanner event",
         "description": "Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage.",
         "operationId": "ticketingCloseOrgEvent",
         "security": [
@@ -102322,7 +103110,7 @@
         "tags": [
           "ticketing-me"
         ],
-        "summary": "List the organisations I can run Printix for",
+        "summary": "List the organisations I can run Scanner for",
         "description": "The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold ticketing.events.manage or ticketing.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.",
         "operationId": "ticketingListMyOrganiserOrganisations",
         "responses": {
@@ -102531,7 +103319,7 @@
           "monitoring"
         ],
         "summary": "Report an error from a phone app",
-        "description": "Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.",
+        "description": "Public, anonymous, no cookie. A phone app (for example the Scanner app) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.",
         "operationId": "monitoringReportClientError",
         "requestBody": {
           "content": {
@@ -116212,6 +117000,151 @@
         }
       }
     },
+    "/api/v1/workorders/org/orders/{order_id}/take": {
+      "post": {
+        "tags": [
+          "workorders"
+        ],
+        "summary": "Take an open order yourself",
+        "description": "Change the status from `open` to `assigned`, with the caller as the person who has it. Any other status is a 409: giving work over needs the assign key.",
+        "operationId": "workordersTakeOrder",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workorders/org/orders/{order_id}/start": {
       "post": {
         "tags": [
@@ -117233,7 +118166,7 @@
           "workorders"
         ],
         "summary": "Tick or clear a checklist item",
-        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing. With `opening` a tick made before the order was opened again is refused with 409.",
+        "description": "Before the work is done. Needs no version and does not raise it. Setting what is set already changes nothing. With `opening` a tick made before the order was opened again is refused with 409. A change older than the newest one is not kept: the item in the answer says how it stands.",
         "operationId": "workordersUpdateCheck",
         "security": [
           {
@@ -127048,6 +127981,154 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CaseActionStatusChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseActionPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict. A stale version includes the current updated_at, a stale expected_band the current_band.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseConflictPublic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}/owner-corrections": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Record that an earlier owner had the action by mistake",
+        "description": "With a reason, while the action is open. Whoever ever owned the action or marked it done can't say it (403); an administrator without a part in it can. The person may then verify it. Refused for the present owner and for whoever marked the action done or owned it when it was (409).",
+        "operationId": "casesCorrectActionOwner",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "case_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Case Id"
+            }
+          },
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Action Id"
+            }
+          },
+          {
+            "name": "programme",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[a-z]+(-[a-z]+)*$",
+              "description": "The programme: safety.",
+              "title": "Programme"
+            },
+            "description": "The programme: safety."
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseOwnerCorrectionCreate"
               }
             }
           }
@@ -140617,6 +141698,180 @@
         }
       }
     },
+    "/api/v1/inspections/org/me": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The account id and the inspection keys held now. Needs at least one key.",
+        "operationId": "inspectionsGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspections/org/places": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "Places to suggest",
+        "description": "Places of the plans, then those inspected most often; at most 100.",
+        "operationId": "inspectionsListPlaces",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inspections/org/templates": {
       "get": {
         "tags": [
@@ -140761,6 +142016,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -140823,6 +142097,26 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record's state refuses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionConflict"
+                }
+              }
+            }
           }
         }
       }
@@ -140858,6 +142152,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "responses": {
@@ -140907,6 +142220,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record's state refuses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionConflict"
                 }
               }
             }
@@ -141028,7 +142361,7 @@
           "inspections"
         ],
         "summary": "Save a template's draft",
-        "description": "Replaces the draft checklist; running inspections keep their version.",
+        "description": "Replaces the draft checklist; running inspections keep their version. With `based_on` a save over somebody else's is refused (409 `draft_changed`).",
         "operationId": "inspectionsSaveTemplateDraft",
         "security": [
           {
@@ -141422,6 +142755,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -141501,6 +142853,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InspectionConflict"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspections/org/plans/assignees": {
+      "get": {
+        "tags": [
+          "inspections"
+        ],
+        "summary": "Who may be named on a plan",
+        "description": "The members who may do an inspection, with name and role only.",
+        "operationId": "inspectionsListPlanAssignees",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanAssigneeList"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -142340,7 +143779,7 @@
           "inspections"
         ],
         "summary": "Send one answer",
-        "description": "Safe to send again with the same client_key. The newest client_time wins; a finished inspection takes nothing new.",
+        "description": "Safe to send again with the same client_key. The newest client_time wins; one more than 5 minutes in the future counts as its time of arrival. With `seen_key` it is refused when the sender did not see the answer that counts now (409 `newer_answer`). A finished inspection takes nothing new.",
         "operationId": "inspectionsSendAnswer",
         "security": [
           {
@@ -142852,7 +144291,7 @@
           "inspections"
         ],
         "summary": "List findings",
-        "description": "Worst first, then oldest; with unsolved counts by severity.",
+        "description": "Worst first, then oldest; with unsolved counts by severity and by place. `location` keeps one place, `no_location` the findings without one. `awaiting_check` keeps those whose repair is reported done.",
         "operationId": "inspectionsListFindings",
         "security": [
           {
@@ -142900,6 +144339,43 @@
               "type": "boolean",
               "default": false,
               "title": "Open Only"
+            }
+          },
+          {
+            "name": "awaiting_check",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Awaiting Check"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "name": "no_location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "No Location"
             }
           },
           {
@@ -144378,7 +145854,7 @@
           "requests"
         ],
         "summary": "Save the request settings",
-        "description": "Replaces every setting. A form is public once its kind is open.",
+        "description": "Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.",
         "operationId": "requestsSaveRequestSettings",
         "security": [
           {
@@ -144458,6 +145934,16 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -144795,6 +146281,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenForm",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -146169,7 +147665,7 @@
           "requests"
         ],
         "summary": "Record a found item",
-        "description": "Answers the reference to write on the item's label.",
+        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.",
         "operationId": "requestsCreateFoundItem",
         "security": [
           {
@@ -146194,6 +147690,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -146249,6 +147764,26 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -146372,7 +147907,7 @@
           "requests"
         ],
         "summary": "Edit a found item",
-        "description": "Only while the item is still held.",
+        "description": "Only while the item is still held. With `seen`, only while those fields are still as they were shown.",
         "operationId": "requestsUpdateFoundItem",
         "security": [
           {
@@ -146628,7 +148163,7 @@
           "requests"
         ],
         "summary": "Undo a match",
-        "description": "The item goes back to storage.",
+        "description": "The item goes back to storage. With `matched_request_id`, only while it is still matched to that request.",
         "operationId": "requestsUnmatchFoundItem",
         "security": [
           {
@@ -146666,6 +148201,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundItemUnmatch",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -146746,7 +148291,7 @@
           "requests"
         ],
         "summary": "Hand a found item over",
-        "description": "Records who collected it, after their identity was checked. Final.",
+        "description": "Records who collected it, after their identity was checked. Final. Send the match that was shown as `matched_request_id`: another one now is a 409.",
         "operationId": "requestsHandOverFoundItem",
         "security": [
           {
@@ -147807,6 +149352,315 @@
           }
         }
       }
+    },
+    "/api/v1/carpark/admin/organisations/{organisation_id}/members": {
+      "get": {
+        "tags": [
+          "carpark-admin"
+        ],
+        "summary": "List an organisation's members with their Parking access",
+        "description": "Active members of any organisation: what each may do in Barrels Parking and whether their account can sign in to it now. Superusers with two-step sign-in.",
+        "operationId": "carparkListParkingAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkMemberAccessPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "carpark-admin"
+        ],
+        "summary": "Add a person to an organisation with Parking access (audited)",
+        "description": "Adds an existing account (by user id or email) as a plain member and gives it attendant or manager and the sign-in role, or does nothing at all. 404 for an email without an account; 409 when already a member (use the access route), or when the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).",
+        "operationId": "carparkAddParkingMember",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarparkMemberAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkMemberAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpark/admin/organisations/{organisation_id}/members/{membership_id}/access": {
+      "put": {
+        "tags": [
+          "carpark-admin"
+        ],
+        "summary": "Set a member's Parking access (audited)",
+        "description": "Sets it to none, attendant or manager, in place of every parking role they had, and gives or takes the sign-in role with it. Less access, or no longer giving access, also ends the parking roles this person gave to others. Owners and admins can do everything in Parking already: for them attendant or manager only gives the sign-in role, and none is a 409. Giving access is a 409 too while the organisation is suspended or has no Parking. The reason is recorded. Needs a fresh step-up (403 `step_up_required`).",
+        "operationId": "carparkSetParkingAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "membership_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Membership Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarparkMemberAccessUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarparkMemberAccess"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -148623,6 +150477,10 @@
             "type": "string",
             "title": "Label"
           },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
           "joined": {
             "type": "boolean",
             "title": "Joined"
@@ -148668,6 +150526,7 @@
         "required": [
           "key",
           "label",
+          "url",
           "joined",
           "can_join",
           "can_leave"
@@ -149364,8 +151223,39 @@
             "type": "string",
             "title": "Template Id"
           },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
           "state": {
             "$ref": "#/components/schemas/OccurrenceState"
+          },
+          "started_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Started By"
+          },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
           },
           "started_at": {
             "type": "string",
@@ -149377,7 +151267,10 @@
         "required": [
           "inspection_id",
           "template_id",
+          "template_name",
+          "location",
           "state",
+          "started_by",
           "started_at"
         ],
         "title": "AdHocInspection"
@@ -150883,6 +152776,17 @@
             "format": "uuid",
             "title": "Answered By"
           },
+          "answered_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By Name"
+          },
           "client_time": {
             "type": "string",
             "format": "date-time",
@@ -151105,6 +153009,19 @@
               }
             ],
             "title": "Known Finding Id"
+          },
+          "seen_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen Key",
+            "description": "The client_key of the answer that the sender saw at this point, empty when it had none. Refuses this one (409 `newer_answer`) when another answer counts now. Leave it out for answers that waited offline."
           }
         },
         "type": "object",
@@ -168293,6 +170210,15 @@
         "type": "object",
         "title": "Captions"
       },
+      "CarparkAccess": {
+        "type": "string",
+        "enum": [
+          "none",
+          "attendant",
+          "manager"
+        ],
+        "title": "CarparkAccess"
+      },
       "CarparkFullness": {
         "type": "string",
         "enum": [
@@ -168369,6 +170295,152 @@
           "place"
         ],
         "title": "CarparkInput"
+      },
+      "CarparkMemberAccess": {
+        "properties": {
+          "membership_id": {
+            "type": "string",
+            "title": "Membership Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MembershipRole"
+          },
+          "access": {
+            "$ref": "#/components/schemas/CarparkAccess",
+            "description": "What the member's own parking role gives. See `full_access`."
+          },
+          "full_access": {
+            "type": "boolean",
+            "title": "Full Access",
+            "description": "An owner or admin: everything, without a parking role."
+          },
+          "can_give_access": {
+            "type": "boolean",
+            "title": "Can Give Access",
+            "description": "May give parking roles to others. A new level ends it, except for an owner or admin."
+          },
+          "can_sign_in": {
+            "type": "boolean",
+            "title": "Can Sign In",
+            "description": "The account may sign in to the Barrels Parking app now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "membership_id",
+          "email",
+          "full_name",
+          "role",
+          "access",
+          "full_access",
+          "can_give_access",
+          "can_sign_in"
+        ],
+        "title": "CarparkMemberAccess",
+        "description": "One member of an organisation and what they may do in Barrels Parking."
+      },
+      "CarparkMemberAccessPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CarparkMemberAccess"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "CarparkMemberAccessPage"
+      },
+      "CarparkMemberAccessUpdate": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/CarparkAccess"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access",
+          "reason"
+        ],
+        "title": "CarparkMemberAccessUpdate"
+      },
+      "CarparkMemberAdd": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "access": {
+            "$ref": "#/components/schemas/CarparkMemberAddPropertiesAccessEnum"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access",
+          "reason"
+        ],
+        "title": "CarparkMemberAdd",
+        "description": "An existing account, by its id or its email address."
       },
       "CarparkMyOrganisation": {
         "properties": {
@@ -168872,6 +170944,21 @@
             "title": "Can Verify",
             "description": "Whether the caller may verify it now.",
             "default": false
+          },
+          "correctable_owners": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEarlierOwner"
+            },
+            "type": "array",
+            "title": "Correctable Owners",
+            "description": "Earlier owners the caller may say of now that it was a mistake."
+          },
+          "owner_corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CaseOwnerCorrection"
+            },
+            "type": "array",
+            "title": "Owner Corrections"
           },
           "created_at": {
             "type": "string",
@@ -169424,6 +171511,31 @@
         "title": "CaseDetail",
         "description": "Assessments oldest first; actions by due date. ``investigation`` is null until\nthe investigation is first written."
       },
+      "CaseEarlierOwner": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "CaseEarlierOwner"
+      },
       "CaseMemberListPublic": {
         "properties": {
           "data": {
@@ -169495,6 +171607,107 @@
         ],
         "title": "CaseOrder",
         "description": "``urgent``: late actions first, then the highest risk now (not rated comes\nbefore acceptable), then the oldest."
+      },
+      "CaseOwnerCorrection": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "corrected_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Corrected By"
+          },
+          "corrected_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected By Name"
+          },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Corrected At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "reason",
+          "corrected_by",
+          "corrected_at"
+        ],
+        "title": "CaseOwnerCorrection"
+      },
+      "CaseOwnerCorrectionCreate": {
+        "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At",
+            "description": "Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row."
+          },
+          "expected_case_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Case Updated At",
+            "description": "Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "reason"
+        ],
+        "title": "CaseOwnerCorrectionCreate",
+        "description": "Somebody was made the owner of the action by mistake and did no work on it."
       },
       "CasePage": {
         "properties": {
@@ -172124,6 +174337,17 @@
             ],
             "title": "Review Note"
           },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
           "employee_name": {
             "type": "string",
             "title": "Employee Name"
@@ -173866,6 +176090,17 @@
             "type": "string",
             "format": "uuid",
             "title": "Created By"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
           },
           "created_at": {
             "type": "string",
@@ -179734,6 +181969,19 @@
             "maxLength": 2000,
             "minLength": 1,
             "title": "Note"
+          },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key",
+            "description": "The `state_key` of the finding the person looked at"
           }
         },
         "type": "object",
@@ -179757,13 +182005,21 @@
           },
           "by_severity": {
             "$ref": "#/components/schemas/SeverityCounts"
+          },
+          "by_place": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceCount"
+            },
+            "type": "array",
+            "title": "By Place"
           }
         },
         "type": "object",
         "required": [
           "data",
           "count",
-          "by_severity"
+          "by_severity",
+          "by_place"
         ],
         "title": "FindingPage"
       },
@@ -179865,6 +182121,17 @@
             "format": "uuid",
             "title": "Raised By"
           },
+          "raised_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By Name"
+          },
           "raised_at": {
             "type": "string",
             "format": "date-time",
@@ -179935,9 +182202,76 @@
             ],
             "title": "Work Order Repaired By"
           },
+          "work_order_repaired_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired By Name"
+          },
+          "work_order_assigned_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Assigned To"
+          },
+          "work_order_assigned_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Assigned To Name"
+          },
+          "work_order_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Team"
+          },
+          "work_order_taken": {
+            "type": "boolean",
+            "title": "Work Order Taken"
+          },
           "awaiting_check": {
             "type": "boolean",
             "title": "Awaiting Check"
+          },
+          "can_solve": {
+            "type": "boolean",
+            "title": "Can Solve",
+            "default": false
+          },
+          "can_mark_not_solved": {
+            "type": "boolean",
+            "title": "Can Mark Not Solved",
+            "default": false
+          },
+          "repairer_unknown": {
+            "type": "boolean",
+            "title": "Repairer Unknown"
+          },
+          "closed_by_repairer": {
+            "type": "boolean",
+            "title": "Closed By Repairer"
           },
           "severity_lowered_from": {
             "anyOf": [
@@ -180018,6 +182352,17 @@
             ],
             "title": "Closed By"
           },
+          "closed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By Name"
+          },
           "closed_at": {
             "anyOf": [
               {
@@ -180040,6 +182385,11 @@
               }
             ],
             "title": "Closing Note"
+          },
+          "state_key": {
+            "type": "string",
+            "title": "State Key",
+            "description": "Another one after every change that matters to a check. Send it back with `solve` and `not-solved`"
           }
         },
         "type": "object",
@@ -180065,7 +182415,12 @@
           "work_order_status",
           "work_order_reason",
           "work_order_repaired_by",
+          "work_order_assigned_to",
+          "work_order_team",
+          "work_order_taken",
           "awaiting_check",
+          "repairer_unknown",
+          "closed_by_repairer",
           "severity_lowered_from",
           "severity_lowered_by",
           "severity_lowered_at",
@@ -180074,7 +182429,8 @@
           "safety_case_reference",
           "closed_by",
           "closed_at",
-          "closing_note"
+          "closing_note",
+          "state_key"
         ],
         "title": "FindingPublic"
       },
@@ -180085,6 +182441,19 @@
             "maxLength": 2000,
             "minLength": 1,
             "title": "Note"
+          },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key",
+            "description": "The `state_key` of the finding the person looked at"
           }
         },
         "type": "object",
@@ -180763,6 +183132,18 @@
       },
       "FoundItemHandOver": {
         "properties": {
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          },
           "handed_over_to": {
             "type": "string",
             "maxLength": 120,
@@ -180809,12 +183190,17 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "can_add": {
+            "type": "boolean",
+            "title": "Can Add"
           }
         },
         "type": "object",
         "required": [
           "data",
-          "count"
+          "count",
+          "can_add"
         ],
         "title": "FoundItemPage"
       },
@@ -180922,6 +183308,13 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FoundItemStep"
+            },
+            "type": "array",
+            "title": "Steps"
           }
         },
         "type": "object",
@@ -180940,9 +183333,54 @@
           "identity_checked",
           "disposal_note",
           "released_at",
-          "created_at"
+          "created_at",
+          "steps"
         ],
         "title": "FoundItemPublic"
+      },
+      "FoundItemSeen": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "place_found": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Found"
+          },
+          "storage_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Place"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FoundItemSeen",
+        "description": "What the page showed of the fields that are changed."
       },
       "FoundItemState": {
         "type": "string",
@@ -180954,8 +183392,48 @@
         ],
         "title": "FoundItemState"
       },
+      "FoundItemStep": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "match",
+          "unmatch",
+          "hand_over",
+          "dispose"
+        ],
+        "title": "FoundItemStep"
+      },
+      "FoundItemUnmatch": {
+        "properties": {
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FoundItemUnmatch"
+      },
       "FoundItemUpdate": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundItemSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "type": "string",
             "maxLength": 500,
@@ -183063,7 +185541,7 @@
           "source"
         ],
         "title": "HandoverLine",
-        "description": "One fact that the system filled in, with where it came from."
+        "description": "One fact that the writer's page filled in from the records, with where it came\nfrom. Stored as sent and signed; the API does not compare it with the records."
       },
       "HandoverNote": {
         "properties": {
@@ -185226,6 +187704,63 @@
           "scope"
         ],
         "title": "HrMeOrganisationPublic"
+      },
+      "HrMyWorkPublic": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "organisation_name": {
+            "type": "string",
+            "title": "Organisation Name"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "grade_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade Label"
+          },
+          "supervisor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supervisor Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "organisation_name",
+          "department_name"
+        ],
+        "title": "HrMyWorkPublic",
+        "description": "Where the caller works and whom to ask; read by the account app too.\n\nNames only: no dates, leave, pay or contact details."
       },
       "HrRolePublic": {
         "properties": {
@@ -187933,6 +190468,17 @@
             ],
             "title": "Version"
           },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
           "points_added": {
             "anyOf": [
               {
@@ -188055,6 +190601,17 @@
             "format": "uuid",
             "title": "Started By"
           },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -188083,6 +190640,17 @@
               }
             ],
             "title": "Finished By"
+          },
+          "finished_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished By Name"
           },
           "finished_at": {
             "anyOf": [
@@ -188255,6 +190823,29 @@
         ],
         "title": "InspectionDetail"
       },
+      "InspectionMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can",
+            "description": "The permission keys of this product you hold"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can"
+        ],
+        "title": "InspectionMe"
+      },
       "InspectionPage": {
         "properties": {
           "data": {
@@ -188368,6 +190959,17 @@
             "format": "uuid",
             "title": "Started By"
           },
+          "started_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Name"
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -188396,6 +190998,17 @@
               }
             ],
             "title": "Finished By"
+          },
+          "finished_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished By Name"
           },
           "finished_at": {
             "anyOf": [
@@ -191118,6 +193731,10 @@
             "type": "boolean",
             "title": "Active"
           },
+          "canRoster": {
+            "type": "boolean",
+            "title": "Canroster"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -191134,6 +193751,7 @@
           "role",
           "badgeNo",
           "active",
+          "canRoster",
           "revision"
         ],
         "title": "JanitorialStaffMember"
@@ -191911,6 +194529,189 @@
           "department_id"
         ],
         "title": "JobRolesStarter"
+      },
+      "JoinRequestAdminPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "app_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Label"
+          },
+          "already_member": {
+            "type": "boolean",
+            "title": "Already Member"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "typed_name": {
+            "type": "string",
+            "title": "Typed Name"
+          },
+          "organisation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganisationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "email",
+          "already_member",
+          "created_at",
+          "typed_name"
+        ],
+        "title": "JoinRequestAdminPublic",
+        "description": "Control-plane row: also what was typed, and the organisation when one was found."
+      },
+      "JoinRequestCreate": {
+        "properties": {
+          "organisation": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Organisation",
+            "description": "The organisation's name, or its code."
+          },
+          "app": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App",
+            "description": "Key of the app the person could not open. Unknown keys are ignored."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation"
+        ],
+        "title": "JoinRequestCreate"
+      },
+      "JoinRequestDecide": {
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "title": "Accept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accept"
+        ],
+        "title": "JoinRequestDecide"
+      },
+      "JoinRequestPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "app_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Label"
+          },
+          "already_member": {
+            "type": "boolean",
+            "title": "Already Member"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "email",
+          "already_member",
+          "created_at"
+        ],
+        "title": "JoinRequestPublic",
+        "description": "One open request, as the organisation's owners and admins see it."
+      },
+      "JoinRequestStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "accepted",
+          "declined",
+          "withdrawn"
+        ],
+        "title": "JoinRequestStatus"
       },
       "JsonValue": {},
       "KeyChange": {
@@ -196325,6 +199126,46 @@
         ],
         "title": "MyDeductionsPublic"
       },
+      "MyJoinRequestPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "typed_name": {
+            "type": "string",
+            "title": "Typed Name"
+          },
+          "app_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JoinRequestStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "typed_name",
+          "status",
+          "created_at"
+        ],
+        "title": "MyJoinRequestPublic",
+        "description": "The person's own request. It repeats what they typed and never says whether an\norganisation was found."
+      },
       "MyMembershipPublic": {
         "properties": {
           "membership_id": {
@@ -198796,6 +201637,10 @@
             "type": "string",
             "title": "Template Id"
           },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          },
           "location": {
             "anyOf": [
               {
@@ -198819,10 +201664,26 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "due_at": {
             "type": "string",
             "format": "date-time",
             "title": "Due At"
+          },
+          "earliest_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Earliest Start At"
           },
           "late_after": {
             "type": "string",
@@ -198870,9 +201731,11 @@
           "plan_id",
           "name",
           "template_id",
+          "template_name",
           "location",
           "assignee_user_id",
           "due_at",
+          "earliest_start_at",
           "late_after",
           "missed_after",
           "state",
@@ -211385,6 +214248,47 @@
         "title": "PictureSection",
         "description": "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
       },
+      "PlaceCount": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "count"
+        ],
+        "title": "PlaceCount"
+      },
+      "PlaceList": {
+        "properties": {
+          "data": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PlaceList"
+      },
       "PlaceSearch": {
         "properties": {
           "opens": {
@@ -211452,6 +214356,60 @@
         ],
         "title": "PlainSummary"
       },
+      "PlanAssignee": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/PlanAssigneeRole"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "role"
+        ],
+        "title": "PlanAssignee"
+      },
+      "PlanAssigneeList": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PlanAssignee"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PlanAssigneeList"
+      },
+      "PlanAssigneeRole": {
+        "type": "string",
+        "enum": [
+          "inspector",
+          "supervisor"
+        ],
+        "title": "PlanAssigneeRole"
+      },
       "PlanCreate": {
         "properties": {
           "template_id": {
@@ -211460,10 +214418,18 @@
             "title": "Template Id"
           },
           "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Defaults to the checklist name and location."
           },
           "location": {
             "anyOf": [
@@ -211543,7 +214509,6 @@
         "type": "object",
         "required": [
           "template_id",
-          "name",
           "frequency",
           "times"
         ],
@@ -211655,6 +214620,11 @@
           "active": {
             "type": "boolean",
             "title": "Active"
+          },
+          "state_key": {
+            "type": "string",
+            "title": "State Key",
+            "default": ""
           }
         },
         "type": "object",
@@ -211676,6 +214646,19 @@
       },
       "PlanUpdate": {
         "properties": {
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key",
+            "description": "The state_key of the plan as shown"
+          },
           "name": {
             "anyOf": [
               {
@@ -219093,6 +222076,16 @@
       },
       "RequestAnswer": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "anyOf": [
               {
@@ -219114,6 +222107,16 @@
       },
       "RequestAnswerRequired": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "type": "string",
             "maxLength": 1000,
@@ -219163,16 +222166,34 @@
             },
             "type": "array",
             "title": "Data"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Teams"
           }
         },
         "type": "object",
         "required": [
-          "data"
+          "data",
+          "teams"
         ],
         "title": "RequestAssignees"
       },
       "RequestAssignment": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "assignee_user_id": {
             "anyOf": [
               {
@@ -219260,6 +222281,17 @@
             ],
             "title": "Actor User Id"
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
           "text": {
             "anyOf": [
               {
@@ -219275,6 +222307,16 @@
             "type": "boolean",
             "title": "Sent To Sender"
           },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestMailState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -219285,8 +222327,10 @@
         "required": [
           "action",
           "actor_user_id",
+          "actor_name",
           "text",
           "sent_to_sender",
+          "mail",
           "created_at"
         ],
         "title": "RequestHistoryEntry"
@@ -219302,6 +222346,16 @@
           "cold_storage"
         ],
         "title": "RequestKind"
+      },
+      "RequestMailState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "sent",
+          "not_sent"
+        ],
+        "title": "RequestMailState",
+        "description": "What became of the mail one step sent."
       },
       "RequestNoteCreate": {
         "properties": {
@@ -219527,6 +222581,16 @@
       },
       "RequestReopen": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "maxLength": 1000,
@@ -219540,6 +222604,42 @@
           "reason"
         ],
         "title": "RequestReopen"
+      },
+      "RequestSeen": {
+        "properties": {
+          "history": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "History"
+          },
+          "found_item_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Collected Item Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "history",
+          "found_item_ids",
+          "collected_item_ids"
+        ],
+        "title": "RequestSeen",
+        "description": "What the page showed when the person decided."
       },
       "RequestSettingsPublic": {
         "properties": {
@@ -219567,6 +222667,10 @@
           "retention_days": {
             "type": "integer",
             "title": "Retention Days"
+          },
+          "can_change": {
+            "type": "boolean",
+            "title": "Can Change"
           }
         },
         "type": "object",
@@ -219574,11 +222678,69 @@
           "open_kinds",
           "airports",
           "teams",
-          "retention_days"
+          "retention_days",
+          "can_change"
         ],
         "title": "RequestSettingsPublic"
       },
       "RequestSettingsUpdate": {
+        "properties": {
+          "open_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/RequestKind"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Open Kinds"
+          },
+          "airports": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Airports"
+          },
+          "teams": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Teams"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 730.0,
+            "minimum": 90.0,
+            "title": "Retention Days"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSettingsValues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open_kinds",
+          "airports",
+          "teams",
+          "retention_days"
+        ],
+        "title": "RequestSettingsUpdate"
+      },
+      "RequestSettingsValues": {
         "properties": {
           "open_kinds": {
             "items": {
@@ -219623,7 +222785,7 @@
           "teams",
           "retention_days"
         ],
-        "title": "RequestSettingsUpdate"
+        "title": "RequestSettingsValues"
       },
       "RequestState": {
         "type": "string",
@@ -219712,6 +222874,22 @@
         ],
         "title": "RequestStatusPublic",
         "description": "The state, the decision and the date, and nothing else about the request."
+      },
+      "RequestStep": {
+        "type": "string",
+        "enum": [
+          "start",
+          "wait",
+          "assign",
+          "note",
+          "complete",
+          "decline",
+          "approve",
+          "reject",
+          "reopen",
+          "match"
+        ],
+        "title": "RequestStep"
       },
       "RequisitionApprove": {
         "properties": {
@@ -221868,6 +225046,10 @@
           "grantable": {
             "type": "boolean",
             "title": "Grantable"
+          },
+          "needs_two_step": {
+            "type": "boolean",
+            "title": "Needs Two Step"
           }
         },
         "type": "object",
@@ -221877,7 +225059,8 @@
           "description",
           "product",
           "permissions",
-          "grantable"
+          "grantable",
+          "needs_two_step"
         ],
         "title": "RoleBundlePublic",
         "description": "A role bundle an organisation may hand out (entitled products only)."
@@ -226417,6 +229600,23 @@
         ],
         "title": "SecuritySessionPublic"
       },
+      "SeenForm": {
+        "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SeenForm"
+      },
       "SendObservationBody": {
         "anyOf": [
           {
@@ -226604,6 +229804,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -226719,12 +229930,30 @@
             "type": "array",
             "title": "History"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RequestStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
           "found_item_ids": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collected Item Ids"
+          },
+          "can_open_found_items": {
+            "type": "boolean",
+            "title": "Can Open Found Items"
           }
         },
         "type": "object",
@@ -226737,6 +229966,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at",
@@ -226746,7 +229976,10 @@
           "closed_at",
           "contact_removed_at",
           "history",
-          "found_item_ids"
+          "steps",
+          "found_item_ids",
+          "collected_item_ids",
+          "can_open_found_items"
         ],
         "title": "SenderRequestDetail"
       },
@@ -226852,6 +230085,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -226884,6 +230128,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at"
@@ -230825,6 +234070,74 @@
           "grade_id"
         ],
         "title": "StaffInput"
+      },
+      "StaffInvitationPublic": {
+        "properties": {
+          "organisation_name": {
+            "type": "string",
+            "title": "Organisation Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "invited_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invited By",
+            "description": "The person who added them, when known."
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_name",
+          "email"
+        ],
+        "title": "StaffInvitationPublic",
+        "description": "What the holder of the emailed link may read before signing in."
+      },
+      "StaffInvitationToken": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 32,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "StaffInvitationToken"
       },
       "StaffMePublic": {
         "properties": {
@@ -238381,6 +241694,17 @@
             "maxItems": 30,
             "minItems": 1,
             "title": "Sections"
+          },
+          "based_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateEdited"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Refuses the save (409 `draft_changed`) when what is there now is not this version and revision. Without it the save replaces whatever is there."
           }
         },
         "type": "object",
@@ -238388,6 +241712,27 @@
           "sections"
         ],
         "title": "TemplateDraftUpdate"
+      },
+      "TemplateEdited": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "revision"
+        ],
+        "title": "TemplateEdited",
+        "description": "The content that was on the screen when the editing began: the draft, or the\npublished version where there was no draft."
       },
       "TemplateList": {
         "properties": {
@@ -241270,17 +244615,17 @@
           },
           "access": {
             "$ref": "#/components/schemas/TicketingAccess",
-            "description": "The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access."
+            "description": "The Scanner bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Scanner permission through their role and show none here; see full_access."
           },
           "full_access": {
             "type": "boolean",
             "title": "Full Access",
-            "description": "True for owners and admins, who need no Printix bundle."
+            "description": "True for owners and admins, who need no Scanner bundle."
           },
           "can_sign_in": {
             "type": "boolean",
             "title": "Can Sign In",
-            "description": "True when the account may sign in to the Printix app now."
+            "description": "True when the account may sign in to the Scanner app now."
           }
         },
         "type": "object",
@@ -241295,7 +244640,7 @@
           "can_sign_in"
         ],
         "title": "TicketingMemberAccess",
-        "description": "One member of an organisation and what they can do in Printix."
+        "description": "One member of an organisation and what they can do in Scanner."
       },
       "TicketingMemberAccessPage": {
         "properties": {
@@ -241321,7 +244666,7 @@
           "entitled": {
             "type": "boolean",
             "title": "Entitled",
-            "description": "Whether the organisation has the Printix app turned on."
+            "description": "Whether the organisation has the Scanner app turned on."
           }
         },
         "type": "object",
@@ -241395,7 +244740,7 @@
           "reason"
         ],
         "title": "TicketingMemberAdd",
-        "description": "Add an existing account to the organisation with a Printix access."
+        "description": "Add an existing account to the organisation with a Scanner access."
       },
       "TicketingOfflineAdmission": {
         "properties": {
@@ -241737,7 +245082,7 @@
           "can_manage_gates"
         ],
         "title": "TicketingOrganiserOrganisation",
-        "description": "An organisation the signed-in person may run Printix organiser routes for."
+        "description": "An organisation the signed-in person may run Scanner organiser routes for."
       },
       "TicketingPairingCreate": {
         "properties": {
@@ -252271,7 +255616,7 @@
               }
             ],
             "title": "Opening",
-            "description": "`opening` of the order as the page showed it. A tick made before the order was opened again is refused with 409"
+            "description": "`opening` of the order as the page showed it. A tick made before the order was opened again is refused with 409, whatever the clock of the phone says"
           }
         },
         "additionalProperties": false,
@@ -254073,7 +257418,9 @@
           "reopened",
           "cancelled",
           "edited",
-          "finding_solved"
+          "finding_solved",
+          "finding_changed",
+          "finding_accepted"
         ],
         "title": "WorkOrderStep",
         "description": "What happened to an order, in its history."
@@ -254363,6 +257710,28 @@
         ],
         "title": "WorkflowConfigurationPublic"
       },
+      "WorkflowInboxFact": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkflowInboxFactPropertiesKindEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "WorkflowInboxFact",
+        "description": "One line of a form, for the approver. ``code`` is a stored code, ``date`` ISO."
+      },
       "WorkflowInboxItem": {
         "properties": {
           "instance_id": {
@@ -254516,6 +257885,13 @@
               }
             ],
             "title": "Days"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowInboxFact"
+            },
+            "type": "array",
+            "title": "Facts"
           }
         },
         "type": "object",
@@ -255523,6 +258899,13 @@
         "enum": [
           "reviewed",
           "changes_requested"
+        ]
+      },
+      "CarparkMemberAddPropertiesAccessEnum": {
+        "type": "string",
+        "enum": [
+          "attendant",
+          "manager"
         ]
       },
       "CleanerProblemPropertiesCategoryEnum": {
@@ -256602,6 +259985,15 @@
           "admin"
         ]
       },
+      "WorkflowInboxFactPropertiesKindEnum": {
+        "type": "string",
+        "enum": [
+          "text",
+          "date",
+          "code"
+        ],
+        "default": "text"
+      },
       "WorkflowStepInstancePublicPropertiesPurposeEnum": {
         "type": "string",
         "enum": [
@@ -256971,19 +260363,19 @@
     },
     {
       "name": "ticketing-me",
-      "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session)."
+      "description": "Scanner self service: the organisations the signed-in organiser may run Scanner for (printix app session)."
     },
     {
       "name": "ticketing-org",
-      "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session)."
+      "description": "Scanner organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session)."
     },
     {
       "name": "ticketing-admin",
-      "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in)."
+      "description": "Scanner ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in)."
     },
     {
       "name": "ticketing-scanner",
-      "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret."
+      "description": "Scanner at the gate: admit a scanned ticket and read the live count, authenticated by a gate pairing secret."
     },
     {
       "name": "audit",

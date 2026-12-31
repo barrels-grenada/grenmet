@@ -1,5 +1,6 @@
 import "../page-transitions.css";
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
+import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
 
@@ -35,22 +36,12 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
   if (first(params.sign_in) !== "expired") redirect(start as Route);
 
   return (
-    <main
-      className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
-      id="main-content"
-    >
-      <h1 className="text-2xl font-semibold">Sign-in did not finish</h1>
-      <p className="text-muted-foreground" role="alert">
-        The sign-in link expired or was refused. Try again, or contact Barrels
-        Grenada if it keeps happening.
-      </p>
-      {/* The 44 px hit area is a centred pseudo-element: the link keeps its size. */}
-      <a
-        className="hover:bg-muted relative w-fit rounded-md border px-3 py-1.5 text-sm before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
-        href={start}
-      >
-        Try again
-      </a>
+    <main className="px-6 py-16" id="main-content">
+      <SignInNotFinished
+        app="Bookings"
+        help="Contact Barrels Grenada if it keeps happening."
+        retryHref={start}
+      />
     </main>
   );
 }

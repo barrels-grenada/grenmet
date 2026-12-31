@@ -10,4 +10,5 @@ export type RequestSettingsPublic = {
   airports: string[];
   teams: string[];
   retention_days: number;
+  can_change: boolean;
 };

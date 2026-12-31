@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NOT_SIGNED_IN } from "./page-account";
+import { NOT_CHECKED, NOT_SIGNED_IN } from "./page-account";
 import { requirePageSession } from "./page-session";
 
 const BEN = {
@@ -16,9 +16,13 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect ${to}`);
   },
 }));
-const signedIn = vi.hoisted(() => ({ now: true }));
+const signedIn = vi.hoisted(() => ({ away: false, now: true }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  getSession: () => Promise.resolve(signedIn.now ? BEN : null),
+  getSession: () =>
+    signedIn.away
+      ? Promise.reject(new Error("no answer"))
+      : Promise.resolve(signedIn.now ? BEN : null),
   requireSession: () => Promise.reject(new Error("redirect /signin")),
 }));
 
@@ -30,6 +34,7 @@ function from(account: string) {
 
 beforeEach(() => {
   request.headers = new Headers();
+  signedIn.away = false;
   signedIn.now = true;
 });
 
@@ -45,6 +50,18 @@ describe("requirePageSession", () => {
     request.headers.set("next-action", "abc");
     const { refusal } = await requirePageSession("/gaa", from("ana"));
     expect(refusal).toContain("Ben Example is signed in now");
+  });
+
+  it("keeps the page when the server does not answer", async () => {
+    signedIn.away = true;
+    await expect(requirePageSession("/gaa", from("ben"))).rejects.toThrow(
+      "no answer"
+    );
+    request.headers.set("next-action", "abc");
+    expect(await requirePageSession("/gaa", from("ben"))).toEqual({
+      refusal: NOT_CHECKED,
+      session: null,
+    });
   });
 
   it("answers the page's own script in place when it was locked or signed out", async () => {

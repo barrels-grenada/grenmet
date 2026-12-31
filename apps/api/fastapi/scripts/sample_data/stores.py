@@ -19,7 +19,7 @@ from scripts.sample_data.people import ACCOUNTS as PEOPLE_ACCOUNTS
 from scripts.sample_data.people import DEPARTMENT_ID, ORGANISATION_ID, staff_account
 from scripts.sample_data.people import check as check_department
 from src.staff.models import Department
-from src.stores import service
+from src.stores import access, service
 from src.stores.access import Context
 from src.stores.models import (
     MovementKind,
@@ -175,6 +175,7 @@ async def _item(
         select(StockMovement.id).where(StockMovement.item_id == item.id).limit(1)
     )
     if moved is None and item.is_active and room.is_active:
+        await access.require_organisation_wide_manage(session, manager)
         await service.record_movement(
             session,
             manager,
@@ -186,6 +187,7 @@ async def _item(
                 reason="SAMPLE: opening stock",
             ),
         )
+        await session.commit()
     return item
 
 
@@ -252,10 +254,11 @@ async def _requisition(
     if end == S.APPROVED:
         return
     lines = held.lines if end == S.DELIVERED else held.lines[:1]
+    requisition = await service.lock_for_delivery(session, manager, held.id)
     await service.deliver_requisition(
         session,
         manager,
-        held.id,
+        requisition,
         RequisitionDeliver(
             location_id=room.id,
             lines=[
@@ -264,3 +267,4 @@ async def _requisition(
             ],
         ),
     )
+    await session.commit()

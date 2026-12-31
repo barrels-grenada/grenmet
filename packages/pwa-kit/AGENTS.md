@@ -23,8 +23,8 @@ Shared base for `apps/pwa/*`. Phone apps are installable React web apps
   - `phone-session.ts`: `docs/web/phone-sign-in-session.md`.
   - `client-error-intake.ts`: sends those errors (and uncaught and unhandled ones) as codes to the API intake (#1703); queue and rules in its header.
 - `src/components/`
-  - `install-hint.tsx`: the offer to install, shown only after the app has
-    been useful (see below).
+  - `install-hint.tsx`: the offer to install (see "Install hint" below).
+  - `ask-to-join.tsx`: the link on every screen that refuses an account.
   - `sheet.tsx`: draggable bottom sheet (Vaul). Contents are new
     on each opening.
   - `barcode-camera.tsx`: viewfinder, torch, camera switch and the decode
@@ -64,7 +64,7 @@ Shared base for `apps/pwa/*`. Phone apps are installable React web apps
   a Next.js app on Cloudflare Pages. It writes the build's `NEXT_PUBLIC_API_URL`
   into `connect-src` of `out/_headers`, and on Pages refuses a build with no API or
   with the wrong one for its branch. Tests: `scripts/pages-headers.test.mjs`
-  (`node --test`, part of this package's `test`). Printix (Vite) keeps its own
+  (`node --test`, part of this package's `test`). Scanner (Vite) keeps its own
   `src/headers/csp-headers.ts`.
 - For the shared workers, app bars and offline drafts, see
   [Phone app kit](../../docs/web/phone-app-kit.md).
@@ -83,7 +83,7 @@ of value, never on first load and never blocking.
   third visit" for an app with no such moment (openings within
   `INSTALL_VISIT_GAP_MINUTES`, 30, are one visit).
 - `fromFirstLoad` shows it with no moment of value. Only for an app whose
-  one safe place to offer installing is before it is set up (the Printix
+  one safe place to offer installing is before it is set up (the Scanner
   scanner's pairing screen). Every other app leaves it out; the default
   never shows on a first load.
 - "Not now" snoozes: `INSTALL_FIRST_SNOOZE_DAYS` (14) the first time,
@@ -126,7 +126,7 @@ colour here. An app's stylesheet imports, in order: `tailwindcss`,
   `process.env`, no API client. Backend logic belongs in FastAPI.
 - Every change reaches every phone app. Run this package's tests and the tests
   of each app in `apps/pwa` (`pnpm exec turbo run test --filter="./apps/pwa/*"`).
-  The Printix scanner works a live gate on 26 December 2026: keep its
+  The Scanner works a live gate on 26 December 2026: keep its
   behaviour unchanged unless that is the task.
 - New dependencies follow the root rules (catalog only). Owner-approved for
   the offline work: Dexie (phone storage, used by apps/pwa/printix) and Serwist (service

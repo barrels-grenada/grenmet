@@ -14,7 +14,7 @@ Sentry on workerd, known risks). This page lists what differs.
 
 ## What is in the repo
 
-- `apps/web/hr/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on HR at 2 MiB (9 MiB on the two pages that put out a document to read and sign) and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
+- `apps/web/hr/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on HR at 2 MiB (9 MiB on the pages that upload a document: `UPLOAD_PAGES` in `src/lib/body-limit.ts`) and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
 - `apps/web/hr/wrangler.jsonc`: Workers `hr-web` (production) and `hr-web-staging`
   (`env.staging`); R2 cache buckets `hr-web-opennext-cache` and
   `hr-web-staging-opennext-cache`; `BARRELS_RUNTIME=workers` in both
@@ -272,6 +272,5 @@ removing the custom domain from the Worker takes HR offline again.
 
 Not verified: a real deploy, R2 cache population, the Worker bundle size against the
 plan limit, signed-in pages (need a staff session), the sign-in hand-off on workerd,
-and HSTS on the Worker host. The build also warns that the Sentry instrumentation file
-is not next to `src/app` (it sits at the app root, as in gaa-admin); the server SDK may
-not start on Workers until that is moved (follow-up).
+and HSTS on the Worker host. The Sentry instrumentation file sits next to `src/app`
+(moved 2026-12-30); at the app root the deployed server never started the SDK.

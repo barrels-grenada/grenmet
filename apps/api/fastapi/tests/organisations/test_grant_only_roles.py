@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +29,7 @@ from src.organisations.models import (
 )
 from src.utils.datetime import utc_now
 from tests.factories import make_user
-from tests.organisations.support import make_org
+from tests.organisations.support import headers_for, make_org
 from tests.organisations.test_grant_cascade import (
     _context,
     _grant,
@@ -156,6 +157,28 @@ async def test_only_an_owner_with_two_step_sign_in_ends_the_role(
     token = headers["Authorization"].removeprefix("Bearer ")
     ended = await grants.revoke_grant(db_async, context, grant_id=row.id, token=token)
     assert ended.revoked_at is not None
+
+
+async def test_the_role_list_says_which_roles_need_two_step_sign_in(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Two steps",
+        members=((owner, MembershipRole.OWNER),),
+        apps=("events", PRODUCT),
+    )
+    await db_async.commit()
+    listed = await async_client.get(
+        "/api/v1/organisations/org/role-bundles", headers=headers_for(owner, org.id)
+    )
+    assert listed.status_code == 200, listed.text
+    needing = {row["role_key"] for row in listed.json() if row["needs_two_step"]}
+    assert ROLE in needing
+    assert needing == grants.GRANT_ONLY_ROLES & {
+        row["role_key"] for row in listed.json()
+    }
 
 
 async def test_the_member_queries_answer_like_effective_keys(

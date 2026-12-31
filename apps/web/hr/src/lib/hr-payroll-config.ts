@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { ClientInstance } from "@barrelsgd/api-client";
 import {
   hrGetPayrollExportSettingsStatus200Schema,
   hrListEmployeeBasicPayStatus200Schema,
@@ -10,7 +11,7 @@ import {
   hrListStatutoryTablesStatus200Schema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
-import { authApiFetch } from "@barrelsgd/auth/server";
+import { authApiFetch, requestApiClient } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
@@ -29,21 +30,12 @@ export type PayrollRead<T> =
 
 const STEP_UP = /two-step verification|authenticator/iu;
 
-async function readConfig<T>(
-  accessToken: string,
-  path: string,
-  query: Record<string, string>,
-  parse: (payload: unknown) => T,
-  errorId: string
+async function settle<T>(
+  errorId: string,
+  read: () => Promise<T>
 ): Promise<PayrollRead<T>> {
   try {
-    const data = await authApiFetch(
-      getAuthConfig(),
-      `${path}?${new URLSearchParams(query)}`,
-      { parse },
-      { accessToken }
-    );
-    return { ok: true, data };
+    return { ok: true, data: await read() };
   } catch (error) {
     if (isAuthApiError(error)) {
       if (
@@ -59,6 +51,35 @@ async function readConfig<T>(
     reportError(error, errorId);
     return { ok: false, reason: "unavailable" };
   }
+}
+
+function readConfig<T>(
+  accessToken: string,
+  path: string,
+  query: Record<string, string>,
+  parse: (payload: unknown) => T,
+  errorId: string
+): Promise<PayrollRead<T>> {
+  return settle(errorId, () =>
+    authApiFetch(
+      getAuthConfig(),
+      `${path}?${new URLSearchParams(query)}`,
+      { parse },
+      { accessToken }
+    )
+  );
+}
+
+/** One generated payroll operation with the person's token, for this request only. */
+export function loadPayroll<T>(
+  errorId: string,
+  accessToken: string,
+  read: (client: ClientInstance) => Promise<T>,
+  timeoutMs?: number
+): Promise<PayrollRead<T>> {
+  return settle(errorId, async () =>
+    read(await requestApiClient(getAuthConfig(), { accessToken, timeoutMs }))
+  );
 }
 
 function org(organisationId: string) {

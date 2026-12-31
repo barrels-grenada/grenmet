@@ -30,6 +30,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 - `src/proxy.ts` is closed by default: only `/signin`, `/auth/*` and `/api/*`
   pass without a cookie. Every page needs a session.
 
+- **Newsletter:** the name step of `/welcome` has an unticked "Send me the Barrels newsletter" box, only for a proven address that is not on the list; `saveNameAction` joins after the name is saved and a failure there never stops the step.
 - **Newsletter switch (#3976):** the home shows `NewsletterSwitch` (a plain form, `src/app/newsletter/actions.ts`) for a verified account; switching on confirms at once (the mailbox is proven), off never touches a pending row. A failed read hides it.
 
 ## Browser-to-API calls
@@ -92,7 +93,9 @@ src/app/
   access/page.tsx              ← my access: roles and permissions (`getEffectiveAccess` from `@barrelsgd/auth/server`; `lib/permissions.ts` groups keys)
   rewards/page.tsx             ← rewards: venue check-in, streak, passport, achievements, stamp cards with redeem, trust badges (`components/rewards-panels.tsx`, `actions.ts`, `loading.tsx`)
   tickets/page.tsx             ← my Events tickets, read-only (the Events link only when `EVENTS_APP_URL` is set)
-  organisations/page.tsx       ← my memberships (`GET /organisations/mine`); "Manage rewards" only where `canManageRewards` does not get a 403
+  welcome/work/page.tsx        ← step 3 of 4 of a new member of staff: this device (only where a passkey may be added), a password of at least 15 characters (`?way=password`) or "Not now, keep sending me codes". Goes straight on for somebody who has a way already, and whenever the settings cannot be read
+  work/page.tsx                ← "Your work" (`GET /hr/me/work`, `/auth/access/me`): where the person works, whom to ask, what they can do in plain words (`lib/work-abilities.ts`, unknown keys are left out) and the apps that came with the job, at the address the API gives for this environment (`url`). `?new=1` is step 4 of 4, "You're set". Linked from Organisations
+  organisations/page.tsx       ← where I work, then my memberships (`GET /organisations/mine`); "Manage rewards" only where `canManageRewards` does not get a 403
   organisations/accept/page.tsx ← emailed invitation link (`?token=`, no-referrer); a form posts the token in the body (`organisations/actions.ts`, ADR-0022)
   organisations/[organisationId]/rewards/page.tsx ← organisation rewards admin (owner/admin; `X-Barrels-Organisation` on every call): stamp cards, redemptions, venues, trails, achievements, challenges (`components/org-rewards/`, `lib/org-rewards*.ts`, `rewards/actions.ts`)
   organisations/[organisationId]/rewards/venues/[venueId]/code/page.tsx ← venue check-in code; `venue-code-display.tsx` polls `api/organisations/.../qr-token/route.ts` every 30 s (proxy only, `no-store`; the code is a short-lived secret: never in a URL, log or redirect)

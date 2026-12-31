@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-30
 
 How the Admin console works, moved unchanged out of `apps/web/admin/AGENTS.md` so agents load it only when they work on that area. The AGENTS.md file keeps the rules in short form and says which section to read. Paths without a folder are under `apps/web/admin/`. Keep this file current in the PR that changes the behaviour.
 
@@ -29,16 +29,28 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   manage members and view change history. Plain forms post to server actions
   (`organisations/actions.ts`) that
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
-  a fixed `?notice=` code. Entitlement, suspend, verify, member and Printix access
+  a fixed `?notice=` code. Entitlement, suspend, verify, member, Scanner access and Parking access
   writes and moderation approve need step-up (ADR-0070 access rule): a 403
   `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`, which offers the authenticator code and "Use your passkey" (a passkey step-up of non-superuser staff: `startPasskeyStepUpAction` asks the API for a request and sends the person to the auth site's `/step-up`; `PasskeyStepUpReturn` on Overview redeems it once on return, #3095). Disclosures are native `<details>`; no client state.
   Never fake data.
-- **Printix access (#1554).** When the organisation has `printix` on, the detail page shows
-  "Printix access" (`components/printix-access.tsx`): each member's level (none, gate lead,
-  organiser), sign-in state, a save form and "Add person to Printix". Server actions in
+- **Requests to join.** Above the list on `/organisations`, `components/join-requests-section.tsx`
+  shows every open request to join an organisation: who, their address, the app they could not
+  open, and the organisation or the words that matched none. The organisation's own owners and
+  admins answer in the account app; Barrels answers here when there is none. Notice codes:
+  `lib/join-request-form.ts`. Rules: `docs/api/organisations-reference.md`.
+- **Scanner access (#1554).** When the organisation has `printix` on, the detail page shows
+  "Scanner access" (`components/printix-access.tsx`): each member's level (none, gate lead,
+  organiser), sign-in state, a save form and "Add person to Scanner". Server actions in
   `organisations/printix-actions.ts` proxy `/printix/admin/organisations/...`
   (`lib/printix-form.ts` for validation and notice codes). Guide:
   `docs/operations/printix-onboarding.md`.
+- **Parking access.** When the organisation has `carpark` on, the detail page shows
+  "Parking access" (`components/parking-access.tsx`): each member's level (none, attendant,
+  manager), who can give access to others, sign-in state, a save form and "Add a person to
+  Parking", 50 members a page (`?parking_page=`). Server actions in
+  `organisations/parking-actions.ts` proxy `/carpark/admin/organisations/...`
+  (`lib/parking-form.ts` for validation and notice codes). Rules:
+  `docs/api/carpark-reference.md`, "Giving people access".
 - **Bookings listings (ADR-0066).** `/bookings/listings` (queues Waiting, Approved, Flagged, All; paginated) lists `GET /bookings/admin/listing-reviews`; each row says whether the business is on the home page now and, if not, why (`on_home_page`, `not_shown_reasons`). Approve and Withdraw are confirmed server actions (`bookings/listings/actions.ts`) that proxy `/bookings/admin/businesses/{id}/listing/*`; 409 and 403 show written notices. Needs `bookings.listing.approve`.
 - **Devices (#1314).** `/devices` lists one organisation's on-site push agents
   (`?organisation=`), with state and last contact in words (Grenada time; more than 15

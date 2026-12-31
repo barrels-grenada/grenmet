@@ -13,6 +13,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
+from tests.auth.test_step_up import make_admin
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.hr.payroll_setup import (
     API,
@@ -90,6 +91,21 @@ async def test_holder_with_a_fresh_step_up_reads(
     for path in _paths(period_id):
         response = await async_client.get(f"{API}{path}", headers=headers)
         assert response.status_code == 200, (path, response.text)
+
+
+async def test_a_code_given_in_operations_does_not_open_pay(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """It is for Janitor access alone (#5225); the same code in GMS Admin opens pay."""
+    _, period_id = await _period(async_client, db_async)
+    ops = await make_admin(db_async, app_name="ops", stepped_up=True)
+    portal = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    for path in _paths(period_id):
+        refused = await async_client.get(f"{API}{path}", headers=ops.headers)
+        assert refused.status_code == 403, (path, refused.text)
+        assert refused.json()["code"] == "step_up_required", path
+        read = await async_client.get(f"{API}{path}", headers=portal.headers)
+        assert read.status_code == 200, (path, read.text)
 
 
 async def test_rates_manager_reading_needs_step_up_too(

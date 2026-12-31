@@ -398,7 +398,7 @@ changes the settings it declares, so it never sends or overwrites the header.
 monitor (the staff-portal monitor probes `gms.barrels.gd`); it is covered by the
 probe runner and reports to the shared Sentry projects (`SENTRY_DSN_ADMIN`, rendered
 from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
-(`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
+(`commit.barrels.gd`) and the Scanner (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
 Shop Keeper, Salesbus and Janitor are in the catalogue with their staging and production
 addresses and `deployment: pending`, so the probe runner skips them until each host
@@ -444,6 +444,16 @@ reads a secret of the same name from the `production` environment for its own
 backup run; if that workflow is ever scheduled for production, give it a separate
 Better Stack heartbeat, because two jobs pinging one heartbeat hide each other's
 failures.
+
+### Server errors from the web apps
+
+`src/instrumentation.ts` starts Sentry on each web server and reports errors that
+happen before a page reaches the browser. One server process sends the same fault at
+most 3 times an hour and 10 events an hour in all
+(`packages/ui/src/lib/sentry-server-limit.ts`), so an API outage does not
+quickly use up the monthly allowance. On Workers the limit counts per isolate, so there it
+is no firm cap. The server log names the place of a fault that was not sent. Counts in
+Sentry are a sign of a fault, not its size.
 
 ### Sentry releases, crons and alert rules
 

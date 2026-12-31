@@ -5,8 +5,9 @@ import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cac
 // NEXT_INC_CACHE_R2_BUCKET in wrangler.jsonc) so statically rendered pages and
 // `fetch` cache entries survive between requests and deploys. No queue or tag
 // cache yet: nothing in ops calls revalidateTag on a schedule. No build command
-// override: ops has no instrumentation chunks or MapLibre worker to copy (the
-// gaa-admin and gmsdash builds need scripts/build-for-workers.mjs for those).
+// override: `pnpm build` copies the MapLibre worker into public/ first, and ops has
+// no instrumentation chunks (gaa-admin and gmsdash need scripts/build-for-workers.mjs
+// for those).
 export default {
   ...defineCloudflareConfig({
     incrementalCache: r2IncrementalCache,

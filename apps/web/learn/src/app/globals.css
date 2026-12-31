@@ -28,6 +28,10 @@
   --foreground: var(--learn-ink);
   --card: var(--learn-ground);
   --card-foreground: var(--learn-ink);
+  --popover: var(--learn-ground);
+  --popover-foreground: var(--learn-ink);
+  --accent: var(--learn-mist);
+  --accent-foreground: var(--learn-ink);
   --primary: var(--learn-blue);
   --primary-foreground: var(--learn-on-blue);
   --muted: var(--learn-mist);
@@ -51,6 +55,9 @@
     --learn-on-blue: #0d0d0f;
     --learn-positive: #3ecf7a;
     --learn-negative: #ff6b81;
+    /* A menu lies above the page, so it is a step lighter than the ground. */
+    --popover: var(--learn-mist);
+    --accent: var(--learn-line);
     color-scheme: dark;
   }
 }

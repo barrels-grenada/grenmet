@@ -65,7 +65,7 @@ export const FRONT_DOOR_APPS = {
     listed: true,
   },
   janitor: {
-    colour: "bg-accent text-accent-foreground",
+    colour: "bg-foreground text-background",
     continueAs: true,
     icon: Sparkles,
     label: "Janitor",
@@ -89,7 +89,7 @@ export const FRONT_DOOR_APPS = {
     colour: "bg-success text-success-foreground",
     continueAs: false,
     icon: ScanLine,
-    label: "Events Scanner",
+    label: "Scanner",
     listed: false,
   },
 } as const satisfies Record<string, FrontDoorApp>;
@@ -149,7 +149,7 @@ export function AppIdentity({ appKey }: { readonly appKey: FrontDoorKey }) {
   return (
     <div className="flex items-center gap-3" data-testid="app-identity">
       <Tile className="size-14 rounded-2xl" entry={entry} />
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground text-body">
         You are signing in to{" "}
         <span className="text-foreground font-medium">{entry.label}</span> with
         your Barrels account.
@@ -169,7 +169,7 @@ export function BarrelsAppsRow({
   );
   return (
     <section aria-label="Barrels apps" className="space-y-3">
-      <p className="text-muted-foreground text-label font-mono tracking-widest uppercase">
+      <p className="text-muted-foreground text-body font-medium">
         One Barrels account for
       </p>
       <ul className="flex flex-wrap gap-4">

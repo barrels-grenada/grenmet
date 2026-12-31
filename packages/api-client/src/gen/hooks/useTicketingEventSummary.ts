@@ -70,7 +70,7 @@ export function ticketingEventSummaryQueryOptions(
 /**
  * `GET /api/v1/ticketing/admin/events/{event_id}/summary`
  * @description Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.
- * @summary Printix event summary
+ * @summary Scanner event summary
  */
 export function useTicketingEventSummary<
   TData = TicketingEventSummary,

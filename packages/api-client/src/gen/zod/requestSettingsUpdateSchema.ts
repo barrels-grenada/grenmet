@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { requestKindSchema } from "./requestKindSchema.js";
+import { requestSettingsValuesSchema } from "./requestSettingsValuesSchema.js";
 
 /**
  * RequestSettingsUpdate
@@ -26,4 +27,5 @@ export const requestSettingsUpdateSchema = z.strictObject({
    * Retention Days
    */
   retention_days: z.int().min(90).max(730),
+  seen: z.union([requestSettingsValuesSchema, z.null().nullable()]).optional(),
 });

@@ -10,6 +10,7 @@ import {
 } from "@/components/organisation-page";
 import { StaffList } from "@/components/staff-list";
 import { StaffRecordBody } from "@/components/staff-record";
+import { jobRolesOffered } from "@/lib/hr-job-roles";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import {
   loadOrganisationGrades,
@@ -115,12 +116,13 @@ export default async function OrganisationStaffPage({
   const requested = (await searchParams)?.record;
   // Reading a record is logged, so only the one named in the address is read.
   const selected = load.staff.find(({ user_id }) => user_id === requested);
-  const [gradeLoad, departmentLoad, recordLoad] = await Promise.all([
+  const [gradeLoad, departmentLoad, recordLoad, jobRoles] = await Promise.all([
     loadOrganisationGrades(session.accessToken, organisation.id),
     loadSetupDepartments(session.accessToken, organisation.id),
     selected
       ? loadStaffRecord(session.accessToken, organisation.id, selected.user_id)
       : null,
+    jobRolesOffered(session.accessToken),
   ]);
   const departments = departmentLoad.ok ? departmentLoad.departments : [];
   const grades = gradeLoad.ok ? gradeLoad.grades : [];
@@ -132,7 +134,11 @@ export default async function OrganisationStaffPage({
         account={session.userId}
         addStaff={
           gradeLoad.ok ? (
-            <AddStaff grades={grades} orgSlug={organisation.slug} />
+            <AddStaff
+              grades={grades}
+              jobRoles={jobRoles}
+              orgSlug={organisation.slug}
+            />
           ) : null
         }
         departments={departments}
@@ -143,6 +149,7 @@ export default async function OrganisationStaffPage({
             <StaffRecordBody
               departments={departments}
               grades={grades}
+              jobRoles={jobRoles}
               load={recordLoad}
               orgSlug={organisation.slug}
               today={today}

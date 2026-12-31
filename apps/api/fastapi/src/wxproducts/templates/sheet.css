@@ -1,4 +1,4 @@
-/* GMS forecast sheet. Colours come from the --gm-* custom properties that
+/* The Climate Bulletin sheet; the other sheets use weather.css. Colours come from the --gm-* custom properties that
    forecast_pdf.py emits from its token mirror; never hardcode a hex here. */
 @font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Regular.ttf"); font-weight: 400; }
 @font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-SemiBold.ttf"); font-weight: 600; }
@@ -31,7 +31,8 @@ section { margin-bottom: 3.2mm; }
 .bar { display: flex; justify-content: space-between; padding: 1.8mm 12mm; background: var(--gm-navy); color: var(--gm-text-inverse); font-size: 7.5pt; }
 .pageno::after { content: counter(page) " of " counter(pages); }
 .band { display: flex; justify-content: space-between; align-items: center; min-height: 24mm; padding: 0 12mm; background: var(--gm-navy); color: var(--gm-text-inverse); }
-.logo { height: 12.5mm; }
+/* crisp-edges: PDF/A forbids the smoothing flag that WeasyPrint sets otherwise. */
+.logo { height: 12.5mm; image-rendering: crisp-edges; }
 .band-text { text-align: right; }
 .band h1 { font-size: 18pt; line-height: 1.15; }
 .subtitle { font-size: 9pt; color: var(--gm-cloud); }
@@ -40,144 +41,24 @@ section { margin-bottom: 3.2mm; }
 .facts b { font-weight: 600; color: var(--gm-text-muted); margin-right: 1mm; }
 main { padding: 0 12mm; }
 
-.lead { display: flex; gap: 5mm; align-items: center; margin-bottom: 3mm; }
-.lead-icon { width: 14mm; height: 14mm; flex: none; }
-.kicker { color: var(--gm-sky-ink); font-weight: 600; }
-.summary { font-size: 1.55em; line-height: 1.25; color: var(--gm-navy); font-weight: 600; }
+.note { margin-top: 1mm; font-size: 7.5pt; }
 
-.figs { display: flex; border-top: 0.3mm solid var(--gm-border); border-bottom: 0.3mm solid var(--gm-border); margin-bottom: 4mm; }
-.figs li { flex: 1 1 0; padding: 1.6mm 3mm; border-left: 0.3mm solid var(--gm-border); }
-.figs li:first-child { border-left: 0; padding-left: 0; }
-.figs span, .figs small { display: block; font-size: 7.5pt; color: var(--gm-text-muted); }
-.marine .figs li:first-child { flex-grow: 1.7; }
-.figs strong { display: block; font-size: 1.5em; line-height: 1.2; color: var(--gm-navy); }
-
-/* Impact-based forecast. */
-.ibf { display: grid; grid-template-columns: 49mm 1fr; column-gap: 5mm; }
-.matrix-wrap { width: 49mm; }
-.axis-title, .axis-x { font-size: 7pt; font-weight: 600; color: var(--gm-text-secondary); }
-.axis-x { text-align: center; padding-left: 11mm; }
-.matrix-row { display: flex; gap: 1mm; }
-.ylabels { display: grid; grid-auto-rows: 8.4mm; row-gap: 0.9mm; width: 10mm; font-size: 6pt; text-align: right; align-items: center; color: var(--gm-text-secondary); }
-.matrix { display: grid; grid-template-columns: repeat(4, 8.4mm); grid-auto-rows: 8.4mm; gap: 0.9mm; }
-.xlabels { display: grid; grid-template-columns: repeat(4, 8.4mm); gap: 0.9mm; margin-left: 11mm; font-size: 5.5pt; text-align: center; color: var(--gm-text-secondary); }
-.cell { border-radius: 1mm; display: flex; flex-wrap: wrap; gap: 0.3mm; align-content: center; justify-content: center; }
-.cell.on { outline: 0.6mm solid var(--gm-navy); }
-.mark { align-self: start; display: inline-block; width: 3.5mm; height: 3.5mm; border-radius: 50%; background: var(--gm-navy); color: var(--gm-text-inverse); font-size: 6pt; font-weight: 700; text-align: center; line-height: 3.5mm; }
-
-.hazard-item, .hazard-none { display: grid; grid-template-columns: 4mm 33mm 1fr; column-gap: 2.5mm; padding: 1.6mm 0; border-top: 0.3mm solid var(--gm-border); }
-.hazard-item { break-inside: avoid; }
-.hazard-none { display: block; padding-left: 6.5mm; }
-.hazards > :first-child { border-top: 0; padding-top: 0; }
-.hazard-none h3 { grid-column: 2; }
-.hz-name .chip { align-self: start; }
-.chip { display: inline-block; margin-top: 0.6mm; padding: 0.3mm 1.8mm; border-radius: 1mm; font-size: 7.5pt; font-weight: 700; }
-.later { display: block; margin-top: 0.8mm; font-weight: 700; }
-.hz-title, .advice dt { font-weight: 600; color: var(--gm-navy); }
-.period { font-weight: 600; }
-.period b { color: var(--gm-navy); margin-right: 1.5mm; text-transform: uppercase; }
-.hz-body b { color: var(--gm-navy); }
-.ratings, .ref { color: var(--gm-text-secondary); }
-.ref, .note, .ratings { font-size: 7.5pt; }
-.info, .unread { padding: 1.6mm 0; }
-.unread { font-weight: 700; }
-.note { margin-top: 1mm; }
-
-/* Many alerts: a smaller matrix, and each alert's advice side by side. */
-.many .hazard-item { grid-template-columns: 4mm 24mm 1fr; }
-.many .advice, .stacked .advice { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3mm; }
-
-/* Stacked: each alert takes the whole width, its name, level and title on one line. */
-.stacked .ibf { display: block; }
-.stacked .hazards { font-size: 7.5pt; }
-.stacked .hazards .hazard-item { display: block; position: relative; padding-left: 6mm; line-height: 1.15; }
-.stacked .areas, .stacked .ratings { display: inline; margin-right: 2mm; }
-.stacked .figs li span, .stacked .figs li strong, .stacked .figs li small { display: inline; margin-right: 1.5mm; }
-.stacked .hazard-item > .mark { position: absolute; left: 0; top: 1mm; }
-.stacked .hz-name h3, .stacked .hz-name .chip, .stacked .hz-name .later, .stacked .hz-name .hz-title { display: inline; margin: 0 2mm 0 0; }
-.stacked .advice dt, .stacked .advice dd { display: inline; }
-.stacked .advice dt { margin-right: 1mm; }
-.stacked .advice { grid-template-columns: 0.95fr 1.05fr; column-gap: 2.5mm; }
-.stacked .hazard-none { grid-template-columns: 6mm 33mm 1fr; column-gap: 0; }
-.bottom { display: flex; gap: 6mm; break-inside: avoid; }
-.bottom > div:last-child { flex: 1 1 0; }
-.bottom .word { margin-top: 1.5mm; }
-
-.days table { table-layout: fixed; }
 table { width: 100%; border-collapse: collapse; font-size: 1em; }
 thead th { background: var(--gm-pale); color: var(--gm-navy); font-weight: 700; text-align: left; padding: 1.2mm 2mm; }
 tbody td, tbody th { padding: 0.9mm 2mm; border-top: 0.3mm solid var(--gm-border); vertical-align: top; text-align: left; }
 tbody th { font-weight: 400; color: var(--gm-text-secondary); }
 tbody tr { break-inside: avoid; }
-.days th:first-child { width: 18mm; padding-left: 0; }
-.days thead th:first-child { background: none; }
-td.temps { font-weight: 700; color: var(--gm-navy); }
 td.num { white-space: nowrap; }
-.day-icon { width: 6mm; height: 6mm; display: block; }
-
-.cols { display: flex; gap: 6mm; break-inside: avoid; }
-.cols > div { flex: 1 1 0; }
-.kv dl > div { display: flex; justify-content: space-between; gap: 3mm; padding: 0.8mm 0; border-top: 0.3mm solid var(--gm-border); }
-.kv dt { color: var(--gm-text-secondary); }
-.kv dd { font-weight: 600; text-align: right; white-space: pre-line; }
-.word { background: var(--gm-pale); border-radius: 2mm; padding: 2mm 4mm; break-inside: avoid; }
-.word b { color: var(--gm-navy); }
 
 /* Size steps: the renderer takes the largest that keeps one page. */
 html.roomy { font-size: 10.2pt; }
 .roomy section { margin-bottom: 6.5mm; }
-.roomy .figs li { padding-top: 3mm; padding-bottom: 3mm; }
-.roomy .hazard-item, .roomy .hazard-none { padding: 2.4mm 0; }
-.roomy .kv dl > div { padding: 1.5mm 0; }
 html.compact { font-size: 7.6pt; line-height: 1.24; }
 .compact section { margin-bottom: 1.4mm; }
-.compact .bottom { margin-bottom: 0; }
-.compact .bottom h2 { margin-bottom: 0; }
-.compact .lead { margin-bottom: 1mm; }
-.compact .lead-icon { width: 10mm; height: 10mm; }
-.compact .summary { font-size: 1.35em; }
-.compact .figs { margin-bottom: 1.2mm; }
-.compact .figs li { padding-top: 1mm; padding-bottom: 1mm; }
 .compact .facts { margin-bottom: 1.6mm; }
-.compact .hazard-item, .compact .hazard-none { padding: 0.6mm 0; }
-.compact .day-icon { display: none; }
-.compact .kv dl > div { padding: 0.1mm 0; }
-.compact .bottom .word { margin-top: 0.8mm; }
 .compact tbody td, .compact tbody th { padding-top: 0.5mm; padding-bottom: 0.5mm; }
 .compact thead th { padding-top: 0.7mm; padding-bottom: 0.7mm; }
 .compact h2 { margin-bottom: 0.8mm; }
-.compact .word { padding: 1.2mm 3mm; }
-.compact .ylabels, .compact .matrix { grid-auto-rows: 6mm; }
-.compact .matrix, .compact .xlabels { grid-template-columns: repeat(4, 8.4mm); }
-.stacked .matrix-below .ylabels, .stacked .matrix-below .matrix, .compact .matrix-below .ylabels, .compact .matrix-below .matrix { grid-auto-rows: 4mm; }
-.compact .matrix-below .matrix-wrap { width: 63mm; }
-.compact .matrix-below .matrix, .compact .matrix-below .xlabels { grid-template-columns: repeat(4, 12.5mm); }
-.compact .matrix-below .mark { width: 2.9mm; height: 2.9mm; line-height: 2.9mm; font-size: 5.5pt; }
-.compact section.impacts { margin-bottom: 1.6mm; }
-
-.risk-green { background: var(--gm-warning-green-bg); color: var(--gm-warning-green-fg); }
-.risk-yellow { background: var(--gm-warning-yellow-bg); color: var(--gm-warning-yellow-fg); }
-.risk-orange { background: var(--gm-warning-amber-bg); color: var(--gm-warning-amber-fg); }
-.risk-red { background: var(--gm-warning-red-bg); color: var(--gm-warning-red-fg); }
-.risk-grey { background: var(--gm-warning-grey-bg); color: var(--gm-warning-grey-fg); }
-
-/* Hazard alerts: the frame of a warning sheet. */
-.warn { display: flex; gap: 5mm; align-items: center; padding: 3mm 12mm; }
-.warn .period b { color: inherit; }
-.warn-icon { width: 12mm; height: 12mm; flex: none; }
-.warn-title { font-size: 17pt; font-weight: 700; line-height: 1.2; }
-.big { font-size: 1.3em; margin-bottom: 4mm; white-space: pre-line; }
-.impacts .advice h2 { margin-top: 1mm; }
-.cols.two .kv dd { text-align: right; }
-.typed .ibf .advice p, .prose p, .small-craft p, .cols p { white-space: pre-line; }
-.details { display: grid; grid-template-columns: 34mm 1fr; column-gap: 3mm; row-gap: 1.4mm; }
-.details dt { font-weight: 600; color: var(--gm-navy); }
-.details dd { white-space: pre-line; }
-.prose { margin-bottom: 4mm; }
-.chances { display: flex; gap: 3mm; margin-bottom: 3mm; }
-.chance { border-radius: 2mm; padding: 2mm 4mm; min-width: 38mm; }
-.chance .window { display: block; font-size: 7.5pt; font-weight: 600; text-transform: uppercase; }
-.chance strong { font-size: 11pt; font-weight: 700; }
 
 /* Cards: the Climate Bulletin's blocks. */
 .card { border: 0.3mm solid var(--gm-border); border-radius: 2.5mm; background: var(--gm-surface-page); padding: 4.5mm 5.5mm; }
@@ -204,10 +85,7 @@ html.compact { font-size: 7.6pt; line-height: 1.24; }
 .cb-closing { font-weight: 700; color: var(--gm-navy); font-size: 8pt; margin: 2mm 0 1.5mm; }
 /* Typed text keeps its paragraph breaks; long text may break across pages. */
 .typed p, .typed li, .typed td { white-space: pre-line; }
-.typed .lead, .typed .card, .typed .prose { break-inside: auto; }
-/* A flex box does not split across pages: let long typed text flow around the icon. */
-.typed .lead { display: block; }
-.typed .lead-icon { float: left; margin: 0 5mm 1mm 0; }
+.typed .card { break-inside: auto; }
 .cb-trivia { display: flex; gap: 6mm; }
 .cb-trivia > div { flex: 1; }
 .cb-trivia p { margin-bottom: 0; }

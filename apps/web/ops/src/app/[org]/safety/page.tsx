@@ -14,6 +14,7 @@ import {
 } from "@/components/safety/parts";
 import { BandBadge } from "@/components/safety/risk-table";
 import { Shell } from "@/components/shell";
+import { hasRequests } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import type { IssueList, ListFilter } from "@/lib/safety/load";
 import { loadIssues } from "@/lib/safety/load";
@@ -74,7 +75,7 @@ function Filters({
     <form
       action={base}
       aria-label="Filter the issues"
-      className="grid grid-cols-1 items-end gap-3 sm:flex sm:flex-wrap"
+      className="grid grid-cols-1 items-end gap-3 max-lg:**:data-[slot=native-select]:text-base sm:flex sm:flex-wrap"
       method="get"
     >
       {programmes.length > 1 ? (
@@ -131,7 +132,7 @@ function IssueRow({
     <li className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_10rem_10rem_11rem] xl:items-start">
       <div className="min-w-0 sm:col-span-3 xl:col-span-1">
         <a
-          className={`${LINK} wrap-anywhere`}
+          className={`${LINK} wrap-anywhere max-lg:min-h-11 max-lg:content-center`}
           href={`${base}/${encodeURIComponent(issue.id)}`}
         >
           {issue.title}
@@ -338,10 +339,12 @@ export default async function SafetyPage({
   const here = `/${org}/safety`;
   const notice = noticeFromFlash(flashOn(await cookies(), here));
   const session = await requireSession(here);
+  const requestsRead = hasRequests(session.accessToken, org);
   const result = await loadIssues(session.accessToken, org, filter);
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
+  const requests = await requestsRead;
   const base = `/${encodeURIComponent(org)}/safety`;
 
   if (result.kind !== "ok") {
@@ -349,9 +352,9 @@ export default async function SafetyPage({
       <Shell
         account={session.userId}
         email={session.email}
+        menu={{ requests, safety: result.kind === "unavailable" }}
         name={session.name}
         org={org}
-        safety={result.kind === "unavailable"}
         title="Safety"
       >
         <FlashNotice notice={notice} />
@@ -364,9 +367,9 @@ export default async function SafetyPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={{ requests, safety: true }}
       name={session.name}
       org={org}
-      safety
       title={`${result.organisationName}, safety`}
     >
       <FlashNotice notice={notice} />

@@ -282,6 +282,7 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     category: "people",
     name: "Learn",
     summary: "Free short courses in Maths, Social Studies and IT",
+    url: "https://learn.barrels.gd",
   },
   knowledge: {
     audiences: ["personal", "business"],

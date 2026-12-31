@@ -103,6 +103,7 @@ still be reported lost and invalidated immediately. A predecessor already lost o
 handed in stays invalid.
 If a future renewal was replaced before it started and that replacement is also
 cancelled before use, another renewal can be issued for the original card.
+Revocation also revokes every issued successor in the same chain and puts each card on the collection list.
 A renewal leaves the prior card on its own dates, so its first day comes after
 them. The ended card may be handed in first.
 One person has one valid pass on any day: an overlapping second one is refused at issue

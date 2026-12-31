@@ -99,6 +99,7 @@ record, which can include later changes.
 
 ## Records and people
 
+Closing an account ends its open duties and rounds permanently and leaves its airports and shifts in place.
 Officers read a handover without the number of reports. A deleted
 account ends its open post and round and leaves the list of airports; the records keep its id, which then names
 nobody. The personal data download says that these records belong to the organisation.

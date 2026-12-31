@@ -5,10 +5,14 @@ from sqlalchemy import select
 
 from src.audit import registry
 from src.audit.models import AuditEntry
+from src.auth import closures
 from src.auth.account_deletion import AccountDeletion
+from src.exceptions import AuthorizationError
+from src.guarding import duties, rounds, schemas
 from src.guarding.account_deletion import on_account_deleted
-from src.guarding.models import Duty, Round
-from src.organisations import role_bundles
+from src.guarding.models import Duty, Round, Workplace
+from src.organisations import role_bundles, service
+from src.organisations.dependencies import OrgContext
 from src.organisations.models import MembershipRole
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -87,6 +91,56 @@ async def test_the_history_keeps_no_words_and_only_a_manager_reads_it(
     assert await _may_read(w.db, w.manager, w.org)
     for person in (w.owner, w.supervisor, w.plain):
         assert not await _may_read(w.db, person, w.org)
+
+
+async def test_work_checks_the_account_after_resolving_the_request(w: World) -> None:
+    post, patrol = await w.post(), await w.patrol()
+    member = await service.resolve_membership(
+        w.db, user_id=w.officer.id, organisation_id=w.org
+    )
+    org = OrgContext(member.organisation, member.membership, w.officer)
+    await closures.close(w.db, user_id=w.officer.id, erase_business_contacts=False)
+    await w.db.commit()
+    with pytest.raises(AuthorizationError):
+        await rounds.start(w.db, org, uuid.UUID(patrol))
+    with pytest.raises(AuthorizationError):
+        await duties.place(w.db, org, schemas.GuardDutyTake(post_id=uuid.UUID(post)))
+
+
+async def test_closing_ends_work_and_restoring_leaves_it_ended(w: World) -> None:
+    post, patrol = await w.post(), await w.patrol()
+    officer = w.officer.id
+    await w.take(post, w.officer)
+    await w.call("/rounds", {"patrol_id": patrol}, by=w.officer, code=201)
+
+    closure = await closures.close(w.db, user_id=officer, erase_business_contacts=False)
+    assert "guarding" not in closure.paused
+    await w.db.commit()
+    body = {"post_id": post, "officer_id": str(officer)}
+    await w.call("/duties/assign", body, by=w.supervisor, code=422)
+
+    async def check_ended() -> None:
+        board = await w.board(w.supervisor)
+        assert board["posts"][0]["officers"] == []
+        assert board["patrols"][0]["walking"] == 0
+        ended = await w.db.scalar(
+            select(Duty.ended_at).where(Duty.officer_id == officer)
+        )
+        assert ended is not None
+        assert (
+            await w.db.scalar(
+                select(Round.finished_at).where(Round.officer_id == officer)
+            )
+            == ended
+        )
+        assert await w.db.scalar(
+            select(Workplace.id).where(Workplace.user_id == officer)
+        )
+
+    await check_ended()
+    await closures.restore(w.db, user_id=officer)
+    await w.db.commit()
+    await check_ended()
 
 
 async def test_a_deleted_account_leaves_no_open_post_or_round(w: World) -> None:

@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "@barrelsgd/ui/components/ui/alert-dialog";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
@@ -9,6 +17,7 @@ import {
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { FormState } from "@barrelsgd/ui/lib/form-state";
+import type { Ref } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   DATA_FORMATS,
@@ -33,6 +42,22 @@ function readForm(form: HTMLFormElement) {
     intendedUse: text("intendedUse"),
     consent: data.get("consent") === "on",
   };
+}
+
+function hasDraft(form: HTMLFormElement | null): boolean {
+  if (!form) return false;
+  const draft = readForm(form);
+  return Boolean(
+    draft.organisation ||
+      draft.purpose ||
+      draft.stations ||
+      draft.periodStart ||
+      draft.periodEnd ||
+      draft.parameters.length ||
+      draft.consent ||
+      draft.dataFormat !== DATA_FORMATS[0].value ||
+      draft.intendedUse !== INTENDED_USES[0].value
+  );
 }
 
 interface AccountStatus {
@@ -77,14 +102,16 @@ function SignInStep({ notFinished }: { notFinished: boolean }) {
 /** Who the request is from, with the way out for the next person at the computer. */
 function SignedInLine({
   account,
+  hasRequest,
   onSignedOut,
 }: {
   account: Account;
+  hasRequest: () => boolean;
   onSignedOut: () => void;
 }) {
-  const [state, setState] = useState<"failed" | "idle" | "leaving" | "other">(
-    "idle"
-  );
+  const [state, setState] = useState<
+    "confirm" | "failed" | "idle" | "leaving" | "other"
+  >("idle");
 
   async function signOut() {
     setState("leaving");
@@ -115,13 +142,34 @@ function SignedInLine({
         <Button
           className="min-h-11"
           disabled={state === "leaving"}
-          onClick={signOut}
+          onClick={() => {
+            if (hasRequest()) setState("confirm");
+            else void signOut();
+          }}
           type="button"
           variant="outline"
         >
           {state === "leaving" ? "Signing out…" : "Sign out"}
         </Button>
       </div>
+      <AlertDialog
+        onOpenChange={(open) => {
+          if (!open) setState("idle");
+        }}
+        open={state === "confirm"}
+      >
+        <AlertDialogContent>
+          <AlertDialogTitle>
+            Sign out and lose what you entered?
+          </AlertDialogTitle>
+          <AlertDialogFooter>
+            <AlertDialogCancel size="touch">Keep writing</AlertDialogCancel>
+            <AlertDialogAction onClick={signOut} size="touch">
+              Sign out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {state === "failed" ? (
         <p className="text-body-base text-destructive font-medium" role="alert">
           You may still be signed in. Please try to sign out again.
@@ -140,6 +188,7 @@ function SignedInLine({
 /** Reads who is signed in from `/auth/me` (the page itself stays static). */
 export function DataRequestForm() {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
+  const formRef = useRef<HTMLFormElement>(null);
   const [notFinished, setNotFinished] = useState(false);
 
   useEffect(() => {
@@ -184,17 +233,24 @@ export function DataRequestForm() {
     <>
       <SignedInLine
         account={account}
+        hasRequest={() => hasDraft(formRef.current)}
         onSignedOut={() => {
           setNotFinished(false);
           setAccount(null);
         }}
       />
-      <DataRequestFields account={account} />
+      <DataRequestFields account={account} formRef={formRef} />
     </>
   );
 }
 
-function DataRequestFields({ account }: { account: Account }) {
+function DataRequestFields({
+  account,
+  formRef,
+}: {
+  account: Account;
+  formRef: Ref<HTMLFormElement>;
+}) {
   const hydrated = useHydrated();
   const [state, setState] = useState<FormState>({ status: "idle" });
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -260,6 +316,7 @@ function DataRequestFields({ account }: { account: Account }) {
       className="max-w-2xl space-y-5"
       noValidate
       onSubmit={handleSubmit}
+      ref={formRef}
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">

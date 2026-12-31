@@ -1,9 +1,13 @@
-import { isSameOrigin, refuseSignOutOfOther } from "@barrelsgd/auth/server";
+import {
+  browserSignOutResponse,
+  isSameOrigin,
+  refuseSignOutOfOther,
+} from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
+import { reportError } from "@/lib/report-error";
 import {
   clearSessionCookieOnResponse,
-  logoutSession,
   readSessionCookie,
   releaseSession,
 } from "@/lib/server-session";
@@ -21,23 +25,24 @@ export async function POST(request: Request): Promise<NextResponse> {
       headers: { "Cache-Control": "private, no-store" },
     });
   }
-  const refused = await refuseSignOutOfOther(getAuthConfig(), request);
+  const config = getAuthConfig();
+  const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
   const letGo = new URL(request.url).searchParams.get("session") === "ended";
-  const sessionToken = await readSessionCookie();
-
-  if (sessionToken) {
-    try {
-      await (letGo ? releaseSession : logoutSession)(sessionToken);
-    } catch {
-      // Clearing the local cookie still signs the browser out when the session
-      // has already expired or been revoked upstream.
-    }
+  if (!letGo) {
+    return browserSignOutResponse(config, {
+      reportError,
+      signedOutUrl: getSignedOutUrl(),
+      json: !request.headers.get("accept")?.includes("text/html"),
+    });
   }
-
-  const response = request.headers.get("accept")?.includes("text/html")
-    ? NextResponse.redirect(getSignedOutUrl(), 303)
-    : NextResponse.json({ ok: true });
+  const token = await readSessionCookie();
+  if (token) {
+    await releaseSession(token).catch((error: unknown) =>
+      reportError(error, "gaa-admin-release")
+    );
+  }
+  const response = NextResponse.json({ ok: true });
   clearSessionCookieOnResponse(response);
   return response;
 }

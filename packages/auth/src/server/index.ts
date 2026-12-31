@@ -1,6 +1,7 @@
 export {
   type AccountStatus,
   accountStatusResponse,
+  browserSignOutResponse,
   noticeCookieName,
   refuseSignOutOfOther,
   signOutOfAllAppsResponse,

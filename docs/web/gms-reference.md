@@ -23,8 +23,11 @@ Routes: `src/app/auth/{start,callback,me,logout}`, `src/lib/auth-config.ts`. The
 `/auth/me` in the browser (the page stays static), locks name and email to the
 account, and `POST /api/data-request` forwards to `POST /contact/me/data-requests`
 with the account's token. Above the form stands who is signed in, with Sign out
-(`POST /auth/logout`: this device, with all that was opened on it, ADR-0086). A
-sign-in that was not finished lands on the form with `?sign_in=expired`, and the
+(`POST /auth/logout`: this device, with all that was opened on it, ADR-0086).
+An untouched request signs out immediately. If the person has entered text, dates
+or choices, the form asks whether to sign out and lose the request or keep writing.
+An unsuccessful sign-out leaves the request in place and explains what happened.
+A sign-in that was not finished lands on the form with `?sign_in=expired`, and the
 sign-in step says so. Do not add other sign-in entry points without a new owner
 decision.
 

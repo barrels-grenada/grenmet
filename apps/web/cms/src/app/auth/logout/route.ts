@@ -1,11 +1,9 @@
 import {
-  clearSessionCookieOnResponse,
-  logoutSession,
-  readSessionCookie,
+  browserSignOutResponse,
   refuseSignOutOfOther,
 } from "@barrelsgd/auth/server";
-import { NextResponse } from "next/server";
 import { getAuthConfig } from "../../../lib/auth-config";
+import { reportError } from "../../../lib/report-error";
 import { isSameOrigin } from "../../../lib/request-guards";
 
 /** Signs out of this device, every Barrels app included; other devices stay signed in. */
@@ -17,20 +15,8 @@ export async function POST(request: Request) {
   const config = getAuthConfig();
   const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
-  const token = await readSessionCookie(config);
-  if (token) {
-    try {
-      await logoutSession(config, token);
-    } catch {
-      /* Clear expired or revoked local sessions too. */
-    }
-  }
-  // Not back to /signin: the live account session would sign this browser
-  // straight in again (ADR-0017), so auth explains and offers the choice.
-  const response = NextResponse.redirect(
-    new URL("/signed-out", config.authAppUrl),
-    303
-  );
-  clearSessionCookieOnResponse(config, response);
-  return response;
+  return browserSignOutResponse(config, {
+    reportError,
+    signedOutUrl: new URL("/signed-out", config.authAppUrl),
+  });
 }

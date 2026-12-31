@@ -1,9 +1,7 @@
 import {
-  clearSessionCookieOnResponse,
+  browserSignOutResponse,
   isSameOrigin,
-  readSessionCookie,
   refuseSignOutOfOther,
-  signOutOfBrowser,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig, getSignedOutUrl } from "@/lib/auth-config";
@@ -24,14 +22,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   const config = getAuthConfig();
   const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
-  const sessionToken = await readSessionCookie(config);
-
-  if (sessionToken) {
-    const signOut = await signOutOfBrowser(config, sessionToken);
-    if (!signOut.ended) reportError(signOut.error, "gmsdash-logout");
-  }
-
-  const response = NextResponse.redirect(getSignedOutUrl(), 303);
-  clearSessionCookieOnResponse(config, response);
-  return response;
+  return browserSignOutResponse(config, {
+    reportError,
+    signedOutUrl: getSignedOutUrl(),
+  });
 }

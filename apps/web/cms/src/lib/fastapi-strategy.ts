@@ -7,8 +7,15 @@ import { readFastApiIdentity } from "./fastapi-identity";
 
 export const fastApiStrategy: AuthStrategy = {
   name: "fastapi-session",
-  authenticate: async ({ headers, payload }) => {
-    if (isFromAnotherSite(headers, new URL(getEnv().CMS_URL).origin))
+  authenticate: async ({ headers, payload, req }) => {
+    // REST and GraphQL have their own request. Never take an API path from a header.
+    const path =
+      req && req.payloadAPI !== "local"
+        ? req.pathname
+        : headers.get("x-cms-page");
+    if (
+      isFromAnotherSite(headers, new URL(getEnv().CMS_URL).origin, path ?? "")
+    )
       return { user: null };
     const identity = await readFastApiIdentity(headers, getAuthConfig());
     if (!identity) return { user: null };

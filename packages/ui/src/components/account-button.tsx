@@ -13,19 +13,12 @@ import { useEffect, useState } from "react";
 
 /** Mirrors `AccountStatus` from `@barrelsgd/auth/server` (`GET /auth/me`). */
 interface AccountStatus {
+  readonly accountId?: string;
   readonly accountUrl?: string;
   readonly email?: string;
   readonly name?: string;
   readonly notice?: boolean;
   readonly signedIn: boolean;
-}
-
-async function signOut() {
-  try {
-    await fetch("/auth/logout", { method: "POST" });
-  } finally {
-    window.location.assign("/");
-  }
 }
 
 /**
@@ -43,6 +36,29 @@ export function AccountButton({
   const pathname = usePathname() || "/";
   const [account, setAccount] = useState<AccountStatus | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
+
+  const [failure, setFailure] = useState<string | null>(null);
+
+  async function signOut() {
+    setFailure(null);
+    const body = new FormData();
+    if (account?.accountId) body.set("account", account.accountId);
+    const response = await fetch("/auth/logout", {
+      body,
+      method: "POST",
+      redirect: "error",
+    }).catch(() => null);
+    if (response?.ok) {
+      window.location.assign("/");
+      return;
+    }
+    setFailure(
+      response?.status === 409
+        ? "Nobody was signed out. Another account is signed in here now."
+        : "You may still be signed in. Please try to sign out again."
+    );
+    setNoticeOpen(true);
+  }
 
   useEffect(() => {
     let active = true;
@@ -119,7 +135,7 @@ export function AccountButton({
             </a>
           ) : null}
           <Button onClick={signOut} size="sm" variant="ghost">
-            Sign out of {appLabel}
+            Sign out
           </Button>
         </PopoverContent>
       </Popover>
@@ -130,8 +146,14 @@ export function AccountButton({
           role="status"
         >
           <p className="flex-1">
-            You're signed in to {appLabel} with your Barrels account (
-            <span>{account.email}</span>). Not you?{" "}
+            {failure ? (
+              <span role="alert">{failure}</span>
+            ) : (
+              <>
+                You're signed in to {appLabel} with your Barrels account (
+                <span>{account.email}</span>). Not you?
+              </>
+            )}{" "}
             <button className="underline" onClick={signOut} type="button">
               Sign out
             </button>

@@ -5,7 +5,10 @@ const auth = vi.hoisted(() => ({
   readSessionCookie: vi.fn(),
   sessionAccountId: vi.fn(),
 }));
-vi.mock("@barrelsgd/auth/server", () => auth);
+vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
+  ...auth,
+}));
 vi.mock("../../../lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -39,6 +42,24 @@ describe("CMS sign-in page", () => {
     auth.sessionAccountId.mockResolvedValue(null);
     await expect(markup()).rejects.toThrow(`redirect:${START}`);
   });
+
+  it.each([
+    ["/admin/collections/stories?page=2", "/admin/collections/stories?page=2"],
+    ["//other.test", "/admin"],
+    ["/api/users", "/admin"],
+    ["https://other.test", "/admin"],
+  ])(
+    "returns an ended session only to a local page (%s)",
+    async (returnTo, expected) => {
+      auth.readSessionCookie.mockResolvedValue("old");
+      auth.sessionAccountId.mockResolvedValue(null);
+      await expect(
+        SignIn({ searchParams: Promise.resolve({ returnTo }) })
+      ).rejects.toThrow(
+        `redirect:/auth/start?${new URLSearchParams({ returnTo: expected })}`
+      );
+    }
+  );
 
   it("stops for a signed-in account without access, and lets it sign out", async () => {
     auth.readSessionCookie.mockResolvedValue("live");

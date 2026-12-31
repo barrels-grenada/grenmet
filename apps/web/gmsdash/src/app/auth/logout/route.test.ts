@@ -1,23 +1,35 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 vi.mock("server-only", () => ({}));
-
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const readSessionCookie = vi.hoisted(() => vi.fn());
-const signOutOfBrowser = vi.hoisted(() => vi.fn());
-const reportError = vi.hoisted(() => vi.fn());
 const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
-  readSessionCookie,
-  signOutOfBrowser,
   refuseSignOutOfOther,
-  clearSessionCookieOnResponse: vi.fn(),
 }));
+vi.mock("next/headers", () => ({
+  cookies: () => ({ get: () => ({ value: "session-token" }) }),
+  headers: () => new Headers(),
+}));
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-error", () => ({ reportError }));
 vi.mock("@/lib/auth-config", () => ({
-  getAuthConfig: () => ({}),
-  getSignedOutUrl: () => "https://auth.barrels.test/signed-out",
+  getAuthConfig: () => ({
+    appName: "gmsdash",
+    sessionCookieName: "session",
+    authAppUrl: "https://auth.barrels.test",
+    authApiBaseUrl: "https://api.barrels.test",
+    authApiPrefix: "/api/v1",
+  }),
+  getSignedOutUrl: () => "https://auth.barrels.test/signed-out?app=gmsdash",
 }));
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ message: "Signed out" }))
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
 
 import { POST } from "./route";
 
@@ -30,42 +42,40 @@ function post(origin: string | null) {
 }
 
 describe("logout", () => {
-  beforeEach(() => {
-    readSessionCookie.mockReset().mockResolvedValue("session-token");
-    signOutOfBrowser.mockReset().mockResolvedValue({ ended: true });
-    refuseSignOutOfOther.mockReset().mockResolvedValue(null);
-  });
-
   it("signs out a same-origin POST", async () => {
     const response = await post("https://app.barrels.test");
     expect(response.status).toBe(303);
-    expect(signOutOfBrowser).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it("reports a sign-out that was not confirmed", async () => {
     const error = new Error("no answer");
-    signOutOfBrowser.mockResolvedValue({ ended: false, error });
-    expect((await post("https://app.barrels.test")).status).toBe(303);
+    vi.mocked(fetch).mockRejectedValue(error);
+    const response = await post("https://app.barrels.test");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?app=gmsdash&done=not-ended"
+    );
     expect(reportError).toHaveBeenCalledWith(error, "gmsdash-logout");
   });
 
   it("ends nothing for a page that was opened for another account", async () => {
-    refuseSignOutOfOther.mockResolvedValue(
+    refuseSignOutOfOther.mockResolvedValueOnce(
       new Response("Nobody was signed out", { status: 409 })
     );
     expect((await post("https://app.barrels.test")).status).toBe(409);
-    expect(signOutOfBrowser).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("refuses a POST from another barrels.gd host", async () => {
     const response = await post("https://evil.barrels.test");
     expect(response.status).toBe(403);
-    expect(signOutOfBrowser).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("refuses a POST with no Origin", async () => {
     const response = await post(null);
     expect(response.status).toBe(403);
-    expect(signOutOfBrowser).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

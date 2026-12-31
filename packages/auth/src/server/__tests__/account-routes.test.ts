@@ -15,6 +15,7 @@ vi.mock("next/headers", () => ({
 
 import {
   accountStatusResponse,
+  browserSignOutResponse,
   refuseSignOutOfOther,
   signOutOfAllAppsResponse,
   signOutResponse,
@@ -41,6 +42,25 @@ function request(
 afterEach(() => {
   vi.restoreAllMocks();
   jar.clear();
+});
+
+describe("browserSignOutResponse", () => {
+  it("reports an unconfirmed sign-out, clears this cookie and sends the person to retry", async () => {
+    jar.set("weather_session", "secret");
+    const error = new Error("offline");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(error);
+    const reportError = vi.fn();
+    const response = await browserSignOutResponse(config, {
+      signedOutUrl: "https://auth.barrels.test/signed-out",
+      reportError,
+    });
+    expect(reportError).toHaveBeenCalledWith(error, "weather-logout");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?app=weather&done=not-ended"
+    );
+    expect(response.cookies.get("weather_session")?.maxAge).toBe(0);
+  });
 });
 
 describe("accountStatusResponse", () => {

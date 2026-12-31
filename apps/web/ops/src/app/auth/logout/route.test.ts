@@ -1,14 +1,23 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const logoutSession = vi.hoisted(() => vi.fn());
-const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
+const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
 vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
-  logoutSession,
   refuseSignOutOfOther,
-  readSessionCookie: () => Promise.resolve("token"),
 }));
+vi.mock("next/headers", () => ({
+  cookies: () => ({ get: () => ({ value: "session-token" }) }),
+  headers: () => new Headers(),
+}));
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ message: "Signed out" }))
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
 
 import { getSignedOutUrl } from "@/lib/auth-config";
 import { POST } from "./route";
@@ -23,10 +32,23 @@ function post(headers: Record<string, string>) {
 }
 
 describe("POST /auth/logout", () => {
+  it("warns the person when the browser sign-out was not confirmed", async () => {
+    const log = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    const error = new Error("offline");
+    vi.mocked(fetch).mockRejectedValue(error);
+    const response = await POST(post({ origin: "https://ops.barrels.gd" }));
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      `${getSignedOutUrl()}&done=not-ended`
+    );
+    expect(response.headers.get("set-cookie")).toContain("ops_session=;");
+    expect(log).toHaveBeenCalledWith("ops-logout sign-out was not confirmed\n");
+    log.mockRestore();
+  });
   it("refuses a post from another origin and keeps the session", async () => {
     const response = await POST(post({ origin: "https://cap.barrels.gd" }));
     expect(response.status).toBe(403);
-    expect(logoutSession).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("ends nothing for a page that was opened for another account", async () => {
@@ -35,7 +57,7 @@ describe("POST /auth/logout", () => {
     );
     const response = await POST(post({ origin: "https://ops.barrels.gd" }));
     expect(response.status).toBe(409);
-    expect(logoutSession).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("refuses a post with no Origin header", async () => {
@@ -75,6 +97,6 @@ describe("POST /auth/logout", () => {
   it("signs out a same-origin post", async () => {
     const response = await POST(post({ origin: "https://ops.barrels.gd" }));
     expect(response.status).toBe(303);
-    expect(logoutSession).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
   });
 });

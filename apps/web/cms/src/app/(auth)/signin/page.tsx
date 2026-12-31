@@ -1,8 +1,13 @@
-import { readSessionCookie, sessionAccountId } from "@barrelsgd/auth/server";
+import {
+  getSafeLocalReturnTo,
+  readSessionCookie,
+  sessionAccountId,
+} from "@barrelsgd/auth/server";
 import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata, Route } from "next";
 import { redirect } from "next/navigation";
+import { isEditorPage } from "../../../lib/another-site";
 import { getAuthConfig } from "../../../lib/auth-config";
 
 export const metadata: Metadata = {
@@ -10,7 +15,6 @@ export const metadata: Metadata = {
   description: "Sign in to GMS content with your Barrels account.",
 };
 
-const START = "/auth/start?returnTo=%2Fadmin";
 const WHO_GIVES_ACCESS =
   "A system administrator gives access to GMS content, as Writer or Publisher.";
 
@@ -65,12 +69,15 @@ function NoAccess({ account }: { account: string }) {
 export default async function SignIn({
   searchParams,
 }: {
-  searchParams: Promise<{ sign_in?: string }>;
+  searchParams: Promise<{ sign_in?: string; returnTo?: string | string[] }>;
 }) {
-  const { sign_in: signIn } = await searchParams;
+  const { sign_in: signIn, returnTo } = await searchParams;
+  const local = typeof returnTo === "string" && getSafeLocalReturnTo(returnTo);
+  const editor = local && isEditorPage(local) ? local : "/admin";
+  const start = `/auth/start?${new URLSearchParams({ returnTo: editor })}`;
   const failed = signIn === "expired";
   const account = failed ? null : await signedInAccount();
-  if (!(failed || account)) redirect(START as Route);
+  if (!(failed || account)) redirect(start as Route);
   return (
     <main
       className="flex min-h-dvh flex-col justify-center p-6"
@@ -82,7 +89,7 @@ export default async function SignIn({
         <SignInNotFinished
           app="GMS content"
           help={WHO_GIVES_ACCESS}
-          retryHref={START}
+          retryHref={start}
         />
       )}
     </main>

@@ -98,6 +98,34 @@ describe("DataRequestForm", () => {
     expect(screen.queryByLabelText("Name")).toBeNull();
   });
 
+  it("keeps a draft unless the person confirms signing out", async () => {
+    const user = userEvent.setup();
+    const other = await stubSignOut(Response.json({ ok: true }));
+    const purpose = screen.getByLabelText("Purpose of the request");
+    const leave = () =>
+      user.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.type(purpose, "My study");
+    await leave();
+    expect(other).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Keep writing" }));
+    expect(purpose).toHaveValue("My study");
+    await leave();
+    expect(other).not.toHaveBeenCalled();
+    await leave();
+    expect(other).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText("Purpose of the request")).toBeNull();
+  });
+
+  it("signs out immediately after the person erases the draft", async () => {
+    const user = userEvent.setup();
+    const other = await stubSignOut(Response.json({ ok: true }));
+    const field = screen.getByLabelText("Organisation");
+    await user.type(field, "GMS");
+    await user.clear(field);
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(other).toHaveBeenCalledOnce();
+  });
+
   it("says so when somebody else is signed in now", async () => {
     const user = userEvent.setup();
     await stubSignOut(new Response("", { status: 409 }));

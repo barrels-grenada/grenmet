@@ -9,14 +9,20 @@ import { getEnv } from "./env";
  * cannot open the editor.
  */
 export function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
   const cookieName = getEnv().CMS_SESSION_COOKIE_NAME;
   if (!request.cookies.get(cookieName)?.value) {
     const start = new URL("/auth/start", request.url);
-    const { pathname, search } = request.nextUrl;
     start.searchParams.set("returnTo", `${pathname}${search}`);
     return NextResponse.redirect(start);
   }
-  return NextResponse.next();
+  // Payload's server-rendered editor receives headers without a request URL.
+  const headers = new Headers(request.headers);
+  headers.set(
+    "x-cms-page",
+    request.method === "GET" ? `${pathname}${search}` : ""
+  );
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {

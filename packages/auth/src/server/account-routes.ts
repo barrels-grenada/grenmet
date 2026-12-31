@@ -75,6 +75,38 @@ export async function accountStatusResponse(
 }
 
 /**
+ * A deliberate browser sign-out after the origin and page account checks.
+ * Clear this app's cookie even if the other sessions might still be open.
+ */
+export async function browserSignOutResponse(
+  config: AuthConfig,
+  options: {
+    signedOutUrl: string | URL;
+    reportError: (error: unknown, area: string) => void;
+    json?: boolean;
+  }
+): Promise<NextResponse> {
+  const token = await readSessionCookie(config);
+  const result = token
+    ? await signOutOfBrowser(config, token)
+    : { ended: true as const };
+  const landing = new URL(options.signedOutUrl);
+  if (!result.ended) {
+    options.reportError(result.error, `${config.appName}-logout`);
+    landing.searchParams.set("app", config.appName);
+    landing.searchParams.set("done", "not-ended");
+  }
+  const response = options.json
+    ? NextResponse.json(
+        { ok: result.ended },
+        { status: result.ended ? 200 : 502 }
+      )
+    : NextResponse.redirect(landing, 303);
+  clearSessionCookieOnResponse(config, response);
+  return response;
+}
+
+/**
  * `POST /auth/logout` for a page that calls it with fetch: signs out of this browser,
  * every app included. 409 when the page was opened for another account than the one
  * signed in now; 502, with the cookie kept for another try, when nobody confirmed it.

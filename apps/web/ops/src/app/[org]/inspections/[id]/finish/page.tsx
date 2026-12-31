@@ -7,14 +7,15 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import type { Needs } from "@/lib/inspections/answer";
-import { stillNeeded, undecided } from "@/lib/inspections/answer";
+import type { Needs, Viewer } from "@/lib/inspections/answer";
+import { mayDecide, stillNeeded, undecided } from "@/lib/inspections/answer";
 import { FINISH_CONFLICT, loadInspection } from "@/lib/inspections/data";
 import {
   answerWords,
   isWithheld,
   SEVERITY_WORDS,
   valueWords,
+  WHO_DECIDES,
 } from "@/lib/inspections/words";
 import { when } from "@/lib/report-format";
 import { requireSession } from "@/lib/session";
@@ -75,10 +76,12 @@ function BothAnswers({
   answer,
   criterion,
   faults,
+  viewer,
 }: {
   answer: AnswerPublic | undefined;
   criterion: Criterion;
   faults: AnswerPublic[];
+  viewer: Viewer;
 }) {
   return (
     <>
@@ -93,7 +96,11 @@ function BothAnswers({
           <Line>{fault.note}</Line>
         </div>
       ))}
-      <p>Open the point, look at both and answer it again.</p>
+      <p>
+        {faults.every((fault) => mayDecide(fault, viewer))
+          ? "Open the point, look at both and answer it again."
+          : WHO_DECIDES}
+      </p>
     </>
   );
 }
@@ -196,6 +203,7 @@ function Review({
   inspection,
   may,
   name,
+  userId,
   withheld,
 }: {
   action: string;
@@ -203,6 +211,7 @@ function Review({
   inspection: InspectionDetail;
   may: boolean;
   name: string;
+  userId: string;
   /** The notes and photos are not for this person, so the page can't judge them. */
   withheld: boolean;
 }) {
@@ -253,6 +262,7 @@ function Review({
                   answer={answers.get(criterion.key)}
                   criterion={criterion}
                   faults={undecided(inspection, criterion.key)}
+                  viewer={{ id: userId, withheld }}
                 />
               ) : null}
             </PointLink>
@@ -324,6 +334,7 @@ export default async function FinishInspectionPage({
                 inspection={inspection}
                 may={may.finish}
                 name={name}
+                userId={userId}
                 withheld={withheld}
               />
             )}

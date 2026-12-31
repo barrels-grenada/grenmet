@@ -64,6 +64,9 @@ export const shownKeys = (most: number) =>
     })
     .pipe(z.array(z.string().min(1).max(100), STALE_FORM).max(most));
 
+/** The most faults FastAPI takes with one answer; the rest go with the next. */
+const FAULTS_MOST = 100;
+
 export const answerSchema = z.object({
   answer: z.string("Choose an answer").min(1, "Choose an answer").max(90),
   /** When the person answered, by the clock of their device put right. */
@@ -87,7 +90,7 @@ export const answerSchema = z.object({
   /** The key of the answer the page showed at this point; empty for none. */
   seen: z.string(STALE_FORM).max(100, STALE_FORM),
   /** The faults behind that answer, which this one decides about. */
-  seen_faults: shownKeys(100).optional(),
+  seen_faults: shownKeys(FAULTS_MOST).optional(),
   // Without scripts the empty choice always goes along.
   severity: z
     .union([z.literal(""), z.enum(LEVELS)], STALE_FORM)
@@ -190,6 +193,28 @@ export function undecided(
   return inspection.replaced_answers.filter(
     (one) => one.needs_decision && one.criterion_key === criterion
   );
+}
+
+/** Who looks at the page, and whether what others reported is hidden from them. */
+export interface Viewer {
+  id: string | undefined;
+  withheld: boolean;
+}
+
+/** FastAPI lets nobody decide about a fault of which they cannot read the words. */
+export function mayDecide(
+  fault: Pick<Standing, "answered_by">,
+  { id, withheld }: Viewer
+): boolean {
+  return !withheld || (id !== undefined && fault.answered_by === id);
+}
+
+/** The keys of the faults that an answer of this person decides about. */
+export function decidedKeys(faults: AnswerPublic[], viewer: Viewer): string[] {
+  return faults
+    .filter((fault) => mayDecide(fault, viewer))
+    .slice(0, FAULTS_MOST)
+    .map((fault) => fault.client_key);
 }
 
 /** The same answer as the page shows it, once it is saved. */

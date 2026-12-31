@@ -15,16 +15,19 @@ import { PhotoField } from "@/components/photo-field";
 import { holdUnsaved } from "@/components/use-unsent-photo";
 import { useWriter } from "@/components/writer";
 import type { Again } from "@/lib/actions";
-import type { Shown, Standing } from "@/lib/inspections/answer";
+import type { Shown, Standing, Viewer } from "@/lib/inspections/answer";
 import {
   answerOf,
   answerSchema,
   answerShown,
   CHOICE,
+  decidedKeys,
   fails,
   isAsked,
+  mayDecide,
   VALUE,
 } from "@/lib/inspections/answer";
+import { WHO_DECIDES } from "@/lib/inspections/words";
 import { useSameSend } from "@/lib/same-send";
 
 const NO_FAULTS: AnswerPublic[] = [];
@@ -378,6 +381,23 @@ function OthersWords({ shown }: Readonly<{ shown: boolean }>) {
   ) : null;
 }
 
+const isClosed = (saved: Standing | undefined, viewer: Viewer) =>
+  saved?.result === "fail" && !mayDecide(saved, viewer);
+
+/** The form, or who may answer instead. What was typed before that stays. */
+function Answerable({
+  children,
+  closed,
+  drafting,
+}: Readonly<{ children: ReactNode; closed: boolean; drafting: boolean }>) {
+  return (
+    <>
+      {closed ? <p>{WHO_DECIDES}</p> : null}
+      {closed && !drafting ? null : children}
+    </>
+  );
+}
+
 /**
  * One point of the checklist. An answer that needs no more words is saved by one
  * press; the others open what they need first. Nothing is chosen beforehand.
@@ -394,6 +414,7 @@ export function PointForm({
   place,
   saved,
   skew,
+  withheld = false,
 }: Readonly<{
   action: string;
   criterion: Criterion;
@@ -417,6 +438,8 @@ export function PointForm({
   saved: Standing | undefined;
   /** What the device's clock is behind the server, in milliseconds. */
   skew: () => number;
+  /** What others reported is hidden from this person: only "Fault" is shown. */
+  withheld?: boolean;
 }>) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -426,12 +449,16 @@ export function PointForm({
   const [sending, setSending] = useState(false);
   /** A photo did not go out: saving now would leave it behind. */
   const [unsent, setUnsent] = useState(false);
-  const locked = sending || unsent;
   const [notesOpen, setNotesOpen] = useState(false);
   /** Counts up to empty the photo field. */
   const [emptied, setEmptied] = useState(0);
   const field = useRef<HTMLInputElement>(null);
   const me = useWriter();
+  const viewer = { id: me, withheld };
+  const decided = decidedKeys(faults, viewer);
+  /** The answer that counts is a fault this person cannot decide about. */
+  const closed = isClosed(saved, viewer);
+  const locked = sending || unsent || closed;
   const earlier = wordsOf(own, saved);
   const send = useSameSend(() => Date.now() + skew());
   const measured = criterion.kind === "number" || criterion.kind === "text";
@@ -512,7 +539,11 @@ export function PointForm({
           now === (data.get("value") ?? "") ? savedValue(shown) : now
         );
         const mine = { answered_by: me, client_key: form.data.request };
-        onStands({ ...shown, ...mine }, []);
+        const named = form.data.seen_faults ?? [];
+        onStands(
+          { ...shown, ...mine },
+          faults.filter((fault) => !named.includes(fault.client_key))
+        );
       }
       return "Saved.";
     },
@@ -534,86 +565,93 @@ export function PointForm({
       {saved ? (
         <Answered answer={saved} criterion={criterion} photos={photosAt} />
       ) : null}
-      <Undecided criterion={criterion} faults={faults} photos={photosAt} />
-      <KeptForm action={action} className="space-y-3" once={once} stay={stay}>
-        <input
-          name="criterion"
-          ref={field}
-          type="hidden"
-          value={criterion.key}
-        />
-        <input name="seen" type="hidden" value={saved?.client_key ?? ""} />
-        <input
-          name="seen_faults"
-          type="hidden"
-          value={JSON.stringify(faults.map((fault) => fault.client_key))}
-        />
-        {measured ? (
-          <ValueField
-            criterion={criterion}
-            id={id}
-            onChange={type}
-            value={value}
+      <Undecided
+        criterion={criterion}
+        faults={faults}
+        photos={photosAt}
+        viewer={viewer}
+      />
+      <Answerable closed={closed} drafting={drafting}>
+        <KeptForm action={action} className="space-y-3" once={once} stay={stay}>
+          <input
+            name="criterion"
+            ref={field}
+            type="hidden"
+            value={criterion.key}
           />
-        ) : null}
-        <AnswerButtons
-          choose={choose}
-          chosen={draft ?? (saved ? answerOf(saved) : null)}
-          criterion={criterion}
-          disabled={locked}
-          drafting={drafting}
-        />
-        <FaultPart
-          criterion={criterion}
-          drafting={drafting}
-          fault={fault}
-          known={known}
-          place={place}
-          saved={earlier?.result === "fail" ? earlier : undefined}
-        />
-        <NoteAndPhotos
-          asked={{ note: needed, photo: photo && photos.length === 0 }}
-          drafting={drafting || unsent}
-          filled={Boolean(note) || photos.length > 0}
-          isOpen={notesOpen}
-          note={note}
-          onNote={(typed) => {
-            setNote(typed);
-            addTo();
-          }}
-          onToggle={setNotesOpen}
-        >
-          <OthersWords shown={drafting && saved !== undefined && !own} />
-          <PhotoField
-            about={criterion.label}
-            address={photosAt}
-            busy={sending}
-            ids={photos}
-            key={emptied}
-            onBusy={(busy) => {
-              // Also when it was opened before the scripts ran.
-              if (busy) setNotesOpen(true);
-              setSending(busy);
-            }}
-            onChange={(ids) => {
-              setPhotos(ids);
+          <input name="seen" type="hidden" value={saved?.client_key ?? ""} />
+          <input
+            name="seen_faults"
+            type="hidden"
+            value={JSON.stringify(decided)}
+          />
+          {measured ? (
+            <ValueField
+              criterion={criterion}
+              id={id}
+              onChange={type}
+              value={value}
+            />
+          ) : null}
+          <AnswerButtons
+            choose={choose}
+            chosen={draft ?? (saved ? answerOf(saved) : null)}
+            criterion={criterion}
+            disabled={locked}
+            drafting={drafting}
+          />
+          <FaultPart
+            criterion={criterion}
+            drafting={drafting}
+            fault={fault}
+            known={known}
+            place={place}
+            saved={earlier?.result === "fail" ? earlier : undefined}
+          />
+          <NoteAndPhotos
+            asked={{ note: needed, photo: photo && photos.length === 0 }}
+            drafting={drafting || unsent}
+            filled={Boolean(note) || photos.length > 0}
+            isOpen={notesOpen}
+            note={note}
+            onNote={(typed) => {
+              setNote(typed);
               addTo();
             }}
-            onUnsent={setUnsent}
-            product="inspections"
-          />
-        </NoteAndPhotos>
-        <PhotoFirst waits={unsent && !sending} />
-        {draft === null ? null : (
-          <SaveRow
-            answer={draft}
-            disabled={locked}
-            onCancel={cancel}
-            waiting={sending}
-            words={fault ? "Save the fault" : "Save"}
-          />
-        )}
-      </KeptForm>
+            onToggle={setNotesOpen}
+          >
+            <OthersWords shown={drafting && saved !== undefined && !own} />
+            <PhotoField
+              about={criterion.label}
+              address={photosAt}
+              busy={sending}
+              ids={photos}
+              key={emptied}
+              onBusy={(busy) => {
+                // Also when it was opened before the scripts ran.
+                if (busy) setNotesOpen(true);
+                setSending(busy);
+              }}
+              onChange={(ids) => {
+                setPhotos(ids);
+                addTo();
+              }}
+              onUnsent={setUnsent}
+              product="inspections"
+            />
+          </NoteAndPhotos>
+          <PhotoFirst waits={unsent && !sending} />
+          {draft === null ? null : (
+            <SaveRow
+              answer={draft}
+              disabled={locked}
+              onCancel={cancel}
+              waiting={sending}
+              words={fault ? "Save the fault" : "Save"}
+            />
+          )}
+        </KeptForm>
+      </Answerable>
     </div>
   );
 }

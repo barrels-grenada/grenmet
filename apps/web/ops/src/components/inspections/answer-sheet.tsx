@@ -33,6 +33,7 @@ export function AnswerSheet({
   photos,
   place,
   sections,
+  withheld = false,
 }: Readonly<{
   action: string;
   /** The answers so far, by the key of their point. */
@@ -48,6 +49,8 @@ export function AnswerSheet({
   photos: string;
   place: string | null;
   sections: Section[];
+  /** What others reported is hidden from this person. */
+  withheld?: boolean;
 }>) {
   const me = useWriter();
   const [given, setGiven] = useState<Record<string, Standing>>(answers);
@@ -126,6 +129,7 @@ export function AnswerSheet({
                       place={place}
                       saved={given[criterion.key]}
                       skew={() => behind.current}
+                      withheld={withheld}
                     />
                   </div>{" "}
                 </li>

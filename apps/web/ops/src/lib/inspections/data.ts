@@ -37,7 +37,7 @@ import type {
   StartInspection,
 } from "@/lib/inspections/inputs";
 import { INSPECTION_SUBJECT } from "@/lib/inspections/pages";
-import { answerWords } from "@/lib/inspections/words";
+import { answerWords, WHO_DECIDES } from "@/lib/inspections/words";
 import { SAVED_ALREADY, STALE_FORM } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
@@ -170,6 +170,11 @@ export const ANSWER_CONFLICT =
 const NEWER_THERE = "This point has another answer by now";
 export const NOT_YOURS =
   "Nothing was saved: this point has another answer by now. It is shown above, and yours is still here. Save again only if yours should count instead.";
+/** The same where not everybody may decide: the page says who may. */
+const NOT_YOURS_PERSON =
+  "Nothing was saved: this point has another answer by now. It is shown above, and yours is still here.";
+/** FastAPI's words when the fault is hidden from this person. */
+const WITHHELD = "Somebody who may read this fault has to decide about it";
 /** The same for a browser without scripts, on a page of its own. */
 export const NOT_YOURS_PLAIN =
   "This point has another answer by now. If yours should count instead, go back to the page and enter it again.";
@@ -213,8 +218,26 @@ async function overtaken(
       ],
     },
     kind: "conflict",
-    message: NOT_YOURS,
+    message: now.subject?.kind === "person_work" ? NOT_YOURS_PERSON : NOT_YOURS,
   };
+}
+
+/** What FastAPI's refusal means for the person, or null when it is no refusal. */
+function answerRefused(
+  error: unknown,
+  read: () => Promise<InspectionDetail>,
+  criterion: Criterion
+): ActionResult | Promise<ActionResult> | null {
+  const said = error instanceof OpsApiError ? error.detail : undefined;
+  if (said === KEY_USED) return { kind: "conflict", message: SAVED_ALREADY };
+  if (said === WITHHELD) {
+    return {
+      kind: "failed",
+      message: `Nothing was saved. ${WHO_DECIDES}`,
+      refused: true,
+    };
+  }
+  return said === NEWER_THERE ? overtaken(read, criterion) : null;
 }
 
 export function recordAnswer(
@@ -255,11 +278,8 @@ export function recordAnswer(
         ? { kind: "conflict", message: NEWER_COUNTS }
         : { kind: "ok", message: "The answer is saved." };
     } catch (error) {
-      const said = error instanceof OpsApiError ? error.detail : undefined;
-      if (said === KEY_USED) {
-        return { kind: "conflict", message: SAVED_ALREADY };
-      }
-      if (said === NEWER_THERE) return overtaken(read, criterion);
+      const refusal = await answerRefused(error, read, criterion);
+      if (refusal) return refusal;
       throw error;
     }
   });

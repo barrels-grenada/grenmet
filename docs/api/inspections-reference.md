@@ -94,7 +94,10 @@ times already missed stay missed.
   answer to the point names it in `seen_faults` (a list of `client_key`) and so decides
   about it; an answer that is still right is sent again. Until then finishing answers
   409 `still_needed` with `needs: "decision"`. Every answer gives back its `seen_key`
-  and `seen_faults`, which say why one with a later time can be replaced.
+  and `seen_faults`, which say why one with a later time can be replaced. In an
+  inspection of a person's work, only the inspector who started it, `persons.read` or
+  whoever reported the fault can name it (also in `seen_key`); others get 409
+  `fault_withheld`. Owners and admins hold every key, so somebody always can.
 - **Offline.** Queue the start, then the answers, then finish. Resend with the
   same `client_key` until answered. When the person changed a fault of their own before
   it was sent, the later answer names it in `seen_faults`. A 409 on finish names what is still needed.
@@ -247,7 +250,8 @@ with a section; a reason for a missed inspection; vehicles on a plan.
   history. Only the original check can close the version the checker saw.
 - Every 409 of a change carries `code` where the phone must act:
   `already_started`, `still_needed`, `answers_changed`, `finished`,
-  `version_changed`, `draft_changed`, `finding_changed`, `newer_answer`.
+  `version_changed`, `draft_changed`, `finding_changed`, `newer_answer`,
+  `fault_withheld`.
 
 ## The starter checklist
 

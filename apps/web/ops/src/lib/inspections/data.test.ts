@@ -51,6 +51,7 @@ import {
   startInspectionSchema,
 } from "@/lib/inspections/inputs";
 import { INSPECTION_PAGE, inspectionFormPage } from "@/lib/inspections/pages";
+import { WHO_DECIDES } from "@/lib/inspections/words";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { SAVED_ALREADY } from "@/lib/once";
 
@@ -265,6 +266,20 @@ describe("recording an answer", () => {
       message: expect.stringMatching(NOTHING_SAVED),
     });
     expect(outcome).not.toHaveProperty("again");
+  });
+
+  it("says who decides when the fault is hidden from this person", async () => {
+    api(() => {
+      throw new OpsApiError(
+        409,
+        "Somebody who may read this fault has to decide about it"
+      );
+    });
+    await expect(record({ answer: "pass" })).resolves.toEqual({
+      kind: "failed",
+      message: `Nothing was saved. ${WHO_DECIDES}`,
+      refused: true,
+    });
   });
 
   it("names the faults that its page showed", async () => {

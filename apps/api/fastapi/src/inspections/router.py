@@ -639,7 +639,12 @@ async def send_answer(
     body: AnswerSend,
 ) -> AnswerPublic:
     row = await execution.answer(
-        session, context.organisation_id, inspection_id, context.user.id, body
+        session,
+        context.organisation_id,
+        inspection_id,
+        context.user.id,
+        body,
+        sees_persons=await _persons_visible(session, context),
     )
     await session.commit()
     sent = await execution.sent_public(session, row)

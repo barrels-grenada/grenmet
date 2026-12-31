@@ -15,6 +15,7 @@ import {
 } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, LINK, ReportFrame } from "@/components/report-frame";
+import type { Viewer } from "@/lib/inspections/answer";
 import { undecided } from "@/lib/inspections/answer";
 import {
   CORRECTION_CONFLICT,
@@ -35,9 +36,11 @@ const photosAt = (org: string) => `/api/photos/${encodeURIComponent(org)}`;
 function Points({
   inspection,
   org,
+  viewer,
 }: {
   inspection: InspectionDetail;
   org: string;
+  viewer: Viewer;
 }) {
   const answers = new Map(inspection.answers.map((a) => [a.criterion_key, a]));
   const corrected = new Set(inspection.corrections.map((c) => c.criterion_key));
@@ -72,6 +75,7 @@ function Points({
                       criterion={criterion}
                       faults={undecided(inspection, criterion.key)}
                       photos={photosAt(org)}
+                      viewer={viewer}
                     />
                   )}
                   <CorrectedNote shown={corrected.has(criterion.key)} />
@@ -88,9 +92,11 @@ function Points({
 function Sheet({
   inspection,
   org,
+  viewer,
 }: {
   inspection: InspectionDetail;
   org: string;
+  viewer: Viewer;
 }) {
   const points = inspection.sections.flatMap((section) => section.criteria);
   return (
@@ -108,6 +114,7 @@ function Sheet({
       photos={photosAt(org)}
       place={inspection.location}
       sections={inspection.sections}
+      withheld={viewer.withheld}
     />
   );
 }
@@ -197,6 +204,8 @@ export default async function InspectionPage({
     >
       {({ inspection, may }) => {
         const { status } = inspection;
+        const withheld = isWithheld(inspection, userId, may.persons);
+        const viewer = { id: userId, withheld };
         const filling = status === "in_progress" && may.write;
         const api = `/api/org/${encodeURIComponent(org)}/inspections/${encodeURIComponent(id)}`;
         return (
@@ -205,7 +214,7 @@ export default async function InspectionPage({
               All inspections
             </a>
             <Head inspection={inspection} />
-            {isWithheld(inspection, userId, may.persons) ? (
+            {withheld ? (
               <p>
                 This inspection is about the work of one person. Your role does
                 not show its place, notes and photos, except in faults that you
@@ -215,9 +224,9 @@ export default async function InspectionPage({
             {status === "finished" ? <Outcome inspection={inspection} /> : null}
             {status === "paused" ? <Paused api={api} may={may.write} /> : null}
             {filling ? (
-              <Sheet inspection={inspection} org={org} />
+              <Sheet inspection={inspection} org={org} viewer={viewer} />
             ) : (
-              <Points inspection={inspection} org={org} />
+              <Points inspection={inspection} org={org} viewer={viewer} />
             )}
             {status !== "finished" && (filling || may.finish) ? (
               <a

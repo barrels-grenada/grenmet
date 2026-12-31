@@ -394,6 +394,8 @@ async def answer(
     inspection_id: str,
     user_id: uuid.UUID,
     body: AnswerSend,
+    *,
+    sees_persons: bool,
 ) -> Answer:
     await findings.check_photos(organisation_id, user_id, body.photo_ids)
     inspection = await get_inspection(
@@ -424,7 +426,7 @@ async def answer(
     criterion = (await _criteria(session, inspection)).get(body.criterion_key)
     if criterion is None:
         raise AppValidationError("The checklist has no such criterion")
-    await _check_seen(session, inspection.id, body)
+    await _check_seen(session, inspection, user_id, body, sees_persons=sees_persons)
     result = _evaluate(criterion, body)
     await _check_fault(session, organisation_id, criterion, result, body)
     row = Answer(
@@ -464,26 +466,41 @@ async def _arrival(session: AsyncSession, inspection_id: str) -> datetime:
 
 
 async def _check_seen(
-    session: AsyncSession, inspection_id: str, body: AnswerSend
+    session: AsyncSession,
+    inspection: Inspection,
+    user_id: uuid.UUID,
+    body: AnswerSend,
+    *,
+    sees_persons: bool,
 ) -> None:
-    """An old page must not put its answer over one that it never showed."""
+    """An old page must not put its answer over one that it never showed, and nobody
+    decides about a fault of which they may not read what was said."""
+    named: list[Answer] = []
     if body.seen_faults:
-        known = await session.scalars(
-            select(Answer.client_key).where(
-                Answer.inspection_id == inspection_id,
+        named += await session.scalars(
+            select(Answer).where(
+                Answer.inspection_id == inspection.id,
                 Answer.criterion_key == body.criterion_key,
                 Answer.client_key.in_(body.seen_faults),
             )
         )
-        if set(body.seen_faults) - set(known):
+        if set(body.seen_faults) - {a.client_key for a in named}:
             raise AppValidationError("seen_faults names an answer of another point")
-    if body.seen_key is None:
+    if body.seen_key is not None:
+        current = await current_answers(session, inspection.id)
+        there = [a for a in current if a.criterion_key == body.criterion_key]
+        if body.seen_key != (there[0].client_key if there else ""):
+            raise InspectionConflictError(
+                "This point has another answer by now", "newer_answer"
+            )
+        named += there
+    if shows_person(inspection, viewer_id=user_id, sees_persons=sees_persons):
         return
-    current = await current_answers(session, inspection_id)
-    there = next((a for a in current if a.criterion_key == body.criterion_key), None)
-    if (there.client_key if there else "") != body.seen_key:
+    if any(
+        a.result == AnswerResult.FAIL.value and a.answered_by != user_id for a in named
+    ):
         raise InspectionConflictError(
-            "This point has another answer by now", "newer_answer"
+            "Somebody who may read this fault has to decide about it", "fault_withheld"
         )
 
 

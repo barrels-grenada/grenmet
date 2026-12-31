@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WriterProvider } from "@/components/writer";
 import type { Standing } from "@/lib/inspections/answer";
+import { WHO_DECIDES } from "@/lib/inspections/words";
 import { unsaved } from "@/lib/unsaved";
 import { AnswerSheet } from "./answer-sheet";
 import { PointForm } from "./point-form";
@@ -68,7 +69,8 @@ const sent = (call: number) =>
 const sheet = (
   now: number,
   answers: Record<string, Standing> = {},
-  faults: Record<string, AnswerPublic[]> = {}
+  faults: Record<string, AnswerPublic[]> = {},
+  withheld = false
 ) => (
   <AnswerSheet
     action="/api/org/gaa/inspections/ins_1/answer"
@@ -90,6 +92,7 @@ const sheet = (
     sections={[
       { criteria: [LIGHTS, FRICTION], key: "runway", title: "Runway" },
     ]}
+    withheld={withheld}
   />
 );
 
@@ -659,6 +662,69 @@ describe("a fault behind the answer that counts", () => {
     expect(sent(0)).toMatchObject({ seen: "k-ann", seen_faults: '["k-cy"]' });
     expect(lights().queryByText("Two lights out")).toBeNull();
     expect(screen.queryByText(TO_DECIDE)).toBeNull();
+  });
+
+  const withheld = (answer: Standing, faults: AnswerPublic[], me = "u-ann") =>
+    render(
+      <WriterProvider id={me}>
+        {sheet(Date.now(), { lights: answer }, { lights: faults }, true)}
+      </WriterProvider>
+    );
+
+  it("stays open under the answer of who cannot read it", async () => {
+    withheld(inOrder, [{ ...fault, note: null }]);
+    expect(lights().getByText(WHO_DECIDES)).toBeVisible();
+    reply(201, { kind: "ok" });
+    fireEvent.click(lights().getByRole("button", { name: "In order" }));
+    await lights().findByText("Saved.");
+    expect(sent(0).seen_faults).toBe("[]");
+    expect(lights().getByText(WHO_DECIDES)).toBeVisible();
+  });
+
+  it("is decided by who reported it, or not at all when it counts", () => {
+    withheld(inOrder, [{ ...fault, answered_by: "u-ann" }]);
+    expect(screen.queryByText(WHO_DECIDES)).toBeNull();
+    cleanup();
+    withheld(fault, []);
+    expect(lights().getByText(WHO_DECIDES)).toBeVisible();
+    expect(lights().queryByRole("button")).toBeNull();
+  });
+
+  it("keeps what was typed when a hidden fault came first", async () => {
+    withheld(inOrder, []);
+    fireEvent.input(lights().getByLabelText(NOTE), {
+      target: { value: "By the gate" },
+    });
+    reply(409, { again: { answer: fault, faults: [] }, kind: "conflict" });
+    fireEvent.click(lights().getByRole("button", { name: "Save" }));
+    expect(await lights().findByText(WHO_DECIDES)).toBeVisible();
+    expect(lights().getByLabelText(NOTE)).toHaveValue("By the gate");
+    expect(lights().getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(lights().getByRole("button", { name: "Cancel" }));
+    expect(lights().queryByRole("button")).toBeNull();
+    expect(unsaved.size).toBe(0);
+  });
+
+  it("goes a hundred at a time", async () => {
+    const many = Array.from({ length: 101 }, (_, at) => ({
+      ...fault,
+      client_key: `k-${at}`,
+    }));
+    render(sheet(Date.now(), { lights: inOrder }, { lights: many }));
+    for (const count of [100, 1]) {
+      reply(201, { kind: "ok" });
+      fireEvent.click(lights().getByRole("button", { name: "In order" }));
+      await waitFor(() =>
+        expect(
+          JSON.parse(sent(post.mock.calls.length - 1).seen_faults)
+        ).toHaveLength(count)
+      );
+      await waitFor(() =>
+        expect(lights().queryAllByText("Two lights out")).toHaveLength(
+          count === 100 ? 1 : 0
+        )
+      );
+    }
   });
 
   it("comes with an answer that the page did not show", async () => {

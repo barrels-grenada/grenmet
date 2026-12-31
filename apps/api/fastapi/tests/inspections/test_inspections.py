@@ -1093,6 +1093,53 @@ async def test_nobody_signs_over_a_fault_that_nobody_answered(
     assert done["failed_count"] == (1 if says == 9 else 0)
 
 
+@pytest.mark.parametrize("behind", [True, False])
+async def test_only_who_may_read_a_fault_of_a_persons_work_decides_about_it(
+    org: Org, behind: bool
+) -> None:
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    template = await org.template()
+    await grant(org.db, org.id, org.plain, "inspections-inspector")
+    now = utc_now()
+
+    async def say(by: User, key: str, status: int = 200, **body: Any) -> Any:
+        return await org.call(
+            "POST",
+            f"/inspections/{inspection}/answers",
+            {
+                "client_key": f"{inspection}-{key}",
+                "criterion_key": "depth",
+                "client_time": now.isoformat() + "Z",
+                **body,
+            },
+            by=by,
+            status=status,
+        )
+
+    for decider in (org.inspector, org.owner):
+        inspection = await org.start(template, subject=subject)
+        await say(org.inspector, "fault", number=9)
+        fault, last = f"{inspection}-fault", f"{inspection}-fault"
+        if behind:
+            await say(org.inspector, "right", number=1)
+            last = f"{inspection}-right"
+        faults = [fault] if behind else []
+        names = {"seen_key": last, "seen_faults": faults, "number": 1}
+        refused = await say(org.plain, "other", 409, **names)
+        assert refused["code"] == "fault_withheld"
+        if behind:
+            # An answer that does not decide is taken, and the fault stays open.
+            await say(org.plain, "other", seen_key=last, number=2)
+            names["seen_key"] = f"{inspection}-other"
+        await say(decider, "decided", **names)
+        detail = await org.call("GET", f"/inspections/{inspection}")
+        assert not any(a["needs_decision"] for a in detail["replaced_answers"])
+    # What a helper reported is known to the helper.
+    inspection = await org.start(template, subject=subject)
+    await say(org.plain, "mine", number=9)
+    await say(org.plain, "again", seen_key=f"{inspection}-mine", number=1)
+
+
 async def test_a_fault_is_answered_only_at_its_own_point(org: Org) -> None:
     inspection = await org.start(await org.template())
     await org.answer(inspection, "depth", key="fault", number=9)

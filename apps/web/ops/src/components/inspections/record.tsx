@@ -6,8 +6,13 @@ import type {
 } from "@barrelsgd/api-client";
 import { CircleCheck, CircleX, Minus } from "lucide-react";
 import { Photos } from "@/components/photo-field";
-import type { Shown } from "@/lib/inspections/answer";
-import { answerWords, SEVERITY_WORDS } from "@/lib/inspections/words";
+import type { Shown, Viewer } from "@/lib/inspections/answer";
+import { mayDecide } from "@/lib/inspections/answer";
+import {
+  answerWords,
+  SEVERITY_WORDS,
+  WHO_DECIDES,
+} from "@/lib/inspections/words";
 import { shortDay, when } from "@/lib/report-format";
 
 export function Answered({
@@ -54,7 +59,14 @@ export function Undecided({
   criterion,
   faults,
   photos,
-}: Readonly<{ criterion: Criterion; faults: AnswerPublic[]; photos: string }>) {
+  viewer,
+}: Readonly<{
+  criterion: Criterion;
+  faults: AnswerPublic[];
+  photos: string;
+  viewer: Viewer;
+}>) {
+  const open = faults.filter((fault) => mayDecide(fault, viewer)).length;
   return faults.length === 0 ? null : (
     <section
       aria-label={`Fault to decide about: ${criterion.label}`}
@@ -72,10 +84,14 @@ export function Undecided({
           ) : null}
         </div>
       ))}
-      <p>
-        The other answer counts now, but nobody has decided about this. Look at
-        both and answer the point again, also when the other answer is right.
-      </p>
+      {open > 0 ? (
+        <p>
+          The other answer counts now, but nobody has decided about this. Look
+          at both and answer the point again, also when the other answer is
+          right.
+        </p>
+      ) : null}
+      {open < faults.length ? <p>{WHO_DECIDES}</p> : null}
     </section>
   );
 }

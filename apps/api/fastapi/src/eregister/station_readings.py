@@ -70,16 +70,17 @@ async def read_batch(request: Request) -> StationReadingBatch:
 
 async def _used_today(register: AsyncSession, device_id: str, day: date) -> int:
     """What the device has stored on ``day``. Locks its row until the commit, so
-    uploads of one device that overlap are counted one after the other."""
+    uploads of one device that overlap are counted one after the other. An upload
+    that waited past midnight counts on the newer day."""
     row = insert(_allowance).values(device_id=device_id, day=day, stored_bytes=0)
-    same_day = _allowance.c.day == row.excluded.day
+    counted = _allowance.c.day >= row.excluded.day
     used = await register.scalar(
         row.on_conflict_do_update(
             index_elements=[_allowance.c.device_id],
             set_={
-                "day": row.excluded.day,
+                "day": sa.func.greatest(_allowance.c.day, row.excluded.day),
                 "stored_bytes": sa.case(
-                    (same_day, _allowance.c.stored_bytes),
+                    (counted, _allowance.c.stored_bytes),
                     else_=row.excluded.stored_bytes,
                 ),
             },

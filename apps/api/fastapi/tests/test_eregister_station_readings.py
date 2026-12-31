@@ -340,6 +340,20 @@ async def test_overlapping_uploads_of_a_device_are_all_counted(
     assert (await register_db.execute(ALLOWANCE)).one().stored_bytes == 3 * one
 
 
+async def test_an_upload_that_waited_past_midnight_keeps_the_newer_day(
+    upload, register_db: AsyncSession
+) -> None:
+    _receipt(await upload(_reading(tag="T0")), 1, 0, 0)
+    (day, one) = (await register_db.execute(ALLOWANCE)).one()
+    # Another upload of the device has already counted on the next day.
+    await register_db.execute(text("UPDATE station_upload_allowance SET day = day + 1"))
+    await register_db.commit()
+    _receipt(await upload(_reading(tag="T1")), 1, 0, 0)
+    kept = (await register_db.execute(ALLOWANCE)).one()
+    assert kept.day == day + timedelta(days=1)
+    assert kept.stored_bytes == 2 * one
+
+
 async def test_an_upload_that_is_cut_off_is_no_server_error() -> None:
     """A real client is gone by then, so the request is played to the app itself."""
     messages = iter(

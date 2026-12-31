@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
 from src.auth.config import auth_settings
+from src.auth.constants import SCANNER_APP_NAME
 from src.exceptions import AppException
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
 
@@ -395,7 +396,7 @@ def _apps() -> dict[str, AppDefinition]:
     # admin gives the ticketing-member role.
     ticketing = AppDefinition(
         key="ticketing",
-        label="Printix",
+        label=f"{SCANNER_APP_NAME}",
         url=auth_settings.TICKETING_APP_URL.rstrip("/"),
         self_signup=False,
         default_role="ticketing-member",

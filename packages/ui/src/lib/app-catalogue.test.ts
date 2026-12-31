@@ -175,8 +175,9 @@ describe("app catalogue", () => {
     }
   });
 
-  it("marks the Printix scanner as a phone app", () => {
+  it("marks the scanner as a phone app", () => {
     expect(appById("printix")?.kind).toBe("pwa");
+    expect(appById("printix")?.name).toBe("Scanner");
     expect(appById("printix")?.url).toBe("https://scan.barrels.gd");
   });
 

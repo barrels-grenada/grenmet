@@ -52,7 +52,7 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   typography-free — colors only, by the file's own design) are out of scope.
 
   **Phone apps:** an earlier exploration floated one shared "PWA lane" font treatment;
-  it was not adopted. The phone apps under `apps/pwa` (Printix, Shop Keeper, Salesbus,
+  it was not adopted. The phone apps under `apps/pwa` (Scanner, Shop Keeper, Salesbus,
   Janitor) are built on `packages/pwa-kit` and each has its own lane spec in
   `docs/design/`.
 

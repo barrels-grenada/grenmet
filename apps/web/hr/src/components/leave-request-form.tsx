@@ -246,7 +246,7 @@ export function LeaveRequestForm({
   );
 }
 
-function CoApproverField({
+export function CoApproverField({
   choices,
   id,
 }: {

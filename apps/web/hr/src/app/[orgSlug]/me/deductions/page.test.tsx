@@ -8,6 +8,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
 }));
+vi.mock("./actions", () => ({ confirmDeductionAction: vi.fn() }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-my-deductions", () => ({ loadMyDeductions: vi.fn() }));
 
@@ -18,8 +19,11 @@ const GAA = {
   scope: "SELF" as const,
 };
 
-function params(orgSlug: string) {
-  return { params: Promise.resolve({ orgSlug }) };
+function params(orgSlug: string, done?: string) {
+  return {
+    params: Promise.resolve({ orgSlug }),
+    searchParams: Promise.resolve({ done }),
+  };
 }
 
 beforeEach(() => {
@@ -46,6 +50,15 @@ describe("my deductions (/<orgSlug>/me/deductions)", () => {
           employee_confirmed_at: null,
         },
         {
+          id: "d3",
+          deduction_code: "LOAN",
+          deduction_name: "Staff loan",
+          effective_from: "2026-03-01",
+          effective_to: null,
+          authorisation_reference: "ref",
+          employee_confirmed_at: null,
+        },
+        {
           id: "d2",
           deduction_code: "COOP",
           deduction_name: "Credit union",
@@ -62,8 +75,28 @@ describe("my deductions (/<orgSlug>/me/deductions)", () => {
     ).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Union dues");
     expect(rows[0]).toHaveTextContent("Not confirmed yet");
-    expect(rows[1]).toHaveTextContent("Confirmed");
-    expect(rows[1]).toHaveTextContent("31 December 2026");
+    expect(rows[0]).toHaveTextContent(
+      "HR must record your signed authorisation first"
+    );
+    expect(within(rows[0] as HTMLElement).queryByRole("button")).toBeNull();
+    expect(
+      within(rows[1] as HTMLElement).getByRole("button", {
+        name: "I confirm this deduction",
+      })
+    ).toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent("Confirmed");
+    expect(rows[2]).toHaveTextContent("31 December 2026");
+    expect(within(rows[2] as HTMLElement).queryByRole("button")).toBeNull();
+    expect(screen.queryByText("Deduction confirmed.")).toBeNull();
+  });
+
+  it("says that a deduction was confirmed", async () => {
+    vi.mocked(loadMyDeductions).mockResolvedValue({
+      ok: true,
+      deductions: [],
+    });
+    render(await MyDeductionsPage(params("gaa", "confirmed")));
+    expect(screen.getByText("Deduction confirmed.")).toBeInTheDocument();
   });
 
   it("says plainly when there are none", async () => {

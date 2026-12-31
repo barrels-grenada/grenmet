@@ -15,26 +15,28 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
  * Streams one PDF of the API to the person. The browser holds no API token, so the
  * route asks FastAPI with the session token on every click, and FastAPI decides who may
  * read this one. Nothing is cached or sniffed. `path` gives the API address of `id`,
- * which is a checked UUID; `scope` names a failure in Sentry, never the document.
+ * which must match `pattern` (a UUID when left out); `scope` names a failure in Sentry, never the document.
  */
 export async function downloadPdf({
   fileName,
   id,
   orgSlug,
   path,
+  pattern = UUID,
   scope,
 }: {
   fileName: string;
   id: string;
   orgSlug: string;
   path: (id: string) => string;
+  pattern?: RegExp;
   scope: string;
 }): Promise<NextResponse> {
   const session = await getSession();
   if (!session) {
     return fail(401, "Not signed in");
   }
-  if (!UUID.test(id)) {
+  if (!pattern.test(id)) {
     return fail(404, "Not found");
   }
   const access = await resolveOrganisationAccess(session.accessToken, orgSlug);

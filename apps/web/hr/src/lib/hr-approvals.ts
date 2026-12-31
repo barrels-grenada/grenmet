@@ -21,7 +21,7 @@ import type { HrLoad } from "@/lib/hr-load";
 import { loadHr } from "@/lib/hr-load";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { sendHr } from "@/lib/hr-setup-write";
-import { ruleLines, ruleWarnings } from "@/lib/roster-rule-words";
+import { withRules } from "@/lib/rule-write";
 
 /**
  * Everything that waits for the signed-in person in one organisation
@@ -71,8 +71,8 @@ export function decide(
   decision: { action: Decision; note?: string; ruleReason?: string }
 ): Promise<WriteOutcome<{ rules: string[] }>> {
   // The report of a failure carries no name, date or note.
-  return sendHr("hr-approval-decision", accessToken, async (client) => {
-    try {
+  return sendHr("hr-approval-decision", accessToken, (client) =>
+    withRules(async () => {
       hrTakeActionStatus200Schema.parse(
         await hrTakeAction({
           body: {
@@ -85,15 +85,8 @@ export function decide(
           path: { instance_id: item.instance_id },
         }).unwrap()
       );
-      return { rules: [] };
-    } catch (error) {
-      const warnings = ruleWarnings(error);
-      if (warnings) {
-        return { rules: ruleLines(warnings) };
-      }
-      throw error;
-    }
-  });
+    })
+  );
 }
 
 export type ApprovalDetails =

@@ -1,11 +1,11 @@
 import type { LeaveRequestPublic } from "@barrelsgd/api-client";
-import type { SignatureChoice } from "@/components/leave-request-form";
 import { LeaveRequestForm } from "@/components/leave-request-form";
 import type { CoApproverLoad } from "@/lib/hr-co-approvers";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import type { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMySignature } from "@/lib/hr-my-signature";
 import type { HrSession } from "@/lib/session";
+import { signatureChoice } from "@/lib/signature-choice";
 
 type MyEmploymentLoad = Awaited<ReturnType<typeof loadMyEmployment>>;
 
@@ -67,23 +67,7 @@ export async function leaveFormBody({
   );
 }
 
-function signatureChoice(
-  load: Awaited<ReturnType<typeof loadMySignature>>
-): SignatureChoice {
-  if (!load.ok) {
-    return { state: "unavailable" };
-  }
-  if (!load.signature) {
-    return { state: "missing" };
-  }
-  return {
-    state: "saved",
-    imageDataUrl: load.signature.image_data_url,
-    version: load.signature.version,
-  };
-}
-
-function coApproverChoices(load: CoApproverLoad) {
+export function coApproverChoices(load: CoApproverLoad) {
   if (load.ok) {
     return { state: "ready" as const, choices: load.choices };
   }

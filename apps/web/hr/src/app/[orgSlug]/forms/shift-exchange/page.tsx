@@ -1,6 +1,5 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
-import type { SignatureChoice } from "@/components/leave-request-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { ShiftExchangeForm } from "@/components/shift-exchange-form";
@@ -9,6 +8,7 @@ import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadMySignature } from "@/lib/hr-my-signature";
 import type { HrSession } from "@/lib/session";
 import { requireSession } from "@/lib/session";
+import { signatureChoice } from "@/lib/signature-choice";
 
 export const metadata: Metadata = {
   title: "Shift exchange",
@@ -123,20 +123,4 @@ async function renderBody(
       signatureHref={`/${orgSlug}/me/signature`}
     />
   );
-}
-
-function signatureChoice(
-  load: Awaited<ReturnType<typeof loadMySignature>>
-): SignatureChoice {
-  if (!load.ok) {
-    return { state: "unavailable" };
-  }
-  if (!load.signature) {
-    return { state: "missing" };
-  }
-  return {
-    state: "saved",
-    imageDataUrl: load.signature.image_data_url,
-    version: load.signature.version,
-  };
 }

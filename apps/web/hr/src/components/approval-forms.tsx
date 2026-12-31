@@ -6,18 +6,13 @@ import { useId } from "react";
 import { decideRequestAction } from "@/app/[orgSlug]/approvals/actions";
 import { decidePunchAction } from "@/app/[orgSlug]/approvals/punches/actions";
 import { AccountForm } from "@/components/account-form";
+import type { RuleState } from "@/components/rule-reason";
+import { RuleReason } from "@/components/rule-reason";
 import { HiddenFields, SetupMessage } from "@/components/setup-field";
-import {
-  NOTE_MAX,
-  PUNCH_REASON_MAX,
-  RULE_REASON_MIN,
-} from "@/lib/approval-shared";
+import { NOTE_MAX, PUNCH_REASON_MAX } from "@/lib/approval-shared";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 import { useKeptForm } from "@/lib/use-kept-form";
-
-/** `rules`: the roster rules that the approval breaks; it then needs a reason. */
-export type DecisionState = SetupFormState & { rules?: string[] };
 
 export interface RequestRef {
   instanceId: string;
@@ -45,7 +40,7 @@ export function DecisionForm({
   request: RequestRef;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm<DecisionState>(
+  const { form, pending, state } = useKeptForm<RuleState>(
     decideRequestAction.bind(null, orgSlug),
     SETUP_FORM_IDLE
   );
@@ -53,29 +48,7 @@ export function DecisionForm({
   return (
     <AccountForm {...form} className="grid min-w-0 gap-3" state={state}>
       <HiddenFields values={requestFields(request)} />
-      {rules.length > 0 ? (
-        <div className="grid max-w-xl gap-3 rounded-lg border p-3 text-sm">
-          <p role="alert">{state.message}</p>
-          <ul aria-label="Roster rules" className="list-disc space-y-1 pl-5">
-            {rules.map((rule) => (
-              <li key={rule}>{rule}</li>
-            ))}
-          </ul>
-          <label htmlFor={`${id}-reason`}>
-            Reason for approving anyway
-            <Textarea
-              aria-describedby={`${id}-help`}
-              id={`${id}-reason`}
-              maxLength={NOTE_MAX}
-              minLength={RULE_REASON_MIN}
-              name="rule_reason"
-            />
-          </label>
-          <p className="text-muted-foreground" id={`${id}-help`}>
-            Your name, the time, the rules and this reason are recorded.
-          </p>
-        </div>
-      ) : null}
+      <RuleReason id={id} label="Reason for approving anyway" state={state} />
       <div className="flex flex-wrap gap-2">
         {canApprove ? (
           <Button
@@ -116,7 +89,7 @@ export function ReturnForm({
   request: RequestRef;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm<DecisionState>(
+  const { form, pending, state } = useKeptForm<RuleState>(
     decideRequestAction.bind(null, orgSlug),
     SETUP_FORM_IDLE
   );

@@ -1304,6 +1304,7 @@ export { tenanciesEndLease } from "./clients/tenanciesEndLease.js";
 export { tenanciesExportPerson } from "./clients/tenanciesExportPerson.js";
 export { tenanciesGetContacts } from "./clients/tenanciesGetContacts.js";
 export { tenanciesGetLease } from "./clients/tenanciesGetLease.js";
+export { tenanciesGetMe } from "./clients/tenanciesGetMe.js";
 export { tenanciesGiveNoticeLease } from "./clients/tenanciesGiveNoticeLease.js";
 export { tenanciesIssueItem } from "./clients/tenanciesIssueItem.js";
 export { tenanciesListDocuments } from "./clients/tenanciesListDocuments.js";
@@ -8467,6 +8468,12 @@ export {
   tenanciesGetLeaseQueryOptions,
   useTenanciesGetLease,
 } from "./hooks/useTenanciesGetLease.js";
+export type { TenanciesGetMeQueryKey } from "./hooks/useTenanciesGetMe.js";
+export {
+  tenanciesGetMeQueryKey,
+  tenanciesGetMeQueryOptions,
+  useTenanciesGetMe,
+} from "./hooks/useTenanciesGetMe.js";
 export {
   tenanciesGiveNoticeLeaseMutationKey,
   tenanciesGiveNoticeLeaseMutationOptions,
@@ -11852,6 +11859,7 @@ export type { TenancyItemKind } from "./models/TenancyItemKind.js";
 export { tenancyItemKind } from "./models/TenancyItemKind.js";
 export type { TenancyItemPublic } from "./models/TenancyItemPublic.js";
 export type { TenancyListing } from "./models/TenancyListing.js";
+export type { TenancyMe } from "./models/TenancyMe.js";
 export type { TenancyObservation } from "./models/TenancyObservation.js";
 export type { TenancyPersonExport } from "./models/TenancyPersonExport.js";
 export type { TenancyPersonLookup } from "./models/TenancyPersonLookup.js";
@@ -11865,11 +11873,13 @@ export type { TenancyTemplateLine } from "./models/TenancyTemplateLine.js";
 export type { TenancyTemplatePublic } from "./models/TenancyTemplatePublic.js";
 export type { TenancyTenantInput } from "./models/TenancyTenantInput.js";
 export type { TenancyTenantPublic } from "./models/TenancyTenantPublic.js";
+export type { TenancyTenantUpdate } from "./models/TenancyTenantUpdate.js";
 export type { TenancyUnitInput } from "./models/TenancyUnitInput.js";
 export type { TenancyUnitKind } from "./models/TenancyUnitKind.js";
 export { tenancyUnitKind } from "./models/TenancyUnitKind.js";
 export type { TenancyUnitListing } from "./models/TenancyUnitListing.js";
 export type { TenancyUnitPublic } from "./models/TenancyUnitPublic.js";
+export type { TenancyUnitUpdate } from "./models/TenancyUnitUpdate.js";
 export type { TerminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export { terminalAttentionOutcome } from "./models/TerminalAttentionOutcome.js";
 export type { TerminalImportErrorPublic } from "./models/TerminalImportErrorPublic.js";
@@ -30771,6 +30781,7 @@ export {
 export {
   tenanciesCreateLeaseBodySchema,
   tenanciesCreateLeaseErrorSchema,
+  tenanciesCreateLeaseHeaderIdempotencyKeySchema,
   tenanciesCreateLeaseHeadersSchema,
   tenanciesCreateLeaseHeaderXBarrelsOrganisationSchema,
   tenanciesCreateLeaseResponseSchema,
@@ -30897,6 +30908,18 @@ export {
   tenanciesGetLeaseStatus422Schema,
 } from "./zod/tenanciesGetLeaseSchema.js";
 export {
+  tenanciesGetMeErrorSchema,
+  tenanciesGetMeHeadersSchema,
+  tenanciesGetMeHeaderXBarrelsOrganisationSchema,
+  tenanciesGetMeResponseSchema,
+  tenanciesGetMeStatus200Schema,
+  tenanciesGetMeStatus400Schema,
+  tenanciesGetMeStatus401Schema,
+  tenanciesGetMeStatus403Schema,
+  tenanciesGetMeStatus404Schema,
+  tenanciesGetMeStatus422Schema,
+} from "./zod/tenanciesGetMeSchema.js";
+export {
   tenanciesGiveNoticeLeaseErrorSchema,
   tenanciesGiveNoticeLeaseHeadersSchema,
   tenanciesGiveNoticeLeaseHeaderXBarrelsOrganisationSchema,
@@ -30914,6 +30937,7 @@ export {
 export {
   tenanciesIssueItemBodySchema,
   tenanciesIssueItemErrorSchema,
+  tenanciesIssueItemHeaderIdempotencyKeySchema,
   tenanciesIssueItemHeadersSchema,
   tenanciesIssueItemHeaderXBarrelsOrganisationSchema,
   tenanciesIssueItemResponseSchema,
@@ -31016,6 +31040,7 @@ export {
   tenanciesListTenantsQueryQSchema,
   tenanciesListTenantsQuerySchema,
   tenanciesListTenantsQuerySizeSchema,
+  tenanciesListTenantsQueryTenantIdSchema,
   tenanciesListTenantsResponseSchema,
   tenanciesListTenantsStatus200Schema,
   tenanciesListTenantsStatus400Schema,
@@ -31032,6 +31057,7 @@ export {
   tenanciesListUnitsQueryQSchema,
   tenanciesListUnitsQuerySchema,
   tenanciesListUnitsQuerySizeSchema,
+  tenanciesListUnitsQueryUnitIdSchema,
   tenanciesListUnitsResponseSchema,
   tenanciesListUnitsStatus200Schema,
   tenanciesListUnitsStatus400Schema,
@@ -31183,6 +31209,7 @@ export { tenancyItemCreateSchema } from "./zod/tenancyItemCreateSchema.js";
 export { tenancyItemKindSchema } from "./zod/tenancyItemKindSchema.js";
 export { tenancyItemPublicSchema } from "./zod/tenancyItemPublicSchema.js";
 export { tenancyListingSchema } from "./zod/tenancyListingSchema.js";
+export { tenancyMeSchema } from "./zod/tenancyMeSchema.js";
 export { tenancyObservationSchema } from "./zod/tenancyObservationSchema.js";
 export { tenancyPersonExportSchema } from "./zod/tenancyPersonExportSchema.js";
 export { tenancyPersonLookupSchema } from "./zod/tenancyPersonLookupSchema.js";
@@ -31195,10 +31222,12 @@ export { tenancyTemplateLineSchema } from "./zod/tenancyTemplateLineSchema.js";
 export { tenancyTemplatePublicSchema } from "./zod/tenancyTemplatePublicSchema.js";
 export { tenancyTenantInputSchema } from "./zod/tenancyTenantInputSchema.js";
 export { tenancyTenantPublicSchema } from "./zod/tenancyTenantPublicSchema.js";
+export { tenancyTenantUpdateSchema } from "./zod/tenancyTenantUpdateSchema.js";
 export { tenancyUnitInputSchema } from "./zod/tenancyUnitInputSchema.js";
 export { tenancyUnitKindSchema } from "./zod/tenancyUnitKindSchema.js";
 export { tenancyUnitListingSchema } from "./zod/tenancyUnitListingSchema.js";
 export { tenancyUnitPublicSchema } from "./zod/tenancyUnitPublicSchema.js";
+export { tenancyUnitUpdateSchema } from "./zod/tenancyUnitUpdateSchema.js";
 export { terminalAttentionOutcomeSchema } from "./zod/terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./zod/terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./zod/terminalImportPublicSchema.js";

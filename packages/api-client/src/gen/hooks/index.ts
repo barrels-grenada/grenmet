@@ -6984,6 +6984,12 @@ export {
   tenanciesGetLeaseQueryOptions,
   useTenanciesGetLease,
 } from "./useTenanciesGetLease.js";
+export type { TenanciesGetMeQueryKey } from "./useTenanciesGetMe.js";
+export {
+  tenanciesGetMeQueryKey,
+  tenanciesGetMeQueryOptions,
+  useTenanciesGetMe,
+} from "./useTenanciesGetMe.js";
 export {
   tenanciesGiveNoticeLeaseMutationKey,
   tenanciesGiveNoticeLeaseMutationOptions,

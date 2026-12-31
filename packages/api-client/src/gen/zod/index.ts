@@ -18513,6 +18513,7 @@ export {
 export {
   tenanciesCreateLeaseBodySchema,
   tenanciesCreateLeaseErrorSchema,
+  tenanciesCreateLeaseHeaderIdempotencyKeySchema,
   tenanciesCreateLeaseHeadersSchema,
   tenanciesCreateLeaseHeaderXBarrelsOrganisationSchema,
   tenanciesCreateLeaseResponseSchema,
@@ -18639,6 +18640,18 @@ export {
   tenanciesGetLeaseStatus422Schema,
 } from "./tenanciesGetLeaseSchema.js";
 export {
+  tenanciesGetMeErrorSchema,
+  tenanciesGetMeHeadersSchema,
+  tenanciesGetMeHeaderXBarrelsOrganisationSchema,
+  tenanciesGetMeResponseSchema,
+  tenanciesGetMeStatus200Schema,
+  tenanciesGetMeStatus400Schema,
+  tenanciesGetMeStatus401Schema,
+  tenanciesGetMeStatus403Schema,
+  tenanciesGetMeStatus404Schema,
+  tenanciesGetMeStatus422Schema,
+} from "./tenanciesGetMeSchema.js";
+export {
   tenanciesGiveNoticeLeaseErrorSchema,
   tenanciesGiveNoticeLeaseHeadersSchema,
   tenanciesGiveNoticeLeaseHeaderXBarrelsOrganisationSchema,
@@ -18656,6 +18669,7 @@ export {
 export {
   tenanciesIssueItemBodySchema,
   tenanciesIssueItemErrorSchema,
+  tenanciesIssueItemHeaderIdempotencyKeySchema,
   tenanciesIssueItemHeadersSchema,
   tenanciesIssueItemHeaderXBarrelsOrganisationSchema,
   tenanciesIssueItemResponseSchema,
@@ -18758,6 +18772,7 @@ export {
   tenanciesListTenantsQueryQSchema,
   tenanciesListTenantsQuerySchema,
   tenanciesListTenantsQuerySizeSchema,
+  tenanciesListTenantsQueryTenantIdSchema,
   tenanciesListTenantsResponseSchema,
   tenanciesListTenantsStatus200Schema,
   tenanciesListTenantsStatus400Schema,
@@ -18774,6 +18789,7 @@ export {
   tenanciesListUnitsQueryQSchema,
   tenanciesListUnitsQuerySchema,
   tenanciesListUnitsQuerySizeSchema,
+  tenanciesListUnitsQueryUnitIdSchema,
   tenanciesListUnitsResponseSchema,
   tenanciesListUnitsStatus200Schema,
   tenanciesListUnitsStatus400Schema,
@@ -18925,6 +18941,7 @@ export { tenancyItemCreateSchema } from "./tenancyItemCreateSchema.js";
 export { tenancyItemKindSchema } from "./tenancyItemKindSchema.js";
 export { tenancyItemPublicSchema } from "./tenancyItemPublicSchema.js";
 export { tenancyListingSchema } from "./tenancyListingSchema.js";
+export { tenancyMeSchema } from "./tenancyMeSchema.js";
 export { tenancyObservationSchema } from "./tenancyObservationSchema.js";
 export { tenancyPersonExportSchema } from "./tenancyPersonExportSchema.js";
 export { tenancyPersonLookupSchema } from "./tenancyPersonLookupSchema.js";
@@ -18937,10 +18954,12 @@ export { tenancyTemplateLineSchema } from "./tenancyTemplateLineSchema.js";
 export { tenancyTemplatePublicSchema } from "./tenancyTemplatePublicSchema.js";
 export { tenancyTenantInputSchema } from "./tenancyTenantInputSchema.js";
 export { tenancyTenantPublicSchema } from "./tenancyTenantPublicSchema.js";
+export { tenancyTenantUpdateSchema } from "./tenancyTenantUpdateSchema.js";
 export { tenancyUnitInputSchema } from "./tenancyUnitInputSchema.js";
 export { tenancyUnitKindSchema } from "./tenancyUnitKindSchema.js";
 export { tenancyUnitListingSchema } from "./tenancyUnitListingSchema.js";
 export { tenancyUnitPublicSchema } from "./tenancyUnitPublicSchema.js";
+export { tenancyUnitUpdateSchema } from "./tenancyUnitUpdateSchema.js";
 export { terminalAttentionOutcomeSchema } from "./terminalAttentionOutcomeSchema.js";
 export { terminalImportErrorPublicSchema } from "./terminalImportErrorPublicSchema.js";
 export { terminalImportPublicSchema } from "./terminalImportPublicSchema.js";

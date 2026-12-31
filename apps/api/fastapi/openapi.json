@@ -120284,6 +120284,103 @@
         }
       }
     },
+    "/api/v1/tenancies/org/me": {
+      "get": {
+        "tags": [
+          "tenancies"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The tenancy keys held now, and the name on the account to fill in a confirmation.",
+        "operationId": "tenanciesGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenancyMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenancies/org/units": {
       "get": {
         "tags": [
@@ -120313,6 +120410,23 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "unit_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit Id"
             }
           },
           {
@@ -120547,7 +120661,7 @@
           "tenancies"
         ],
         "summary": "Update a unit",
-        "description": "Replace the details of the airport space.",
+        "description": "Replaces the unit, or changes only the edited fields when seen is supplied. A stale edit returns 409.",
         "operationId": "tenanciesUpdateUnit",
         "security": [
           {
@@ -120589,7 +120703,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenancyUnitInput"
+                "$ref": "#/components/schemas/TenancyUnitUpdate"
               }
             }
           }
@@ -120805,6 +120919,23 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tenant Id"
             }
           },
           {
@@ -121039,7 +121170,7 @@
           "tenancies"
         ],
         "summary": "Update a tenant",
-        "description": "Replace the details of the company renting space.",
+        "description": "Replaces the company, or changes only the edited fields when seen is supplied. A stale edit returns 409.",
         "operationId": "tenanciesUpdateTenant",
         "security": [
           {
@@ -121081,7 +121212,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenancyTenantInput"
+                "$ref": "#/components/schemas/TenancyTenantUpdate"
               }
             }
           }
@@ -121582,7 +121713,7 @@
           "tenancies"
         ],
         "summary": "Draft a tenancy",
-        "description": "The end date is the first day available to another tenancy.",
+        "description": "The end date is the first day available to another tenancy. The same draft sent again with the same Idempotency-Key answers the first one.",
         "operationId": "tenanciesCreateLease",
         "security": [
           {
@@ -121607,6 +121738,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -123032,7 +123182,7 @@
           "tenancies"
         ],
         "summary": "Record handover conditions",
-        "description": "Supply observations in template order. Each save raises the revision.",
+        "description": "Supply observations in template order. If you send the revision, a newer check returns 409. Each save raises the revision.",
         "operationId": "tenanciesUpdateHandover",
         "security": [
           {
@@ -123431,7 +123581,7 @@
           "tenancies"
         ],
         "summary": "Issue keys or equipment",
-        "description": "Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409.",
+        "description": "Record a handout for an active or ending tenancy. A number that is still out or lost anywhere in the organisation is refused with 409. The same handout sent again with the same Idempotency-Key answers the first one.",
         "operationId": "tenanciesIssueItem",
         "security": [
           {
@@ -123456,6 +123606,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -243266,6 +243435,12 @@
       },
       "TenancyHandoverUpdate": {
         "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision",
+            "description": "The revision of the check you read."
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/TenancyObservation"
@@ -243522,6 +243697,11 @@
           "company_name": {
             "type": "string",
             "title": "Company Name"
+          },
+          "insured": {
+            "type": "boolean",
+            "title": "Insured",
+            "description": "An insurance document that is not withdrawn covers today"
           }
         },
         "additionalProperties": false,
@@ -243537,9 +243717,45 @@
           "ended_on",
           "unit_code",
           "unit_name",
-          "company_name"
+          "company_name",
+          "insured"
         ],
         "title": "TenancyListing"
+      },
+      "TenancyMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can",
+          "name"
+        ],
+        "title": "TenancyMe",
+        "description": "What the signed-in person may do here, and the name their account shows."
       },
       "TenancyObservation": {
         "properties": {
@@ -243911,6 +244127,39 @@
         ],
         "title": "TenancyTenantPublic"
       },
+      "TenancyTenantUpdate": {
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Company Name"
+          },
+          "activity": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Activity"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "default": true
+          },
+          "seen": {
+            "$ref": "#/components/schemas/TenancyTenantInput",
+            "title": "Seen",
+            "description": "The company as the page showed it. 409 when a field you change was changed since."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "company_name",
+          "activity"
+        ],
+        "title": "TenancyTenantUpdate"
+      },
       "TenancyUnitInput": {
         "properties": {
           "code": {
@@ -244130,6 +244379,72 @@
           "id"
         ],
         "title": "TenancyUnitPublic"
+      },
+      "TenancyUnitUpdate": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._/-]+$",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TenancyUnitKind"
+          },
+          "site": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Site"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Place"
+          },
+          "size_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "multipleOf": 0.01,
+                "maximum": 9999999999.99,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size M2"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use",
+            "default": true
+          },
+          "seen": {
+            "$ref": "#/components/schemas/TenancyUnitInput",
+            "title": "Seen",
+            "description": "The unit as the page showed it. 409 when a field you change was changed since."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "site",
+          "place"
+        ],
+        "title": "TenancyUnitUpdate"
       },
       "TerminalAttentionOutcome": {
         "type": "string",

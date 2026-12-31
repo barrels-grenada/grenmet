@@ -27,7 +27,7 @@ type TenanciesUpdateHandoverResponses = {
 
 /**
  * `PUT /api/v1/tenancies/org/handovers/{check_id}`
- * @description Supply observations in template order. Each save raises the revision.
+ * @description Supply observations in template order. If you send the revision, a newer check returns 409. Each save raises the revision.
  * @summary Record handover conditions
  */
 export function tenanciesUpdateHandover<ThrowOnError extends boolean = true>(

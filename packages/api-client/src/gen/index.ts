@@ -29935,6 +29935,8 @@ export {
 export {
   storesCreateStockMovementBodySchema,
   storesCreateStockMovementErrorSchema,
+  storesCreateStockMovementHeaderIdempotencyKeySchema,
+  storesCreateStockMovementHeadersSchema,
   storesCreateStockMovementResponseSchema,
   storesCreateStockMovementStatus201Schema,
   storesCreateStockMovementStatus400Schema,
@@ -29947,6 +29949,8 @@ export {
 export {
   storesDeliverRequisitionBodySchema,
   storesDeliverRequisitionErrorSchema,
+  storesDeliverRequisitionHeaderIdempotencyKeySchema,
+  storesDeliverRequisitionHeadersSchema,
   storesDeliverRequisitionPathRequisitionIdSchema,
   storesDeliverRequisitionPathSchema,
   storesDeliverRequisitionResponseSchema,

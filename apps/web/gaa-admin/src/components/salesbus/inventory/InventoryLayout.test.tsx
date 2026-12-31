@@ -1,6 +1,6 @@
 import type { ItemPublic } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { InventoryProductCard } from "./InventoryProductCard";
 import { AddItemDialog, AddLocationDialog, StockDialog } from "./StockDialogs";
@@ -69,30 +69,4 @@ it.each([
     "pointer-coarse:[&_:is(button,input,select)]:min-h-11",
     "pointer-coarse:[&_button]:min-w-11"
   );
-});
-
-it("keeps the whole issue reason and blocks saving until it fits", () => {
-  show(<StockDialog item={item} locations={locations} onClose={vi.fn()} />);
-  fireEvent.change(screen.getByLabelText("Action"), {
-    target: { value: "ISSUE" },
-  });
-  fireEvent.change(screen.getByLabelText("Quantity"), {
-    target: { value: "1" },
-  });
-  const reason = screen.getByRole("textbox", { name: "Reason" });
-  expect(reason).toBeRequired();
-  expect(reason).not.toHaveAttribute("maxlength");
-  expect(reason).toHaveAccessibleDescription("500 characters maximum.");
-  const exact = `${"a".repeat(499)}🌱`;
-  fireEvent.change(reason, { target: { value: `${exact} extra` } });
-  expect(reason).toHaveValue(`${exact} extra`);
-  expect(reason).toHaveAccessibleDescription(
-    "Reason too long. Use 500 characters or fewer."
-  );
-  expect(reason).toHaveAttribute("aria-invalid", "true");
-  const form = reason.closest("form");
-  expect(form).toBeInvalid();
-  fireEvent.change(reason, { target: { value: exact } });
-  expect(form).toBeValid();
-  expect(reason).toHaveAccessibleDescription("500 characters maximum.");
 });

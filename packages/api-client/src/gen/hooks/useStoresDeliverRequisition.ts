@@ -22,7 +22,9 @@ type StoresDeliverRequisitionOptions = {
     requisition_id: string;
   };
   query?: never;
-  headers?: never;
+  headers?: {
+    "Idempotency-Key"?: string | null;
+  };
 };
 
 export const storesDeliverRequisitionMutationKey = () =>
@@ -51,11 +53,12 @@ export function storesDeliverRequisitionMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, body }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return storesDeliverRequisition({
         ...config,
         path,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },
@@ -64,7 +67,7 @@ export function storesDeliverRequisitionMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/stores/requisitions/{requisition_id}/deliver`
- * @description Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.
+ * @description Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery. An optional Idempotency-Key replays the first answer for the same request after checking the caller's current access. Replays include Idempotency-Replayed: true. Reusing the key for a different request returns 409.
  * @summary Deliver approved quantities from a store location
  */
 export function useStoresDeliverRequisition<TContext>(

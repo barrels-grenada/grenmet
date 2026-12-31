@@ -135,12 +135,15 @@ path-prefixed, auth-gated routes under `(admin)/`. All are gated by
 | `/wxwatch`              | wxwatch     | FastAPI `/api/v1/wxwatch/*`                                                                                                                                                         | generated metadata contracts; authenticated image downloads through `/_backend/wxwatch/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `/wxproducts`           | wxproducts  | FastAPI `/api/v1/wxproducts/*`, separate wxproducts Postgres                                                                                                                        | Kubb-generated contracts; saved-revision PDFs via FastAPI `/products/{id}/revisions/{revision}/pdf`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
+The Stores stock and delivery forms keep one retry key until they close. The API
+proxy forwards it for those two writes. If an edited retry receives a key conflict,
+the form asks the user to close it and check the stock first.
+
 The HR document editor checks the file extension and size before upload and
 focuses the error message after a failed submission. The API checks the content.
 
-Stores shows the full item name above its balance. Stock and requisition dialogs
-keep pasted text available for correction and flag entries above 500 characters
-for stock reasons and approval or rejection notes, or 400 for delivery notes.
+Stores shows the full item name above its balance, and its dialogs and buttons
+are large enough for touch.
 
 The duty roster prints the whole month. The week picker is hidden in print.
 

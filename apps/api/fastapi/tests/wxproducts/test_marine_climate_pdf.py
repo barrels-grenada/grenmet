@@ -113,26 +113,22 @@ def test_marine_sheet_shows_synopsis_winds_seas_advisories_and_outlook():
     assert context["title"] == "Marine Forecast"
     assert context["product_code"] == "GMS-MWF-MARINE"
     assert context["next_update"] == "5:00 a.m. tomorrow"
-    assert context["synopsis"] == MARINE["synopsis"]
-    assert context["outlook"] == MARINE["outlook"]
-    winds = {tile["label"]: tile["value"] for tile in context["wind_tiles"]}
-    seas = {tile["label"]: tile["value"] for tile in context["sea_tiles"]}
-    # Marine units (owner, 9 Nov 2026): knots, metres with feet in brackets.
-    assert winds["Wind speed"] == "15–22 kt"
-    assert winds["Gusts"] == "28 kt"
-    assert winds["Wind direction"] == "E to ENE"
-    assert seas["Wave height"] == "1.5–2.5 m (5–8 ft)"
-    swell = {tile["label"]: tile["value"] for tile in context["swell_tiles"]}
-    assert swell["Swell · NE every 9 s"] == "1.8 m (6 ft)"
+    assert context["summary"] == MARINE["synopsis"]
+    # Marine units (owner, 9 Nov 2026): knots, metres with feet beside them.
+    assert [(cell["label"], cell["value"]) for cell in context["cells"]] == [
+        ("Wind, gusts 28 kt", "E to ENE 15–22 kt"),
+        ("Seas", "Moderate"),
+        ("Waves, 5–8 ft", "1.5–2.5 m"),
+        ("Swell, NE every 9 s, 6 ft", "1.8 m"),
+    ]
     assert values["wind"] == "E to ENE 15–22 kt, gusts 28 kt"
-    assert "a marine alert is in force" in context["small_craft"]
-    assert "Wave height" not in winds
     assert [item["title"] for item in context["advisories"]] == [ITEM["title"]]
-    html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
+    html = forecast_pdf.weather_html(context)
     for text in (
         MARINE["synopsis"],
         MARINE["outlook"],
-        "Impact-based forecast for the sea",
+        "Impact-based forecast",
+        "a marine alert is in force",
         "Waters of Grenada, Carriacou and Petite Martinique",
     ):
         assert text in html
@@ -148,8 +144,8 @@ def test_marine_sheet_says_when_no_advisories_were_in_force():
         ),
     )
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
-    assert "No warning in force" in html
+    html = forecast_pdf.weather_html(context)
+    assert "No alert in force" in html
 
 
 def test_older_marine_revision_with_small_craft_fields_still_renders():
@@ -289,7 +285,7 @@ async def test_published_legacy_revision_can_be_withdrawn(weather_sessions, acto
 
 def _marine_html(values):
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    return forecast_pdf._environment().get_template("marine.html.j2").render(**context)
+    return forecast_pdf.weather_html(context)
 
 
 def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
@@ -297,7 +293,7 @@ def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
     # Revision saved before alerts were captured.
     html = _marine_html(base | {"advisories": ""})
     assert "Alerts were not captured for this revision." in html
-    assert "No warning in force" not in html
+    assert "No alert in force" not in html
     # Snapshot taken, nothing in force.
     html = _marine_html(
         base
@@ -311,7 +307,7 @@ def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
             )
         }
     )
-    assert "No warning in force" in html
+    assert "No alert in force" in html
     assert "not captured" not in html
     # Snapshot taken but a source was unreadable: no "none in force" claim.
     html = _marine_html(
@@ -326,7 +322,7 @@ def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
             )
         }
     )
-    assert "No warning in force" not in html
+    assert "No alert in force" not in html
     assert "Some warnings could not be read at issue" in html
     # Normal snapshot with an item.
     html = _marine_html(base | {"advisories": SNAPSHOT})

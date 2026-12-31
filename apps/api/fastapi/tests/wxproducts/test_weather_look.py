@@ -165,12 +165,10 @@ def evening(items: list[dict[str, str]], **changes: Any) -> dict[str, str]:
     )
 
 
-def day_alerts(values: dict[str, str]) -> list[tuple[list[int], bool]]:
-    """Each day's alert numbers, and whether it sends the reader to weather.gd."""
+def day_alerts(values: dict[str, str]) -> list[list[int]]:
+    """Each day's alert numbers."""
     context = forecast_pdf.forecast_context("evening", values, status="", revision="r")
-    return [
-        ([a["number"] for a in d["alerts"]], d["more_online"]) for d in context["days"]
-    ]
+    return [[a["number"] for a in day["alerts"]] for day in context["days"]]
 
 
 def test_each_day_of_the_evening_names_only_its_own_alerts():
@@ -180,7 +178,7 @@ def test_each_day_of_the_evening_names_only_its_own_alerts():
         alert("Flood", "red", validFrom="2026-09-26T06:00", validTo="2026-09-27T06:00"),
         alert("Heat", "green", validFrom="2026-09-28T00:00", validTo=""),
     ]
-    assert [numbers for numbers, _ in day_alerts(evening(items))] == [
+    assert day_alerts(evening(items)) == [
         [2],
         [1],
         [1],
@@ -194,19 +192,11 @@ def test_a_coming_day_never_says_that_it_has_no_alert():
     assert quiet.count("Alerts for these days: weather.gd") == 1
     tomorrow = alert("Wind", validFrom="2026-09-25T06:00", validTo="2026-09-25T20:00")
     values = evening([tomorrow])
-    assert day_alerts(values) == [([1], False), *[([], True)] * 3]
+    assert day_alerts(values) == [[1], [], [], []]
     named_day = printed(render("evening", values))
-    assert named_day.count("See weather.gd") == 3
+    assert named_day.count("See weather.gd") == 4
     for text in (quiet, named_day):
         assert "No alert" not in text.replace("No alert in force", "")
-
-
-@pytest.mark.parametrize("change", [{"complete": False}, {"omitted": 2}])
-def test_a_day_with_an_alert_says_when_there_may_be_more(change):
-    tomorrow = alert("Wind", validFrom="2026-09-25T06:00", validTo="2026-09-25T20:00")
-    values = evening([tomorrow], **change)
-    assert day_alerts(values)[0] == ([1], True)
-    assert printed(render("evening", values)).count("See weather.gd") >= 4
 
 
 @pytest.mark.parametrize(
@@ -297,7 +287,9 @@ def streams(content: bytes) -> Iterator[bytes]:
             continue
 
 
-@pytest.mark.parametrize("kind", ["morning", "evening", "marine-forecast", "marine"])
+@pytest.mark.parametrize(
+    "kind", ["evening", "marine-forecast", "marine", "outlook", "climate-bulletin"]
+)
 def test_an_archived_sheet_keeps_to_its_standard(kind):
     values = sheet_values(kind, long=False, items=[alert("Flood")])
     content = forecast_pdf.render_sheet_pdf(
@@ -305,7 +297,7 @@ def test_an_archived_sheet_keeps_to_its_standard(kind):
     )
     # PDF/A forbids image smoothing: with it a file only claims the standard.
     assert b"/Interpolate true" not in content
-    accessible = kind in forecast_pdf.TITLES
+    accessible = kind in forecast_pdf.APPROVED_LOOK
     metadata = next(
         text
         for text in streams(content)
@@ -337,3 +329,44 @@ def test_the_times_are_given_with_their_days_in_full():
     )
     assert weather_sheet.valid_line(values) == "—"
     assert validation.GRENADA.key == "America/Grenada"
+
+
+@pytest.mark.parametrize(
+    ("colour", "product", "title", "card"),
+    [
+        ("yellow", "Warning", "Flood", "Yellow warning: Flood"),
+        ("orange", "Warning", "Hurricane Warning", "Orange: Hurricane Warning"),
+        ("", "Outlook", "Tropical Weather Outlook", "Tropical Weather Outlook"),
+        ("", "Warning", "Hurricane Warning", "Hurricane Warning"),
+    ],
+)
+def test_an_alert_is_named_once_with_its_level(colour, product, title, card):
+    item = alert(title, colour, product=product)
+    weather_sheet.name_alerts([item])
+    assert item["card"] == card
+
+
+def test_a_title_with_its_own_word_keeps_its_capitals():
+    item = alert("Flood Warning", "yellow", product="Bulletin")
+    weather_sheet.name_alerts([item])
+    assert item["tag"].endswith("Flood Warning")
+
+
+def test_a_bulletin_prints_every_value_of_its_form():
+    values = {"issuedAt": "2026-09-24T07:00", "level": "Yellow"} | {
+        rule.key: f"value-{rule.key}"
+        for rule in validation.FIELDS["cyclone"]
+        if rule.key not in forecast_pdf.BULLETIN_CORE
+    }
+    page = printed(render("cyclone", values))
+    printed_keys = {
+        rule.key for rule in validation.FIELDS["cyclone"] if f"value-{rule.key}" in page
+    }
+    left_out = set(values) - printed_keys - {"issuedAt", "level"}
+    assert all(forecast_pdf.STRUCTURED_KEY.match(key) for key in left_out), left_out
+
+
+def test_an_outlook_without_systems_never_says_that_there_is_none():
+    text = printed(render("outlook", sheet_values("outlook", long=False, items=[])))
+    assert "no system" not in text.lower()
+    assert "tropical waves and systems" in text.lower()

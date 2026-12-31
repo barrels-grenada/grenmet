@@ -61,7 +61,7 @@ export function hrCreateEmployeeBasicPayMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/payroll/basic-pay`
- * @description Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.
+ * @description Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required). Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.
  * @summary Record dated basic pay
  */
 export function useHrCreateEmployeeBasicPay<TContext>(

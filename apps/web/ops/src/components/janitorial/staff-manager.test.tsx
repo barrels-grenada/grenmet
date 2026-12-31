@@ -91,6 +91,7 @@ function renderManager(contractors = staffList.contractors) {
           contractors={contractors}
           grants={grants}
           hasBuilding
+          shiftsOnly={false}
           staff={staffList.staff}
         />
       </SecurityUrlProvider>
@@ -946,6 +947,23 @@ describe("groupGrants", () => {
 });
 
 describe("StaffManager", () => {
+  it("stacks a person's details with labels and keeps both edits touch sized", () => {
+    renderManager();
+    expect(screen.getByRole("table")).toHaveClass("@max-4xl:[&_tbody_tr]:grid");
+    const row = screen.getByText("Maria Joseph").closest("tr");
+    expect(
+      Array.from(
+        row?.querySelectorAll("td > span + div") ?? [],
+        (value) => value.previousElementSibling?.textContent
+      )
+    ).toEqual(["Role", "Badge", "Contractor", "Status"]);
+    for (const name of ["Edit Maria Joseph", "Edit CleanCo Ltd"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass(
+        "any-pointer-coarse:size-11"
+      );
+    }
+  });
+
   it("says that no building is assigned to somebody who sees nobody", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -956,6 +974,7 @@ describe("StaffManager", () => {
           contractors={[]}
           grants={null}
           hasBuilding={false}
+          shiftsOnly={false}
           staff={[]}
         />
       </QueryClientProvider>

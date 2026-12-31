@@ -302,6 +302,7 @@ async def email_confirm(
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await peek(session, body.token, "email")
     await breached_passwords.refuse_if_breached(body.new_password, session=session)
+    # Lazy import: app_service imports this module.
     from src.auth import app_service
 
     challenge = await consume(session, body.token, "email")
@@ -309,6 +310,11 @@ async def email_confirm(
     if not user or not user.is_active or user.email != challenge.data.get("email"):
         raise AppException("Account is not available for verification", 400)
     first_password = user.password_setup_pending
+    # The first proof of the mailbox: the same set-up as after the first emailed code.
+    drop = await app_service.drops_authenticator(session, user)
+    await app_service._retire_unverified_password(
+        session, user, drop_authenticator=drop
+    )
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
     await app_service.mailbox_proved(session, user)
@@ -737,11 +743,15 @@ async def account_security(
         .scalars()
         .all()
     )
-    # What began with the sign-in that asks. Ending one staff app ends all of these
-    # (``sessions.end_sign_in``), so the page keeps them apart from other devices.
+    # What this browser opened: with the sign-in that asks, or with an earlier one here.
+    # "Sign out" ends all of these (``sessions.end_sign_in``), so the page keeps them
+    # apart from other devices.
     here = session_id_of(token) if token else None
     this_sign_in = {
         row.signed_in_at or row.created_at for row in sessions if row.id == here
+    }
+    this_browser = {
+        row.browser_id for row in sessions if row.id == here and row.browser_id
     }
     return AccountSecurityPublic(
         privileged_mfa_required=await service.holds_user_admin_key(session, user),
@@ -770,7 +780,8 @@ async def account_security(
                 ip_address=row.ip_address,
                 last_used_at=row.last_used_at,
                 expires_at=row.expires_at,
-                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in,
+                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in
+                or row.browser_id in this_browser,
             )
             for row in sessions
         ],

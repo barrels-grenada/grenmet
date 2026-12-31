@@ -4,21 +4,22 @@ import type {
   ParkingPermitCreate,
   ParkingPermitPublic,
 } from "@barrelsgd/api-client";
-import type { Route } from "next";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import type { FormWords } from "@/lib/form-save";
+import {
+  answerSaved,
+  changedSince,
+  ownDepartment,
+  readSigning,
+  saveForm,
+} from "@/lib/form-save";
 import { isDay } from "@/lib/grenada-week";
-import { loadMyEmployment } from "@/lib/hr-me-employment";
 import {
   createParking,
   findParking,
   submitParking,
   updateParking,
 } from "@/lib/hr-parking";
-import { writeFailureMessage } from "@/lib/hr-setup-write";
-import { parseCoApprovers } from "@/lib/leave-request-state";
 import { formText, openAction, refused } from "@/lib/organisation-action";
-import { isUuid } from "@/lib/page-query";
 import type { ParkingFormState, ParkingValues } from "@/lib/parking-shared";
 import {
   COMPANY_MAX,
@@ -28,15 +29,17 @@ import {
   pickParkingAction,
   REGISTRATION_MAX,
 } from "@/lib/parking-shared";
+import type { SavedDraft } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot apply for parking in this organisation.";
 const TRY_AGAIN = "We could not save your application just now. Try again.";
 const CHANGED =
   "This application was changed or sent since this page was opened. Open My parking to see it.";
-const MAYBE_SAVED =
-  "We could not tell whether your application was saved. Look for it under My parking before you try again, so that it is not there twice.";
-const NO_DEPARTMENT =
-  "Your employment record has no department in this organisation yet. Ask HR to add one.";
+const WORDS: FormWords = {
+  a: "an application",
+  list: "My parking",
+  noun: "application",
+};
 
 function readValues(data: FormData): ParkingValues {
   return {
@@ -81,35 +84,6 @@ function problemWith(values: ParkingValues, sending: boolean): string | null {
     : null;
 }
 
-type Signing =
-  | { ok: true; coApprovers: string[]; version: string }
-  | { ok: false; message: string };
-
-function readSigning(data: FormData, userId: string): Signing {
-  const version = formText(data, "signature_version");
-  if (!version) {
-    return {
-      message: "Save your signature before you send an application.",
-      ok: false,
-    };
-  }
-  if (!isUuid(version) || data.get("sign_consent") !== "on") {
-    return {
-      message: "Tick the box to sign this application with your signature.",
-      ok: false,
-    };
-  }
-  const people = parseCoApprovers(
-    data
-      .getAll("co_approver_user_ids")
-      .filter((value): value is string => typeof value === "string"),
-    userId
-  );
-  return people.ok
-    ? { coApprovers: people.userIds, ok: true, version }
-    : people;
-}
-
 /**
  * The application that the form changes, read again now: null for a new one, or why it
  * cannot be changed. `shown_at` is the last change the page showed, so an old tab does
@@ -120,71 +94,26 @@ async function applicationToChange(
   data: FormData,
   userId: string,
   departmentId: string
-): Promise<ParkingPermitPublic | null | string> {
+): Promise<
+  ParkingPermitPublic | null | { draft?: SavedDraft; message: string }
+> {
   const id = formText(data, "permit_id");
   if (!id) {
     return null;
   }
   const load = await findParking(accessToken, id);
   if (!load.ok) {
-    return load.reason === "unavailable" ? TRY_AGAIN : NO_ACCESS;
+    return {
+      message: load.reason === "unavailable" ? TRY_AGAIN : NO_ACCESS,
+    };
   }
-  return load.value &&
-    canChangeParking(load.value, userId, departmentId) &&
-    load.value.updated_at === formText(data, "shown_at")
-    ? load.value
-    : CHANGED;
-}
-
-async function saveNew(
-  accessToken: string,
-  body: ParkingPermitCreate,
-  signing: Extract<Signing, { ok: true }> | null
-): Promise<string | null> {
-  // One call: an application that cannot be sent is not left behind as a draft.
-  const outcome = await createParking(accessToken, {
-    ...body,
-    as_draft: !signing,
-    ...(signing && {
-      co_approver_user_ids: signing.coApprovers,
-      signature_version: signing.version,
-    }),
-  });
-  if (outcome.ok) {
-    return null;
+  const permit = load.value;
+  if (!(permit && canChangeParking(permit, userId, departmentId))) {
+    return { message: CHANGED };
   }
-  return outcome.reason === "unavailable"
-    ? MAYBE_SAVED
-    : writeFailureMessage(outcome, "application");
-}
-
-async function saveChange(
-  accessToken: string,
-  permit: ParkingPermitPublic,
-  body: ParkingPermitCreate,
-  signing: Extract<Signing, { ok: true }> | null
-): Promise<string | null> {
-  const saved = await updateParking(accessToken, permit.id, {
-    ...body,
-    as_draft: true,
-    fee_amount: permit.fee_amount,
-  });
-  if (!saved.ok) {
-    return writeFailureMessage(saved, "application");
-  }
-  if (!signing) {
-    return null;
-  }
-  const sent = await submitParking(accessToken, permit.id, {
-    co_approver_user_ids: signing.coApprovers,
-    signature_version: signing.version,
-  });
-  if (sent.ok) {
-    return null;
-  }
-  return sent.reason === "unavailable"
-    ? "Your changes are saved, but we could not tell whether the application was sent. Open My parking to see it."
-    : `Your changes are saved, but the application was not sent. ${writeFailureMessage(sent, "application")}`;
+  return permit.updated_at === formText(data, "shown_at")
+    ? permit
+    : changedSince(permit, data, WORDS);
 }
 
 /**
@@ -217,26 +146,23 @@ export async function saveParkingAction(
   if (problem) {
     return refuse(problem);
   }
-  const signing = sending ? readSigning(data, userId) : null;
+  const signing = sending ? readSigning(data, userId, WORDS) : null;
   if (signing && !signing.ok) {
     return refuse(signing.message);
   }
-  const employment = await loadMyEmployment(accessToken, organisation.id);
-  if (!employment.ok && employment.reason === "unavailable") {
-    return refuse(TRY_AGAIN);
+  const department = await ownDepartment(accessToken, organisation.id, WORDS);
+  if (!department.ok) {
+    return refuse(department.message);
   }
-  const departmentId = employment.ok && employment.employment.department_id;
-  if (!departmentId) {
-    return refuse(NO_DEPARTMENT);
-  }
+  const departmentId = department.value;
   const existing = await applicationToChange(
     accessToken,
     data,
     userId,
     departmentId
   );
-  if (typeof existing === "string") {
-    return refuse(existing);
+  if (existing && "message" in existing) {
+    return { ...refuse(existing.message), draft: existing.draft };
   }
   const body: ParkingPermitCreate = {
     action_other_detail: action === "OTHER" ? values.other || null : null,
@@ -249,14 +175,27 @@ export async function saveParkingAction(
     vehicle_insurance_issue_date: values.insuranceIssue || null,
     vehicle_registration_no: values.registration,
   };
-  const failure = existing
-    ? await saveChange(accessToken, existing, body, signing)
-    : await saveNew(accessToken, body, signing);
-  const path = `/${organisation.slug}/me/parking`;
-  // Also after a refusal: the change may be saved although it was not sent.
-  revalidatePath(path, "layout");
-  if (failure) {
-    return refuse(failure);
-  }
-  return redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
+  const id = existing?.id ?? "";
+  const outcome = await saveForm({
+    body,
+    exists: existing !== null,
+    reread: () => findParking(accessToken, id),
+    signed: signing?.value ?? null,
+    words: WORDS,
+    writes: {
+      create: (values) => createParking(accessToken, values),
+      submit: (values) => submitParking(accessToken, id, values),
+      update: (values) =>
+        updateParking(accessToken, id, {
+          ...values,
+          fee_amount: existing?.fee_amount,
+        }),
+    },
+  });
+  const state = answerSaved(outcome, {
+    data,
+    path: `/${organisation.slug}/me/parking`,
+    words: WORDS,
+  });
+  return { ...state, values };
 }

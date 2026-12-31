@@ -5,6 +5,8 @@ cd "$(dirname "$0")/../../apps/api/fastapi"
 : "${POSTGRES_USER:?Set the test database role}"
 : "${POSTGRES_PASSWORD:?Set the test database password}"
 mkdir -p reports
+# This script is the deliberate whole-suite run (tests/broad_run.py).
+export BROAD_API_TESTS="${BROAD_API_TESTS:-scripts/verification/backend.sh}"
 # Verification must not rebuild a host/container-shared development environment.
 backend_test_root="$(mktemp -d -t grenmet-backend-tests-XXXXXXXX)"
 trap 'rm -rf -- "$backend_test_root"' EXIT

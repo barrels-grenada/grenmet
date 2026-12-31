@@ -1,16 +1,6 @@
 import type { AbsenceReason } from "@barrelsgd/api-client";
 import { absenceReasonSchema } from "@barrelsgd/api-client";
 
-export interface AbsenteeReportState {
-  message: string;
-  status: "idle" | "done" | "error";
-}
-
-export const ABSENTEE_REPORT_IDLE: AbsenteeReportState = {
-  message: "",
-  status: "idle",
-};
-
 export const ABSENTEE_REASONS: readonly AbsenceReason[] =
   absenceReasonSchema.options;
 
@@ -48,29 +38,28 @@ export function isClockTime(value: string): boolean {
 }
 
 /**
- * The checks the form can make before sending: a real date and clock times in
- * order. Whether the person may file, whether the reason needs a note and every
- * other rule is the API's. Returns the message to show, or null.
+ * The checks the form can make before sending: a real date, and both times or none. A
+ * night shift may end the next morning, so the end can be earlier than the start. Whether
+ * the times lie in the shift, whether the reason needs a note and every other rule is the
+ * API's. Returns the message to show, or null.
  */
 export function checkAbsenteeFields(fields: {
   endTime: string;
   reportDate: string;
   startTime: string;
 }): string | null {
-  if (!isIsoDate(fields.reportDate)) {
+  const { endTime, reportDate, startTime } = fields;
+  if (!isIsoDate(reportDate)) {
     return "Enter the day of the absence as a real calendar day.";
   }
-  for (const time of [fields.startTime, fields.endTime]) {
-    if (time !== "" && !isClockTime(time)) {
-      return "Enter times as hours and minutes, for example 08:30.";
-    }
+  if ([startTime, endTime].some((time) => time !== "" && !isClockTime(time))) {
+    return "Enter times as hours and minutes, for example 08:30.";
   }
-  if (
-    fields.startTime &&
-    fields.endTime &&
-    fields.endTime <= fields.startTime
-  ) {
-    return "The end time must be after the start time.";
+  if ((startTime === "") !== (endTime === "")) {
+    return "Enter both times, or leave both blank for the whole shift.";
+  }
+  if (startTime && startTime === endTime) {
+    return "The two times must differ. Leave both blank for the whole shift.";
   }
   return null;
 }

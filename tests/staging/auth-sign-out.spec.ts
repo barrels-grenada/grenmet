@@ -1,12 +1,10 @@
 import {
   ACCOUNT_MENU,
   ERROR_BOUNDARY,
+  NOBODY_SIGNED_IN,
   PERSONAL_INFO,
   SIGN_IN_PREFIX,
   SIGN_OUT_ITEM,
-  SIGN_OUT_THIS_DEVICE,
-  SIGNED_OUT_OF_APP,
-  SIGNED_OUT_THIS_PHONE,
 } from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import {
@@ -26,11 +24,10 @@ import {
  * (Mailpit, #3066): staging has no mailbox the test can read. Skipped, with a
  * reason, until STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are set.
  *
- * The sign-out steps end this browser's sessions only (the account app's own
- * POST /auth/logout, then "Sign out of Barrels on this phone",
- * apps/web/auth/src/app/signed-out/page.tsx), not
- * "Sign out of all apps": that revokes every session of the account and would
- * sign out the other journeys using the same test account while they run.
+ * The sign-out ends this browser's sessions only (the account app's own
+ * POST /auth/logout, which its menu's Sign out uses), not "Sign out everywhere":
+ * that revokes every session of the account and would sign out the other journeys
+ * using the same test account while they run.
  */
 
 test.describe("Auth, sign-in and sign-out", {
@@ -68,19 +65,15 @@ test.describe("Auth, sign-in and sign-out", {
     ).toBeVisible();
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
 
-    // 2. The account menu offers one Sign out. It is only checked, never
-    // clicked: it posts to /auth/logout-all, which revokes every session of the
-    // account and would sign out the other journeys sharing the test account.
+    // 2. The account menu offers one Sign out. Step 3 sends its request itself, to
+    // see what the route answers and which cookie it takes away.
     await page.getByRole("button", { name: ACCOUNT_MENU }).click();
     await expect(
       page.getByRole("menuitem", { name: SIGN_OUT_ITEM })
     ).toBeVisible();
 
-    // 3. A phone app's sign-out ends the app's own session (POST /auth/logout
-    // revokes this app's session only, not logout-all), then lands on auth,
-    // which says so and offers to end this browser's auth session. The account
-    // app keeps its own session cookie, so ending only the auth one would leave
-    // /profile open.
+    // 3. In every browser app, Sign out ends this browser's account session too.
+    // Only phone apps send device=1 to offer a second sign-out.
     // The route refuses a POST without its own Origin (logout CSRF, #4365).
     // Sent from the page, not page.request: the browser's own request goes
     // through the staging Access route and carries the token, and the browser
@@ -127,15 +120,9 @@ test.describe("Auth, sign-in and sign-out", {
       (await page.context().cookies(accountUrl)).map(cookieKey)
     );
     const cleared = before.filter((cookie) => !after.has(cookieKey(cookie)));
-    await page.goto(
-      host(stagingDomain, "auth", "/signed-out?app=account&device=1")
-    );
+    await page.goto(host(stagingDomain, "auth", "/signed-out?app=account"));
     await expect(
-      page.getByRole("heading", { name: SIGNED_OUT_OF_APP })
-    ).toBeVisible();
-    await page.getByRole("button", { name: SIGN_OUT_THIS_DEVICE }).click();
-    await expect(
-      page.getByRole("heading", { name: SIGNED_OUT_THIS_PHONE })
+      page.getByRole("heading", { name: NOBODY_SIGNED_IN })
     ).toBeVisible();
 
     // 4. The protected page no longer opens: it goes back to sign-in. This shows
@@ -152,10 +139,8 @@ test.describe("Auth, sign-in and sign-out", {
     // 5. The server ended the session, not only the browser. The route clears the
     // cookie even when its call to the API fails
     // (apps/web/account/src/app/auth/logout/route.ts), so step 4 alone does not
-    // show that. The cookie the call cleared is put back now, after the auth
-    // session ended in step 3 (with it alive, a silent sign-in could open the page
-    // again); a session the server still held would open /profile. If nothing was
-    // cleared there is nothing to put back, and step 4 already sent the cookie.
+    // show that. The cookie the call cleared is put back now: a session
+    // the server still held would open /profile. If nothing was cleared there is nothing to put back, and step 4 already sent the cookie.
     if (cleared.length > 0) {
       await page.context().addCookies(cleared);
     }

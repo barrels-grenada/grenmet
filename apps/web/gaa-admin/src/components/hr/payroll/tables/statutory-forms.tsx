@@ -19,32 +19,9 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { reportError } from "@/lib/report-error";
-import { describePayrollFailure } from "../payroll-failure";
+import type { FormProblem } from "../form-problem";
+import { FormNotice, FormStepUp, problemFrom } from "../form-problem";
 import { parseMoneyToMinor, percentToRate } from "../payroll-money";
-import { PayrollProblem } from "../payroll-states";
-
-type Problem = { text: string; mfa: boolean } | null;
-
-function problemFrom(error: unknown, area: string): Problem {
-  const failure = describePayrollFailure(error);
-  if (failure.kind === "unexpected") reportError(error, area);
-  return { text: failure.message, mfa: failure.kind === "mfa" };
-}
-
-function Notice({
-  problem,
-  securityUrl,
-}: {
-  problem: Problem;
-  securityUrl: string;
-}) {
-  return problem ? (
-    <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
-      {problem.text}
-    </PayrollProblem>
-  ) : null;
-}
 
 /** Every table is saved PROVISIONAL. Confirming it is a separate action. */
 const PROVISIONAL_NOTE =
@@ -90,7 +67,7 @@ export function TaxTableForm({
   const [widthsChecked, setWidthsChecked] = useState(false);
   const widthIsWrong = (band: BandRow, index: number) =>
     index < bands.length - 1 && !isBandWidth(band.width);
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<FormProblem>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,131 +122,134 @@ export function TaxTableForm({
   }
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="tax-code">Code</FieldLabel>
-          <Input
-            id="tax-code"
-            onChange={(e) => setCode(e.target.value)}
-            value={code}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="tax-name">Name</FieldLabel>
-          <Input
-            id="tax-name"
-            onChange={(e) => setName(e.target.value)}
-            value={name}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="tax-allowance">
-            Annual allowance (XCD)
-          </FieldLabel>
-          <Input
-            id="tax-allowance"
-            inputMode="decimal"
-            onChange={(e) => setAllowance(e.target.value)}
-            value={allowance}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="tax-from">Starts on</FieldLabel>
-          <Input
-            id="tax-from"
-            onChange={(e) => setFrom(e.target.value)}
-            type="date"
-            value={from}
-          />
-        </Field>
-        <Field className="sm:col-span-2">
-          <FieldLabel htmlFor="tax-note">Source note (optional)</FieldLabel>
-          <Input
-            id="tax-note"
-            onChange={(e) => setNote(e.target.value)}
-            value={note}
-          />
-        </Field>
-      </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Bands, lowest first</legend>
-        {bands.map((band, index) => (
-          <div
-            className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-            key={band.key}
-          >
-            <div className="space-y-1">
+    <div className="w-full space-y-3">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="tax-code">Code</FieldLabel>
+            <Input
+              id="tax-code"
+              onChange={(e) => setCode(e.target.value)}
+              value={code}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="tax-name">Name</FieldLabel>
+            <Input
+              id="tax-name"
+              onChange={(e) => setName(e.target.value)}
+              value={name}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="tax-allowance">
+              Annual allowance (XCD)
+            </FieldLabel>
+            <Input
+              id="tax-allowance"
+              inputMode="decimal"
+              onChange={(e) => setAllowance(e.target.value)}
+              value={allowance}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="tax-from">Starts on</FieldLabel>
+            <Input
+              id="tax-from"
+              onChange={(e) => setFrom(e.target.value)}
+              type="date"
+              value={from}
+            />
+          </Field>
+          <Field className="sm:col-span-2">
+            <FieldLabel htmlFor="tax-note">Source note (optional)</FieldLabel>
+            <Input
+              id="tax-note"
+              onChange={(e) => setNote(e.target.value)}
+              value={note}
+            />
+          </Field>
+        </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Bands, lowest first</legend>
+          {bands.map((band, index) => (
+            <div
+              className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+              key={band.key}
+            >
+              <div className="space-y-1">
+                <Input
+                  aria-describedby={
+                    widthsChecked && widthIsWrong(band, index)
+                      ? `tax-width-error-${band.key}`
+                      : undefined
+                  }
+                  aria-invalid={widthsChecked && widthIsWrong(band, index)}
+                  aria-label={`Band ${index + 1} width in XCD`}
+                  disabled={index === bands.length - 1}
+                  inputMode="decimal"
+                  onChange={(e) =>
+                    setBands(
+                      bands.map((row, i) =>
+                        i === index ? { ...row, width: e.target.value } : row
+                      )
+                    )
+                  }
+                  placeholder={
+                    index === bands.length - 1 ? "No limit" : "Width in XCD"
+                  }
+                  value={index === bands.length - 1 ? "" : band.width}
+                />
+                {widthsChecked && widthIsWrong(band, index) ? (
+                  <FieldError id={`tax-width-error-${band.key}`}>
+                    Enter a width in XCD greater than zero.
+                  </FieldError>
+                ) : null}
+              </div>
               <Input
-                aria-describedby={
-                  widthsChecked && widthIsWrong(band, index)
-                    ? `tax-width-error-${band.key}`
-                    : undefined
-                }
-                aria-invalid={widthsChecked && widthIsWrong(band, index)}
-                aria-label={`Band ${index + 1} width in XCD`}
-                disabled={index === bands.length - 1}
+                aria-label={`Band ${index + 1} rate in percent`}
                 inputMode="decimal"
                 onChange={(e) =>
                   setBands(
                     bands.map((row, i) =>
-                      i === index ? { ...row, width: e.target.value } : row
+                      i === index ? { ...row, rate: e.target.value } : row
                     )
                   )
                 }
-                placeholder={
-                  index === bands.length - 1 ? "No limit" : "Width in XCD"
-                }
-                value={index === bands.length - 1 ? "" : band.width}
+                placeholder="Rate, for example 10"
+                value={band.rate}
               />
-              {widthsChecked && widthIsWrong(band, index) ? (
-                <FieldError id={`tax-width-error-${band.key}`}>
-                  Enter a width in XCD greater than zero.
-                </FieldError>
-              ) : null}
+              <Button
+                disabled={bands.length === 1}
+                onClick={() => setBands(bands.filter((_, i) => i !== index))}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Remove band
+              </Button>
             </div>
-            <Input
-              aria-label={`Band ${index + 1} rate in percent`}
-              inputMode="decimal"
-              onChange={(e) =>
-                setBands(
-                  bands.map((row, i) =>
-                    i === index ? { ...row, rate: e.target.value } : row
-                  )
-                )
-              }
-              placeholder="Rate, for example 10"
-              value={band.rate}
-            />
-            <Button
-              disabled={bands.length === 1}
-              onClick={() => setBands(bands.filter((_, i) => i !== index))}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              Remove band
-            </Button>
-          </div>
-        ))}
-        <Button
-          onClick={() => {
-            setWidthsChecked(false);
-            setBands([...bands, newBand()]);
-          }}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          Add band
+          ))}
+          <Button
+            onClick={() => {
+              setWidthsChecked(false);
+              setBands([...bands, newBand()]);
+            }}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Add band
+          </Button>
+        </fieldset>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <ProvisionalNote />
+        <Button disabled={create.isPending} type="submit">
+          Save income tax table
         </Button>
-      </fieldset>
-      <Notice problem={problem} securityUrl={securityUrl} />
-      <ProvisionalNote />
-      <Button disabled={create.isPending} type="submit">
-        Save income tax table
-      </Button>
-    </form>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }
 
@@ -290,7 +270,7 @@ export function SocialInsuranceForm({
   const [monthly, setMonthly] = useState("");
   const [weekly, setWeekly] = useState("");
   const [from, setFrom] = useState("");
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<FormProblem>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -338,76 +318,83 @@ export function SocialInsuranceForm({
   }
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="si-code">Code</FieldLabel>
-          <Input
-            id="si-code"
-            onChange={(e) => setCode(e.target.value)}
-            value={code}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="si-name">Name</FieldLabel>
-          <Input
-            id="si-name"
-            onChange={(e) => setName(e.target.value)}
-            value={name}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="si-employee-rate">Employee rate (%)</FieldLabel>
-          <Input
-            id="si-employee-rate"
-            inputMode="decimal"
-            onChange={(e) => setEmployeeRate(e.target.value)}
-            value={employeeRate}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="si-employer-rate">Employer rate (%)</FieldLabel>
-          <Input
-            id="si-employer-rate"
-            inputMode="decimal"
-            onChange={(e) => setEmployerRate(e.target.value)}
-            value={employerRate}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="si-monthly">Monthly ceiling (XCD)</FieldLabel>
-          <Input
-            id="si-monthly"
-            inputMode="decimal"
-            onChange={(e) => setMonthly(e.target.value)}
-            value={monthly}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="si-weekly">Weekly ceiling (XCD)</FieldLabel>
-          <Input
-            id="si-weekly"
-            inputMode="decimal"
-            onChange={(e) => setWeekly(e.target.value)}
-            value={weekly}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="si-from">Starts on</FieldLabel>
-          <Input
-            id="si-from"
-            onChange={(e) => setFrom(e.target.value)}
-            type="date"
-            value={from}
-          />
-        </Field>
-      </div>
-      <Notice problem={problem} securityUrl={securityUrl} />
-      <ProvisionalNote />
-      <Button disabled={create.isPending} type="submit">
-        Save social insurance scheme
-      </Button>
-    </form>
+    <div className="w-full space-y-3">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="si-code">Code</FieldLabel>
+            <Input
+              id="si-code"
+              onChange={(e) => setCode(e.target.value)}
+              value={code}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="si-name">Name</FieldLabel>
+            <Input
+              id="si-name"
+              onChange={(e) => setName(e.target.value)}
+              value={name}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="si-employee-rate">
+              Employee rate (%)
+            </FieldLabel>
+            <Input
+              id="si-employee-rate"
+              inputMode="decimal"
+              onChange={(e) => setEmployeeRate(e.target.value)}
+              value={employeeRate}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="si-employer-rate">
+              Employer rate (%)
+            </FieldLabel>
+            <Input
+              id="si-employer-rate"
+              inputMode="decimal"
+              onChange={(e) => setEmployerRate(e.target.value)}
+              value={employerRate}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="si-monthly">Monthly ceiling (XCD)</FieldLabel>
+            <Input
+              id="si-monthly"
+              inputMode="decimal"
+              onChange={(e) => setMonthly(e.target.value)}
+              value={monthly}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="si-weekly">Weekly ceiling (XCD)</FieldLabel>
+            <Input
+              id="si-weekly"
+              inputMode="decimal"
+              onChange={(e) => setWeekly(e.target.value)}
+              value={weekly}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="si-from">Starts on</FieldLabel>
+            <Input
+              id="si-from"
+              onChange={(e) => setFrom(e.target.value)}
+              type="date"
+              value={from}
+            />
+          </Field>
+        </div>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <ProvisionalNote />
+        <Button disabled={create.isPending} type="submit">
+          Save social insurance scheme
+        </Button>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }
 
@@ -475,7 +462,7 @@ export function DeductionTypeForm({
   const [premium, setPremium] = useState("");
   const [employeeShare, setEmployeeShare] = useState("");
   const [from, setFrom] = useState("");
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<FormProblem>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -518,113 +505,116 @@ export function DeductionTypeForm({
   }
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="dt-code">Code</FieldLabel>
-          <Input
-            id="dt-code"
-            onChange={(e) => setCode(e.target.value)}
-            value={code}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="dt-name">Name</FieldLabel>
-          <Input
-            id="dt-name"
-            onChange={(e) => setName(e.target.value)}
-            value={name}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="dt-kind">How it is calculated</FieldLabel>
-          <NativeSelect
-            id="dt-kind"
-            onChange={(e) => setKind(e.target.value as DeductionKind)}
-            value={kind}
-          >
-            {(Object.keys(KIND_LABEL) as DeductionKind[]).map((option) => (
-              <option key={option} value={option}>
-                {KIND_LABEL[option]}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="dt-from">Starts on</FieldLabel>
-          <Input
-            id="dt-from"
-            onChange={(e) => setFrom(e.target.value)}
-            type="date"
-            value={from}
-          />
-        </Field>
-        {kind === "FIXED" ? (
+    <div className="w-full space-y-3">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field>
-            <FieldLabel htmlFor="dt-amount">Employee amount (XCD)</FieldLabel>
+            <FieldLabel htmlFor="dt-code">Code</FieldLabel>
             <Input
-              id="dt-amount"
-              inputMode="decimal"
-              onChange={(e) => setEmployeeAmount(e.target.value)}
-              value={employeeAmount}
+              id="dt-code"
+              onChange={(e) => setCode(e.target.value)}
+              value={code}
             />
           </Field>
-        ) : null}
-        {kind === "SPLIT_PREMIUM" ? (
-          <>
+          <Field>
+            <FieldLabel htmlFor="dt-name">Name</FieldLabel>
+            <Input
+              id="dt-name"
+              onChange={(e) => setName(e.target.value)}
+              value={name}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="dt-kind">How it is calculated</FieldLabel>
+            <NativeSelect
+              id="dt-kind"
+              onChange={(e) => setKind(e.target.value as DeductionKind)}
+              value={kind}
+            >
+              {(Object.keys(KIND_LABEL) as DeductionKind[]).map((option) => (
+                <option key={option} value={option}>
+                  {KIND_LABEL[option]}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="dt-from">Starts on</FieldLabel>
+            <Input
+              id="dt-from"
+              onChange={(e) => setFrom(e.target.value)}
+              type="date"
+              value={from}
+            />
+          </Field>
+          {kind === "FIXED" ? (
             <Field>
-              <FieldLabel htmlFor="dt-premium">Premium (XCD)</FieldLabel>
+              <FieldLabel htmlFor="dt-amount">Employee amount (XCD)</FieldLabel>
               <Input
-                id="dt-premium"
+                id="dt-amount"
                 inputMode="decimal"
-                onChange={(e) => setPremium(e.target.value)}
-                value={premium}
+                onChange={(e) => setEmployeeAmount(e.target.value)}
+                value={employeeAmount}
               />
             </Field>
-            <Field>
-              <FieldLabel htmlFor="dt-share">Employee share (%)</FieldLabel>
-              <Input
-                id="dt-share"
-                inputMode="decimal"
-                onChange={(e) => setEmployeeShare(e.target.value)}
-                value={employeeShare}
-              />
-            </Field>
-          </>
-        ) : null}
-        {kind === "PERCENT_OF_BASIC" || kind === "PERCENT_OF_GROSS" ? (
-          <>
-            <Field>
-              <FieldLabel htmlFor="dt-employee-rate">
-                Employee rate (%)
-              </FieldLabel>
-              <Input
-                id="dt-employee-rate"
-                inputMode="decimal"
-                onChange={(e) => setEmployeeRate(e.target.value)}
-                value={employeeRate}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="dt-employer-rate">
-                Employer rate (%)
-              </FieldLabel>
-              <Input
-                id="dt-employer-rate"
-                inputMode="decimal"
-                onChange={(e) => setEmployerRate(e.target.value)}
-                value={employerRate}
-              />
-            </Field>
-          </>
-        ) : null}
-      </div>
-      <Notice problem={problem} securityUrl={securityUrl} />
-      <ProvisionalNote />
-      <Button disabled={create.isPending} type="submit">
-        Save deduction type
-      </Button>
-    </form>
+          ) : null}
+          {kind === "SPLIT_PREMIUM" ? (
+            <>
+              <Field>
+                <FieldLabel htmlFor="dt-premium">Premium (XCD)</FieldLabel>
+                <Input
+                  id="dt-premium"
+                  inputMode="decimal"
+                  onChange={(e) => setPremium(e.target.value)}
+                  value={premium}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="dt-share">Employee share (%)</FieldLabel>
+                <Input
+                  id="dt-share"
+                  inputMode="decimal"
+                  onChange={(e) => setEmployeeShare(e.target.value)}
+                  value={employeeShare}
+                />
+              </Field>
+            </>
+          ) : null}
+          {kind === "PERCENT_OF_BASIC" || kind === "PERCENT_OF_GROSS" ? (
+            <>
+              <Field>
+                <FieldLabel htmlFor="dt-employee-rate">
+                  Employee rate (%)
+                </FieldLabel>
+                <Input
+                  id="dt-employee-rate"
+                  inputMode="decimal"
+                  onChange={(e) => setEmployeeRate(e.target.value)}
+                  value={employeeRate}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="dt-employer-rate">
+                  Employer rate (%)
+                </FieldLabel>
+                <Input
+                  id="dt-employer-rate"
+                  inputMode="decimal"
+                  onChange={(e) => setEmployerRate(e.target.value)}
+                  value={employerRate}
+                />
+              </Field>
+            </>
+          ) : null}
+        </div>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <ProvisionalNote />
+        <Button disabled={create.isPending} type="submit">
+          Save deduction type
+        </Button>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }
 
@@ -651,7 +641,7 @@ export function EmployeeDeductionForm({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [authorisation, setAuthorisation] = useState("");
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<FormProblem>(null);
   const [amountChecked, setAmountChecked] = useState(false);
   const chosen = deductionTypes.find((type) => type.id === typeId);
   // Blank means "use the deduction type's amount"; anything typed must parse.
@@ -700,92 +690,95 @@ export function EmployeeDeductionForm({
   }
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="enrol-employee">Employee</FieldLabel>
-          <NativeSelect
-            id="enrol-employee"
-            onChange={(e) => setUserId(e.target.value)}
-            value={userId}
-          >
-            <option value="">Choose an employee</option>
-            {employees.map((person) => (
-              <option key={person.user_id} value={person.user_id}>
-                {person.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="enrol-type">Deduction</FieldLabel>
-          <NativeSelect
-            id="enrol-type"
-            onChange={(e) => setTypeId(e.target.value)}
-            value={typeId}
-          >
-            <option value="">Choose a deduction</option>
-            {deductionTypes.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="enrol-amount">
-            Employee amount (XCD, if fixed)
-          </FieldLabel>
-          <Input
-            aria-describedby={
-              showAmountError ? "enrol-amount-error" : undefined
-            }
-            aria-invalid={showAmountError}
-            id="enrol-amount"
-            inputMode="decimal"
-            onChange={(e) => setAmount(e.target.value)}
-            value={amount}
-          />
-          {showAmountError ? (
-            <FieldError id="enrol-amount-error">
-              Enter an amount in XCD, for example 150.50, or leave it blank.
-            </FieldError>
-          ) : null}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="enrol-from">Starts on</FieldLabel>
-          <Input
-            id="enrol-from"
-            onChange={(e) => setFrom(e.target.value)}
-            type="date"
-            value={from}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="enrol-to">Ends on (optional)</FieldLabel>
-          <Input
-            id="enrol-to"
-            onChange={(e) => setTo(e.target.value)}
-            type="date"
-            value={to}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="enrol-authorisation">
-            Authorisation reference
-            {chosen?.requires_authorisation ? " (required)" : " (optional)"}
-          </FieldLabel>
-          <Input
-            id="enrol-authorisation"
-            onChange={(e) => setAuthorisation(e.target.value)}
-            value={authorisation}
-          />
-        </Field>
-      </div>
-      <Notice problem={problem} securityUrl={securityUrl} />
-      <Button disabled={create.isPending} type="submit">
-        Enrol employee
-      </Button>
-    </form>
+    <div className="w-full space-y-3">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="enrol-employee">Employee</FieldLabel>
+            <NativeSelect
+              id="enrol-employee"
+              onChange={(e) => setUserId(e.target.value)}
+              value={userId}
+            >
+              <option value="">Choose an employee</option>
+              {employees.map((person) => (
+                <option key={person.user_id} value={person.user_id}>
+                  {person.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="enrol-type">Deduction</FieldLabel>
+            <NativeSelect
+              id="enrol-type"
+              onChange={(e) => setTypeId(e.target.value)}
+              value={typeId}
+            >
+              <option value="">Choose a deduction</option>
+              {deductionTypes.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="enrol-amount">
+              Employee amount (XCD, if fixed)
+            </FieldLabel>
+            <Input
+              aria-describedby={
+                showAmountError ? "enrol-amount-error" : undefined
+              }
+              aria-invalid={showAmountError}
+              id="enrol-amount"
+              inputMode="decimal"
+              onChange={(e) => setAmount(e.target.value)}
+              value={amount}
+            />
+            {showAmountError ? (
+              <FieldError id="enrol-amount-error">
+                Enter an amount in XCD, for example 150.50, or leave it blank.
+              </FieldError>
+            ) : null}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="enrol-from">Starts on</FieldLabel>
+            <Input
+              id="enrol-from"
+              onChange={(e) => setFrom(e.target.value)}
+              type="date"
+              value={from}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="enrol-to">Ends on (optional)</FieldLabel>
+            <Input
+              id="enrol-to"
+              onChange={(e) => setTo(e.target.value)}
+              type="date"
+              value={to}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="enrol-authorisation">
+              Authorisation reference
+              {chosen?.requires_authorisation ? " (required)" : " (optional)"}
+            </FieldLabel>
+            <Input
+              id="enrol-authorisation"
+              onChange={(e) => setAuthorisation(e.target.value)}
+              value={authorisation}
+            />
+          </Field>
+        </div>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <Button disabled={create.isPending} type="submit">
+          Enrol employee
+        </Button>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }

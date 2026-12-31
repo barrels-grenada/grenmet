@@ -17,7 +17,7 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
 
 - Single sign-on (ADR-0017): `/auth/start` hands off to `auth.barrels.gd`,
   `/auth/callback` redeems the one-use code with `ACCOUNT_SSO_CLIENT_SECRET`,
-  `/auth/logout-all` (the avatar menu's "Sign out") ends every Barrels app's session and lands on auth's "signed out of your Barrels account" page (`all=1`); `/auth/logout` ends this app's session only. The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none ends only this app's session; in an outage only this app's session ends (`signOutOfAllAppsResponse`, `@barrelsgd/auth`). Registry key `account`
+  `/auth/logout` (the avatar menu's "Sign out") ends the account session and every browser app opened here (ADR-0086, "one Sign out"); `/auth/logout-all` ("Sign out everywhere" on Your devices) ends every session on every device and lands on auth's "signed out of your Barrels account" page (`all=1`). The form carries `account`, the person the page was drawn for: when another account is signed in, nothing ends and the app answers with a short page that says so; a form that names none, or an outage, ends this device only (`signOutOfAllAppsResponse`, `refuseSignOutOfOther`, `@barrelsgd/auth`). Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Live status: `https://account.barrels.gd/api/health`
   (Better Stack monitor, below).
   `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
@@ -116,7 +116,7 @@ src/app/
 
 ## Header
 
-`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, `AvatarMenu`); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
+`AccountShell` draws the shared header from `@barrelsgd/ui/components/shared-header` (brand `account`, `AccountLauncher`, and `AvatarMenu`, which is the shared `AccountMenu` with the theme choice); the lockup lives in `@barrelsgd/ui/components/barrels-lockup`. Do not draw a local header (ADR-0087, #3970).
 
 ## Finish your profile
 
@@ -213,7 +213,7 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   recovery codes that arrive then stay behind "Show new codes". The
   new password is checked and taken when the confirmation is sent; its field is locked
   until the answer is there.
-- Redirects after a change are fixed paths; sign out everywhere ends every app through the
+- Redirects after a change are fixed paths; Sign out everywhere ends every session on all devices and opens the
   auth signed-out page. None of them takes a path from user input.
 - The shared components (`settings-rows.tsx`, `password-field.tsx`,
   `code-field.tsx`, `form-styles.ts`) are copies from `auth`; a copy is the

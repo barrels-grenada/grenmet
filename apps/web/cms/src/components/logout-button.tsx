@@ -6,14 +6,16 @@ export function LogoutButton({
 }: {
   readonly user?: Pick<User, "fastapiUserId"> | null;
 }) {
+  const account = user?.fastapiUserId ?? "";
   return (
     <>
       <form action="/auth/logout" method="post">
+        <input name="account" type="hidden" value={account} />
         <button type="submit">Sign out</button>
       </form>
       <form action="/auth/logout-all" method="post">
-        <input name="account" type="hidden" value={user?.fastapiUserId ?? ""} />
-        <button type="submit">Sign out of all apps</button>
+        <input name="account" type="hidden" value={account} />
+        <button type="submit">Sign out everywhere</button>
       </form>
     </>
   );

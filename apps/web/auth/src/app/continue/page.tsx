@@ -2,7 +2,7 @@ import { BARRELS_SUPPORT_EMAIL } from "@barrelsgd/ui/lib/support";
 import type { Metadata, Route } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
-import { signOutAction } from "@/app/actions";
+import { signOutThisDeviceAction } from "@/app/actions";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import {
   AppIdentity,
@@ -26,6 +26,7 @@ import {
   isAuthApiError,
   readSessionCookie,
 } from "@/lib/session";
+import { SESSION_MARK_FIELD, sessionMark } from "@/lib/session-mark";
 import { signedInPerson, whoIsSigningInPath } from "@/lib/signed-in-person";
 import { agreeDestinationForSession } from "@/lib/terms-api";
 import { continueAsAccount, joinApp, signInAgain } from "./actions";
@@ -235,10 +236,12 @@ function MfaSignInScreen({
 
 function UnavailableScreen({
   account,
+  mark,
   request,
 }: {
   /** Sign out counts for this account only; empty when it is not known. */
   account: string;
+  mark: string;
   request: HandoffRequest;
 }) {
   return (
@@ -256,8 +259,9 @@ function UnavailableScreen({
         >
           Go to your account
         </a>
-        <form action={signOutAction}>
+        <form action={signOutThisDeviceAction}>
           <input name="account" type="hidden" value={account} />
+          <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
           <button
             className="border-border hover:bg-muted h-11 w-full rounded-lg border text-sm font-medium"
             type="submit"
@@ -331,7 +335,13 @@ async function handoffResultScreen(
     }
     case "unavailable": {
       const person = confirmed ?? (await signedInPerson().catch(() => null));
-      return <UnavailableScreen account={person?.id ?? ""} request={request} />;
+      return (
+        <UnavailableScreen
+          account={person?.id ?? ""}
+          mark={await sessionMark()}
+          request={request}
+        />
+      );
     }
     case "pending":
       return (

@@ -14,6 +14,7 @@ from collections.abc import (
     Iterator,
 )
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
 from uuid import uuid4
 
@@ -49,6 +50,12 @@ from tests.database_target import (
 configure_database(os.environ)
 
 from src.feature_flags import service as feature_flag_service
+from tests.broad_run import (
+    names_few_tests,
+    refusal,
+    repeats_failures,
+    seconds_beyond_one_domain,
+)
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
 from tests.isolation import (
     is_ignored_sql,
@@ -767,7 +774,34 @@ class _ShardSelector:
         items[:] = kept
 
 
+def _stop_broad_run(config: pytest.Config) -> None:
+    """GitHub CI runs the broad suites, not a developer machine (tests/broad_run.py)."""
+    option = config.option
+    no_tests = (
+        option.help
+        or option.collectonly
+        or option.markers
+        or option.showfixtures
+        or option.show_fixtures_per_test
+        or option.setupplan
+        # Missing with "-p no:cacheprovider", as is "lf" below.
+        or getattr(option, "cacheshow", None)
+    )
+    if no_tests or names_few_tests(option.keyword, option.markexpr):
+        return
+    where = (config.args, config.invocation_params.dir, Path(__file__).parents[1])
+    if getattr(option, "lf", False):
+        recorded = config.cache.get("cache/lastfailed", {})
+        nothing_to_repeat = not recorded and option.last_failed_no_failures == "none"
+        if nothing_to_repeat or repeats_failures(recorded, *where):
+            return
+    seconds = seconds_beyond_one_domain(*where, load_durations())
+    if reason := refusal(seconds, os.environ):
+        raise pytest.UsageError(reason)
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    _stop_broad_run(config)
     register_endpoint_ledger(config)
     shard = config.getoption("--shard")
     if shard:

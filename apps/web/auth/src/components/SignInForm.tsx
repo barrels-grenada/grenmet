@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { signInAction } from "@/app/actions";
 import { initialSignInState } from "@/app/actions-types";
+import { AgreementLine } from "@/components/agreement-line";
 import { AskWhenSignedInField } from "@/components/ask-when-signed-in";
 import { CodeField } from "@/components/code-field";
 import {
@@ -168,6 +169,7 @@ export function SignInForm({
         <>
           <OrDivider />
           <GoogleSignInLink returnTo={returnTo} />
+          <AgreementLine />
         </>
       )}
     </div>

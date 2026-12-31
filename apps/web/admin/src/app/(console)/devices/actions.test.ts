@@ -50,6 +50,7 @@ function pairForm(values: Record<string, string> = {}): FormData {
     organisation_id: "org_0123456789abcdef",
     label: "Terminal 1",
     minutes: "60",
+    use: "other",
     ...values,
   };
   for (const [name, value] of Object.entries(all)) data.set(name, value);
@@ -92,6 +93,27 @@ describe("createPairingCodeAction", () => {
     expect(report.reportError).not.toHaveBeenCalled();
   });
 
+  it("makes a code for one station and says which", async () => {
+    api.createPairingCode.mockResolvedValue({
+      binding_id: "AWS-1",
+      code: CODE,
+      label: "Terminal 1",
+      created_at: "2026-12-21T18:00:00Z",
+      expires_at: "2026-12-21T19:00:00Z",
+    });
+    const result = await createPairingCodeAction(
+      pairForm({ station: "AWS-1", use: "station_readings" })
+    );
+    expect(result).toMatchObject({ station: "AWS-1", status: "created" });
+    expect(api.createPairingCode).toHaveBeenCalledWith("tok", {
+      organisation_id: "org_0123456789abcdef",
+      label: "Terminal 1",
+      expires_in_minutes: 60,
+      purpose: "station_readings",
+      binding_id: "AWS-1",
+    });
+  });
+
   it("refuses a person without the pair key before calling the API", async () => {
     gate.requireGate.mockResolvedValue(READER);
     const result = await createPairingCodeAction(pairForm());
@@ -102,6 +124,8 @@ describe("createPairingCodeAction", () => {
   it.each<Record<string, string>>([
     { label: "  " },
     { minutes: "5000" },
+    { use: "" },
+    { station: "a/b", use: "station_readings" },
     { organisation_id: "../x" },
   ])("refuses bad input %o", async (values) => {
     const result = await createPairingCodeAction(pairForm(values));

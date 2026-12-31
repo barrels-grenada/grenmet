@@ -3,9 +3,15 @@
 import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import { useEffect, useRef, useState } from "react";
 import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
-import { WriterField } from "@/components/writer";
+import { useWriter, WriterField } from "@/components/writer";
 import type { Again } from "@/lib/actions";
-import { goTo, nextPage } from "@/lib/next-page";
+import {
+  bringBack,
+  dropAllWords,
+  dropWords,
+  keepWords,
+} from "@/lib/kept-words";
+import { goTo, leaveFor, nextPage, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
 
@@ -34,6 +40,8 @@ export interface Stay {
 
 interface Answer {
   again?: Again;
+  /** Saving it took the page away from this person. */
+  gone?: boolean;
   kind?: string;
   message?: string;
   to?: string;
@@ -89,10 +97,21 @@ async function ask(
   try {
     const response = await post(action, data, bounded);
     const answer = (await response.json().catch(() => null)) as Answer | null;
+    if (answer?.kind === "ok") dropWords(action);
     return { answer, status: response.status };
   } finally {
     underWay.delete(form);
   }
+}
+
+/** Leaves a page that the person may not see any more. */
+function leftFor(answer: Answer | null): boolean {
+  if (!(answer?.kind === "ok" && answer.gone)) return false;
+  // Whatever still stands here has nowhere to go, so nothing asks to stay.
+  unsaved.clear();
+  dropAllWords();
+  leaveFor(nextPage(answer.to, window.location.href));
+  return true;
 }
 
 /** After these the page has changed or may have; reading it here would drop the text. */
@@ -179,6 +198,7 @@ export function KeptForm({
   action,
   children,
   className,
+  comesBack = false,
   ends = false,
   keep,
   once,
@@ -188,6 +208,8 @@ export function KeptForm({
   action: string;
   children: React.ReactNode;
   className?: string;
+  /** What was typed is there again when the person comes back to the page. */
+  comesBack?: boolean;
   /** Saving it leaves the other forms of the page without a purpose. */
   ends?: boolean;
   /** An input that a part save does not store, so a reload must bring it back. */
@@ -204,9 +226,14 @@ export function KeptForm({
   const [done, setDone] = useState(false);
   // State arrives one render late; the ref stops a second press at once.
   const sending = useRef(false);
+  /** It went in and the page was left. */
+  const sent = useRef(false);
   const own = useRef<HTMLFormElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
-  const [request] = useState(once);
+  const [request, setRequest] = useState(once);
+  /** The form was filled in with what the person typed before they left the page. */
+  const [returned, setReturned] = useState(false);
+  const writer = useWriter();
 
   useEffect(() => {
     const form = own.current;
@@ -221,6 +248,15 @@ export function KeptForm({
     };
   }, []);
 
+  // The browser can bring back the whole page as it was left, with a form that was sent.
+  useEffect(() => {
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted && sent.current) readAgain();
+    };
+    window.addEventListener("pageshow", show);
+    return () => window.removeEventListener("pageshow", show);
+  }, []);
+
   function savedHere(form: HTMLFormElement, data: FormData, same: boolean) {
     const text = stay?.saved(data) ?? "";
     if (same) unsaved.delete(form);
@@ -230,6 +266,11 @@ export function KeptForm({
   function wentIn(form: HTMLFormElement, to: string | undefined) {
     unsaved.delete(form);
     if (unsaved.size === 0) {
+      // Back must not show again what went out.
+      if (comesBack) {
+        form.reset();
+        sent.current = true;
+      }
       goTo(nextPage(to, window.location.href));
       return;
     }
@@ -244,6 +285,35 @@ export function KeptForm({
   useEffect(() => {
     if (keep && own.current) putBack(own.current, action, keep);
   }, [action, keep]);
+
+  useEffect(() => {
+    const form = own.current;
+    if (!(comesBack && writer && form)) return;
+    const kept = bringBack(form, action, writer);
+    if (!kept) return;
+    if (kept.request) setRequest(kept.request);
+    holdUnsaved(form);
+    const fold = form.closest("details");
+    if (fold) fold.open = true;
+    setReturned(true);
+  }, [action, comesBack, writer]);
+
+  function startEmpty() {
+    const form = own.current;
+    if (!form) return;
+    form.reset();
+    unsaved.delete(form);
+    dropWords(action);
+    // The page's own id may be used already, and what comes now is a new record.
+    if (once) setRequest(crypto.randomUUID());
+    setReturned(false);
+    // The pressed button goes away: the focus goes on to the first field.
+    form
+      .querySelector<HTMLElement>(
+        "input:enabled:not([type=hidden]), textarea, select"
+      )
+      ?.focus();
+  }
 
   // The answer stands under the button, which can be at the edge of the screen: the
   // focus brings it into view, as in the safety forms.
@@ -276,7 +346,7 @@ export function KeptForm({
     const { submitter } = event.nativeEvent;
     const typed = () => JSON.stringify([...new FormData(form, submitter)]);
     const data = new FormData(form, submitter);
-    const sent = typed();
+    const before = typed();
     stay?.prepare(data);
     try {
       const { answer, status } = await ask(
@@ -286,7 +356,8 @@ export function KeptForm({
         stay !== undefined,
         last
       );
-      const same = typed() === sent;
+      if (leftFor(answer)) return;
+      const same = typed() === before;
       if (answer?.kind === "ok" && same && !stay) {
         wentIn(form, answer.to);
         return;
@@ -321,9 +392,17 @@ export function KeptForm({
     <form
       action={action}
       aria-busy={busy}
+      // These words come back by `kept-words`, which knows whose they are. The browser
+      // would fill them in for anybody, and also after they were sent.
+      autoComplete={comesBack ? "off" : undefined}
       className={className ?? "space-y-3"}
       method="post"
-      onInput={(event) => holdUnsaved(event.currentTarget)}
+      onInput={(event) => {
+        holdUnsaved(event.currentTarget);
+        if (comesBack && writer) {
+          keepWords(event.currentTarget, action, writer);
+        }
+      }}
       onReset={(event) => {
         // The form takes its own fields back; here only the warning goes.
         if (!stay) return;
@@ -335,6 +414,18 @@ export function KeptForm({
     >
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
+      {returned && !done ? (
+        <p className="text-muted-foreground" role="status">
+          What you filled in was kept. It is not sent yet.{" "}
+          <button
+            className="inline-flex min-h-11 items-center underline underline-offset-2"
+            onClick={startEmpty}
+            type="button"
+          >
+            Clear the form
+          </button>
+        </p>
+      ) : null}
       <div className="space-y-4" inert={done || (busy && stay !== undefined)}>
         {children}
       </div>

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { pushAgentPurposeSchema } from "./pushAgentPurposeSchema.js";
 
 /**
  * PushAgentDevicePublic
@@ -21,6 +22,11 @@ export const pushAgentDevicePublicSchema = z.object({
    * Label
    */
   label: z.string(),
+  purpose: z.union([pushAgentPurposeSchema, z.null().nullable()]).optional(),
+  /**
+   * Binding Id
+   */
+  binding_id: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Token Prefix
    */
@@ -41,6 +47,20 @@ export const pushAgentDevicePublicSchema = z.object({
    * Last Heartbeat At
    */
   last_heartbeat_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Last Upload At
+   */
+  last_upload_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Pending Count
+   */
+  pending_count: z.union([z.int(), z.null().nullable()]).optional(),
+  /**
+   * Oldest Pending At
+   */
+  oldest_pending_at: z
     .union([z.iso.datetime(), z.null().nullable()])
     .optional(),
   /**

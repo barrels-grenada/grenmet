@@ -4,7 +4,7 @@ Additive: one new table. Nothing is written to it while the ``account-restore``
 switch is off.
 
 Revision ID: accountclosure20270119
-Revises: woannounced20270115
+Revises: stafftickets20270119
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "accountclosure20270119"
-down_revision = "woannounced20270115"
+down_revision = "stafftickets20270119"
 branch_labels = None
 depends_on = None
 

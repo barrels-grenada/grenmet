@@ -18,7 +18,7 @@ from src.hr.exceptions import (
     ShiftSwapNotFoundError,
 )
 from src.hr.models import EDITABLE_STATUSES, RequestStatus
-from src.hr.organisations import working_in_department
+from src.hr.organisations import filed_in_organisation, working_in_department
 from src.hr.signatures import service as signature_service
 from src.hr.workflow import transitions as workflow_transitions
 from src.hr.workflow.models import WorkflowInstance, WorkflowStatus, WorkflowType
@@ -94,7 +94,12 @@ async def preview_shift_swap_pdf(
 
 
 async def list_my_shift_swap_requests(
-    *, session: AsyncSession, current_user: User, skip: int = 0, limit: int = 100
+    *,
+    session: AsyncSession,
+    current_user: User,
+    organisation_id: str | None = None,
+    skip: int = 0,
+    limit: int = 100,
 ) -> tuple[list[ShiftSwapRequest], int]:
     """Shift swaps the current user filed, and those sent to them as the colleague.
 
@@ -107,6 +112,10 @@ async def list_my_shift_swap_requests(
             & ShiftSwapRequest.status.not_in(EDITABLE_STATUSES)
         )
     )
+    if organisation_id is not None:
+        base = base.where(
+            filed_in_organisation(ShiftSwapRequest.department_id, organisation_id)
+        )
     total = await session.scalar(select(func.count()).select_from(base.subquery()))
     result = await session.execute(
         base.order_by(ShiftSwapRequest.created_at.desc()).offset(skip).limit(limit)

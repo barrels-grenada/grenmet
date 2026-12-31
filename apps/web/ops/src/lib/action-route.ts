@@ -168,6 +168,7 @@ function answerJson(
         ? { again: result.again }
         : {}),
       ...(next ? { to: next } : {}),
+      ...(result.kind === "ok" && result.gone ? { gone: true } : {}),
     },
     { headers: NO_STORE, status }
   );

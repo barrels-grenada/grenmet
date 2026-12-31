@@ -401,6 +401,7 @@ async def approve_for_issue(
         session, actor, period.organisation_id, access.READ_AMOUNTS
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     from . import payslips
 
     payslips.current_key()  # fail closed: no signing key, no issue
@@ -556,6 +557,7 @@ async def refresh_table_state(
         session, actor, period.organisation_id, access.READ_AMOUNTS
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     if (
         period.status
         not in {PayPeriodStatus.APPROVED.value, PayPeriodStatus.EXPORTED.value}
@@ -644,6 +646,7 @@ async def _require_writer(
     await access.require_visible(session, actor, org)
     await access.require_organisation_wide(session, actor, org, access.RATES_MANAGE)
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
 
 
 async def list_tables(
@@ -887,6 +890,7 @@ async def set_table_state(
         session, actor, record.organisation_id, access.TABLES_CONFIRM
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     if record.created_by_user_id == actor.id:
         raise AppException(
             "Someone other than the table's creator must confirm it", 403

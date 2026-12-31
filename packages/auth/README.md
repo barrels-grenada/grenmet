@@ -239,7 +239,16 @@ Refresh an expiring session. Returns a new `SessionLoginResponse` with an update
 
 #### `logoutSession(config, sessionToken)`
 
-Revoke a single session.
+End the account session and the apps opened in this browser. For automatic expiry use `releaseSession` to let go of only this app.
+
+#### `browserSignOutResponse(config, options)`
+
+After the origin and page account checks, use this for a browser sign-out form.
+It calls `signOutOfBrowser`, clears this app's cookie and redirects to
+`options.signedOutUrl`. When the API does not confirm sign-out, it calls
+`options.reportError` and adds `app=<registry key>&done=not-ended` to auth's
+signed-out address so the person can try again. With `json: true` the caller
+gets HTTP 502 on failure and 200 on success.
 
 #### `logoutAllSessions(config, sessionToken)`
 
@@ -321,13 +330,10 @@ one-use code server-side with the client secret, sets the app's own session
 cookie and redirects back. `writeSessionCookieOnResponse` is the
 `NextResponse` variant of `writeSessionCookie`.
 
-Public sites also mount `GET /auth/me` → `accountStatusResponse(config, request)`
-and `POST /auth/logout` → `signOutResponse(config, request)`, and render
-`AccountButton` from `@barrelsgd/ui/components/account-button` in the header.
-The button reads `/auth/me` in the browser (pages stay static) and shows "Sign
-in", the account menu, and — after `completeAppSignIn(..., { notice: true })` —
-a one-time "signed in with your Barrels account" notice. No app mounts these
-routes today: the public sites (docs, signal, gms) have no sign-in.
+The GMS climate request uses `accountStatusResponse` for `GET /auth/me` and
+`signOutResponse` for `POST /auth/logout`. This fetch-only flow keeps the
+cookie for a retry on 502. The form and the shared `AccountButton` send the
+page account and explain a 409 (another account) or a failed sign-out in place.
 
 ---
 

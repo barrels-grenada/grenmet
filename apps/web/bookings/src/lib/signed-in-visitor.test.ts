@@ -14,6 +14,7 @@ const session = {
   email: "ada@example.com",
   fullName: "Ada Lovelace",
   name: "Ada Lovelace",
+  userId: "ada",
 };
 const choices: BookingMyChoices = {
   phone: "+1 473 555 0100",
@@ -50,6 +51,7 @@ describe("loadVisitor", () => {
         },
       ],
       signedIn: {
+        accountId: "ada",
         email: "ada@example.com",
         name: "Ada Lovelace",
         phone: "+1 473 555 0100",

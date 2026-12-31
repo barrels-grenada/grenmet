@@ -5,6 +5,7 @@ import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { reportFormPage } from "@/lib/report-pages";
 import { requestFormPage } from "@/lib/requests/pages";
+import { ticketFormPage } from "@/lib/tickets/pages";
 import { workFormPage } from "@/lib/work/pages";
 
 /** The page that is asked for, set by `proxy.ts`: a layout does not know its address. */
@@ -44,6 +45,8 @@ const SAFETY_POST =
 
 /** Both session checks use the path because the proxy has no route params. */
 function formPage(pathname: string): string {
+  const ticket = ticketFormPage(pathname);
+  if (ticket) return ticket;
   const [, org, route] = ORG_POST.exec(pathname) ?? [];
   if (!(org && route) || org.length > 100) return "/";
   if (route === "incident" || route === "log-entry") return `/${org}`;

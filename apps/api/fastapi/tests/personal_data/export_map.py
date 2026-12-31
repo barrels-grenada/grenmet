@@ -94,6 +94,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
         "hr",
         "incidents",
         "opslog",
+        "staff_tickets",
         "stores",
         "eregister_send",
         "notification_setting",

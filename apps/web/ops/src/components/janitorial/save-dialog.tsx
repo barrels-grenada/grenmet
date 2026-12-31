@@ -110,7 +110,7 @@ export function SaveDialog({
       open
     >
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto wrap-anywhere sm:max-w-lg any-pointer-coarse:[&_:is(button,input:not([type=checkbox],[type=radio]),select)]:min-h-11 [&_[data-slot=dialog-header]]:pr-10 any-pointer-coarse:[&_button]:min-w-11"
         ref={dialog}
       >
         <form

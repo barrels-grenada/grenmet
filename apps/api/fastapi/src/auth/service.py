@@ -363,6 +363,9 @@ async def _lock_for_edit(session: AsyncSession, user: User) -> None:
         attribute_names=[
             "username",
             "email",
+            # They belong to the address, so they are read together with it.
+            "email_verified_at",
+            "email_verification_required",
             "date_of_birth",
             "date_of_birth_ever_set",
             "onboarding_skipped_at",

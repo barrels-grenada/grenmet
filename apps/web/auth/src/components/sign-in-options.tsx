@@ -1,7 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { AgreementLine } from "@/components/agreement-line";
 import {
   quietActionClass,
   secondaryButtonClass,
@@ -12,29 +11,20 @@ import { signInPath } from "@/lib/sign-in-links";
 const GOOGLE_LABEL = "Continue with Google";
 
 /**
- * "Continue with Google", with the agreement line above it (#3419): continuing is
- * the agreement. A plain link: /google/start redirects to Google, so a
+ * "Continue with Google". Continuing is the agreement (#3419), so a page shows the
+ * agreement line beside it. A plain link: /google/start redirects to Google, so a
  * client-side navigation would fetch a cross-origin redirect (it fails
  * connect-src and CORS rejects it). A full page load goes straight to Google.
  */
-export function GoogleSignInLink({
-  agreement = true,
-  returnTo,
-}: {
-  agreement?: boolean;
-  returnTo: string | null;
-}) {
+export function GoogleSignInLink({ returnTo }: { returnTo: string | null }) {
   return (
-    <div className="space-y-3">
-      {agreement ? <AgreementLine /> : null}
-      <a
-        className={secondaryButtonClass}
-        href={signInPath("/google/start", { returnTo })}
-      >
-        <GoogleMark />
-        {GOOGLE_LABEL}
-      </a>
-    </div>
+    <a
+      className={secondaryButtonClass}
+      href={signInPath("/google/start", { returnTo })}
+    >
+      <GoogleMark />
+      {GOOGLE_LABEL}
+    </a>
   );
 }
 

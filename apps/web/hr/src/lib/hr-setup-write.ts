@@ -14,7 +14,13 @@ import { reportError } from "@/lib/report-error";
  */
 export type WriteOutcome<T> =
   | { ok: true; value: T }
-  | { ok: false; reason: "refused"; message: string }
+  | {
+      ok: false;
+      reason: "refused";
+      /** The API wants a fresh authenticator code first. */
+      needsCode?: true;
+      message: string;
+    }
   | { ok: false; reason: "invalid" }
   | { ok: false; reason: "unavailable"; status?: 413 };
 
@@ -31,7 +37,12 @@ export async function runWrite<T>(
         return { ok: false, reason: "invalid" };
       }
       if ([400, 403, 404, 409].includes(apiError.status)) {
-        return { ok: false, reason: "refused", message: apiError.detail };
+        return {
+          ok: false,
+          reason: "refused",
+          message: apiError.detail,
+          ...(apiError.code === "step_up_required" && { needsCode: true }),
+        };
       }
     }
     reportError(error, scope);

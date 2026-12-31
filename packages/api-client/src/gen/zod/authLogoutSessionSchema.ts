@@ -4,7 +4,7 @@
  */
 
 import { messageSchema } from "./messageSchema.js";
-import { sessionTokenRequestSchema } from "./sessionTokenRequestSchema.js";
+import { sessionLogoutRequestSchema } from "./sessionLogoutRequestSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -23,6 +23,6 @@ export const authLogoutSessionResponseSchema = authLogoutSessionStatus200Schema;
 export const authLogoutSessionErrorSchema = authLogoutSessionStatus422Schema;
 
 /**
- * SessionTokenRequest
+ * SessionLogoutRequest
  */
-export const authLogoutSessionBodySchema = sessionTokenRequestSchema;
+export const authLogoutSessionBodySchema = sessionLogoutRequestSchema;

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -204,6 +204,9 @@ tax, NIS or bank field exists in any request, response or export.
 `periods/{id}/payslips` and another person's `payslips/{id}/pdf` answer 403 `code="step_up_required"`
 to a holder of the key without a fresh step-up (checked after the permission, so a person without
 the key is refused as before). Own payslips and `me/deductions` need two-step sign-in only.
+Changing pay asks for the same (`view_pay`) step-up: `POST rates`, `basic-pay`, `tax-tables`,
+`social-insurance-schemes`, `deduction-types`, `employee-deductions`, `periods/{id}/issue-approval` and
+`periods/{id}/table-state-refresh`, and `PUT statutory-tables/{kind}/{id}/state` and `export-settings`.
 
 ### Payroll payslips and files (slice 4)
 
@@ -308,6 +311,10 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   (`subscriptionsSubscribeToSite`) are the site-keyed forms. Both return 404 for an
   unknown site, a suspended owner, or a form the site does not accept.
 
+- Staff tickets (additive, #5245): twelve routes under `/api/v1/staff-tickets`, for employed
+  staff only and 404 while the release switch `ops-tickets` is off. See the
+  [staff tickets reference](./staff-tickets-reference.md). A message carries the `kind`
+  its page showed, and answers 409 when the ticket went to another team since.
 - Public requests (additive, #1892): `GET /api/v1/requests/public/{site_key}/forms`,
   `POST /api/v1/requests/public/{site_key}/requests` and `POST /api/v1/requests/public/{site_key}/status`,
   with the staff inbox under `/api/v1/requests/org/`. Sending answers 503 with `Retry-After`
@@ -1449,19 +1456,44 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/redemptions/confirm` (`rewards.write`). A key acts on its own
   organisation only (the organisation header is ignored), needs the scope and the
   organisation's entitlement (403), and a revoked or expired key is 401.
-- **On-site push agents** (#1314, slice 1; off until `ORG_PUSH_AGENTS_ENABLED`):
-  admin `POST /organisations/admin/push-agents/pairing-codes` (one-time `bpc_…`
-  code for one organisation, default one hour, at most 48 hours; step-up),
-  `GET /organisations/admin/push-agents` (devices with `last_heartbeat_at`, never
-  the token) and `POST /organisations/admin/push-agents/{device_id}/revoke`
-  (step-up; idempotent). Public `POST /organisations/public/push-agents/pairings`
-  exchanges the code for a device token `bdt_<prefix>_<random>` shown once (only
-  SHA-256 stored; 401 unknown, 409 used, 410 expired, 403 suspended organisation;
-  10 a minute per address) and `POST /organisations/public/push-agents/heartbeats`
-  takes `Authorization: Bearer bdt_…` (one 401 for missing, unknown, expired or
-  revoked, after which the agent stops; 120 a minute per address counted before
-  the token check, 6 a minute per device). While off, everything but list and
-  revoke answers 404.
+- **On-site push agents** (#1314, #4652). With `ORG_PUSH_AGENTS_ENABLED` off,
+  only device listing and revocation remain available. Other push agent routes
+  return 404. Unknown request body fields are ignored, so a device cannot set its
+  own binding.
+  - `POST /organisations/admin/push-agents/pairing-codes` needs
+    `organisations.push_agents.pair` and fresh step-up. It shows a single-use
+    `bpc_…` code once (one hour by default, at most 48 hours). Include both
+    `purpose` (`station_readings`) and `binding_id` (station id) or neither. A code
+    with a purpose starts with `bpcs_`: a release from before purposes refuses it.
+    A station id is a letter or digit followed by up to 63 letters, digits, `.`,
+    `_` or `-`; anything else gives 422.
+  - `GET /organisations/admin/push-agents/pairing-codes` needs `.read`. It lists
+    unused, unexpired, uncancelled codes by id, organisation, label, purpose,
+    binding, `created_by_user_id`, creation and expiry. It never returns a code
+    or hash. Both lists take `organisation_id`, `page` and `size`.
+  - `POST /organisations/admin/push-agents/pairing-codes/{code_id}/cancel` needs
+    `.revoke` and fresh step-up. It returns `id` and the original `cancelled_at`
+    even on retry (409 used, 404 unknown). The code's `expires_at` moves to that
+    moment, unless it was earlier.
+  - `POST /organisations/public/push-agents/pairings` accepts only `code` and
+    optional `agent_version`. It returns the fixed purpose and binding and shows
+    the `bdt_<prefix>_<random>` device token once. Only SHA-256 hashes are stored.
+    Pairing allows 10 attempts a minute per address (401 unknown, 409 used,
+    410 expired or cancelled, 403 suspended organisation).
+  - `POST /organisations/public/push-agents/heartbeats` takes
+    `Authorization: Bearer bdt_…`. An agent may report `pending_count` (0 to
+    1,000,000) and `oldest_pending_at` (at most ten minutes ahead, written like the time
+    of a [station reading](#raw-station-readings)).
+    Omission preserves each value and explicit null clears it. A heartbeat
+    that arrived before the stored one and finishes later is accepted and changes
+    nothing. Missing, unknown,
+    expired or revoked tokens give 401 and the agent stops. Limits are 120 a
+    minute per address before checking the token and 6 a minute per device.
+  - `GET /organisations/admin/push-agents` (`.read`) shows the device's purpose,
+    binding, `last_heartbeat_at`, both backlog fields and `last_upload_at`
+    (updated after a [station upload](#raw-station-readings)). Only the token prefix is visible.
+    `POST /organisations/admin/push-agents/{device_id}/revoke` is idempotent and
+    needs `.revoke` and fresh step-up.
 - **Membership grants** (ADR-0044 S3, `organisations/team.py`): org-zone routes under
   `/organisations/org`: `GET /role-bundles` (entitled products; `grantable` for the
   caller), `GET`/`POST /members/{membership_id}/grants` (live grants; grant with
@@ -2023,6 +2055,12 @@ fails if a key used in code is missing from the catalog). Routers:
 `profile`, `rosters`, `calendar`, `timesheets`, `attendance`, `leave-requests`, `shift-swaps`,
 `absentee-reports`, `status-reports`, `parking-permits`, `documents`, `workflows`.
 
+`GET /absentee-reports`, `GET /shift-swaps/me` and `GET /status-reports` take
+`organisation_id` and then hold only the forms filed in that organisation's departments;
+it never adds rows. `GET /status-reports` and `GET /status-reports/{id}` need
+`status.report.read`; somebody with only `status.report.create` gets the reports they
+wrote themselves, in organisations they work for.
+
 ### Roster periods and their actions
 
 Every roster period (`RosterPeriodPublic`) carries `allowed_actions`: `edit` (draft or published), `publish` (draft only) and `close` (published only). It is computed from the status alone; the department scope, the roster rule warnings and the override reason are still checked when the action is taken. The duty roster reads it, so the screen and the API cannot disagree.
@@ -2515,7 +2553,7 @@ Leave balances come only from the append-only `hr.leave_balance_event` ledger, w
 
 ### Employee membership and account security
 
-Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. Each session carries `current_sign_in` (default false): true for every app of the sign-in that asks, so a page can end the other devices and keep this browser signed in. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
+Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. Each session carries `current_sign_in` (default false): true for every app opened in the browser that asks, with this sign-in or an earlier one there, so a page can end the other devices and keep this browser signed in. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
 
 Managed HR workflows must be created through their form submission endpoints. Public generic workflow creation cannot attach a new workflow to a managed HR record. Finalization validates the record's authoritative workflow and department before status or balance changes. The dashboard honours `roster.view` for department data and preserves personal roster access when that permission is absent.
 
@@ -3025,6 +3063,53 @@ its source issue timestamp must not be represented as a measured observation tim
 `today_issues` lists every current issue for the base date (newest revision per
 kind, oldest issue first); its last entry is `periods[0]`. weather.gd offers the
 earlier issues as Morning / Midday / Evening tabs beside the newest.
+
+### Raw station readings
+
+`POST /api/v1/eregister/public/station-readings/{binding_id}` requires
+`Authorization: Bearer bdt_…` from a device paired for `station_readings`.
+Use the exact binding from pairing. Two organisations may use the same one: their
+readings are kept apart. Send 1 to 500 readings in at most 256 KiB of JSON.
+
+```json
+{"readings":[{"observed_at":"2026-12-23T09:00:00Z","tag":"TEMP_1","value":"007.50","status":["OK"],"raw":"TEMP_1 007.50"}]}
+```
+
+All fields are required. Extra fields are refused. Use a timestamp from 90 days
+before receipt through 10 minutes ahead, written as `YYYY-MM-DDTHH:MM:SS`, optionally
+a dot and one to six decimals, then `Z` or an offset such as `-04:00` (hours to 23,
+minutes to 59). Any other form gives 422. The generated client's own check accepts only
+`Z`. Tags contain 1 to 16
+uppercase ASCII letters, digits or underscores. Send value and raw line as
+text (up to 256 and 2048 characters respectively) and status as an ordered
+list of at most 32 strings of up to 64 characters, possibly empty. Text cannot
+contain a null character.
+
+The 422 body lists validation errors with `type`, `loc` and `msg`. Timestamp
+window errors have a stable `type` and a `loc` of
+`["body", "readings", index, "observed_at"]`, with a zero-based index.
+`reading_too_early` means more than 10 minutes ahead of the server clock.
+`reading_too_old` means more than 90 days old.
+
+| Response | Sender action |
+| --- | --- |
+| 200 | Accept the receipt only when the three counts add up to the batch size. |
+| 422 with `reading_too_early` | Keep the indicated reading queued for a later retry. Retry any remaining readings separately. |
+| 422 with `reading_too_old` | The API never takes it. Keep it out of later batches and in the archive, and retry any remaining readings separately. |
+| 413, other 422 | Content error. Halve the batch and retry each half. Set aside a single failing reading. Size or count over the limit gives 413. Invalid JSON, an empty list or an invalid reading gives 422. |
+| 401 | Stop and keep the queue until paired again. The token is missing, invalid, unknown, expired or revoked. User sessions, API keys and other schemes also fail. |
+| 403 | Keep the queue. Check device purpose, organisation suspension and whether the station is out of use in the station register. |
+| 404 | Keep the queue. Check the binding and `ORG_PUSH_AGENTS_ENABLED`. A wrong binding reveals nothing about the station. |
+| 429 | Wait for `Retry-After` seconds. Uploads allow 30 per minute per device and share the 120 per minute address limit with heartbeats. A device may also store 32 MiB in a UTC day, about 150,000 usual readings; the batch that reaches it is stored whole, and `Retry-After` then points to the next UTC day. Duplicates and conflicts store nothing and use none of it. |
+| 400, 408, 503, other server errors or lost reply | Back off and retry the unchanged batch. 400 and 408 come from the way there, not from the content. Database outages give 503. |
+
+The receipt gives UTC `received_at` and integer counts `stored`, `duplicates`
+and `conflicts`. The first reading for an organisation, binding, instant and tag stays
+stored, whichever of its devices sent it.
+An exact match of value, ordered status words and raw line counts as a duplicate.
+Any difference counts as a conflict. This also applies within a batch, in input
+order. The API logs one line per batch with the number of conflicts, the device id and
+the tag and time of the first, without the value.
 
 ### Public current conditions
 

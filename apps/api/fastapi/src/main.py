@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
+from pydantic import BaseModel
 from scalar_fastapi import get_scalar_api_reference
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -56,6 +57,7 @@ from src.request_context import (
     resolve_request_id,
 )
 from src.telemetry import sentry_options
+from src.utils.datetime import utc_now
 
 configure_logging()
 # Outside local, refuse to start with a missing or weak secret (#2369).
@@ -500,10 +502,14 @@ class RequestLoggingMiddleware:
             await self.app(scope, receive, send)
             return
         start = time.perf_counter()
+        received_at = utc_now()
         status = 500
         request_id = resolve_request_id(Headers(scope=scope).get(REQUEST_ID_HEADER))
         # Request.state reads scope["state"]; the 500 handler looks the ID up there.
-        scope.setdefault("state", {})["request_id"] = request_id
+        state = scope.setdefault("state", {})
+        state["request_id"] = request_id
+        # For a route that must know which of two requests came first, whatever held it up.
+        state["received_at"] = received_at
         token = bind_request_id(request_id)
         sentry_sdk.set_tag("request_id", request_id)
 
@@ -715,22 +721,19 @@ def _custom_openapi() -> dict[str, Any]:
     _lift_inline_enums(schema)
     _name_binary_bodies(schema)
     declare_shared_errors(schema)
-    # The phone-app error intake reads its body as a stream, so its schema is
-    # registered here as a named component (see monitoring's router).
-    # Its nested models (the ClientErrorApp enum) become named components too, so
-    # no reference points at a local $defs the client generator cannot resolve.
+    # Streamed bodies have no FastAPI body parameter. Register their schemas and
+    # nested models so the client generator can resolve every reference.
     components = schema.setdefault("components", {}).setdefault("schemas", {})
-    report = ClientErrorReport.model_json_schema(
-        mode="validation", ref_template="#/components/schemas/{model}"
-    )
-    components.update(report.pop("$defs", {}))
-    components["ClientErrorReport"] = report
-    # The report form without sign-in is read by hand as well (cases' public router).
-    form = PublicReportForm.model_json_schema(
-        mode="validation", ref_template="#/components/schemas/{model}"
-    )
-    components.update(form.pop("$defs", {}))
-    components["PublicReportForm"] = form
+    # The second one is the report form without sign-in (cases' public router).
+    streamed: list[type[BaseModel]] = [ClientErrorReport, PublicReportForm]
+    if installed("eregister"):
+        streamed.append(import_module("src.eregister.schemas").StationReadingBatch)
+    for model in streamed:
+        body = model.model_json_schema(
+            mode="validation", ref_template="#/components/schemas/{model}"
+        )
+        components.update(body.pop("$defs", {}))
+        components[model.__name__] = body
     app.openapi_schema = schema
     return schema
 

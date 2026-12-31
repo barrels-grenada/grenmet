@@ -1,13 +1,3 @@
-export interface ShiftExchangeState {
-  message: string;
-  status: "idle" | "done" | "error";
-}
-
-export const SHIFT_EXCHANGE_IDLE: ShiftExchangeState = {
-  message: "",
-  status: "idle",
-};
-
 export const SHIFT_EXCHANGE_REASON_MAX_LENGTH = 1000;
 export const SHIFT_CODE_MAX_LENGTH = 10;
 

@@ -22,6 +22,7 @@ type HrGetStatusReportsOptions = {
   path?: never;
   query?: {
     department_id?: string | null;
+    organisation_id?: string | null;
     page?: number;
     size?: number;
   };
@@ -67,7 +68,7 @@ export function hrGetStatusReportsQueryOptions(
 
 /**
  * `GET /api/v1/hr/status-reports`
- * @description List status reports. Requires status.report.read permission. Optionally filter by department_id.
+ * @description List status reports. Requires status.report.read permission; with status.report.create alone the list holds the caller's own reports. Optionally filter by department_id (needs status.report.read) or organisation_id.
  * @summary List status reports
  */
 export function useHrGetStatusReports<

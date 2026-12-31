@@ -17,7 +17,7 @@ One message names every hour that a run finds, and one names the hours that arri
 since. A version is told once for each thing that is wrong with it: not approved, no
 send, waiting, failed, or sent and not seen. A failed look is tried once more. Each kind
 of failure is reported once a day. What was told is read back from the notifications
-themselves (``_codes``).
+themselves (``codes_of``).
 
 Ours is recognised by content: our own file is encoded again and must agree with the
 report in the cache in every element that the wis2box mapping fills, and in the update
@@ -98,6 +98,11 @@ _IDENTITY: Final = (
 )
 _POSITION: Final = ("latitude", "longitude")
 
+#: What else the network holds for an hour of ours: a report from another ``position``,
+#: which is not ours, or one from ours with other ``values``. The second can be an
+#: earlier version of our own.
+Other = Literal["position", "values"]
+
 #: The last two say that this look proves nothing about the hour.
 Verdict = Literal["seen", "not_seen", "unreadable_report", "own_report"]
 
@@ -132,7 +137,7 @@ class Hour:
 
     @property
     def code(self) -> str:
-        """Day and hour, what is wrong, and the version; see ``_codes``."""
+        """Day and hour, what is wrong, and the version; see ``codes_of``."""
         step = _STEPS[self.handover] if self.approved else "d"
         hour = gate.valid_hour(self.observed_at)
         return f"{hour:%d%H}{step}{self.observation_id.hex[:6]}"
@@ -256,8 +261,8 @@ def _close(ours: Any, theirs: Any, tolerance: float) -> bool:
     return math.isclose(float(ours), float(theirs), rel_tol=0, abs_tol=tolerance)
 
 
-def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, bool]:
-    """Whether our version is in ``reports``, and whether another sender's is.
+def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, Other | None]:
+    """Whether our version is in ``reports``, and what other report of the hour is.
 
     CPU-bound; run it off the loop. A report of the hour, or a file of our own, that
     cannot be read is no proof that the hour is missing.
@@ -269,8 +274,9 @@ def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, bool]:
             "eRegister network check could not encode its own report",
             extra={"area": "eregister", "error_type": type(error).__name__},
         )
-        return "own_report", False
-    unreadable = other_sender = False
+        return "own_report", None
+    unreadable = False
+    other: Other | None = None
     for report in reports:
         theirs = report.values
         if theirs is None:
@@ -282,15 +288,16 @@ def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, bool]:
         if not all(
             _close(ours[name], theirs[name], POSITION_TOLERANCE) for name in _POSITION
         ):
-            other_sender = True
+            other = "position"
             continue
         if all(
             _close(ours[name], theirs[name], TOLERANCES.get(name, VALUE_TOLERANCE))
             for name in ours
             if name not in _IDENTITY and name not in _POSITION
         ):
-            return "seen", other_sender
-    return ("unreadable_report" if unreadable else "not_seen"), other_sender
+            return "seen", other
+        other = other or "values"
+    return ("unreadable_report" if unreadable else "not_seen"), other
 
 
 # --- what should be there ---------------------------------------------------------
@@ -439,15 +446,15 @@ _WORDS: Final = {
 }
 
 
-def _listed(names: list[str]) -> str:
+def listed(names: list[str]) -> str:
     return " and ".join([", ".join(names[:-1]), names[-1]] if names[1:] else names)
 
 
 def _utc_hours(hours: Iterable[Hour]) -> str:
-    return _listed([f"{hour.observed_at:%H}" for hour in hours]) + " UTC"
+    return listed([f"{hour.observed_at:%H}" for hour in hours]) + " UTC"
 
 
-def _detail(station: str, missing: list[tuple[Hour, bool]]) -> str:
+def _detail(station: str, missing: list[tuple[Hour, Other | None]]) -> str:
     """At most 1000 characters are kept, also for the 21 hours that a window can touch.
 
     Full sentences: the bell and the email show no line breaks.
@@ -461,11 +468,16 @@ def _detail(station: str, missing: list[tuple[Hour, bool]]) -> str:
             if (hour.handover if hour.approved else "draft") == kind
         ]
         if names:
-            parts.append(f"{words} {_listed(names)}.")
-    if others := [hour for hour, other_sender in missing if other_sender]:
+            parts.append(f"{words} {listed(names)}.")
+    if others := [(hour, other) for hour, other in missing if other]:
+        # One sentence for both kinds: two lists of hours would not fit.
+        hours = _utc_hours(hour for hour, _ in others)
         parts.append(
-            f"Another report, not from eRegister, is there for {_utc_hours(others)}:"
+            f"Another report, not from eRegister, is there for {hours}:"
             " possibly a second sender."
+            if all(other == "position" for _, other in others)
+            else f"A different report is there for {hours}:"
+            " an earlier version or a second sender."
         )
     if any(hour.approved for hour, _ in missing):
         parts.append(
@@ -475,7 +487,7 @@ def _detail(station: str, missing: list[tuple[Hour, bool]]) -> str:
     return " ".join(parts)
 
 
-def _codes(alert: Notification) -> list[str]:
+def codes_of(alert: Notification) -> list[str]:
     """The ``Hour.code`` of every version in the message: they are its dedupe key.
 
     A message that the hour arrived has the code it answers, in capitals. The key has
@@ -487,7 +499,7 @@ def _codes(alert: Notification) -> list[str]:
 async def _tell(
     session: AsyncSession,
     station: str,
-    missing: list[tuple[Hour, bool]],
+    missing: list[tuple[Hour, Other | None]],
     seen: list[Hour],
     failures: Collection[str],
     now: datetime,
@@ -498,6 +510,8 @@ async def _tell(
         .where(
             Notification.event_key == gms.OBSERVATION_NOT_ON_NETWORK,
             Notification.entity_id == station,
+            # ``station_watch`` tells with the same event, in codes of its own.
+            Notification.entity_type.in_((NOT_SEEN, SEEN, LOOK)),
             Notification.created_at >= gms_sweeps.naive_utc(now - timedelta(days=1)),
         )
         .order_by(Notification.created_at)
@@ -506,7 +520,7 @@ async def _tell(
     last: dict[UUID, dict[str, str]] = {}
     already: set[str] = set()
     for alert in alerts:
-        for code in _codes(alert):
+        for code in codes_of(alert):
             if alert.entity_type != LOOK:
                 last.setdefault(alert.recipient_user_id, {})[code[:4]] = code
             already.add(code)
@@ -572,23 +586,34 @@ async def _tell(
     return told
 
 
+async def tell_failures(
+    session: AsyncSession, station: str, failures: Collection[str], now: datetime
+) -> int:
+    """Say once a day for each kind that a look proved nothing; also for
+    ``station_watch``, so one outage is told once whichever look meets it."""
+    return await _tell(session, station, [], [], failures, now)
+
+
 # --- the run ----------------------------------------------------------------------
 
 
 def _judge_all(
     hours: list[Hour], reports: list[wis2_replay.CachedReport]
-) -> list[tuple[Verdict, bool]]:
+) -> list[tuple[Verdict, Other | None]]:
     read = read_all(reports)
     return [judge(hour, read) for hour in hours]
 
 
-async def _read(
+async def read_source(
     http: httpx.AsyncClient,
     wigos_id: str,
     since: datetime,
     now: datetime | None,
     pause: Callable[[float], Awaitable[None]],
+    *,
+    any_centre: bool = False,
 ) -> list[wis2_replay.CachedReport]:
+    """The reports in the caches: those under our own topic, or those of every centre."""
     topic = wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip("/").removeprefix("origin/")
     attempts = 0
     while True:
@@ -596,7 +621,7 @@ async def _read(
             return await wis2_replay.cached_reports(
                 http,
                 wigos_id=wigos_id,
-                topic=f"cache/{topic}",
+                topic=None if any_centre else f"cache/{topic}",
                 since=since,
                 now=gms_sweeps.utc_moment(now),
             )
@@ -629,7 +654,9 @@ async def run(
     wigos_id = wis2box_settings.WIS2BOX_WIGOS_ID
     station = wigos_id.rsplit("-", 1)[-1]
     due = await _due(session, register, station, moment)
-    missing = [(hour, False) for hour in due if not hour.approved]
+    missing: list[tuple[Hour, Other | None]] = [
+        (hour, None) for hour in due if not hour.approved
+    ]
     waiting = await _to_look_at(redis, [hour for hour in due if hour.approved])
     seen: list[Hour] = []
     #: The hours that this look proves nothing about, each with the kind of failure.
@@ -639,7 +666,7 @@ async def run(
         try:
             # A report can be approved and published this long before its hour.
             since = min(hour.observed_at for hour in waiting) - observation_date.AHEAD
-            reports = await _read(http, wigos_id, since, now, pause)
+            reports = await read_source(http, wigos_id, since, now, pause)
         except wis2_replay.ReplayError as error:
             # One kind for the reader, whatever way the source fails in.
             unknown = [(hour, "source") for hour in waiting]
@@ -649,12 +676,12 @@ async def run(
             )
         else:
             verdicts = await asyncio.to_thread(_judge_all, waiting, reports)
-            for hour, (verdict, other_sender) in zip(waiting, verdicts, strict=True):
+            for hour, (verdict, other) in zip(waiting, verdicts, strict=True):
                 if verdict == "seen":
                     seen.append(hour)
                 elif verdict == "not_seen":
                     if hour.is_overdue(moment):
-                        missing.append((hour, other_sender))
+                        missing.append((hour, other))
                 else:
                     unknown.append((hour, verdict))
         finally:

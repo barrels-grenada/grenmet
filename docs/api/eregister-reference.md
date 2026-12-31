@@ -2,13 +2,47 @@
 
 **Status:** Active reference  
 **Owner:** GMS (data); Barrels maintains the code  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 How each eRegister feature works, moved out of `apps/api/fastapi/src/eregister/AGENTS.md`
 so agents load it only when they work on that feature. The AGENTS.md file keeps the
 invariants and says which section to read. Paths without a folder are files in
 `apps/api/fastapi/src/eregister/`; `tests/...` and `scripts/...` are under
 `apps/api/fastapi/`. Keep this file current in the PR that changes the behaviour.
+
+## Raw station readings (#1314)
+
+The [device upload](contracts.md#raw-station-readings) writes only to
+`station_readings` in the eRegister database (migration `eregister_0017`).
+The organisation and the pairing binding identify the station independently of the
+station registry. The device is not part of the key, so a replacement that sends the
+same readings again gets duplicates.
+`station_readings.py` inserts in key order and compares repeats with the committed
+winner. The route asks for the device again after the body has been read, before storing,
+and once more after storing, directly before the commit: a device that was removed, has expired or whose organisation was suspended during
+the upload stores nothing. **Decision:** a removal in the moment between that check and the
+commit does not stop the batch, because closing that gap would hold a lock across two
+databases. A binding that is a station of the register with `active` false gets 403
+(`require_in_use`), for uploads of every organisation, because the register has none.
+The route commits the batch before updating the device's `last_upload_at`
+in the application database. A failed timestamp update leaves the receipt valid.
+A device may store 32 MiB in a UTC day (`DAILY_BYTES`, about 150,000 usual readings).
+`station_upload_allowance` (migration `eregister_0018`) keeps the size of the rows that the
+device stored on its latest day, written in the same transaction as the readings. The batch
+that reaches the limit is stored whole and logged once; later ones get 429 until midnight UTC.
+There is no read route. **For the route that will read these values:** the first content of
+an instant and tag stays, so a value sent with a stolen token would stand before the real
+one. `device_id` tells which device sent it. These rows never enter the manual register, the decoded
+observation store, WIS2, public pages or messages.
+
+An out-of-window `observed_at` rejects the batch with 422. In `errors`,
+`reading_too_early` means more than 10 minutes ahead of the server clock and can
+be retried later. `reading_too_old` means more than 90 days old. The `loc` of
+either error is `["body", "readings", index, "observed_at"]`, with a zero-based index.
+
+**Open retention decision.** GMS must specify how long to keep raw readings.
+The 90-day upload window limits the age at intake only. There is no deletion job.
+Tests live in `tests/test_eregister_station_readings.py`.
 
 ## Encoders (#3003)
 

@@ -334,13 +334,13 @@
           "login"
         ],
         "summary": "Revoke a persisted session",
-        "description": "Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. Other browsers and devices stay signed in.",
+        "description": "Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. With `this_device` it ends everything the person opened in this browser. Other browsers and devices stay signed in.",
         "operationId": "authLogoutSession",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SessionTokenRequest"
+                "$ref": "#/components/schemas/SessionLogoutRequest"
               }
             }
           },
@@ -33343,7 +33343,7 @@
           "hr-payroll"
         ],
         "summary": "Add a dated pay item rate",
-        "description": "Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. An open-ended earlier rate ends the day before.",
+        "description": "Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required). An open-ended earlier rate ends the day before.",
         "operationId": "hrCreatePayItemRate",
         "security": [
           {
@@ -33554,7 +33554,7 @@
           "hr-payroll"
         ],
         "summary": "Record dated basic pay",
-        "description": "Needs organisation-wide hr.payroll.rates.manage and a session verified with two-step verification. Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.",
+        "description": "Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required). Nobody sets their own. An hourly-paid person on a calendar longer than fortnightly needs an override reason.",
         "operationId": "hrCreateEmployeeBasicPay",
         "security": [
           {
@@ -33750,7 +33750,7 @@
           "hr-payroll"
         ],
         "summary": "Approve a pay period's money figures for issue",
-        "description": "Needs organisation-wide hr.payroll.approve and two-step verification; never the preparer. Refused (409) while an income tax or social insurance table used is provisional, or a line is unpriced.",
+        "description": "Needs organisation-wide hr.payroll.approve and a fresh step-up (403 code step_up_required); never the preparer. Refused (409) while an income tax or social insurance table used is provisional, or a line is unpriced.",
         "operationId": "hrApprovePayPeriodForIssue",
         "security": [
           {
@@ -33849,7 +33849,7 @@
           "hr-payroll"
         ],
         "summary": "Refresh a period's table states before issue",
-        "description": "After a table is confirmed, copies the current state of each table onto an approved period's deduction lines (state only, no figures change) so it can be approved for issue. Audited. Needs organisation-wide hr.payroll.approve and hr.payroll.read.amounts and two-step verification; never someone excluded from approving the period; only for an approved, unclosed period before issue approval. Returns quantities only.",
+        "description": "After a table is confirmed, copies the current state of each table onto an approved period's deduction lines (state only, no figures change) so it can be approved for issue. Audited. Needs organisation-wide hr.payroll.approve and hr.payroll.read.amounts and a fresh step-up (403 code step_up_required); never someone excluded from approving the period; only for an approved, unclosed period before issue approval. Returns quantities only.",
         "operationId": "hrRefreshPayPeriodTableState",
         "security": [
           {
@@ -34047,7 +34047,7 @@
           "hr-payroll"
         ],
         "summary": "Add a dated income tax table",
-        "description": "Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+        "description": "Annual allowance and bands (the last band has no limit). Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
         "operationId": "hrCreateTaxTable",
         "requestBody": {
           "content": {
@@ -34144,7 +34144,7 @@
           "hr-payroll"
         ],
         "summary": "Add a dated social insurance scheme",
-        "description": "Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+        "description": "Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
         "operationId": "hrCreateSocialInsuranceScheme",
         "requestBody": {
           "content": {
@@ -34241,7 +34241,7 @@
           "hr-payroll"
         ],
         "summary": "Add a dated deduction type",
-        "description": "Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+        "description": "Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
         "operationId": "hrCreateDeductionType",
         "requestBody": {
           "content": {
@@ -34338,7 +34338,7 @@
           "hr-payroll"
         ],
         "summary": "Confirm or reopen a table",
-        "description": "Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and two-step verification; never the table's creator.",
+        "description": "Sets PROVISIONAL, OWNER_CONFIRMED or CONFIRMED with a note, recorded in the change history. Needs organisation-wide hr.payroll.tables.confirm and a fresh step-up (403 code step_up_required); never the table's creator.",
         "operationId": "hrSetStatutoryTableState",
         "security": [
           {
@@ -34571,7 +34571,7 @@
           "hr-payroll"
         ],
         "summary": "Enrol an employee in a deduction",
-        "description": "A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+        "description": "A deduction that requires authorisation is only taken once its authorisation reference is recorded. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
         "operationId": "hrCreateEmployeeDeduction",
         "security": [
           {
@@ -35445,7 +35445,7 @@
           "hr-payroll"
         ],
         "summary": "Set bank and GL export settings",
-        "description": "Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and two-step verification.",
+        "description": "Bank columns from the available list and GL account codes. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).",
         "operationId": "hrUpdatePayrollExportSettings",
         "security": [
           {
@@ -40409,7 +40409,7 @@
           "hr-absentee"
         ],
         "summary": "List absentee reports",
-        "description": "List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access.",
+        "description": "List reports about the current employee or filed by them. A department filter requires scoped absentee.report.read.department access. organisation_id keeps only the forms filed in that organisation.",
         "operationId": "hrGetAbsenteeReports",
         "security": [
           {
@@ -40432,6 +40432,24 @@
               ],
               "title": "Department Id"
             }
+          },
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only forms filed in this organisation's departments",
+              "title": "Organisation Id"
+            },
+            "description": "Only forms filed in this organisation's departments"
           },
           {
             "name": "page",
@@ -40883,7 +40901,7 @@
           "hr-exchange"
         ],
         "summary": "List my shift swap requests",
-        "description": "Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only.",
+        "description": "Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only. organisation_id keeps only the requests filed in that organisation.",
         "operationId": "hrListMyShiftSwaps",
         "security": [
           {
@@ -40891,6 +40909,24 @@
           }
         ],
         "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only forms filed in this organisation's departments",
+              "title": "Organisation Id"
+            },
+            "description": "Only forms filed in this organisation's departments"
+          },
           {
             "name": "page",
             "in": "query",
@@ -41798,7 +41834,7 @@
           "hr-dailystatus"
         ],
         "summary": "List status reports",
-        "description": "List status reports. Requires status.report.read permission. Optionally filter by department_id.",
+        "description": "List status reports. Requires status.report.read permission; with status.report.create alone the list holds the caller's own reports. Optionally filter by department_id (needs status.report.read) or organisation_id.",
         "operationId": "hrGetStatusReports",
         "security": [
           {
@@ -41821,6 +41857,24 @@
               ],
               "title": "Department Id"
             }
+          },
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only forms filed in this organisation's departments",
+              "title": "Organisation Id"
+            },
+            "description": "Only forms filed in this organisation's departments"
           },
           {
             "name": "page",
@@ -42177,7 +42231,7 @@
           "hr-dailystatus"
         ],
         "summary": "Get status report details",
-        "description": "Return a status report with its personnel entries. Requires status.report.read permission.",
+        "description": "Return a status report with its personnel entries. Requires status.report.read permission; the author may read it with status.report.create.",
         "operationId": "hrGetStatusReport",
         "security": [
           {
@@ -52311,17 +52365,22 @@
           "organisations-push-agents"
         ],
         "summary": "Make a one-time pairing code for an on-site push agent",
-        "description": "Control plane, needs `organisations.push_agents.pair` and a fresh step-up. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.",
+        "description": "Control plane, needs `organisations.push_agents.pair` and a fresh step-up. Set purpose and binding_id together or omit both. Pairing fixes both on the device. The code is shown once, works once and expires (default one hour, at most 48 hours). 404 while push agents are off or the organisation is unknown; 403 for a suspended organisation.",
         "operationId": "organisationsCreatePushAgentPairingCode",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PushAgentPairingCodeCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -52335,14 +52394,14 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -52374,12 +52433,208 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "List open push agent pairing codes",
+        "description": "Needs `organisations.push_agents.read`. Lists unused, unexpired codes that have not been cancelled. Filter with `organisation_id`. Never returns the code or its hash.",
+        "operationId": "organisationsListPushAgentPairingCodes",
         "security": [
           {
             "OAuth2PasswordBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentPairingCodeListPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Push agents are switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/admin/push-agents/pairing-codes/{code_id}/cancel": {
+      "post": {
+        "tags": [
+          "organisations-push-agents"
+        ],
+        "summary": "Cancel an unused push agent pairing code",
+        "description": "Needs `organisations.push_agents.revoke` and a fresh step-up. Repeating the request returns the first cancellation time. 409 for a used code, 404 for an unknown code or while switched off.",
+        "operationId": "organisationsCancelPushAgentPairingCode",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Code Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushAgentPairingCodeCancelled"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/organisations/admin/push-agents": {
@@ -52388,7 +52643,7 @@
           "organisations-push-agents"
         ],
         "summary": "List paired on-site push agents",
-        "description": "Control plane, needs `organisations.push_agents.read`. Shows each device's last heartbeat; filter with `organisation_id`. Never returns a token.",
+        "description": "Control plane, needs `organisations.push_agents.read`. Shows each device's purpose, binding, last heartbeat, last upload and reported backlog. Filter with `organisation_id`. Never returns a token.",
         "operationId": "organisationsListPushAgentDevices",
         "security": [
           {
@@ -52571,7 +52826,7 @@
           "organisations-push-agents"
         ],
         "summary": "Pair an on-site push agent with its one-time code",
-        "description": "No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired one, 403 for a suspended organisation (the code is not spent).",
+        "description": "No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired or cancelled one, 403 for a suspended organisation. With `purpose`, `organisation_id` or `binding_id`, 412 for a code that is for something else. A refusal never spends the code.",
         "operationId": "organisationsPairPushAgent",
         "requestBody": {
           "content": {
@@ -52635,7 +52890,17 @@
             }
           },
           "410": {
-            "description": "The pairing code has expired",
+            "description": "The pairing code expired or was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The pairing code is for something else and stays unused",
             "content": {
               "application/json": {
                 "schema": {
@@ -52681,7 +52946,7 @@
           "organisations-push-agents"
         ],
         "summary": "Report that an on-site push agent is alive",
-        "description": "Authenticated with `Authorization: Bearer bdt_...` (the device token from pairing, not a user session). Send one every `heartbeat_interval_seconds`. A 401 means the device was revoked or expired: stop and wait to be paired again. Limited to 120 a minute per address, counted before the token is checked (so bad tokens count too), and 6 a minute per device; 429 past either.",
+        "description": "Authenticated with `Authorization: Bearer bdt_...` (the device token from pairing, not a user session). Send one every `heartbeat_interval_seconds`. Omit either backlog field to keep its last value or send null to clear it. A 401 means the device was revoked or expired: stop and wait to be paired again. Limited to 120 a minute per address, counted before the token is checked (so bad tokens count too), and 6 a minute per device; 429 past either.",
         "operationId": "organisationsPushAgentHeartbeat",
         "requestBody": {
           "content": {
@@ -53273,7 +53538,7 @@
           "organisations"
         ],
         "summary": "Accept or decline a request to join",
-        "description": "Owners and admins only. Accepting makes the person a plain member; app access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.",
+        "description": "Owners and admins only. Accepting makes the person a plain member, who sees what the organisation's apps share with every member; other access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.",
         "operationId": "organisationsDecideOrgJoinRequest",
         "security": [
           {
@@ -70523,6 +70788,132 @@
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/public/station-readings/{binding_id}": {
+      "post": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Store raw readings from a paired station",
+        "description": "Send up to 500 readings (256 KiB) with the station's device token. Each station of an organisation, instant and tag keeps its first content. Repeats count as duplicates and changed content counts as a conflict. No register entry or message is created. A device may store 32 MiB in a UTC day, about 150,000 readings. The batch that reaches it is stored whole; after it 429 until the next day.",
+        "operationId": "eregisterUploadStationReadings",
+        "security": [
+          {
+            "PushAgentDevice": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Binding Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationReadingReceipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid batch or reading",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid device token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong purpose, suspended owner or station out of use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Wrong binding or uploads disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many readings or bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Wait for Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisteruploadstationreadings"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable, retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationReadingBatch"
               }
             }
           }
@@ -150048,6 +150439,1267 @@
           }
         }
       }
+    },
+    "/api/v1/staff-tickets/options": {
+      "get": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "Kinds of ticket and the caller's lists",
+        "description": "Which kinds can be reported now, and the team lists the caller works on with what waits in each. Needs an active employment record. 404 while tickets are switched off.",
+        "operationId": "staffTicketsGetOptions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOptionsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/staff-tickets": {
+      "post": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "Report something",
+        "description": "Files a ticket and tells the team of its kind. The same `once` with the same words answers the first ticket again. 409 when nobody handles the kind yet.",
+        "operationId": "staffTicketsReport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many in one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Staffticketsreport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/staff-tickets/me": {
+      "get": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "My tickets",
+        "description": "What the caller reported, newest first. Nobody else's tickets.",
+        "operationId": "staffTicketsListMine",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "closed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Closed"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketListPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/team/{kind}": {
+      "get": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "A team's list",
+        "description": "The tickets of one kind in one state, for the team that handles it. Open ones start with the oldest, closed ones with the newest.",
+        "operationId": "staffTicketsListTeam",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TicketKind"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TicketState",
+              "default": "received"
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Mine"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketListPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/team/{kind}/people": {
+      "get": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "Who is in a team",
+        "description": "The people a ticket of this kind can be given to, for that team only.",
+        "operationId": "staffTicketsListTeamPeople",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TicketKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketTeamPeoplePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/{ticket_id}": {
+      "get": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "A ticket with its history",
+        "description": "For the person who reported it and the team that has it. 404 for everybody else.",
+        "operationId": "staffTicketsGet",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/{ticket_id}/assign": {
+      "post": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "Take a ticket or give it to a colleague",
+        "description": "Team only. 409 when the ticket changed since `version`.",
+        "operationId": "staffTicketsAssign",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketAssign"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many in one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Staffticketsassign"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/{ticket_id}/pass-on": {
+      "post": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "Pass a ticket on to another team",
+        "description": "Team only. Answers null when the caller can no longer open the ticket, because it is with a team they are not in.",
+        "operationId": "staffTicketsPassOn",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketPassOn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TicketDetailPublic"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Staffticketspasson"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many in one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Staffticketspasson"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/{ticket_id}/finish": {
+      "post": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "Say what was done",
+        "description": "Team only. Closes the ticket and tells the person who reported it.",
+        "operationId": "staffTicketsFinish",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketFinish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many in one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Staffticketsfinish"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/{ticket_id}/reopen": {
+      "post": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "It is still broken",
+        "description": "Opens a finished ticket again, for the person who reported it or the team, within 30 days.",
+        "operationId": "staffTicketsReopen",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketReopen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many in one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Staffticketsreopen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/{ticket_id}/withdraw": {
+      "post": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "No longer needed",
+        "description": "Closes the caller's own ticket.",
+        "operationId": "staffTicketsWithdraw",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketWithdraw"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many in one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Staffticketswithdraw"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff-tickets/{ticket_id}/messages": {
+      "post": {
+        "tags": [
+          "staff-tickets"
+        ],
+        "summary": "Write on a ticket",
+        "description": "Read by the person who reported it and the team. The same `once` with the same words is one message.",
+        "operationId": "staffTicketsWrite",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketMessageCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetailPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many in one hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Staffticketswrite"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -219316,6 +220968,27 @@
             "type": "string",
             "title": "Label"
           },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
+          },
           "token_prefix": {
             "type": "string",
             "title": "Token Prefix"
@@ -219359,6 +221032,41 @@
               }
             ],
             "title": "Last Heartbeat At"
+          },
+          "last_upload_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Upload At"
+          },
+          "pending_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Count"
+          },
+          "oldest_pending_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending At"
           },
           "revoked_at": {
             "anyOf": [
@@ -219445,6 +221153,32 @@
               }
             ],
             "title": "Agent Version"
+          },
+          "pending_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Count"
+          },
+          "oldest_pending_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending At",
+            "description": "Time with a zone, from the year 2000 to ten minutes ahead. Send null to clear."
           }
         },
         "type": "object",
@@ -219463,6 +221197,27 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
           },
           "device_token": {
             "type": "string",
@@ -219490,6 +221245,25 @@
         ],
         "title": "PushAgentPaired"
       },
+      "PushAgentPairingCodeCancelled": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cancelled At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "cancelled_at"
+        ],
+        "title": "PushAgentPairingCodeCancelled"
+      },
       "PushAgentPairingCodeCreate": {
         "properties": {
           "organisation_id": {
@@ -219503,6 +221277,31 @@
             "minLength": 1,
             "title": "Label",
             "description": "What the device is, for example `Terminal 1, arrivals hall`."
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id",
+            "description": "Station id for station_readings."
           },
           "expires_in_minutes": {
             "type": "integer",
@@ -219534,10 +221333,143 @@
             "type": "string",
             "title": "Label"
           },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
           "code": {
             "type": "string",
             "title": "Code",
             "description": "The one-time pairing code. Shown once; only its hash is stored."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organisation_id",
+          "label",
+          "expires_at",
+          "created_at",
+          "code"
+        ],
+        "title": "PushAgentPairingCodeCreated"
+      },
+      "PushAgentPairingCodeListPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PushAgentPairingCodePublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "PushAgentPairingCodeListPublic"
+      },
+      "PushAgentPairingCodePublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
           },
           "expires_at": {
             "type": "string",
@@ -219555,11 +221487,10 @@
           "id",
           "organisation_id",
           "label",
-          "code",
           "expires_at",
           "created_at"
         ],
-        "title": "PushAgentPairingCodeCreated"
+        "title": "PushAgentPairingCodePublic"
       },
       "PushAgentPairingRequest": {
         "properties": {
@@ -219582,6 +221513,43 @@
               }
             ],
             "title": "Agent Version"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the agent can do. A code for anything else is refused (412) and stays unused. `organisation_id` and `binding_id` work the same way."
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
           }
         },
         "type": "object",
@@ -219589,6 +221557,13 @@
           "code"
         ],
         "title": "PushAgentPairingRequest"
+      },
+      "PushAgentPurpose": {
+        "type": "string",
+        "enum": [
+          "station_readings"
+        ],
+        "title": "PushAgentPurpose"
       },
       "PushKeys": {
         "properties": {
@@ -230977,6 +232952,41 @@
         ],
         "title": "SessionLoginResponse"
       },
+      "SessionLogoutRequest": {
+        "properties": {
+          "session_token": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 32,
+            "title": "Session Token"
+          },
+          "this_device": {
+            "type": "boolean",
+            "title": "This Device",
+            "description": "The person pressed Sign out: end the account session and every app they opened in this browser. Left out, only what a staff app's or the account session's end takes with it.",
+            "default": false
+          },
+          "next_session_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Session Token",
+            "description": "The session that took this one's place in the browser. For the same person the everyday apps stay open and belong to the new sign-in; for another person everything of the old one ends."
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_token"
+        ],
+        "title": "SessionLogoutRequest"
+      },
       "SessionPublic": {
         "properties": {
           "mfa_verified_at": {
@@ -235400,6 +237410,38 @@
         ],
         "title": "StationCreate",
         "description": "Add a station. An automatic station never has observer hours."
+      },
+      "StationReadingReceipt": {
+        "properties": {
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "stored": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Stored"
+          },
+          "duplicates": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Duplicates"
+          },
+          "conflicts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Conflicts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "received_at",
+          "stored",
+          "duplicates",
+          "conflicts"
+        ],
+        "title": "StationReadingReceipt"
       },
       "StationRecord": {
         "properties": {
@@ -244366,6 +246408,75 @@
         ],
         "title": "ThreadSummary"
       },
+      "TicketAction": {
+        "type": "string",
+        "enum": [
+          "reported",
+          "assigned",
+          "passed_on",
+          "message",
+          "finished",
+          "reopened",
+          "withdrawn"
+        ],
+        "title": "TicketAction",
+        "description": "One line of a ticket's history."
+      },
+      "TicketAssign": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2000000000.0,
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "person_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Person Id",
+            "description": "Yourself, or somebody of the team"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "person_id"
+        ],
+        "title": "TicketAssign"
+      },
+      "TicketCreate": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind"
+          },
+          "what": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "What"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Place"
+          },
+          "once": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Once",
+            "description": "Chosen when the form opens. The same value again is the same ticket."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "what",
+          "place",
+          "once"
+        ],
+        "title": "TicketCreate"
+      },
       "TicketDetail": {
         "properties": {
           "id": {
@@ -244447,6 +246558,488 @@
         ],
         "title": "TicketDetail"
       },
+      "TicketDetailPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TicketState"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/TicketPerson"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_mine": {
+            "type": "boolean",
+            "title": "Is Mine"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reported At"
+          },
+          "state_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "State Changed At"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TicketEventPublic"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "can": {
+            "$ref": "#/components/schemas/TicketRights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "kind",
+          "state",
+          "what",
+          "place",
+          "reporter",
+          "assignee",
+          "is_mine",
+          "version",
+          "reported_at",
+          "state_changed_at",
+          "events",
+          "can"
+        ],
+        "title": "TicketDetailPublic"
+      },
+      "TicketEventPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "action": {
+            "$ref": "#/components/schemas/TicketAction"
+          },
+          "author": {
+            "$ref": "#/components/schemas/TicketPerson"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "author",
+          "person",
+          "kind",
+          "text",
+          "at"
+        ],
+        "title": "TicketEventPublic"
+      },
+      "TicketFinish": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2000000000.0,
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Text",
+            "description": "What was done, for the person who reported it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "text"
+        ],
+        "title": "TicketFinish"
+      },
+      "TicketKind": {
+        "type": "string",
+        "enum": [
+          "computers",
+          "other"
+        ],
+        "title": "TicketKind",
+        "description": "What a ticket is about, which decides the team it goes to (``kinds.py``)."
+      },
+      "TicketKindPublic": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "open"
+        ],
+        "title": "TicketKindPublic"
+      },
+      "TicketListPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TicketPublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size"
+        ],
+        "title": "TicketListPublic"
+      },
+      "TicketMessageCreate": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind",
+            "description": "The kind the page showed, so that another team never gets the message"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Text"
+          },
+          "once": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Once"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "once"
+        ],
+        "title": "TicketMessageCreate"
+      },
+      "TicketOptionsPublic": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TicketKindPublic"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TicketTeamPublic"
+            },
+            "type": "array",
+            "title": "Teams"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kinds",
+          "teams"
+        ],
+        "title": "TicketOptionsPublic"
+      },
+      "TicketPassOn": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2000000000.0,
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "kind"
+        ],
+        "title": "TicketPassOn"
+      },
+      "TicketPerson": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TicketPerson"
+      },
+      "TicketPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TicketState"
+          },
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/TicketPerson"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_mine": {
+            "type": "boolean",
+            "title": "Is Mine"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reported At"
+          },
+          "state_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "State Changed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference",
+          "kind",
+          "state",
+          "what",
+          "place",
+          "reporter",
+          "assignee",
+          "is_mine",
+          "version",
+          "reported_at",
+          "state_changed_at"
+        ],
+        "title": "TicketPublic"
+      },
+      "TicketReopen": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2000000000.0,
+            "minimum": 1.0,
+            "title": "Version"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Text",
+            "description": "What is still wrong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "text"
+        ],
+        "title": "TicketReopen"
+      },
+      "TicketRights": {
+        "properties": {
+          "assign": {
+            "type": "boolean",
+            "title": "Assign"
+          },
+          "pass_on": {
+            "type": "boolean",
+            "title": "Pass On"
+          },
+          "finish": {
+            "type": "boolean",
+            "title": "Finish"
+          },
+          "withdraw": {
+            "type": "boolean",
+            "title": "Withdraw"
+          },
+          "reopen": {
+            "type": "boolean",
+            "title": "Reopen"
+          },
+          "write": {
+            "type": "boolean",
+            "title": "Write"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assign",
+          "pass_on",
+          "finish",
+          "withdraw",
+          "reopen",
+          "write"
+        ],
+        "title": "TicketRights",
+        "description": "What the caller may do with the ticket as it stands."
+      },
+      "TicketState": {
+        "type": "string",
+        "enum": [
+          "received",
+          "in_progress",
+          "done",
+          "withdrawn"
+        ],
+        "title": "TicketState"
+      },
       "TicketSummary": {
         "properties": {
           "id": {
@@ -244522,6 +247115,59 @@
           "can_cancel"
         ],
         "title": "TicketSummary"
+      },
+      "TicketTeamPeoplePublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TicketPerson"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "TicketTeamPeoplePublic"
+      },
+      "TicketTeamPublic": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TicketKind"
+          },
+          "received": {
+            "type": "integer",
+            "title": "Received"
+          },
+          "in_progress": {
+            "type": "integer",
+            "title": "In Progress"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "received",
+          "in_progress"
+        ],
+        "title": "TicketTeamPublic"
+      },
+      "TicketWithdraw": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "maximum": 2000000000.0,
+            "minimum": 1.0,
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "TicketWithdraw"
       },
       "TicketingAccess": {
         "type": "string",
@@ -260884,6 +263530,68 @@
           "submission_id"
         ],
         "title": "PublicReportForm",
+        "type": "object"
+      },
+      "StationReading": {
+        "additionalProperties": false,
+        "properties": {
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "tag": {
+            "pattern": "^[A-Z0-9_]{1,16}$",
+            "title": "Tag",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 256,
+            "title": "Value",
+            "type": "string"
+          },
+          "status": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Status",
+            "type": "array"
+          },
+          "raw": {
+            "maxLength": 2048,
+            "title": "Raw",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observed_at",
+          "tag",
+          "value",
+          "status",
+          "raw"
+        ],
+        "title": "StationReading",
+        "type": "object"
+      },
+      "StationReadingBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/StationReading"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Readings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "readings"
+        ],
+        "title": "StationReadingBatch",
         "type": "object"
       }
     },

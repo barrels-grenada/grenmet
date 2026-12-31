@@ -47,6 +47,7 @@ export default async function DashEventsPage() {
       event={remembered}
       eventName={organiser.name}
       organisers={managed.organisers}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     >
       <div className="mx-auto max-w-6xl space-y-6">

@@ -1,12 +1,13 @@
 import "server-only";
 
-import type { EffectiveAccess } from "@barrelsgd/api-client";
+import type { EffectiveAccess, TicketKind } from "@barrelsgd/api-client";
 import { cache } from "react";
 import {
   exchangeSessionForAccessToken,
   readMyAccess,
   readSessionCookie,
 } from "@/lib/server-session";
+import { ticketLists } from "@/lib/tickets/menu";
 
 /** The airport services a person gets in the menu. */
 export interface ServiceRights {
@@ -14,6 +15,10 @@ export interface ServiceRights {
   readonly janitor: boolean;
   readonly janitorProblems: boolean;
   readonly stores: boolean;
+  /** Everybody with an employment record, once tickets are switched on. */
+  readonly tickets: boolean;
+  readonly ticketsComputers: boolean;
+  readonly ticketsOther: boolean;
 }
 
 export const NO_SERVICES: ServiceRights = {
@@ -21,13 +26,19 @@ export const NO_SERVICES: ServiceRights = {
   janitor: false,
   janitorProblems: false,
   stores: false,
+  tickets: false,
+  ticketsComputers: false,
+  ticketsOther: false,
 };
 
 export const hasServices = (rights: ServiceRights | null) =>
-  rights !== null && (rights.bus || rights.janitor || rights.stores);
+  rights !== null &&
+  (rights.bus || rights.janitor || rights.stores || rights.tickets);
 
 export function serviceRights(
-  access: Pick<EffectiveAccess, "all_scope_permission_keys" | "is_superuser">
+  access: Pick<EffectiveAccess, "all_scope_permission_keys" | "is_superuser">,
+  /** The person's team lists; null without tickets (`ticketLists`). */
+  lists: ReadonlySet<TicketKind> | null = null
 ): ServiceRights {
   // The API opens these with a grant for everybody only: a role that somebody holds for
   // themselves or one department would show an entry whose page refuses them.
@@ -40,6 +51,9 @@ export function serviceRights(
     janitor,
     janitorProblems: janitor && may("janitorial.shifts.manage"),
     stores: may("stores.view"),
+    tickets: lists !== null,
+    ticketsComputers: lists?.has("computers") === true,
+    ticketsOther: lists?.has("other") === true,
   };
 }
 
@@ -56,7 +70,11 @@ export const readServiceRights = cache(
         secret,
         false
       );
-      return serviceRights(await readMyAccess(access_token));
+      const [access, lists] = await Promise.all([
+        readMyAccess(access_token),
+        ticketLists(access_token),
+      ]);
+      return serviceRights(access, lists);
     } catch {
       return null;
     }

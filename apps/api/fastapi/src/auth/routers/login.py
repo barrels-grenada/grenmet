@@ -74,6 +74,7 @@ from src.auth.schemas import (
     SessionAccessTokenResponse,
     SessionLoginRequest,
     SessionLoginResponse,
+    SessionLogoutRequest,
     SessionPublic,
     SessionTokenRequest,
     SessionUserPublic,
@@ -549,19 +550,32 @@ async def refresh_session(
         "Revoke the current persisted session. This endpoint is idempotent. For a "
         "staff app it ends the whole sign-in of this browser: the account session "
         "and every app opened from it. For the account session it ends the staff apps "
-        "opened from it. Other browsers and devices stay signed in."
+        "opened from it. With `this_device` it ends everything the person opened in "
+        "this browser. Other browsers and devices stay signed in."
     ),
 )
-async def logout_session(session: SessionDep, body: SessionTokenRequest) -> Message:
+async def logout_session(session: SessionDep, body: SessionLogoutRequest) -> Message:
     """Revoke a single persisted session."""
     db_session = await service.get_session_by_secret(
         session=session, session_secret=body.session_token
     )
     if db_session:
         was_live = db_session.revoked_at is None
-        await sessions.end_sign_in(session=session, db_session=db_session)
+        if body.next_session_token is not None and not body.this_device:
+            ended = await sessions.replace_sign_in(
+                session=session,
+                db_session=db_session,
+                successor=await service.get_session_by_secret(
+                    session=session, session_secret=body.next_session_token
+                ),
+            )
+        else:
+            ended = await sessions.end_sign_in(
+                session=session, db_session=db_session, this_device=body.this_device
+            )
         user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
-        if was_live and user is not None:
+        # Also when a session that had ended before still ended others.
+        if (was_live or ended) and user is not None:
             await record_auth_event(
                 session,
                 user,

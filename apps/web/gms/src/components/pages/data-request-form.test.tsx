@@ -247,7 +247,10 @@ describe("DataRequestForm", () => {
     );
 
     await user.click(send);
-    expect(await screen.findByRole("status")).toHaveTextContent("Thank you");
+    const thanks = await screen.findByRole("status");
+    expect(thanks).toHaveTextContent("Thank you");
+    // The form was longer than the screen: focus brings the message into view.
+    await waitFor(() => expect(thanks).toHaveFocus());
   });
 
   it("shows the server's message when sending fails", async () => {

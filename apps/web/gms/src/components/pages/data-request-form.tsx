@@ -255,6 +255,7 @@ function DataRequestFields({
   const [state, setState] = useState<FormState>({ status: "idle" });
   const [signedOut, setSignedOut] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const successRef = useRef<HTMLParagraphElement>(null);
 
   function fail(message: string) {
     setState({ status: "error", message });
@@ -296,6 +297,8 @@ function DataRequestFields({
       }
       form.reset();
       setState({ status: "success" });
+      // The long form goes away, so on a phone the message would be above the screen.
+      requestAnimationFrame(() => successRef.current?.focus());
     } catch (error) {
       reportError(error, "gms-data-request");
       fail("Could not reach the server. Please try again.");
@@ -305,8 +308,10 @@ function DataRequestFields({
   if (state.status === "success") {
     return (
       <p
-        className="ui-note text-body-base text-gm-heading border-l-4 px-4 py-3"
+        className="ui-note text-body-base text-gm-heading scroll-mt-32 border-l-4 px-4 py-3"
+        ref={successRef}
         role="status"
+        tabIndex={-1}
       >
         Thank you. We have received your request and sent a confirmation to your
         email address. We will reply by email.

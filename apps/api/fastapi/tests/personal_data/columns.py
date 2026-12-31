@@ -28,7 +28,9 @@ PERSON = re.compile(
 FREE = re.compile(
     r"(^|_)(note|notes|comment|comments|message|body|reason|description|details|text|remarks?"
     r"|payload|changes|snapshot|answers|data|meta|metadata|props|context|content|summary"
-    r"|reply|response|caption|alt|pdf|raw|html|statement|params)(_|$)",
+    r"|reply|response|caption|alt|pdf|raw|html|statement|params)(_|$)"
+    # What somebody reported or did, as in the staff tickets.
+    r"|^what$",
     re.I,
 )
 #: Columns of these types hold a value; a UUID or integer link does not.

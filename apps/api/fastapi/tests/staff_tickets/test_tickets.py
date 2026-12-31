@@ -9,10 +9,10 @@ import pytest
 from sqlalchemy import event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import RoleAssignmentScope
+from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
 from src.feature_flags import service as flags
 from src.staff.models import EmploymentRecord, EmploymentStatus, Organisation
-from src.staff_tickets import access
+from src.staff_tickets import access, service
 from src.staff_tickets.models import Ticket, TicketEvent
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -517,3 +517,69 @@ async def test_old_closed_tickets_go_with_their_history(
         .where(TicketEvent.ticket_id == old_id)
     )
     assert events == 0
+
+
+async def test_too_many_in_an_hour(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    technician, reporter = await staff(db_async, IT), await staff(db_async)
+    sent = form()
+    first = await async_client.post(API, headers=auth(reporter), json=sent)
+    ticket = first.json()
+
+    async def no_more(*_args: object) -> bool:
+        return False
+
+    monkeypatch.setattr(service, "hit_within", no_more)
+    new = await async_client.post(API, headers=auth(reporter), json=form())
+    assert new.status_code == 429
+    # The same form again is no new ticket, so it still answers the first one.
+    again = await async_client.post(API, headers=auth(reporter), json=sent)
+    assert (again.status_code, again.json()["id"]) == (201, ticket["id"])
+    for name, body in (
+        ("assign", {"person_id": str(technician.id)}),
+        ("pass-on", {"kind": "other"}),
+        ("finish", {"text": "Done"}),
+    ):
+        # Somebody has to be there for the other kind.
+        await staff(db_async, DUTY)
+        refused = await step(async_client, technician, ticket, name, **body)
+        assert refused.status_code == 429, name
+
+
+@pytest.mark.parametrize("ends", ["role", "job"])
+async def test_what_ends_during_the_wait_for_the_lock_counts(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    ends: str,
+) -> None:
+    technician = await staff(db_async, IT)
+    ticket = await reported(async_client, await staff(db_async))
+    known = access.context_for
+
+    async def then_it_ends(session: AsyncSession, user: User) -> access.Context:
+        ctx = await known(session, user)
+        if ends == "role":
+            await session.execute(
+                update(UserRoleAssignment)
+                .where(UserRoleAssignment.user_id == user.id)
+                .values(effective_to=utc_now() - timedelta(minutes=1))
+            )
+        else:
+            await session.execute(
+                update(EmploymentRecord)
+                .where(EmploymentRecord.user_id == user.id)
+                .values(status=EmploymentStatus.INACTIVE)
+            )
+        return ctx
+
+    monkeypatch.setattr(access, "context_for", then_it_ends)
+    refused = await step(async_client, technician, ticket, "finish", text="Done")
+    assert refused.status_code == 403
+    stored = await db_async.scalar(
+        select(Ticket.state).where(Ticket.id == uuid.UUID(ticket["id"]))
+    )
+    assert stored == "received"

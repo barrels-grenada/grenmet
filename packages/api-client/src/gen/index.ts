@@ -29981,6 +29981,7 @@ export {
   staffTicketsAssignStatus404Schema,
   staffTicketsAssignStatus409Schema,
   staffTicketsAssignStatus422Schema,
+  staffTicketsAssignStatus429Schema,
 } from "./zod/staffTicketsAssignSchema.js";
 export {
   staffTicketsFinishBodySchema,
@@ -29994,6 +29995,7 @@ export {
   staffTicketsFinishStatus404Schema,
   staffTicketsFinishStatus409Schema,
   staffTicketsFinishStatus422Schema,
+  staffTicketsFinishStatus429Schema,
 } from "./zod/staffTicketsFinishSchema.js";
 export {
   staffTicketsGetOptionsErrorSchema,
@@ -30067,6 +30069,7 @@ export {
   staffTicketsPassOnStatus404Schema,
   staffTicketsPassOnStatus409Schema,
   staffTicketsPassOnStatus422Schema,
+  staffTicketsPassOnStatus429Schema,
 } from "./zod/staffTicketsPassOnSchema.js";
 export {
   staffTicketsReopenBodySchema,
@@ -30080,6 +30083,7 @@ export {
   staffTicketsReopenStatus404Schema,
   staffTicketsReopenStatus409Schema,
   staffTicketsReopenStatus422Schema,
+  staffTicketsReopenStatus429Schema,
 } from "./zod/staffTicketsReopenSchema.js";
 export {
   staffTicketsReportBodySchema,
@@ -30105,6 +30109,7 @@ export {
   staffTicketsWithdrawStatus404Schema,
   staffTicketsWithdrawStatus409Schema,
   staffTicketsWithdrawStatus422Schema,
+  staffTicketsWithdrawStatus429Schema,
 } from "./zod/staffTicketsWithdrawSchema.js";
 export {
   staffTicketsWriteBodySchema,

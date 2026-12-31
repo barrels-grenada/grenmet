@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { staffTicketsReopen } from "../clients/staffTicketsReopen.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TicketDetailPublic } from "../models/TicketDetailPublic.js";
 import type { TicketReopen } from "../models/TicketReopen.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StaffTicketsReopenStatus429 = ApiError | ErrorMessage;
 
 type StaffTicketsReopenOptions = {
   body: TicketReopen;
@@ -40,7 +43,12 @@ export function staffTicketsReopenMutationOptions<TContext = unknown>(
   return mutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsReopenStatus429
     >,
     StaffTicketsReopenOptions,
     TContext
@@ -67,7 +75,12 @@ export function useStaffTicketsReopen<TContext>(
     mutation?: UseMutationOptions<
       TicketDetailPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | StaffTicketsReopenStatus429
       >,
       StaffTicketsReopenOptions,
       TContext
@@ -96,7 +109,12 @@ export function useStaffTicketsReopen<TContext>(
   ) as UseMutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsReopenStatus429
     >,
     StaffTicketsReopenOptions,
     TContext
@@ -105,7 +123,12 @@ export function useStaffTicketsReopen<TContext>(
   return useMutation<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsReopenStatus429
     >,
     StaffTicketsReopenOptions,
     TContext
@@ -119,7 +142,12 @@ export function useStaffTicketsReopen<TContext>(
   ) as UseMutationResult<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsReopenStatus429
     >,
     StaffTicketsReopenOptions,
     TContext

@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TicketDetailPublic } from "../models/TicketDetailPublic.js";
 import type { TicketFinish } from "../models/TicketFinish.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -22,6 +23,7 @@ type StaffTicketsFinishResponses = {
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;
+  "429": ApiError | ErrorMessage;
 };
 
 /**

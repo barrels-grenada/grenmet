@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -17,6 +17,7 @@ from src.hr.roster.models import (
     ShiftCategory,
 )
 from src.notifications.models import Notification
+from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.utils.timezones import local_today
 from tests.staff_tickets.support import (
     API,
@@ -179,3 +180,65 @@ async def test_passing_on_and_opening_again_tell_the_team(
     done = await step(async_client, technician, seen, "finish", text="Done")
     await step(async_client, reporter, done.json(), "reopen", text="Still broken")
     assert (await told(db_async, technician))[-1] == "staff_tickets.reopened"
+
+
+async def test_the_only_duty_manager_on_shift_reports_and_the_others_hear(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    on_shift, at_home = await staff(db_async, DUTY), await staff(db_async, DUTY)
+    await rostered(db_async, on_shift)
+
+    async def these(*_args: object) -> set[uuid.UUID]:
+        return {on_shift.id, at_home.id}
+
+    # Duty managers of other tests may be on shift.
+    monkeypatch.setattr("src.staff_tickets.access.team_of", these)
+    await reported(async_client, on_shift, "other")
+    assert await told(db_async, on_shift) == []
+    assert await told(db_async, at_home) == ["staff_tickets.received"]
+
+
+async def leave(db: AsyncSession, user: User) -> None:
+    await db.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == user.id)
+        .values(status=EmploymentStatus.INACTIVE)
+    )
+    await db.commit()
+
+
+async def test_who_left_hears_nothing_more(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    technician, reporter = await staff(db_async, IT), await staff(db_async)
+    ticket = await reported(async_client, reporter)
+    await leave(db_async, reporter)
+    said = await async_client.post(
+        f"{API}/{ticket['id']}/messages",
+        headers=auth(technician),
+        json=message("Which printer?"),
+    )
+    assert said.status_code == 201
+    await step(async_client, technician, ticket, "finish", text="Done")
+    assert await told(db_async, reporter) == []
+
+
+async def test_a_team_role_without_a_job_there_counts_for_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    technician, gone = await staff(db_async, IT), await staff(db_async, IT)
+    await leave(db_async, gone)
+    ticket = await reported(async_client, await staff(db_async))
+    assert await told(db_async, gone) == []
+    people = await async_client.get(
+        f"{API}/team/computers/people", headers=auth(technician)
+    )
+    listed = {row["id"] for row in people.json()["data"]}
+    assert str(technician.id) in listed
+    assert str(gone.id) not in listed
+    given = await step(
+        async_client, technician, ticket, "assign", person_id=str(gone.id)
+    )
+    assert given.status_code == 409

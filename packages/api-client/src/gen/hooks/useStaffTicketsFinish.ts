@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { staffTicketsFinish } from "../clients/staffTicketsFinish.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TicketDetailPublic } from "../models/TicketDetailPublic.js";
 import type { TicketFinish } from "../models/TicketFinish.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StaffTicketsFinishStatus429 = ApiError | ErrorMessage;
 
 type StaffTicketsFinishOptions = {
   body: TicketFinish;
@@ -40,7 +43,12 @@ export function staffTicketsFinishMutationOptions<TContext = unknown>(
   return mutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsFinishStatus429
     >,
     StaffTicketsFinishOptions,
     TContext
@@ -67,7 +75,12 @@ export function useStaffTicketsFinish<TContext>(
     mutation?: UseMutationOptions<
       TicketDetailPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | StaffTicketsFinishStatus429
       >,
       StaffTicketsFinishOptions,
       TContext
@@ -96,7 +109,12 @@ export function useStaffTicketsFinish<TContext>(
   ) as UseMutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsFinishStatus429
     >,
     StaffTicketsFinishOptions,
     TContext
@@ -105,7 +123,12 @@ export function useStaffTicketsFinish<TContext>(
   return useMutation<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsFinishStatus429
     >,
     StaffTicketsFinishOptions,
     TContext
@@ -119,7 +142,12 @@ export function useStaffTicketsFinish<TContext>(
   ) as UseMutationResult<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsFinishStatus429
     >,
     StaffTicketsFinishOptions,
     TContext

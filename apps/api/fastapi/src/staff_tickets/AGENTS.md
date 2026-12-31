@@ -3,7 +3,7 @@
 **Owner:** Barrels platform, for airport staff (#5245). What staff report as broken, missing or unclear, and its way to done. Contract: `docs/api/staff-tickets-reference.md`. Not `ticketing`: that sells tickets to events.
 
 - **The airport's choices are in `kinds.py`:** which kinds, which team each goes to, who of a team hears, how long a closed ticket stays. Change them there only.
-- **Who:** the organisation comes from the employment record (`access.context_for`). Reporting needs no key. A team is everybody with its key for the whole organisation; a grant for a department or oneself opens nothing.
+- **Who:** the organisation comes from the employment record (`access.context_for`). Reporting needs no key. A team is everybody with its key for the whole organisation; a grant for a department or oneself opens nothing, and `team_of` leaves out who is not employed there.
 - **Who sees it:** `access.may_open` only. Everybody else gets 404, also on every step. Passing a ticket on takes it out of the old team's sight.
 - **A ticket nobody would read is refused** (409): a kind is open only while somebody holds its role.
 - **"Something else"** goes to the duty managers on shift. The roster is HR's: ask `src/staff/on_shift.py`, never HR. When it names none, all of them hear.

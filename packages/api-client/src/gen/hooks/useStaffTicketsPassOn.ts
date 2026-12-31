@@ -12,11 +12,14 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { staffTicketsPassOn } from "../clients/staffTicketsPassOn.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TicketDetailPublic } from "../models/TicketDetailPublic.js";
 import type { TicketPassOn } from "../models/TicketPassOn.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type StaffTicketsPassOnStatus200 = TicketDetailPublic | null;
+
+type StaffTicketsPassOnStatus429 = ApiError | ErrorMessage;
 
 type StaffTicketsPassOnOptions = {
   body: TicketPassOn;
@@ -42,7 +45,12 @@ export function staffTicketsPassOnMutationOptions<TContext = unknown>(
   return mutationOptions<
     StaffTicketsPassOnStatus200,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsPassOnStatus429
     >,
     StaffTicketsPassOnOptions,
     TContext
@@ -69,7 +77,12 @@ export function useStaffTicketsPassOn<TContext>(
     mutation?: UseMutationOptions<
       StaffTicketsPassOnStatus200,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | StaffTicketsPassOnStatus429
       >,
       StaffTicketsPassOnOptions,
       TContext
@@ -98,7 +111,12 @@ export function useStaffTicketsPassOn<TContext>(
   ) as UseMutationOptions<
     StaffTicketsPassOnStatus200,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsPassOnStatus429
     >,
     StaffTicketsPassOnOptions,
     TContext
@@ -107,7 +125,12 @@ export function useStaffTicketsPassOn<TContext>(
   return useMutation<
     StaffTicketsPassOnStatus200,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsPassOnStatus429
     >,
     StaffTicketsPassOnOptions,
     TContext
@@ -121,7 +144,12 @@ export function useStaffTicketsPassOn<TContext>(
   ) as UseMutationResult<
     StaffTicketsPassOnStatus200,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsPassOnStatus429
     >,
     StaffTicketsPassOnOptions,
     TContext

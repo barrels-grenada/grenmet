@@ -20,6 +20,7 @@ _U = SubscriptionStatus.UNSUBSCRIBED
 EXPECTED_MOVES: dict[str, tuple[frozenset[SubscriptionStatus], SubscriptionStatus]] = {
     "resubscribe": (frozenset({_U}), _P),
     "confirm": (frozenset({_P}), _C),
+    "ask_again": (frozenset({_C}), _P),
     "unsubscribe": (frozenset({_P, _C}), _U),
 }
 

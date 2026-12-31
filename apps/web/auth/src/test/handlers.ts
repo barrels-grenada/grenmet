@@ -5,6 +5,7 @@ const BASE = "http://localhost:8000/api/v1";
 const ACCESS_TOKEN = `${BASE}/auth/sessions/access-token`;
 const LOGOUT = `${BASE}/auth/sessions/logout`;
 const LOGOUT_ALL = `${BASE}/auth/sessions/logout-all`;
+const SESSIONS = `${BASE}/auth/sessions`;
 
 const SESSION_SUCCESS = {
   session_token: "tok_test_abc123",
@@ -32,36 +33,47 @@ const SESSION_SUCCESS = {
   },
 };
 
-export const signInSuccess = http.post(`${BASE}/auth/sessions`, () =>
+export const signInSuccess = http.post(SESSIONS, () =>
   HttpResponse.json(SESSION_SUCCESS)
 );
 
-export const signInMalformedResponse = http.post(`${BASE}/auth/sessions`, () =>
+export const signInMalformedResponse = http.post(SESSIONS, () =>
   HttpResponse.json({
     ...SESSION_SUCCESS,
     session_expires_at: "2026-09-20T19:13:54+0000",
   })
 );
 
-export const signInBadCredentials = http.post(`${BASE}/auth/sessions`, () =>
+export const signInBadCredentials = http.post(SESSIONS, () =>
   HttpResponse.json({ detail: "Incorrect email or password" }, { status: 400 })
 );
 
-export const signInMfaRequired = http.post(`${BASE}/auth/sessions`, () =>
+export const signInMfaRequired = http.post(SESSIONS, () =>
   HttpResponse.json(
     { detail: "Two-factor authentication code required or invalid" },
     { status: 400 }
   )
 );
 
-export const signInAwaitingApproval = http.post(`${BASE}/auth/sessions`, () =>
+export const signInAwaitingApproval = http.post(SESSIONS, () =>
   HttpResponse.json(
     { detail: "Your registration is awaiting administrator approval" },
     { status: 403 }
   )
 );
 
-export const signInServiceDown = http.post(`${BASE}/auth/sessions`, () =>
+export const signInClosedAccount = http.post(SESSIONS, () =>
+  HttpResponse.json(
+    {
+      code: "account_closed",
+      detail: "This account is closed.",
+      restorable_until: "2027-01-31T02:30:00Z",
+    },
+    { status: 403 }
+  )
+);
+
+export const signInServiceDown = http.post(SESSIONS, () =>
   HttpResponse.error()
 );
 

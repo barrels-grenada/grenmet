@@ -1,4 +1,5 @@
 import { ResponseError } from "@barrelsgd/api-client";
+import { AuthApiError } from "@barrelsgd/auth";
 import { describe, expect, it } from "vitest";
 import {
   BROWSER_MISMATCH_DETAIL,
@@ -35,6 +36,27 @@ describe("classifyGoogleFailure", () => {
     expect(
       classifyGoogleFailure(apiError(403, { detail: API_NO_ACCOUNT_SENTENCE }))
     ).toBe("no-account");
+  });
+
+  // What the real call throws: lib/modern-auth.ts goes through @barrelsgd/auth.
+  it("reads the refusals that the auth transport throws", () => {
+    expect(
+      classifyGoogleFailure(new AuthApiError(403, API_NO_ACCOUNT_SENTENCE))
+    ).toBe("no-account");
+    expect(
+      classifyGoogleFailure(new AuthApiError(400, STATE_EXPIRED_DETAIL))
+    ).toBe("expired");
+    expect(classifyGoogleFailure(new AuthApiError(503, "down"))).toBe(
+      "unexpected"
+    );
+  });
+
+  it("knows a closed account by its code, not its sentence", () => {
+    expect(
+      classifyGoogleFailure(
+        new AuthApiError(403, "Any words", [], "account_closed")
+      )
+    ).toBe("closed");
   });
 
   it("does not treat the same detail on another status as no account", () => {

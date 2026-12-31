@@ -22,6 +22,7 @@ from src.domains import installed, job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
 from src.redis_config import redis_config
 from src.telemetry import sentry_options
+from src.worker.closed_accounts import sweep_closed_accounts
 from src.worker.config import worker_settings
 from src.worker.cron_monitor import monitored
 
@@ -46,6 +47,7 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         "src.notifications.scheduler",
         "src.billing.reminders",
         "src.worker.retention",
+        "src.auth.closures",
         "src.worker.outbox_health",
         "src.outbox",
         "src.auth.outbox_handlers",
@@ -638,6 +640,7 @@ class WorkerSettings:
         sweep_booking_uploads,
         backfill_erased_contact_copies,
         purge_superuser_invitations,
+        sweep_closed_accounts,
         check_alert_outbox,
         check_outbox_backlog,
         fetch_marine_environment,
@@ -692,6 +695,8 @@ class WorkerSettings:
         cron(sweep_booking_uploads, minute=20, run_at_startup=False),
         # Superuser invitations ended over 90 days ago, 04:25 UTC (00:25 Grenada).
         cron(purge_superuser_invitations, hour=4, minute=25, run_at_startup=False),
+        # Closed accounts (#5140): the reminder, and the wipe on the final date, hourly.
+        cron(sweep_closed_accounts, minute=52, run_at_startup=False),
         # Is the email outbox draining? Every 15 minutes.
         cron(check_alert_outbox, minute={0, 15, 30, 45}, run_at_startup=False),
         # Dead and overdue rows in the platform outbox, every 15 minutes.

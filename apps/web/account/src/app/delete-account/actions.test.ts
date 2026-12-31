@@ -55,7 +55,7 @@ vi.mock("@/lib/auth-config", () => ({
 vi.mock("@/lib/session", () => ({ getSession: mocks.session }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 
-import { DELETE_IDLE } from "@/lib/delete-account";
+import { DELETE_IDLE, DELETE_UNKNOWN } from "@/lib/delete-account";
 import {
   confirmItsYouAction,
   deleteMyAccountAction,
@@ -104,6 +104,51 @@ describe("deleteMyAccountAction", () => {
     });
     expect(mocks.del).not.toHaveBeenCalled();
     expect(mocks.clear).not.toHaveBeenCalled();
+  });
+
+  it("lands on the page with the final date when the account can be restored", async () => {
+    apiAnswers(
+      Promise.resolve({
+        message: "Your account is closed",
+        restorable_until: "2027-01-31T02:30:00Z",
+      })
+    );
+    await expect(
+      deleteMyAccountAction(DELETE_IDLE, form("DELETE"))
+    ).rejects.toThrow(
+      "REDIRECT /account-deleted?until=2027-01-31T02%3A30%3A00Z"
+    );
+    expect(mocks.clear).toHaveBeenCalledOnce();
+  });
+
+  it("sends the days the page promised, and says when they are gone", async () => {
+    const gone = "What deleting does has changed, and nothing was deleted.";
+    apiAnswers(Promise.reject(new FakeResponseError(409, { detail: gone })));
+    const data = form("DELETE");
+    data.set("restore_days", "30");
+    expect(await deleteMyAccountAction(DELETE_IDLE, data)).toEqual({
+      message: gone,
+      status: "error",
+    });
+    expect(mocks.del).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { erase_business_contacts: false, restore_days: 30 },
+      })
+    );
+    expect(mocks.clear).not.toHaveBeenCalled();
+  });
+
+  it("sends 0 too: the page said that it cannot be undone", async () => {
+    const data = form("DELETE");
+    data.set("restore_days", "0");
+    await expect(deleteMyAccountAction(DELETE_IDLE, data)).rejects.toThrow(
+      REDIRECTED
+    );
+    expect(mocks.del).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { erase_business_contacts: false, restore_days: 0 },
+      })
+    );
   });
 
   it("deletes with the person's own token, then clears the cookie and lands on the public page", async () => {
@@ -168,7 +213,7 @@ describe("deleteMyAccountAction", () => {
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "error",
-      message: "Your account could not be deleted. Try again in a moment.",
+      message: DELETE_UNKNOWN,
     });
     expect(mocks.report).toHaveBeenCalledTimes(1);
   });
@@ -293,7 +338,7 @@ describe("deleteMyAccountAction", () => {
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "error",
-      message: "Your account could not be deleted. Try again in a moment.",
+      message: DELETE_UNKNOWN,
     });
     expect(mocks.report).toHaveBeenCalledWith(
       expect.any(Error),

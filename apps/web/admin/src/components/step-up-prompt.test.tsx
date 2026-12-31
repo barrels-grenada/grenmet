@@ -80,6 +80,35 @@ describe("StepUpPrompt", () => {
     });
   });
 
+  it("takes another code when a confirmation has run out and the address stays the same", async () => {
+    actions.verifyStepUpAction.mockResolvedValue({
+      outcome: "verified",
+      minutes: 10,
+    });
+    const { rerender } = render(<StepUpPrompt code={STEP_UP_NOTICE} />);
+    const enter = (code: string) => {
+      fireEvent.change(screen.getByLabelText("Authenticator code"), {
+        target: { value: code },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    };
+    enter("123456");
+    const again = await screen.findByRole("button", {
+      name: "Enter another code",
+    });
+    expect(screen.queryByLabelText("Authenticator code")).toBeNull();
+
+    // The next refusal redirects to the address that is already open.
+    rerender(<StepUpPrompt code={STEP_UP_NOTICE} />);
+    fireEvent.click(again);
+
+    expect(screen.getByLabelText("Authenticator code")).toHaveFocus();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    enter("654321");
+    await screen.findByRole("button", { name: "Enter another code" });
+    expect(actions.verifyStepUpAction).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the form again for the next refusal after a Cancel", () => {
     const { rerender } = render(<StepUpPrompt code={STEP_UP_NOTICE} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

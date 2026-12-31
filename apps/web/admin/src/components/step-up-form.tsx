@@ -1,7 +1,14 @@
 "use client";
 
 import type { RefObject } from "react";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import {
   startPasskeyStepUpAction,
   verifyStepUpAction,
@@ -27,6 +34,10 @@ interface StepUpFormProps {
   readonly attempt?: unknown;
   /** Called on Cancel after the form hides, for a host that owns the dismissal. */
   readonly onCancel?: () => void;
+  /** Called when the code was right, for a host that shows the refusal itself. */
+  readonly onVerified?: () => void;
+  /** False for an action of superusers only: the API takes no passkey for those. */
+  readonly passkey?: boolean;
 }
 
 /**
@@ -56,10 +67,16 @@ function restoreFocus(opener: Element | null) {
  * for a second refusal may find the body. Both keep the opener already known.
  */
 function StepUpCodeForm({
+  offerPasskey,
+  onAgain,
   onDismiss,
+  onVerified,
   opener,
 }: {
+  readonly onAgain: () => void;
+  readonly offerPasskey: boolean;
   readonly onDismiss: () => void;
+  readonly onVerified?: () => void;
   readonly opener: RefObject<HTMLElement | null>;
 }) {
   const [state, action, pending] = useActionState<StepUpFormState, FormData>(
@@ -89,6 +106,15 @@ function StepUpCodeForm({
 
   const message = stepUpMessage(state);
   const verified = state.outcome === "verified";
+  const tellHost = useEffectEvent(() => onVerified?.());
+
+  // The code did its work, so its field goes: back to the button to press again.
+  useEffect(() => {
+    if (!verified) return;
+    tellHost();
+    restoreFocus(opener.current);
+  }, [opener, verified]);
+
   // One alert region for both ways of confirming, so a screen reader hears one.
   const problem = message && !verified ? message : stepUpMessage(passkey);
 
@@ -111,49 +137,61 @@ function StepUpCodeForm({
       <h2 className="font-semibold" id={headingId}>
         Confirm it's you
       </h2>
-      <p className="text-muted-foreground" id={hintId}>
-        This change needs a current code from your authenticator app, or your
-        passkey. The action is not repeated for you.
-      </p>
-      <form
-        action={passkeyAction}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <button
-          className={BUTTON}
-          disabled={passkeyPending}
-          onClick={rememberPasskeyStepUp}
-          type="submit"
-        >
-          Use your passkey
-        </button>
-      </form>
-      <form action={action} className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1">
-          Authenticator code
-          <input
-            aria-describedby={hintId}
-            autoComplete="one-time-code"
-            className={FIELD}
-            inputMode="numeric"
-            minLength={6}
-            name="code"
-            pattern={STEP_UP_CODE_PATTERN}
-            ref={input}
-            required
-            type="text"
-          />
-        </label>
-        <button className={BUTTON} disabled={pending} type="submit">
-          Verify code
-        </button>
-        <button className={BUTTON} onClick={cancel} type="button">
-          Cancel
-        </button>
-      </form>
-      <div>
+      {verified ? null : (
+        <>
+          <p className="text-muted-foreground" id={hintId}>
+            This change needs a current code from your authenticator app
+            {offerPasskey ? ", or your passkey" : ""}. The action is not
+            repeated for you.
+          </p>
+          {offerPasskey ? (
+            <form
+              action={passkeyAction}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <button
+                className={BUTTON}
+                disabled={passkeyPending}
+                onClick={rememberPasskeyStepUp}
+                type="submit"
+              >
+                Use your passkey
+              </button>
+            </form>
+          ) : null}
+          <form action={action} className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1">
+              Authenticator code
+              <input
+                aria-describedby={hintId}
+                autoComplete="one-time-code"
+                className={FIELD}
+                inputMode="numeric"
+                minLength={6}
+                name="code"
+                pattern={STEP_UP_CODE_PATTERN}
+                ref={input}
+                required
+                type="text"
+              />
+            </label>
+            <button className={BUTTON} disabled={pending} type="submit">
+              Verify code
+            </button>
+            <button className={BUTTON} onClick={cancel} type="button">
+              Cancel
+            </button>
+          </form>
+        </>
+      )}
+      <div className="grid justify-items-start gap-2">
         <p role="status">{verified ? message : null}</p>
         <p role="alert">{problem ? `Problem: ${problem}` : null}</p>
+        {verified ? (
+          <button className={BUTTON} onClick={onAgain} type="button">
+            Enter another code
+          </button>
+        ) : null}
       </div>
     </section>
   );
@@ -163,12 +201,19 @@ function StepUpCodeForm({
  * A six-digit authenticator code for a step-up. It verifies the code and stays on
  * the page. It never repeats the action that needed the step-up: the user submits
  * that form again once the result says "Verified for N minutes" (the window the
- * API granted). Focus moves to the code input when it opens and on every new
- * refusal. The status and alert regions are always on the page and only filled
+ * API granted). The code field is gone by then, and focus is back where it was.
+ * "Enter another code" brings it back: a page that is redirected to its own address
+ * for the next refusal looks the same, so this form cannot see that the window ended.
+ * Focus moves to the code input when it opens and on every new refusal. The status and alert regions are always on the page and only filled
  * after a result, so screen readers announce it. Cancel hides the form and
  * returns focus to where it was.
  */
-export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
+export function StepUpForm({
+  attempt,
+  onCancel,
+  onVerified,
+  passkey = true,
+}: StepUpFormProps) {
   // A new attempt remounts the code form (`key`) and undoes a Cancel.
   const [current, setCurrent] = useState({
     attempt,
@@ -191,10 +236,20 @@ export function StepUpForm({ attempt, onCancel }: StepUpFormProps) {
     onCancel?.();
   }
 
+  function again() {
+    setCurrent((previous) => ({
+      ...previous,
+      generation: previous.generation + 1,
+    }));
+  }
+
   return (
     <StepUpCodeForm
       key={current.generation}
+      offerPasskey={passkey}
+      onAgain={again}
       onDismiss={dismiss}
+      onVerified={onVerified}
       opener={opener}
     />
   );

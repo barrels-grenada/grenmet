@@ -35,6 +35,7 @@ from src.staff.models import (
 )
 from src.staff.service import employment_complete, employment_for
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
 HR_SETUP_KEY = "hr.setup.manage"
 # Actions split out of ``hr.setup.manage`` (#3424); each needs its own key.
@@ -665,9 +666,32 @@ async def save_grade(
     return grade
 
 
+STAFF_OFFBOARD_CLOSED = (
+    "The owner deleted this account, and its staff access ended then. "
+    "If the person was hired again since, give that employment an end date."
+)
+
 # Shown on the HR route instead of the auth route's last-superuser text (#1491): an HR
 # manager must not learn that the target is the only superuser.
 STAFF_OFFBOARD_CONFLICT = "Offboarding conflicts with the current account state. Ask an administrator to review it."
+
+
+async def _left_to_end(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """An employment that runs on after today, or that would keep the wipe waiting."""
+    employment = await employment_for(session, user_id)
+    return employment is not None and (
+        employment.status != EmploymentStatus.TERMINATED
+        or employment.end_date is None
+        or employment.end_date > local_today()
+    )
+
+
+def _end_today(employment: EmploymentRecord) -> None:
+    """Today is the last day, so a closed account can be wiped from tomorrow on: only a
+    last day that has passed lets a deletion through (``require_no_live_employment``)."""
+    last_day = max(local_today(), employment.start_date or local_today())
+    if employment.end_date is None or employment.end_date > last_day:
+        employment.end_date = last_day
 
 
 async def offboard(
@@ -728,6 +752,16 @@ async def offboard(
         await staff_organisation_id(session, user_id),
         key=HR_OFFBOARD_KEY,
     )
+    from src.auth import closures
+
+    closed = await closures.pending(session, user_id) is not None
+    if (
+        closed
+        and credential.revoked_at is not None
+        and not await _left_to_end(session, user_id)
+    ):
+        # Not somebody hired again since: that access is still to be ended.
+        raise AppException(STAFF_OFFBOARD_CLOSED, 409)
     if user.is_superuser:
         # Deactivating a superuser needs what PATCH /auth/users/{id} needs: a superuser
         # with an authenticator whose session passed two-step sign-in (#1491). Anyone
@@ -760,6 +794,8 @@ async def offboard(
             # employment end alone.
             console_guard=TRUSTED,
         )
+        if closed:
+            _end_today(employment)
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
     await session.execute(
         delete(UserRoleAssignment).where(UserRoleAssignment.user_id == user_id)

@@ -92,6 +92,22 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the single-use verification link is the proof",
     (
         "POST",
+        "/auth/closed-account/code",
+    ): "asks for a code: same reply for every address, capped",
+    (
+        "POST",
+        "/auth/closed-account/check",
+    ): "carries its own proof: the emailed code and the authenticator",
+    (
+        "POST",
+        "/auth/closed-account/restore",
+    ): "carries its own proof: a one-use token from the check",
+    (
+        "POST",
+        "/auth/closed-account/wipe",
+    ): "carries its own proof: a one-use token from the check",
+    (
+        "POST",
         "/auth/email-code/start",
     ): "sign-in: the request carries its own proof (password, code, token or Google state)",
     (

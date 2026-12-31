@@ -4,18 +4,27 @@ import { isAuthApiError } from "@barrelsgd/auth";
 import type { Route } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { RestoreState } from "@/lib/restore-account-form";
+import {
+  nextRestoreState,
+  parseRestore,
+  RESTORE_REFUSED,
+  RESTORE_STEP_UP_MESSAGE,
+  SIGNED_OUT_MESSAGE,
+} from "@/lib/restore-account-form";
 import {
   getUser,
   grantRoleLink,
   listPeople,
   listRoleAssignments,
   readRole,
+  restoreClosedAccount,
   revokeRoleAssignment,
   revokeRoleLink,
 } from "@/lib/roles-api";
 import { refusedWrite } from "@/lib/roles-errors";
 import { isUuid } from "@/lib/roles-form";
-import { requireGate } from "@/lib/staff-gate";
+import { getSectionGate, requireGate } from "@/lib/staff-gate";
 
 // Plain role links and organisation assignments on one person. The API re-checks the
 // superuser, the authenticator and any step-up; refusals become fixed notice codes.
@@ -128,4 +137,41 @@ export async function revokeAssignmentAction(
   if (notice) back(path, notice);
   if (!isUuid(roleId)) back(path, "role-unverified");
   back(path, noticeAfterRevoke(await heldAfterChange(token, userId, roleId)));
+}
+
+/** Restore an account that its owner closed (#5140). A refusal keeps what was typed. */
+export async function restoreAccountAction(
+  previous: RestoreState,
+  formData: FormData
+): Promise<RestoreState> {
+  const userId = readField(formData, "user_id");
+  if (!isUuid(userId)) back("/people", "not-found");
+  const path = `/people/${userId}`;
+  const parsed = parseRestore(formData);
+  if (!parsed.ok) {
+    return nextRestoreState(previous, parsed.values, parsed.message);
+  }
+  const gate = await getSectionGate(path);
+  if (gate.status === "signed-out") {
+    return nextRestoreState(previous, parsed.values, SIGNED_OUT_MESSAGE);
+  }
+  if (gate.status !== "staff") redirect("/");
+  try {
+    await restoreClosedAccount(gate.accessToken, userId, parsed.choices);
+  } catch (error) {
+    if (isAuthApiError(error) && error.status === 401) {
+      return nextRestoreState(previous, parsed.values, SIGNED_OUT_MESSAGE);
+    }
+    const refused = refusedWrite(error, "admin-people");
+    const status = isAuthApiError(error) ? error.status : 0;
+    return nextRestoreState(
+      previous,
+      parsed.values,
+      refused.stepUp
+        ? RESTORE_STEP_UP_MESSAGE
+        : (RESTORE_REFUSED[status] ?? refused.message),
+      refused.stepUp
+    );
+  }
+  back(path, "account-restored");
 }

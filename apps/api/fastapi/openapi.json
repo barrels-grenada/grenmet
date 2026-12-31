@@ -960,7 +960,7 @@
           "users"
         ],
         "summary": "Delete current user",
-        "description": "Delete currently authenticated user account. The account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
+        "description": "Delete currently authenticated user account. While `GET /auth/users/me/deletion-terms` says `restore_days` above 0 the account is closed and signed out everywhere, and wiped after that many days unless its owner restores it (`/auth/closed-account`); `restorable_until` says until when. With 0 it is wiped at once. A wiped account is anonymised, not removed. Refused with 403 while the person is still employed: contact HR first. Needs a recent sign-in: the session must have been signed in to in the last 10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. Businesses keep their own contact records of the person, unlinked; send `erase_business_contacts: true` to ask that every one be erased now as well.",
         "operationId": "authDeleteUserMe",
         "requestBody": {
           "content": {
@@ -980,7 +980,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "$ref": "#/components/schemas/DeletedAccount"
                 }
               }
             }
@@ -997,6 +997,16 @@
           },
           "403": {
             "description": "Superuser cannot delete own account, the person is still employed (contact HR first), or the sign-in is more than 10 minutes old (`code: recent_sign_in_required`: sign in again)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Other days to restore it than the person was shown",
             "content": {
               "application/json": {
                 "schema": {
@@ -2159,6 +2169,63 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/deletion-terms": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "What deleting your account does",
+        "description": "How many days a deleted account can be restored. 0: it is wiped at once and nothing brings it back.",
+        "operationId": "authGetDeletionTerms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionTerms"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users/me/export": {
       "post": {
         "tags": [
@@ -2404,7 +2471,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). `restore_closure_id` is needed for it and names the closing that the administrator was shown (409 otherwise). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -92926,6 +92993,326 @@
         }
       }
     },
+    "/api/v1/auth/closed-account/code": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Send a code for a closed account",
+        "description": "Emails a 6-digit code when this address has an account that its owner closed and can still restore. The reply is the same for every address.",
+        "operationId": "authSendClosedAccountCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosedAccountCodeStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsendclosedaccountcode"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/closed-account/check": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Prove that a closed account is yours",
+        "description": "Checks the emailed code and, when the account uses one, the authenticator or recovery code. Without the second it answers 400 with `code: second_step_required` and the emailed code stays usable. The reply holds a proof for restore or wipe, good once and for ten minutes. It signs nobody in.",
+        "operationId": "authCheckClosedAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosedAccountCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosedAccountPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong or expired code, or `second_step_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account can no longer be restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authcheckclosedaccount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/closed-account/restore": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Restore a closed account",
+        "description": "Opens the account again with its details. It signs nobody in, and access that others had given (staff roles, organisations with another owner) does not come back. `closed_by_someone_else` also removes the password, passkeys and Google sign-in, so that only an emailed code opens the account.",
+        "operationId": "authRestoreClosedAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosedAccountRestore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The proof expired or was used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account can no longer be restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authrestoreclosedaccount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/closed-account/wipe": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Delete a closed account now",
+        "description": "Deletes the personal details at once instead of on the final date. Nothing can bring them back.",
+        "operationId": "authWipeClosedAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosedAccountWipe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The proof expired or was used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account can no longer be restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authwipeclosedaccount"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The person is employed: ask HR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The daily reminders are being written, and nothing was deleted: try again after `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/passkeys/sign-in/options": {
       "post": {
         "tags": [
@@ -176388,6 +176775,108 @@
         ],
         "title": "ClockSitesPublic"
       },
+      "ClosedAccountCheck": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "email",
+            "title": "Email"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Code"
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "ClosedAccountCheck"
+      },
+      "ClosedAccountCodeStart": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "ClosedAccountCodeStart"
+      },
+      "ClosedAccountPublic": {
+        "properties": {
+          "proof": {
+            "type": "string",
+            "title": "Proof"
+          },
+          "restorable_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Restorable Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proof",
+          "restorable_until"
+        ],
+        "title": "ClosedAccountPublic"
+      },
+      "ClosedAccountRestore": {
+        "properties": {
+          "proof": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Proof"
+          },
+          "closed_by_someone_else": {
+            "type": "boolean",
+            "title": "Closed By Someone Else",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "proof"
+        ],
+        "title": "ClosedAccountRestore"
+      },
+      "ClosedAccountWipe": {
+        "properties": {
+          "proof": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Proof"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proof"
+        ],
+        "title": "ClosedAccountWipe"
+      },
       "CloudAmount": {
         "type": "string",
         "enum": [
@@ -179631,6 +180120,31 @@
         ],
         "title": "DefectReportPublic"
       },
+      "DeletedAccount": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "restorable_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restorable Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "DeletedAccount"
+      },
       "DeletedAccountsPublic": {
         "properties": {
           "deleted": {
@@ -179674,6 +180188,20 @@
         ],
         "title": "DeletedAccountsRequest",
         "description": "The accounts a staff app keeps a copy of. The app proves itself with its secret."
+      },
+      "DeletionTerms": {
+        "properties": {
+          "restore_days": {
+            "type": "integer",
+            "title": "Restore Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "restore_days"
+        ],
+        "title": "DeletionTerms",
+        "description": "What \"Delete my account\" does now."
       },
       "DeliveryAdmin": {
         "properties": {
@@ -236250,6 +236778,32 @@
             "type": "string",
             "title": "Full Name"
           },
+          "closed_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Until",
+            "description": "The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off."
+          },
+          "closure_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closure Id",
+            "description": "The closing that `closed_until` is about. Send it back to restore."
+          },
           "console_keys": {
             "items": {
               "type": "string"
@@ -253327,6 +253881,20 @@
             "title": "Erase Business Contacts",
             "description": "Also erase your details from the contact list of every business you booked or bought from on Barrels. Without it they keep their own record, unlinked from your account.",
             "default": false
+          },
+          "restore_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Days",
+            "description": "The days that `GET /auth/users/me/deletion-terms` gave and the person was shown, 0 included. 409, and nothing is deleted, when it is another number by now. Without it nothing is compared."
           }
         },
         "type": "object",
@@ -253539,6 +254107,32 @@
           "full_name": {
             "type": "string",
             "title": "Full Name"
+          },
+          "closed_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Until",
+            "description": "The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off."
+          },
+          "closure_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closure Id",
+            "description": "The closing that `closed_until` is about. Send it back to restore."
           }
         },
         "type": "object",
@@ -253938,6 +254532,25 @@
               }
             ],
             "title": "Is Superuser"
+          },
+          "remove_authenticator": {
+            "type": "boolean",
+            "title": "Remove Authenticator",
+            "description": "Only with `is_active: true` on an account that its owner closed (`closed_until`): also remove the authenticator and its recovery codes. Without it they stay and the owner needs them to sign in. 409 otherwise.",
+            "default": false
+          },
+          "restore_closure_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restore Closure Id",
+            "description": "With `is_active: true`: the `closure_id` that the administrator was shown. Needed to restore an account that its owner closed. 409, and nothing is changed, without it or when that closing has ended meanwhile, for example because somebody else restored the account."
           }
         },
         "type": "object",

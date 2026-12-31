@@ -55,6 +55,7 @@ async def queue_daily(
                 ListSubscription.status == SubscriptionStatus.CONFIRMED.value,
                 ListSubscription.email.is_not(None),
                 EmailSuppression.id.is_(None),
+                ~subscription_service.paused_for_closed_account(),
             )
             .order_by(ListSubscription.created_at, ListSubscription.id)
         )

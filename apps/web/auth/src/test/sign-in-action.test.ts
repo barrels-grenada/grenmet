@@ -39,6 +39,7 @@ import {
   signedInAs,
   signInAwaitingApproval,
   signInBadCredentials,
+  signInClosedAccount,
   signInMalformedResponse,
   signInMfaRequired,
   signInServiceDown,
@@ -142,6 +143,21 @@ describe("signInAction", () => {
       error: null,
       next: "mfa",
     });
+  });
+
+  it("offers the way back when the owner closed the account (#5140)", async () => {
+    server.use(signInClosedAccount);
+    const result = await signInAction(
+      { email: "", error: null, next: null },
+      makeFormData({ email: "jane@example.com", password: "secret" })
+    );
+    expect(result).toEqual({
+      closed: true,
+      email: "jane@example.com",
+      error: "This account is closed. You can still bring it back.",
+      next: null,
+    });
+    expect(mockCookiesSet).not.toHaveBeenCalled();
   });
 
   it("reports a rejected authenticator code and stays on the code step", async () => {

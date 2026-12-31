@@ -59,13 +59,13 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-async function reactivate() {
+async function reactivate(row: UserPublic = INACTIVE) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <UserRowActions row={{ name: "Hol Der", user: INACTIVE }} />
+      <UserRowActions row={{ name: "Hol Der", user: row }} />
     </QueryClientProvider>
   );
   const user = userEvent.setup();
@@ -137,6 +137,20 @@ describe("UserRowActions reactivation", () => {
     );
   });
 
+  it("names the closing it was read with, so that no other one ends", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-9`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ ...INACTIVE, is_active: true });
+      })
+    );
+    await reactivate({ ...INACTIVE, closure_id: "c-1" });
+    await waitFor(() =>
+      expect(bodies).toEqual([{ is_active: true, restore_closure_id: "c-1" }])
+    );
+  });
+
   it("explains a console-only refusal that a good code does not lift", async () => {
     server.use(
       http.patch(`${BASE}/api/v1/auth/users/u-9`, () =>
@@ -190,5 +204,42 @@ describe("UserRowActions reactivation", () => {
       expect(toast.success).toHaveBeenCalledWith("holder reactivated")
     );
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("offers no way back for an account that was deleted for good", async () => {
+    const deleted = {
+      ...INACTIVE,
+      email: "deleted-0f3a@example.com",
+      username: "deleted-0f3a",
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UserRowActions row={{ name: "Deleted user", user: deleted }} />
+      </QueryClientProvider>
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: OPEN_ACTIONS }));
+    expect(await screen.findByText("Manage roles & access")).toBeVisible();
+    expect(screen.queryByText("Reactivate account")).toBeNull();
+  });
+
+  it("opens Manage for an account that its owner closed, and restores nothing yet", async () => {
+    const onManage = vi.fn();
+    const closed = { ...INACTIVE, closed_until: "2027-01-30T01:00:00Z" };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UserRowActions
+          onManage={onManage}
+          row={{ name: "Hol Der", user: closed }}
+        />
+      </QueryClientProvider>
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: OPEN_ACTIONS }));
+    fireEvent.click(await screen.findByText("Restore closed account…"));
+    expect(onManage).toHaveBeenCalledExactlyOnceWith(closed);
+    expect(screen.queryByText("Reactivate account")).toBeNull();
   });
 });

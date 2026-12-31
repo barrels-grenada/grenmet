@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from starlette.concurrency import run_in_threadpool
 
+from src.auth.closure_models import AccountClosure
 from src.auth.models import User, UserImage
 from src.auth.policy import can_act_on_user
 from src.db_io import end_transaction
@@ -297,6 +298,16 @@ async def shares_organisation(
     return bool(await session.scalar(select(same_platform | same_employer)))
 
 
+async def _is_closed(session: AsyncSession, owner_id: uuid.UUID) -> bool:
+    """A closed account's photo waits for a restore, seen by nobody (#5140)."""
+    closure = await session.scalar(
+        select(AccountClosure.id).where(
+            AccountClosure.user_id == owner_id, AccountClosure.ended_at.is_(None)
+        )
+    )
+    return closure is not None
+
+
 async def read_link(
     *, session: AsyncSession, viewer: User, owner_id: uuid.UUID, size: int
 ) -> tuple[str, datetime]:
@@ -310,7 +321,7 @@ async def read_link(
     visible = viewer.is_superuser or await shares_organisation(
         session=session, viewer_id=viewer.id, owner_id=owner_id
     )
-    if row is None or not visible:
+    if row is None or not visible or await _is_closed(session, owner_id):
         raise ProfileImageNotFoundError(headers=NOT_FOUND_CACHE)
     link = storage.storage_service.presigned_download_url(
         object_key(row.object_key, size), expires_in=READ_LINK_SECONDS

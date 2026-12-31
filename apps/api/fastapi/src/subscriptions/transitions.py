@@ -4,6 +4,8 @@ One row is one address on one list (``ListSubscription.status``):
 
     resubscribe  UNSUBSCRIBED -> PENDING     a fresh sign-up starts double opt-in again
     confirm      PENDING -> CONFIRMED        the emailed confirmation link is followed
+    ask_again    CONFIRMED -> PENDING        the account was deleted while its new sign-up
+                                             waits for the emailed link (#5140)
     unsubscribe  PENDING, CONFIRMED -> UNSUBSCRIBED
                                              one list is stopped (the address is kept off
                                              that list only); repeating it is a no-op
@@ -20,7 +22,7 @@ from src.exceptions import AppException
 
 from .models import SubscriptionStatus
 
-SubscriptionMove = Literal["resubscribe", "confirm", "unsubscribe"]
+SubscriptionMove = Literal["resubscribe", "confirm", "ask_again", "unsubscribe"]
 
 
 class Transition(NamedTuple):
@@ -35,6 +37,7 @@ _U = SubscriptionStatus.UNSUBSCRIBED
 TRANSITIONS: dict[SubscriptionMove, Transition] = {
     "resubscribe": Transition(frozenset({_U}), _P),
     "confirm": Transition(frozenset({_P}), _C),
+    "ask_again": Transition(frozenset({_C}), _P),
     "unsubscribe": Transition(frozenset({_P, _C}), _U),
 }
 

@@ -11,7 +11,6 @@ import { isSameOrigin } from "./auth-redirect";
 import {
   exchangeSessionForAccessToken,
   logoutAllSessions,
-  logoutSession,
   readSessionState,
   sessionAccountId,
   signOutOfBrowser,

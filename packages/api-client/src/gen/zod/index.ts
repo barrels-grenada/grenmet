@@ -17569,6 +17569,157 @@ export { staffMePublicSchema } from "./staffMePublicSchema.js";
 export { staffOrganiserRowSchema } from "./staffOrganiserRowSchema.js";
 export { staffRecordSchema } from "./staffRecordSchema.js";
 export { staffSetupSchema } from "./staffSetupSchema.js";
+export {
+  staffTicketsAssignBodySchema,
+  staffTicketsAssignErrorSchema,
+  staffTicketsAssignPathSchema,
+  staffTicketsAssignPathTicketIdSchema,
+  staffTicketsAssignResponseSchema,
+  staffTicketsAssignStatus200Schema,
+  staffTicketsAssignStatus401Schema,
+  staffTicketsAssignStatus403Schema,
+  staffTicketsAssignStatus404Schema,
+  staffTicketsAssignStatus409Schema,
+  staffTicketsAssignStatus422Schema,
+} from "./staffTicketsAssignSchema.js";
+export {
+  staffTicketsFinishBodySchema,
+  staffTicketsFinishErrorSchema,
+  staffTicketsFinishPathSchema,
+  staffTicketsFinishPathTicketIdSchema,
+  staffTicketsFinishResponseSchema,
+  staffTicketsFinishStatus200Schema,
+  staffTicketsFinishStatus401Schema,
+  staffTicketsFinishStatus403Schema,
+  staffTicketsFinishStatus404Schema,
+  staffTicketsFinishStatus409Schema,
+  staffTicketsFinishStatus422Schema,
+} from "./staffTicketsFinishSchema.js";
+export {
+  staffTicketsGetOptionsErrorSchema,
+  staffTicketsGetOptionsResponseSchema,
+  staffTicketsGetOptionsStatus200Schema,
+  staffTicketsGetOptionsStatus401Schema,
+  staffTicketsGetOptionsStatus403Schema,
+  staffTicketsGetOptionsStatus404Schema,
+  staffTicketsGetOptionsStatus422Schema,
+} from "./staffTicketsGetOptionsSchema.js";
+export {
+  staffTicketsGetErrorSchema,
+  staffTicketsGetPathSchema,
+  staffTicketsGetPathTicketIdSchema,
+  staffTicketsGetResponseSchema,
+  staffTicketsGetStatus200Schema,
+  staffTicketsGetStatus401Schema,
+  staffTicketsGetStatus403Schema,
+  staffTicketsGetStatus404Schema,
+  staffTicketsGetStatus422Schema,
+} from "./staffTicketsGetSchema.js";
+export {
+  staffTicketsListMineErrorSchema,
+  staffTicketsListMineQueryClosedSchema,
+  staffTicketsListMineQueryPageSchema,
+  staffTicketsListMineQuerySchema,
+  staffTicketsListMineQuerySizeSchema,
+  staffTicketsListMineResponseSchema,
+  staffTicketsListMineStatus200Schema,
+  staffTicketsListMineStatus401Schema,
+  staffTicketsListMineStatus403Schema,
+  staffTicketsListMineStatus404Schema,
+  staffTicketsListMineStatus422Schema,
+} from "./staffTicketsListMineSchema.js";
+export {
+  staffTicketsListTeamPeopleErrorSchema,
+  staffTicketsListTeamPeoplePathKindSchema,
+  staffTicketsListTeamPeoplePathSchema,
+  staffTicketsListTeamPeopleResponseSchema,
+  staffTicketsListTeamPeopleStatus200Schema,
+  staffTicketsListTeamPeopleStatus401Schema,
+  staffTicketsListTeamPeopleStatus403Schema,
+  staffTicketsListTeamPeopleStatus404Schema,
+  staffTicketsListTeamPeopleStatus422Schema,
+} from "./staffTicketsListTeamPeopleSchema.js";
+export {
+  staffTicketsListTeamErrorSchema,
+  staffTicketsListTeamPathKindSchema,
+  staffTicketsListTeamPathSchema,
+  staffTicketsListTeamQueryMineSchema,
+  staffTicketsListTeamQueryPageSchema,
+  staffTicketsListTeamQuerySchema,
+  staffTicketsListTeamQuerySizeSchema,
+  staffTicketsListTeamQueryStateSchema,
+  staffTicketsListTeamResponseSchema,
+  staffTicketsListTeamStatus200Schema,
+  staffTicketsListTeamStatus401Schema,
+  staffTicketsListTeamStatus403Schema,
+  staffTicketsListTeamStatus404Schema,
+  staffTicketsListTeamStatus422Schema,
+} from "./staffTicketsListTeamSchema.js";
+export {
+  staffTicketsPassOnBodySchema,
+  staffTicketsPassOnErrorSchema,
+  staffTicketsPassOnPathSchema,
+  staffTicketsPassOnPathTicketIdSchema,
+  staffTicketsPassOnResponseSchema,
+  staffTicketsPassOnStatus200Schema,
+  staffTicketsPassOnStatus401Schema,
+  staffTicketsPassOnStatus403Schema,
+  staffTicketsPassOnStatus404Schema,
+  staffTicketsPassOnStatus409Schema,
+  staffTicketsPassOnStatus422Schema,
+} from "./staffTicketsPassOnSchema.js";
+export {
+  staffTicketsReopenBodySchema,
+  staffTicketsReopenErrorSchema,
+  staffTicketsReopenPathSchema,
+  staffTicketsReopenPathTicketIdSchema,
+  staffTicketsReopenResponseSchema,
+  staffTicketsReopenStatus200Schema,
+  staffTicketsReopenStatus401Schema,
+  staffTicketsReopenStatus403Schema,
+  staffTicketsReopenStatus404Schema,
+  staffTicketsReopenStatus409Schema,
+  staffTicketsReopenStatus422Schema,
+} from "./staffTicketsReopenSchema.js";
+export {
+  staffTicketsReportBodySchema,
+  staffTicketsReportErrorSchema,
+  staffTicketsReportResponseSchema,
+  staffTicketsReportStatus201Schema,
+  staffTicketsReportStatus401Schema,
+  staffTicketsReportStatus403Schema,
+  staffTicketsReportStatus404Schema,
+  staffTicketsReportStatus409Schema,
+  staffTicketsReportStatus422Schema,
+  staffTicketsReportStatus429Schema,
+} from "./staffTicketsReportSchema.js";
+export {
+  staffTicketsWithdrawBodySchema,
+  staffTicketsWithdrawErrorSchema,
+  staffTicketsWithdrawPathSchema,
+  staffTicketsWithdrawPathTicketIdSchema,
+  staffTicketsWithdrawResponseSchema,
+  staffTicketsWithdrawStatus200Schema,
+  staffTicketsWithdrawStatus401Schema,
+  staffTicketsWithdrawStatus403Schema,
+  staffTicketsWithdrawStatus404Schema,
+  staffTicketsWithdrawStatus409Schema,
+  staffTicketsWithdrawStatus422Schema,
+} from "./staffTicketsWithdrawSchema.js";
+export {
+  staffTicketsWriteBodySchema,
+  staffTicketsWriteErrorSchema,
+  staffTicketsWritePathSchema,
+  staffTicketsWritePathTicketIdSchema,
+  staffTicketsWriteResponseSchema,
+  staffTicketsWriteStatus201Schema,
+  staffTicketsWriteStatus401Schema,
+  staffTicketsWriteStatus403Schema,
+  staffTicketsWriteStatus404Schema,
+  staffTicketsWriteStatus409Schema,
+  staffTicketsWriteStatus422Schema,
+  staffTicketsWriteStatus429Schema,
+} from "./staffTicketsWriteSchema.js";
 export { staffUpdateSchema } from "./staffUpdateSchema.js";
 export { stationCreatePropertiesSourceKindEnumSchema } from "./stationCreatePropertiesSourceKindEnumSchema.js";
 export { stationCreateSchema } from "./stationCreateSchema.js";
@@ -18794,7 +18945,13 @@ export { threadCreateSchema } from "./threadCreateSchema.js";
 export { threadDetailPropertiesKindEnumSchema } from "./threadDetailPropertiesKindEnumSchema.js";
 export { threadDetailSchema } from "./threadDetailSchema.js";
 export { threadSummarySchema } from "./threadSummarySchema.js";
+export { ticketActionSchema } from "./ticketActionSchema.js";
+export { ticketAssignSchema } from "./ticketAssignSchema.js";
+export { ticketCreateSchema } from "./ticketCreateSchema.js";
+export { ticketDetailPublicSchema } from "./ticketDetailPublicSchema.js";
 export { ticketDetailSchema } from "./ticketDetailSchema.js";
+export { ticketEventPublicSchema } from "./ticketEventPublicSchema.js";
+export { ticketFinishSchema } from "./ticketFinishSchema.js";
 export { ticketingAccessSchema } from "./ticketingAccessSchema.js";
 export {
   ticketingAddMemberBodySchema,
@@ -19321,7 +19478,21 @@ export {
   ticketingVoidTicketStatus409Schema,
   ticketingVoidTicketStatus422Schema,
 } from "./ticketingVoidTicketSchema.js";
+export { ticketKindPublicSchema } from "./ticketKindPublicSchema.js";
+export { ticketKindSchema } from "./ticketKindSchema.js";
+export { ticketListPublicSchema } from "./ticketListPublicSchema.js";
+export { ticketMessageCreateSchema } from "./ticketMessageCreateSchema.js";
+export { ticketOptionsPublicSchema } from "./ticketOptionsPublicSchema.js";
+export { ticketPassOnSchema } from "./ticketPassOnSchema.js";
+export { ticketPersonSchema } from "./ticketPersonSchema.js";
+export { ticketPublicSchema } from "./ticketPublicSchema.js";
+export { ticketReopenSchema } from "./ticketReopenSchema.js";
+export { ticketRightsSchema } from "./ticketRightsSchema.js";
+export { ticketStateSchema } from "./ticketStateSchema.js";
 export { ticketSummarySchema } from "./ticketSummarySchema.js";
+export { ticketTeamPeoplePublicSchema } from "./ticketTeamPeoplePublicSchema.js";
+export { ticketTeamPublicSchema } from "./ticketTeamPublicSchema.js";
+export { ticketWithdrawSchema } from "./ticketWithdrawSchema.js";
 export { tideEventPropertiesEventTypeEnumSchema } from "./tideEventPropertiesEventTypeEnumSchema.js";
 export { tideEventSchema } from "./tideEventSchema.js";
 export { tidesResponseSchema } from "./tidesResponseSchema.js";

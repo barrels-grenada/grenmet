@@ -1,0 +1,177 @@
+"""Who hears of a ticket, and that no notice repeats what somebody typed."""
+
+import uuid
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.hr.roster.models import (
+    RosterAssignment,
+    RosterPeriod,
+    RosterPeriodStatus,
+    ShiftCatalog,
+    ShiftCategory,
+)
+from src.notifications.models import Notification
+from src.utils.timezones import local_today
+from tests.staff_tickets.support import (
+    API,
+    DUTY,
+    IT,
+    auth,
+    reported,
+    staff,
+    step,
+    told,
+)
+
+
+async def rostered(
+    db: AsyncSession,
+    user: User,
+    *,
+    status: RosterPeriodStatus = RosterPeriodStatus.PUBLISHED,
+    category: ShiftCategory = ShiftCategory.WORK,
+    days_ago: int = 0,
+) -> None:
+    """A shift with no printed hours covers its whole day."""
+    day = local_today() - timedelta(days=days_ago)
+    code = uuid.uuid4().hex[:8]
+    db.add(ShiftCatalog(code=code, label="Test shift", category=category))
+    period = RosterPeriod(
+        department_id="tickets_dept",
+        period_start=day,
+        period_end=day,
+        status=status,
+        created_by_user_id=user.id,
+    )
+    db.add(period)
+    await db.flush()
+    db.add(
+        RosterAssignment(
+            roster_period_id=period.id,
+            user_id=user.id,
+            assignment_date=day,
+            shift_code=code,
+        )
+    )
+    await db.commit()
+
+
+async def test_everybody_in_it_hears_and_the_reporter_when_it_is_done(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    one, two = await staff(db_async, IT), await staff(db_async, IT)
+    duty, reporter = await staff(db_async, DUTY), await staff(db_async)
+    # On shift or not makes no difference for IT Services.
+    await rostered(db_async, one)
+    ticket = await reported(async_client, reporter)
+    assert await told(db_async, one) == ["staff_tickets.received"]
+    assert await told(db_async, two) == ["staff_tickets.received"]
+    assert await told(db_async, duty) == []
+    assert await told(db_async, reporter) == []
+
+    given = await step(async_client, one, ticket, "assign", person_id=str(two.id))
+    assert (await told(db_async, two))[-1] == "staff_tickets.assigned"
+    await step(async_client, two, given.json(), "finish", text="Secret words")
+    assert await told(db_async, reporter) == ["staff_tickets.finished"]
+    notices = (
+        await db_async.scalars(
+            select(Notification).where(Notification.entity_id == ticket["id"])
+        )
+    ).all()
+    for notice in notices:
+        text = f"{notice.title} {notice.body}"
+        assert "printer" not in text
+        assert "counter" not in text
+        assert "Secret" not in text
+        assert ticket["reference"] in text
+        assert (notice.link_path or "").endswith(f"/tickets/{ticket['id']}")
+
+
+async def test_something_else_goes_to_the_duty_manager_on_shift(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    on_shift, at_home = await staff(db_async, DUTY), await staff(db_async, DUTY)
+    # On shift, but no duty manager.
+    colleague = await staff(db_async)
+    await rostered(db_async, on_shift)
+    await rostered(db_async, colleague)
+    await reported(async_client, await staff(db_async), "other")
+    assert await told(db_async, on_shift) == ["staff_tickets.received"]
+    assert await told(db_async, at_home) == []
+    assert await told(db_async, colleague) == []
+
+
+@pytest.mark.parametrize(
+    "shift",
+    [
+        None,
+        {"status": RosterPeriodStatus.DRAFT},
+        {"category": ShiftCategory.OFF},
+        {"days_ago": 1},
+    ],
+)
+async def test_with_nobody_known_on_shift_every_duty_manager_hears(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    shift: dict[str, object] | None,
+) -> None:
+    one, two = await staff(db_async, DUTY), await staff(db_async, DUTY)
+    if shift is not None:
+        await rostered(db_async, one, **shift)  # type: ignore[arg-type]
+
+    async def these(*_args: object) -> set[uuid.UUID]:
+        return {one.id, two.id}
+
+    # Duty managers of other tests may be on shift.
+    monkeypatch.setattr("src.staff_tickets.access.team_of", these)
+    await reported(async_client, await staff(db_async), "other")
+    assert await told(db_async, one) == ["staff_tickets.received"]
+    assert await told(db_async, two) == ["staff_tickets.received"]
+
+
+async def test_a_message_goes_to_the_other_side(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    one, two = await staff(db_async, IT), await staff(db_async, IT)
+    reporter = await staff(db_async)
+    ticket = await reported(async_client, reporter)
+    await step(async_client, one, ticket, "assign", person_id=str(one.id))
+
+    async def say(user: User) -> None:
+        await async_client.post(
+            f"{API}/{ticket['id']}/messages",
+            headers=auth(user),
+            json={"text": "A question", "once": str(uuid.uuid4())},
+        )
+
+    await say(one)
+    assert await told(db_async, reporter) == ["staff_tickets.answered"]
+    await say(reporter)
+    assert (await told(db_async, one))[-1] == "staff_tickets.answered"
+    # Who does not have it is left in peace.
+    assert await told(db_async, two) == ["staff_tickets.received"]
+
+
+async def test_passing_on_and_opening_again_tell_the_team(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    technician, duty = await staff(db_async, IT), await staff(db_async, DUTY)
+    await rostered(db_async, duty)
+    reporter = await staff(db_async)
+    ticket = await reported(async_client, reporter, "other")
+    passed = await step(async_client, duty, ticket, "pass-on", kind="computers")
+    assert passed.json() is None
+    assert await told(db_async, technician) == ["staff_tickets.received"]
+    seen = (
+        await async_client.get(f"{API}/{ticket['id']}", headers=auth(technician))
+    ).json()
+    done = await step(async_client, technician, seen, "finish", text="Done")
+    await step(async_client, reporter, done.json(), "reopen", text="Still broken")
+    assert (await told(db_async, technician))[-1] == "staff_tickets.reopened"

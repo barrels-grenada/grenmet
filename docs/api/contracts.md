@@ -306,6 +306,9 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   (`subscriptionsSubscribeToSite`) are the site-keyed forms. Both return 404 for an
   unknown site, a suspended owner, or a form the site does not accept.
 
+- Staff tickets (additive, #5245): twelve routes under `/api/v1/staff-tickets`, for employed
+  staff only and 404 while the release switch `ops-tickets` is off. See the
+  [staff tickets reference](./staff-tickets-reference.md).
 - Public requests (additive, #1892): `GET /api/v1/requests/public/{site_key}/forms`,
   `POST /api/v1/requests/public/{site_key}/requests` and `POST /api/v1/requests/public/{site_key}/status`,
   with the staff inbox under `/api/v1/requests/org/`. Sending answers 503 with `Retry-After`

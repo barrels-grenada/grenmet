@@ -799,6 +799,14 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Not in use yet. Names the budget deputy of the organisation",
         ("stores.budget_deputy.manage",),
     ),
+    "staff-tickets-it": (
+        "IT Services: handles tickets about computers and phones",
+        ("staff_tickets.computers.handle",),
+    ),
+    "staff-tickets-duty-manager": (
+        "Duty Manager: sorts the tickets that have no team of their own",
+        ("staff_tickets.other.handle",),
+    ),
     "workflow-admin": (
         "Workflow administrator",
         (

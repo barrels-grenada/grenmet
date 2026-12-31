@@ -84,7 +84,7 @@ export function AddItemDialog({
       }}
       open
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className={`${STOCK_DIALOG} sm:max-w-lg`}>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -162,11 +162,53 @@ export function AddItemDialog({
   );
 }
 
+const STOCK_DIALOG =
+  "max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere [&_[data-slot=dialog-header]]:pr-10 pointer-coarse:[&_:is(button,input,select)]:min-h-11 pointer-coarse:[&_button]:min-w-11";
+
 const MOVEMENTS = [
   { value: "RECEIPT", label: "Receive stock" },
   { value: "ISSUE", label: "Issue (write off)" },
   { value: "ADJUSTMENT", label: "Stock count (set level)" },
 ] as const;
+
+function StockReason({
+  id,
+  onChange,
+  required,
+  value,
+}: {
+  id: string;
+  onChange: (value: string) => void;
+  required: boolean;
+  value: string;
+}) {
+  const tooLong = [...value].length > 500;
+  const warning = "Reason too long. Use 500 characters or fewer.";
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>
+        Reason{required ? "" : " (optional)"}
+      </FieldLabel>
+      <Input
+        aria-describedby={`${id}-limit`}
+        aria-invalid={tooLong}
+        id={id}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="e.g. Delivery note 4411, annual stock count"
+        ref={(input) => input?.setCustomValidity(tooLong ? warning : "")}
+        required={required}
+        value={value}
+      />
+      <p
+        aria-live="polite"
+        className={tooLong ? "text-destructive" : "text-muted-foreground"}
+        id={`${id}-limit`}
+      >
+        {tooLong ? warning : "500 characters maximum."}
+      </p>
+    </Field>
+  );
+}
 
 export function StockDialog({
   item,
@@ -198,7 +240,7 @@ export function StockDialog({
       }}
       open
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className={`${STOCK_DIALOG} sm:max-w-lg`}>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -284,19 +326,12 @@ export function StockDialog({
                   />
                 </Field>
               </div>
-              <Field>
-                <FieldLabel htmlFor={`${id}-reason`}>
-                  Reason{form.kind === "RECEIPT" ? " (optional)" : ""}
-                </FieldLabel>
-                <Input
-                  id={`${id}-reason`}
-                  maxLength={500}
-                  onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                  placeholder="e.g. Delivery note 4411, annual stock count"
-                  required={form.kind !== "RECEIPT"}
-                  value={form.reason}
-                />
-              </Field>
+              <StockReason
+                id={`${id}-reason`}
+                onChange={(reason) => setForm({ ...form, reason })}
+                required={form.kind !== "RECEIPT"}
+                value={form.reason}
+              />
             </>
           )}
           <FormError message={error} />
@@ -330,7 +365,7 @@ export function AddLocationDialog({ onClose }: { onClose: () => void }) {
       }}
       open
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={`${STOCK_DIALOG} sm:max-w-md`}>
         <form
           className="space-y-4"
           onSubmit={(event) => {

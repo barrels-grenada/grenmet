@@ -138,6 +138,10 @@ path-prefixed, auth-gated routes under `(admin)/`. All are gated by
 The HR document editor checks the file extension and size before upload and
 focuses the error message after a failed submission. The API checks the content.
 
+Stores shows the full item name above its balance. Stock and requisition dialogs
+keep pasted text available for correction and flag entries above 500 characters
+for stock reasons and approval or rejection notes, or 400 for delivery notes.
+
 The duty roster prints the whole month. The week picker is hidden in print.
 
 ## Module notes

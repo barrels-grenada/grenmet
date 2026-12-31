@@ -71,14 +71,60 @@ function Shell({
       }}
       open
     >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg pointer-coarse:[&_:is(button,input,select)]:min-h-11 pointer-coarse:[&_button]:min-w-11">
+        <DialogHeader className="pr-10">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {children}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function NoteField({
+  id,
+  limit,
+  onChange,
+  required = false,
+  rows,
+  value,
+}: {
+  id: string;
+  limit: number;
+  onChange: (value: string) => void;
+  required?: boolean;
+  rows?: number;
+  value: string;
+}) {
+  const tooLong = [...value].length > limit;
+  const warning = `${required ? "Reason" : "Note"} too long. Use ${limit} characters or fewer.`;
+  const Control = rows ? Textarea : Input;
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>
+        {required ? "Reason" : "Note (optional)"}
+      </FieldLabel>
+      <Control
+        aria-describedby={`${id}-limit`}
+        aria-invalid={tooLong}
+        id={id}
+        onChange={(e) => onChange(e.target.value)}
+        ref={(input: HTMLInputElement | HTMLTextAreaElement | null) =>
+          input?.setCustomValidity(tooLong ? warning : "")
+        }
+        required={required}
+        rows={rows}
+        value={value}
+      />
+      <p
+        aria-live="polite"
+        className={tooLong ? "text-destructive" : "text-muted-foreground"}
+        id={`${id}-limit`}
+      >
+        {tooLong ? warning : `${limit} characters maximum.`}
+      </p>
+    </Field>
   );
 }
 
@@ -166,16 +212,13 @@ export function ApproveDialog({ onClose, requisition }: DialogProps) {
             />
           </Field>
         ))}
-        <Field>
-          <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
-          <Textarea
-            id={`${id}-note`}
-            maxLength={500}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-            value={note}
-          />
-        </Field>
+        <NoteField
+          id={`${id}-note`}
+          limit={500}
+          onChange={setNote}
+          rows={2}
+          value={note}
+        />
         <Footer
           error={error}
           label="Approve"
@@ -206,17 +249,14 @@ export function RejectDialog({ onClose, requisition }: DialogProps) {
           void submit(() => rejectRequisition(requisition.id, { note }));
         }}
       >
-        <Field>
-          <FieldLabel htmlFor={`${id}-note`}>Reason</FieldLabel>
-          <Textarea
-            id={`${id}-note`}
-            maxLength={500}
-            onChange={(e) => setNote(e.target.value)}
-            required
-            rows={3}
-            value={note}
-          />
-        </Field>
+        <NoteField
+          id={`${id}-note`}
+          limit={500}
+          onChange={setNote}
+          required
+          rows={3}
+          value={note}
+        />
         <Footer
           error={error}
           label="Reject"
@@ -307,15 +347,12 @@ export function DeliverDialog({
               />
             </Field>
           ))}
-        <Field>
-          <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
-          <Input
-            id={`${id}-note`}
-            maxLength={400}
-            onChange={(e) => setNote(e.target.value)}
-            value={note}
-          />
-        </Field>
+        <NoteField
+          id={`${id}-note`}
+          limit={400}
+          onChange={setNote}
+          value={note}
+        />
         <Footer
           error={error}
           label="Record delivery"

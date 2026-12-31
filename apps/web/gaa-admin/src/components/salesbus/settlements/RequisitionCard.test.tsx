@@ -145,6 +145,62 @@ describe("RequisitionCard", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("gives draft links and buttons the same touch minimum", () => {
+    renderCard(
+      requisition({ status: "DRAFT", can_edit: true, can_cancel: true })
+    );
+    const footer = screen.getByRole("link", { name: "Edit" }).closest("footer");
+    expect(footer).toContainElement(
+      screen.getByRole("button", { name: "Submit" })
+    );
+    expect(footer).toHaveClass(
+      "pointer-coarse:*:min-h-11",
+      "pointer-coarse:*:min-w-11"
+    );
+  });
+
+  it.each([
+    { action: "Approve", label: "Note (optional)", limit: 500 },
+    { action: "Reject", label: "Reason", limit: 500 },
+    { action: "Deliver", label: "Note (optional)", limit: 400 },
+  ])(
+    "keeps overlong text editable in $action and blocks submission until corrected",
+    ({ action, label, limit }) => {
+      renderCard(
+        requisition(
+          action === "Deliver"
+            ? {
+                status: "APPROVED",
+                can_deliver: true,
+                lines: [line({ approved_quantity: 10 })],
+              }
+            : { can_approve: true }
+        )
+      );
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      const dialog = screen.getByRole("dialog");
+      expect(dialog).toHaveClass(
+        "pointer-coarse:[&_:is(button,input,select)]:min-h-11",
+        "pointer-coarse:[&_button]:min-w-11"
+      );
+      const note = within(dialog).getByRole("textbox", { name: label });
+      expect(note).not.toHaveAttribute("maxlength");
+      expect(note).toHaveAccessibleDescription(`${limit} characters maximum.`);
+      const pasted = "x".repeat(513);
+      fireEvent.change(note, { target: { value: pasted } });
+      expect(note).toHaveValue(pasted);
+      expect(note).toHaveAttribute("aria-invalid", "true");
+      expect(note).toHaveAccessibleDescription(
+        `${action === "Reject" ? "Reason" : "Note"} too long. Use ${limit} characters or fewer.`
+      );
+      const form = note.closest("form");
+      expect(form).toBeInvalid();
+      fireEvent.change(note, { target: { value: pasted.slice(0, limit) } });
+      expect(form).toBeValid();
+      expect(note).toHaveAccessibleDescription(`${limit} characters maximum.`);
+    }
+  );
+
   it("approves with per-line quantities", async () => {
     renderCard(requisition({ can_approve: true }));
 

@@ -9,8 +9,12 @@ from src.worker.cron_monitor import monitored
 async def check_budget_signers(_ctx: dict[str, Any]) -> int:
     """Budget requests and deputies that nobody can act for, or can again."""
     from src.database import async_session_factory
+    from src.feature_flags.releases import OPS_BUDGET
+    from src.feature_flags.service import is_enabled
 
     from . import budget_signers
 
     async with async_session_factory() as session:
+        if not await is_enabled(session, OPS_BUDGET.key):
+            return 0
         return await budget_signers.sweep(session)

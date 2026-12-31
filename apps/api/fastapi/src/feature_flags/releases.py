@@ -99,6 +99,12 @@ STAFF_TICKETS = ReleaseSwitch(
     remove_by=date(2027, 3, 26),
 )
 
+OPS_BUDGET = ReleaseSwitch(
+    key="ops-budget",
+    issue=1873,
+    remove_by=date(2027, 3, 26),
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
@@ -108,6 +114,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     JOB_ROLES,
     OPS_AIRPORT_SERVICES,
     STAFF_TICKETS,
+    OPS_BUDGET,
 )
 
 

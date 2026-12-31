@@ -19,6 +19,9 @@ vi.mock("@/lib/guarding/data", () => ({ guardingMe }));
 const tenancyMe = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/tenancies/data", () => ({ tenancyMe }));
 
+const budgetOn = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/budget/switch", () => ({ budgetOn }));
+
 const budgetAccess = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/budget/data", () => ({ budgetAccess }));
 
@@ -33,6 +36,7 @@ beforeEach(() => {
   passMe.mockRejectedValue(new Error("403"));
   guardingMe.mockRejectedValue(new Error("403"));
   tenancyMe.mockRejectedValue(new Error("403"));
+  budgetOn.mockResolvedValue(true);
   budgetAccess.mockRejectedValue(new Error("403"));
 });
 
@@ -84,6 +88,13 @@ it("offers the budget to who may read requests", async () => {
     can_read_budget_requests: false,
   });
   expect(await fieldMenu("mbia")).toEqual(NO_FIELD_WORK);
+});
+
+it("hides only Budget when its switch is off", async () => {
+  budgetOn.mockResolvedValue(false);
+  passMe.mockResolvedValue({ can: ["passes.applications.submit"] });
+  expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, passes: true });
+  expect(budgetAccess).not.toHaveBeenCalled();
 });
 
 it("offers nothing to a member without the key", async () => {

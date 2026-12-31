@@ -10,6 +10,7 @@ import { cache } from "react";
 import { membershipFor } from "@/lib/actions";
 import { orgRequest } from "@/lib/api";
 import { budgetAccess } from "@/lib/budget/data";
+import { budgetOn } from "@/lib/budget/switch";
 import { rightsOf } from "@/lib/fleet/data";
 import { guardingMe } from "@/lib/guarding/data";
 import { passMe } from "@/lib/passes/data";
@@ -95,7 +96,9 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
         held(rights(passMe(accessToken, id))),
         held(rights(tenancyMe(accessToken, id))),
         held(rights(guardingMe(accessToken, id))),
-        held(budgetAccess(accessToken, id)),
+        held(
+          budgetOn().then((on) => (on ? budgetAccess(accessToken, id) : null))
+        ),
       ]);
     return {
       budget:

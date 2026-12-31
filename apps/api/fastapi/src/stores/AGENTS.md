@@ -35,6 +35,8 @@ With no UI: `POST /api/v1/auth/role-assignments` (superuser) with `{"user_id": "
 
 ## Budget requests (#1894, `budget.py`)
 
+The `ops-budget` release switch gates the signer sweep and transition-time signer notices.
+
 A department asks to spend from its budget on one item: `stores.budget_request` (+ `budget_request_decision`, `budget_deputy`). Approval runs in three steps in a fixed order (department manager, director, general manager), then the accounts office receives it. The steps are a table in `transitions.py` (`BUDGET_STEPS`, `BUDGET_TRANSITIONS`) and not the HR workflow engine, because `stores` and `hr` are both product modules and ADR-0077 forbids one importing the other; `stores` imports only platform modules (`auth`, `staff`, `audit`, `notifications`).
 
 - **Keys** (one action each): `stores.budget_request.read | read_as_deputy | write | submit | approve_manager | approve_director | approve_general | receive`, and `stores.budget_deputy.manage` (`submit` is its own key because `tests/test_permission_key_single_action.py` counts submit as a different kind of action from write; the requester role holds both). Seeded roles (new, no existing role changes): `stores-budget-requester`, `-manager`, `-director`, `-general-manager`, `-accounts`, `-deputy`, `-deputy-admin`. Manager and director steps (and read and write) are bounded by the grant's department; the general manager step, receive and the deputy key need an organisation-wide (ALL) grant.

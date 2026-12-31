@@ -39,6 +39,7 @@ import type {
   seenSchema,
 } from "@/lib/budget/inputs";
 import { BUDGET_SUBJECT } from "@/lib/budget/pages";
+import { budgetOn } from "@/lib/budget/switch";
 import { onceHeaders } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 
@@ -187,6 +188,21 @@ export function loadDeputy(token: string, slug: string) {
   });
 }
 
+async function writeBudget(
+  token: string,
+  slug: string,
+  run: Parameters<typeof write>[3]
+): Promise<ActionResult> {
+  if (!(await budgetOn())) {
+    return {
+      kind: "failed",
+      message: "Nothing was saved: Budget is currently unavailable.",
+      refused: true,
+    };
+  }
+  return write(token, slug, CONFLICT, run);
+}
+
 type Form = keyof typeof BUDGET_SUBJECT;
 type Step<S extends z.ZodType> = (
   token: string,
@@ -202,7 +218,7 @@ const save = (
   form: Form,
   operation: (client: ClientInstance) => Promise<unknown>
 ) =>
-  write(token, slug, CONFLICT, async (orgId) => {
+  writeBudget(token, slug, async (orgId) => {
     await budgetAccess(token, orgId);
     const saved = await orgRequest(
       token,
@@ -270,7 +286,7 @@ export const receive: Step<typeof receiveSchema> = (token, slug, id, body) =>
   );
 
 export const nameDeputy: Step<typeof deputySchema> = (token, slug, _, body) =>
-  write(token, slug, CONFLICT, async (orgId) => {
+  writeBudget(token, slug, async (orgId) => {
     await budgetAccess(token, orgId);
     await orgRequest(token, orgId, budgetDeputyPublicSchema, (client) =>
       storesSetBudgetDeputy({ body, client }).unwrap()

@@ -341,6 +341,7 @@ its notes and photos.
 
 20. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`, `/deputy`):** in the menu for who may read
    budget requests, only in the organisation the person is employed in.
+   The `ops-budget` release switch gates the pages, forms and menu item.
    - *List:* opens on the first list with something to do: requests that wait for this
      person, then for the accounts office the approved ones, else their own. Only the
      choices of the role are there, with how many wait.

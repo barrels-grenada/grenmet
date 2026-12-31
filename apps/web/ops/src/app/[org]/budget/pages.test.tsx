@@ -12,7 +12,14 @@ const loads = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve({ get: vi.fn() }),
 }));
-vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
+const budgetOn = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+vi.mock("@/lib/budget/switch", () => ({ budgetOn }));
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("not found");
+  },
+  redirect: vi.fn(),
+}));
 vi.mock("@/components/shell", () => ({
   Shell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
@@ -32,8 +39,16 @@ import { changeSchema } from "@/lib/budget/inputs";
 import ChangePage from "./[id]/edit/page";
 import RequestPage from "./[id]/page";
 import DeputyPage from "./deputy/page";
+import BudgetLayout from "./layout";
 import AskPage from "./new/page";
 import BudgetPage from "./page";
+
+it("opens the budget layout only when Budget is on", async () => {
+  const children = <p>Budget</p>;
+  await expect(BudgetLayout({ children })).resolves.toBe(children);
+  budgetOn.mockResolvedValueOnce(false);
+  await expect(BudgetLayout({ children })).rejects.toThrow("not found");
+});
 
 const NOBODY = /^Nobody can take the next step now/u;
 const DEPARTMENT = /^Department: Example Unit/u;

@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   storesUpdateBudgetRequest: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/budget/switch", () => ({ budgetOn: async () => true }));
 vi.mock("@barrelsgd/api-client", async (original) => ({
   ...(await original<typeof import("@barrelsgd/api-client")>()),
   ...api,

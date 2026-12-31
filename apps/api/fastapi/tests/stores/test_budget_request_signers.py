@@ -4,6 +4,8 @@ told (#1894)."""
 import asyncio
 import importlib.util
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,8 +17,11 @@ from alembic.operations import Operations
 from sqlalchemy import Connection, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import database
 from src.auth.config import auth_settings
 from src.auth.models import Role, User
+from src.config import settings
+from src.feature_flags import service as flags
 from src.notifications.dispatch import link_url
 from src.notifications.models import NotificationDelivery, NotificationSetting
 from src.organisations.models import PlatformOrganisation
@@ -24,6 +29,7 @@ from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.stores import budget_signers, router
 from src.stores import notifications as n
 from src.stores.access import Context
+from src.stores.jobs import check_budget_signers
 from src.stores.models import BudgetRequest
 from src.stores.schemas import BudgetRequestPublic
 from tests.factories import make_user
@@ -97,6 +103,42 @@ async def test_a_step_nobody_holds_is_said_and_told(
     # Checked again: nobody is told twice.
     assert await budget_signers.sweep(db_async) == 0
     assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 1
+
+
+async def test_budget_switch_controls_signer_checks(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    @asynccontextmanager
+    async def session_factory() -> AsyncIterator[AsyncSession]:
+        yield db_async
+
+    monkeypatch.setattr(database, "async_session_factory", session_factory)
+    monkeypatch.setattr(
+        flags, "settings", settings.model_copy(update={"ENVIRONMENT": "staging"})
+    )
+    user = await requester(db_async)
+    sent = await asked(async_client, user, submit=True)
+    req = await db_async.get(BudgetRequest, uuid.UUID(sent["id"]))
+    assert req is not None
+    assert req.nobody_since is None
+    assert await check_budget_signers({}) == 0
+    assert not await told(db_async, user, n.BUDGET_NOBODY_ASKER)
+
+    monkeypatch.setattr(flags, "settings", settings)
+    assert await check_budget_signers({}) == 1
+    since = req.nobody_since
+    assert since is not None
+    assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 1
+
+    monkeypatch.setattr(
+        flags, "settings", settings.model_copy(update={"ENVIRONMENT": "staging"})
+    )
+    await manager(db_async)
+    assert not await budget_signers.note_state(db_async, req, sent["reference"])
+    assert await check_budget_signers({}) == 0
+    assert req.nobody_since == since
 
 
 async def test_many_requests_for_one_missing_role_are_one_notice(

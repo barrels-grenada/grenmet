@@ -27,6 +27,8 @@ from src.auth.models import (
 )
 from src.auth.organisation_scope import active_assignments
 from src.auth.policy import active_assignments_of
+from src.feature_flags.releases import OPS_BUDGET
+from src.feature_flags.service import is_enabled
 from src.organisations import grants
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.utils.datetime import utc_now
@@ -301,6 +303,8 @@ async def note_state(session: AsyncSession, req: BudgetRequest, reference: str) 
 
     ``nobody_since`` marks one time that nobody can: it is part of the key of the
     notices, so a second time is told again and a repeated check is silent."""
+    if not await is_enabled(session, OPS_BUDGET.key):
+        return False
     stuck = await nobody_can_go_on(session, req)
     if not stuck:
         if req.nobody_since is None:

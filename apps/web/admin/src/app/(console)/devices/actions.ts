@@ -12,6 +12,7 @@ import {
   grenadaTime,
   parseDeviceId,
   parsePairingFields,
+  STATION_USE,
   TWO_STEP_DETAIL,
   TWO_STEP_TEXT,
 } from "@/lib/push-agents";
@@ -61,6 +62,9 @@ export async function createPairingCodeAction(
       organisation_id: organisationId,
       label: fields.label,
       expires_in_minutes: fields.minutes,
+      ...(fields.station
+        ? { purpose: STATION_USE, binding_id: fields.station }
+        : {}),
     });
     return {
       status: "created",
@@ -68,6 +72,7 @@ export async function createPairingCodeAction(
       lifetimeMs: Date.parse(made.expires_at) - Date.parse(made.created_at),
       expiresText: grenadaTime(made.expires_at, new Date()),
       label: made.label,
+      station: made.binding_id ?? undefined,
     };
   } catch (error) {
     if (stepUpRequired(error)) return { status: "step-up" };

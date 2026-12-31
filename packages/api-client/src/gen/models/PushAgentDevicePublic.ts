@@ -3,10 +3,14 @@
  * Do not edit manually.
  */
 
+import type { PushAgentPurpose } from "./PushAgentPurpose.js";
+
 export type PushAgentDevicePublic = {
   id: string;
   organisation_id: string;
   label: string;
+  purpose?: PushAgentPurpose | null;
+  binding_id?: string | null;
   token_prefix: string;
   agent_version?: string | null;
   paired_by_user_id?: string | null;
@@ -15,6 +19,9 @@ export type PushAgentDevicePublic = {
    */
   expires_at: string;
   last_heartbeat_at?: string | null;
+  last_upload_at?: string | null;
+  pending_count?: number | null;
+  oldest_pending_at?: string | null;
   revoked_at?: string | null;
   revoked_by_user_id?: string | null;
   /**

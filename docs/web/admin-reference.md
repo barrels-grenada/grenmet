@@ -62,8 +62,10 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   the row and never redirects, so an open code survives it, unless a passkey confirmation leaves the page. A pairing code
   is the return value of `createPairingCodeAction` and lives only in
   `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
-  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API
-  has no purpose field: the label says what the device is.
+  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The form
+  asks what the device sends: for weather station readings also the station number, and
+  the code is made for both (`purpose` with `binding_id`). The other choice makes a
+  device that can only report contact.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,
   owners, history), linked from the console nav. Reads and decisions proxy

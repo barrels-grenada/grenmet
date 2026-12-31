@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -18,8 +19,10 @@ from src.organisations.models import (
     MembershipStatus,
     OrganisationKind,
     OrganisationStatus,
+    PushAgentPurpose,
     TurnstileMode,
 )
+from src.utils.datetime import device_timestamp, utc_now
 from src.utils.reserved_names import is_reserved
 
 
@@ -511,6 +514,16 @@ class TeamCapabilitiesPublic(BaseModel):
 PushAgentLabel = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
 ]
+PushAgentBindingId = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=64,
+        # It goes into the upload address, so it has a station id's form.
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$",
+    ),
+]
 PushAgentVersion = Annotated[
     str,
     StringConstraints(
@@ -524,6 +537,10 @@ class PushAgentPairingCodeCreate(BaseModel):
     label: PushAgentLabel = Field(
         description="What the device is, for example `Terminal 1, arrivals hall`."
     )
+    purpose: PushAgentPurpose | None = None
+    binding_id: PushAgentBindingId | None = Field(
+        default=None, description="Station id for station_readings."
+    )
     expires_in_minutes: int = Field(
         default=60,
         ge=5,
@@ -531,27 +548,62 @@ class PushAgentPairingCodeCreate(BaseModel):
         description="How long the code works, in minutes (at most 48 hours).",
     )
 
+    @model_validator(mode="after")
+    def _complete_binding(self) -> Self:
+        if (self.purpose is None) != (self.binding_id is None):
+            raise ValueError("Give purpose and binding_id together")
+        return self
 
-class PushAgentPairingCodeCreated(BaseModel):
+
+class PushAgentPairingCodePublic(BaseModel):
     id: str
     organisation_id: str
     label: str
+    purpose: PushAgentPurpose | None = None
+    binding_id: str | None = None
+    created_by_user_id: uuid.UUID | None = None
+    expires_at: UtcDateTime
+    created_at: UtcDateTime
+
+
+class PushAgentPairingCodeCreated(PushAgentPairingCodePublic):
     code: str = Field(
         description="The one-time pairing code. Shown once; only its hash is stored."
     )
-    expires_at: UtcDateTime
-    created_at: UtcDateTime
+
+
+class PushAgentPairingCodeListPublic(BaseModel):
+    data: list[PushAgentPairingCodePublic]
+    count: int
+    page: int
+    size: int
+
+
+class PushAgentPairingCodeCancelled(BaseModel):
+    id: str
+    cancelled_at: UtcDateTime
 
 
 class PushAgentPairingRequest(BaseModel):
     code: str = Field(min_length=1, max_length=128)
     agent_version: PushAgentVersion | None = None
+    purpose: PushAgentPurpose | None = Field(
+        default=None,
+        description=(
+            "What the agent can do. A code for anything else is refused (412) and "
+            "stays unused. `organisation_id` and `binding_id` work the same way."
+        ),
+    )
+    organisation_id: str | None = Field(default=None, max_length=100)
+    binding_id: PushAgentBindingId | None = None
 
 
 class PushAgentPaired(BaseModel):
     device_id: str
     organisation_id: str
     label: str
+    purpose: PushAgentPurpose | None = None
+    binding_id: str | None = None
     device_token: str = Field(
         description=(
             "The device credential, sent as `Authorization: Bearer <token>`. "
@@ -564,6 +616,29 @@ class PushAgentPaired(BaseModel):
 
 class PushAgentHeartbeatRequest(BaseModel):
     agent_version: PushAgentVersion | None = None
+    pending_count: int | None = Field(default=None, strict=True, ge=0, le=1_000_000)
+    oldest_pending_at: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "Time with a zone, from the year 2000 to ten minutes ahead. "
+            "Send null to clear."
+        ),
+    )
+
+    @field_validator("oldest_pending_at", mode="before")
+    @classmethod
+    def _pending_time(cls, value: object) -> datetime | None:
+        if value is None:
+            return None
+        try:
+            instant = device_timestamp(value).astimezone(UTC).replace(tzinfo=None)
+        except OverflowError:
+            raise ValueError("Time outside the supported range") from None
+        if instant > utc_now() + timedelta(minutes=10):
+            raise ValueError("Time is more than ten minutes ahead")
+        if instant.year < 2000:
+            raise ValueError("Time is before the year 2000")
+        return instant
 
 
 class PushAgentHeartbeatPublic(BaseModel):
@@ -577,11 +652,16 @@ class PushAgentDevicePublic(BaseModel):
     id: str
     organisation_id: str
     label: str
+    purpose: PushAgentPurpose | None = None
+    binding_id: str | None = None
     token_prefix: str
     agent_version: str | None = None
     paired_by_user_id: uuid.UUID | None = None
     expires_at: UtcDateTime
     last_heartbeat_at: UtcDateTime | None = None
+    last_upload_at: UtcDateTime | None = None
+    pending_count: int | None = None
+    oldest_pending_at: UtcDateTime | None = None
     revoked_at: UtcDateTime | None = None
     revoked_by_user_id: uuid.UUID | None = None
     created_at: UtcDateTime

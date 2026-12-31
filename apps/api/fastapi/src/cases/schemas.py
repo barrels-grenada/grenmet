@@ -326,6 +326,27 @@ class CaseActionStatusChange(CaseDecisionVersion):
     status: CaseActionStatus
 
 
+class CaseOwnerCorrectionCreate(CaseDecisionVersion):
+    """Somebody was made the owner of the action by mistake and did no work on it."""
+
+    user_id: uuid.UUID
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class CaseOwnerCorrection(BaseModel):
+    user_id: uuid.UUID
+    name: str | None = None
+    reason: str
+    corrected_by: uuid.UUID
+    corrected_by_name: str | None = None
+    corrected_at: UtcDateTime
+
+
+class CaseEarlierOwner(BaseModel):
+    user_id: uuid.UUID
+    name: str | None = None
+
+
 class CaseActionPublic(BaseModel):
     id: str
     case_id: str
@@ -346,6 +367,11 @@ class CaseActionPublic(BaseModel):
     can_verify: bool = Field(
         default=False, description="Whether the caller may verify it now."
     )
+    correctable_owners: list[CaseEarlierOwner] = Field(
+        default_factory=list,
+        description="Earlier owners the caller may say of now that it was a mistake.",
+    )
+    owner_corrections: list[CaseOwnerCorrection] = Field(default_factory=list)
     created_at: UtcDateTime
     updated_at: CaseTimestamp
 

@@ -6,6 +6,7 @@ import {
 } from "@barrelsgd/api-client";
 import { z } from "zod";
 import { STALE_FORM } from "@/lib/once";
+import { largeFormBodyLimit } from "@/lib/proxy-body-limit";
 import { wantsJson } from "@/lib/request-guards";
 
 const optional = (max: number) =>
@@ -115,9 +116,12 @@ export class BodyTooLargeError extends Error {
 }
 
 /** The body as text, stopping at the cap so the cap bounds what the handler reads. */
-export async function readCapped(request: Request): Promise<string> {
+export async function readCapped(
+  request: Request,
+  limit: number = MAX_BODY_BYTES
+): Promise<string> {
   const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+  if (Number.isFinite(declared) && declared > limit) {
     throw new BodyTooLargeError();
   }
   if (!request.body) return "";
@@ -129,7 +133,7 @@ export async function readCapped(request: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
+    if (size > limit) {
       await reader.cancel();
       throw new BodyTooLargeError();
     }
@@ -140,11 +144,14 @@ export async function readCapped(request: Request): Promise<string> {
 
 /**
  * A JSON body, or a plain HTML form post (scripts off), as a flat object.
- * Throws `BodyTooLargeError` past `MAX_BODY_BYTES`; any other unreadable body is null.
+ * Throws `BodyTooLargeError` past the route's cap. An unreadable body is null.
  */
 export async function readBody(request: Request): Promise<unknown> {
   const type = request.headers.get("content-type") ?? "";
-  const text = await readCapped(request);
+  const text = await readCapped(
+    request,
+    largeFormBodyLimit(request) ?? MAX_BODY_BYTES
+  );
   try {
     if (wantsJson(request)) return JSON.parse(text);
     const form = await new Response(text, {

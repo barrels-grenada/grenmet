@@ -23,6 +23,7 @@ export type FindingPublic = {
    * Format: `uuid`
    */
   raised_by: string;
+  raised_by_name?: string | null;
   /**
    * Format: `date-time`
    */
@@ -37,7 +38,22 @@ export type FindingPublic = {
   work_order_status: string | null;
   work_order_reason: string | null;
   work_order_repaired_by: string | null;
+  work_order_repaired_by_name?: string | null;
+  work_order_assigned_to: string | null;
+  work_order_assigned_to_name?: string | null;
+  work_order_team: string | null;
+  work_order_taken: boolean;
   awaiting_check: boolean;
+  /**
+   * @default false
+   */
+  can_solve?: boolean;
+  /**
+   * @default false
+   */
+  can_mark_not_solved?: boolean;
+  repairer_unknown: boolean;
+  closed_by_repairer: boolean;
   severity_lowered_from: Severity | null;
   severity_lowered_by: string | null;
   severity_lowered_at: string | null;
@@ -45,6 +61,11 @@ export type FindingPublic = {
   safety_case_id: string | null;
   safety_case_reference: string | null;
   closed_by: string | null;
+  closed_by_name?: string | null;
   closed_at: string | null;
   closing_note: string | null;
+  /**
+   * @description Another one after every change that matters to a check. Send it back with `solve` and `not-solved`
+   */
+  state_key: string;
 };

@@ -2,13 +2,19 @@
 
 import uuid
 from datetime import timedelta
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.models import BaseModel
-from src.organisations.models import Membership, MembershipGrant, new_grant_id
+from src.organisations.models import (
+    Membership,
+    MembershipGrant,
+    OrganisationApp,
+    new_grant_id,
+)
 from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
 
@@ -52,6 +58,18 @@ async def upload(db: AsyncSession, org_id: str, user: User) -> uuid.UUID:
     )
     await db.commit()
     return upload_id
+
+
+async def switch_work_orders(org: Any, enabled: bool) -> None:
+    await org.db.execute(
+        update(OrganisationApp)
+        .where(
+            OrganisationApp.organisation_id == org.id,
+            OrganisationApp.app_key == "workorders",
+        )
+        .values(enabled=enabled)
+    )
+    await org.db.commit()
 
 
 class OrderChanged(BaseModel):

@@ -17,9 +17,9 @@ from src.auth import service as auth_service
 from src.auth.models import User
 from src.database import async_session_factory
 from src.domain_manifest import Domain, EventConsumer, EventDef
-from src.inspections import execution, handlers, service
-from src.inspections.models import Finding, Inspection
-from src.organisations import grants
+from src.inspections import execution, findings, handlers, service
+from src.inspections.models import Finding, FindingStatus, Inspection
+from src.organisations import grants, product_hooks
 from src.organisations.models import Membership, MembershipRole, OrganisationApp
 from src.storage import uploads
 from src.utils.datetime import utc_now
@@ -196,6 +196,16 @@ class Org:
 @pytest.fixture
 async def org(async_client: httpx.AsyncClient, db_async: AsyncSession) -> Org:
     return await Org(async_client, db_async).make()
+
+
+@pytest.fixture
+def reported_work_is_current(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests deliver synthetic Work orders news without creating the order."""
+
+    async def settled(*_: object, **__: object) -> bool:
+        return True
+
+    monkeypatch.setattr(product_hooks, "order_is_settled", settled)
 
 
 async def test_roles(org: Org) -> None:
@@ -447,6 +457,7 @@ async def test_planned_inspection_starts_once_then_is_done(
     assert (await occurrence())["state"] == "done"
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_work_order_message_once_and_answers(org: Org) -> None:
     finding = await org.failed_finding()
     path = f"/findings/{finding}"
@@ -639,6 +650,7 @@ async def test_a_cancelled_order_opens_the_finding_again(org: Org) -> None:
     assert (await org.call("GET", path))["work_order_number"] == "WO-1"
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_the_person_who_repaired_it_cannot_solve_it(org: Org) -> None:
     finding, path = await _asked(org)
     await _hear(org, finding, "done", 1, repaired_by=org.owner.id)
@@ -897,6 +909,37 @@ async def test_a_replaced_answer_and_what_the_signer_saw(org: Org) -> None:
     assert (await org.finish(inspection))["status"] == "finished"
 
 
+async def test_an_old_page_does_not_answer_over_what_it_never_showed(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    await org.answer(inspection, "depth", key="ann", seen_key="", number=3)
+    await org.answer(
+        inspection,
+        "depth",
+        key="ben",
+        seen_key="ann",
+        result="not_checked",
+        note="Flooded",
+    )
+    # Ann's page still shows her own answer; only her note is new.
+    stale = {"number": 3, "note": "By the gate"}
+    for seen in ("ann", ""):
+        refused = await org.answer(
+            inspection, "depth", seen_key=seen, status=409, **stale
+        )
+        assert refused["code"] == "newer_answer"
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    assert [a["client_key"] for a in detail["answers"]] == ["ben"]
+    assert [a["client_key"] for a in detail["replaced_answers"]] == ["ann"]
+    # She sees Ben's answer now, and still wants hers.
+    await org.answer(inspection, "depth", key="again", seen_key="ben", **stale)
+    # The same answer again, after its reply was lost.
+    await org.answer(inspection, "depth", key="again", seen_key="ben", **stale)
+    # One that waited offline names nothing, and the newest time wins.
+    await org.answer(inspection, "depth", key="queued", number=4)
+    detail = await org.call("GET", f"/inspections/{inspection}")
+    assert [a["client_key"] for a in detail["answers"]] == ["queued"]
+
+
 async def test_missed_and_unfinished_stay_marked(
     org: Org, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1087,7 +1130,7 @@ async def test_a_plan_paused_after_an_early_start_loses_nothing(
 
 async def test_a_phone_that_runs_ahead_keeps_its_own_order(org: Org) -> None:
     inspection = await org.start(await org.template())
-    ahead = utc_now() + timedelta(minutes=10)
+    ahead = utc_now() + timedelta(minutes=4)
     await org.answer(inspection, "depth", key="second", at=ahead, number=2)
     earlier = ahead - timedelta(minutes=1)
     await org.answer(inspection, "depth", key="first", at=earlier, number=9)
@@ -1256,6 +1299,83 @@ async def test_a_repair_that_did_not_solve_it(org: Org) -> None:
     assert again["status"] == "work_ordered"
 
 
+@pytest.mark.parametrize(
+    ("first", "second"), [("not-solved", "solve"), ("solve", "not-solved")]
+)
+@pytest.mark.usefixtures("reported_work_is_current")
+async def test_a_check_from_an_old_page_is_refused(
+    org: Org, first: str, second: str
+) -> None:
+    """Two people look at the same repaired fault, and the second did not read again."""
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    (seen,) = (await org.call("GET", "/findings"))["data"]
+    key = seen["state_key"]
+    assert (await org.call("GET", path))["state_key"] == key
+    told = await org.call("POST", f"{path}/{first}", {"note": "A", "state_key": key})
+    assert told["state_key"] != key
+    late = await org.call(
+        "POST", f"{path}/{second}", {"note": "B", "state_key": key}, status=409
+    )
+    assert late["code"] == "finding_changed"
+    now = await org.call("GET", path)
+    assert (now["status"], now["closing_note"], now["work_order_reason"]) == (
+        ("open", None, "A") if first == "not-solved" else ("solved", "A", None)
+    )
+
+
+@pytest.mark.usefixtures("reported_work_is_current")
+async def test_a_check_after_reading_again_is_taken(org: Org) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    await org.call("POST", f"{path}/not-solved", {"note": "Still broken"})
+    key = (await org.call("GET", path))["state_key"]
+    solved = await org.call("POST", f"{path}/solve", {"note": "Ok", "state_key": key})
+    assert solved["status"] == "solved"
+
+
+async def test_a_check_is_refused_after_the_order_was_sent_back_and_done_again(
+    org: Org,
+) -> None:
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    key = (await org.call("GET", path))["state_key"]
+    await _hear(org, finding, "in_progress", 3)
+    await _hear(org, finding, "done", 4)
+    note = {"note": "Looked at the first repair", "state_key": key}
+    await org.call("POST", f"{path}/solve", note, status=409)
+
+
+@pytest.mark.parametrize("with_key", [True, False])
+@pytest.mark.parametrize("step", ["solve", "not-solved"])
+@pytest.mark.usefixtures("reported_work_is_current")
+async def test_two_checks_at_the_same_moment_keep_the_first(
+    org: Org, step: str, *, with_key: bool
+) -> None:
+    """The second waits for the row, and must then see what the first one saved."""
+    finding, path = await _asked(org)
+    await _hear(org, finding, "done", 2)
+    key = (await org.call("GET", path))["state_key"]
+    body = {"note": "Second", **({"state_key": key} if with_key else {})}
+    async with async_session_factory() as other:
+        if step == "solve" and with_key:
+            await findings.not_solved(other, org.id, finding, "First", key)
+        else:
+            await findings.close(
+                other, org.id, finding, org.owner.id, FindingStatus.SOLVED, "First", key
+            )
+        second = asyncio.create_task(
+            org.call("POST", f"{path}/{step}", body, status=409)
+        )
+        await wait_until_blocked()
+        await other.commit()
+    late = await asyncio.wait_for(second, 20)
+    assert late.get("code") == ("finding_changed" if with_key else None)
+    now = await org.call("GET", path)
+    assert "First" in (now["closing_note"], now["work_order_reason"])
+    assert "Second" not in (now["closing_note"], now["work_order_reason"])
+
+
 async def test_each_refusal_says_which(org: Org) -> None:
     template = await org.template()
     inspection = await org.start(template)
@@ -1363,6 +1483,7 @@ async def test_a_photo_that_comes_late(org: Org) -> None:
     assert len(told["photo_ids"]) == 2
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_solving_publishes_and_the_order_carries_the_photos(
     org: Org, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1438,6 +1559,45 @@ async def test_late_news_still_says_who_repaired_it(org: Org) -> None:
     told = await org.call("GET", path)
     assert (told["status"], told["work_order_id"]) == ("open", None)
     await org.call("POST", f"{path}/solve", note, status=403)
+
+
+async def test_an_unanswered_request_does_not_hide_who_repaired_last(org: Org) -> None:
+    finding, path = await _asked(org)
+    first = await _request_id(org, finding)
+    await _hear(org, finding, "done", 4, repaired_by=org.owner.id)
+    note = {"note": "The fault is still there"}
+    await org.call("POST", f"{path}/not-solved", note)
+    # Asked again, and opened again before the second request had an answer.
+    await org.call("POST", f"{path}/work-order")
+    second = await _request_id(org, finding)
+    assert second != first
+    await org.call("POST", f"{path}/not-solved", note)
+    # The first order had gone back to work: its last repairer is the one who counts.
+    await _hear(org, finding, "done", 6, request_id=first, repaired_by=org.inspector.id)
+    await _hear(org, finding, "cancelled", 1, request_id=second)
+    assert (await org.call("GET", path))["work_order_repaired_by"] == str(
+        org.inspector.id
+    )
+
+
+async def test_an_older_completion_cannot_replace_the_repairer_after_not_solved(
+    org: Org,
+) -> None:
+    finding, path = await _asked(org)
+    request = await _request_id(org, finding)
+    await _hear(org, finding, "done", 4, repaired_by=org.owner.id)
+    note = {"note": "The fault is still there"}
+    await org.call("POST", f"{path}/not-solved", note)
+    await _hear(
+        org, finding, "done", 2, request_id=request, repaired_by=org.inspector.id
+    )
+    await org.call("POST", f"{path}/solve", note, status=403)
+    await _hear(
+        org, finding, "done", 6, request_id=request, repaired_by=org.inspector.id
+    )
+    assert (await org.call("GET", path))["work_order_repaired_by"] == str(
+        org.inspector.id
+    )
 
 
 async def test_a_finding_stays_inside_what_work_orders_take(org: Org) -> None:
@@ -1733,7 +1893,9 @@ async def test_an_earlier_fault_is_of_the_same_subject(
 
 async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
-    inspection = await org.start(await org.template(), subject=subject)
+    inspection = await org.start(
+        await org.template(), subject=subject, location="Desk 4", latitude=12.5
+    )
     said = "J. Example skipped it"
     where: dict[str, Any] = {"location": "Room 4", "latitude": 12.0, "longitude": -61.7}
     photos = [await org.photo()]
@@ -1776,6 +1938,11 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
         text = json.dumps({k: v for k, v in shown.items() if k != "sections"})
         assert said not in text
         assert "Room 4" not in text
+        assert (shown["location"], shown["latitude"]) == (None, None)
+        lists = "/today", "/inspections", "/inspections?location=desk+4"
+        for path_of in lists:
+            assert "Desk 4" not in json.dumps(await org.call("GET", path_of, by=reader))
+        assert (await org.call("GET", lists[2], by=reader))["count"] == 0
         assert photos[0] not in text
         # What the checklist asks stays: which points failed.
         results = {a["criterion_key"]: a["result"] for a in shown["answers"]}
@@ -1789,6 +1956,9 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     for reader in (org.inspector, org.owner):
         shown = await org.call("GET", detail, by=reader)
         assert shown["findings"][0]["description"] == said
+        assert shown["location"] == "Desk 4"
+        (row,) = (await org.call("GET", "/today", by=reader))["ad_hoc"]
+        assert row["location"] == "Desk 4"
         assert shown["corrections"][0]["text"] == said
         assert (await org.call("GET", path, by=reader))["description"] == said
 
@@ -1827,6 +1997,7 @@ async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(
 
 
 @pytest.mark.parametrize("news", ["done", "refused", "cancelled"])
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_solving_waits_for_the_end_of_a_request_nobody_answered(
     org: Org, news: str
 ) -> None:
@@ -1844,6 +2015,7 @@ async def test_solving_waits_for_the_end_of_a_request_nobody_answered(
     await org.call("POST", f"{path}/solve", note, status=403 if done else 200)
 
 
+@pytest.mark.usefixtures("reported_work_is_current")
 async def test_a_new_request_takes_the_place_of_one_nobody_answered(org: Org) -> None:
     finding, path = await _asked(org)
     note = {"note": "No answer"}
@@ -1931,3 +2103,23 @@ async def test_a_finish_and_the_deletion_of_the_inspector_take_turns(
     row = await org.db.get_one(Inspection, inspection, populate_existing=True)
     assert (row.status, row.signature_name) == ("finished", None)
     assert row.finished_by == inspector_id
+
+
+async def test_photos_of_two_people_at_one_time_both_stay(org: Org) -> None:
+    inspection = await org.start(await org.template())
+    fail = {"result": "fail", "raise_now": True}
+    await org.answer(inspection, "surface", **fail)
+    (finding,) = (await org.call("GET", "/findings"))["data"]
+    theirs, ours = str(uuid.uuid4()), await org.photo()
+    async with async_session_factory() as other:
+        held = await other.get_one(Finding, finding["id"], with_for_update=True)
+        held.photo_ids = [theirs]
+        await other.flush()
+        answer = asyncio.create_task(
+            org.answer(inspection, "surface", **fail, photo_ids=[ours])
+        )
+        await wait_until_blocked()
+        await other.commit()
+    await asyncio.wait_for(answer, 20)
+    found = await org.call("GET", f"/findings/{finding['id']}")
+    assert found["photo_ids"] == [theirs, ours]

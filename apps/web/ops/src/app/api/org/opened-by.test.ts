@@ -36,19 +36,32 @@ const NO_FORM = [
 ];
 /** The scripts of the service pages name their account in a header: its own test. */
 const SERVICE_CALLS = "/src/app/api/v1/[...path]/route.ts";
+/** A photo has no fields: a header names the writer (`photos.test.ts`). */
+const PHOTO = "/src/app/api/photos/[org]/route.ts";
 const routes = all.filter(
-  ({ path }) => path !== SERVICE_CALLS && !NO_FORM.includes(path)
+  ({ path }) =>
+    path !== SERVICE_CALLS && path !== PHOTO && !NO_FORM.includes(path)
 );
 const TYPED = "Words of the first person";
 
 const ORIGIN = "https://ops.barrels.gd";
-const params = Promise.resolve({
+const shared = {
   change: "stage",
   id: "x_1",
   logId: "olg_1",
   org: "gaa",
   programme: "safety",
-});
+};
+/** A step has to exist, or the address answers "not found". */
+const STEPS = [
+  ["/checklists/", "move"],
+  ["/findings/", "solve"],
+] as const;
+const paramsOf = (path: string) =>
+  Promise.resolve({
+    ...shared,
+    step: STEPS.find(([part]) => path.includes(part))?.[1] ?? "pause",
+  });
 const api = vi.fn();
 const refusals: {
   body: Record<string, string>;
@@ -108,16 +121,20 @@ it("knows no other way to write", () => {
   expect(actions.map(([path]) => path)).toEqual([]);
 });
 
-describe.each(routes)("$path", ({ POST }) => {
+describe.each(routes)("$path", ({ path, POST }) => {
   it.each(refusals)("answers $kind to a script", async (refusal) => {
-    const response = await POST(post(refusal.body, true), { params });
+    const response = await POST(post(refusal.body, true), {
+      params: paramsOf(path),
+    });
     expect(api).not.toHaveBeenCalled();
     expect(response.status).toBe(refusal.status);
     expect(await response.json()).toMatchObject({ kind: refusal.kind });
   });
 
   it.each(refusals)("answers $kind to a plain post", async (refusal) => {
-    const response = await POST(post(refusal.body, false), { params });
+    const response = await POST(post(refusal.body, false), {
+      params: paramsOf(path),
+    });
     expect(api).not.toHaveBeenCalled();
     const cookies = response.headers.get("set-cookie") ?? "";
     const page = await response.text();

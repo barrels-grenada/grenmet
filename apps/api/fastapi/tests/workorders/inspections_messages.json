@@ -5,11 +5,14 @@
     "source_id": "finding_example",
     "request_id": "r1",
     "request_number": 1,
+    "change_number": 0,
     "title": "Cracked sign",
     "description": "The sign at the stand is cracked",
     "place": "Stand 7",
     "priority": "high",
-    "photo_ids": ["00000000-0000-4000-8000-000000000002"],
+    "photo_ids": [
+      "00000000-0000-4000-8000-000000000002"
+    ],
     "latitude": 12.0042,
     "longitude": -61.7862,
     "solve_before": "2027-01-31",
@@ -25,7 +28,16 @@
     "status": "done",
     "version": 4,
     "reason": null,
-    "repaired_by": "00000000-0000-4000-8000-000000000001"
+    "repaired_by": "00000000-0000-4000-8000-000000000001",
+    "assigned_to": null,
+    "team": "Electrical",
+    "repaired_at": "2027-01-20T14:05:00Z",
+    "completions": [
+      {
+        "by": "00000000-0000-4000-8000-000000000001",
+        "at": "2027-01-20T14:05:00Z"
+      }
+    ]
   },
   "closed": {
     "organisation_id": "org_example",
@@ -37,7 +49,16 @@
     "status": "closed",
     "version": 5,
     "reason": null,
-    "repaired_by": "00000000-0000-4000-8000-000000000001"
+    "repaired_by": "00000000-0000-4000-8000-000000000001",
+    "assigned_to": null,
+    "team": "Electrical",
+    "repaired_at": "2027-01-20T14:05:00Z",
+    "completions": [
+      {
+        "by": "00000000-0000-4000-8000-000000000001",
+        "at": "2027-01-20T14:05:00Z"
+      }
+    ]
   },
   "cancelled": {
     "organisation_id": "org_example",
@@ -49,7 +70,11 @@
     "status": "cancelled",
     "version": 2,
     "reason": "Sign is replaced next week",
-    "repaired_by": null
+    "repaired_by": null,
+    "assigned_to": null,
+    "team": null,
+    "repaired_at": null,
+    "completions": []
   },
   "refused": {
     "organisation_id": "org_example",
@@ -61,6 +86,10 @@
     "status": "refused",
     "version": null,
     "reason": "product_off",
-    "repaired_by": null
+    "repaired_by": null,
+    "assigned_to": null,
+    "team": null,
+    "repaired_at": null,
+    "completions": []
   }
 }

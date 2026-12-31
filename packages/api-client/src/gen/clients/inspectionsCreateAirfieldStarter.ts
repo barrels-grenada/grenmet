@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { InspectionConflict } from "../models/InspectionConflict.js";
 import type { TemplateDetail } from "../models/TemplateDetail.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
@@ -19,6 +20,8 @@ type InspectionsCreateAirfieldStarterResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "404": ApiError;
+  "409": InspectionConflict;
   "422": ValidationErrorResponse;
 };
 
@@ -37,6 +40,7 @@ export function inspectionsCreateAirfieldStarter<
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

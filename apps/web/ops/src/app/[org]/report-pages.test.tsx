@@ -260,6 +260,49 @@ describe("completing a daily report", () => {
     updated_by_name: "Alex Sample",
   };
 
+  it("gives log entry and follow-up links a touch target below lg", async () => {
+    loads.loadDraft.mockResolvedValue(
+      ok({
+        ...draft,
+        content: {
+          ...content,
+          parts: [
+            ...content.parts,
+            {
+              key: "actions",
+              title: "Actions still to do",
+              state: "reported",
+              note: null,
+              gaps: [],
+              total: 1,
+              lines: [
+                {
+                  at: null,
+                  text: "Renew the light",
+                  details: ["Open"],
+                  group: null,
+                  person_name: null,
+                  late: false,
+                  kind: "opslog.entry",
+                  id: "ole_2",
+                },
+              ],
+            },
+          ],
+        },
+      })
+    );
+    await show(EditDailyReportPage({ params }));
+    for (const [name, id] of [
+      ["Runway inspected", "ole_1"],
+      ["Renew the light", "ole_2"],
+    ]) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveAttribute("href", `/gaa/log/entries/${id}`);
+      expect(link).toHaveClass("max-lg:inline-block", "max-lg:min-h-11");
+    }
+  });
+
   it("needs a reason once it was sent", async () => {
     loads.loadDraft.mockResolvedValue(ok(draft));
     await show(EditDailyReportPage({ params }));
@@ -370,6 +413,14 @@ describe("an airport that only archived logs name", () => {
 });
 
 describe("the actions", () => {
+  it("gives action title links a touch target below lg", async () => {
+    loads.loadActions.mockResolvedValue(actionData([]));
+    await show(ActionsPage({ params, searchParams: none }));
+    const title = screen.getByRole("link", { name: "Renew the light" });
+    expect(title).toHaveAttribute("href", "/gaa/log/entries/ole_1");
+    expect(title).toHaveClass("max-lg:inline-block", "max-lg:min-h-11");
+  });
+
   it("write late in words and offer each step", async () => {
     loads.loadActions.mockResolvedValue(
       actionData([{ id: "u-1", name: "Alex Sample", sees_private: false }])
@@ -528,7 +579,7 @@ describe("the projects", () => {
     loads.loadProjects.mockResolvedValue({ kind: "no-access" });
     await show(ProjectsPage({ params }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "The projects are not part of your role"
+      "Your role does not include the projects"
     );
   });
 });

@@ -11,6 +11,7 @@ import { useId, useState } from "react";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
 import { AccountForm } from "@/components/account-form";
 import { DoneMessage } from "@/components/done-message";
+import { FormFields } from "@/components/setup-field";
 import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
@@ -64,7 +65,7 @@ export function LeaveRequestForm({
   signatureHref?: string;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm<LeaveRequestState>(
+  const { form, pending, sending, state } = useKeptForm<LeaveRequestState>(
     requestLeaveAction.bind(null, orgSlug),
     LEAVE_REQUEST_IDLE
   );
@@ -129,105 +130,113 @@ export function LeaveRequestForm({
           <input name="shown_at" type="hidden" value={request.updated_at} />
         </>
       ) : null}
-      <div className="space-y-1">
-        <p className="text-sm font-medium">Department</p>
-        <p>{departmentName}</p>
-      </div>
-      <label className="grid gap-1" htmlFor={`${id}-type`}>
-        Leave type
-        <select
-          className={FIELD_CLASS}
-          id={`${id}-type`}
-          name="leave_type"
-          onChange={(event) => setLeaveType(event.target.value)}
-          required
-          value={leaveType}
+      <FormFields sending={sending}>
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Department</p>
+          <p>{departmentName}</p>
+        </div>
+        <label className="grid gap-1" htmlFor={`${id}-type`}>
+          Leave type
+          <select
+            className={FIELD_CLASS}
+            id={`${id}-type`}
+            name="leave_type"
+            onChange={(event) => setLeaveType(event.target.value)}
+            required
+            value={leaveType}
+          >
+            <option value="">Choose a leave type</option>
+            {(request && !FORM_LEAVE_TYPES.includes(request.leave_type)
+              ? [request.leave_type, ...FORM_LEAVE_TYPES]
+              : FORM_LEAVE_TYPES
+            ).map((type) => (
+              <option key={type} value={type}>
+                {codeLabel(type)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="grid gap-1" htmlFor={`${id}-start`}>
+            First day
+            <Input
+              className="min-h-11"
+              defaultValue={request?.start_date}
+              id={`${id}-start`}
+              name="start_date"
+              onChange={(event) => {
+                setStart(event.target.value);
+                datesChanged();
+              }}
+              required
+              type="date"
+            />
+          </label>
+          <label className="grid gap-1" htmlFor={`${id}-end`}>
+            Last day
+            <Input
+              className="min-h-11"
+              defaultValue={request?.end_date}
+              id={`${id}-end`}
+              min={start || undefined}
+              name="end_date"
+              onChange={datesChanged}
+              required
+              type="date"
+            />
+          </label>
+        </div>
+        <label className="grid gap-1" htmlFor={`${id}-days`}>
+          Days requested (optional)
+          <Input
+            aria-describedby={`${id}-days-hint`}
+            className="min-h-11"
+            id={`${id}-days`}
+            inputMode="decimal"
+            min="0.5"
+            name="days_requested"
+            onChange={(event) => setDays(event.target.value)}
+            step="0.5"
+            type="number"
+            value={days}
+          />
+        </label>
+        <p
+          className="text-muted-foreground -mt-3 text-sm"
+          id={`${id}-days-hint`}
         >
-          <option value="">Choose a leave type</option>
-          {(request && !FORM_LEAVE_TYPES.includes(request.leave_type)
-            ? [request.leave_type, ...FORM_LEAVE_TYPES]
-            : FORM_LEAVE_TYPES
-          ).map((type) => (
-            <option key={type} value={type}>
-              {codeLabel(type)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1" htmlFor={`${id}-start`}>
-          First day
-          <Input
-            className="min-h-11"
-            defaultValue={request?.start_date}
-            id={`${id}-start`}
-            name="start_date"
-            onChange={(event) => {
-              setStart(event.target.value);
-              datesChanged();
-            }}
-            required
-            type="date"
-          />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-end`}>
-          Last day
-          <Input
-            className="min-h-11"
-            defaultValue={request?.end_date}
-            id={`${id}-end`}
-            min={start || undefined}
-            name="end_date"
-            onChange={datesChanged}
-            required
-            type="date"
-          />
-        </label>
-      </div>
-      <label className="grid gap-1" htmlFor={`${id}-days`}>
-        Days requested (optional)
-        <Input
-          aria-describedby={`${id}-days-hint`}
-          className="min-h-11"
-          id={`${id}-days`}
-          inputMode="decimal"
-          min="0.5"
-          name="days_requested"
-          onChange={(event) => setDays(event.target.value)}
-          step="0.5"
-          type="number"
-          value={days}
-        />
-      </label>
-      <p className="text-muted-foreground -mt-3 text-sm" id={`${id}-days-hint`}>
-        Leave blank to count your working days between the dates, without public
-        holidays.
-      </p>
-      <label className="grid gap-1" htmlFor={`${id}-note`}>
-        {noteRequired ? "Reason" : "Note (optional)"}
-        <textarea
-          aria-describedby={`${id}-note-hint`}
-          className={`${FIELD_CLASS} py-2`}
-          defaultValue={request?.reason ?? undefined}
-          id={`${id}-note`}
-          maxLength={NOTE_MAX_LENGTH}
-          name="note"
-          required={noteRequired}
-          rows={3}
-        />
-      </label>
-      <p className="text-muted-foreground -mt-3 text-sm" id={`${id}-note-hint`}>
-        {leaveType === "JURY_DUTY"
-          ? "Enter the jury summons reference."
-          : "Needed for jury duty and other leave."}
-      </p>
-      {request ? (
-        <p className="text-sm">
-          Choose your co-approvers again. The approval starts over.
+          Leave blank to count your working days between the dates, without
+          public holidays.
         </p>
-      ) : null}
-      <CoApproverField choices={coApprovers} id={id} />
-      <SignatureField href={signatureHref} id={id} signature={signature} />
+        <label className="grid gap-1" htmlFor={`${id}-note`}>
+          {noteRequired ? "Reason" : "Note (optional)"}
+          <textarea
+            aria-describedby={`${id}-note-hint`}
+            className={`${FIELD_CLASS} py-2`}
+            defaultValue={request?.reason ?? undefined}
+            id={`${id}-note`}
+            maxLength={NOTE_MAX_LENGTH}
+            name="note"
+            required={noteRequired}
+            rows={3}
+          />
+        </label>
+        <p
+          className="text-muted-foreground -mt-3 text-sm"
+          id={`${id}-note-hint`}
+        >
+          {leaveType === "JURY_DUTY"
+            ? "Enter the jury summons reference."
+            : "Needed for jury duty and other leave."}
+        </p>
+        {request ? (
+          <p className="text-sm">
+            Choose your co-approvers again. The approval starts over.
+          </p>
+        ) : null}
+        <CoApproverField choices={coApprovers} id={id} />
+        <SignatureField href={signatureHref} id={id} signature={signature} />
+      </FormFields>
       <div>
         <Button
           className="min-h-11"

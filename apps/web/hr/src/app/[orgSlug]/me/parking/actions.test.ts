@@ -214,6 +214,24 @@ it("says what is saved when something fails on the way", async () => {
   expect((await change()).message).toContain("Try again");
 });
 
+it("goes on from what is saved when a change gets no answer", async () => {
+  vi.mocked(updateParking).mockImplementation(() => {
+    holds({ updated_at: "t5" });
+    return Promise.resolve(DOWN);
+  });
+  expect(await change({ company: "Kept" })).toMatchObject({
+    draft: { id: PERMIT, updated_at: "t5" },
+    status: "error",
+    unsure: true,
+    values: { company: "Kept" },
+  });
+  expect(await change({ unsure: "yes" })).toMatchObject({
+    draft: { id: PERMIT, updated_at: "t5" },
+    status: "error",
+  });
+  expect(updateParking).toHaveBeenCalledOnce();
+});
+
 it("needs a department", async () => {
   vi.mocked(loadMyEmployment).mockResolvedValue({
     ok: false,

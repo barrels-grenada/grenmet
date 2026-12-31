@@ -189,16 +189,17 @@ export async function saveStatusAction(
   if (!department.ok) {
     return refused(department.message);
   }
+  const find = (id: string) => findReport(accessToken, id);
   const existing = await formToChange({
     data,
     departmentId: department.value,
-    find: (id) => findReport(accessToken, id),
+    find,
     author: (saved) => saved.submitted_by_user_id,
     userId,
     words: WORDS,
   });
   if (!existing.ok) {
-    return refused(existing.message);
+    return { ...refused(existing.message), draft: existing.draft };
   }
   const saved = existing.value;
   const roster = await loadStatusStaffing(
@@ -240,6 +241,7 @@ export async function saveStatusAction(
       }),
     },
     exists: saved !== null,
+    reread: () => find(saved?.id ?? ""),
     signed: signing?.value ?? null,
     words: WORDS,
     writes: statusWrites(accessToken, saved?.id ?? ""),

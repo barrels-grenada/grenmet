@@ -183,6 +183,55 @@ describe("absentee report", () => {
     });
   });
 
+  it("says that a change may be saved when no answer comes, and reads it again", async () => {
+    holds();
+    writes.update.mockImplementation(() => {
+      holds({ updated_at: "t5" });
+      return Promise.resolve(DOWN);
+    });
+    const state = await change();
+    expect(state).toMatchObject({
+      draft: { id: FORM, updated_at: "t5" },
+      status: "error",
+      unsure: true,
+    });
+    expect(state.message).toContain("may be saved or not");
+    expect(state.message).toContain("was not sent");
+    expect(writes.submit).not.toHaveBeenCalled();
+    vi.mocked(findAbsence)
+      .mockResolvedValueOnce({
+        ok: true,
+        value: {
+          department_id: "met",
+          id: FORM,
+          status: "DRAFT",
+          submitted_by_user_id: ME,
+          updated_at: "t1",
+        } as never,
+      })
+      .mockResolvedValue(DOWN);
+    writes.update.mockResolvedValue(DOWN);
+    const blind = await change({ intent: "draft" });
+    expect(blind.unsure).toBe(true);
+    expect(blind.draft).toBeUndefined();
+    expect(blind.message).not.toContain("was not sent");
+  });
+
+  it("asks once before it writes over its own change that got no answer", async () => {
+    holds({ updated_at: "t5" });
+    const state = await change({ unsure: "yes" });
+    expect(state.message).toContain("probably by your last try");
+    expect(state.draft).toEqual({ id: FORM, updated_at: "t5" });
+    expect(writes.update).not.toHaveBeenCalled();
+    await expect(change({ shown_at: "t5", unsure: "yes" })).rejects.toThrow(
+      "done=sent"
+    );
+    holds({ status: "SUBMITTED", updated_at: "t6" });
+    const sent = await change({ unsure: "yes" });
+    expect(sent.message).toContain("changed or sent");
+    expect(sent.draft).toBeUndefined();
+  });
+
   it("changes a returned one, keeps who replaces, and sends it", async () => {
     holds();
     await expect(change()).rejects.toThrow("?done=sent");

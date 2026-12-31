@@ -97,16 +97,17 @@ export async function saveAbsenteeAction(
   if (!department.ok) {
     return refused(department.message);
   }
+  const find = (id: string) => findAbsence(accessToken, organisation.id, id);
   const existing = await formToChange({
     data,
     departmentId: department.value,
-    find: (id) => findAbsence(accessToken, organisation.id, id),
+    find,
     author: (report) => report.submitted_by_user_id,
     userId,
     words: WORDS,
   });
   if (!existing.ok) {
-    return refused(existing.message);
+    return { ...refused(existing.message), draft: existing.draft };
   }
   const report = existing.value;
   const asBefore =
@@ -131,6 +132,7 @@ export async function saveAbsenteeAction(
       }),
     },
     exists: report !== null,
+    reread: () => find(report?.id ?? ""),
     signed: signing?.value ?? null,
     words: WORDS,
     writes: absenceWrites(accessToken, report?.id ?? ""),

@@ -13,7 +13,7 @@ import { parseCoApprovers } from "@/lib/leave-request-state";
 import { formText, refused } from "@/lib/organisation-action";
 import { isUuid } from "@/lib/page-query";
 import type { SavedDraft, SetupFormState } from "@/lib/setup-form-state";
-import { STAYS_FIELD } from "@/lib/setup-form-state";
+import { STAYS_FIELD, UNSURE_FIELD } from "@/lib/setup-form-state";
 
 /** What the messages call the form: "application", and with its article "an application". */
 export interface FormWords {
@@ -29,6 +29,11 @@ export interface Signed {
 }
 
 type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
+
+/** With `draft`, the form is to carry that change from now on. */
+type CheckedForm<T> =
+  | { ok: true; value: T }
+  | { draft?: SavedDraft; message: string; ok: false };
 
 /**
  * The saved signature that the person agreed to put on the form, and who they named to
@@ -107,21 +112,26 @@ export interface FormWrites<Body> {
 interface FormOutcome {
   failure: string | null;
   saved?: SavedDraft;
+  /** The change may be saved, or be saved a little later. */
+  unsure?: boolean;
 }
 
 /**
  * Keeps a form as a draft, or with `signed` signs and sends it. A new one that is sent goes in one call, so that one that is refused is not
- * left behind as a draft.
+ * left behind as a draft. When no answer comes to a change, the form is read again with
+ * `reread`, so that it goes on from what is saved now.
  */
 export async function saveForm<Body extends object>({
   body,
   exists,
+  reread,
   signed,
   words,
   writes,
 }: {
   body: Body;
   exists: boolean;
+  reread: () => Promise<HrLoad<SavedDraft | null>>;
   signed: Signed | null;
   words: FormWords;
   writes: FormWrites<Body>;
@@ -147,6 +157,14 @@ export async function saveForm<Body extends object>({
     return { failure };
   }
   const saved = await writes.update({ ...body, as_draft: true });
+  if (!saved.ok && saved.reason === "unavailable") {
+    const now = await reread();
+    return {
+      failure: `There was no answer, so your changes may be saved or not. ${signing ? `The ${noun} was not sent. ` : ""}What you typed is still here. Try again.`,
+      saved: (now.ok && now.value) || undefined,
+      unsure: true,
+    };
+  }
   if (!saved.ok) {
     return { failure: writeFailureMessage(saved, noun) };
   }
@@ -170,14 +188,14 @@ export async function saveForm<Body extends object>({
  * saving.
  */
 export function answerSaved(
-  { failure, saved }: FormOutcome,
+  { failure, saved, unsure }: FormOutcome,
   { data, path, words }: { data: FormData; path: string; words: FormWords }
 ): SetupFormState {
   // Also after a refusal: the change may be saved although it was not sent.
   revalidatePath(path, "layout");
   const draft = saved && { id: saved.id, updated_at: saved.updated_at };
   if (failure) {
-    return { ...refused(failure), draft };
+    return { ...refused(failure), draft, unsure };
   }
   const sending = data.get("intent") !== "draft";
   if (!sending && data.get(STAYS_FIELD) === "yes") {
@@ -193,8 +211,29 @@ export function answerSaved(
 /** What is read of a saved form before it is changed. */
 interface Changeable {
   department_id: string;
+  id: string;
   status: RequestStatus;
   updated_at: string;
+}
+
+/**
+ * The refusal of a form that was changed since the page showed it. After a save without an
+ * answer that was probably the form itself, so the next try may write over it: `draft`
+ * carries the newest change. Any other old page is not let through.
+ */
+export function changedSince(
+  form: SavedDraft,
+  data: FormData,
+  { list, noun }: FormWords
+): { draft?: SavedDraft; message: string } {
+  return data.get(UNSURE_FIELD) === "yes"
+    ? {
+        draft: { id: form.id, updated_at: form.updated_at },
+        message: `This ${noun} was changed since this page was opened, probably by your last try. Save again to keep what is written here, or open ${list} to see what is saved.`,
+      }
+    : {
+        message: `This ${noun} was changed or sent since this page was opened. Open ${list} to see it.`,
+      };
 }
 
 /**
@@ -217,7 +256,7 @@ export async function formToChange<T extends Changeable>({
   find: (id: string) => Promise<HrLoad<T | null>>;
   userId: string;
   words: FormWords;
-}): Promise<Checked<T | null>> {
+}): Promise<CheckedForm<T | null>> {
   const { list, noun } = words;
   const id = formText(data, "form_id");
   if (!id) {
@@ -231,20 +270,19 @@ export async function formToChange<T extends Changeable>({
     };
   }
   const form = load?.ok ? load.value : null;
-  if (
-    !(form && canChangeForm(form.status)) ||
-    author(form) !== userId ||
-    form.updated_at !== formText(data, "shown_at")
-  ) {
+  if (!(form && canChangeForm(form.status)) || author(form) !== userId) {
     return {
       message: `This ${noun} was changed or sent since this page was opened. Open ${list} to see it.`,
       ok: false,
     };
   }
-  return form.department_id === departmentId
+  if (form.department_id !== departmentId) {
+    return {
+      message: `This ${noun} belongs to a department you no longer work in, so it cannot be sent from here. Write a new one.`,
+      ok: false,
+    };
+  }
+  return form.updated_at === formText(data, "shown_at")
     ? { ok: true, value: form }
-    : {
-        message: `This ${noun} belongs to a department you no longer work in, so it cannot be sent from here. Write a new one.`,
-        ok: false,
-      };
+    : { ...changedSince(form, data, words), ok: false };
 }

@@ -7,6 +7,7 @@ import type {
 import type { FormWords } from "@/lib/form-save";
 import {
   answerSaved,
+  changedSince,
   ownDepartment,
   readSigning,
   saveForm,
@@ -28,6 +29,7 @@ import {
   pickParkingAction,
   REGISTRATION_MAX,
 } from "@/lib/parking-shared";
+import type { SavedDraft } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot apply for parking in this organisation.";
 const TRY_AGAIN = "We could not save your application just now. Try again.";
@@ -92,20 +94,26 @@ async function applicationToChange(
   data: FormData,
   userId: string,
   departmentId: string
-): Promise<ParkingPermitPublic | null | string> {
+): Promise<
+  ParkingPermitPublic | null | { draft?: SavedDraft; message: string }
+> {
   const id = formText(data, "permit_id");
   if (!id) {
     return null;
   }
   const load = await findParking(accessToken, id);
   if (!load.ok) {
-    return load.reason === "unavailable" ? TRY_AGAIN : NO_ACCESS;
+    return {
+      message: load.reason === "unavailable" ? TRY_AGAIN : NO_ACCESS,
+    };
   }
-  return load.value &&
-    canChangeParking(load.value, userId, departmentId) &&
-    load.value.updated_at === formText(data, "shown_at")
-    ? load.value
-    : CHANGED;
+  const permit = load.value;
+  if (!(permit && canChangeParking(permit, userId, departmentId))) {
+    return { message: CHANGED };
+  }
+  return permit.updated_at === formText(data, "shown_at")
+    ? permit
+    : changedSince(permit, data, WORDS);
 }
 
 /**
@@ -153,8 +161,8 @@ export async function saveParkingAction(
     userId,
     departmentId
   );
-  if (typeof existing === "string") {
-    return refuse(existing);
+  if (existing && "message" in existing) {
+    return { ...refuse(existing.message), draft: existing.draft };
   }
   const body: ParkingPermitCreate = {
     action_other_detail: action === "OTHER" ? values.other || null : null,
@@ -171,6 +179,7 @@ export async function saveParkingAction(
   const outcome = await saveForm({
     body,
     exists: existing !== null,
+    reread: () => findParking(accessToken, id),
     signed: signing?.value ?? null,
     words: WORDS,
     writes: {

@@ -15,6 +15,7 @@ import {
   SignatureField,
 } from "@/components/leave-request-form";
 import {
+  FormFields,
   HiddenFields,
   SELECT_CLASS,
   SetupMessage,
@@ -63,7 +64,7 @@ export function DailyStatusForm({
   signature: SignatureChoice;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(
+  const { form, pending, sending, state } = useKeptForm(
     saveStatusAction,
     SETUP_FORM_IDLE,
     { keep: true }
@@ -85,100 +86,102 @@ export function DailyStatusForm({
           shown_at: draft?.updated_at ?? "",
         }}
       />
-      <div>
-        <p>{departmentName}</p>
-        <p className="font-medium">
-          {formatRecordDate(date)}, {SHIFT_LABELS[shift]}
-        </p>
-      </div>
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 font-medium">People on this shift</legend>
-        {people.length === 0 ? (
-          <p className="text-muted-foreground">
-            No one is rostered on this shift.
+      <FormFields sending={sending}>
+        <div>
+          <p>{departmentName}</p>
+          <p className="font-medium">
+            {formatRecordDate(date)}, {SHIFT_LABELS[shift]}
           </p>
-        ) : (
-          <ul className="divide-y rounded-lg border">
-            {people.map((person) => (
-              <Person id={id} key={person.userId} person={person} />
-            ))}
-          </ul>
-        )}
-      </fieldset>
-      <Explain
-        id={id}
-        label="Absenteeism (optional)"
-        name="personnel_summary"
-        value={report?.personnel_summary}
-      />
-      <YesNo
-        id={id}
-        label="Did all personnel report on time?"
-        name="all_personnel_reported_on_time"
-        value={report?.all_personnel_reported_on_time}
-      />
-      <Explain
-        id={id}
-        label="If not, who and why"
-        name="personnel_explanation"
-        value={report?.personnel_explanation}
-      />
-      <YesNo
-        id={id}
-        label="Were operations affected?"
-        name="affected_operations"
-        value={report?.affected_operations}
-      />
-      <Explain
-        id={id}
-        label="If so, how"
-        name="affected_operations_explanation"
-        value={report?.affected_operations_explanation}
-      />
-      <YesNo
-        id={id}
-        label="Is all equipment operational?"
-        name="all_equipment_operational"
-        value={report?.all_equipment_operational}
-      />
-      <Explain
-        id={id}
-        label="If not, the issue"
-        name="equipment_issue_reason"
-        value={report?.equipment_issue_reason}
-      />
-      <Explain
-        id={id}
-        label="Remedy or action pending"
-        name="equipment_remedy_action"
-        value={report?.equipment_remedy_action}
-      />
-      <YesNo
-        id={id}
-        label="Are all incident or accident reports submitted?"
-        name="incident_reports_submitted"
-        value={report?.incident_reports_submitted}
-      />
-      <Explain
-        id={id}
-        label="If not, why"
-        name="incident_explanation"
-        value={report?.incident_explanation}
-      />
-      <Explain
-        id={id}
-        label="General remarks (optional)"
-        maxLength={STATUS_REMARKS_MAX_LENGTH}
-        name="general_remarks"
-        value={report?.general_remarks}
-      />
-      <CoApproverField choices={coApprovers} id={id} />
-      <SignatureField
-        href={`/${orgSlug}/me/signature`}
-        id={id}
-        signature={signature}
-        subject={noun}
-      />
+        </div>
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 font-medium">People on this shift</legend>
+          {people.length === 0 ? (
+            <p className="text-muted-foreground">
+              No one is rostered on this shift.
+            </p>
+          ) : (
+            <ul className="divide-y rounded-lg border">
+              {people.map((person) => (
+                <Person id={id} key={person.userId} person={person} />
+              ))}
+            </ul>
+          )}
+        </fieldset>
+        <Explain
+          id={id}
+          label="Absenteeism (optional)"
+          name="personnel_summary"
+          value={report?.personnel_summary}
+        />
+        <YesNo
+          id={id}
+          label="Did all personnel report on time?"
+          name="all_personnel_reported_on_time"
+          value={report?.all_personnel_reported_on_time}
+        />
+        <Explain
+          id={id}
+          label="If not, who and why"
+          name="personnel_explanation"
+          value={report?.personnel_explanation}
+        />
+        <YesNo
+          id={id}
+          label="Were operations affected?"
+          name="affected_operations"
+          value={report?.affected_operations}
+        />
+        <Explain
+          id={id}
+          label="If so, how"
+          name="affected_operations_explanation"
+          value={report?.affected_operations_explanation}
+        />
+        <YesNo
+          id={id}
+          label="Is all equipment operational?"
+          name="all_equipment_operational"
+          value={report?.all_equipment_operational}
+        />
+        <Explain
+          id={id}
+          label="If not, the issue"
+          name="equipment_issue_reason"
+          value={report?.equipment_issue_reason}
+        />
+        <Explain
+          id={id}
+          label="Remedy or action pending"
+          name="equipment_remedy_action"
+          value={report?.equipment_remedy_action}
+        />
+        <YesNo
+          id={id}
+          label="Are all incident or accident reports submitted?"
+          name="incident_reports_submitted"
+          value={report?.incident_reports_submitted}
+        />
+        <Explain
+          id={id}
+          label="If not, why"
+          name="incident_explanation"
+          value={report?.incident_explanation}
+        />
+        <Explain
+          id={id}
+          label="General remarks (optional)"
+          maxLength={STATUS_REMARKS_MAX_LENGTH}
+          name="general_remarks"
+          value={report?.general_remarks}
+        />
+        <CoApproverField choices={coApprovers} id={id} />
+        <SignatureField
+          href={`/${orgSlug}/me/signature`}
+          id={id}
+          signature={signature}
+          subject={noun}
+        />
+      </FormFields>
       <FormButtons
         canSign={signature.state === "saved"}
         noun={noun}

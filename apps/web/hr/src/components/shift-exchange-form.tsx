@@ -16,6 +16,7 @@ import {
   SignatureField,
 } from "@/components/leave-request-form";
 import {
+  FormFields,
   HiddenFields,
   SELECT_CLASS,
   SetupMessage,
@@ -53,7 +54,7 @@ export function ShiftExchangeForm({
   signature: SignatureChoice;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(
+  const { form, pending, sending, state } = useKeptForm(
     saveExchangeAction,
     SETUP_FORM_IDLE,
     { keep: true }
@@ -98,63 +99,65 @@ export function ShiftExchangeForm({
           shown_at: draft?.updated_at ?? "",
         }}
       />
-      <div>
-        <p>Department</p>
-        <p className="font-medium">{departmentName}</p>
-      </div>
-      <label className="space-y-1" htmlFor={`${id}-colleague`}>
-        <span>Swap with</span>
-        <select
-          aria-describedby={`${id}-colleague-hint`}
-          className={SELECT_CLASS}
-          defaultValue={chosen}
-          id={`${id}-colleague`}
-          name="counterpart_user_id"
-          required
-        >
-          <option value="">Choose a colleague</option>
-          {colleagues.map((colleague) => (
-            <option key={colleague.userId} value={colleague.userId}>
-              {colleague.name}
-            </option>
-          ))}
-        </select>
-        <span className="text-muted-foreground" id={`${id}-colleague-hint`}>
-          They are asked first, before anybody else approves.
-        </span>
-      </label>
-      <Duty
-        date={exchange?.source_date}
-        id={id}
-        legend="Your duty"
-        name="source"
-        shift={exchange?.source_shift_code}
-      />
-      <Duty
-        date={exchange?.target_date}
-        id={id}
-        legend="Your colleague's duty"
-        name="target"
-        shift={exchange?.target_shift_code}
-      />
-      <label className="space-y-1" htmlFor={`${id}-reason`}>
-        <span>Reason (optional)</span>
-        <textarea
-          className={`${SELECT_CLASS} py-2`}
-          defaultValue={exchange?.reason ?? ""}
-          id={`${id}-reason`}
-          maxLength={SHIFT_EXCHANGE_REASON_MAX_LENGTH}
-          name="reason"
-          rows={3}
+      <FormFields sending={sending}>
+        <div>
+          <p>Department</p>
+          <p className="font-medium">{departmentName}</p>
+        </div>
+        <label className="space-y-1" htmlFor={`${id}-colleague`}>
+          <span>Swap with</span>
+          <select
+            aria-describedby={`${id}-colleague-hint`}
+            className={SELECT_CLASS}
+            defaultValue={chosen}
+            id={`${id}-colleague`}
+            name="counterpart_user_id"
+            required
+          >
+            <option value="">Choose a colleague</option>
+            {colleagues.map((colleague) => (
+              <option key={colleague.userId} value={colleague.userId}>
+                {colleague.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-muted-foreground" id={`${id}-colleague-hint`}>
+            They are asked first, before anybody else approves.
+          </span>
+        </label>
+        <Duty
+          date={exchange?.source_date}
+          id={id}
+          legend="Your duty"
+          name="source"
+          shift={exchange?.source_shift_code}
         />
-      </label>
-      <CoApproverField choices={coApprovers} id={id} />
-      <SignatureField
-        href={`/${orgSlug}/me/signature`}
-        id={id}
-        signature={signature}
-        subject={noun}
-      />
+        <Duty
+          date={exchange?.target_date}
+          id={id}
+          legend="Your colleague's duty"
+          name="target"
+          shift={exchange?.target_shift_code}
+        />
+        <label className="space-y-1" htmlFor={`${id}-reason`}>
+          <span>Reason (optional)</span>
+          <textarea
+            className={`${SELECT_CLASS} py-2`}
+            defaultValue={exchange?.reason ?? ""}
+            id={`${id}-reason`}
+            maxLength={SHIFT_EXCHANGE_REASON_MAX_LENGTH}
+            name="reason"
+            rows={3}
+          />
+        </label>
+        <CoApproverField choices={coApprovers} id={id} />
+        <SignatureField
+          href={`/${orgSlug}/me/signature`}
+          id={id}
+          signature={signature}
+          subject={noun}
+        />
+      </FormFields>
       <FormButtons
         canSign={signature.state === "saved"}
         noun={noun}

@@ -10,11 +10,12 @@ import {
   useState,
 } from "react";
 import type { SavedDraft } from "@/lib/setup-form-state";
-import { STAYS_FIELD } from "@/lib/setup-form-state";
+import { STAYS_FIELD, UNSURE_FIELD } from "@/lib/setup-form-state";
 
 interface FormState {
   message: string;
   status: "idle" | "done" | "error";
+  unsure?: boolean;
 }
 
 /** Added to "saved" when somebody typed on while it was saving. */
@@ -31,7 +32,8 @@ export const NO_ANSWER =
  * is given, and with `keep` not even that one. What is typed while it is saving stays
  * too, and the message says so. So does everything when no answer comes back, where React
  * would show the error page instead of the form. With scripts off the action still runs
- * as a plain form.
+ * as a plain form. `sending` is true while it is signed and sent, not while a draft is
+ * saved: what is typed then would be lost when the page moves on, so the fields are locked.
  */
 export function useKeptForm<State extends FormState>(
   save: (state: Awaited<State>, data: FormData) => Promise<State>,
@@ -44,18 +46,28 @@ export function useKeptForm<State extends FormState>(
     ref: RefObject<HTMLFormElement | null>;
   };
   pending: boolean;
+  sending: boolean;
   state: Awaited<State>;
 } {
   const ref = useRef<HTMLFormElement>(null);
+  // From a save without an answer until one that is known to be saved.
+  const unsure = useRef(false);
   // The plain form, which also works with scripts off: only the action itself will do there.
   const [plain, action, plainPending] = useActionState(save, idle);
   const [scripted, submit, submitPending] = useActionState(
     async (previous: Awaited<State>, data: FormData): Promise<State> => {
       try {
-        return await save(previous === idle ? plain : previous, data);
+        const answer = await save(previous === idle ? plain : previous, data);
+        if (answer.unsure) {
+          unsure.current = true;
+        } else if (answer.status === "done") {
+          unsure.current = false;
+        }
+        return answer;
       } catch (error) {
         // A redirect is thrown too.
         unstable_rethrow(error);
+        unsure.current = true;
         return { ...previous, message: NO_ANSWER, status: "error" };
       }
     },
@@ -66,6 +78,7 @@ export function useKeptForm<State extends FormState>(
   // Whether a field was changed since the last save began, and what that means for its answer.
   const touched = useRef(false);
   const [typedOn, setTypedOn] = useState(false);
+  const [asDraft, setAsDraft] = useState(false);
 
   useEffect(() => {
     if (state.status !== "done") {
@@ -93,6 +106,10 @@ export function useKeptForm<State extends FormState>(
     if (keep) {
       data.set(STAYS_FIELD, "yes");
     }
+    if (unsure.current) {
+      data.set(UNSURE_FIELD, "yes");
+    }
+    setAsDraft(data.get("intent") === "draft");
     touched.current = false;
     setTypedOn(false);
     const note = () => {
@@ -105,6 +122,7 @@ export function useKeptForm<State extends FormState>(
   return {
     form: { action, onSubmit, ref },
     pending,
+    sending: submitPending && !asDraft,
     state:
       typedOn && state.status === "done"
         ? { ...state, message: `${state.message} ${TYPED_ON}` }

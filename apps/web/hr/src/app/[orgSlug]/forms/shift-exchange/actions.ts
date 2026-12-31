@@ -123,20 +123,22 @@ export async function saveExchangeAction(
   if (problem) {
     return refused(problem);
   }
+  const find = (id: string) => findExchange(accessToken, organisation.id, id);
   const existing = await formToChange({
     data,
     departmentId: department.value,
-    find: (id) => findExchange(accessToken, organisation.id, id),
+    find,
     author: (exchange) => exchange.requesting_user_id,
     userId,
     words: WORDS,
   });
   if (!existing.ok) {
-    return refused(existing.message);
+    return { ...refused(existing.message), draft: existing.draft };
   }
   const outcome = await saveForm({
     body: { ...fields, department_id: department.value },
     exists: existing.value !== null,
+    reread: () => find(existing.value?.id ?? ""),
     signed: signing?.value ?? null,
     words: WORDS,
     writes: exchangeWrites(accessToken, existing.value?.id ?? ""),

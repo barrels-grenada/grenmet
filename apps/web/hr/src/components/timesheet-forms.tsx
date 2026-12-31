@@ -12,6 +12,7 @@ import type { RuleState } from "@/components/rule-reason";
 import { RuleReason } from "@/components/rule-reason";
 import {
   CheckboxField,
+  FormFields,
   HiddenFields,
   SetupMessage,
 } from "@/components/setup-field";
@@ -94,7 +95,7 @@ export function TimesheetForm({
   const id = useId();
   // One empty line is there from the start, for a day without a published shift.
   const [extra, setExtra] = useState(1);
-  const { form, pending, state } = useKeptForm<RuleState>(
+  const { form, pending, sending, state } = useKeptForm<RuleState>(
     sendTimesheetAction.bind(null, orgSlug),
     SETUP_FORM_IDLE
   );
@@ -103,65 +104,71 @@ export function TimesheetForm({
   return (
     <AccountForm {...form} className="grid max-w-3xl gap-5" state={state}>
       <HiddenFields values={{ from, rows: String(rows), to }} />
-      <div className="space-y-1">
-        <p className="text-sm font-medium">Department</p>
-        <p>{departmentName}</p>
-      </div>
-      {lines.map((line, row) => (
-        <fieldset className={LINE_CLASS} key={line.date}>
-          <legend className="px-1 font-medium">
-            {formatRecordDate(line.date)}, shift {line.shift}, {line.planned} h
-            planned
-          </legend>
-          <input name={`date-${row}`} type="hidden" value={line.date} />
-          <HourFields id={id} line={line} row={row} />
-          <CheckboxField id={`${id}-out-${row}`} name={`out-${row}`}>
-            Leave this day out
-          </CheckboxField>
-        </fieldset>
-      ))}
-      {Array.from({ length: extra }, (_, index) => lines.length + index).map(
-        (row, index) => (
-          <fieldset className={LINE_CLASS} key={row}>
+      <FormFields sending={sending}>
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Department</p>
+          <p>{departmentName}</p>
+        </div>
+        {lines.map((line, row) => (
+          <fieldset className={LINE_CLASS} key={line.date}>
             <legend className="px-1 font-medium">
-              Another day {index + 1} (optional)
+              {formatRecordDate(line.date)}, shift {line.shift}, {line.planned}{" "}
+              h planned
             </legend>
-            <label
-              className="grid gap-1 sm:col-span-3"
-              htmlFor={`${id}-${row}`}
-            >
-              Date
-              <Input
-                className="min-h-11 sm:max-w-60"
-                id={`${id}-${row}`}
-                max={to}
-                min={from}
-                name={`date-${row}`}
-                type="date"
-              />
-            </label>
-            <HourFields id={id} row={row} />
+            <input name={`date-${row}`} type="hidden" value={line.date} />
+            <HourFields id={id} line={line} row={row} />
+            <CheckboxField id={`${id}-out-${row}`} name={`out-${row}`}>
+              Leave this day out
+            </CheckboxField>
           </fieldset>
-        )
-      )}
-      <div>
-        <Button
-          className="min-h-11"
-          disabled={rows >= ROWS_MAX}
-          onClick={() => setExtra(extra + 1)}
-          type="button"
-          variant="outline"
-        >
-          Add another day
-        </Button>
-      </div>
-      <SignatureField
-        href={signatureHref}
-        id={id}
-        signature={signature}
-        subject="time sheet"
-      />
-      <RuleReason id={id} label="Reason for sending it anyway" state={state} />
+        ))}
+        {Array.from({ length: extra }, (_, index) => lines.length + index).map(
+          (row, index) => (
+            <fieldset className={LINE_CLASS} key={row}>
+              <legend className="px-1 font-medium">
+                Another day {index + 1} (optional)
+              </legend>
+              <label
+                className="grid gap-1 sm:col-span-3"
+                htmlFor={`${id}-${row}`}
+              >
+                Date
+                <Input
+                  className="min-h-11 sm:max-w-60"
+                  id={`${id}-${row}`}
+                  max={to}
+                  min={from}
+                  name={`date-${row}`}
+                  type="date"
+                />
+              </label>
+              <HourFields id={id} row={row} />
+            </fieldset>
+          )
+        )}
+        <div>
+          <Button
+            className="min-h-11"
+            disabled={rows >= ROWS_MAX}
+            onClick={() => setExtra(extra + 1)}
+            type="button"
+            variant="outline"
+          >
+            Add another day
+          </Button>
+        </div>
+        <SignatureField
+          href={signatureHref}
+          id={id}
+          signature={signature}
+          subject="time sheet"
+        />
+        <RuleReason
+          id={id}
+          label="Reason for sending it anyway"
+          state={state}
+        />
+      </FormFields>
       <div>
         <Button
           className="min-h-11"

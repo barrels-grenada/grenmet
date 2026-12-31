@@ -11,6 +11,8 @@ export interface SetupFormState {
   draft?: SavedDraft;
   message: string;
   status: "idle" | "done" | "error";
+  /** No answer came back, so the change may be saved, also a little later. */
+  unsure?: boolean;
 }
 
 export const SETUP_FORM_IDLE: SetupFormState = {
@@ -23,3 +25,9 @@ export const SETUP_FORM_IDLE: SetupFormState = {
  * otherwise go to another page. With scripts off it is missing.
  */
 export const STAYS_FIELD = "stays";
+
+/**
+ * Sent by a form whose last save got no answer: a newer change of the draft is then
+ * probably its own.
+ */
+export const UNSURE_FIELD = "unsure";

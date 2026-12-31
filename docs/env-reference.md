@@ -24,12 +24,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-414 variables.
+415 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `60` |
 | `ACCOUNT_APP_URL` | api: auth; web: account, auth, bookings | no | no | api auth, web account, web bookings: `"http://localhost:3018"`; web auth: unset |
+| `ACCOUNT_RESTORE_DAYS` | api: auth | no | no | `30` |
 | `ACCOUNT_SESSION_COOKIE_NAME` | web: account | no | no | `"account_session"` |
 | `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | hidden (secret) |
 | `ACCOUNT_SSO_ENABLED` | web: auth | no | no | unset |

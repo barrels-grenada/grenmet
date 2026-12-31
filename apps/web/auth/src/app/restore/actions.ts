@@ -1,10 +1,14 @@
 "use server";
 
 import {
+  authCheckClosedAccount,
+  authRestoreClosedAccount,
+  authSendClosedAccountCode,
+  authWipeClosedAccount,
   closedAccountPublicSchema,
   messageSchema,
 } from "@barrelsgd/api-client";
-import { authApiFetch } from "@barrelsgd/auth/server";
+import { requestApiClient } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import {
   forgetProof,
@@ -56,12 +60,11 @@ async function send(
     return { ...RESTORE_START, error: "Enter your email address." };
   }
   try {
-    await authApiFetch(
-      getAuthConfig(),
-      "/auth/closed-account/code",
-      messageSchema,
-      { body: { email }, method: "POST" }
-    );
+    await authSendClosedAccountCode({
+      body: { email },
+      client: await requestApiClient(getAuthConfig()),
+      validator: { response: messageSchema },
+    });
   } catch (error) {
     return {
       email,
@@ -87,12 +90,11 @@ async function check(
   if (!email) return RESTORE_START;
   if (!code) return { email, error: "Enter the code.", step: "code" };
   try {
-    const checked = await authApiFetch(
-      getAuthConfig(),
-      "/auth/closed-account/check",
-      closedAccountPublicSchema,
-      { body: { code, email, totp_code: secondCode || null }, method: "POST" }
-    );
+    const { data: checked } = await authCheckClosedAccount({
+      body: { code, email, totp_code: secondCode || null },
+      client: await requestApiClient(getAuthConfig()),
+      validator: { response: closedAccountPublicSchema },
+    });
     const closing = { email, restorableUntil: checked.restorable_until };
     await rememberProof(closing, checked.proof);
     return {
@@ -133,7 +135,7 @@ async function check(
 async function finish(
   previous: RestoreState,
   end: "restore" | "wipe",
-  extra: Record<string, boolean>
+  closedBySomeoneElse = false
 ): Promise<RestoreState> {
   const { email, restorableUntil } = previous;
   const proof = restorableUntil
@@ -141,12 +143,18 @@ async function finish(
     : null;
   if (!proof) return { email, error: PROOF_ENDED, step: "email" };
   try {
-    await authApiFetch(
-      getAuthConfig(),
-      `/auth/closed-account/${end}`,
-      messageSchema,
-      { body: { proof, ...extra }, method: "POST" }
-    );
+    const request = {
+      client: await requestApiClient(getAuthConfig()),
+      validator: { response: messageSchema },
+    };
+    if (end === "restore") {
+      await authRestoreClosedAccount({
+        ...request,
+        body: { closed_by_someone_else: closedBySomeoneElse, proof },
+      });
+    } else {
+      await authWipeClosedAccount({ ...request, body: { proof } });
+    }
   } catch (error) {
     if (
       isAuthApiError(error) &&
@@ -184,9 +192,11 @@ export async function restoreAction(
     case "check":
       return await check(previous, formData);
     case "restore":
-      return await finish(previous, "restore", {
-        closed_by_someone_else: read(formData, NOT_ME_FIELD) === "on",
-      });
+      return await finish(
+        previous,
+        "restore",
+        read(formData, NOT_ME_FIELD) === "on"
+      );
     case "wipe":
       if (read(formData, CONFIRM_FIELD) !== DELETE_CONFIRMATION) {
         return {
@@ -194,7 +204,7 @@ export async function restoreAction(
           error: `Type ${DELETE_CONFIRMATION} to delete the account now.`,
         };
       }
-      return await finish(previous, "wipe", {});
+      return await finish(previous, "wipe");
     default:
       return await send(
         previous,

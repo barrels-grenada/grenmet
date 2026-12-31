@@ -45,7 +45,7 @@
     "remark-gfm": "catalog:",
     "remark-mdx": "^3.1.1",
     "server-only": "catalog:",
-    "shiki": "^4.6.1",
+    "shiki": "^4.8.2",
     "unist-util-visit": "^5.2.0",
     "zod": "catalog:",
     "zustand": "catalog:"

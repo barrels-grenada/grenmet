@@ -58,7 +58,10 @@
         "useImportsFirst": "off", // adopt separately
         "useNamedCaptureGroup": "off", // adopt separately
         "useDomQuerySelector": "off", // adopt separately
-        "noDescendingSpecificity": "off" // arrived in Biome 2.6.10; adopt separately
+        "noDescendingSpecificity": "off", // arrived in Biome 2.6.10; adopt separately
+        // Ultracite 8.4 expects Biome 2.6.11, where this fix is safe. In 2.6.10
+        // adding `u` can change what a pattern matches: drop with that update.
+        "useUnicodeRegex": { "level": "error", "fix": "unsafe" }
       },
       "performance": {
         "noAwaitInLoops": "off",

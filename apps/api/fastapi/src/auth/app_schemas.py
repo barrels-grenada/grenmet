@@ -186,6 +186,8 @@ ConnectionSource = Literal["sign_in", "store", "invite", "account", "backfill"]
 class AccountAppPublic(BaseModel):
     key: str
     label: str
+    #: Where the app lives in this environment, so staging links to staging.
+    url: str
     #: Whether this account can use the app now.
     joined: bool
     #: Whether "Join" is offered: instant for self-service apps, an access

@@ -42,14 +42,16 @@ export default async function NowPage({
         "The page was out of date, so nothing was saved. It is up to date now: enter it again. The text you typed was not kept.",
     },
   });
-  const session = await requireSession(`/${org}`);
+  // A screen on the wall comes back as one after a sign-in or an unlock.
+  const here = wall ? `/${org}?wall=1` : `/${org}`;
+  const session = await requireSession(here);
   const safetyMenu = wall ? false : hasSafety(session.accessToken, org);
   const result = await loadPicture(session.accessToken, org);
   const initialReadAt = Date.now();
 
   const safety = await safetyMenu;
   if (result.kind === "signed-out")
-    redirect(`/signin?returnTo=${encodeURIComponent(`/${org}`)}`);
+    redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
   const choices =
     result.kind === "ok" && !wall
@@ -58,6 +60,7 @@ export default async function NowPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
       name={session.name}
       org={org}

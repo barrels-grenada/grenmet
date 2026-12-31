@@ -178,7 +178,7 @@ export function problemMessage(problem: Problem): string {
     case "authenticator-needed":
       return "Enter the 6-digit code from your authenticator app, as well as the code from the email.";
     case "forbidden":
-      return "This account cannot use Janitor yet. Ask your supervisor to give you access.";
+      return "This account cannot use Janitor yet. Ask to join, and your supervisor's office decides.";
     case "label-unknown":
       return "That label was not recognised. Scan it again. If it still fails, ask your supervisor for a new label.";
     case "label-old":

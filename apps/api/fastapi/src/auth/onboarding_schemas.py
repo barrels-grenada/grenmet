@@ -55,6 +55,22 @@ class ActivationConfirm(BaseModel):
     )
 
 
+class StaffInvitationToken(BaseModel):
+    token: str = Field(min_length=32, max_length=200)
+
+
+class StaffInvitationPublic(BaseModel):
+    """What the holder of the emailed link may read before signing in."""
+
+    organisation_name: str
+    department_name: str | None = None
+    job: str | None = None
+    invited_by: str | None = Field(
+        default=None, description="The person who added them, when known."
+    )
+    email: str
+
+
 class AccessBlocker(str, Enum):
     INACTIVE = "inactive"
     PASSWORD_SETUP = "password_setup"

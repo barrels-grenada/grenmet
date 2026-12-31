@@ -169,8 +169,9 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
      starts with `<` is a live host that the tag does not have, and `--apply` would send its
      visitors to the homepage.
      `v1.29.0` and older tags do not have `games.barrels.gd` or `bishop.staging.barrels.gd`, which
-     were added by hand on 27 Dec 2026: use a later tag that has both, and any other host added by
-     hand since.
+     were added by hand on 27 Dec 2026; `v1.30.0` and older tags do not have
+     `babydoll.staging.barrels.gd`, added by hand the same day. Use only a tag whose
+     `cloudflare-hosts.json` has all three, and any other host added by hand since.
 1. **R2 buckets, before the release.** `pnpm --dir apps/web/hr exec wrangler r2 bucket create hr-web-opennext-cache`
    and `pnpm --dir apps/web/ops exec wrangler r2 bucket create ops-web-opennext-cache`
    ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
@@ -271,6 +272,5 @@ removing the custom domain from the Worker takes HR offline again.
 
 Not verified: a real deploy, R2 cache population, the Worker bundle size against the
 plan limit, signed-in pages (need a staff session), the sign-in hand-off on workerd,
-and HSTS on the Worker host. The build also warns that the Sentry instrumentation file
-is not next to `src/app` (it sits at the app root, as in gaa-admin); the server SDK may
-not start on Workers until that is moved (follow-up).
+and HSTS on the Worker host. The Sentry instrumentation file sits next to `src/app`
+(moved 2026-12-30); at the app root the deployed server never started the SDK.

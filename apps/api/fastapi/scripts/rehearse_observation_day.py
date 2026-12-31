@@ -43,6 +43,10 @@ STATION: Final = "78958"
 HOURS: Final = range(24)
 #: The missing-hours page and a recovery look back this far (``missing_hours.MAX_DAYS``).
 MAX_AGE_DAYS: Final = 31
+#: The register takes a new hour of before this day only while it is younger than a week
+#: (``observation_date.DAILY_FROM`` and ``OLD_AFTER``).
+DAILY_FROM: Final = date(2027, 1, 1)
+OLD_AFTER: Final = timedelta(days=7)
 #: The deliveries page counts an hour only after this (``deliveries.ON_TIME_MINUTES``).
 LAST_HOUR_COUNTS_AFTER: Final = timedelta(days=1, minutes=30)
 NOTE: Final = "Rehearsal on staging: made-up values."
@@ -98,6 +102,12 @@ def check_day(day: date, now: datetime) -> None:
         raise Refused(f"The last hour of {day} counts from 00:30 UTC. Wait until then.")
     if day < today - timedelta(days=MAX_AGE_DAYS - 1):
         raise Refused(f"{day} is too old: choose one of the last {MAX_AGE_DAYS} days.")
+    if day < DAILY_FROM and start_of(day) <= now - OLD_AFTER:
+        raise Refused(
+            f"{day} is too old: the register takes new hours of before "
+            f"{DAILY_FROM:%-d %B %Y} only while they are less than "
+            f"{OLD_AFTER.days} days old. Choose a later day."
+        )
 
 
 def credentials(environ: Mapping[str, str]) -> dict[str, str]:

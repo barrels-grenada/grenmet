@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { WhileKnown } from "@/components/in-force";
 import { AlertGroups } from "@/components/pages/alert-groups";
 import { GreenAlertList } from "@/components/pages/green-alerts";
 import { WarningStatusBand } from "@/components/pages/warning-status-band";
@@ -139,11 +140,15 @@ export async function AlertLists({
       >
         <div className={CHECKLIST_ROW}>
           <dt className="text-gm-heading font-bold">Warnings and watches:</dt>
-          <dd>none in effect</dd>
+          <dd>
+            <WhileKnown over="unavailable">none in effect</WhileKnown>
+          </dd>
         </div>
         <div className={CHECKLIST_ROW}>
           <dt className="text-gm-heading font-bold">Green alerts:</dt>
-          <dd>none in effect</dd>
+          <dd>
+            <WhileKnown over="unavailable">none in effect</WhileKnown>
+          </dd>
         </div>
       </dl>
     );

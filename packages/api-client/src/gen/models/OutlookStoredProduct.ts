@@ -15,6 +15,7 @@ export type OutlookStoredProduct = {
   values: OutlookValuesDraft;
   revision: number;
   publishedRevision: number | null;
+  publishedIssuedAt?: string | null;
   /**
    * Format: `date-time`
    */

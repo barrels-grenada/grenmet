@@ -1,6 +1,5 @@
 import { getSafeLocalReturnTo } from "@barrelsgd/auth/server";
-import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
-import { cn } from "@barrelsgd/ui/lib/utils";
+import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { env } from "@/env";
@@ -23,23 +22,25 @@ export default async function SignInPage({
   if (env.EVENTS_SSO_CLIENT_SECRET && signIn !== "expired") {
     redirect(start as Route);
   }
-  return (
-    <section className="mx-auto max-w-sm space-y-6 py-10">
-      <div className="space-y-2">
+  if (!env.EVENTS_SSO_CLIENT_SECRET) {
+    return (
+      <section className="mx-auto max-w-sm space-y-2 py-10">
         <h1 className="font-display text-heading-2 font-bold">
           Sign in to Barrels Events
         </h1>
         <p className="text-body text-muted-foreground">
-          {env.EVENTS_SSO_CLIENT_SECRET
-            ? "That sign-in link expired."
-            : "Sign-in is not switched on here yet."}
+          Sign-in is not switched on here yet.
         </p>
-      </div>
-      {env.EVENTS_SSO_CLIENT_SECRET ? (
-        <a className={cn(buttonVariants(), "w-full")} href={start}>
-          Try again
-        </a>
-      ) : null}
+      </section>
+    );
+  }
+  return (
+    <section className="py-10">
+      <SignInNotFinished
+        app="Events"
+        help="Contact Barrels Grenada if it keeps happening."
+        retryHref={start}
+      />
     </section>
   );
 }

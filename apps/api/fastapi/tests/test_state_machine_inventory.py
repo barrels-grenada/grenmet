@@ -228,21 +228,19 @@ INVENTORY: dict[str, Decision] = {
     "src/models_guidance/models.py:GuidanceAccessRequest.status": _table(
         "src/models_guidance/transitions.py"
     ),
-    "src/notifications/models.py:NotificationDelivery.status": _in_place(
-        "pending to sent, failed or skipped; failed with a retry time is retried, "
-        "failed with no retry time is final (a refused address); checked by the "
-        "claim query in notifications/dispatch.py"
+    "src/notifications/models.py:NotificationDelivery.status": _table(
+        "src/notifications/transitions.py"
     ),
-    "src/notifications/models.py:OutboundEmail.status": _in_place(
-        "pending to sent, failed or skipped; failed with a retry time is retried, "
-        "failed with no retry time is final (refused, or dead-lettered: "
-        "dispatch.is_unsent); checked in notifications/dispatch.py and "
-        "outbox_handlers.py"
+    "src/notifications/models.py:OutboundEmail.status": _table(
+        "src/notifications/transitions.py"
     ),
     "src/organisations/models.py:PlatformOrganisation.status": _switch(
         "a platform administrator sets active or suspended, either way round"
     ),
     "src/organisations/models.py:PlatformOrganisation.verification_status": _table(
+        "src/organisations/transitions.py"
+    ),
+    "src/organisations/models.py:JoinRequest.status": _table(
         "src/organisations/transitions.py"
     ),
     "src/organisations/models.py:Membership.status": _table(
@@ -310,6 +308,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",
     "src/eregister/cl1_import.py": "an import report object, not a stored row",
     "src/eregister/daily_import.py": "an import report object, not a stored row",
+    "src/eregister/old_hours.py": "an upload report object, not a stored row",
     "src/iwxxm/taf.py": "the TAF status of a parsed message (NORMAL, AMENDMENT), not a stored row",
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
@@ -320,8 +319,6 @@ STATUS_WRITERS: dict[str, str] = {
         "legacy leave decision for requests that have no workflow instance; "
         "checked in place, kept until those requests are gone"
     ),
-    "src/notifications/dispatch.py": "delivery lifecycle (IN_PLACE)",
-    "src/notifications/outbox_handlers.py": "delivery lifecycle (IN_PLACE)",
     "src/organisations/service.py": "organisation status (SWITCH)",
     "src/rewards/service.py": "programme status (SWITCH)",
     "src/rewards_social/service.py": "challenge status (SWITCH)",

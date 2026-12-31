@@ -36,6 +36,7 @@ export function wxproductsLoadProducts<ThrowOnError extends boolean = true>(
       query?: {
         kind?: ForecastSourcePropertiesKindEnum | null;
         issue_date?: string | null;
+        include_published_issue_date?: boolean;
         limit?: number;
         offset?: number;
       };

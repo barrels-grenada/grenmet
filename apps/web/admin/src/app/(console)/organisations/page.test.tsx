@@ -15,6 +15,11 @@ vi.mock("@/components/organisation-table", () => ({
   OrganisationResults: results,
 }));
 
+const joinRequests = vi.hoisted(() => vi.fn());
+vi.mock("@/components/join-requests-section", () => ({
+  JoinRequestsSection: joinRequests,
+}));
+
 const { default: OrganisationsPage } = await import("./page");
 
 async function renderPage(keys: string[], isSuperuser = false) {

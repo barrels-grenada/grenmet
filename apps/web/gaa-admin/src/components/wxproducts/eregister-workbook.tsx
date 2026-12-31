@@ -17,7 +17,15 @@ import {
   Send,
   TriangleAlert,
 } from "lucide-react";
-import type { ClipboardEvent, DragEvent, FormEvent, ReactNode } from "react";
+import Link from "next/link";
+import type {
+  ChangeEvent,
+  ClipboardEvent,
+  DragEvent,
+  FormEvent,
+  ReactNode,
+  RefObject,
+} from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { RegisterReference } from "./eregister-reference";
@@ -43,6 +51,12 @@ const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
 const INNER_SPACE = /\s/u;
 const LEADING_SPACE = /^\s/u;
 const LINE_END = /[\r\n]+$/u;
+const KEYBOARD_INSERTIONS = new Set([
+  "insertText",
+  "insertReplacementText",
+  "insertFromPaste",
+  "insertCompositionText",
+]);
 
 interface Station {
   icao: string;
@@ -66,6 +80,8 @@ export type SaveStatus =
   | "unchecked"
   /** Pressed without signal: nothing left this page. */
   | "offline"
+  /** The register keeps the hour as an archive record. */
+  | "archived"
   | "error";
 
 /** Save and approve in one step; notes (warnings) ask for a confirmation first. */
@@ -93,6 +109,7 @@ import {
   cellUpdates,
   cellValue,
   columnKeys,
+  entryEdit,
   FIELD_LABELS,
   fitsEntry,
   isMinusSign,
@@ -106,6 +123,7 @@ import { StationSettingsCard } from "./eregister-station-settings";
 import type { TypedCopy } from "./eregister-typed";
 import { KEPT_HOURS } from "./eregister-typed";
 import {
+  CodedReport,
   PendingSettingsNote,
   RegisterTable,
   SectionCard,
@@ -128,6 +146,11 @@ interface Props {
   issues: ValidationIssue[];
   metarPreview: string;
   observedAt: string;
+  /**
+   * The form is for an hour of the paper archive: no approval here, no sending and no
+   * report to copy. The page around it has the heading, the date and what came of a save.
+   */
+  oldHour?: boolean;
   onBack: () => void;
   /** Close every question that is open: what it was about has changed. */
   onCloseQuestions: () => void;
@@ -342,6 +365,7 @@ export function ERegisterWorkbook({
   send,
   metarPreview,
   expectedMetar,
+  oldHour = false,
   onBack,
   onCloseQuestions,
   onOpenSign,
@@ -359,8 +383,10 @@ export function ERegisterWorkbook({
 }: Props) {
   const weatherIndicatorInput = useRef<HTMLInputElement>(null);
   const precipIndicatorHint = useId();
+  const formId = useId();
   const hourHint = pastWeatherHint(values.time_utc ?? observedAt.slice(11, 13));
   const saving = saveStatus === "saving";
+  const saveLabel = oldHour ? "Send for approval" : "Save draft";
   const awaitingReplacement = replacement !== undefined;
   const errors = issues.filter(
     (issue) => (issue.severity ?? "error") === "error"
@@ -409,24 +435,147 @@ export function ERegisterWorkbook({
     // A question that is open was asked before this: its yes would be about less.
     onCloseQuestions();
   };
-  const refuseCut = (
-    event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
-    text: string,
+  const entryEvents = (
+    value: string,
     {
       cell,
       field,
       name = "box",
     }: { cell: string; field: string; name?: string },
-    taken = true
+    change: (text: string, edit: ReturnType<typeof entryEdit>) => void,
+    {
+      takes = () => true,
+      grouped = false,
+      inputRef,
+    }: {
+      takes?: (text: string, beside: boolean) => boolean;
+      grouped?: boolean;
+      inputRef?: RefObject<HTMLInputElement | null>;
+    } = {}
   ) => {
-    const box = event.currentTarget;
-    if (taken && fitsEntry(box, text, event.type === "drop")) return;
-    event.preventDefault();
-    notUsed(
-      cell,
-      field,
-      `The pasted text does not fit in this ${name}, so it was not used. Type the value.`
-    );
+    const pasteMessage = `The pasted text does not fit in this ${name}, so it was not used. Type the value.`;
+    const spaceMessage = `A space does not fit in this ${name}, so it was not used. Type the value without spaces.`;
+    const besideSelection = (box: HTMLInputElement) =>
+      (box.selectionEnd ?? 0) - (box.selectionStart ?? 0) < box.value.length;
+    const fits = (box: HTMLInputElement, text: string, dropped = false) =>
+      takes(text, dropped ? Boolean(value) : besideSelection(box)) &&
+      fitsEntry(box, text, dropped);
+    const refuseCut = (
+      event: ClipboardEvent<HTMLInputElement> | DragEvent<HTMLInputElement>,
+      text: string,
+      dropped = false
+    ) => {
+      if (fits(event.currentTarget, text, dropped)) return;
+      event.preventDefault();
+      notUsed(cell, field, pasteMessage);
+    };
+    // React synthesizes onBeforeInput from other events, without the native inputType.
+    // A prevented paste never reaches beforeinput. For compositions the browser can
+    // require the edit to go through, so let onChange reject it once.
+    let refused: { inputType: string; message: string } | undefined;
+    // What a composing keyboard offered. The browser cuts it to maxLength first.
+    let offered: { inputType: string; text: string } | undefined;
+    return {
+      onChange: (event: ChangeEvent<HTMLInputElement>) => {
+        const box = event.currentTarget;
+        const text = box.value;
+        const edit = entryEdit(value, text, box.selectionStart);
+        const { added } = edit;
+        const native = event.nativeEvent;
+        const input = native instanceof InputEvent ? native : undefined;
+        const message =
+          refused?.inputType === input?.inputType
+            ? refused?.message
+            : undefined;
+        const cut =
+          offered !== undefined &&
+          offered.inputType === input?.inputType &&
+          offered.text.length > Math.max(1, input.data?.length ?? 0);
+        refused = undefined;
+        offered = undefined;
+        if (message) {
+          notUsed(cell, field, message);
+          return;
+        }
+        if (cut) {
+          notUsed(cell, field, pasteMessage);
+          return;
+        }
+        const data = input?.data?.replace(LINE_END, "") ?? added;
+        if (
+          grouped &&
+          (INNER_SPACE.test(added) ||
+            (!text.includes(data) && INNER_SPACE.test(data)))
+        ) {
+          notUsed(cell, field, spaceMessage);
+          return;
+        }
+        // The input may already have been cut to maxLength. Use the supplied
+        // text to count what the browser tried to put in.
+        const inserted = text.includes(data) ? data : added;
+        if (
+          Math.max(added.length, data.length) > 1 &&
+          ((box.maxLength >= 0 && text.length > box.maxLength) ||
+            !fitsEntry(
+              {
+                maxLength: box.maxLength,
+                value: text.slice(inserted.length),
+                selectionStart: 0,
+                selectionEnd: 0,
+              },
+              data
+            ) ||
+            !takes(added, added.length < text.length))
+        ) {
+          notUsed(cell, field, pasteMessage);
+          return;
+        }
+        change(text, edit);
+      },
+      onDrop: (event: DragEvent<HTMLInputElement>) =>
+        refuseCut(event, event.dataTransfer.getData("text"), true),
+      onPaste: (event: ClipboardEvent<HTMLInputElement>) =>
+        refuseCut(event, event.clipboardData.getData("text")),
+      ref: (box: HTMLInputElement | null) => {
+        if (inputRef) inputRef.current = box;
+        if (!box) return;
+        const beforeInput = (event: InputEvent) => {
+          refused = undefined;
+          offered = undefined;
+          const { data, inputType } = event;
+          if (
+            event.defaultPrevented ||
+            !data ||
+            !KEYBOARD_INSERTIONS.has(inputType)
+          )
+            return;
+          // Composition and autocorrect can replace text outside the selection.
+          const replacesSelection =
+            inputType === "insertText" || inputType === "insertFromPaste";
+          let message: string | undefined;
+          if (replacesSelection && data.length > 1 && !fits(box, data)) {
+            message = pasteMessage;
+          } else if (grouped && INNER_SPACE.test(data.replace(LINE_END, ""))) {
+            message = spaceMessage;
+          }
+          if (!message) {
+            offered = { inputType, text: data.replace(LINE_END, "") };
+            return;
+          }
+          if (event.cancelable) {
+            event.preventDefault();
+            notUsed(cell, field, message);
+          } else {
+            refused = { inputType, message };
+          }
+        };
+        box.addEventListener("beforeinput", beforeInput);
+        return () => {
+          box.removeEventListener("beforeinput", beforeInput);
+          if (inputRef) inputRef.current = null;
+        };
+      },
+    };
   };
   const renderTable = (section: (typeof REGISTER_SECTIONS)[number]) => (
     <RegisterTable
@@ -494,15 +643,15 @@ export function ERegisterWorkbook({
         // What a box takes besides its length: iR one digit, a group in one piece, a
         // keyed sign with no other indicator before it. `beside`: something stays in the
         // box next to it.
+        const grouped = !column.words || Boolean(upper);
         const takes = (text: string, beside: boolean) => {
           if (precipIndicator) return PRECIP_INDICATOR_DIGIT.test(text.trim());
           // Its two values are told apart by their place, so a blank would move them.
           if (column.parts && LEADING_SPACE.test(text)) return false;
-          const spaced = column.words && !upper;
           // Beside other digits a blank at an end would be inside the group. The line
           // break that a sheet adds at the end is not inserted.
           const piece = beside ? text.replace(LINE_END, "") : text.trim();
-          if (!spaced && INNER_SPACE.test(piece)) return false;
+          if (grouped && INNER_SPACE.test(piece)) return false;
           return (
             !sign ||
             text.length < 2 ||
@@ -534,50 +683,50 @@ export function ERegisterWorkbook({
               precipIndicator || weatherIndicator ? "numeric" : undefined
             }
             maxLength={maxLength}
-            onChange={(event) => {
-              const text = event.target.value;
-              if (
-                precipIndicator &&
-                text &&
-                !PRECIP_INDICATOR_DIGIT.test(text)
-              ) {
-                notUsed(
-                  cell,
-                  column.key,
-                  "This box takes one digit, 0 to 4, so what was typed was not used."
-                );
-                return;
-              }
-              if (signIsOpen) {
-                // It stays open, so that a sign cleared by mistake can come back.
-                onOpenSign(column.id);
-              }
-              if (upper) {
-                onValueChange(upper.key, text);
-              } else {
-                for (const [key, keyed] of cellUpdates(column, text, values)) {
-                  onValueChange(key, keyed);
+            {...entryEvents(
+              value,
+              target,
+              (text, edit) => {
+                if (
+                  precipIndicator &&
+                  text &&
+                  !PRECIP_INDICATOR_DIGIT.test(text)
+                ) {
+                  notUsed(
+                    cell,
+                    column.key,
+                    "This box takes one digit, 0 to 4, so what was typed was not used."
+                  );
+                  return;
                 }
+                if (signIsOpen) {
+                  // It stays open, so that a sign cleared by mistake can come back.
+                  onOpenSign(column.id);
+                }
+                if (upper) {
+                  onValueChange(upper.key, text);
+                } else {
+                  for (const [key, keyed] of cellUpdates(
+                    column,
+                    text,
+                    values,
+                    edit
+                  )) {
+                    onValueChange(key, keyed);
+                  }
+                }
+                changed(cell, keys);
+                if (precipIndicator && !value && text) {
+                  weatherIndicatorInput.current?.focus();
+                }
+              },
+              {
+                grouped,
+                takes,
+                inputRef: weatherIndicator ? weatherIndicatorInput : undefined,
               }
-              changed(cell, keys);
-              if (precipIndicator && !value && text) {
-                weatherIndicatorInput.current?.focus();
-              }
-            }}
-            onDrop={(event) => {
-              const text = event.dataTransfer.getData("text");
-              refuseCut(event, text, target, takes(text, value !== ""));
-            }}
-            onPaste={(event) => {
-              const text = event.clipboardData.getData("text");
-              const box = event.currentTarget;
-              const selected =
-                (box.selectionEnd ?? 0) - (box.selectionStart ?? 0);
-              const beside = selected < box.value.length;
-              refuseCut(event, text, target, takes(text, beside));
-            }}
+            )}
             placeholder={placeholderFor(column, upper !== undefined, shown)}
-            ref={weatherIndicator ? weatherIndicatorInput : undefined}
             value={value}
           />
         );
@@ -601,17 +750,19 @@ export function ERegisterWorkbook({
   );
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col items-start gap-3">
-        <PageHeader title="Weather Electronic Register" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => onBack()} variant="outline">
-            Observation archive
-          </Button>
-          <Button aria-current="page">New observation</Button>
+      {oldHour ? null : (
+        <div className="flex flex-col items-start gap-3">
+          <PageHeader title="Weather Electronic Register" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => onBack()} variant="outline">
+              Observation archive
+            </Button>
+            <Button aria-current="page">New observation</Button>
+          </div>
         </div>
-      </div>
+      )}
 
-      <form className="flex flex-col gap-6" onSubmit={onSubmit}>
+      <form className="flex flex-col gap-6" id={formId} onSubmit={onSubmit}>
         <fieldset
           className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0"
           disabled={approval?.busy || saving}
@@ -623,7 +774,11 @@ export function ERegisterWorkbook({
                   approval?.valuesApproved ? (
                     <Badge variant="light-success">Approved</Badge>
                   ) : (
-                    <Badge variant="light-info">Draft · QC required</Badge>
+                    <Badge variant="light-info">
+                      {oldHour
+                        ? "Old hour · needs approval"
+                        : "Draft · QC required"}
+                    </Badge>
                   )
                 }
                 className="w-fit max-w-full"
@@ -687,28 +842,20 @@ export function ERegisterWorkbook({
                     aria-label={`Time mark: ${label}`}
                     className="h-9 w-28 text-center font-mono"
                     maxLength={16}
-                    onChange={(event) => {
-                      onValueChange(key, event.target.value);
-                      changed(key, [key]);
-                    }}
-                    onDrop={(event) =>
-                      refuseCut(event, event.dataTransfer.getData("text"), {
-                        cell: key,
-                        field: key,
-                      })
-                    }
-                    onPaste={(event) =>
-                      refuseCut(event, event.clipboardData.getData("text"), {
-                        cell: key,
-                        field: key,
-                      })
-                    }
+                    {...entryEvents(
+                      values[key] ?? "",
+                      { cell: key, field: key },
+                      (text) => {
+                        onValueChange(key, text);
+                        changed(key, [key]);
+                      }
+                    )}
                     value={values[key] ?? ""}
                   />
                 )}
                 values={values}
               />
-              {onSaveStationSettings ? null : (
+              {onSaveStationSettings || oldHour ? null : (
                 <PendingSettingsNote settings={stationSettings} />
               )}
             </div>
@@ -852,7 +999,7 @@ export function ERegisterWorkbook({
                 variant={approval ? "outline" : "default"}
               >
                 <Save />
-                {saving ? "Saving…" : "Save draft"}
+                {saving ? "Saving…" : saveLabel}
               </Button>
               {approval ? (
                 <Button
@@ -929,8 +1076,8 @@ export function ERegisterWorkbook({
             <p className="text-destructive text-xs" role="alert">
               Another account is signed in now, so what is typed here is not
               kept and cannot be saved. Are you {station.observer}? Do not
-              reload. In a new tab, ask the other person first, choose Log out
-              of all apps and sign in as yourself, then come back here. Are you
+              reload. In a new tab, ask the other person first, choose Not you?
+              at the top and sign in as yourself, then come back here. Are you
               somebody else? Reload the page before you type.
             </p>
           )}
@@ -984,6 +1131,16 @@ export function ERegisterWorkbook({
               {NOT_SENT}
             </p>
           )}
+          {saveStatus === "archived" && (
+            <p className="text-destructive text-xs" role="alert">
+              Nothing was saved: the register keeps this hour as an archive
+              record. Correct it on the{" "}
+              <Link className="underline" href="/wxproducts/hourly/old">
+                Old observations
+              </Link>{" "}
+              page, where another person approves the correction.
+            </p>
+          )}
           {saveStatus === "error" && (
             <p className="text-destructive text-xs" role="alert">
               Draft could not be saved. Check the API and try again.
@@ -1003,93 +1160,95 @@ export function ERegisterWorkbook({
           />
         </fieldset>
       ) : null}
-      <div className="grid gap-6 xl:grid-cols-2">
-        <SectionCard
-          action={<Badge variant="secondary">Preview</Badge>}
-          title="SYNOP"
-        >
-          <div className="space-y-3 p-4">
-            <p className="text-muted-foreground text-xs">
-              WMO encoder will generate this after code-table and cross-field
-              validation.
-            </p>
-            <code className="bg-muted text-muted-foreground block rounded-lg px-3 py-3 font-mono text-xs">
-              Pending validation · {station.number} ·{" "}
-              {observedAt.replace("T", " ")} UTC
-            </code>
-          </div>
-        </SectionCard>
-        <SectionCard
-          action={
-            <Badge variant="secondary">
-              {expectedMetar ? "Checked" : "Preview"}
-            </Badge>
-          }
-          title="METAR / SPECI"
-        >
-          <div className="space-y-3 p-4">
-            <p className="text-muted-foreground text-xs">
-              Built from the observation (SPECI is a special report: the same
-              elements are checked). Copy it, or type the report you send; each
-              element that differs from the observation is flagged.
-            </p>
-            <code className="bg-muted block overflow-x-auto rounded-lg px-3 py-3 font-mono text-xs whitespace-nowrap">
-              {expectedMetar ?? metarPreview}
-            </code>
-            {correctionInDoubt && (
-              <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">
-                This entry replaced an earlier one, and the register cannot tell
-                whether that one was approved. If its report already went out,
-                add COR after METAR before you send this one.
+      {oldHour ? null : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <SectionCard
+            action={<Badge variant="secondary">Preview</Badge>}
+            title="SYNOP"
+          >
+            <div className="space-y-3 p-4">
+              <p className="text-muted-foreground text-xs">
+                WMO encoder will generate this after code-table and cross-field
+                validation.
               </p>
-            )}
-            <div className="flex gap-2">
-              <Input
-                aria-label="METAR or SPECI as sent"
-                className="font-mono text-xs"
-                disabled={approval?.busy || saving}
-                maxLength={400}
-                onChange={(event) => {
-                  onValueChange("metar_text", event.target.value);
-                  changed("metar_text", []);
-                }}
-                onDrop={(event) =>
-                  refuseCut(event, event.dataTransfer.getData("text"), {
-                    cell: "metar_text",
-                    field: "metar_text",
-                  })
-                }
-                onPaste={(event) =>
-                  refuseCut(event, event.clipboardData.getData("text"), {
-                    cell: "metar_text",
-                    field: "metar_text",
-                  })
-                }
-                placeholder="METAR TGPY 071200Z 07015KT 9999 FEW018 28/21 Q1016="
-                value={values.metar_text ?? ""}
-              />
-              <Button onClick={copyMetar} type="button" variant="outline">
-                {copyLabel}
-              </Button>
-              <span
-                aria-live="polite"
-                className="sr-only"
-                data-testid="copy-status"
-              >
-                {copyStatus}
-              </span>
+              <code className="bg-muted text-muted-foreground block rounded-lg px-3 py-3 font-mono text-xs">
+                Pending validation · {station.number} ·{" "}
+                {observedAt.replace("T", " ")} UTC
+              </code>
             </div>
-            {metarIssues.map(({ key, message }) => (
-              <p
-                className="text-xs text-amber-700 dark:text-amber-400"
-                key={key}
-              >
-                {message}
+          </SectionCard>
+          <SectionCard
+            action={
+              <Badge variant="secondary">
+                {expectedMetar ? "Checked" : "Preview"}
+              </Badge>
+            }
+            title="METAR / SPECI"
+          >
+            <div className="space-y-3 p-4">
+              <p className="text-muted-foreground text-xs">
+                Built from the observation (SPECI is a special report: the same
+                elements are checked). Copy it, or type the report you send;
+                each element that differs from the observation is flagged.
               </p>
-            ))}
-          </div>
-        </SectionCard>
-      </div>
+              <code className="bg-muted block rounded-lg px-3 py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap">
+                <CodedReport text={expectedMetar ?? metarPreview} />
+              </code>
+              {correctionInDoubt && (
+                <p className="border-border border-l-warning rounded-md border border-l-4 px-3 py-2 text-xs">
+                  This entry replaced an earlier one, and the register cannot
+                  tell whether that one was approved. If its report already went
+                  out, add COR after METAR before you send this one.
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Input
+                  aria-label="METAR or SPECI as sent"
+                  className="font-mono text-xs"
+                  disabled={approval?.busy || saving}
+                  // It stands below the form and is saved with it: tied to it, a change
+                  // is seen while the form waits to be sent.
+                  form={formId}
+                  maxLength={400}
+                  name="metar_text"
+                  onKeyDown={(event) => {
+                    // Enter saves nothing here, as in any field outside a form.
+                    if (event.key === "Enter") event.preventDefault();
+                  }}
+                  {...entryEvents(
+                    values.metar_text ?? "",
+                    { cell: "metar_text", field: "metar_text" },
+                    (text) => {
+                      onValueChange("metar_text", text);
+                      changed("metar_text", []);
+                    }
+                  )}
+                  placeholder="METAR TGPY 071200Z 07015KT 9999 FEW018 28/21 Q1016="
+                  value={values.metar_text ?? ""}
+                />
+                <Button onClick={copyMetar} type="button" variant="outline">
+                  {copyLabel}
+                </Button>
+                <span
+                  aria-live="polite"
+                  className="sr-only"
+                  data-testid="copy-status"
+                >
+                  {copyStatus}
+                </span>
+              </div>
+              {metarIssues.map(({ key, message }) => (
+                <p
+                  className="text-xs text-amber-700 dark:text-amber-400"
+                  key={key}
+                >
+                  {message}
+                </p>
+              ))}
+            </div>
+          </SectionCard>
+        </div>
+      )}
     </div>
   );
 }

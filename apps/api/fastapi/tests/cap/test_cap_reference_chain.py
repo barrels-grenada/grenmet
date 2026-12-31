@@ -12,7 +12,7 @@ from lxml import etree
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap import public_queries
+from src.cap import cache, public_queries
 from src.cap import service as cap_service
 from src.cap.exceptions import CapStateError, CapValidationFailedError
 from src.cap.models import (
@@ -32,6 +32,7 @@ from src.cap.schemas import (
     CapEmergencyPublish,
     CapPublishAction,
 )
+from src.utils.datetime import utc_now
 from tests.factories import make_user
 
 from .test_cap_lineage import (
@@ -243,6 +244,38 @@ async def test_exercise_and_actual_chains_are_never_mixed(
     assert third[0].identifier not in [r.identifier for r in cancel.references]
 
 
+async def test_a_cancel_drops_the_kept_answer_of_every_earlier_message(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dropped: set[str] = set()
+
+    async def note(*keys: str) -> None:
+        dropped.update(keys)
+
+    user = await make_user(db_async, superuser=True)
+    chain = await _chain(db_async, user)
+    monkeypatch.setattr(cap_service, "invalidate", note)
+    await _cancel(db_async, user, chain[-1])
+    for message in chain:
+        assert cache.public_alert_key(message.identifier) in dropped
+
+
+async def test_an_update_drops_the_kept_answer_of_every_message_it_replaces(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dropped: set[str] = set()
+
+    async def note(*keys: str) -> None:
+        dropped.update(keys)
+
+    user = await make_user(db_async, superuser=True)
+    chain = await _chain(db_async, user)
+    monkeypatch.setattr(cap_service, "invalidate", note)
+    update, _ = await publish_update_of(db_async, user, chain[-1].id)
+    for message in [*chain, update]:
+        assert cache.public_alert_key(message.identifier) in dropped
+
+
 async def test_the_longest_chain_is_valid_cap(db_async: AsyncSession) -> None:
     schema = etree.XMLSchema(etree.parse(str(SCHEMA_PATH)))
     user = await make_user(db_async, superuser=True)
@@ -287,7 +320,7 @@ async def test_public_list_rss_and_desk_follow_each_message_of_the_chain(
     shown = {item.identifier: item for item in past.data}
     assert shown[alert.identifier].replaced_by_identifier == first.identifier
     cancels = await public_queries.public_recent_cancels(session=db_async)
-    rss = etree.fromstring(_rss_xml(cancels).encode())
+    rss = etree.fromstring(_rss_xml(cancels, written=utc_now()).encode())
     assert [t.text for t in rss.iter("title")][1:] == [
         f"Cancelled: {second.identifier}"
     ]

@@ -10,23 +10,22 @@ Code context: `apps/web/mbia/AGENTS.md`.
 
 ## What it is
 
-`@barrelsgd/web-mbia`: static MDX pages, a flight board (a labelled sample board unless
-the live feed is on), and a contact form that posts from the browser to FastAPI. A static
+`@barrelsgd/web-mbia`: static MDX pages, a flight board (links to the
+airlines unless the live feed is on), and a contact form that posts from the browser to FastAPI. A static
 export (ADR-0073, #2658); no sign-in and no database of its own.
 
 ## Where it runs
 
 Cloudflare Pages: production `mbia.barrels.gd` (project `barrels-mbia`, since 27 Dec 2026),
-staging `mbia.staging.barrels.gd` (`barrels-mbia-staging`), local port 3005. The DigitalOcean
-service `web-mbia` (the same `out/` served by `serve-out.mjs`) stays one release behind the
-`rollback` compose profile. Steps: [pages-cutover.md](pages-cutover.md).
+staging `mbia.staging.barrels.gd` (`barrels-mbia-staging`), local port 3005. Its
+container on the server is retired. History and way back: [pages-cutover.md](pages-cutover.md).
 
 ## Health check
 
 | Check | Answer |
 | --- | --- |
-| `GET https://mbia.barrels.gd/api/health` | `{"service":"web-mbia","status":"ok"}` (the deploy requires it) |
-| Open `/` and `/flights` | Pages render; the flight board shows a "sample data" label unless live data is on |
+| `GET https://mbia.barrels.gd/api/health` | `{"service":"web-mbia","status":"ok"}` |
+| Open `/` and `/flights` | Pages render; `/flights` links to the airlines unless live data is on |
 | Submit the contact form on staging | Accepted message (see below) |
 
 The catalogue health path for external probes is `/` (`packages/ui/src/lib/service-catalogue.json`).
@@ -39,17 +38,16 @@ The catalogue health path for external probes is `/` (`packages/ui/src/lib/servi
 | Contact form "Verification failed" | Turnstile token missing or failed, or the site's Turnstile mode is enforcing | Check `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the site policy |
 | Contact form or flight board fails only on a `*.pages.dev` preview | The preview origin is not on the API's CORS list | Expected; use the custom domain |
 | Messages not emailed | The site's `contact_recipient` is unset (set in the organisation admin, not an env var) | Production data write: the owner sets it in the organisation admin, with the owner's go |
-| Flight board always says sample | `FLIGHTS_OPENSKY_ENABLED` is off (default) or the API says unavailable; live data is previous-day only and TGPY only | Expected; research-use licence limits apply |
+| `/flights` shows airlines and no flights | `FLIGHTS_OPENSKY_ENABLED` is off (default) or the API says unavailable; live data is previous-day only and TGPY only | Expected; research-use licence limits apply |
 | A CSP report names `eval` on `/contact` | Zod's probe | Already handled by `src/lib/zod-csp.ts`; check it is still loaded |
 
 ## Roll back
 
 Pages serves this site. For a bad page, open the `barrels-mbia` project in Cloudflare, Deployments,
-"Rollback to this deployment". If Pages itself is the problem and the `rollback` profile is on,
-follow the [way back to the container](pages-cutover.md#rollback): delete the `mbia` `CNAME`, then
-remove the custom domain from the project.
+"Rollback to this deployment". If Pages itself is the problem, the
+[cutover guide](pages-cutover.md#rollback) has the slower way back through a release.
 A redeploy of the previous release's images through the **Deploy** workflow
-([release runbook](release-runbook.md#rollback--redeploy)) changes the API and the container, not
+([release runbook](release-runbook.md#rollback--redeploy)) changes the API, not
 the site on Pages. It never undoes database migrations (see the same section). Tell the owner before and after:
 production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).

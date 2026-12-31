@@ -124,6 +124,7 @@ describe("UserRowActions reactivation", () => {
     );
     await reactivate();
     const code = await screen.findByLabelText("Authenticator code");
+    await waitFor(() => expect(code).toHaveFocus());
     expect(toast.error).not.toHaveBeenCalled();
     fireEvent.change(code, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
@@ -131,6 +132,9 @@ describe("UserRowActions reactivation", () => {
       expect(toast.success).toHaveBeenCalledWith("holder reactivated")
     );
     expect(patches).toBe(2);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: OPEN_ACTIONS })).toHaveFocus()
+    );
   });
 
   it("explains a console-only refusal that a good code does not lift", async () => {

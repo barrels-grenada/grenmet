@@ -138,7 +138,7 @@ async def _get_membership(
     return membership
 
 
-async def _reread_actor(
+async def reread_actor(
     session: AsyncSession, organisation_id: str, actor_membership_id: str
 ) -> Membership:
     """The acting member as the database holds it now, read after the roster lock.
@@ -190,7 +190,7 @@ async def _actor_may_grant_owner(
     and its fresh role decides (issue #1477). The control plane has no membership and
     passes ``actor_may_grant_owner`` instead."""
     if actor_membership_id is not None:
-        actor = await _reread_actor(session, organisation_id, actor_membership_id)
+        actor = await reread_actor(session, organisation_id, actor_membership_id)
         return actor.role == MembershipRole.OWNER.value
     if actor_may_grant_owner is None:
         raise ValueError("Pass actor_membership_id or actor_may_grant_owner")
@@ -351,7 +351,7 @@ async def revoke_events_access(
     audit_service.set_actor(session, context.user.id)
     await grants.lock_roster(session, organisation_id)
     # Re-read the actor after the lock: a just-demoted admin must not end grants (#1496).
-    revoker = await _reread_actor(session, organisation_id, context.membership.id)
+    revoker = await reread_actor(session, organisation_id, context.membership.id)
     context = replace(context, membership=revoker)
     membership = await _get_membership(session, organisation_id, membership_id)
     if context.role != MembershipRole.OWNER and _is_owner(membership.role):

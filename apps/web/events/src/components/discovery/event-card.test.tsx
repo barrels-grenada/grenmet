@@ -46,4 +46,9 @@ describe("EventCard", () => {
     render(<EventCard event={sunset} href={null} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it("gives way to a phone's width instead of widening the page", () => {
+    const { container } = render(<EventCard event={sunset} layout="row" />);
+    expect(container.firstChild).toHaveClass("min-w-0");
+  });
 });

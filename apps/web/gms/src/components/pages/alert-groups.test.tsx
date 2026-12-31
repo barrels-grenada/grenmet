@@ -183,10 +183,8 @@ describe("a warning that starts later", () => {
 
   it("stands below what is in effect", () => {
     render(<AlertGroups result={{ ...result("Actual"), later: [LATER] }} />);
-    expect(
-      screen
-        .getAllByRole("region")
-        .map((part) => part.getAttribute("aria-label"))
-    ).toEqual(["Wind", "Alerts that start later"]);
+    const [now, later] = screen.getAllByRole("region");
+    expect(now).toHaveAccessibleName("Wind");
+    expect(later).toHaveAccessibleName("Alerts that start later");
   });
 });

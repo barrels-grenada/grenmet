@@ -31,16 +31,19 @@ function contrast(a: string, b: string): number {
 
 const PAIRS = [
   ["ink", "paper"],
-  ["ink", "mist"],
+  ["ink", "sky"],
   ["navy", "paper"],
-  ["navy", "mist"],
+  ["navy", "sky"],
   ["muted", "paper"],
-  ["muted", "mist"],
-  // Links in running text sit on paper only: on mist they use navy.
-  ["sea", "paper"],
-  // The primary button and the airport signs.
+  ["muted", "sky"],
+  ["link", "paper"],
+  ["link", "sky"],
+  // The primary button.
   ["paper", "navy"],
+  // Gold on the navy header and footer, navy on the gold field.
   ["gold", "navy-ink"],
+  ["navy-ink", "gold"],
+  ["navy-ink", "coral"],
 ] as const;
 
 describe.each([
@@ -51,5 +54,9 @@ describe.each([
     expect(
       contrast(theme[text] ?? "", theme[background] ?? "")
     ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(["navy-ink", "blue", "green"])("reads white on %s", (field) => {
+    expect(contrast("#ffffff", theme[field] ?? "")).toBeGreaterThanOrEqual(4.5);
   });
 });

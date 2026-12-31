@@ -1,5 +1,5 @@
 import type { CapFeedImportPublic } from "@barrelsgd/api-client";
-import { grenadaTime } from "@/components/desk/desk-panels";
+import { grenadaTime } from "@/lib/desk/board-time";
 
 /**
  * Flags a feed that still uses plain http. New feeds must be https on port 443.

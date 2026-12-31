@@ -752,6 +752,16 @@ def _cloud_issues(
                     "The sky is obscured: the METAR needs the vertical visibility group (VVhhh).",
                 )
             )
+        elif want.obscured:
+            height = vertical[1]
+            if height == "///" or int(height) not in want.obscured:
+                shown = f"VV{want.obscured[-1]:03d}"
+                found.append(
+                    _warn(
+                        "metar_vertical_visibility",
+                        f"METAR vertical visibility {vertical[0]} differs from the observation ({shown}).",
+                    )
+                )
         return found
     if want.clear_sky:
         if layers or vertical is not None:

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { CHARGE, OTHER_AMOUNT, SHOPKEEPER_MENU } from "./app-words";
 import { openFirstBusiness, requireTestAccount, signInToPwa } from "./pwa-app";
 import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, test, watchPageErrors } from "./staging";
@@ -16,7 +17,6 @@ const WHAT_IS_IT = /what is it/iu;
 const PRICE = /^price \(xcd\)$/iu;
 const SELL_TAB = /^sell$/iu;
 const TODAY_TAB = /^today$/iu;
-const CHARGE = /^charge /iu;
 const EXACT = /^exact /iu;
 const COMPLETE_SALE = /^complete sale$/iu;
 const RECORDED = /^sale recorded\.$/iu;
@@ -40,7 +40,7 @@ const ERROR_BOUNDARY = /something went wrong/iu;
  * and each pass waits on the screen's own state, never on a fixed delay.
  */
 async function voidLiveJourneySales(page: Page): Promise<void> {
-  const nav = page.getByRole("navigation", { name: "Shop Keeper" });
+  const nav = page.getByRole("navigation", { name: SHOPKEEPER_MENU });
   for (let pass = 0; pass < MAX_SWEEP; pass += 1) {
     await nav.getByRole("button", { name: TODAY_TAB }).click();
     await expect(
@@ -82,7 +82,7 @@ test.describe("Shop Keeper till", {
     const errors = watchPageErrors(page);
 
     await signInToPwa(page, account, stagingDomain, "shopkeeper");
-    const nav = page.getByRole("navigation", { name: "Shop Keeper" });
+    const nav = page.getByRole("navigation", { name: SHOPKEEPER_MENU });
     await openFirstBusiness(page, nav, NO_BUSINESS);
     await expect(nav.getByRole("button", { name: SELL_TAB })).toBeVisible();
 
@@ -91,6 +91,7 @@ test.describe("Shop Keeper till", {
     await nav.getByRole("button", { name: SELL_TAB }).click();
 
     // A custom amount needs no catalogue, so the journey does not depend on products.
+    await page.getByRole("button", { name: OTHER_AMOUNT }).click();
     await page.getByLabel(WHAT_IS_IT).fill("Journey test sale");
     await page.getByLabel(PRICE).fill("1.00");
     await page.getByRole("button", { name: "Add to basket" }).click();

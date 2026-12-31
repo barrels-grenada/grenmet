@@ -1,4 +1,7 @@
-"""Every weather sheet is one A4 page in one format, with the alerts in force (#1197)."""
+"""Every weather sheet keeps to its pages, with the alerts in force (#1197).
+
+A daily forecast is one A4 page and has a second one only for its alerts (owner,
+30 December 2026); the other sheets are one page, the Climate Bulletin two."""
 
 import json
 from collections.abc import AsyncGenerator
@@ -116,14 +119,18 @@ def printed(document) -> str:
 
 @pytest.mark.parametrize("long", [False, True], ids=["ordinary", "longest"])
 @pytest.mark.parametrize("kind", sorted(forecast_pdf.SHEET_KINDS))
-def test_every_kind_is_one_page(kind, long):
+def test_every_kind_keeps_to_its_pages(kind, long):
     document = render(
         kind, sheet_values(kind, long=long, items=FOUR if long else FOUR[:1])
     )
     # The Climate Bulletin stays two pages: one would need type below 7.5pt.
     pages = forecast_pdf.EXPECTED_PAGES[kind]
-    assert pages == (2 if kind == "climate-bulletin" else 1)
-    assert len(document.pages) == pages
+    if kind in forecast_pdf.TITLES:
+        assert len(document.pages) <= pages
+        pages = len(document.pages)
+    else:
+        assert pages == (2 if kind == "climate-bulletin" else 1)
+        assert len(document.pages) == pages
     assert f"Page 1 of {pages}" in printed(document)
 
 
@@ -155,13 +162,26 @@ def test_reading_text_is_never_smaller_than_the_floor(kind):
 @pytest.mark.parametrize("kind", ["morning", "midday", "evening", "marine-forecast"])
 def test_alerts_print_their_period_areas_and_rating(kind, count):
     document = render(kind, sheet_values(kind, long=False, items=FOUR[:count]))
-    assert len(document.pages) == 1
     text = printed(document)
-    assert text.lower().count("warning period") == count
+    if kind == "marine-forecast":
+        assert len(document.pages) == 1
+        assert text.lower().count("warning period") == count
+        rating = "How likely: high. How strong the impact: significant."
+    else:
+        assert len(document.pages) <= 2
+        assert text.count("What to do") == count
+        rating = (
+            "High likelihood of significant impact"
+            if count == 1
+            else "high likelihood, significant impact"
+        )
+        assert text.lower().count(rating.lower()) == count
+        rating = rating.lower()
+        text = f"{text} {text.lower()}"
     assert text.count("St. John, St. Mark, St. Patrick and Carriacou") == count
     assert text.count("Issued 5:00 a.m., Thu 24 Sep") == count
     assert text.count("Full text at weather.gd") == count
-    assert "How likely: high. How strong the impact: significant." in text
+    assert rating in text
     assert "From 12:00 noon, Thu 24 Sep until 12:00 noon, Fri 25 Sep" in text
     if count > 1:
         assert "From 6:00 p.m., Thu 24 Sep until 12:00 noon, Fri 25 Sep" in text
@@ -219,11 +239,11 @@ def test_rows_group_the_alerts_and_number_them_like_the_matrix():
 
 def test_no_warning_is_said_only_when_every_source_was_read():
     none = printed(render("morning", sheet_values("morning", long=False, items=[])))
-    assert none.count("No warning in force") == 1
+    assert none.count("No alert in force at") == 1
     base = sheet_values("morning", long=False, items=[])
     for advisories in ("", captured([], complete=False), "not json"):
         text = printed(render("morning", base | {"advisories": advisories}))
-        assert "No warning" not in text
+        assert "No alert" not in text
         assert "could not be read" in text
         assert "weather.gd" in text
     two = printed(
@@ -232,8 +252,8 @@ def test_no_warning_is_said_only_when_every_source_was_read():
             base | {"advisories": captured(FOUR[:2], complete=False)},
         )
     )
-    assert "No warning" not in two
-    assert two.lower().count("warning period") == 2
+    assert "No alert" not in two
+    assert two.count("What to do") == 2
     assert "could not be read" in two
 
 
@@ -250,7 +270,7 @@ def test_nothing_is_printed_twice():
     text = printed(render("morning", values))
     assert text.count("Fair with a passing shower.") == 1
     assert text.count("5:48 p.m.") == 1
-    assert text.count("Sunrise") == 1
+    assert text.lower().count("sunrise") == 1
     assert "6:24 a.m." in text
 
 
@@ -292,7 +312,7 @@ def test_an_alert_sheet_labels_its_period_and_sectors():
 
 
 @pytest.mark.usefixtures("db_async")
-async def test_preview_route_keeps_four_alerts_on_one_page(
+async def test_preview_route_puts_the_evening_alerts_on_page_two(
     async_client, actor, monkeypatch
 ):
     async def four(*_):
@@ -308,7 +328,7 @@ async def test_preview_route_keeps_four_alerts_on_one_page(
     finally:
         app.dependency_overrides.pop(get_author, None)
     assert response.status_code == 200, response.text
-    assert response.headers["x-sheet-pages"] == "1"
+    assert response.headers["x-sheet-pages"] == "2"
     assert "x-sheet-warning" not in response.headers
 
 

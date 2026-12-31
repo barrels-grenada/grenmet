@@ -20,7 +20,7 @@ from src.utils import email_hash as email_hash_util
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 
-from . import events
+from . import events, usefulness
 from .config import notification_settings
 from .models import (
     DeliveryStatus,
@@ -1219,6 +1219,24 @@ async def suppress_email(
     return bool(getattr(result, "rowcount", 0))
 
 
+async def emails_queued(
+    *, session: AsyncSession, organisation_id: str, subject: str, since: datetime
+) -> int:
+    """How often this email was queued for an organisation since then. One sending to
+    several people counts once: the count is that of the person who got the most."""
+    per_person = (
+        select(func.count().label("sent"))
+        .where(
+            OutboundEmail.organisation_id == organisation_id,
+            OutboundEmail.subject == subject[:300],
+            OutboundEmail.created_at > since,
+        )
+        .group_by(OutboundEmail.to_email)
+        .subquery()
+    )
+    return await session.scalar(select(func.max(per_person.c.sent))) or 0
+
+
 async def is_suppressed(*, session: AsyncSession, email: str) -> bool:
     """True when the address is suppressed (hash match, or a legacy plaintext row)."""
     clean = normalise_email(email)
@@ -1252,13 +1270,18 @@ def _queue_delivery(
     email_id: uuid.UUID,
     *,
     kind: recipient_policy.EmailKind | None,
+    template: str | None,
     run_at: datetime | None = None,
+    useless_after: datetime | None = None,
 ) -> None:
     """Add the outbox row that sends ``email_id``; the payload holds no personal data.
 
     ``run_at`` paces a batch: the row is not due before that time."""
     now = utc_now()
-    payload = {"outbound_email_id": str(email_id)}
+    payload = {
+        "outbound_email_id": str(email_id),
+        **usefulness.in_payload(useless_after, template=template, run_at=run_at),
+    }
     if kind is not None:
         payload["kind"] = kind
     session.add(
@@ -1288,6 +1311,7 @@ def enqueue_email(
     html: str | None = None,
     organisation_id: str | None = None,
     run_at: datetime | None = None,
+    useless_after: datetime | None = None,
 ) -> OutboundEmail:
     """Queue an email for the worker, inside the caller's transaction.
 
@@ -1295,7 +1319,8 @@ def enqueue_email(
     ``email.deliver`` outbox row (same transaction) sends it and owns retry and
     backoff. Non-transactional mail is dropped at send time for suppressed
     addresses. Mail that a test environment holds is final at once: no content is
-    kept and no worker finds it. ``run_at`` delays the send.
+    kept and no worker finds it. ``run_at`` delays the send. ``useless_after`` is when
+    the mail is no longer worth sending (``usefulness``; a day unless given).
 
     Pass ``organisation_id`` whenever the mail may go to an organisation's contact.
     Contact erasure matches mail on the address AND this organisation, so a row
@@ -1321,7 +1346,14 @@ def enqueue_email(
     )
     session.add(row)
     if not held:
-        _queue_delivery(session, row.id, kind=kind, run_at=run_at)
+        _queue_delivery(
+            session,
+            row.id,
+            kind=kind,
+            template=template,
+            run_at=run_at,
+            useless_after=useless_after,
+        )
     return row
 
 
@@ -1334,6 +1366,7 @@ async def enqueue_email_once(
     template: str,
     props: dict[str, Any],
     run_at: datetime | None = None,
+    useless_after: datetime | None = None,
     skip_reason: str | None = None,
     organisation_id: str | None = None,
 ) -> bool:
@@ -1341,8 +1374,8 @@ async def enqueue_email_once(
 
     With a skip reason, record a final delivery without queueing its content.
     Returns True when a new row was written. Suppressed addresses are skipped
-    here and again at send time. ``run_at`` delays the send (batch pacing). The
-    caller commits. The unique ``outbound_email.dedupe_key`` index decides, so rows
+    here and again at send time. ``run_at`` delays the send (batch pacing) and
+    ``useless_after`` ends it (``usefulness``; a day unless given). The caller commits. The unique ``outbound_email.dedupe_key`` index decides, so rows
     queued before the outbox move (still draining through
     ``dispatch.process_outbound_emails``) count too.
 
@@ -1387,5 +1420,12 @@ async def enqueue_email_once(
     if not getattr(result, "rowcount", 0):
         return False
     if not skip_reason:
-        _queue_delivery(session, email_id, kind="broadcast", run_at=run_at)
+        _queue_delivery(
+            session,
+            email_id,
+            kind="broadcast",
+            template=template,
+            run_at=run_at,
+            useless_after=useless_after,
+        )
     return True

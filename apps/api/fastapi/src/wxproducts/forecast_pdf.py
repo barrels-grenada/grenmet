@@ -1,9 +1,11 @@
 """Forecast and bulletin PDFs (GMS design system, A4).
 
 One renderer serves the live draft preview and the issued revision, so what a
-forecaster reviews is what is published. The layout is HTML/CSS
-(`templates/forecast.html.j2`, `templates/forecast.css`) rendered by
-WeasyPrint; this module prepares the data and the design tokens.
+forecaster reviews is what is published. The layout is HTML/CSS rendered by
+WeasyPrint; this module prepares the data and the design tokens. The morning, midday
+and evening forecasts have the look approved on 30 December 2026
+(`templates/weather.html.j2`, `weather.css`, `weather_sheet.py`); the other sheets
+still use `templates/base.html.j2` and `sheet.css`.
 """
 
 import logging
@@ -30,19 +32,21 @@ from src.sheet_format import span_text as _span_text
 from src.sheet_format import when as _when
 from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, WMO_MATRIX
 
+from . import weather_sheet
 from .exceptions import UnsupportedSheetKind
 from .validation import (
     FIELDS,
-    GRENADA,
     LEGACY_MARINE_FIELDS,
     MARINE_FORECAST_AREA,
     SUPERSEDED,
 )
+from .weather_sheet import grenada_time as _grenada
 
 if TYPE_CHECKING:
     # WeasyPrint loads Pango/Cairo (seconds); import it only when rendering, so
     # the API starts fast enough for its deploy healthcheck.
     from weasyprint import CSS, Document
+    from weasyprint.document import DocumentMetadata
     from weasyprint.text.fonts import FontConfiguration
 
 logger = logging.getLogger(__name__)
@@ -59,6 +63,8 @@ PALETTE = {
     "blue-ink": "#1565e6",
     "cloud": "#a2d6f9",
     "pale": "#f5fafe",
+    "orange": "#fe9920",
+    "surface-muted": "#e6f2fd",
     "border": "#cfe0f3",
     "text-primary": "#111827",
     "text-secondary": "#4b5563",
@@ -131,7 +137,7 @@ def _condition_icon(kind: str, condition: str) -> str:
 
 # Contact block from the GMS forecast sheet design (GrenMet v1).
 CONTACT = {
-    "Phone": "1 473 444 4142",
+    "Phone": "+1 473 444 4142",
     "Email": "contact@weather.gd",
     "Website": "weather.gd",
 }
@@ -140,16 +146,6 @@ CONTACT = {
 @cache
 def _icon_svg(name: str) -> str:
     return (ASSETS / "icons" / f"{name}.svg").read_text()
-
-
-def _grenada(value: str) -> datetime | None:
-    """A stored time as Grenada time; bulletin times are already local."""
-    parsed = _local(value.replace("Z", "+00:00"))
-    if parsed is None:
-        return None
-    return (
-        parsed.astimezone(GRENADA) if parsed.tzinfo else parsed.replace(tzinfo=GRENADA)
-    )
 
 
 def warning_period(start: str, end: str) -> str:
@@ -179,6 +175,8 @@ def token_css() -> str:
     props = {f"--gm-{name}": value for name, value in PALETTE.items()}
     props["--gm-surface-page"] = "#ffffff"
     props["--gm-text-inverse"] = "#ffffff"
+    # Paper only: `--gm-border` is too faint for the frame of a printed box.
+    props["--sheet-line"] = "#9db0c8"
     for level, (fill, ink) in WARNING_TOKENS.items():
         props[f"--gm-warning-{level}-bg"] = PALETTE[fill]
         props[f"--gm-warning-{level}-fg"] = ink
@@ -195,6 +193,18 @@ def icon(name: str, css_class: str, tone: str = "navy") -> Markup:
     svg = _icon_svg(name).replace("currentColor", colour)
     svg = svg.replace("<svg ", f'<svg class="{css_class}" ', 1)
     return Markup(svg)  # noqa: S704 - vendored lucide SVG files, not user input
+
+
+def picture(name: str, alt: str, tone: str = "sky-ink") -> Markup:
+    """An icon as an image with a description, for the PDF/UA sheets."""
+    colour = WARNING_TOKENS[tone][1] if tone in WARNING_TOKENS else PALETTE[tone]
+    return weather_sheet.picture(_icon_svg(name), alt, colour)
+
+
+def sky_picture(name: str, alt: str) -> Markup:
+    """A weather symbol: the sun in the brand orange, everything else blue."""
+    sunny = name in ("sun", "cloud-sun")
+    return picture(name, alt, "orange" if sunny else "blue-ink")
 
 
 def tone_for(colour: str | None) -> str:
@@ -223,6 +233,13 @@ def _environment() -> Environment:
     )
     env.globals["icon"] = icon
     env.globals["tone_for"] = tone_for
+    env.globals["picture"] = picture
+    env.globals["sky_picture"] = sky_picture
+    env.globals["arrow"] = lambda up: weather_sheet.arrow(up, PALETTE["text-secondary"])
+    env.globals["likelihood_rows"] = weather_sheet.LIKELIHOOD_ROWS
+    env.globals["impacts"] = IMPACTS
+    env.globals["long_title"] = weather_sheet.LONG_TITLE
+    env.globals["long_summary"] = weather_sheet.LONG_SUMMARY
     return env
 
 
@@ -234,11 +251,11 @@ def _fonts() -> FontConfiguration:
 
 
 @cache
-def _stylesheet() -> CSS:
+def _stylesheet(name: str = "sheet.css") -> CSS:
     from weasyprint import CSS
 
     return CSS(
-        string=token_css() + (TEMPLATES / "sheet.css").read_text(),
+        string=token_css() + (TEMPLATES / name).read_text(),
         base_url=str(BASE) + "/",
         font_config=_fonts(),
     )
@@ -305,6 +322,8 @@ def _outlook(values: dict[str, str]) -> list[dict[str, Any]]:
         days.append(
             {
                 "label": _day_label(p.get("date", "")),
+                "date": p.get("date", ""),
+                "icon": CONDITION_ICONS.get(p.get("condition", ""), ""),
                 "weather": p.get("weather", "") or "—",
                 "tiles": [
                     {"icon": i, "value": v, "label": label}
@@ -426,6 +445,8 @@ def _advisory_context(
         "all_clear": all_clear[: advisory_snapshot.ITEM_LIMIT],
         "hazards": rows,
         "matrix": _matrix(numbered),
+        # The hour the list is true for, as its heading says it.
+        "alerts_as_of": moment(captured_at) if captured_at else "",
     }
 
 
@@ -434,31 +455,6 @@ def _labelled(tiles: list[dict[str, str]]) -> dict[str, str]:
     for tile in tiles:
         values.setdefault(tile["label"].split(" (")[0].split(" · ")[0], tile["value"])
     return values
-
-
-def _figures(kind: str, tiles: list[dict[str, str]]) -> list[dict[str, str]]:
-    """The large figures of a land forecast: temperatures, rain and wind."""
-    by = _labelled(tiles)
-    wind = by.get("Wind speed") or by.get("Wind", "")
-    detail = [by.get("Wind direction", "")]
-    if gusts := by.get("Gusts"):
-        detail.append(f"gusts {gusts}")
-    figures = [
-        (
-            "At MBIA at midday",
-            by.get("Midday temperature at MBIA", "") if kind == "midday" else "",
-            "",
-        ),
-        ("Highest", by.get("Max temp", ""), ""),
-        ("Lowest", by.get("Min temp", ""), ""),
-        ("Chance of rain", by.get("Chance of rain", ""), ""),
-        ("Wind", wind, " · ".join(d for d in detail if d)),
-    ]
-    return [
-        {"label": label, "value": value, "detail": extra}
-        for label, value, extra in figures
-        if value
-    ]
 
 
 def _sea_list(tiles: list[dict[str, str]]) -> list[tuple[str, str]]:
@@ -484,69 +480,6 @@ def _tide_list(tiles: list[dict[str, str]]) -> list[tuple[str, str]]:
     ]
 
 
-def _sun_list(values: dict[str, str]) -> list[tuple[str, str]]:
-    """Each sun event once: the morning gives sunset today and sunrise tomorrow."""
-    rows = []
-    sunrise, later = values.get("sunrise", ""), values.get("sunriseTomorrow", "")
-    if sunrise and not later:
-        rows.append(("Sunrise", clock(sunrise)))
-    if sunset := values.get("sunsetToday") or values.get("sunset", ""):
-        rows.append(("Sunset", clock(sunset)))
-    if later:
-        rows.append(("Sunrise tomorrow", clock(later)))
-    return rows
-
-
-def _day_table(days: list[dict[str, Any]]) -> dict[str, Any]:
-    """The next four days as columns, a row for each thing any day gives."""
-    columns = []
-    for day in days:
-        by = _labelled(day["tiles"])
-        weather = [day["weather"], by.get("Weather type", "")]
-        high, low = by.get("Max temp", ""), by.get("Min temp", "")
-        wind = [
-            by.get("Wind direction", ""),
-            by.get("Wind speed") or by.get("Wind", ""),
-        ]
-        if gusts := by.get("Gusts"):
-            wind.append(f"gusts {gusts}")
-        columns.append(
-            {
-                "label": day["label"],
-                "icon": next(
-                    (t["icon"] for t in day["tiles"] if t["label"] == "Weather type"),
-                    "",
-                ),
-                "cells": {
-                    "Weather": " ".join(
-                        dict.fromkeys(w for w in weather if w and w != "—")
-                    ),
-                    "High / low": " / ".join(
-                        t.replace("°C", "°") for t in (high, low) if t
-                    ),
-                    "Rain": f"{by['Chance of rain']} chance"
-                    if "Chance of rain" in by
-                    else "",
-                    "Wind": " ".join(w for w in wind if w),
-                    "Sea": ", ".join(
-                        filter(None, (by.get("Sea state"), by.get("Wave height")))
-                    ),
-                    "Sun": ", ".join(
-                        f"{name.lower()} {clock(by[name])}"
-                        for name in ("Sunrise", "Sunset")
-                        if name in by
-                    ),
-                },
-            }
-        )
-    rows = [
-        name
-        for name in ("Weather", "High / low", "Rain", "Wind", "Sea", "Sun")
-        if any(column["cells"][name] for column in columns)
-    ]
-    return {"columns": columns if rows else [], "rows": rows}
-
-
 def _valid_line(values: dict[str, str]) -> str:
     """ "until ..." for a sheet that starts when it is issued, else the whole span."""
     start, end = values.get("validFrom", ""), values.get("validTo", "")
@@ -563,11 +496,15 @@ def forecast_context(
     outlook = _outlook(values) if kind == "evening" else []
     summary = values.get("summary", "").strip()
     weather = weather_text(values).strip()
-    return _advisory_context(values) | {
+    advisories = _advisory_context(values)
+    alerts = advisories["advisories"]
+    weather_sheet.name_alerts(alerts)
+    cells = weather_sheet.conditions(kind, tiles)
+    return advisories | {
         "title": TITLES[kind],
         "subtitle": values.get("area", ""),
-        "issued": _when(values.get("issuedAt", "")),
-        "valid": _valid_line(values),
+        "issued": weather_sheet.issued_line(values),
+        "valid": weather_sheet.valid_line(values),
         "status": "" if status == "PUBLISHED ISSUE" else status,
         "revision": revision,
         "period": PERIODS[kind],
@@ -576,12 +513,17 @@ def forecast_context(
         "weather_note": weather if summary and weather != summary else "",
         "condition_icon": _condition_icon(kind, values.get("condition", "")),
         "tiles": tiles,
-        "figures": _figures(kind, tiles),
+        "cells": cells,
+        "row_height": weather_sheet.row_height(len(cells), len(alerts)),
         "outlook": outlook,
-        "days": _day_table(outlook),
-        "sea_list": _sea_list(tiles),
+        "days": weather_sheet.day_columns(
+            outlook,
+            alerts,
+            all_known=advisories["complete"]
+            and not advisories["not_known"]
+            and not advisories["omitted"],
+        ),
         "tide_list": _tide_list(tiles),
-        "sun_list": _sun_list(values),
         "word": values.get("word", "") if values.get("definition") else "",
         "definition": values.get("definition", ""),
         "forecaster": values.get("forecaster", ""),
@@ -930,6 +872,47 @@ def outlook_context(
     }
 
 
+def weather_html(
+    context: dict[str, Any], *, first: int | None = None, gap: float = 9
+) -> str:
+    """A forecast sheet before layout, with `first` alert cards on page 1 (all of them
+    when it is not given)."""
+    if first is None:
+        first = len(context["advisories"])
+    page = _environment().get_template("forecast.html.j2")
+    return page.render(
+        **context, first=first, gap=gap, dense=gap == weather_sheet.GAPS[-1]
+    )
+
+
+def _render_weather_sheet(context: dict[str, Any]) -> Document:
+    """The first layout that keeps to its pages, with the most space between blocks."""
+    from weasyprint import HTML
+
+    def draw(plan: weather_sheet.Plan, gap: float) -> Document:
+        return HTML(
+            string=weather_html(context, first=plan.first, gap=gap),
+            base_url=str(BASE) + "/",
+        ).render(stylesheets=[_stylesheet("weather.css")], font_config=_fonts())
+
+    roomy, *closer, tight = weather_sheet.GAPS
+    longer = []
+    for plan in weather_sheet.plans(len(context["advisories"]), bool(context["days"])):
+        document = draw(plan, roomy)
+        if len(document.pages) <= plan.pages:
+            return document
+        last = draw(plan, tight)
+        if len(last.pages) > plan.pages:
+            longer.append(last)
+            continue
+        for gap in closer:
+            document = draw(plan, gap)
+            if len(document.pages) <= plan.pages:
+                return document
+        return last
+    return min(longer, key=lambda document: len(document.pages))
+
+
 def render_document(
     kind: str,
     values: dict[str, str],
@@ -942,6 +925,10 @@ def render_document(
     """Forecast, bulletin, outlook, marine or climate sheet."""
     if kind not in SHEET_KINDS:
         raise UnsupportedSheetKind(kind)
+    if kind in TITLES:
+        return _render_weather_sheet(
+            forecast_context(kind, values, status=status, revision=revision)
+        )
     if kind == "marine-forecast":
         template, context = (
             "marine.html.j2",
@@ -960,15 +947,10 @@ def render_document(
             "outlook.html.j2",
             outlook_context(values, status=status, revision=revision),
         )
-    elif kind in BULLETIN_NAMES:
+    else:
         template, context = (
             "bulletin.html.j2",
             bulletin_context(kind, values, status=status, revision=revision),
-        )
-    else:
-        template, context = (
-            "forecast.html.j2",
-            forecast_context(kind, values, status=status, revision=revision),
         )
     context["guidance"] = guidance
     context["graphic_images"] = graphic_images or {}
@@ -991,6 +973,26 @@ def render_document(
     return document
 
 
+# WeasyPrint writes one standard's identification for each file. PDF/A allows the PDF/UA
+# one beside it when its property is described in the same metadata.
+PDF_UA_XMP = b"""<rdf:Description xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/" rdf:about=""><pdfuaid:part>1</pdfuaid:part></rdf:Description>
+<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"><pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource">
+<pdfaSchema:schema>PDF/UA identification</pdfaSchema:schema><pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI><pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>
+<pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType="Resource"><pdfaProperty:name>part</pdfaProperty:name><pdfaProperty:valueType>Integer</pdfaProperty:valueType><pdfaProperty:category>internal</pdfaProperty:category><pdfaProperty:description>PDF/UA part</pdfaProperty:description></rdf:li></rdf:Seq></pdfaSchema:property>
+</rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>"""
+
+
+def _say_accessible(metadata: DocumentMetadata) -> None:
+    """Let the file say in its metadata that it is PDF/UA-1 too."""
+    describe = metadata.generate_rdf_metadata
+
+    def both(*args: Any) -> bytes:
+        rdf: bytes = describe(*args)
+        return rdf.replace(b"</rdf:RDF>", PDF_UA_XMP + b"</rdf:RDF>")
+
+    metadata.generate_rdf_metadata = both
+
+
 class RenderedSheet(NamedTuple):
     content: bytes
     pages: int
@@ -999,7 +1001,7 @@ class RenderedSheet(NamedTuple):
 def sheet_warning(kind: str, pages: int) -> str:
     """Plain-language warning when a sheet runs past its designed page count."""
     expected = EXPECTED_PAGES.get(kind)
-    if expected is None or pages == expected:
+    if expected is None or pages == expected or (kind in TITLES and pages < expected):
         return ""
     return (
         f"This sheet runs to {pages} pages; it is designed for {expected}. "
@@ -1017,7 +1019,8 @@ def render_sheet(
     guidance: ProductGuidance | None = None,
     graphic_images: dict[str, str] | None = None,
 ) -> RenderedSheet:
-    """Render a sheet; saved revisions are official records, so they are PDF/A-3b."""
+    """Render a sheet; saved revisions are official records, so they are PDF/A: 3a and
+    PDF/UA-1 (readable by a screen reader) in the approved look, 3b before it."""
     document = render_document(
         kind,
         values,
@@ -1026,7 +1029,11 @@ def render_sheet(
         guidance=guidance,
         graphic_images=graphic_images,
     )
-    pdf = document.write_pdf(pdf_variant="pdf/a-3b" if archival else None)
+    accessible = kind in TITLES
+    if archival and accessible:
+        _say_accessible(document.metadata)
+    variant = "pdf/a-3a" if accessible else "pdf/a-3b"
+    pdf = document.write_pdf(pdf_variant=variant if archival else None)
     if not isinstance(pdf, bytes):
         raise TypeError("WeasyPrint returned no PDF bytes")
     pages = len(document.pages)
@@ -1066,4 +1073,7 @@ SHEET_KINDS = (
 
 # Sheets designed to fit a fixed number of pages. A longer one still renders,
 # but the author is told (preview header) and the render is logged.
-EXPECTED_PAGES = dict.fromkeys(SHEET_KINDS, 1) | {"climate-bulletin": 2}
+# A daily forecast is one page, and has a second one only for alerts.
+EXPECTED_PAGES = (
+    dict.fromkeys(SHEET_KINDS, 1) | dict.fromkeys(TITLES, 2) | {"climate-bulletin": 2}
+)

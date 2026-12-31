@@ -244,6 +244,7 @@ async function verifyAndRetry(
   await renderPage();
   fireEvent.click(review());
   const code = await screen.findByLabelText("Authenticator code");
+  await waitFor(() => expect(code).toHaveFocus());
   expect(screen.getByLabelText("Message")).toBeDisabled();
   expect(requests).toHaveLength(1);
   fireEvent.change(code, { target: { value: "123456" } });

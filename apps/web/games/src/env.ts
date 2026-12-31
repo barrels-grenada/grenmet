@@ -3,6 +3,7 @@
 
 const DEFAULT_SITE_URL = "https://games.barrels.gd";
 const DEFAULT_AUTH_URL = "https://auth.barrels.gd";
+const AUTH_LABEL = "//auth.";
 export const APP_NAME = "games";
 
 function originOf(value: string | undefined, fallback: string): string {
@@ -15,6 +16,8 @@ function originOf(value: string | undefined, fallback: string): string {
 }
 
 export interface GamesEnv {
+  /** The account app, for the menu of a signed-in visitor. */
+  readonly ACCOUNT_APP_URL: string;
   /** The shared sign-in origin (ADR-0086). */
   readonly AUTH_APP_URL: string;
   /** Public origin of this site, for metadata and the sign-in return address. */
@@ -22,8 +25,12 @@ export interface GamesEnv {
 }
 
 export function parseEnv(source: Record<string, string | undefined>): GamesEnv {
+  const auth = originOf(source.NEXT_PUBLIC_AUTH_APP_URL, DEFAULT_AUTH_URL);
   return {
-    AUTH_APP_URL: originOf(source.NEXT_PUBLIC_AUTH_APP_URL, DEFAULT_AUTH_URL),
+    // Always beside the sign-in site, so a staging copy never links to live. On a
+    // developer's machine it is the sign-in site itself, which goes on to it.
+    ACCOUNT_APP_URL: auth.replace(AUTH_LABEL, "//account."),
+    AUTH_APP_URL: auth,
     GAMES_SITE_URL: originOf(source.GAMES_SITE_URL, DEFAULT_SITE_URL),
   };
 }

@@ -118,6 +118,10 @@ SCOPE_BOUNDED_KEYS: frozenset[str] = frozenset(
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_course.remove",
+        "hr.training_course.set",
+        "hr.training_levels.record",
+        "hr.training_levels.withdraw",
         "hr.training_requirements.remove",
         "hr.training_requirements.set",
         "leave.request.action",
@@ -197,6 +201,16 @@ PROFILE_PHOTO_REMOVE_KEY = "hr.profile_photo.remove"
 TRAINING_PLAN_KEYS: tuple[str, ...] = (
     "hr.training_requirements.set",
     "hr.training_requirements.remove",
+)
+# Lessons that colleagues teach each other (#1890): whoever records training, so HR and
+# department managers; migration hrtraininglessonkeys20270115 copies them to existing
+# roles. Somebody who can teach a lesson records colleagues without a key
+# (``hr/training/levels.py``).
+TRAINING_LESSON_KEYS: tuple[str, ...] = (
+    "hr.training_course.set",
+    "hr.training_course.remove",
+    "hr.training_levels.record",
+    "hr.training_levels.withdraw",
 )
 ROSTER_SPLIT_KEYS: tuple[str, ...] = ("roster.period.publish", "roster.period.close")
 # Shift types and public holidays, shared by every organisation, split from
@@ -411,6 +425,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "hr.document.read.restricted",
             "hr.document.manage",
             "hr.training.manage",
+            *TRAINING_LESSON_KEYS,
             *TRAINING_PLAN_KEYS,
             "hr.read_sign.remind",
             "hr.read_sign.read",
@@ -812,6 +827,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *ATTENDANCE_SPLIT_KEYS,
             "roster.import",
             "hr.training.manage",
+            *TRAINING_LESSON_KEYS,
             "hr.read_sign.remind",
         )
     )

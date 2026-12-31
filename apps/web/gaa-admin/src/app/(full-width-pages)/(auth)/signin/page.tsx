@@ -1,4 +1,4 @@
-import { Button } from "@barrelsgd/ui/components/ui/button";
+import { SignInNotFinished } from "@barrelsgd/ui/components/sign-in-not-finished";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSafeLocalReturnTo, readQueryParam } from "@/lib/auth-redirect";
@@ -30,21 +30,14 @@ export default async function SignIn({ searchParams }: SignInPageProps) {
 
   return (
     <main
-      className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6"
+      className="flex min-h-dvh flex-col justify-center p-6"
       id="main-content"
     >
-      <h1 className="text-foreground text-2xl font-semibold">
-        Sign-in did not finish
-      </h1>
-      <p className="text-muted-foreground" role="alert">
-        The sign-in link expired or was refused. Try again, or contact the
-        Grenada Meteorological Service if it keeps happening.
-      </p>
-      <div>
-        <Button asChild variant="outline">
-          <a href={retry}>Try again</a>
-        </Button>
-      </div>
+      <SignInNotFinished
+        app="GMS Admin"
+        help="Contact the Grenada Meteorological Service if it keeps happening."
+        retryHref={retry}
+      />
     </main>
   );
 }

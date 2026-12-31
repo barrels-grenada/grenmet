@@ -6,6 +6,7 @@ from tests.sharding import (
     assign_files,
     duration_key,
     durations_from_junit,
+    durations_from_runs,
     load_durations,
     parse_shard,
     shard_of,
@@ -99,3 +100,21 @@ def test_the_committed_durations_file_is_valid() -> None:
     durations = load_durations()
     assert durations, "run python -m tests.sharding <reports> to create it"
     assert all(key.startswith("tests/") and key.endswith(".py") for key in durations)
+
+
+def test_the_median_over_runs_ignores_one_slow_machine(tmp_path: Path) -> None:
+    for run, seconds in (("one", 10), ("two", 12), ("slow", 90)):
+        report = tmp_path / run / "shard-1" / "pytest.xml"
+        report.parent.mkdir(parents=True)
+        report.write_text(
+            f'<testcase classname="tests.hr.test_a" name="x" time="{seconds}"/>'
+        )
+    new = tmp_path / "two" / "shard-2" / "pytest.xml"
+    new.parent.mkdir()
+    new.write_text('<testcase classname="tests.test_new" name="y" time="3.5"/>')
+
+    runs = [tmp_path / name for name in ("one", "two", "slow")]
+    assert durations_from_runs(runs) == {
+        "tests/hr/test_a.py": 12.0,
+        "tests/test_new.py": 3.5,
+    }

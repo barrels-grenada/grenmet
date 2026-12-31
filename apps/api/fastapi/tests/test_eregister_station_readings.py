@@ -515,9 +515,9 @@ def test_station_readings_migration_up_down_up(fresh_weather_engine: Engine) -> 
     exists = text("SELECT to_regclass('station_readings') IS NOT NULL")
     with fresh_weather_engine.begin() as connection:
         config.attributes["connection"] = connection
-        command.upgrade(config, "eregister_0015")
+        command.upgrade(config, "eregister_0017")
         assert connection.scalar(exists)
-        command.downgrade(config, "eregister_0014")
+        command.downgrade(config, "eregister_0016")
         assert not connection.scalar(exists)
-        command.upgrade(config, "eregister_0015")
+        command.upgrade(config, "eregister_0017")
         assert connection.scalar(exists)

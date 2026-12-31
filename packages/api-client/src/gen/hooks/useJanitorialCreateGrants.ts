@@ -14,6 +14,7 @@ import { janitorialCreateGrants } from "../clients/janitorialCreateGrants.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { GrantCreate } from "../models/GrantCreate.js";
 import type { JanitorialGrant } from "../models/JanitorialGrant.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialCreateGrantsStatus201 = JanitorialGrant[];
 
@@ -39,7 +40,7 @@ export function janitorialCreateGrantsMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateGrantsOptions,
     TContext
@@ -57,7 +58,7 @@ export function janitorialCreateGrantsMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/janitorial/grants`
- * @description Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned.
+ * @description Grants each listed building to a Barrels Login user. Buildings already granted are skipped; the new grants are returned. A superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
  * @summary Grant buildings to a person
  */
 export function useJanitorialCreateGrants<TContext>(
@@ -65,7 +66,7 @@ export function useJanitorialCreateGrants<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateGrantsStatus201,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateGrantsOptions,
       TContext
@@ -94,7 +95,7 @@ export function useJanitorialCreateGrants<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateGrantsOptions,
     TContext
@@ -103,7 +104,7 @@ export function useJanitorialCreateGrants<TContext>(
   return useMutation<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateGrantsOptions,
     TContext
@@ -117,7 +118,7 @@ export function useJanitorialCreateGrants<TContext>(
   ) as UseMutationResult<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateGrantsOptions,
     TContext

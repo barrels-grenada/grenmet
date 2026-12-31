@@ -36,4 +36,8 @@ export const forecastVerificationSchema = z.object({
    * Days
    */
   days: z.array(verificationDaySchema),
+  /**
+   * Waiting Days
+   */
+  waiting_days: z.int().optional().default(0),
 });

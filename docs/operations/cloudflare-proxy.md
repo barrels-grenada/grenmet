@@ -35,7 +35,7 @@ behaviour. Anything other than `true`/`false` stops the deploy.
 | --- | --- | --- |
 | Traefik forwarded headers (`websecure`) | `insecure=false`: trusted from nobody (Traefik's own default) | `trustedIPs=` the vendored Cloudflare ranges |
 | Traefik per-client cap of 100 requests in flight | Keyed on the connecting address (`depth=0`) | Keyed on the address Cloudflare appended (`depth=1`) |
-| `VISITOR_IP_PROXY_HOPS` (API, web-events, web-gms, web-mbia, web-bookings) | `1` | `2` |
+| `VISITOR_IP_PROXY_HOPS` (API, web-events, web-gms, web-bookings) | `1` | `2` |
 | Let's Encrypt challenge | TLS challenge on 443 (today) | HTTP challenge on 80 (Cloudflare ends TLS in front of the droplet, so the TLS challenge cannot reach Traefik) |
 | Origin gate (`origin-gate` router, top priority) | Rule `ClientIP(255.255.255.255/32)`: matches nothing | 403 for a connection from a Cloudflare range without `X-Barrels-Origin: <CLOUDFLARE_ORIGIN_SECRET>` (or `_PREVIOUS`); a deploy with the switch on and no secret stops before anything changes |
 | `X-Barrels-Origin` request header | Removed before any app sees it | Removed before any app sees it |
@@ -114,9 +114,8 @@ so it has no `VISITOR_IP_PROXY_HOPS` to set. The weather droplet
    sends it, so that path is cached per origin: Cloudflare's default cache key
    already includes the `Origin` header (a custom key cannot add it, and custom-key
    headers are Enterprise only), and the API answers `Vary: Origin` (tested in
-   `tests/flights`). Edge time comes from the origin: every other response
-   sends `s-maxage=60` (the flight board 120)
-   (browsers revalidate within a minute too), and anything without
+   `tests/flights`). Edge time comes from the origin: eight
+   seconds for warnings, a minute for pictures (the flight board 120 s), and anything without
    `Cache-Control`, every error and the signed attachment and warnings answers
    (`no-store`) are never stored. Every other `/api/` path and everything on
    `api.*` stays uncached. Details and the origin headers:
@@ -269,7 +268,7 @@ AUTH=(-H "CF-Access-Client-Id: <staging Access token id>" -H "CF-Access-Client-S
    files `public, max-age=31536000, immutable`; anything without a
    `Cache-Control` header is never stored, even with a static extension. The
    storm rule (decision 2) works the same way for its public feeds, which send
-   `s-maxage=60`.
+   `max-age=8` or `max-age=60`.
 5. **The day before: shorten the time to live.** DNS → each grey record for the
    droplet (the wildcard and any explicit records) → TTL **1 min**. Then, after
    the orange cloud, visitors whose resolvers remembered the droplet's address
@@ -300,7 +299,7 @@ switch on until the last record is orange.
    # --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
    docker inspect "$P-proxy-1" --format '{{index .Config.Labels "traefik.http.routers.origin-gate-staging.rule"}}' | cut -c1-60
    # (ClientIP(`103.21.244.0/22`) || ...   (production label: origin-gate.rule)
-   for c in api web-events web-gms web-mbia web-bookings; do
+   for c in api web-events web-gms web-bookings; do
      docker inspect "$P-$c-1" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep VISITOR_IP_PROXY_HOPS
    done   # each: VISITOR_IP_PROXY_HOPS=2
    ```
@@ -474,8 +473,8 @@ The only API paths that may show `HIT` are the public storm feeds (decision 2),
 and never with a cookie or `Authorization` header (production only):
 
 ```bash
-curl -sI "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT; s-maxage=60
-curl -sI -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | grep -i cf-cache-status   # BYPASS or DYNAMIC
+curl -s -o /dev/null -D - "https://api.$DOMAIN/api/cap/rss.xml" | grep -i 'cf-cache-status\|cache-control'   # MISS, then HIT within 8 s; max-age=8
+curl -s -o /dev/null -D - -H 'Cookie: gms_session=probe' "https://api.$DOMAIN/api/cap/rss.xml" | grep -i cf-cache-status   # BYPASS or DYNAMIC
 curl -sI "https://api.$DOMAIN/api/v1/cap/alerts" | grep -i cf-cache-status   # DYNAMIC or BYPASS (staff route)
 ```
 
@@ -600,9 +599,8 @@ order below.
     and not http.host in {…})
    ```
 
-   `{…}` is the host allowlist. The repository lists 66 hosts (27 Dec 2026, with `games` on
-   production, `bishop`, `learn` and `park` on staging, `gaa` on both). The live rule admits 61 of them: `hr`
-   and `ops` on production, `learn` on staging and `gaa` on both join it when each is set up. Both are in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
+   `{…}` is the host allowlist. The repository lists 69 hosts (30 Dec 2026),
+   and the live rule admits all of them. Both are in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
    Action: static redirect, **302**, to `https://barrels.gd/`, query string not
    preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
    lists `status.barrels.gd` or `status.staging.barrels.gd` (#3054).
@@ -650,9 +648,8 @@ order below.
   dashboard-made rules of the same description (or a babydoll redirect) in place,
   keeps every other rule where it is, and is idempotent. The unknown-hosts allowlist
   is generated: the Traefik routers in `cloudflare_rulesets.py` plus
-  `scripts/production/cloudflare-hosts.json` (66 hosts on 27 Dec 2026, janitor, games, gaa, hr and ops on
-  both; the live rule leaves out `hr` and `ops` on production until their go-live, `learn` on staging and
-  `gaa` on both). Add a
+  `scripts/production/cloudflare-hosts.json` (69 hosts on 30 Dec 2026, janitor, games, gaa, babydoll, hr, ops, learn and park on
+  both). Add a
   launching host to one of those two places. Until `--apply` may run (Owner run, step 1), also
   add it to the live rule by hand. A listed host may not exist yet: before `--apply`, every host it
   would add needs its Cloudflare project and domain.
@@ -695,12 +692,12 @@ Rule 8 is gone. No cache re-run is needed.
 | Live item | Managed by | State |
 | --- | --- | --- |
 | Cache rules `grenmet-<env>-*` | `cloudflare-cache-rules.py` | Match the scripts (15 Dec 2026), `account` pinned by a test. |
-| Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | In the repo, not yet applied: `--apply` waits for the HR and Ops production domains and both `gaa` domains (Owner run, step 1). Allowlist hosts are in `cloudflare-hosts.json` (janitor production: #3301). |
+| Redirect Rules: babydoll, www to the apex, unbuilt and unknown hosts (order in "Dashboard-only rules") | `cloudflare-redirect-rules.py` | The live rule equals the repository list (checked 30 Dec 2026; hosts were added one at a time by hand). Allowlist hosts are in `cloudflare-hosts.json` (janitor production: #3301). |
 | Pages build watch paths (`barrels`, `elections`, `babydoll`, `commit`) | Nothing: Pages project settings | Dashboard only. Include path per project: its own app folder plus `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` (`docs`, `signal` and `mbia` have their own list in [pages-cutover.md](pages-cutover.md#pages-projects)); live value was `*` on 7 Dec. |
 | Pages preview links (`*.pages.dev`) | Nothing: Pages project settings | Open decision: restrict with Cloudflare Access, or set preview branches to None. Production unaffected. |
 
 Owner run (token: Redirect Rules edit on `barrels.gd`, deleted after use), after #4056 is on dev:
 
-1. `python3 scripts/production/cloudflare-redirect-rules.py` (zone-wide, no environment flag): read the plan. Use `--apply` only once `hr.barrels.gd` and `ops.barrels.gd` are attached to their Workers, and `gaa.barrels.gd` and `gaa.staging.barrels.gd` to their Pages projects: it admits them all, and before that their visitors get an error instead of the homepage. Until then add a single host to the live rule by hand.
+1. `python3 scripts/production/cloudflare-redirect-rules.py` (zone-wide, no environment flag): read the plan. Use `--apply` only when every host the plan adds has its project and domain, or its visitors get an error instead of the homepage, and only from a commit whose list holds every live host, or it closes the missing ones. Until then add a single host to the live rule by hand.
 2. Check the redirect order: babydoll, www, unknown hosts.
 3. Pages settings above are set by hand in each project.

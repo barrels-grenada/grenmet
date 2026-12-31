@@ -7,3 +7,45 @@
    so the reused primitives' utilities are generated (docs/design-system.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
 @source "../../node_modules/@barrelsgd/admin-kit/src";
+
+/* A page that marks a part with data-print-only prints that part and nothing
+   around it: no menu, no buttons. Black on white, also in the dark theme. */
+@media print {
+  body:has([data-print-only]):not(:has([data-sign-in-cover])) {
+    & :not(:has([data-print-only]), [data-print-only], [data-print-only] *) {
+      display: none !important;
+    }
+
+    &,
+    & :has([data-print-only]) {
+      position: static !important;
+      display: block !important;
+      width: auto !important;
+      max-width: none !important;
+      height: auto !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: visible !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+
+    & [data-print-only],
+    & [data-print-only] * {
+      overflow: visible !important;
+      color: #000 !important;
+      background: transparent !important;
+      border-color: #767676 !important;
+    }
+  }
+}
+
+/* The staff record sticks to the viewport. Clipping the enclosing frame
+   keeps its horizontal guard without creating an intervening scrollport. */
+@media (width >= 48rem) {
+  [data-slot="sidebar-inset"]:has([data-hr-staff-directory]),
+  #main-content:has([data-hr-staff-directory]) {
+    overflow: clip;
+  }
+}

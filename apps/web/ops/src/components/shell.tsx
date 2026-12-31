@@ -1,6 +1,8 @@
 import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
+import { SignInWatch } from "@barrelsgd/admin-kit/components/sign-in-watch";
 import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
 import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
+import { signOutOf } from "@barrelsgd/admin-kit/lib/sign-out";
 import { Logo } from "@barrelsgd/gms/components/logo";
 import {
   MAIN_CONTENT_ID,
@@ -102,6 +104,7 @@ export function opsNavigation(org?: string, safety = false): AdminNavGroup[] {
  * one route without chrome: it is read at 3 m on an unattended screen.
  */
 export function Shell({
+  account,
   children,
   email,
   name,
@@ -110,6 +113,8 @@ export function Shell({
   title,
   wall = false,
 }: Readonly<{
+  /** The signed-in account's id. */
+  account: string;
   children: React.ReactNode;
   email: string;
   name?: string;
@@ -121,18 +126,27 @@ export function Shell({
 }>) {
   if (wall) {
     // Wall screen (#3785): no chrome, no pointer targets; the whole width is the picture.
+    // The watch covers it at its time also without a connection, so no old picture stays.
     return (
-      <div className="flex min-h-screen cursor-none flex-col px-8 py-6">
-        <SkipLink />
-        <p className="mb-4 text-4xl font-bold">{title}</p>
-        <main
-          className="w-full flex-1 outline-none"
-          id={MAIN_CONTENT_ID}
-          tabIndex={-1}
-        >
-          {children}
-        </main>
-      </div>
+      <>
+        <SignInWatch
+          account={account}
+          coverOthers
+          name={name ?? email}
+          signOut={signOutOf(account, { action: "/auth/logout" })}
+        />
+        <div className="flex min-h-screen cursor-none flex-col px-8 py-6">
+          <SkipLink />
+          <p className="mb-4 text-4xl font-bold">{title}</p>
+          <main
+            className="w-full flex-1 outline-none"
+            id={MAIN_CONTENT_ID}
+            tabIndex={-1}
+          >
+            {children}
+          </main>
+        </div>
+      </>
     );
   }
   return (
@@ -147,6 +161,11 @@ export function Shell({
       }
       layoutControls={false}
       navigation={opsNavigation(org, safety)}
+      staffSignIn={{
+        account,
+        coverOthers: true,
+        signOut: { action: "/auth/logout" },
+      }}
       themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },

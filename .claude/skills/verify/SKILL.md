@@ -8,6 +8,9 @@ description: "Use when a change to an app screen or an API route is built and be
 **Does not apply** when the diff is only docs, only tests or only generated
 files. Say so and stop.
 
+**Warnings** (`apps/web/cap`, `apps/api/fastapi/src/cap`): [cap.md](cap.md) starts
+the desk with the cases that broke it before. Follow it together with this page.
+
 ## Limits
 
 Local addresses only, never staging or production. Submit, send, issue or
@@ -81,6 +84,21 @@ databases are not set up this way: report weather writes as not checked.
 5. **Try to break it**, whichever apply: empty; very long; the same button
    twice; back in the middle; no signal; signed out; no permission; a second
    person at the same time.
+
+   Always try these four on a screen that saves, checks or depends on the
+   account. They came back most often in the repairs of late December 2026:
+
+   - **The person or record changes while the page is open:** another seeded
+     test person signs in, or another record is picked. Nothing of the first
+     stays on screen or is saved to the second.
+   - **The answer is late, old or missing:** in the browser, delay a request,
+     answer two in the wrong order, make one fail. Unknown is never shown as
+     done, empty or safe.
+   - **Typed work survives:** type while a save or check is running, let the
+     save fail, open the same record in two tabs. Nothing typed is lost or
+     written over without a word.
+   - **Half of it fails:** one part of a step succeeds and the next does not.
+     The screen says which, and trying again does not do the first part twice.
 
 6. **Weather and warnings also:** Grenada time against UTC; midnight; a warning
    that starts or ends at the minute of issue; nothing in force against unknown

@@ -8,23 +8,32 @@
 // issue forever. A lock whose issue has an open PR is never replaced, and if the
 // PR check itself fails the lock is kept.
 //
+// `beat` renews a lock: the agent runs it after each step of the work. Once
+// renewed, a lock is stale after 2 hours without a renewal, so a crashed run frees
+// its issue the same morning. A lock that was never renewed keeps the 24 hours.
+//
 // Cloud sandboxes can create refs but their remote refuses to delete them, so a
 // lock cannot always be released by the run that took it. `sweep` is for a
 // maintainer's machine: it deletes the lock of every closed issue.
 //
-// Usage: node scripts/agents/claim-issue.mjs claim|release <issue> [--remote origin]
-//          [--as <name>] [--stale-hours 24] [--no-label]
+// Usage: node scripts/agents/claim-issue.mjs claim|beat|release <issue> --as <name>
+//          [--remote origin] [--stale-hours 24] [--no-label]
 //        node scripts/agents/claim-issue.mjs sweep [--dry-run] [--remote origin]
-// Exit codes: 0 claimed/released, 3 already claimed, 2 usage or git error.
+// AGENT_NAME in the environment can stand in for --as.
+// Exit codes: 0 claimed/released/renewed, 3 held by another or no lock, 2 usage or git error.
 
 import { spawnSync } from "node:child_process";
-import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const LOCK_PREFIX = "refs/heads/agent-lock/";
 const DEFAULT_STALE_HOURS = 24;
+const SILENT_HOURS = 2;
 const HOUR_MS = 3_600_000;
+const RENEWED = ", renewed";
+const HOLDER = /^agent lock for #\d+ by (.+) at \S+$/u;
+const PAGE = 100;
 const EXIT_CLAIMED_BY_OTHER = 3;
 const EXIT_ERROR = 2;
 const LABEL = "agent-claimed";
@@ -58,7 +67,7 @@ function assertIssue(issue) {
 }
 
 // A parentless commit that records who claimed the issue and when.
-function createLockCommit({ cwd, issue, claimant, now }) {
+function createLockCommit({ cwd, issue, claimant, now, renewed = false }) {
   must(
     git(["hash-object", "-t", "tree", "-w", "--stdin"], { cwd, input: "" }),
     "writing the empty tree"
@@ -78,7 +87,7 @@ function createLockCommit({ cwd, issue, claimant, now }) {
         "commit-tree",
         EMPTY_TREE,
         "-m",
-        `agent lock for #${issue} by ${claimant} at ${when}`,
+        `agent lock for #${issue} by ${claimant} at ${when}${renewed ? RENEWED : ""}`,
       ],
       { cwd, env: identity }
     ),
@@ -92,10 +101,19 @@ function inspectLock({ cwd, remote, ref }) {
   if (!sha) return null;
   must(git(["fetch", "--no-tags", remote, ref], { cwd }), "fetching the lock");
   const [seconds, ...subject] = must(
-    git(["log", "-1", "--format=%ct %s", "FETCH_HEAD"], { cwd }),
+    git(["log", "-1", "--format=%ct %s", sha], { cwd }),
     "reading the lock"
   ).split(" ");
-  return { heldBy: subject.join(" "), sha, time: Number(seconds) * 1000 };
+  const text = subject.join(" ");
+  const renewed = text.endsWith(RENEWED);
+  const heldBy = renewed ? text.slice(0, -RENEWED.length) : text;
+  return {
+    claimant: HOLDER.exec(heldBy)?.[1],
+    heldBy,
+    renewed,
+    sha,
+    time: Number(seconds) * 1000,
+  };
 }
 
 export function claimLock({
@@ -115,9 +133,19 @@ export function claimLock({
 
   const existing = inspectLock({ cwd, ref, remote });
   if (!existing) throw new Error("push was rejected but no lock exists");
+  // The push can arrive although its answer was lost.
+  if (existing.sha === sha) return { claimed: true, stolen: false };
   const ageHours = (now - existing.time) / HOUR_MS;
-  if (ageHours < staleHours)
-    return { ageHours, claimed: false, heldBy: existing.heldBy };
+  const limitHours = existing.renewed
+    ? Math.min(staleHours, SILENT_HOURS)
+    : staleHours;
+  const refused = {
+    ageHours,
+    claimed: false,
+    heldBy: existing.heldBy,
+    limitHours,
+  };
+  if (ageHours < limitHours) return refused;
 
   // A lock with an open PR belongs to live work. If we cannot tell, keep it.
   let openPr = true;
@@ -126,7 +154,7 @@ export function claimLock({
   } catch {
     openPr = true;
   }
-  if (openPr) return { ageHours, claimed: false, heldBy: existing.heldBy };
+  if (openPr) return refused;
 
   // Compare-and-swap: succeeds only if the lock is still the stale one we read.
   const swap = git(
@@ -139,17 +167,66 @@ export function claimLock({
     { cwd }
   );
   if (swap.status === 0) return { claimed: true, stolen: true };
-  return { ageHours, claimed: false, heldBy: existing.heldBy };
+  return refused;
 }
 
-export function releaseLock({ cwd, remote = "origin", issue }) {
+/** Renews the claimant's own lock. */
+export function beatLock({
+  cwd,
+  remote = "origin",
+  issue,
+  claimant,
+  now = Date.now(),
+}) {
+  assertIssue(issue);
+  const ref = lockRef(issue);
+  const existing = inspectLock({ cwd, ref, remote });
+  if (!existing) return { renewed: false };
+  if (existing.claimant !== claimant)
+    return { heldBy: existing.heldBy, renewed: false };
+  const next = createLockCommit({ claimant, cwd, issue, now, renewed: true });
+  const swap = git(
+    [
+      "push",
+      `--force-with-lease=${ref}:${existing.sha}`,
+      remote,
+      `${next}:${ref}`,
+    ],
+    { cwd }
+  );
+  if (swap.status === 0) return { renewed: true };
+  const after = inspectLock({ cwd, ref, remote });
+  // The push can arrive although its answer was lost.
+  if (after?.sha === next) return { renewed: true };
+  if (after?.sha === existing.sha)
+    throw new Error(`renewing the lock failed: ${swap.stderr}`);
+  return { heldBy: after?.heldBy, renewed: false };
+}
+
+export function releaseLock({ cwd, remote = "origin", issue, claimant }) {
   assertIssue(issue);
   const ref = lockRef(issue);
   // `push --delete` on a missing ref exits 0 with only a warning, so look first.
   const listing = must(git(["ls-remote", remote, ref], { cwd }), "ls-remote");
   if (!listing) return { released: false, reason: "absent" };
-  const deleted = git(["push", remote, "--delete", ref], { cwd });
+  let lease = [];
+  let held;
+  if (claimant) {
+    held = inspectLock({ cwd, ref, remote });
+    if (!held) return { released: false, reason: "absent" };
+    if (held.claimant !== claimant)
+      return { released: false, reason: "other", detail: held.heldBy };
+    // Only the lock that was read: another run can take it over in between.
+    lease = [`--force-with-lease=${ref}:${held.sha}`];
+  }
+  const deleted = git(["push", ...lease, remote, `:${ref}`], { cwd });
   if (deleted.status === 0) return { released: true };
+  if (held) {
+    const after = inspectLock({ cwd, ref, remote });
+    if (!after) return { released: true };
+    if (after.sha !== held.sha)
+      return { released: false, reason: "other", detail: after.heldBy };
+  }
   return { released: false, reason: "refused", detail: deleted.stderr };
 }
 
@@ -187,34 +264,43 @@ export function sweepLocks({ cwd, remote = "origin", isClosed, dryRun }) {
   return { failed, kept, swept };
 }
 
+function readFlags(options, rest) {
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--remote") options.remote = rest[++i];
+    else if (rest[i] === "--as") options.claimant = rest[++i];
+    else if (rest[i] === "--stale-hours")
+      options.staleHours = Number(rest[++i]);
+    else if (rest[i] === "--no-label") options.label = false;
+    else if (rest[i] === "--dry-run") options.dryRun = true;
+    else throw new Error(`Unknown argument: ${rest[i]}`);
+  }
+  if (!(options.staleHours >= 0))
+    throw new Error("--stale-hours must be a number of hours, 0 or more");
+}
+
 function parseArgs(argv) {
   const [command, ...tail] = argv;
   const takesIssue = command !== "sweep";
   const [issueText, ...rest] = takesIssue ? tail : [undefined, ...tail];
   const options = {
-    claimant: process.env.AGENT_NAME ?? `${hostname()}-${process.pid}`,
+    claimant: process.env.AGENT_NAME,
     command,
     issue: Number(issueText),
     label: true,
     remote: "origin",
     staleHours: DEFAULT_STALE_HOURS,
   };
-  for (let i = 0; i < rest.length; i++) {
-    if (rest[i] === "--remote") options.remote = rest[++i];
-    else if (rest[i] === "--as") options.claimant = rest[++i];
-    else if (rest[i] === "--stale-hours") {
-      options.staleHours = Number(rest[++i]);
-      if (!(options.staleHours >= 0))
-        throw new Error("--stale-hours must be a number of hours, 0 or more");
-    } else if (rest[i] === "--no-label") options.label = false;
-    else if (rest[i] === "--dry-run") options.dryRun = true;
-    else throw new Error(`Unknown argument: ${rest[i]}`);
-  }
-  if (!["claim", "release", "sweep"].includes(command))
+  readFlags(options, rest);
+  if (!["beat", "claim", "release", "sweep"].includes(command))
     throw new Error(
-      "Usage: claim-issue.mjs claim|release <issue> | sweep [options]"
+      "Usage: claim-issue.mjs claim|beat|release <issue> | sweep [options]"
     );
-  if (takesIssue) assertIssue(options.issue);
+  if (takesIssue) {
+    assertIssue(options.issue);
+    // Without the name, a release would delete the lock of whoever holds it.
+    if (!options.claimant)
+      throw new Error(`${command} needs --as with the name of this run`);
+  }
   return options;
 }
 
@@ -246,7 +332,7 @@ function issueIsClosed(issue) {
 // True when any open PR refers to the issue: an agent/<n>-* branch, a closing
 // reference, or #<n> as a whole token in the title or body.
 export function prsMentionIssue(prs, issue) {
-  const mention = new RegExp(`#${issue}(?!\\d)`, "u");
+  const mention = new RegExp(`(?:#|/issues/)${issue}(?!\\d)`, "u");
   const branch = new RegExp(`^agent/${issue}-`, "u");
   return prs.some(
     (pr) =>
@@ -256,32 +342,46 @@ export function prsMentionIssue(prs, issue) {
   );
 }
 
-// Lists all open PRs (no free-text search, which misses branch-only matches).
-// Throws when gh fails so the caller keeps the lock.
+// Reads all open PRs over REST, which a cloud sandbox allows too (`gh pr` is
+// refused there). Throws when gh fails so the caller keeps the lock.
 function issueHasOpenPr(issue) {
-  const result = spawnSync(
-    "gh",
-    [
-      "pr",
-      "list",
-      "--state",
-      "open",
-      "--limit",
-      "500",
-      "--json",
-      "headRefName,title,body,closingIssuesReferences",
-    ],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-  );
-  if (result.status !== 0) throw new Error("could not list PRs with gh");
-  return prsMentionIssue(JSON.parse(result.stdout), issue);
+  for (let page = 1; ; page++) {
+    const result = spawnSync(
+      "gh",
+      [
+        "api",
+        `repos/${GRENMET_REPO}/pulls?state=open&per_page=${PAGE}&page=${page}`,
+        "--jq",
+        "[.[] | {title, body, headRefName: .head.ref}]",
+      ],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+    );
+    if (result.status !== 0) throw new Error("could not list PRs with gh");
+    const prs = JSON.parse(result.stdout);
+    if (prsMentionIssue(prs, issue)) return true;
+    if (prs.length < PAGE) return false;
+  }
 }
 
 function describeRelease(issue, result) {
   if (result.released) return `released #${issue}`;
   if (result.reason === "refused")
-    return `could not delete the lock for #${issue}: the remote refused. It expires after ${DEFAULT_STALE_HOURS}h, or a maintainer can run: pnpm agents:sweep`;
+    return `could not delete the lock for #${issue}: the remote refused. A later claim takes it over once it is stale, or a maintainer can run: pnpm agents:sweep`;
+  if (result.reason === "other")
+    return `kept the lock for #${issue}: another run holds it (${result.detail})`;
   return "no lock to release";
+}
+
+function runBeat({ issue, ...lock }) {
+  const result = beatLock({ issue, ...lock });
+  if (result.renewed) {
+    console.log(`renewed #${issue}`);
+    return;
+  }
+  console.log(
+    `the lock for #${issue} is not yours (${result.heldBy ?? "no lock"}): stop this work`
+  );
+  process.exitCode = EXIT_CLAIMED_BY_OTHER;
 }
 
 function main() {
@@ -302,9 +402,17 @@ function main() {
     }
     return;
   }
+  if (options.command === "beat") {
+    runBeat({ ...common, claimant: options.claimant });
+    return;
+  }
   if (options.command === "release") {
-    const result = releaseLock(common);
-    if (options.label) setLabel(options.issue, false);
+    const result = releaseLock({
+      ...common,
+      claimant: options.claimant,
+    });
+    if (options.label && result.reason !== "other")
+      setLabel(options.issue, false);
     console.log(describeRelease(options.issue, result));
     return;
   }
@@ -316,14 +424,14 @@ function main() {
   });
   if (!result.claimed) {
     console.log(
-      `#${options.issue} is already claimed (${result.heldBy}, ${result.ageHours.toFixed(1)}h ago; taken over only after ${options.staleHours}h with no open PR)`
+      `#${options.issue} is already claimed (${result.heldBy}, ${result.ageHours.toFixed(1)}h ago; taken over only after ${result.limitHours}h with no open PR)`
     );
     process.exitCode = EXIT_CLAIMED_BY_OTHER;
     return;
   }
   if (options.label) setLabel(options.issue, true);
   console.log(
-    `${result.stolen ? `took over a stale lock (over ${options.staleHours}h old, no open PR) for` : "claimed"} #${options.issue}`
+    `${result.stolen ? "took over a stale lock (silent too long, no open PR) for" : "claimed"} #${options.issue}`
   );
 }
 

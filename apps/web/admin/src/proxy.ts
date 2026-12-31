@@ -14,6 +14,7 @@ const PUBLIC_PATHS = [
   "/api/health",
   "/csp-report",
   "/auth/start",
+  "/auth/lock",
   "/auth/callback",
 ];
 
@@ -79,6 +80,14 @@ function route(
     pathname === "/signin" &&
     request.nextUrl.searchParams.get("sign_in") !== "expired"
   ) {
+    // A session that is locked, not over, is unlocked there instead.
+    if (request.cookies.has(env.BARRELS_ADMIN_SESSION_COOKIE_NAME)) {
+      return withCsp(
+        NextResponse.redirect(
+          new URL(`/auth/start${request.nextUrl.search}`, request.url)
+        )
+      );
+    }
     return withCsp(startAppSignIn(getAuthConfig(), request));
   }
   if (isPublicPath(pathname) || pathname === "/auth/logout") {

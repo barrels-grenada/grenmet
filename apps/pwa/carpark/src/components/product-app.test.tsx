@@ -48,12 +48,16 @@ function routes(overrides: Routes = {}) {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   window.sessionStorage.clear();
   window.localStorage.clear();
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -70,6 +74,34 @@ describe("Barrels Parking", () => {
     expect(url.origin).toBe("https://auth.example.test");
     expect(url.searchParams.get("app")).toBe("carpark");
     expect(url.searchParams.get("code_challenge")).toBeTruthy();
+  });
+
+  it("leaves from the sign-out question without another Back step", async () => {
+    const signedIn = loginBody({ sessionToken: "s-2" });
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    window.localStorage.setItem(BUSINESS_STORAGE_KEY, BUSINESS.id);
+    window.localStorage.setItem(
+      `carpark.draft.${signedIn.user.id}.${BUSINESS.id}.new`,
+      JSON.stringify({ savedAt: Date.now(), value: {} })
+    );
+    routes({ "POST /api/v1/auth/sessions/logout": () => json(200, {}) });
+    const go = vi
+      .spyOn(window.history, "go")
+      .mockImplementation(() => undefined);
+    const navigate = vi.fn();
+    render(<ProductApp navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out and delete it" })
+    );
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        "https://auth.example.test/signed-out?app=carpark&device=1"
+      )
+    );
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("opens the chosen business and names it in the request", async () => {

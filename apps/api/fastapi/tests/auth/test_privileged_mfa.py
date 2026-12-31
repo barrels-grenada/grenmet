@@ -319,6 +319,14 @@ async def test_handoff_and_exchange_preserve_only_live_source_mfa(
     assert (
         await async_client.post(f"{base}/handoff/redeem", json=redeem_body)
     ).status_code == 400
+    # The sign-out ended a staff app with its account session, so this needs a new one.
+    body["session_token"] = (await login(async_client, user, codes[1])).json()[
+        "session_token"
+    ]
+    challenge = await async_client.post(f"{base}/handoff", json=body)
+    redeem_body["code"] = challenge.json()["code"]
+    redeemed = await async_client.post(f"{base}/handoff/redeem", json=redeem_body)
+    app_login = redeemed.json()
     # Disable clears all downstream evidence, including app exchanges.
     await service.disable_totp(session=db_async, user=user)
     rejected = await async_client.post(

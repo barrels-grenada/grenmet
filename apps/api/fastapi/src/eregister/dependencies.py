@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.browser import BrowserUser
 from src.auth.models import User
-from src.auth.policy import require_permission
+from src.auth.policy import has_permission, require_permission
 from src.eregister.exceptions import RegisterDatabaseUnavailableError
 from src.exceptions import AuthorizationError, NotFoundError
 from src.organisations.push_agents_router import UploadAgent, UploadDevice
@@ -82,3 +82,37 @@ async def get_public_session() -> AsyncGenerator[AsyncSession | None]:
 
 
 PublicRegisterSession = Annotated[AsyncSession | None, Depends(get_public_session)]
+
+
+# A saved reading shows on the public weather site once accepted, and an imported
+# one at once (``public.py``), so only register staff may record or read them. QC and
+# senders already work the register, and their roles predate ``eregister.observe``, so
+# they keep access.
+REGISTER_ACCESS_KEYS = ("eregister.observe", "eregister.qc", "eregister.send")
+
+
+def require_register_access(user: User) -> None:
+    if not any(
+        has_permission(current_user=user, permission_key=key)
+        for key in REGISTER_ACCESS_KEYS
+    ):
+        # None held: logs the denial and raises the standard 403.
+        require_permission(current_user=user, permission_key="eregister.observe")
+
+
+async def _register_staff(user: BrowserUser) -> User:
+    require_register_access(user)
+    return user
+
+
+# Checked before the register is opened, like ``key_holder``.
+RegisterStaff = Annotated[User, Depends(_register_staff)]
+ObservationAccepter = Annotated[
+    User, Depends(key_holder("eregister.observations.accept"))
+]
+ObservationCorrecter = Annotated[
+    User, Depends(key_holder("eregister.observations.correct"))
+]
+ObservationRejecter = Annotated[
+    User, Depends(key_holder("eregister.observations.reject"))
+]

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-27
 
 For infrastructure commands (Postgres, FastAPI, Docker): see the
 [root README](../../README.md). This document covers the web apps only.
@@ -91,8 +91,11 @@ variables only through the app's typed `src/env.ts`. The full reference is
   `array[i]` and `record[key]` can be `undefined`. Narrow with a guard or a
   fallback, never `!`. Tests that need the first item can use `nth()` from
   `apps/web/gaa-admin/src/test/nth.ts`. See `docs/adr/0019-workspace-toolchain-baseline.md`.
-- **Sentry** is wired through `instrumentation.ts` / `instrumentation-client.ts`
-  in every Next.js app except the static `babydoll`, `commit` and `gaa` sites. Do not remove these files.
+- **Sentry** is wired through `src/instrumentation.ts` and, at the app root,
+  `instrumentation-client.ts` in every Next.js app except `ops` and the static
+  `babydoll`, `barrels`, `commit`, `gaa`, `games` and `learn` sites. The static
+  `docs`, `mbia` and `signal` have only the browser file. Do not remove these files.
+  The server file must sit next to `src/app`, or the deployed server never starts Sentry.
   In auth the browser SDK loads after the page is usable (#2718): browser code
   calls `captureClientException` from `src/lib/client-error-monitor.ts` (built
   on `@barrelsgd/ui/lib/deferred-error-monitor`), never `@sentry/nextjs`, and
@@ -181,6 +184,9 @@ in production mode (`next start`) and runs its Playwright suite:
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
+| gaa-admin | `e2e/eregister-shared-computer.signed-in.spec.ts` | `@smoke`. Two people on one computer, sending off: the page an observer left open saves nothing while the next person is signed in and says who that is; the next person gets an empty form and saves under their own name; back again, the observer is asked before the hour of the other is replaced. The session cookie is exchanged, the sign-in page is not walked. |
+| gaa-admin | `e2e/eregister-phone.signed-in.spec.ts` | `@smoke`. An observer keys, saves and approves an hour by touch on a screen of 375 by 667, sending off: each box takes its own value, the page never scrolls sideways, and the register holds what was keyed. An emulated phone in Chromium, not a real one. |
+| gaa-admin | `e2e/eregister-old-hours.signed-in.spec.ts` | An observer uploads a sheet of old hours and types one; a second person approves both. They become archive records without a send, and no waiting hour is in the register. |
 | cap | `e2e/desk-a11y.spec.ts` | `@smoke`. Checks 12 signed-in desk pages for serious or critical axe violations (WCAG 2.1 A/AA) on pull requests that affect CAP (#3190, #4750). The read-only checks sign in once per worker. |
 | cap | `e2e/cap-forecaster-cycle.signed-in.spec.ts` | `@smoke`. A forecaster who is not a superuser and holds only `cap-author`, `cap-approver` and `cap-publisher` (seeded by `scripts/seed_e2e_cap.py`) drafts, requests review, approves, publishes and cancels an Exercise warning on the desk (#4566). The superuser journey (`cap-publish`) cannot catch a missing role key. Local privileged two-step checks are off, so staging covers that. |
 | gaa-admin | `e2e/a11y.signed-in.spec.ts` | The same axe check on signed-in GMS portal pages (dashboard, users, roles, weather products, quality limits, HR) in light and dark (#3190). Shared helper: `tests/kit/axe.ts`. |

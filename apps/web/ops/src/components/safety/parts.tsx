@@ -6,6 +6,7 @@ import {
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { AskForAccess } from "@/components/ask-for-access";
 import type { Refused } from "@/lib/safety/load";
 
 export const LINK =
@@ -219,6 +220,7 @@ export function RefusedNotice({ kind }: { kind: keyof typeof REFUSED }) {
     <div className="max-w-prose space-y-1" role="alert">
       <h1 className="text-lg font-semibold">{title}</h1>
       <p className="text-muted-foreground text-sm">{text}</p>
+      {kind === "no-access" ? <AskForAccess /> : null}
     </div>
   );
 }

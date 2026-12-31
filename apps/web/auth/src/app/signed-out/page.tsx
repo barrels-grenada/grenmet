@@ -3,6 +3,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { signOutAction, signOutThisDeviceAction } from "@/app/actions";
 import { APP_GROUPS, findRequestedApp } from "@/components/app-directory";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
+import { secondaryButtonClass } from "@/components/form-styles";
 import { getAppHrefs } from "@/lib/app-links";
 import { fetchAppLabel } from "@/lib/handoff";
 import { reportError } from "@/lib/report-error";
@@ -24,8 +25,7 @@ interface PageProps {
 
 const APP_KEY = /^[a-z][a-z0-9-]{1,30}$/u;
 // min-h-11 = 44 px, the tap target in this app's AGENTS.md.
-const BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 py-2 font-medium text-foreground text-sm transition hover:bg-muted";
+const BUTTON = secondaryButtonClass;
 
 function appName(requested: string | null): string {
   const id = findRequestedApp(requested);
@@ -41,7 +41,8 @@ const NO_LIVE_SESSION = new Set([401, 403, 422]);
 
 /**
  * The account that is signed in here, or null. A cookie can outlive its session
- * (revoked by "sign out of all apps"). `unknown` in an outage.
+ * (revoked by "sign out of all apps"). `unknown` in an outage, and for a work
+ * sign-in that is locked after its hour.
  */
 async function liveAccount(): Promise<
   { id: string; name: string } | "unknown" | null
@@ -52,6 +53,10 @@ async function liveAccount(): Promise<
     const { user } = await exchangeSessionForAccessToken(token);
     return { id: user.id, name: user.full_name.trim() || user.email };
   } catch (error) {
+    // Locked, not ended: an unlock in a staff app would bring it back.
+    if (isAuthApiError(error) && error.code === "session_idle") {
+      return "unknown";
+    }
     if (isAuthApiError(error) && NO_LIVE_SESSION.has(error.status)) return null;
     reportError(error, "auth-session");
     return "unknown";
@@ -91,6 +96,27 @@ function MayStillBeSignedIn({
   );
 }
 
+/** No account session is left in this browser: the next person signs in to the app. */
+function NothingLeft({ requested }: { requested: string | null }) {
+  const known = findRequestedApp(requested);
+  const knownHref = known ? getAppHrefs()[known] : undefined;
+  const left = appName(requested);
+  return (
+    <AuthShell>
+      <AuthHeading
+        title={known ? `You signed out of ${left}` : "You're signed out"}
+      >
+        Your Barrels account is not signed in on this browser. Other devices or
+        apps may still be signed in. To end every session, sign in again and
+        choose Sign out of all apps.
+      </AuthHeading>
+      <a className={BUTTON} href={knownHref ?? SIGN_IN_HREF}>
+        {knownHref ? `Sign in to ${left}` : "Sign in"}
+      </a>
+    </AuthShell>
+  );
+}
+
 /**
  * Where an app's Log out lands (ADR-0017). Sending the browser straight back to
  * the app would sign it in again through the still-live account session, so say
@@ -101,9 +127,10 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const requested = readQueryParam(params.app);
   const everywhere = readQueryParam(params.all) === "1";
-  // Only the exact value the this-phone action sends; nothing from the query
+  // Only the exact values the this-phone action sends; nothing from the query
   // string is rendered.
-  const thisPhone = readQueryParam(params.done) === "phone";
+  const done = readQueryParam(params.done);
+  const thisPhone = done === "phone";
   // The sign-out buttons below are for this account only.
   const account = await liveAccount();
   if (account === "unknown") {
@@ -132,7 +159,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
             {account.name}. Sign out of Barrels on this phone too.
           </span>
         </AuthHeading>
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-3">
           <form action={signOutThisDeviceAction}>
             <input name="account" type="hidden" value={account.id} />
             <button className={BUTTON} type="submit">
@@ -153,10 +180,27 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     return (
       <AuthShell>
         <AuthHeading title="You're signed out of Barrels on this phone">
-          We ended your Barrels sign-in on this phone. Apps already open on this
-          phone stay signed in until you sign out of them or their session ends,
-          and your other devices are still signed in. To end every session, sign
-          in again and choose Sign out of all apps.
+          We ended your Barrels sign-in on this phone. Open the staff apps you
+          used here and check that they ask you to sign in. Other apps already
+          open on this phone stay signed in until you sign out of them or their
+          session ends, and your other devices are still signed in. To end every
+          session, sign in again and choose Sign out of all apps.
+        </AuthHeading>
+        <a className={BUTTON} href={SIGN_IN_HREF}>
+          Sign in
+        </a>
+      </AuthShell>
+    );
+  }
+
+  // The API did not confirm the end: only this browser's own sign-in is surely gone.
+  if (done === "phone-unconfirmed" && !everywhere && !account) {
+    return (
+      <AuthShell>
+        <AuthHeading title="Your sign-in was cleared on this phone">
+          We could not confirm that the staff apps you opened with it are signed
+          out. Open each of them on this phone and sign out there. To end every
+          session, sign in again and choose Sign out of all apps.
         </AuthHeading>
         <a className={BUTTON} href={SIGN_IN_HREF}>
           Sign in
@@ -184,27 +228,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
     );
   }
 
-  if (!account) {
-    const known = findRequestedApp(requested);
-    return (
-      <AuthShell>
-        <AuthHeading
-          title={
-            known
-              ? `You signed out of ${appName(requested)}`
-              : "You're signed out"
-          }
-        >
-          Your Barrels account is not signed in on this browser. Other devices
-          or apps may still be signed in. To end every session, sign in again
-          and choose Sign out of all apps.
-        </AuthHeading>
-        <a className={BUTTON} href={SIGN_IN_HREF}>
-          Sign in
-        </a>
-      </AuthShell>
-    );
-  }
+  if (!account) return <NothingLeft requested={requested} />;
 
   // `all=1` with a live account: the app ended every session of the person who
   // left, and somebody else is signed in on this browser. No sign-out button here:
@@ -237,7 +261,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
           ends every session of that account.
         </span>
       </AuthHeading>
-      <div className="flex flex-wrap gap-3">
+      <div className="grid gap-3">
         {findRequestedApp(requested) && appHref ? (
           <a className={BUTTON} href={appHref}>
             Sign in to {name} again

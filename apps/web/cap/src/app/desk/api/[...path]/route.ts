@@ -1,10 +1,13 @@
-import type { SessionUserPublic } from "@barrelsgd/auth";
+import type { AuthConfig, SessionUserPublic } from "@barrelsgd/auth";
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
   exchangeSessionForAccessToken,
+  isLockedAnswer,
+  isSessionLocked,
   readSessionCookie,
 } from "@barrelsgd/auth/server";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/desk/auth-config";
@@ -123,6 +126,43 @@ function upstreamHeaders(request: NextRequest, accessToken: string): Headers {
   return headers;
 }
 
+/**
+ * The session gave no token, or the API no longer takes it, so the change was not made.
+ * A locked session keeps its cookie, for the unlock on the page.
+ */
+function refuseSession(config: AuthConfig, error: unknown): NextResponse {
+  if (isSessionLocked(error)) {
+    return NextResponse.json(
+      {
+        code: "session_locked",
+        detail: "Your desk session is locked. Unlock it to go on.",
+      },
+      { headers: { "Cache-Control": NO_STORE }, status: 401 }
+    );
+  }
+  if (isAuthApiError(error) && error.status === 401) {
+    const response = refuse(401, "Your desk session has ended.");
+    clearSessionCookieOnResponse(config, response);
+    return response;
+  }
+  // A clear refusal, before anything was sent on: the page must be able to say that
+  // nothing was done and which sign-in is missing. The session itself stays.
+  if (
+    isAuthApiError(error) &&
+    error.status === 403 &&
+    twoStepProblemIn(error.detail)
+  ) {
+    return refuse(403, error.detail);
+  }
+  reportError(error, "cap-desk-proxy");
+  return refuse(503, "The sign-in service did not answer.");
+}
+
+/** A 401 that no unlock can answer: the cookie is of no more use. */
+async function isSessionOver(upstream: Response): Promise<boolean> {
+  return upstream.status === 401 && !(await isLockedAnswer(upstream));
+}
+
 async function handle(request: NextRequest): Promise<NextResponse> {
   const path = request.nextUrl.pathname.slice(DESK_API_PREFIX.length);
   // Only the allow-listed template and its UUIDs reach the upstream URL below.
@@ -145,13 +185,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   try {
     exchange = await exchangeSessionForAccessToken(config, sessionToken);
   } catch (error) {
-    if (isAuthApiError(error) && error.status === 401) {
-      const response = refuse(401, "Your desk session has ended.");
-      clearSessionCookieOnResponse(config, response);
-      return response;
-    }
-    reportError(error, "cap-desk-proxy");
-    return refuse(503, "The sign-in service did not answer.");
+    return refuseSession(config, error);
   }
 
   const otherPage = refuseOtherPage(request, exchange.user, call);
@@ -185,6 +219,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
+  const over = await isSessionOver(upstream);
   const response = new NextResponse(upstream.body, {
     status: upstream.status,
     headers: {
@@ -194,7 +229,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     },
   });
   clearNote(request, call, response);
-  if (upstream.status === 401) clearSessionCookieOnResponse(config, response);
+  if (over) clearSessionCookieOnResponse(config, response);
   return response;
 }
 

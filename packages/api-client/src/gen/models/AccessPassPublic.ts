@@ -42,4 +42,8 @@ export type AccessPassPublic = {
   second_allowed: boolean;
   issued_by: string | null;
   issued_at: string | null;
+  cancelled_before_use_at?: string | null;
+  left: boolean;
+  to_collect: boolean;
+  revoked_before: boolean | null;
 };

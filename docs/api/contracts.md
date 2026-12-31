@@ -23,7 +23,27 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under
+`/api/v1/fleet/org` and one phone request ID per organisation. A return requires
+both `loan_id` and `custody_id`. Send the last `custody_id` for desk handovers,
+losses and recoveries. The reference covers when older clients can omit it.
+A release requires the current `block_id`. Stale key moves and releases return 409.
+
+Vehicle checks may include the last `release_id`. Omission means null, which
+matches only a vehicle that has never been released. Checks for another release
+stay in history and safety faults still block the vehicle. Key and vehicle
+patches may include `seen` with the previous value of every field being changed.
+Conflicting edits return 409. Without `seen`, the API applies the fields sent
+without comparing them with the page.
+
+[Airport tenancies](tenancies-reference.md) accepts an optional `revision` when
+saving handover conditions (0 before the first save). A stale revision returns
+409. Omitting it saves the full list without checking for intervening edits.
+Confirmation and contact updates require a revision. Unit and company updates
+may include the original record in `seen` to merge edits and reject conflicts
+with 409. Without it, the update replaces the record. The `insured` field says
+whether a tenancy is insured today. `GET /api/v1/tenancies/org/me` lists the
+signed-in person's permissions.
 
 ## MBIA forecast verification
 
@@ -2020,7 +2040,9 @@ authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
 **Notifications.** `notify()` writes in-app rows plus an email outbox inside the
 caller's transaction; the worker sends email every 30 s (React Email `notification`
 template via web-auth, Jinja fallback, delivered through Resend/SMTP) and runs the daily
-reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link.
+reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link. Concurrent
+ungrouped notices with the same recipient and dedupe key create one inbox record and
+at most one email delivery.
 
 **GMS staff notifications** (`src/notifications/gms.py`, no endpoints of their own; people
 choose the bell and email per event through `/notifications/preferences`). Eight events:
@@ -3769,7 +3791,7 @@ the key for a different request in the same organisation and route scope returns
 
 ### Stores budget requests
 
-A department asks to spend from its budget on one item (#1894, API only). Same
+A department asks to spend from its budget on one item (#1894; pages in Ops at `/<org>/budget`). Same
 tenancy as requisitions: organisation and department come from the asker's
 employment record, never from the client. A request is decided in three steps
 in a fixed order (department manager, director, general manager), then the
@@ -3784,7 +3806,13 @@ accounts office receives it. All under `/stores`.
 - `POST /stores/budget-requests`, `PATCH …/{id}` (`stores.budget_request.write`,
   asker only, draft only): amounts are minor units with a three-letter currency;
   balance and `over_budget` are worked out in the answer. A `substitute` needs
-  `replaces_item` and `substitute_reason` (422).
+  `replaces_item` and `substitute_reason` (422). A new request needs the header
+  `Idempotency-Key` (400 without it). The same request sent
+  again with the same key answers the first one as it is now, for as long as it exists;
+  the same key with other content is 409.
+- Every request answers `nobody_can_sign`: it waits for a step, or for the accounts
+  office, that nobody who holds the role may take. The asker and whoever can repair it
+  are told, once each time it happens.
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
   only, until the first yes of the round). A change, a submit and a cancel name the
   `revision` and `round` the asker was looking at (required; every change of the draft moves
@@ -3817,10 +3845,22 @@ accounts office receives it. All under `/stores`.
   `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
   only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
   carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
-  above zero and the currency is XCD, USD, EUR or GBP.
+  above zero and the currency is XCD, USD, EUR or GBP. The deputy answer also says
+  `can_sign`, `waiting_count` (requests that wait for this deputy),
+  `waiting_for_other_count` (those that stay with an earlier deputy who can still sign) and
+  `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
+  the same people are told when the deputy can no longer sign, or can again.
+- `PUT /stores/budget-deputy` accepts two independent checks. The optional
+  `replaces` compares the deputy's user ID. The optional `state_key` compares
+  the appointment and detects a new appointment of the same person. Omit either
+  to skip that check. Null expects no appointment. A mismatch returns 409.
+  `GET /stores/budget-deputy/people` (same
+  key) lists who can be named: name and department of the active employees with the right
+  to read as deputy, without the caller. A second approval of the same step by the same
+  person is 409 with "This was saved already".
 - `GET /stores/access` also answers `can_read_budget_requests`,
   `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
-  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+  `can_receive_budget_requests`, `can_manage_budget_deputy` and `department_name` (additive).
 
 ## OpenAPI and generated-client rules
 
@@ -4482,6 +4522,8 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+The unit and company lists accept an optional exact `unit_id` and `tenant_id`,
+respectively, scoped to the header organisation.
 
 ## Barrels Parking
 
@@ -4497,6 +4539,24 @@ never the last level.
 manager requires an explicit role grant.
 `GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
 past their time.
+Application creation and visitor issue accept an optional `Idempotency-Key` header.
+Corrections accept the optional application `version` that was shown.
+When saving an [access level](passes-reference.md), omit `replaces` to save
+without comparing the previous level. Send the level that was read, or null
+if the code was unused, to reject a conflicting change with 409.
+
+## Security shifts (ADR-0067)
+
+[Posts, patrol rounds, handovers and security reports](guarding-reference.md) use
+`/api/v1/guarding/org/`, an account session, the organisation header and the `guarding`
+entitlement. Every key of the work needs an explicit role grant. An officer reads only
+their own reports (404 for another person's). A shift shows the handover preview
+while it runs and the saved summary afterwards. A new report link requires an open
+incident the caller can read. Closing the incident preserves the link.
+
+A role says what a person may do; the security manager sets at which airports, with
+`PUT /setup/staff/{user_id}`. Records of another airport answer 404, and `GET /people` needs
+`airport`. This product has not been released before, so no client breaks.
 
 ## Operations log (ADR-0067, issue #1874)
 

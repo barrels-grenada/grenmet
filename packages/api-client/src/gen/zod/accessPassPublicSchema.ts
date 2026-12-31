@@ -104,4 +104,22 @@ export const accessPassPublicSchema = z.object({
    * Issued At
    */
   issued_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Cancelled Before Use At
+   */
+  cancelled_before_use_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
+  /**
+   * Left
+   */
+  left: z.boolean(),
+  /**
+   * To Collect
+   */
+  to_collect: z.boolean(),
+  /**
+   * Revoked Before
+   */
+  revoked_before: z.union([z.boolean(), z.null().nullable()]),
 });

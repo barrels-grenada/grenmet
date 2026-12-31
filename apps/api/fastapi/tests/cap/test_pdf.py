@@ -445,3 +445,48 @@ def test_what_a_cancellation_says_of_what_it_ended(
     else:
         assert "No longer in force" in text
         assert "All Clear withdrawn" not in text
+
+
+def test_mixed_cancellation() -> None:
+    clear = replace(
+        RAIN,
+        all_clear=True,
+        event="Flood",
+        headline="Flood over",
+        description="Danger passed",
+        instruction="Go home",
+        areas=("North",),
+    )
+    context = warning_context(
+        replace(WARNING, message="Cancel", borrowed=True, parts=(RAIN, clear))
+    )
+    assert context["title"] == "Weather Warning Cancelled"
+    assert context["subtitle"] == "All Clear withdrawn"
+    assert context["running_title"] == "Warning cancelled, All Clear withdrawn"
+    assert dict(context["foot_facts"])["Message"] == "Cancellation"
+    assert context["valid"].startswith("Issued at")
+    assert context["reason_title"] == "Reason"
+    assert context["advice_title"] == "What this message says"
+    rain, flood = context["parts"]
+    assert rain["alert"]["card"] == "Cancelled: Heavy rain"
+    assert flood["alert"]["card"] == "All Clear withdrawn: Flood"
+    assert flood["alert"]["action"] == "Check the warnings now in force"
+    assert all(
+        words not in str(flood) for words in ("Flood over", "Danger passed", "Go home")
+    )
+
+
+def test_plain_page_omits_the_withdrawn_reassurance(monkeypatch) -> None:
+    plain: list[str] = []
+    monkeypatch.setattr(warning_sheets, "_draw", None)
+    monkeypatch.setattr(
+        "src.cap.pdf.render_alert_pdf",
+        lambda **given: plain.append(str(given)) or b"%PDF-plain",
+    )
+    clear = replace(RAIN, all_clear=True, headline="Flood over", description="Safe")
+    warning = replace(WARNING, message="Cancel", borrowed=True, parts=(RAIN, clear))
+    assert render_warning_pdf(warning) == b"%PDF-plain"
+    assert "All Clear withdrawn: Heavy rain" in plain[0]
+    assert "Check the warnings now in force" in plain[0]
+    assert "Flood over" not in plain[0]
+    assert "Safe" not in plain[0]

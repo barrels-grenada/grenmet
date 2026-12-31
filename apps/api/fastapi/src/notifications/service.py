@@ -91,8 +91,8 @@ def _effective(
         # notify() emails urgent and email_mutable=False events whatever was saved (#4246).
         email_enabled=row.email_enabled or event.urgent or not event.email_mutable,
         roles=roles,
-        title=row.title_template or event.title,
-        body=row.body_template or event.body,
+        title=event.title if event.fixed_text else row.title_template or event.title,
+        body=event.body if event.fixed_text else row.body_template or event.body,
         params={**event.default_params, **(row.params or {})},
     )
 
@@ -539,10 +539,11 @@ async def notify(
             folded.setdefault(row.recipient_user_id, row)
     refresh: list[Notification] = []
     emailed: list[Notification] = []
+    keyed_notices: list[dict[str, Any]] = []
     occurrences: list[tuple[str, uuid.UUID | None]] = []
     queued = 0
     now = utc_now()
-    for user_id in active:
+    for user_id in sorted(active):
         in_bell, email = _channels(event, setting, choices.get(user_id))
         if not in_bell and not email:
             # Both channels off: nothing to show or send, but remember the item so
@@ -575,27 +576,45 @@ async def notify(
             if keys.get(user_id):
                 occurrences.append((keys[user_id], existing.id))
             continue
-        notification = Notification(
-            id=uuid.uuid4(),
-            recipient_user_id=user_id,
-            event_key=event_key,
-            organisation_id=organisation_id,
-            title=title,
-            body=body,
-            link_path=link_path,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            dedupe_key=None if event.grouped else keys.get(user_id),
-            in_bell=in_bell,
-            group_key=group_key if event.grouped else None,
-        )
-        session.add(notification)
+        fields = {
+            "id": uuid.uuid4(),
+            "recipient_user_id": user_id,
+            "event_key": event_key,
+            "organisation_id": organisation_id,
+            "title": title,
+            "body": body,
+            "link_path": link_path,
+            "entity_type": entity_type,
+            "entity_id": entity_id,
+            "dedupe_key": None if event.grouped else keys.get(user_id),
+            "in_bell": in_bell,
+            "group_key": group_key if event.grouped else None,
+        }
+        notification = Notification(**fields)
+        if notification.dedupe_key is None:
+            session.add(notification)
+        else:
+            keyed_notices.append(fields)
         if event.grouped and batch is not None:
             batch.created[user_id] = notification
         if event.grouped and keys.get(user_id):
             occurrences.append((keys[user_id], notification.id))
         if email:
             emailed.append(notification)
+    # The unique key decides: a duplicate at the same moment makes no notice and no email.
+    if keyed_notices:
+        inserted = set(
+            await session.scalars(
+                pg_insert(Notification)
+                .on_conflict_do_nothing(index_elements=[Notification.dedupe_key])
+                .returning(Notification.id),
+                keyed_notices,
+            )
+        )
+        queued -= len(keyed_notices) - len(inserted)
+        emailed = [
+            row for row in emailed if row.dedupe_key is None or row.id in inserted
+        ]
     # No ORM relationship orders the inserts, so land parents before the outbox.
     await session.flush()
     for row in refresh:
@@ -973,6 +992,11 @@ async def update_setting(
         raise SnoozeRefused(
             f"'{event.label}' is urgent and cannot be turned off", SNOOZE_URGENT
         )
+    if event.fixed_text and (
+        (payload.title_template or event.title) != event.title
+        or (payload.body_template or event.body) != event.body
+    ):
+        raise AppException(f"The text of '{event.label}' cannot be changed", 400)
     for template in (payload.title_template, payload.body_template):
         if template:
             error = events.validate_template(template, event.variables)

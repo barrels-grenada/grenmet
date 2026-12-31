@@ -28,7 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import recipients
+from src import recipients, warning_sheets
 from src.cap import attachments, webhook_secrets
 from src.cap.images import (
     AreaShapes,
@@ -46,6 +46,7 @@ from src.cap.models import (
     CapIntegrationStatus,
     CapJobEvent,
     CapJobStatus,
+    CapLifecycleState,
     CapMessageType,
     CapSettings,
     CapWebhook,
@@ -53,8 +54,10 @@ from src.cap.models import (
 from src.cap.pdf import render_warning_pdf
 from src.cap.picture import Part, Standing
 from src.cap.publish.content import (
-    cancelled_warnings,
+    cancellation_groups,
+    cancelled_parts,
     joined_headlines,
+    withdrawal,
     withdrawn_by,
 )
 from src.cap.publish.in_force import stop_if_withdrawn
@@ -528,12 +531,12 @@ async def publish_pdf(
     alert_id = alert.id
 
     infos = await _infos_in_order(session, alert_id)
-    sources = [] if infos else await cancelled_warnings(session, alert)
+    groups = [] if infos else await cancellation_groups(session, alert)
+    sources = [source for source, _, _ in groups]
     withdrawn = await withdrawn_by(session, alert)
     ended = withdrawn if infos else []
-    for source in sources:
-        # A Cancel without a text tells what it ended, never the advice.
-        infos += await _infos_in_order(session, source.id)
+    for _, parts, _ in groups:
+        infos += parts
     areas = [
         area
         for one in [source.id for source in sources] or [alert_id]
@@ -545,6 +548,7 @@ async def publish_pdf(
     # The strongest part is on the first page.
     infos = strongest_first(infos)
     blocks = map_blocks(infos, areas)
+    label = withdrawal(withdrawn)
     warning = PublishedWarning(
         identifier=alert.identifier,
         sent=_aware(alert.sent),
@@ -553,8 +557,8 @@ async def publish_pdf(
         reason=(alert.note or "") if alert.msg_type in _NOTE_IS_PUBLIC else "",
         ended=tuple(one.hazard for one in ended),
         borrowed=bool(sources),
-        withdraws_all_clear=bool(withdrawn)
-        and all(is_all_clear(one.info) for one in withdrawn),
+        withdraws_all_clear=label == warning_sheets.WITHDRAWN,
+        mixed_withdrawal=label == warning_sheets.MIXED,
         parts=tuple(
             _pdf_part(
                 info,
@@ -596,25 +600,28 @@ _PICTURED = frozenset(
 
 async def _picture_source(
     *, session: AsyncSession, alert: CapAlert
-) -> tuple[list[CapInfo], list[CapArea]]:
+) -> tuple[list[CapInfo], list[CapArea], str | None]:
     """The blocks to draw; a Cancel without any borrows those of what it ended."""
 
-    async def blocks(alert_id: uuid.UUID) -> list[CapInfo]:
-        result = await session.scalars(
-            select(CapInfo)
-            .where(CapInfo.alert_id == alert_id)
-            .order_by(CapInfo.sequence)
-        )
-        return list(result.all())
-
-    infos = await blocks(alert.id)
+    infos = await _infos_in_order(session, alert.id)
     if infos:
-        return infos, await _alert_areas(session=session, alert_id=alert.id)
+        own_label = (
+            withdrawal(await withdrawn_by(session, alert))
+            if alert.msg_type == CapMessageType.CANCEL
+            else None
+        )
+        if (
+            alert.lifecycle_state == CapLifecycleState.CANCELLED
+            and alert.expired_at
+            and any(map(is_all_clear, infos))
+        ):
+            infos = cancelled_parts(infos, alert.expired_at, sent=alert.sent)
+        return infos, await _alert_areas(session=session, alert_id=alert.id), own_label
     areas: list[CapArea] = []
-    for warning in await cancelled_warnings(session, alert):
-        infos += await blocks(warning.id)
+    for warning, parts, _ in await cancellation_groups(session, alert):
+        infos += parts
         areas += await _alert_areas(session=session, alert_id=warning.id)
-    return infos, areas
+    return infos, areas, None
 
 
 async def _not_drawn(
@@ -686,7 +693,7 @@ async def publish_social_image(
     alert = await _resolve_alert(session=session, job=job)
     if alert.msg_type not in _PICTURED:
         return {"skipped": True, "reason": "no picture for this message type"}
-    infos, areas = await _picture_source(session=session, alert=alert)
+    infos, areas, own_label = await _picture_source(session=session, alert=alert)
     if not infos:
         # The card is decoration built from the info blocks; with none there is
         # nothing to draw, so skip rather than retry and report a failure.
@@ -705,6 +712,7 @@ async def publish_social_image(
         Part(
             severity=info.severity.value,
             headline=together or info.headline,
+            event=info.event,
             areas=tuple(names.get(info.id, ())),
             expires=info.expires,
             all_clear="AllClear" in (info.response_types or ()),
@@ -718,6 +726,7 @@ async def publish_social_image(
             message_type=alert.msg_type.value,
             parts=parts,
             standing=stands,
+            own_label=own_label,
             now=now,
         )
 
@@ -734,7 +743,8 @@ async def publish_static_map(
     alert = await _resolve_alert(session=session, job=job)
     if alert.msg_type not in _PICTURED:
         return {"skipped": True, "reason": "no picture for this message type"}
-    blocks = map_blocks(*await _picture_source(session=session, alert=alert))
+    infos, areas, own_label = await _picture_source(session=session, alert=alert)
+    blocks = map_blocks(infos, areas)
 
     def draw(stands: Standing, now: datetime) -> bytes | None:
         return render_area_map(
@@ -743,6 +753,7 @@ async def publish_static_map(
             message_type=alert.msg_type.value,
             blocks=blocks,
             standing=stands,
+            own_label=own_label,
             now=now,
         )
 

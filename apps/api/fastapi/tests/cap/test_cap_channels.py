@@ -5,12 +5,15 @@ import json
 import threading
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 from urllib.parse import quote
 
 import httpx
 import pytest
+from PIL import ImageDraw
 from pydantic import SecretStr
 from pywebpush import WebPushException
 from resend import exceptions as resend_errors
@@ -18,8 +21,8 @@ from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import outbox, recipients
-from src.cap import delivery, public_queries
+from src import outbox, recipients, warning_sheets
+from src.cap import delivery, events, mapping, notifications, public_queries
 from src.cap import service as cap_service
 from src.cap.models import (
     CapAlert,
@@ -35,7 +38,7 @@ from src.cap.models import (
     CapStatus,
     CapUrgency,
 )
-from src.cap.publish import in_force
+from src.cap.publish import content, email_channel, in_force, push_channel
 from src.cap.publish.content import EVERY_AREA_CANCELLED, format_time
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.schemas import CapAlertAction
@@ -54,6 +57,7 @@ from src.storage.service import storage_service
 from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
+from src.wxproducts.warning_pdf import warning_context
 from tests.cap.parts import add_part, cancel_of_two, message, now_and_later, refer
 from tests.cap.test_cap_lineage import (
     cancel_message_for,
@@ -62,6 +66,7 @@ from tests.cap.test_cap_lineage import (
 )
 from tests.cap.test_dispatch import _add_published_alert
 from tests.factories import make_user
+from tests.notifications.test_gms_cap_events import _gms_staff, _inbox
 
 pytestmark = pytest.mark.usefixtures("production_delivery")
 
@@ -1423,3 +1428,350 @@ async def test_a_mail_with_the_old_key_is_sent_once_and_unchecked(
         await outbox.drain(db_async, now=later, only_topics=topics)
 
     assert sent == [reader.email]
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize("case", ["clear", "mixed", "parts", "own", "ordinary"])
+async def test_cancellation_words_in_mail_and_push(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    north = await message(db_async)
+    await add_part(
+        db_async, north, "North", CapSeverity.MINOR, -1, 6, all_clear=case != "ordinary"
+    )
+    await refer(db_async, cancel, north, hours_ago=0)
+    if case == "parts":
+        await add_part(db_async, north, "South", CapSeverity.SEVERE, -2, 6)
+    if case == "mixed":
+        south = await message(db_async)
+        await add_part(db_async, south, "South", CapSeverity.SEVERE, -1, 6)
+        await refer(db_async, cancel, south, hours_ago=0, sequence=1)
+    if case == "own":
+        await add_part(db_async, cancel, "North", CapSeverity.SEVERE, -1, 6)
+    identifier = cancel.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+
+    pushed = json.loads(sent[0]["data"])
+    if case == "ordinary":
+        assert mail.subject == "Weather alert cancelled: Minor rain in the North"
+        assert pushed["body"] == "Cancelled. North"
+        return
+    assert "All Clear withdrawn" in mail.subject
+    assert "All Clear withdrawn" in mail.props["label"]
+    assert "All Clear withdrawn" in str(pushed)
+    assert "Minor rain" not in str(mail.props) + mail.subject + str(pushed)
+    if case == "own":
+        publish = AsyncMock()
+        monkeypatch.setattr(events.integration_events, "publish", publish)
+        await events.publish_alert_step(
+            db_async, await mapping._to_public(session=db_async, alert=cancel)
+        )
+        assert publish.call_args.kwargs["data"].headline == mail.subject
+        assert mail.props["headline"] == pushed["title"] == "Severe rain in the North"
+        return
+    assert mail.props["instruction"] == "Check the warnings now in force"
+    assert mail.props["advice"] == "What to do"
+    assert "Check the warnings now in force" in pushed["body"]
+    if case in ("mixed", "parts"):
+        assert "Severe rain in the South" in mail.props["headline"]
+        assert "All Clear withdrawn: Heavy rain for North" in mail.props["otherParts"]
+        assert "Also cancelled" not in mail.props["otherParts"]
+        assert "South" in pushed["body"]
+        assert "North" in pushed["body"]
+    else:
+        assert "cancelled" not in mail.subject.lower()
+        assert mail.props["severity"] != "All clear"
+
+
+@pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize(
+    ("warning_end", "clear_start", "clear_end", "withdrawn"),
+    [
+        (-1, -1, 6, True),
+        (6, 1, 8, False),
+        (6, -3, 0, False),
+        (None, 1, 8, True),
+        (None, -3, 0, True),
+        (-1, -3, 0, False),
+    ],
+)
+async def test_cancel_words_across_channels(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    warning_end: int | None,
+    clear_start: int,
+    clear_end: int,
+    withdrawn: bool,
+) -> None:
+    at = utc_now().replace(second=0, microsecond=0) - timedelta(days=1)
+    original = await message(db_async, sent=at - timedelta(hours=6))
+    if warning_end is not None:
+        await add_part(
+            db_async, original, "Grenada", CapSeverity.SEVERE, -6, warning_end, now=at
+        )
+    await add_part(
+        db_async,
+        original,
+        "Grenada",
+        CapSeverity.MINOR,
+        clear_start,
+        clear_end,
+        all_clear=True,
+        now=at,
+    )
+    cancel = await message(db_async, CapMessageType.CANCEL)
+    await refer(db_async, cancel, original, hours_ago=0)
+    cancel.sent = original.expired_at = at
+    await db_async.commit()
+
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    await notifications.notify_warning_changed(
+        session=db_async, alert=cancel, actor=author, about=original
+    )
+    (notice,) = await _inbox(db_async, staff, notifications.gms.WARNING_CHANGED)
+    seen = {"staff": f"{notice.title} {notice.body}"}
+    await _subscriber(db_async)
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+    (mail,) = await _mails(db_async, cancel.identifier)
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    seen["subject"], seen["email"], _ = await _render_outbound(mail)
+    seen["push"] = sent[0]["data"]
+
+    publish = AsyncMock()
+    monkeypatch.setattr(events.integration_events, "publish", publish)
+    await events.publish_alert_step(
+        db_async,
+        await mapping._to_public(session=db_async, alert=cancel),
+        about=await mapping._to_public(session=db_async, alert=original),
+    )
+    event = publish.call_args.kwargs["data"]
+    seen["event"] = event.headline
+
+    def sheet(warning: warning_sheets.PublishedWarning) -> None:
+        context = warning_context(warning)
+        seen["pdf"] = str(
+            (
+                context["title"],
+                context["subtitle"],
+                [part["alert"]["card"] for part in context["parts"]],
+            )
+        )
+
+    def plain(**values: Any) -> bytes:
+        seen["plain"] = str(
+            (values["title"], [part["headline"] for part in values["info_blocks"]])
+        )
+        return b"%PDF"
+
+    monkeypatch.setattr(storage_service, "put_object", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(warning_sheets, "draw", sheet)
+    monkeypatch.setattr("src.cap.pdf.render_alert_pdf", plain)
+    await _run(db_async, cancel, "publish.pdf")
+    drawn: list[str] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: Any
+    ) -> None:
+        drawn.append(text)
+        real(self, xy, text, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", record)
+    for row in (cancel, original):
+        for kind in ("social_image", "static_map"):
+            drawn.clear()
+            await _run(db_async, row, f"publish.{kind}")
+            seen[f"{row.msg_type.value} {kind}"] = " ".join(drawn)
+
+    assert "pdf" in seen
+    assert "plain" in seen
+    wrong = [
+        name
+        for name, words in seen.items()
+        if not words
+        or ("all clear withdrawn" in words.lower()) != withdrawn
+        or (withdrawn and ("cancel" in words.lower() or "Severe rain" in words))
+        or "Minor rain" in words
+        or (not withdrawn and name != "event" and "cancel" not in words.lower())
+    ]
+    assert not wrong, ", ".join(wrong)
+    assert not event.has_other_parts
+
+
+@pytest.mark.parametrize("delay", [0, 1])
+async def test_translated_clear_onset_across_references(
+    db_async: AsyncSession, delay: int
+) -> None:
+    cancel = await message(db_async, CapMessageType.CANCEL)
+    warning = await message(db_async)
+    clear = await message(db_async)
+    await add_part(db_async, warning, "South", CapSeverity.SEVERE, -2, 6)
+    for language in ("en", "fr"):
+        await add_part(
+            db_async,
+            clear,
+            "North",
+            CapSeverity.MINOR,
+            -1,
+            6,
+            all_clear=True,
+            language=language,
+            now=cancel.sent,
+        )
+    await refer(db_async, cancel, warning, hours_ago=0)
+    await refer(db_async, cancel, clear, hours_ago=0, sequence=1)
+    await db_async.execute(
+        update(CapInfo)
+        .where(CapInfo.alert_id == clear.id)
+        .values(onset=cancel.sent + timedelta(seconds=delay))
+    )
+    await db_async.execute(
+        update(CapInfo)
+        .where(CapInfo.alert_id == warning.id)
+        .values(event="Heavy rain " * 10)
+    )
+    loaded = await content.load_content(session=db_async, alert=cancel)
+    assert loaded
+    body = push_channel.build_payload(loaded)["body"]
+    if delay:
+        assert body == "Cancelled. South"
+        return
+    assert (
+        body
+        == "Cancelled: South; All Clear withdrawn: North. Check the warnings now in force."
+    )
+    assert loaded.other_parts
+    assert loaded.other_parts.count("All Clear withdrawn") == 1
+    _, more, _ = await notifications._what_changed(db_async, cancel, None)
+    assert more.count("All Clear withdrawn") == 1
+
+
+@pytest.mark.parametrize("case", ["single", "two", "chain", "expired", "parts", "own"])
+async def test_ordinary_cancel_matches_dev(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    """Compare the words on the Cancel and on each original redrawn after it."""
+    db = db_async
+    at = utc_now().replace(second=0, microsecond=0)
+    cancel = await message(db, CapMessageType.CANCEL, identifier="C")
+    first = await message(db, identifier="A")
+    await add_part(
+        db,
+        first,
+        "North",
+        CapSeverity.MINOR,
+        -6,
+        -3 if case == "expired" else 6,
+        now=at,
+    )
+    rows = [cancel, first]
+    about = first
+    if case in ("two", "chain", "expired"):
+        chain = case == "chain"
+        second = await message(
+            db, CapMessageType.UPDATE if chain else CapMessageType.ALERT, identifier="B"
+        )
+        rows.append(second)
+        await add_part(db, second, "South", CapSeverity.SEVERE, -4, 6, now=at)
+        await db.execute(
+            update(CapInfo).where(CapInfo.alert_id == second.id).values(event="Flood")
+        )
+        if chain:
+            await refer(db, second, first, hours_ago=3, state=CapLifecycleState.EXPIRED)
+        await refer(db, cancel, second, hours_ago=0, sequence=0 if chain else 1)
+        about = second if chain else None
+    if case == "parts":
+        await add_part(db, first, "East", CapSeverity.EXTREME, -4, -1, now=at)
+    if case == "own":
+        await add_part(db, cancel, "West", CapSeverity.MODERATE, -1, 6, now=at)
+        about = None
+    await refer(
+        db,
+        cancel,
+        first,
+        hours_ago=0,
+        sequence=int(case == "chain"),
+        state=CapLifecycleState.EXPIRED
+        if case == "chain"
+        else CapLifecycleState.CANCELLED,
+    )
+    cancel.sent = at - timedelta(hours=2)
+    await db.commit()
+
+    loaded = await content.load_content(session=db, alert=cancel)
+    assert loaded
+    subject, props = email_channel.written(loaded)
+    push = push_channel.build_payload(loaded)
+    staff = await _gms_staff(db)
+    await notifications.notify_warning_changed(
+        session=db, alert=cancel, actor=await make_user(db, superuser=True), about=about
+    )
+    (notice,) = await _inbox(db, staff, notifications.gms.WARNING_CHANGED)
+    publish = AsyncMock()
+    monkeypatch.setattr(events.integration_events, "publish", publish)
+    await events.publish_alert_step(
+        db,
+        await mapping._to_public(session=db, alert=cancel),
+        about=await mapping._to_public(session=db, alert=about) if about else None,
+    )
+    event = publish.call_args.kwargs["data"]
+    seen = {
+        "email": [subject, props["headline"], props["areas"], props["otherParts"]],
+        "push": [push["title"], push["body"]],
+        "staff": [notice.title, notice.body],
+        "event": [
+            event.headline,
+            event.area_desc,
+            event.severity,
+            event.has_other_parts,
+        ],
+    }
+
+    def sheet(warning: warning_sheets.PublishedWarning) -> bytes:
+        context = warning_context(warning)
+        seen["pdf"] = [
+            context["title"],
+            list(context["ended"]),
+            *[
+                [part["alert"]["card"], part["headline"], dict(part["facts"])["Where"]]
+                for part in context["parts"]
+            ],
+        ]
+        return b"%PDF"
+
+    monkeypatch.setattr(storage_service, "put_object", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(warning_sheets, "draw", sheet)
+    await _run(db, cancel, "publish.pdf")
+    drawn: list[str] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: Any
+    ) -> None:
+        drawn.append(text)
+        real(self, xy, text, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", record)
+    for row in rows:
+        for kind in ("social_image", "static_map"):
+            drawn.clear()
+            await _run(db, row, f"publish.{kind}")
+            start = drawn.index("CANCELLED")
+            seen[f"{row.identifier} {kind}"] = drawn[
+                start : start + (4 if kind == "static_map" else 3)
+            ]
+    fixture = Path(__file__).with_name("fixtures") / "ordinary_cancel.json"
+    expected = json.loads(fixture.read_text())[case]
+    assert seen == expected

@@ -222,6 +222,8 @@ def move_budget_request(
             raise StoresStateError(f"A budget request cannot {move} to {target.value}")
         chosen = target
     request.status = chosen
+    # Who can take the next step is another question: ``budget_signers`` answers it.
+    request.nobody_since = None
 
 
 def can_move(state: RequisitionStatus, move: RequisitionMove) -> bool:

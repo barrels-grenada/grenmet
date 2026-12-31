@@ -99,7 +99,7 @@ export function PhotoField({
   onChange: (ids: string[]) => void;
   /** Whether a photo waits here that did not go out. */
   onUnsent?: (waits: boolean) => void;
-  product: "inspections" | "workorders";
+  product: "inspections" | "tenancies" | "workorders";
 }>) {
   const writer = useWriter();
   const [problem, setProblem] = useState<string | null>(null);
@@ -156,7 +156,8 @@ export function PhotoField({
             {busy ? "Sending the photo…" : "Add a photo"}
             <input
               accept="image/*"
-              capture="environment"
+              // A document may be a picture that is on the device already.
+              capture={product === "tenancies" ? undefined : "environment"}
               className="sr-only"
               disabled={busy}
               onChange={(event) => {

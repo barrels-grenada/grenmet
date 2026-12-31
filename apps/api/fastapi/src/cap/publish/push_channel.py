@@ -49,7 +49,9 @@ _BODY_LIMIT = 140
 def _several(content: AlertContent) -> dict[str, str]:
     """A Cancel that ended several warnings: every hazard, with its areas if they fit."""
     suffix = ""
-    if content.other_parts and content.other_parts.endswith(EVERY_AREA_CANCELLED):
+    if content.withdrawal_action:
+        suffix = f". {content.withdrawal_action}."
+    elif content.other_parts and content.other_parts.endswith(EVERY_AREA_CANCELLED):
         suffix = f". {EVERY_AREA_CANCELLED}"
     room = _BODY_LIMIT - len(suffix)
     body = "; ".join(content.ended_warnings)
@@ -69,7 +71,9 @@ def _several(content: AlertContent) -> dict[str, str]:
 def build_payload(content: AlertContent) -> dict[str, str]:
     if content.ended_warnings:
         return _several(content)
-    if content.msg_type == "Cancel":
+    if content.withdrawal_action:
+        detail = f"{content.withdrawal_action}. {content.areas}".strip()
+    elif content.msg_type == "Cancel":
         detail = f"Cancelled. {content.areas}".strip()
     elif content.ended:
         detail = f"Ended. {content.areas}".strip()

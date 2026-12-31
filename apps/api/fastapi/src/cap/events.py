@@ -9,16 +9,18 @@ consumer decides which organisation records it. Payloads hold the warning's
 identity, wording and validity only, no names of people.
 """
 
+from collections.abc import Sequence
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events
 from src.models import BaseModel, UtcDateTime
 from src.utils.datetime import utc_now
 
-from .common import _as_naive
-from .leading import other_parts, part_to_tell, part_withdrawn
-from .models import CapMessageType, CapScope, CapStatus
-from .schemas import CapAlertPublic
+from .leading import other_parts, part_to_tell
+from .models import CapAlert, CapArea, CapInfo, CapMessageType, CapScope, CapStatus
+from .publish.content import joined_headlines, withdrawal, withdrawn_by
+from .schemas import CapAlertPublic, CapAreaPublic, CapInfoPublic
 
 PUBLISHER = "cap"
 ALERT_ISSUED = f"{PUBLISHER}.alert_issued"
@@ -67,12 +69,27 @@ async def publish_alert_step(
     ):
         return False
     name, key = step
-    infos, at = alert.info, utc_now()
-    source = part_to_tell(infos, at)
-    if source is None and about is not None:
-        infos, at = about.info, _as_naive(about.expired_at or alert.sent)
-        source = part_withdrawn(infos, at)
-    area = source.areas[0].area_desc if source and source.areas else None
+    at = utc_now()
+    own = part_to_tell(alert.info, at)
+    more = bool(other_parts(alert.info, own, at))
+    source: CapInfo | CapInfoPublic | None = own
+    headline = source.headline if source else None
+    if alert.msg_type == CapMessageType.CANCEL:
+        original = await session.get(CapAlert, about.id) if about else None
+        ended = await withdrawn_by(session, alert, about=original)
+        label = withdrawal(ended)
+        if own and label:
+            headline = f"{label}: {own.headline}"
+        elif not own and ended and (about or label):
+            first = ended[0]
+            source = first.info
+            headline = joined_headlines(ended)
+            more = len(ended) > 1 or bool(
+                other_parts(first.infos, first.info, first.at)
+            )
+    areas: Sequence[CapArea | CapAreaPublic] = source.areas if source else ()
+    first_area = min(areas, key=lambda one: one.sequence, default=None)
+    area = first_area.area_desc if first_area else None
     reference = (
         alert.references[0].identifier
         if alert.references
@@ -87,12 +104,12 @@ async def publish_alert_step(
             identifier=alert.identifier,
             references_identifier=reference,
             event=source.event if source else None,
-            headline=source.headline if source else None,
+            headline=headline,
             severity=source.severity.value if source else None,
             area_desc=area,
             effective=source.effective if source else None,
             expires=source.expires if source else None,
-            has_other_parts=bool(other_parts(infos, source, at)),
+            has_other_parts=more,
             note=alert.note,
         ),
         key=f"{alert.id}:{key}",

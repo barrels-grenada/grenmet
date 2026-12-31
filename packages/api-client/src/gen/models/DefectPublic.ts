@@ -17,9 +17,17 @@ export type DefectPublic = {
   safety: boolean;
   point: string | null;
   /**
+   * @description The words of the point. Null for a fault reported by hand.
+   */
+  point_label: string | null;
+  /**
    * Format: `uuid`
    */
   reported_by: string;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  reported_by_name?: string | null;
   /**
    * Format: `date-time`
    */
@@ -30,6 +38,10 @@ export type DefectPublic = {
   client_time: string | null;
   status: DefectPublicPropertiesStatusEnum;
   repaired_by: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  repaired_by_name?: string | null;
   repaired_at: string | null;
   repair_note: string | null;
   request_id: string | null;
@@ -39,4 +51,9 @@ export type DefectPublic = {
   work_order_version: number | null;
   work_order_reason: string | null;
   work_order_repaired_by: string | null;
+  /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  work_order_repaired_by_name?: string | null;
+  work_order_repaired_at: string | null;
 };

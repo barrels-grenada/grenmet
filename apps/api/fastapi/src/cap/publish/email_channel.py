@@ -37,6 +37,8 @@ def written(content: AlertContent) -> tuple[str, dict[str, Any]]:
     Also read right before the send (``cap/mail_check.py``).
     """
     subject = f"{content.label}: {content.headline}"
+    if content.withdrawal_action and content.headline.startswith(f"{content.label}:"):
+        subject = content.headline
     if len(subject) > _SUBJECT_LIMIT:
         subject = f"{subject[: _SUBJECT_LIMIT - 1]}…"
     return subject, {

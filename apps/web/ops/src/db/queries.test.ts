@@ -120,6 +120,21 @@ describe("an answer without the data", () => {
     await expect(getStoresAccessOrNull()).resolves.toBeNull();
   });
 
+  it("opens the stores with an API from before the department's name", async () => {
+    const access = {
+      can_approve: false,
+      can_manage: false,
+      can_request: true,
+      can_view: true,
+      department_id: "dep_example",
+      organisation_id: "org_example",
+    };
+    answer = () => Response.json(access);
+    await expect(getStoresAccessOrNull()).resolves.toMatchObject({
+      can_view: true,
+    });
+  });
+
   it("is an error everywhere else, never an empty list", async () => {
     refuse(500);
     await expect(getCurrentTimetable()).rejects.toThrow();

@@ -46,10 +46,15 @@ class Context:
     department_id: str
 
 
-async def context_for(session: AsyncSession, user: User) -> Context:
-    employment = await session.scalar(
-        select(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
-    )
+async def context_for(
+    session: AsyncSession, user: User, *, lock_employment: bool = False
+) -> Context:
+    query = select(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
+    if lock_employment:
+        query = query.with_for_update(read=True).execution_options(
+            populate_existing=True
+        )
+    employment = await session.scalar(query)
     if employment is None or employment.status != EmploymentStatus.ACTIVE:
         raise StoresPermissionError("Stores access needs an active employment record")
     return Context(user, employment.organisation_id, employment.department_id)

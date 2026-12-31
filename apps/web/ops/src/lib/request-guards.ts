@@ -6,6 +6,9 @@ import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { reportFormPage } from "@/lib/report-pages";
 import { workFormPage } from "@/lib/work/pages";
 
+/** The page that is asked for, set by `proxy.ts`: a layout does not know its address. */
+export const RETURN_TO_HEADER = "x-return-to";
+
 /** Match the sign-in state lifetime so a slow sign-in still shows the notice. */
 const SIGN_IN_MAX_AGE = 10 * 60;
 

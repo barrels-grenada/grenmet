@@ -739,6 +739,7 @@ describe("API proxy route: the account a page was opened for", () => {
     "/api/v1/audit/employee/u1",
     "/api/v1/%68r/profile/me",
     "/api/v1/notifications/preferences",
+    "/api/v1/transport/admin/runs?day=2026-12-30",
   ])("compares the account of a page that reads %s", async (path) => {
     const fetcher = benSignedIn();
 

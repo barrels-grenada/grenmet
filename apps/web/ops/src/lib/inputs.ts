@@ -116,7 +116,10 @@ export class BodyTooLargeError extends Error {
 }
 
 /** The body as text, stopping at the cap so the cap bounds what the handler reads. */
-async function readCapped(request: Request, limit: number): Promise<string> {
+export async function readCapped(
+  request: Request,
+  limit: number = MAX_BODY_BYTES
+): Promise<string> {
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) {
     throw new BodyTooLargeError();

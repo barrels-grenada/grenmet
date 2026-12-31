@@ -1,4 +1,3 @@
-import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
 import { SignInWatch } from "@barrelsgd/admin-kit/components/sign-in-watch";
 import type { AdminNavGroup } from "@barrelsgd/admin-kit/lib/navigation";
 import { filterNavigation } from "@barrelsgd/admin-kit/lib/navigation";
@@ -17,6 +16,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { reportNavigation } from "@/components/report-navigation";
+import type { ServiceId } from "@/components/services/navigation";
+import { ServicesShell } from "@/components/services/services-shell";
 import type { FieldMenu } from "@/lib/field-menu";
 import { fieldMenuSoon, NO_FIELD_WORK } from "@/lib/field-menu";
 
@@ -163,6 +164,7 @@ export async function Shell({
   name,
   org,
   safety = false,
+  service,
   title,
   wall = false,
 }: Readonly<{
@@ -174,6 +176,8 @@ export async function Shell({
   org?: string;
   /** Show Safety in the menu (`hasSafety`). */
   safety?: boolean;
+  /** The airport service whose page this is (`ServiceFrame`). */
+  service?: ServiceId;
   title: string;
   wall?: boolean;
 }>) {
@@ -204,7 +208,7 @@ export async function Shell({
   }
   const field = org ? await fieldMenuSoon(org) : NO_FIELD_WORK;
   return (
-    <AdminShell
+    <ServicesShell
       brand={{
         href: "/",
         logo: <OpsMark />,
@@ -215,6 +219,7 @@ export async function Shell({
       }
       layoutControls={false}
       navigation={opsNavigation(org, safety, field)}
+      service={service}
       staffSignIn={{
         account,
         coverOthers: true,
@@ -227,6 +232,6 @@ export async function Shell({
       }}
     >
       <div className="space-y-6">{children}</div>
-    </AdminShell>
+    </ServicesShell>
   );
 }

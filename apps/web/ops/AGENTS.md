@@ -1,8 +1,8 @@
 # ops (`@barrelsgd/web-ops`) — agent context
 
-Last verified against the code: 2026-12-29.
+Last verified against the code: 2026-12-30.
 
-Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Staging Worker `ops-web-staging` is live behind Access. Public launch awaits the Worker sign-in repair (#2653), signed-in staging verification and owner approval (#4265, `docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
+Port **3044** (`docs/ports.md`), host `ops.barrels.gd/<org>` (GAA at `/gaa`); health `/api/health`. The operations picture desk (ADR-0079 decision 4, #3783, parent #1887): a wide-screen Now view of one organisation, read-only except two quick forms (#3784): add an ops log entry, report and open an incident. Lane spec: `docs/design/ops.md`. Backend: `apps/api/fastapi/src/opspicture/AGENTS.md`. Live at `ops.barrels.gd` since 28 Dec 2026; staging behind Access (`docs/operations/ops-on-workers.md`). No compose service or Dockerfile (Worker only).
 
 ## Boundary
 
@@ -18,9 +18,13 @@ Port **3044** (`docs/ports.md`), future host `ops.barrels.gd/<org>` (GAA at `/ga
 - `/` lists the person's organisations (`/organisations/mine`; one organisation redirects to its page). `/<org>` is the Now view; `<org>` is the organisation slug, and a slug the person does not belong to is a plain 404 (never confirms it exists). `/api/picture/<org>` is the same read for the 15 s poll (`POLL_MS` in `src/components/now-view.tsx`, half the 30 s acceptance); a failed poll keeps the last picture and says so.
 - Warnings come first, in two panels above every section: active met warnings (section `aviationmet`) and the public weather warnings (`GET /api/cap/warnings`, read by the ops server, not part of the picture). A list that cannot be read says so, never that there is none. Other sections are cards: incidents as linked cards with the severity written out, the ops log as a timeline (desk view only; the wall keeps plain lists and no links, #4448). Flights are left out: no data source. A section the organisation has not switched on says "Not switched on", never "empty".
 
+## Airport services
+
+Bus, Janitor and Stores (`src/app/(services)`) copy the GMS Admin pages; change both. See `docs/web/ops-services-reference.md`.
+
 ## Shell (ADR-0068)
 
-Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit` through `src/components/shell.tsx` (`Shell`; `opsNavigation(org)` builds and filters the sidebar: the organisation list at `/`, Now, Incidents, Ops log and, inside an organisation, the items of `report-navigation.tsx` and, by permission, Safety, Inspections, Work orders). The root layout mounts `ThemeBootScript` and `PreferencesStoreProvider` from `@barrelsgd/theme`; the kit draws the skip link, so the wall frame draws its own. Never fork the shell: the owner improves it in the kit. Palette stays the GMS one (`docs/design/ops.md`).
+Every page except the wall screen draws `AdminShell` from `@barrelsgd/admin-kit` through `src/components/shell.tsx` (`Shell`; `opsNavigation(org)` builds and filters the sidebar: the organisation list at `/`, Now, Incidents, Ops log and, inside an organisation, the items of `report-navigation.tsx` and, by permission, Safety, Inspections, Work orders). The root layout mounts `ThemeBootScript` and `PreferencesStoreProvider` from `@barrelsgd/theme`; the kit draws the skip link, so the wall frame draws its own. Never fork the shell. Palette stays the GMS one (`docs/design/ops.md`).
 
 ## Auth (ADR-0016/0017)
 

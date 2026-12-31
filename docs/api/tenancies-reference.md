@@ -68,7 +68,9 @@ record. The page is empty when that ID is absent from the organisation.
   409 when the list changed since. An old form can therefore not bring back a person
   who deleted their account. Keep personal details out of free-text notes.
 - `POST /leases` and `POST /items` take an optional `Idempotency-Key`: the same request
-  sent again by the same person answers the first record.
+  sent again by the same person returns 201 with the original ID and
+  `Idempotency-Replayed: true`. A drafter without `tenancies.leases.read` gets
+  the original draft. Readers get the current record.
 - `POST /leases` takes `tenant_id`, `unit_id`, `start_date`, `end_date` and
   `notice_days`. The period must be positive. The notice period is recorded
   for reference. `GET /leases/{tenancy_id}` reads the record.
@@ -125,7 +127,8 @@ kind and the date.
 2. `POST /handovers` takes `tenancy_id`, `kind` of `move-in` and `template_id`.
    `PUT /handovers/{check_id}` takes the full list of lines in order with a
    condition and optional note for each. If supplied, the `revision` (0 before the
-   first save) must match or the API returns 409. Every save raises `revision` and stores the
+   first save) must match or the API returns 409. Omitting it replaces the
+   conditions without comparing revisions. Every save raises `revision` and stores the
    account in `recorded_by`; history shows who saved and when, without the text.
 3. `POST /handovers/{check_id}/confirm` takes the `revision` that was read and two
    distinct names, `officer` and `representative`. These are the names recorded for

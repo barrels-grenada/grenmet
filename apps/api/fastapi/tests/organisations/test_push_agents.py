@@ -33,6 +33,7 @@ from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.database_target import require_owned_database
 from tests.factories import make_user
+from tests.migration_rehearsal import history_turn
 from tests.organisations.support import headers_for, make_org
 from tests.utils.lock_waits import wait_until_blocked
 
@@ -528,8 +529,9 @@ async def test_equipment_migration_round_trip(
             for query in added:
                 assert connection.execute(query).scalar_one() == before[query]
 
-    await (await db_async.connection()).run_sync(round_trip)
-    await db_async.commit()
+    with history_turn():
+        await (await db_async.connection()).run_sync(round_trip)
+        await db_async.commit()
 
     assert (await _pair(async_client, bound_code["code"])).status_code == 410
     upload = await async_client.post(

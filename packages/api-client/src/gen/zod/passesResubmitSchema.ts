@@ -6,7 +6,7 @@
 import * as z from "zod";
 import { accessPassPublicSchema } from "./accessPassPublicSchema.js";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { passApplicationSchema } from "./passApplicationSchema.js";
+import { passCorrectionSchema } from "./passCorrectionSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -76,9 +76,9 @@ export const passesResubmitErrorSchema = z.union([
 ]);
 
 /**
- * PassApplication
+ * PassCorrection
  */
-export const passesResubmitBodySchema = passApplicationSchema;
+export const passesResubmitBodySchema = passCorrectionSchema;
 
 export const passesResubmitPathSchema = z.object({
   pass_id: passesResubmitPathPassIdSchema,

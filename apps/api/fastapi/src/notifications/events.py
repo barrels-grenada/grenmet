@@ -77,6 +77,9 @@ class EventDef:
     # event too and did not. Without it nobody did: outside production the email goes to
     # the test list only.
     asked_for: AskedFor | None = None
+    # Goes to people outside the organisation, so the organisation cannot write its
+    # text: what is saved is refused, and what was saved is not used.
+    fixed_text: bool = False
 
 
 Sweep = Callable[[AsyncSession], Awaitable[int]]

@@ -1,10 +1,15 @@
 import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
+import { budgetFormPage } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
+import { fleetFormPage } from "@/lib/fleet/pages";
+import { airportQuery, securityFormPage } from "@/lib/guarding/pages";
 import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
+import { passFormPage } from "@/lib/passes/pages";
 import { reportFormPage } from "@/lib/report-pages";
 import { requestFormPage } from "@/lib/requests/pages";
+import { tenancyFormPage } from "@/lib/tenancies/pages";
 import { ticketFormPage } from "@/lib/tickets/pages";
 import { workFormPage } from "@/lib/work/pages";
 
@@ -64,6 +69,11 @@ function formPage(pathname: string): string {
   return (
     reportFormPage(org, route) ??
     inspectionFormPage(org, route) ??
+    fleetFormPage(org, route) ??
+    passFormPage(org, route) ??
+    securityFormPage(org, route) ??
+    tenancyFormPage(org, route) ??
+    budgetFormPage(org, route) ??
     workFormPage(org, route) ??
     requestFormPage(org, route) ??
     "/"
@@ -71,9 +81,13 @@ function formPage(pathname: string): string {
 }
 
 export function signInAfterPost(request: Request) {
-  const page = formPage(new URL(request.url).pathname);
+  const { pathname, searchParams } = new URL(request.url);
+  const page = formPage(pathname);
+  const query = page.endsWith("/security/reports/new")
+    ? airportQuery(searchParams.get("airport"))
+    : "";
   const url = new URL("/signin", getRequestOrigin(request.headers));
-  url.searchParams.set("returnTo", page);
+  url.searchParams.set("returnTo", page + query);
   const response = NextResponse.redirect(url, {
     headers: { "Cache-Control": "no-store" },
     status: 303,

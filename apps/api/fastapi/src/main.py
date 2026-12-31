@@ -182,6 +182,10 @@ OPENAPI_TAGS = [
         "description": "Organisation access passes, visitor returns and security desk checks.",
     },
     {
+        "name": "guarding",
+        "description": "Security shifts: posts, patrol rounds, handovers and confidential security reports (guarding entitlement, grant-only organisation-bound keys).",
+    },
+    {
         "name": "opslog",
         "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
     },

@@ -28,6 +28,10 @@ export type CheckPublic = {
    */
   checked_by: string;
   /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  checked_by_name?: string | null;
+  /**
    * Format: `date-time`
    */
   received_at: string;
@@ -36,6 +40,7 @@ export type CheckPublic = {
    */
   effective_at: string;
   check_day: string | null;
+  release_id: string | null;
   list_version: number;
   odometer_km: number | null;
   odometer_corrected: boolean;

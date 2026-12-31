@@ -35,6 +35,7 @@ export function tenanciesListUnits<ThrowOnError extends boolean = true>(
       path?: never;
       query?: {
         q?: string | null;
+        unit_id?: string | null;
         page?: number;
         size?: number;
       };

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
@@ -19,10 +20,12 @@ from src.notifications.models import Notification
 from src.organisations import service as organisations
 from src.organisations.models import MembershipRole
 from src.tenancies import reminders
+from src.tenancies.models import Tenancy, TenancyDocument
 from src.tenancies.register import DOMAIN as TENANCIES
 from src.tenancies.register import KEY_HANDED_OUT, KEY_TAKEN_BACK
 from src.utils.timezones import local_today
 from tests.factories import make_user
+from tests.organisations.support import headers_for
 
 from .support import (
     API,
@@ -33,6 +36,7 @@ from .support import (
     Headers,
     active,
     colleague,
+    draft,
     grant,
     post,
     put,
@@ -169,7 +173,9 @@ async def test_a_confirmed_check_is_final_and_move_out_compares_the_same_lines(
     path = "/handovers/" + check["id"]
     await post(async_client, other, path + "/confirm", {**NAMES, "revision": 1})
     lines[0]["condition"] = "Broken"
-    locked = await async_client.put(API + path, headers=h, json={"lines": lines})
+    locked = await async_client.put(
+        API + path, headers=h, json={"revision": 1, "lines": lines}
+    )
     assert locked.status_code == 409
     move_out = await post(
         async_client, h, "/handovers", {"tenancy_id": lease_id, "kind": "move-out"}
@@ -180,7 +186,7 @@ async def test_a_confirmed_check_is_final_and_move_out_compares_the_same_lines(
     )
     assert empty.status_code == 409
     assert "condition of every item" in empty.text
-    await put(async_client, h, path, {"lines": lines})
+    await put(async_client, h, path, {"revision": 0, "lines": lines})
     result = await post(
         async_client, other, path + "/confirm", {**NAMES, "revision": 1}
     )
@@ -212,8 +218,11 @@ async def test_somebody_else_confirms_exactly_what_was_read(
     assert own.status_code == 409
     assert "Ask a colleague" in own.text
     # Changed after the colleague opened it, by the colleague's own hand.
-    changed = {"lines": [{**line, "condition": "Broken"}]}
+    changed = {"revision": 1, "lines": [{**line, "condition": "Broken"}]}
     saved = await put(async_client, first, path, changed)
+    late = await async_client.put(API + path, headers=second, json=changed)
+    assert late.status_code == 409
+    assert "Load it again" in late.text
     assert (saved["revision"], saved["recorded_by"] == check["recorded_by"]) == (
         2,
         False,
@@ -476,3 +485,140 @@ async def test_a_key_going_out_and_back_is_published_to_a_reader(
         )
     )
     assert seen == (expected if read else [])
+
+
+async def test_a_lease_replay_shows_the_draft_until_the_person_can_read_leases(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    manager = await world(db_async)
+    org = manager["X-Barrels-Organisation"]
+    user = await make_user(db_async)
+    await organisations.add_member(
+        db_async, organisation_id=org, user_id=user.id, role=MembershipRole.MEMBER
+    )
+    await grant(db_async, org, user, "drafter")
+    once = headers_for(user, org) | {"Idempotency-Key": str(uuid.uuid4())}
+    body = await draft(async_client, manager)
+    first = await post(async_client, once, "/leases", body)
+    path = f"/leases/{first['id']}"
+    await post(async_client, manager, path + "/activate")
+    await post(async_client, manager, path + "/notice")
+    ended = await post(async_client, manager, path + "/end", {"reason": "Moved out"})
+    assert ended["end_reason"] == "Moved out"
+
+    async def replay_as_drafter() -> dict[str, Any]:
+        replay = await async_client.post(API + "/leases", headers=once, json=body)
+        assert replay.status_code == 201
+        assert replay.headers["Idempotency-Replayed"] == "true"
+        result: dict[str, Any] = replay.json()
+        return result
+
+    assert await replay_as_drafter() == first
+    await grant(db_async, org, user, "viewer")
+    assert await replay_as_drafter() == ended
+
+
+async def test_the_same_new_record_sent_twice_is_one_record(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    h = await world(db_async)
+    lease = await draft(async_client, h)
+    tenancy = (await post(async_client, h, "/leases", lease))["id"]
+    await post(async_client, h, f"/leases/{tenancy}/activate")
+    item = {
+        "tenancy_id": tenancy,
+        "kind": "equipment",
+        "description": "Trolley",
+        "issued_to": "Ann Lee",
+        "quantity": 2,
+    }
+    once = {**h, "Idempotency-Key": str(uuid.uuid4())}
+    for path, body, changed in (
+        ("/leases", lease, {"notice_days": 7}),
+        ("/items", item, {"quantity": 3}),
+    ):
+        first = await async_client.post(API + path, headers=once, json=body)
+        again = await async_client.post(API + path, headers=once, json=body)
+        assert (first.status_code, again.status_code) == (201, 201), again.text
+        assert again.json() == first.json()
+        other = await async_client.post(API + path, headers=once, json=body | changed)
+        assert other.status_code == 409
+        fresh = await async_client.post(API + path, headers=h, json=body)
+        assert fresh.json()["id"] != first.json()["id"]
+
+
+async def test_two_people_change_a_unit_and_a_company_at_once(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    h = await world(db_async)
+    for path, body, field, other in (
+        ("/units", UNIT, "place", "name"),
+        ("/tenants", TENANT, "activity", "company_name"),
+    ):
+        row = f"{path}/{(await post(async_client, h, path, body))['id']}"
+        await put(async_client, h, row, {**body, field: "First", "seen": body})
+        late = await async_client.put(
+            API + row, headers=h, json={**body, field: "Second", "seen": body}
+        )
+        assert late.status_code == 409
+        assert "Nothing was saved" in late.json()["detail"]
+        # Another field goes in, and what the first person wrote stays.
+        saved = await put(async_client, h, row, {**body, other: "New", "seen": body})
+        assert (saved[field], saved[other]) == ("First", "New")
+
+
+async def test_base_client_can_edit_records_and_save_a_check(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    h = await world(db_async)
+    lease_id = await active(async_client, h)
+    for path, body, field in (
+        ("/units", {**UNIT, "code": "K2"}, "name"),
+        ("/tenants", TENANT, "company_name"),
+    ):
+        row = f"{path}/{(await post(async_client, h, path, body))['id']}"
+        saved = await put(async_client, h, row, {**body, field: "New"})
+        assert saved[field] == "New"
+
+    line = {"area": "Hall", "item": "Door", "condition": "Good"}
+    check = await recorded(async_client, h, lease_id, [line])
+    path = "/handovers/" + check["id"]
+    new_line = {**line, "condition": "Worn"}
+    saved = await put(async_client, h, path, {"lines": [new_line]})
+    assert saved["lines"][0]["condition"] == "Worn"
+    assert saved["revision"] == check["revision"] + 1
+    refused = await async_client.put(
+        API + path,
+        headers=h,
+        json={"revision": check["revision"], "lines": [line]},
+    )
+    assert refused.status_code == 409
+
+
+async def test_the_list_says_whether_a_tenancy_is_insured(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    h = await world(db_async)
+    lease_id = await active(async_client, h)
+
+    async def insured() -> bool:
+        listed = (await async_client.get(API + "/leases", headers=h)).json()["data"]
+        one = (await async_client.get(f"{API}/leases/{lease_id}", headers=h)).json()
+        assert [one["insured"]] == [row["insured"] for row in listed]
+        return bool(one["insured"])
+
+    assert await insured() is False
+    lease = await db_async.get_one(Tenancy, uuid.UUID(lease_id))
+    document = TenancyDocument(
+        organisation_id=lease.organisation_id,
+        tenancy_id=lease.id,
+        file_id=uuid.uuid4(),
+        kind="insurance",
+        expiry_date=local_today(),
+    )
+    db_async.add(document)
+    await db_async.commit()
+    assert await insured() is True
+    document.expiry_date = local_today() - timedelta(days=1)
+    await db_async.commit()
+    assert await insured() is False

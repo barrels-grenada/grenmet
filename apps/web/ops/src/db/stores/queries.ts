@@ -31,11 +31,17 @@ export async function getCatalogue(options: { activeOnly?: boolean } = {}) {
   return items.data;
 }
 
+// Not used here, and an API from before this field does not send it: a page must
+// still open while the two versions meet.
+const accessSchema = storesGetAccessResponseSchema.omit({
+  department_name: true,
+});
+
 /** Null when the user has no employment record or no stores permission. */
 export async function getStoresAccessOrNull() {
   const client = await serviceClient();
   try {
-    const access = storesGetAccessResponseSchema.parse(
+    const access = accessSchema.parse(
       await storesGetAccess({ client }).unwrap()
     );
     return access.can_view ? access : null;

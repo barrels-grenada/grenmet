@@ -11,9 +11,13 @@ import {
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import { BUDGET_PAGE } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
+import { FLEET_PAGE } from "@/lib/fleet/pages";
+import { SECURITY_PAGE } from "@/lib/guarding/pages";
 import { INSPECTION_PAGE } from "@/lib/inspections/pages";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
+import { PASS_PAGE } from "@/lib/passes/pages";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import {
   isSameOrigin,
@@ -22,6 +26,7 @@ import {
   wantsJson,
 } from "@/lib/request-guards";
 import { REQUEST_PAGE } from "@/lib/requests/pages";
+import { TENANCY_PAGE } from "@/lib/tenancies/pages";
 import { TICKET_PAGE } from "@/lib/tickets/pages";
 import { WORK_PAGE } from "@/lib/work/pages";
 
@@ -121,6 +126,11 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     FORM_PAGE,
     REPORT_PAGE,
     INSPECTION_PAGE,
+    FLEET_PAGE,
+    PASS_PAGE,
+    SECURITY_PAGE,
+    TENANCY_PAGE,
+    BUDGET_PAGE,
     WORK_PAGE,
     REQUEST_PAGE,
     TICKET_PAGE,
@@ -202,11 +212,11 @@ function route(
 
 /**
  * Skip static assets so JS/CSS chunks are not redirected to /signin. Photos
- * and the finish form have their own caps and check origin and session.
+ * and the three large forms have their own caps and check origin and session.
  */
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs|api/photos/|api/org/[A-Za-z0-9-]{1,100}/inspections/[A-Za-z0-9_-]{1,100}/finish$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs|api/photos/|api/org/[A-Za-z0-9-]{1,100}/(?:tenancies/[A-Za-z0-9_-]{1,100}/check-save|inspections/[A-Za-z0-9_-]{1,100}/finish|security/register/report)$).*)",
   ],
 };

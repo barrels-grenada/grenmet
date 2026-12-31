@@ -38,7 +38,7 @@ def test_every_refusal_gives_a_reason_and_a_next_step() -> None:
 
 async def test_key_refusals(w: World) -> None:
     path = await w.key()
-    refused = await w.call(path + "/take-back", phone(loan_id=None), code=422)
+    refused = await w.call(path + "/take-back", phone(custody_id=None), code=422)
     assert refused
     await w.call(path + "/sign-out", phone(**GUEST))
     refused = await w.call(path + "/sign-out", phone(**GUEST), code=409)
@@ -66,6 +66,7 @@ async def test_release_refusals(w: World) -> None:
     await w.call("/defects/" + fault["id"] + "/repair", {"note": "Fixed"})
     refused = await w.call(path + "/release", phone(block_id=block), code=409)
     assert refused["detail"] == (
-        "You repaired this vehicle. Somebody else has to release it."
+        "You repaired this vehicle, or have the work order of its repair. "
+        "Somebody else has to release it."
     )
     await w.call(path + "/release", phone(block_id=block), by=w.manager)

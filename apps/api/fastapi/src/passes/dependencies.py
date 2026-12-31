@@ -15,6 +15,8 @@ ListLevels = Annotated[
         require_org_any_permission(("passes.levels.read", "passes.applications.read"))
     ),
 ]
+#: Everybody with a pass role, or an owner or administrator, who can apply.
+Holder = ListLevels
 SaveLevel = Annotated[OrgContext, Depends(require_org_permission("passes.levels.save"))]
 Submit = Annotated[
     OrgContext, Depends(require_org_permission("passes.applications.submit"))

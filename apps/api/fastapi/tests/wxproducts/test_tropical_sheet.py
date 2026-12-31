@@ -149,6 +149,11 @@ def test_six_systems_stay_on_one_page_with_every_name():
         ("Post-Tropical Cyclone Sample", "past"),
         ("Extratropical Cyclone Sample", "past"),
         ("Potential Tropical Cyclone Two", "disturbance"),
+        ("Fay (formerly Tropical Depression Six)", "cyclone"),
+        ("Sample, previously Invest 95L", "cyclone"),
+        ("Formerly Potential Tropical Cyclone Two, now Tropical Storm Sample", "storm"),
+        ("Hurricane Sample becoming extratropical", "hurricane"),
+        ("Hurricane Sample, expected to become Post-Tropical", "hurricane"),
         ("Hurricane Sample weakening to a Tropical Storm", "cyclone"),
         ("Sample", "cyclone"),
     ],
@@ -171,7 +176,13 @@ def test_the_stage_is_the_one_that_the_system_has_now(name, kind):
         (360, {"description": "west", "edited": True}, "360°"),
         (360, {"description": "west"}, "360°"),
         (280, {"description": "west", "source_value": 270}, "280°"),
-        (270, {"description": "and turning slowly"}, "270° and turning slowly"),
+        (278, {"description": "W"}, "W"),
+        (290, {"description": "WNW"}, "WNW"),
+        (270, {"description": "westward"}, "Westward"),
+        (360, {"description": "W", "edited": True}, "360°"),
+        (360, {"description": "westward", "source_value": 270}, "360°"),
+        (360, {"description": "toward the west", "edited": True}, "360°"),
+        (270, {"description": "and turning slowly"}, "270°"),
         (None, {"description": "nearly stationary"}, "Nearly stationary"),
         (None, {"edited": True, "source_text": "WEST"}, ""),
     ],
@@ -180,6 +191,12 @@ def test_the_direction_never_contradicts_the_arrow(value, changes, said):
     heading = fact("movement_direction", value, "degrees", **changes)
     (row,) = tropical_sheet.rows([system("Low", "low_pressure_area", heading)])
     assert row["movement"] == said
+
+
+def test_words_that_are_no_direction_stay_in_the_list():
+    heading = fact("movement_direction", 270, "degrees", description="turning slowly")
+    (row,) = tropical_sheet.rows([system("Low", "low_pressure_area", heading)])
+    assert row["more"] == [("movement direction", "turning slowly")]
 
 
 @pytest.mark.parametrize("change", [{"edited": True}, {"source_value": 120}])

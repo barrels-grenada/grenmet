@@ -379,16 +379,17 @@ def test_a_marine_bulletin_prints_tides_and_sun_on_the_12_hour_clock(stored, exp
 
 
 @pytest.mark.parametrize("level", ["Green", "Yellow", ""])
-def test_an_all_clear_is_named_at_every_level_and_gives_no_advice(level):
+def test_an_all_clear_is_named_at_every_level_and_keeps_the_typed_text(level):
     # Older issues had other levels, or none.
     values = sheet_values("flood", long=False, items=[]) | {
         "level": level,
         "notice": " All clear",
-        "response": "Move to higher ground.",
+        "response": "Stay out of rivers.",
     }
     text = printed(render("flood", values))
     assert "all clear" in text.lower()
-    assert "higher ground" not in text
+    assert "Stay out of rivers." in text
+    assert not any(word in text for word in weather_sheet.ACTIONS.values())
 
 
 @pytest.mark.parametrize("notice", ["Information", "Update", "Watch", "Advisory"])

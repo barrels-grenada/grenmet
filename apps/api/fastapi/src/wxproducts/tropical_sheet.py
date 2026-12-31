@@ -76,8 +76,13 @@ STAGES = {
     "subtropical depression": "subdepression",
     "subtropical cyclone": "subcyclone",
 }
-# What a system was says nothing of what it is.
-FORMER = re.compile(r"\b(?:formerly|former|previously|ex|was|downgraded from)\b.*")
+# What a system was, or will be, says nothing of what it is: left out up to the next
+# comma, semicolon or bracket.
+OTHER_TIMES = re.compile(
+    r"\b(?:formerly|former|previously|ex|was|downgraded from"
+    r"|becoming|to become|transitioning|turning)\b[^,;()\[\]]*"
+)
+ONLY_FORMER = re.compile(r"\W*(?:the )?(?:formerly|former|previously|ex)\b")
 PAST = re.compile(r"\b(?:post-?\s?tropical|extra-?\s?tropical|remnants?|dissipated)\b")
 NOT_YET = re.compile(r"\bpotential (?:sub)?tropical cyclone\b")
 COMPASS = [
@@ -126,13 +131,13 @@ class Colours(NamedTuple):
 def kind_of(system: GuidanceSystem) -> str:
     name = system.name.lower()
     if system.feature_type == "tropical_cyclone":
-        now = FORMER.sub("", name)
+        now = OTHER_TIMES.sub("", name)
         if PAST.search(now):
             return "past"
         if NOT_YET.search(now):
             return "disturbance"
         stages = {STAGES[word] for word in STAGE.findall(now)}
-        if not stages and now != name:
+        if not stages and ONLY_FORMER.match(name):
             return "past"
         # Two stages in one name do not say which one it has.
         return stages.pop() if len(stages) == 1 else "cyclone"
@@ -219,25 +224,37 @@ def _position(facts: _Facts) -> str:
     return ". ".join(filter(None, [text, *more, fact_text(where) if where else ""]))
 
 
-def _toward(fact: GuidanceFact) -> str:
+def _heading(word: str) -> float | None:
+    """The degrees of a compass word: "west", "westward", "West-Northwest" or "WNW"."""
+    name = re.sub(r"[\s-]+|wards?\b", "", word.lower())
+    for n, point in enumerate(COMPASS):
+        letters = "".join(re.findall("[nesw](?=orth|ast|outh|est)", point))
+        if name in (point.replace("-", ""), letters):
+            return 22.5 * n
+    return None
+
+
+def _toward(facts: _Facts) -> str:
     """The direction in words. A compass word says it better than the degrees it was
     read from, but only while the two agree: the arrow on the map follows the number."""
+    fact = facts.take("movement_direction")
+    if fact is None:
+        return ""
     word = fact.description.strip()
     if fact.value is None or not word:
         return fact_text(fact)
-    name = re.sub(r"[\s-]+", "", word.lower())
-    points = {point.replace("-", ""): 22.5 * n for n, point in enumerate(COMPASS)}
-    if name not in points:
-        return fact_text(fact)
-    apart = abs((fact.value - points[name] + 180) % 360 - 180)
-    if _changed(fact) or apart > 22.5:
-        return fact_text(fact.model_copy(update={"description": ""}))
-    return word
+    heading = _heading(word)
+    if not _changed(fact):
+        if heading is None:
+            # Other words stay in the list under the row.
+            facts.left.append(fact.model_copy(update={"value": None}))
+        elif abs((fact.value - heading + 180) % 360 - 180) <= 22.5:
+            return word
+    return fact_text(fact.model_copy(update={"description": ""}))
 
 
 def _movement(facts: _Facts) -> str:
-    direction, speed = facts.take("movement_direction"), facts.take("movement_speed")
-    toward = _toward(direction) if direction else ""
+    toward, speed = _toward(facts), facts.take("movement_speed")
     toward = toward[:1].upper() + toward[1:]
     if speed and (said := fact_text(speed)):
         return f"{toward} at {said}" if toward else f"Moving at {said}"

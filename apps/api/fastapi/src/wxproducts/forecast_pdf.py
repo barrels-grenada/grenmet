@@ -755,12 +755,10 @@ def bulletin_context(
         alert["action"] = "Notice: All clear"
     number = values.get("bulletinNumber", "")
     facts = _bulletin_facts(kind, values, tiles, alert["card"])
-    # Advice under an all clear is what the alert before it said.
-    response = "" if all_clear else values.get("response", "")
     cells = weather_sheet.plain_cells(
         [tile for tile in tiles if tile["label"] != "Weather type"]
     )
-    text = "".join([values.get("synopsis", ""), values.get("impacts", ""), response])
+    text = "".join(values.get(key, "") for key in ("synopsis", "impacts", "response"))
     return {
         "page": "bulletin.html.j2",
         "title": "Hazard Alert" if kind == "tsunami" else "Weather Alert",
@@ -775,7 +773,7 @@ def bulletin_context(
         "hazard_icon": HAZARD_ICONS[kind],
         "synopsis": values.get("synopsis", ""),
         "impacts_text": values.get("impacts", ""),
-        "response": response,
+        "response": values.get("response", ""),
         "facts": facts,
         "cells": cells,
         "row_height": 10.5,

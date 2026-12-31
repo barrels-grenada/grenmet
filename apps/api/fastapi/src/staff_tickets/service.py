@@ -2,10 +2,13 @@
 
 import logging
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import AsyncIterator, Collection, Sequence
+from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import text as sql
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
@@ -34,7 +37,7 @@ from .schemas import (
     TicketRights,
     TicketTeamPublic,
 )
-from .transitions import CLOSED, OPEN, can_move, move_ticket
+from .transitions import CLOSED, OPEN, Move, can_move, move_ticket
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,10 @@ logger = logging.getLogger(__name__)
 TICKETS_AN_HOUR = "20/hour"
 MESSAGES_AN_HOUR = "60/hour"
 STEPS_AN_HOUR = "120/hour"
+
+#: How long a write waits for another one: shorter than Operations waits for an answer.
+PATIENCE = "5s"
+LOCK_NOT_AVAILABLE = "55P03"
 
 CHANGED = "The ticket changed since you opened it. Read it again."
 
@@ -157,17 +164,40 @@ async def team_people(
     )
 
 
+@asynccontextmanager
+async def _patiently(session: AsyncSession, message: str) -> AsyncIterator[None]:
+    """A lock taken inside is waited for only ``PATIENCE`` long; then ``message``."""
+    await session.execute(
+        sql("SELECT set_config('lock_timeout', :value, true)"), {"value": PATIENCE}
+    )
+    try:
+        yield
+    except DBAPIError as error:
+        if getattr(error.orig, "sqlstate", None) != LOCK_NOT_AVAILABLE:
+            raise
+        await session.rollback()
+        raise TicketConflictError(message) from None
+    await session.execute(sql("SET LOCAL lock_timeout TO DEFAULT"))
+
+
 async def load(
     session: AsyncSession, ctx: Context, ticket_id: uuid.UUID, *, to_change: bool
 ) -> Ticket:
     """The ticket under its lock. A reader takes a shared one, so that it cannot go to
     another team between this check and reading its history."""
-    ticket = await session.scalar(
+    query = (
         select(Ticket)
         .where(Ticket.id == ticket_id)
         .with_for_update(read=not to_change)
         .execution_options(populate_existing=True)
     )
+    if to_change:
+        async with _patiently(
+            session, "The ticket is being changed. Try again in a moment."
+        ):
+            ticket = await session.scalar(query)
+    else:
+        ticket = await session.scalar(query)
     if ticket is None or not access.may_open(ctx, ticket):
         raise TicketNotFoundError
     if to_change:
@@ -246,13 +276,11 @@ async def _require_open(
 async def report(session: AsyncSession, ctx: Context, body: TicketCreate) -> Ticket:
     # The same form twice at the same moment: the second waits here, finds the first
     # one saved, and is neither a new ticket nor one too many.
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                func.hashtextextended(f"staff-ticket-report:{ctx.user.id}", 0)
-            )
-        )
-    )
+    lock = func.hashtextextended(f"staff-ticket-report:{ctx.user.id}", 0)
+    async with _patiently(
+        session, "This form is still being saved. Try again in a moment."
+    ):
+        await session.execute(select(func.pg_advisory_xact_lock(lock)))
     if earlier := await _sent_before(session, ctx, body):
         return earlier
     await _require_open(session, ctx.organisation_id, body.kind)
@@ -280,9 +308,16 @@ async def _load_for_step(
     ticket = await load(session, ctx, ticket_id, to_change=True)
     if ticket.version != version:
         raise TicketConflictError(CHANGED)
-    if not await hit_within(STEPS_AN_HOUR, "staff-ticket-steps", str(ctx.user.id)):
-        raise TooManyTicketsError
     return ticket
+
+
+async def _move(ctx: Context, ticket: Ticket, move: Move) -> None:
+    """Only a step that goes through counts for the hourly limit."""
+    if can_move(ticket, move) and not await hit_within(
+        STEPS_AN_HOUR, "staff-ticket-steps", str(ctx.user.id)
+    ):
+        raise TooManyTicketsError
+    move_ticket(ticket, move)
 
 
 async def assign(
@@ -301,7 +336,7 @@ async def assign(
         raise TicketConflictError("That person is not in the team of this ticket")
     if ticket.assignee_user_id == person_id and ticket.state in OPEN:
         return ticket
-    move_ticket(ticket, "assign")
+    await _move(ctx, ticket, "assign")
     ticket.assignee_user_id = person_id
     event = await _record(session, ctx, ticket, TicketAction.ASSIGNED, person=person_id)
     await notifications.assigned(session, ticket, event)
@@ -322,7 +357,7 @@ async def pass_on(
     if ticket.kind == kind:
         raise TicketConflictError("The ticket is already with that team")
     await _require_open(session, ticket.organisation_id, kind)
-    move_ticket(ticket, "pass_on")
+    await _move(ctx, ticket, "pass_on")
     ticket.kind = kind
     ticket.assignee_user_id = None
     event = await _record(
@@ -342,7 +377,7 @@ async def finish(
 ) -> Ticket:
     ticket = await _load_for_step(session, ctx, ticket_id, version)
     access.require_team(ctx, ticket.kind)
-    move_ticket(ticket, "finish")
+    await _move(ctx, ticket, "finish")
     if ticket.assignee_user_id is None:
         ticket.assignee_user_id = ctx.user.id
     event = await _record(session, ctx, ticket, TicketAction.FINISHED, text=text)
@@ -372,7 +407,7 @@ async def reopen(
         )
     if can_move(ticket, "reopen"):
         await _require_open(session, ticket.organisation_id, ticket.kind)
-    move_ticket(ticket, "reopen")
+    await _move(ctx, ticket, "reopen")
     ticket.assignee_user_id = None
     event = await _record(session, ctx, ticket, TicketAction.REOPENED, text=text)
     await notifications.reopened(session, ticket, event)
@@ -385,7 +420,7 @@ async def withdraw(
     ticket = await _load_for_step(session, ctx, ticket_id, version)
     if not access.is_reporter(ctx, ticket):
         raise NotYourTicketError("Only the person who reported it can withdraw it")
-    move_ticket(ticket, "withdraw")
+    await _move(ctx, ticket, "withdraw")
     await _record(session, ctx, ticket, TicketAction.WITHDRAWN)
     return ticket
 

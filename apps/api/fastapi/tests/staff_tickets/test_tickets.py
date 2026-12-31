@@ -15,7 +15,7 @@ from src.staff.models import EmploymentRecord, EmploymentStatus, Organisation
 from src.staff_tickets import access, service
 from src.staff_tickets.models import Ticket, TicketEvent
 from src.utils.datetime import utc_now
-from tests.factories import make_user
+from tests.factories import make_role_with_permission, make_user
 from tests.staff_tickets.support import (
     API,
     DUTY,
@@ -583,3 +583,81 @@ async def test_what_ends_during_the_wait_for_the_lock_counts(
         select(Ticket.state).where(Ticket.id == uuid.UUID(ticket["id"]))
     )
     assert stored == "received"
+
+
+async def test_a_role_given_in_the_organisation_only_does_every_step(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    technician = await staff(db_async)
+    role, _ = await make_role_with_permission(db_async, IT)
+    # As the console's organisation screen gives it: no link in the older table.
+    db_async.add(
+        UserRoleAssignment(
+            organisation_id="gaa",
+            user_id=technician.id,
+            role_id=role.id,
+            scope=RoleAssignmentScope.ALL,
+        )
+    )
+    await db_async.commit()
+    ticket = await reported(async_client, await staff(db_async))
+    for name, body in (
+        ("assign", {"person_id": str(technician.id)}),
+        ("finish", {"text": "New cable"}),
+    ):
+        done = await step(async_client, technician, ticket, name, **body)
+        assert done.status_code == 200, done.text
+        ticket = done.json()
+
+
+async def test_a_refused_step_does_not_count(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    technician, reporter = await staff(db_async, IT), await staff(db_async)
+    ticket = await reported(async_client, reporter)
+    counted: list[str] = []
+
+    async def count(_limit: str, scope: str, _key: str) -> bool:
+        counted.append(scope)
+        return True
+
+    monkeypatch.setattr(service, "hit_within", count)
+    mine = {"person_id": str(technician.id)}
+    for person, name, body, status in (
+        (reporter, "finish", {"text": "Done"}, 403),
+        (technician, "reopen", {"text": "Again"}, 409),
+        (technician, "assign", {"person_id": str(reporter.id)}, 409),
+    ):
+        refused = await step(async_client, person, ticket, name, **body)
+        assert refused.status_code == status
+    assert counted == []
+    taken = (await step(async_client, technician, ticket, "assign", **mine)).json()
+    # Already theirs: nothing changes.
+    await step(async_client, technician, taken, "assign", **mine)
+    assert counted == ["staff-ticket-steps"]
+
+
+async def test_a_write_does_not_wait_long_for_another_one(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    technician, reporter = await staff(db_async, IT), await staff(db_async)
+    ticket = await reported(async_client, reporter)
+    monkeypatch.setattr(service, "PATIENCE", "100ms")
+    key = func.hashtextextended(f"staff-ticket-report:{reporter.id}", 0)
+    await db_async.execute(select(func.pg_advisory_xact_lock(key)))
+    await db_async.execute(
+        select(Ticket.id).where(Ticket.id == uuid.UUID(ticket["id"])).with_for_update()
+    )
+    again = await async_client.post(API, headers=auth(reporter), json=form())
+    assert again.status_code == 409
+    assert again.json()["detail"].startswith("This form is still being saved")
+    late = await step(async_client, technician, ticket, "finish", text="Done")
+    assert late.status_code == 409
+    assert late.json()["detail"].startswith("The ticket is being changed")
+    await db_async.commit()
+    done = await step(async_client, technician, ticket, "finish", text="Done")
+    assert done.status_code == 200

@@ -1140,6 +1140,60 @@ async def test_only_who_may_read_a_fault_of_a_persons_work_decides_about_it(
     await say(org.plain, "again", seen_key=f"{inspection}-mine", number=1)
 
 
+async def test_a_helper_reads_their_own_answers_and_not_whose_the_others_are(
+    org: Org,
+) -> None:
+    subject = {"kind": "person_work", "reference": "S-104", "name": "J. Example"}
+    inspection = await org.start(await org.template(), subject=subject)
+    await grant(org.db, org.id, org.plain, "inspections-inspector")
+    path = f"/inspections/{inspection}"
+    photos = {
+        user.id: [str(await upload(org.db, org.id, user))]
+        for user in (org.plain, org.inspector)
+    }
+
+    async def say(by: User, key: str, **body: Any) -> None:
+        fault = {
+            "client_key": key,
+            "criterion_key": "surface",
+            "client_time": utc_now().isoformat() + "Z",
+            "result": "fail",
+            "note": f"Said by {key}",
+            "location": f"Room of {key}",
+            "photo_ids": photos[by.id],
+            "severity": "high",
+        }
+        await org.call("POST", f"{path}/answers", {**fault, **body}, by=by)
+
+    async def read(by: User) -> dict[str, Any]:
+        found = await org.call("GET", path, by=by)
+        rows = (*found["answers"], *found["replaced_answers"])
+        return {a["client_key"]: a for a in rows}
+
+    def words(answer: dict[str, Any]) -> tuple[Any, ...]:
+        names = "note", "location", "photo_ids", "severity"
+        return tuple(answer[name] for name in names)
+
+    await say(org.plain, "helper")
+    own = (await read(org.plain))["helper"]
+    said = ("Said by helper", "Room of helper", photos[org.plain.id], "high")
+    assert words(own) == said
+    assert own["answered_by"] == str(org.plain.id)
+    # It stays theirs to read once another answer counts.
+    await say(org.inspector, "starter", seen_key="helper")
+    answers = await read(org.plain)
+    assert answers["helper"]["replaced"] is True
+    assert words(answers["helper"]) == said
+    theirs = answers["starter"]
+    assert words(theirs) == (None, None, [], None)
+    for reader in (org.inspector, org.owner):
+        for key, answer in (await read(reader)).items():
+            assert (answer["note"], answer["severity"]) == (f"Said by {key}", "high")
+    # Somebody who answered nothing reads only which points failed.
+    for answer in (await read(org.viewer)).values():
+        assert (answer["result"], *words(answer)) == ("fail", None, None, [], None)
+
+
 async def test_a_fault_is_answered_only_at_its_own_point(org: Org) -> None:
     inspection = await org.start(await org.template())
     await org.answer(inspection, "depth", key="fault", number=9)

@@ -7,7 +7,7 @@ import type {
 import { CircleCheck, CircleX, Minus } from "lucide-react";
 import { Photos } from "@/components/photo-field";
 import type { Settled, Shown, Viewer } from "@/lib/inspections/answer";
-import { mayDecide, settled } from "@/lib/inspections/answer";
+import { byWhom, mayDecide, settled } from "@/lib/inspections/answer";
 import {
   answerWords,
   SEVERITY_WORDS,
@@ -76,7 +76,7 @@ export function Undecided({
         <div className="space-y-1" key={fault.client_key}>
           <p>
             Reported too, {when(fault.client_time)}
-            {fault.answered_by_name ? ` by ${fault.answered_by_name}` : ""}:
+            {byWhom(fault, viewer)}:
           </p>
           <Answered answer={fault} criterion={criterion} photos={photos} />
           {fault.location ? (
@@ -102,21 +102,24 @@ const whereAndHow = (fault: AnswerPublic) =>
     .filter(Boolean)
     .join(", ");
 
-const byWhom = (answer: AnswerPublic) =>
-  answer.answered_by_name ? ` by ${answer.answered_by_name}` : "";
-
 /** What became of one fault. When it was decided is the server's own time. */
 function SettledFault({
   criterion,
   item: { by, fault },
   photos,
-}: Readonly<{ criterion: Criterion; item: Settled; photos: string }>) {
+  viewer,
+}: Readonly<{
+  criterion: Criterion;
+  item: Settled;
+  photos: string;
+  viewer: Viewer;
+}>) {
   const where = whereAndHow(fault);
   return (
     <div className="space-y-1">
       <p>
         A fault was reported here, {when(fault.client_time)}
-        {byWhom(fault)}:
+        {byWhom(fault, viewer)}:
       </p>
       <Answered answer={fault} criterion={criterion} photos={photos} />
       {where ? <p className="break-words">{where}</p> : null}
@@ -125,7 +128,7 @@ function SettledFault({
           <p>
             {by.result === "fail" ? "Answered again" : "Decided otherwise"},{" "}
             {when(by.received_at)}
-            {byWhom(by)}: {answerWords(criterion, by)}
+            {byWhom(by, viewer)}: {answerWords(criterion, by)}
           </p>
           {by.note ? (
             <p className="break-words whitespace-pre-wrap">{by.note}</p>
@@ -143,37 +146,39 @@ export function SettledFaults({
   criterion,
   inspection,
   photos,
-  withheld,
+  viewer,
 }: Readonly<{
   criterion: Criterion;
   inspection: InspectionDetail;
   photos: string;
-  /** Only that a fault was reported and decided is for this person to see. */
-  withheld: boolean;
+  viewer: Viewer;
 }>) {
   const faults = settled(inspection, criterion.key);
   if (faults.length === 0) return null;
+  // Of what others reported some see only that it was reported and decided.
+  const open = faults.filter(({ fault }) => mayDecide(fault, viewer));
+  const hidden = faults.filter(({ fault }) => !mayDecide(fault, viewer));
   return (
     <section
       aria-label={`Reported before: ${criterion.label}`}
       className="space-y-3 border-l-2 pl-3"
     >
-      {withheld ? (
+      {hidden.length > 0 ? (
         <p>
-          {faults.every(({ by }) => by)
+          {hidden.every(({ by }) => by)
             ? "A fault was reported here, and somebody decided about it."
             : "A fault was reported here, and another answer counted."}
         </p>
-      ) : (
-        faults.map((item) => (
-          <SettledFault
-            criterion={criterion}
-            item={item}
-            key={item.fault.client_key}
-            photos={photos}
-          />
-        ))
-      )}
+      ) : null}
+      {open.map((item) => (
+        <SettledFault
+          criterion={criterion}
+          item={item}
+          key={item.fault.client_key}
+          photos={photos}
+          viewer={viewer}
+        />
+      ))}
     </section>
   );
 }

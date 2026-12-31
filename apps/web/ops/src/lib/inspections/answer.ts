@@ -64,6 +64,16 @@ export const shownKeys = (most: number) =>
     })
     .pipe(z.array(z.string().min(1).max(100), STALE_FORM).max(most));
 
+/** " by Ann", but not of what this person may not read: a team can be small. */
+export function byWhom(
+  answer: Pick<AnswerPublic, "answered_by" | "answered_by_name">,
+  viewer: Viewer
+): string {
+  return answer.answered_by_name && mayDecide(answer, viewer)
+    ? ` by ${answer.answered_by_name}`
+    : "";
+}
+
 /** The most faults FastAPI takes with one answer; the rest go with the next. */
 const FAULTS_MOST = 100;
 

@@ -363,6 +363,7 @@ _WORDS: dict[str, object] = {
     "location": None,
     "latitude": None,
     "longitude": None,
+    "severity": None,
 }
 
 
@@ -373,7 +374,8 @@ def answer_public(
     needs_decision: bool = False,
     words: bool = True,
 ) -> AnswerPublic:
-    """``words=False`` leaves out what follows the rule of the subject."""
+    """``words=False`` leaves out what follows the rule of the subject: for somebody
+    else's answer only."""
     return AnswerPublic.model_validate(
         {
             **{
@@ -983,14 +985,20 @@ async def detail(
     )
     faults = {a.id for a in await undecided(session, inspection.id, answers)}
     shown = shows_person(inspection, viewer_id=viewer_id, sees_persons=sees_persons)
+
+    def reads(row: Answer) -> bool:
+        return shown or row.answered_by == viewer_id
+
     return InspectionDetail(
         **public(
             inspection, name, version, viewer_id=viewer_id, sees_persons=sees_persons
         ).model_dump(),
         sections=await _sections(session, inspection),
-        answers=[answer_public(a, words=shown) for a in answers],
+        answers=[answer_public(a, words=reads(a)) for a in answers],
         replaced_answers=[
-            answer_public(a, replaced=True, needs_decision=a.id in faults, words=shown)
+            answer_public(
+                a, replaced=True, needs_decision=a.id in faults, words=reads(a)
+            )
             for a in replaced
         ],
         findings=await findings.shown(

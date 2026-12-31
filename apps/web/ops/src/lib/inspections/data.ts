@@ -291,7 +291,7 @@ const STILL_NEEDED = "Still needed";
 export const FINISH_CONFLICT =
   "An answer was added or changed since you opened this page. Read it again before you sign.";
 export const FAULT_WAITS =
-  "Nothing was signed: a fault was reported at a point that has another answer, and nobody has decided about it. Look at both and answer that point again.";
+  "Nothing was signed: a fault was reported at a point that has another answer, and nobody has decided about it. Read this page again: at that point it says who can.";
 const WAITS = "(decision)";
 const NEEDS_MORE =
   "Some points still need an answer, a note or a photo. Read this page again to see which.";

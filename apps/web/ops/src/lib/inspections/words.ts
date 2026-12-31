@@ -65,7 +65,7 @@ export function isWithheld(
 
 /** For who gets to see only "Fault" of what somebody reported. */
 export const WHO_DECIDES =
-  "Your role does not show what was reported here, so you cannot decide about it. Whoever started this inspection, or somebody whose role shows it, has to answer this point.";
+  "Your role does not show what was reported here, so you cannot decide about it. Whoever started this inspection, or somebody whose role shows it, has to answer this point. If you found something else here, tell them.";
 
 /** The number with its unit, the choice or the text; null for a plain judgement. */
 export function valueWords(criterion: Criterion, answer: Shown) {

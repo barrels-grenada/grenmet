@@ -8,7 +8,12 @@ import type { ReactNode } from "react";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Needs, Viewer } from "@/lib/inspections/answer";
-import { mayDecide, stillNeeded, undecided } from "@/lib/inspections/answer";
+import {
+  byWhom,
+  mayDecide,
+  stillNeeded,
+  undecided,
+} from "@/lib/inspections/answer";
 import {
   FAULT_WAITS,
   FINISH_CONFLICT,
@@ -95,7 +100,7 @@ function BothAnswers({
       {faults.map((fault) => (
         <div key={fault.client_key}>
           <Line>
-            {`Reported too, ${when(fault.client_time)}${fault.answered_by_name ? ` by ${fault.answered_by_name}` : ""}: ${answerWords(criterion, fault)}`}
+            {`Reported too, ${when(fault.client_time)}${byWhom(fault, viewer)}: ${answerWords(criterion, fault)}`}
           </Line>
           <Line>{fault.note}</Line>
         </div>
@@ -109,21 +114,41 @@ function BothAnswers({
   );
 }
 
-function Faults({ here, points }: { here: string; points: Point[] }) {
+/** How serious and where, but not of what somebody may not read. */
+function Level({
+  answer,
+  criterion,
+  viewer,
+}: {
+  answer: AnswerPublic;
+  criterion: Criterion;
+  viewer: Viewer;
+}) {
+  const level = answer.severity ?? criterion.severity ?? "medium";
+  return mayDecide(answer, viewer) ? (
+    <p>
+      {SEVERITY_WORDS[level]}
+      {answer.location ? `, ${answer.location}` : ""}
+    </p>
+  ) : null;
+}
+
+function Faults({
+  here,
+  points,
+  viewer,
+}: {
+  here: string;
+  points: Point[];
+  viewer: Viewer;
+}) {
   return points.length === 0 ? null : (
     <Part title="Faults">
       {points.map(({ answer, criterion }) =>
         answer ? (
           <PointLink criterion={criterion} here={here} key={criterion.key}>
             <Line>{valueWords(criterion, answer)}</Line>
-            <p>
-              {
-                SEVERITY_WORDS[
-                  answer.severity ?? criterion.severity ?? "medium"
-                ]
-              }
-              {answer.location ? `, ${answer.location}` : ""}
-            </p>
+            <Level answer={answer} criterion={criterion} viewer={viewer} />
             <Line>{answer.known_finding_id ? "Reported before" : null}</Line>
             <Line>{answer.note}</Line>
             <Line>
@@ -219,6 +244,7 @@ function Review({
   /** The notes and photos are not for this person, so the page can't judge them. */
   withheld: boolean;
 }) {
+  const viewer = { id: userId, withheld };
   const criteria = inspection.sections.flatMap((s) => s.criteria);
   const answers = new Map(inspection.answers.map((a) => [a.criterion_key, a]));
   const points = criteria.map((criterion) => ({
@@ -232,7 +258,11 @@ function Review({
     inspection.answers,
     (key) => undecided(inspection, key).length > 0
   ).filter(
-    ({ needs }) => needs === "answer" || needs === "decision" || !withheld
+    ({ criterion, needs }) =>
+      needs === "answer" ||
+      needs === "decision" ||
+      // Of what others answered the notes and photos may be hidden, not missing.
+      mayDecide(answers.get(criterion.key) ?? {}, viewer)
   );
   const missing = new Set(needed.map(({ criterion }) => criterion.key));
   return (
@@ -240,8 +270,9 @@ function Review({
       {withheld ? (
         <p>
           This inspection is about the work of one person. Your role does not
-          show its place, notes and photos, so you sign without seeing them. If
-          one is still missing, ask whoever started the inspection to add it.
+          show its place, or the notes and photos of others, so you sign without
+          seeing them. If one is still missing, ask whoever started the
+          inspection to add it.
         </p>
       ) : null}
       {inspection.status === "paused" ? (
@@ -266,14 +297,14 @@ function Review({
                   answer={answers.get(criterion.key)}
                   criterion={criterion}
                   faults={undecided(inspection, criterion.key)}
-                  viewer={{ id: userId, withheld }}
+                  viewer={viewer}
                 />
               ) : null}
             </PointLink>
           ))}
         </Part>
       ) : null}
-      <Faults here={here} points={of("fail")} />
+      <Faults here={here} points={of("fail")} viewer={viewer} />
       <Others here={here} points={of("not_checked")} title="Not checked" />
       <Others
         here={here}

@@ -38,7 +38,7 @@ auditor must hold no other role of these products.
 | `POST /findings/{id}/solve` | `findings.verify` | S |
 | `POST /findings/{id}/accept` | `findings.accept` | S |
 | `GET /results/by-criterion` | `results.read` | S |
-| Whose work a `person_work` subject is about, and the words, photos and findings of that inspection | `persons.read` | S, and the inspector who started it |
+| Whose work a `person_work` subject is about, and the words, photos and findings of that inspection | `persons.read` | S, and the inspector who started it. Others read their own answers in full; of other people's answers `severity` is null too |
 
 ## States
 

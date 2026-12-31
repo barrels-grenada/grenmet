@@ -83,7 +83,7 @@ function Points({
                     criterion={criterion}
                     inspection={inspection}
                     photos={photosAt(org)}
-                    withheld={viewer.withheld}
+                    viewer={viewer}
                   />
                   <CorrectedNote shown={corrected.has(criterion.key)} />
                 </div>
@@ -224,8 +224,8 @@ export default async function InspectionPage({
             {withheld ? (
               <p>
                 This inspection is about the work of one person. Your role does
-                not show its place, notes and photos, except in faults that you
-                reported.
+                not show its place, or what others wrote and took pictures of.
+                Your own answers are shown in full.
               </p>
             ) : null}
             {status === "finished" ? <Outcome inspection={inspection} /> : null}

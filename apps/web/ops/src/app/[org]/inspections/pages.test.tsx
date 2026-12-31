@@ -54,6 +54,7 @@ const NOT_SHOWN = /you sign without seeing them/u;
 const BY_CY = /^Reported too, .* by Cy: Fault$/u;
 const REPORTED = /^A fault was reported here, .* by Cy:$/u;
 const DECIDED = /^Decided otherwise, .* by Bo: In order$/u;
+const DECIDED_BY_NONE = /^Decided otherwise, [^b]*: In order$/u;
 const AGAIN = /^Answered again, .* by Bo: Fault$/u;
 const NOBODY = /Nobody decided about this fault/u;
 const ALSO = /^A fault was also reported at 1 point,/u;
@@ -317,6 +318,16 @@ describe("finishing an inspection of a person's work", () => {
     expect(screen.queryByText(NOT_SHOWN)).toBeNull();
     expect(sign()).toBeNull();
   });
+
+  it("asks for the note of one's own answer, and gives no level to another's", async () => {
+    await open(false, [{ ...answered, answered_by: "u-me" }]);
+    expect(screen.getByText("Needs a note")).toBeVisible();
+    expect(sign()).toBeNull();
+    expect(screen.getByText("Medium")).toBeVisible();
+    cleanup();
+    await open(false, [{ ...answered, answered_by: null }]);
+    expect(screen.queryByText("Medium")).toBeNull();
+  });
 });
 
 describe("a fault behind another answer", () => {
@@ -464,6 +475,21 @@ describe("a fault behind another answer", () => {
     ]) {
       expect(screen.queryByText(hidden)).toBeNull();
     }
+    cleanup();
+    // What they reported themselves they read in full, and not who decided.
+    const mine = said("k-me", "fail", {
+      answered_by: "u-me",
+      answered_by_name: "Cy",
+      note: "Two lights out",
+    });
+    await signed(
+      { seen_key: "k-me" },
+      { replaced_answers: [mine], started_by: "u-other", subject },
+      false
+    );
+    expect(before().getByText(REPORTED)).toBeVisible();
+    expect(before().getByText("Two lights out")).toBeVisible();
+    expect(before().getByText(DECIDED_BY_NONE)).toBeVisible();
   });
 
   it("has its own words on the page before signing, without scripts", async () => {

@@ -460,7 +460,7 @@ async def tell_the_order(
             priority=PRIORITIES[finding.severity],
             solve_before=due_date(finding).isoformat(),
             photo_ids=[] if of_a_person else finding.photo_ids,
-            changed_by=changed_by,
+            changed_by=None if of_a_person else changed_by,
         ),
     )
 

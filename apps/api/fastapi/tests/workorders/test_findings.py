@@ -412,6 +412,37 @@ async def test_the_photos_of_a_persons_work_stay_where_they_are(org: Org) -> Non
     assert (order["place"], order["latitude"]) == ("Not given", None)
 
 
+async def test_the_order_does_not_say_who_raised_the_level_of_a_persons_fault(
+    org: Org,
+) -> None:
+    inspection = await org.start(
+        await org.template(),
+        subject={"kind": "person_work", "reference": "S-1", "name": "J. X"},
+    )
+    await grant(org.db, org.id, org.plain, "inspections-inspector")
+    said = {
+        "client_key": "helper-1",
+        "criterion_key": CRITERIA[0]["key"],
+        "client_time": utc_now().isoformat() + "Z",
+        "result": "fail",
+        "raise_now": True,
+    }
+    path = f"/inspections/{inspection}/answers"
+    await org.call("POST", path, said, by=org.plain)
+    (finding,) = (await org.call("GET", "/findings"))["data"]
+    await org.call("POST", f"/findings/{finding['id']}/work-order")
+    pair = Pair(org, finding["id"])
+    await pair.drain()
+    worse = {"client_key": "helper-2", "seen_key": "helper-1", "severity": "critical"}
+    await org.call("POST", path, {**said, **worse}, by=org.plain)
+    await pair.drain()
+    order = await pair.order()
+    last = order["history"][-1]
+    assert (order["priority"], last["what"]) == ("urgent", "finding_changed")
+    assert last["by"] is None
+    assert str(org.plain.id) not in str(order)
+
+
 async def _told(org: Org) -> list[uuid.UUID]:
     rows = await org.db.scalars(
         select(Notification.recipient_user_id).where(

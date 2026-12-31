@@ -71,7 +71,7 @@ This guide stays implementation-focused. The broader GMS service framing, catalo
   `monoColumns` prop for this; `gaa-admin`'s `eregister.tsx` already used bare
   `font-mono` throughout and now resolves through the deliberate token instead of the
   browser's generic system-mono stack.
-- Official PDFs, bulletins, forms, and fixed-output documents use Noto Sans through `--brand-font-document` and `font-document`. Forecast, bulletin and outlook PDFs are
+- Official PDFs, bulletins, forms, and fixed-output documents use Noto Sans through `--brand-font-document` and `font-document`; the weather PDFs, except the Climate Bulletin, set their headings in Cabin. Forecast, bulletin and outlook PDFs are
   rendered by FastAPI (WeasyPrint, Noto Sans, `--gm-*` tokens mirrored in
   `src/wxproducts/forecast_pdf.py`); gaa-admin has no in-browser wxproducts print
   layouts left.

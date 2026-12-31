@@ -4442,6 +4442,19 @@ When saving an [access level](passes-reference.md), omit `replaces` to save
 without comparing the previous level. Send the level that was read, or null
 if the code was unused, to reject a conflicting change with 409.
 
+## Security shifts (ADR-0067)
+
+[Posts, patrol rounds, handovers and security reports](guarding-reference.md) use
+`/api/v1/guarding/org/`, an account session, the organisation header and the `guarding`
+entitlement. Every key of the work needs an explicit role grant. An officer reads only
+their own reports (404 for another person's). A shift shows the handover preview
+while it runs and the saved summary afterwards. A new report link requires an open
+incident the caller can read. Closing the incident preserves the link.
+
+A role says what a person may do; the security manager sets at which airports, with
+`PUT /setup/staff/{user_id}`. Records of another airport answer 404, and `GET /people` needs
+`airport`. This product has not been released before, so no client breaks.
+
 ## Operations log (ADR-0067, issue #1874)
 
 Organisation zone only, under `/api/v1/opslog/org/`, acting for `X-Barrels-Organisation`.

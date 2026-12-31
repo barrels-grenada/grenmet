@@ -92,6 +92,12 @@ describe("PairingCodeForm", () => {
     });
     const station = screen.getByLabelText("Station number");
     expect(station).toBeRequired();
+    // Refused, never cut off: a shorter number would be another station.
+    expect(station).not.toHaveAttribute("maxlength");
+    fireEvent.change(station, { target: { value: "1".repeat(65) } });
+    expect(station).toBeInvalid();
+    fireEvent.change(station, { target: { value: "1".repeat(64) } });
+    expect(station).toBeValid();
     fireEvent.change(station, { target: { value: "AWS-1" } });
     await submit();
     const sent = actions.createPairingCodeAction.mock.calls[0]?.[0] as FormData;

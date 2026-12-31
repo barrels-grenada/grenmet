@@ -281,12 +281,11 @@ export function PairingCodeForm({
               autoCapitalize="none"
               autoComplete="off"
               id="device-station"
-              maxLength={64}
               name="station"
-              pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+              pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}"
               required
               spellCheck={false}
-              title="Letters, digits, dots, hyphens and underscores"
+              title="Letters, digits, dots, hyphens and underscores, at most 64"
             />
           </div>
         ) : null}

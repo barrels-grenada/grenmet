@@ -35,6 +35,12 @@ settings are kept in the site's private records.
 
 ## Optional delivery to the station API
 
+Before the first real station, both sides must be up to date: the server on a
+release that checks what a pairing code is for (it answers 412 to a wrong one),
+and this program installed from that release or a later one. Install a test copy
+again even if it shows the same version number: earlier copies did not send what
+the code must be for, so a wrong code was used up.
+
 Follow the [pairing checks](../README.md#station-delivery) before starting.
 Run these commands as the service account with the collector on its path.
 Use one archive per station and put the state file in a private directory.
@@ -65,7 +71,8 @@ The excluded count applies to that run only.
   Status 0 means there was no usable response.
   A 403 or 404 also keeps everything. The run says what it can mean: sending
   switched off on the server, a wrong address, a station out of use, a suspended
-  organisation, or a pairing for another station.
+  organisation, or a pairing for another station. It also says whom to ask.
+  After every failure the run prints the time of the next try in UTC.
 - **Stopped** follows a 401. Exit 3 persists across restarts when the stop is
   saved. If the journal reports a failed save, stop the push timer and free
   space. Obtain a new code for the same organisation and station and run
@@ -83,8 +90,8 @@ The excluded count applies to that run only.
   ```
 
 - **Damaged time** means a reading in the archive has no usable time. It is
-  named once in the journal, stays in the archive with that reason and is not
-  sent. All others go on, and so does the heartbeat.
+  named once in the journal, also with `--since`, stays in the archive with that
+  reason and is not sent. All others go on, and so does the heartbeat.
 - **Older than 90 days** readings are never sent, because the API does not take
   them. They stay in the archive and count as pending.
 - **Clock ahead** readings stay pending until they are within the upload

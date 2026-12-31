@@ -12,7 +12,7 @@ import warnings
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
@@ -85,6 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--station-id", type=int, required=True, help="station ID in the archive"
     )
     pair.add_argument("--replace", action="store_true")
+    pair.add_argument(
+        "--change-station-id",
+        action="store_true",
+        help="with --replace: accept another archive station ID than before",
+    )
     push = subcommands.add_parser("push", help="deliver waiting station readings once")
     push.add_argument("--store", type=Path, required=True)
     push.add_argument("--since", help="inclusive ISO timestamp with timezone")
@@ -219,6 +224,15 @@ def _pair(args: argparse.Namespace, old: Device | None) -> int:
                 file=sys.stderr,
             )
             return 1
+        known = old.archive_station_id
+        if known not in (None, args.station_id) and not args.change_station_id:
+            print(
+                f"This station was paired with archive station ID {known}, not "
+                f"{args.station_id}. Check --station-id. If the archive really has "
+                "the new ID, add --change-station-id. The code was not used.",
+                file=sys.stderr,
+            )
+            return 1
         # The receipts in the archive hold the address as it was first written.
         client.url = old.url
     with warnings.catch_warnings():
@@ -301,7 +315,6 @@ def _push(
                 print("Waiting for retry.")
                 return 0
             queue = Queue(db, since, station_id)
-            queue.set_aside_damaged()
             if not upload_wait:
                 try:
                     queue.drain(client, device, clock())
@@ -351,7 +364,17 @@ def _push(
             device.upload_limited = False
             device.heartbeat_retry_at = 0
         _save(args.state_file, device)
-        print(f"Retry scheduled (status {failures[0].status}).", file=sys.stderr)
+        next_try = datetime.fromtimestamp(
+            device.retry_at
+            if upload_error or not upload_wait
+            else device.heartbeat_retry_at,
+            UTC,
+        )
+        print(
+            f"Retry scheduled (status {failures[0].status}). "
+            f"Next try after {next_try:%Y-%m-%d %H:%M:%S} UTC.",
+            file=sys.stderr,
+        )
         if words := PUSH_WORDS.get(failures[0].status):
             print(f"{words} Readings are kept.", file=sys.stderr)
         return 1

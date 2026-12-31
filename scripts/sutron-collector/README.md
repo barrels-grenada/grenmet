@@ -97,7 +97,9 @@ what a refusal can mean:
 - **412** — The code is for something else or for another station. With
   `--replace` it must be for the station that is paired now.
 
-Use `--replace` when pairing again with an existing state file.
+Use `--replace` when pairing again with an existing state file. Give the same
+`--station-id` as before: another one is refused before the code is used. If the
+archive really has a new ID, add `--change-station-id`.
 
 ### Move or replace an archive
 

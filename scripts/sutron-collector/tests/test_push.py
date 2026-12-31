@@ -387,7 +387,7 @@ def test_a_refused_push_says_what_it_can_mean(
     station.status = station.beat_status = status
     assert station.push() == 1
     error = capsys.readouterr().err
-    assert words in error and "Readings are kept" in error
+    assert words in error and "Readings are kept" in error and "Ask the" in error
     station.status = 404
     assert station.pair("--replace") == 1
     assert "switched off" in capsys.readouterr().err
@@ -398,18 +398,24 @@ def test_a_refused_push_says_what_it_can_mean(
     ["", "5", "damaged", "2026-01-01", "2026-13-01T00:00:00+00:00"]
     + ["2026-01-01T00:00:00", "20260101T000000+00:00"],
 )
+@pytest.mark.parametrize("since", [(), ("--since", "2026-01-01T00:01:00Z")])
 @pytest.mark.parametrize("good", [False, True])
 def test_a_damaged_time_is_reported_once_and_the_station_stays_in_contact(
-    station: Station, time: str, good: bool, capsys: pytest.CaptureFixture[str]
+    station: Station,
+    time: str,
+    good: bool,
+    since: tuple[str, ...],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     station.poll(0)
     with closing(sqlite3.connect(station.archive)) as db, db:
         db.execute("UPDATE observations SET observed_at = ?", (time,))
     if good:
         station.poll(1)
-    assert station.pair() == station.push() == 0
-    error = capsys.readouterr().err
-    assert f"set aside AT {time!r} (damaged time)" in error
+    assert station.pair() == station.push(*since) == 0
+    output = capsys.readouterr()
+    assert f"set aside AT {time!r} (damaged time)" in output.err
+    assert ("excluded=0" in output.out) == bool(since)
     assert station.beats[-1]["pending_count"] == 0
     assert len(station.saved) == good
     assert station.push() == 0
@@ -418,6 +424,35 @@ def test_a_damaged_time_is_reported_once_and_the_station_stays_in_contact(
     with closing(sqlite3.connect(station.archive)) as db:
         kept = db.execute("SELECT count(*) FROM observations").fetchone()
     assert kept == (1 + good,)
+
+
+def test_replacement_refuses_another_archive_station_id_unless_told(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert station.pair() == 0
+    state = station.state.read_bytes()
+    assert station.pair("--replace", "--station-id", "11") == 1
+    error = capsys.readouterr().err
+    assert "ID 1, not 11" in error and "not used" in error
+    assert len(station.calls) == 1 and station.state.read_bytes() == state
+    again = ("--replace", "--station-id", "11", "--change-station-id")
+    assert station.pair(*again) == 0
+    assert json.loads(station.state.read_text())["archive_station_id"] == 11
+
+
+def test_a_wait_says_when_the_next_try_is(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    station.status = 429
+    station.headers = {"Retry-After": "7200"}
+    assert station.push() == 1
+    assert "Next try after 2026-01-02 02:00:00 UTC" in capsys.readouterr().err
+    station.beat_status = 503
+    station.headers = {"Retry-After": "600"}
+    assert station.push() == 1
+    assert "Next try after 2026-01-02 00:10:00 UTC" in capsys.readouterr().err
 
 
 def test_replacement_for_another_address_leaves_the_code_unused(

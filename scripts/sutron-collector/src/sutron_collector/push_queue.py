@@ -35,8 +35,11 @@ DAMAGED = "damaged time"
 def sound_time(value: object) -> bool:
     """A time with a zone, as the archive writes it."""
     try:
-        return datetime.fromisoformat(value).utcoffset() is not None  # type: ignore[arg-type]
-    except TypeError, ValueError:
+        return (
+            isinstance(value, str)
+            and datetime.fromisoformat(value).utcoffset() is not None
+        )
+    except ValueError:
         return False
 
 
@@ -95,9 +98,11 @@ class Queue:
         self.early: set[str] = set()
         self.where = WAITING
         self.params: tuple[int | str, ...] = (station_id,)
+        if since and since.utcoffset() is None:
+            raise ValueError
+        # Before the date filter, which such a reading would drop without a word.
+        self.set_aside_damaged()
         if since:
-            if since.utcoffset() is None:
-                raise ValueError
             self.params = (station_id, since.isoformat())
             excluded = db.execute(
                 "SELECT count(*) "

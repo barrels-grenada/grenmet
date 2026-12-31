@@ -24,9 +24,9 @@ PAIR_WORDS = {
     0: "No usable answer. Check the API address and the connection. The code may have "
     "been used: if it is refused next time, ask for a new one.",
     401: "The server does not know this code. Check that all of it was entered.",
-    403: "The organisation is suspended. The code was not used.",
+    403: "The organisation is suspended. The code was not used. Ask the server owner.",
     404: "The API address may be wrong, or the server has pairing switched off. The "
-    "code was not used.",
+    "code was not used. Ask the server owner.",
     409: "The code was already used. Ask for a new one.",
     410: "The code expired or was cancelled. Ask for a new one.",
     412: "The code is for something else or for another station. It was not used.",
@@ -35,9 +35,10 @@ PAIR_WORDS = {
 PUSH_WORDS = {
     0: "No usable answer from the server. Check the connection.",
     403: "The server refuses this station. It may be out of use, its organisation "
-    "suspended, or the pairing made for something else.",
+    "suspended, or the pairing made for something else. Ask the person who made the "
+    "pairing code.",
     404: "The server may have sending switched off, the API address may be wrong, or "
-    "the pairing may be for another station.",
+    "the pairing may be for another station. Ask the server owner.",
     429: "The server asks to wait.",
 }
 

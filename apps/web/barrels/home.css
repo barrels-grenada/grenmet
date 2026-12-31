@@ -182,6 +182,17 @@ main.home {
     animation-range: 0 45rem;
   }
 }
+/* Work with us and Services: taller, so the pictures stay clear of the text.
+   The lead and the button stand where the home page
+   has its search field. */
+.home-hero:has(> .hero-side) {
+  min-height: 27rem;
+}
+.hero-side {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
 .store-search {
   position: relative;
   width: 100%;
@@ -981,7 +992,15 @@ main.home {
     grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
   }
 }
+@media (min-width: 64rem) {
+  .home-hero:has(> .hero-side) {
+    min-height: 29.5rem;
+  }
+}
 @media not all and (min-width: 22.5rem) {
+  .home-hero:has(> .hero-side) {
+    min-height: 31rem;
+  }
   .title-backdrop .floater:nth-child(3) {
     display: none;
   }

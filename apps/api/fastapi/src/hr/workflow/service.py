@@ -598,6 +598,8 @@ async def apply_workflow_action(
         select(WorkflowInstance)
         .where(WorkflowInstance.id == workflow_instance_id)
         .with_for_update()
+        # The route loaded it before this waited: somebody may have decided since.
+        .execution_options(populate_existing=True)
     )
     workflow_instance, steps = await read_workflow_instance_details(
         session=session,

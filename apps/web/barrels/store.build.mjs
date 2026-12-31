@@ -325,7 +325,7 @@ ${text}</a>
 </${element}>`;
 };
 
-const iconHtml = ({ icon, tone }) => {
+export const iconHtml = ({ icon, tone }) => {
   if (!ICONS[icon]) throw new Error(`No icon named ${icon}`);
   return `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
 };

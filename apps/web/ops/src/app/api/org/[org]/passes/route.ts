@@ -3,6 +3,7 @@ import { keptTextPage } from "@/lib/kept-text";
 import { applySchema } from "@/lib/passes/inputs";
 import { aboutQuery } from "@/lib/passes/pages";
 import { apply } from "@/lib/passes/steps";
+import { oneBreak } from "@/lib/step-route";
 import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export async function POST(
   return handleAction(
     request,
     Promise.resolve({ org }),
-    applySchema,
+    oneBreak(applySchema),
     "pass-new",
     apply,
     back,

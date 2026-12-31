@@ -1,7 +1,7 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
-import type { z } from "zod";
+import { z } from "zod";
 import { handleAction } from "@/lib/action-route";
 import type { ActionResult } from "@/lib/actions";
 import { keptTextPage } from "@/lib/kept-text";
@@ -14,6 +14,21 @@ type Post = (
   id: string,
   back: string
 ) => Promise<Response>;
+
+/** A form posts a line break as two characters; the field and the API count one. */
+const joinBreaks = (raw: unknown): unknown =>
+  raw && typeof raw === "object"
+    ? Object.fromEntries(
+        Object.entries(raw).map(([name, value]) => [
+          name,
+          typeof value === "string" ? value.replace(/\r\n?/gu, "\n") : value,
+        ])
+      )
+    : raw;
+
+/** The schema, reading line breaks as the field counted them. */
+export const oneBreak = <S extends z.ZodType>(schema: S) =>
+  z.preprocess(joinBreaks, schema);
 
 /** One step on one record: its form, its notice and what it does. */
 export const post =
@@ -31,7 +46,7 @@ export const post =
     handleAction(
       request,
       Promise.resolve({ org }),
-      schema,
+      oneBreak(schema),
       form,
       (token, slug, input) => run(token, slug, id, input),
       back,

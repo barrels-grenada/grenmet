@@ -2,6 +2,7 @@ import { handleAction } from "@/lib/action-route";
 import { keptTextPage } from "@/lib/kept-text";
 import { nothingSchema } from "@/lib/passes/inputs";
 import { returnVisitor } from "@/lib/passes/steps";
+import { oneBreak } from "@/lib/step-route";
 import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export async function POST(
   return handleAction(
     request,
     Promise.resolve({ org }),
-    nothingSchema,
+    oneBreak(nothingSchema),
     "visitor-return",
     (token, slug) => returnVisitor(token, slug, id),
     back,

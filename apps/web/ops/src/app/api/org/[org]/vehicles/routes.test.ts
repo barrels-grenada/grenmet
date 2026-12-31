@@ -43,4 +43,12 @@ describe("a step on a vehicle with scripts off", () => {
       "Pulls to the left"
     );
   });
+
+  it("takes a reason of full length with line breaks", async () => {
+    const reason = `${"a".repeat(999)}\r\n${"b".repeat(1000)}`;
+    await send(vehicleStep, "vehicles", "retire", { reason });
+    expect(writes).toMatchObject([
+      { body: { reason: reason.replace("\r\n", "\n") } },
+    ]);
+  });
 });

@@ -2,6 +2,7 @@ import { handleAction } from "@/lib/action-route";
 import { keptTextPage } from "@/lib/kept-text";
 import { levelSchema } from "@/lib/passes/inputs";
 import { saveLevel } from "@/lib/passes/steps";
+import { oneBreak } from "@/lib/step-route";
 import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export async function POST(
   return handleAction(
     request,
     Promise.resolve({ org }),
-    levelSchema,
+    oneBreak(levelSchema),
     "pass-level",
     saveLevel,
     back,

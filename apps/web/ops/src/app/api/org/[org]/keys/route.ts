@@ -2,6 +2,7 @@ import { handleAction } from "@/lib/action-route";
 import { newKeySchema } from "@/lib/fleet/key-inputs";
 import { addKey } from "@/lib/fleet/keys";
 import { keptTextPage } from "@/lib/kept-text";
+import { oneBreak } from "@/lib/step-route";
 import { typedField } from "@/lib/typed-fields";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export async function POST(
   return handleAction(
     request,
     Promise.resolve({ org }),
-    newKeySchema,
+    oneBreak(newKeySchema),
     "key-new",
     addKey,
     back,

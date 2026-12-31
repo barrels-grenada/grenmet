@@ -70663,7 +70663,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
             }

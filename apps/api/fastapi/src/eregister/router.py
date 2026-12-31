@@ -1506,7 +1506,10 @@ async def put_station_sending(
         403: {"model": ApiError, "description": "Wrong purpose or suspended owner"},
         404: {"model": ApiError, "description": "Wrong binding or uploads disabled"},
         413: {"model": ApiError, "description": "Too many readings or bytes"},
-        422: {"model": ApiError, "description": "Invalid batch or reading"},
+        422: {
+            "model": ValidationErrorResponse,
+            "description": "Invalid batch or reading",
+        },
         429: {"model": RateLimitedBody, "description": "Wait for Retry-After"},
         503: {"model": ApiError, "description": "Database unavailable, retry later"},
     },

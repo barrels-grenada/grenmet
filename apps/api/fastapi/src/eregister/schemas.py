@@ -14,6 +14,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from src.auth import shown_names
 from src.models import BaseModel, UtcDateTime, datetime_to_gmt_str
@@ -43,8 +44,15 @@ class StationReading(BaseModel):
         # The time is part of the reading's permanent key.
         observed_at = device_timestamp(value)
         now = datetime.now(UTC)
-        if not now - timedelta(days=90) <= observed_at <= now + timedelta(minutes=10):
-            raise ValueError("Reading outside the upload window")
+        if observed_at < now - timedelta(days=90):
+            raise PydanticCustomError(
+                "reading_too_old", "Reading is more than 90 days old."
+            )
+        if observed_at > now + timedelta(minutes=10):
+            raise PydanticCustomError(
+                "reading_too_early",
+                "Reading is more than 10 minutes ahead of the server clock.",
+            )
         return observed_at.astimezone(UTC)
 
 

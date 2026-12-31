@@ -502,8 +502,6 @@ async def test_one_bad_reading_refuses_the_whole_batch_and_can_be_isolated(
     assert (await upload()).status_code == 422
     for bad in (
         _reading(observed_at=now.replace(tzinfo=None).isoformat()),
-        _reading(observed_at=(now - timedelta(days=91)).isoformat()),
-        _reading(observed_at=(now + timedelta(minutes=11)).isoformat()),
         _reading(observed_at=int(now.timestamp())),
         _reading(observed_at=f"{now:%Y-%m-%dT%H:%M:%S}.1234567Z"),
         _reading(observed_at=f"{now - timedelta(hours=4):%Y-%m-%dT%H:%M:%S}-03:60"),
@@ -525,6 +523,24 @@ async def test_one_bad_reading_refuses_the_whole_batch_and_can_be_isolated(
         assert (await upload(bad)).status_code == 422
     assert not (await register_db.execute(ROWS)).all()
     _receipt(await upload(good), 1, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("offset", "error_type"),
+    [
+        (timedelta(days=-91), "reading_too_old"),
+        (timedelta(minutes=11), "reading_too_early"),
+    ],
+)
+async def test_upload_time_errors_identify_the_reading(
+    upload, offset: timedelta, error_type: str
+) -> None:
+    observed_at = (datetime.now(UTC) + offset).isoformat()
+    response = await upload(_reading(), _reading(observed_at=observed_at))
+    assert response.status_code == 422
+    [error] = response.json()["errors"]
+    assert error["type"] == error_type
+    assert error["loc"] == ["body", "readings", 1, "observed_at"]
 
 
 async def test_count_and_stream_size_are_bounded_before_row_validation(

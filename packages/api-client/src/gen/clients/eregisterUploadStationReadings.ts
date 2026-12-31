@@ -14,6 +14,7 @@ import type { ApiError } from "../models/ApiError.js";
 import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { StationReadingBatch } from "../models/StationReadingBatch.js";
 import type { StationReadingReceipt } from "../models/StationReadingReceipt.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterUploadStationReadingsResponses = {
   "200": StationReadingReceipt;
@@ -21,7 +22,7 @@ type EregisterUploadStationReadingsResponses = {
   "403": ApiError;
   "404": ApiError;
   "413": ApiError;
-  "422": ApiError;
+  "422": ValidationErrorResponse;
   "429": ApiError | ErrorMessage;
   "503": ApiError;
 };

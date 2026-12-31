@@ -5,12 +5,12 @@ from datetime import UTC, date, datetime
 
 import sqlalchemy as sa
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect
 
-from src.exceptions import AppValidationError
 from src.organisations.push_agents_router import UploadDevice
 
 from .exceptions import (
@@ -64,8 +64,15 @@ async def read_batch(request: Request) -> StationReadingBatch:
         raise UploadCutOffError() from None
     try:
         return StationReadingBatch.model_validate_json(body)
-    except ValidationError:
-        raise AppValidationError("Invalid station readings") from None
+    except ValidationError as exc:
+        raise RequestValidationError(
+            [
+                {**error, "loc": ("body", *error["loc"])}
+                for error in exc.errors(
+                    include_url=False, include_context=False, include_input=False
+                )
+            ]
+        ) from None
 
 
 async def _used_today(register: AsyncSession, device_id: str, day: date) -> int:

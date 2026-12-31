@@ -33,6 +33,11 @@ an instant and tag stays, so a value sent with a stolen token would stand before
 one. `device_id` tells which device sent it. These rows never enter the manual register, the decoded
 observation store, WIS2, public pages or messages.
 
+An out-of-window `observed_at` rejects the batch with 422. In `errors`,
+`reading_too_early` means more than 10 minutes ahead of the server clock and can
+be retried later. `reading_too_old` means more than 90 days old. The `loc` of
+either error is `["body", "readings", index, "observed_at"]`, with a zero-based index.
+
 **Open retention decision.** GMS must specify how long to keep raw readings.
 The 90-day upload window limits the age at intake only. There is no deletion job.
 Tests live in `tests/test_eregister_station_readings.py`.

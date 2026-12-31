@@ -51,9 +51,12 @@ def _report(hour: datetime = OBSERVED, **changes: str) -> bytes:
     return seen_tests._bufr(encode.wis2_csv(row), **{**other, **changes})
 
 
+# Before ``watch``, which changes the register that this fixture makes.
+pytestmark = pytest.mark.usefixtures("send_client")
+
+
 @pytest.fixture
 async def watch(
-    send_client: seen_tests.Client,  # noqa: ARG001 - the register database
     db_async: AsyncSession,
     observer: User,
 ) -> User:
@@ -63,14 +66,10 @@ async def watch(
     )
     await db_async.commit()
     flag_service.clear_cache()
-    await _station(
-        "sends_enabled = false, schedule = 'hybrid', manual_hours_utc = '{12,13}'"
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET sends_enabled = false, schedule = 'hybrid', manual_hours_utc = '{12,13}'"
     )
     return observer
-
-
-async def _station(changes: str) -> None:
-    await send_tests.register_exec(f"UPDATE observations.stations SET {changes}")  # noqa: S608
 
 
 async def _look(
@@ -205,14 +204,18 @@ async def test_a_network_that_cannot_be_read_is_told_once_and_never_as_missing(
 
 
 @pytest.mark.parametrize("off", ["sending", "station", "flag"])
-@pytest.mark.usefixtures("watch")
+@pytest.mark.usefixtures("send_client", "watch")
 async def test_it_asks_nothing_when_it_has_nothing_to_watch(
     db_async: AsyncSession, network: Network, off: str
 ) -> None:
     if off == "sending":
-        await _station("sends_enabled = true")
+        await send_tests.register_exec(
+            "UPDATE observations.stations SET sends_enabled = true"
+        )
     elif off == "station":
-        await _station("active = false")
+        await send_tests.register_exec(
+            "UPDATE observations.stations SET active = false"
+        )
     else:
         await db_async.execute(
             update(FeatureFlag)
@@ -230,7 +233,9 @@ async def test_sending_that_starts_during_the_look_ends_it(
     watch: User, db_async: AsyncSession, network: Network
 ) -> None:
     async def during() -> None:
-        await _station("sends_enabled = true")
+        await send_tests.register_exec(
+            "UPDATE observations.stations SET sends_enabled = true"
+        )
 
     network.during = during
     assert await _look(db_async, network) == 0
@@ -245,7 +250,9 @@ async def test_only_hours_after_sending_went_off_are_watched(
     network: Network,
 ) -> None:
     """The hours before belong to the other look."""
-    await _station("sends_enabled = true, schedule = 'manual'")
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET sends_enabled = true, schedule = 'manual'"
+    )
     await seen_tests._switch(send_client[0], False)
     # Midway into an hour, whatever the clock says: the next hour is the first.
     first = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) + timedelta(

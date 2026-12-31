@@ -13,7 +13,7 @@ import {
   PayrollSection,
 } from "@/components/payroll-config";
 import { grenadaDay } from "@/lib/approval-time";
-import { loadMyPermissionKeys, mayDo } from "@/lib/hr-access";
+import { loadMyPermissionKeys, mayDoForOthers } from "@/lib/hr-access";
 import { loadPayPeriods, PAY_PERIODS_PER_PAGE } from "@/lib/hr-payroll-periods";
 import { loadPayCalendars, loadPayDepartments } from "@/lib/hr-payroll-work";
 import { formatRecordDate } from "@/lib/my-record-format";
@@ -53,7 +53,7 @@ export default async function PayrollPage({
     loadPayPeriods(accessToken, organisation.id, page),
     loadMyPermissionKeys(accessToken),
   ]);
-  const canPrepare = mayDo(access, "hr.payroll.prepare");
+  const canPrepare = mayDoForOthers(access, "hr.payroll.prepare");
 
   return (
     <OrganisationPage account={gate.account}>

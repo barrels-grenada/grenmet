@@ -7,7 +7,7 @@ import {
   PayrollReadProblem,
   PayrollSection,
 } from "@/components/payroll-config";
-import { loadMyPermissionKeys, mayDo } from "@/lib/hr-access";
+import { loadMyPermissionKeys, mayDoForOthers } from "@/lib/hr-access";
 import { loadExportSettings } from "@/lib/hr-payroll-config";
 import { BANK_COLUMN, GL_ACCOUNT } from "@/lib/pay-export-words";
 
@@ -75,7 +75,7 @@ export default async function ExportSettingsPage({ params }: ExportProps) {
               ))}
             </dl>
           </PayrollSection>
-          {mayDo(access, "hr.payroll.rates.manage") ? (
+          {mayDoForOthers(access, "hr.payroll.rates.manage") ? (
             <PayrollSection id="change-heading" title="Change them">
               <ExportSettingsForm
                 accounts={load.data.gl_accounts}

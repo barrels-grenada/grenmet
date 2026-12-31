@@ -202,6 +202,9 @@ tax, NIS or bank field exists in any request, response or export.
 `periods/{id}/payslips` and another person's `payslips/{id}/pdf` answer 403 `code="step_up_required"`
 to a holder of the key without a fresh step-up (checked after the permission, so a person without
 the key is refused as before). Own payslips and `me/deductions` need two-step sign-in only.
+Changing pay asks for the same (`view_pay`) step-up: `POST rates`, `basic-pay`, `tax-tables`,
+`social-insurance-schemes`, `deduction-types`, `employee-deductions`, `periods/{id}/issue-approval` and
+`periods/{id}/table-state-refresh`, and `PUT statutory-tables/{kind}/{id}/state` and `export-settings`.
 
 ### Payroll payslips and files (slice 4)
 

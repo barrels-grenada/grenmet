@@ -38,6 +38,7 @@ const refused = { ok: false as const, reason: "not-granted" as const };
 
 function holds(...keys: string[]) {
   vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    forEveryone: new Set(keys),
     keys: new Set(keys),
     ok: true,
     superuser: false,

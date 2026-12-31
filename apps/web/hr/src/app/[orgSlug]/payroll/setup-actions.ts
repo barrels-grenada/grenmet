@@ -17,9 +17,17 @@ import {
   savePayProfile,
   setTableState,
 } from "@/lib/hr-payroll-setup";
-import { loadPayDepartments, payRefusal } from "@/lib/hr-payroll-work";
+import {
+  loadPayDepartments,
+  payFailure,
+  wantsCode,
+} from "@/lib/hr-payroll-work";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
-import { writeFailureMessage } from "@/lib/hr-setup-write";
+import {
+  confirmStepUp,
+  parseStepUpCode,
+  STEP_UP_MESSAGES,
+} from "@/lib/hr-step-up";
 import { formText, openAction, refused } from "@/lib/organisation-action";
 import { isUuid } from "@/lib/page-query";
 import { GL_ACCOUNT } from "@/lib/pay-export-words";
@@ -33,8 +41,13 @@ import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot change payroll in this organisation.";
 const NOT_CHECKED = "We could not check this just now. Try again.";
-const CONFIRM_AGAIN =
-  "Your confirmation has run out. Load the page again and enter a new code first.";
+/** The form then asks for the code, so that nothing typed is lost. */
+const CONFIRM_AGAIN: SetupFormState = {
+  code: true,
+  message:
+    "Not saved: your confirmation has run out. Enter a new code below and save again. To use a passkey, load the page again.",
+  status: "error",
+};
 const TABLE_MOVED =
   "Not done: this table has changed since you opened the page. Load the page again and look at it once more.";
 const SLOW =
@@ -82,6 +95,8 @@ function readTable(data: FormData) {
       };
 }
 
+type Read<Body> = Body | string | typeof CONFIRM_AGAIN;
+
 /**
  * One save of the payroll set-up: the account and the organisation first, then the
  * fields, then the API, which decides who may and checks two-step verification.
@@ -96,11 +111,11 @@ async function save<Body>(
   }: {
     done: string;
     noun: string;
-    /** The body, or the sentence about what is wrong with the fields. */
+    /** The body, or what to answer: mostly what is wrong with the fields. */
     read: (
       organisationId: string,
       token: string
-    ) => Body | string | Promise<Body | string>;
+    ) => Read<Body> | Promise<Read<Body>>;
     write: (token: string, body: Body) => Promise<WriteOutcome<unknown>>;
   }
 ): Promise<SetupFormState> {
@@ -114,16 +129,33 @@ async function save<Body>(
     return opened.state;
   }
   const { accessToken, organisation } = opened;
+  const typed = formText(data, "step_up_code");
+  if (typed) {
+    // Its own name: a table has a code too.
+    const answer = new FormData();
+    answer.set("code", typed);
+    const code = parseStepUpCode(answer);
+    const result = code
+      ? await confirmStepUp(accessToken, code, "view_pay")
+      : "malformed";
+    if (result !== "verified") {
+      return { ...CONFIRM_AGAIN, message: STEP_UP_MESSAGES[result] };
+    }
+  }
   const body = await read(organisation.id, accessToken);
   if (typeof body === "string") {
     return refused(body);
   }
-  const outcome = await write(accessToken, body);
+  if (body === CONFIRM_AGAIN) {
+    return CONFIRM_AGAIN;
+  }
+  const outcome = await write(accessToken, body as Body);
+  if (wantsCode(outcome)) {
+    return CONFIRM_AGAIN;
+  }
   if (!outcome.ok) {
     return refused(
-      outcome.reason === "unavailable"
-        ? SLOW
-        : payRefusal(writeFailureMessage(outcome, noun))
+      outcome.reason === "unavailable" ? SLOW : payFailure(outcome, noun)
     );
   }
   revalidatePath(`/${organisation.slug}/payroll`, "layout");
@@ -404,7 +436,7 @@ async function ownAmountProblem(
   token: string,
   organisationId: string,
   typeId: string
-): Promise<string | null> {
+): Promise<string | typeof CONFIRM_AGAIN | null> {
   const tables = await loadStatutoryTables(token, organisationId);
   if (!tables.ok) {
     return tables.reason === "step-up" ? CONFIRM_AGAIN : NOT_CHECKED;

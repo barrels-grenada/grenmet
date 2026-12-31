@@ -41,6 +41,7 @@ const provenance = {
 
 function holds(...keys: string[]) {
   vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    forEveryone: new Set(keys),
     keys: new Set(keys),
     ok: true,
     superuser: false,

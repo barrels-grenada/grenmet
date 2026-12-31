@@ -108,6 +108,15 @@ export function PaySetupForm({
     >
       <HiddenFields values={{ org_slug: orgSlug, ...hidden }} />
       {children}
+      {state.code ? (
+        <PayField
+          autoComplete="one-time-code"
+          inputMode="numeric"
+          label="Authenticator code"
+          name="step_up_code"
+          required
+        />
+      ) : null}
       <Button
         className="min-h-11 w-fit aria-disabled:opacity-50"
         disabled={pending}

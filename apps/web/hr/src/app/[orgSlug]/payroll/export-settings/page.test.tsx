@@ -27,6 +27,7 @@ const params = (orgSlug: string) => ({ params: Promise.resolve({ orgSlug }) });
 
 function holds(...keys: string[]) {
   vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    forEveryone: new Set(keys),
     keys: new Set(keys),
     ok: true,
     superuser: false,

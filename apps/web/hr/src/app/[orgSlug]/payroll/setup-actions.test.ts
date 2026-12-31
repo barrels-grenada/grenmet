@@ -70,6 +70,8 @@ const DEDUCTION = {
 };
 
 const asked = vi.fn();
+const codes = vi.fn();
+const STEP_UP = "http://localhost:8000/api/v1/auth/sessions/me/step-up";
 let status = 409;
 let tables: () => Response;
 
@@ -498,7 +500,66 @@ describe("a save of the payroll set-up", () => {
         { status: 403 }
       );
     const state = await setTableStateAction(SETUP_FORM_IDLE, fields(STATE));
-    expect(state.message).toContain("enter a new code first");
+    expect(state.code).toBe(true);
+    expect(state.message).toContain("Enter a new code below");
     expect(asked).not.toHaveBeenCalled();
+  });
+
+  describe("when a change needs a new code", () => {
+    let result = 200;
+
+    beforeEach(() => {
+      server.use(
+        http.post(STEP_UP, async ({ request }) => {
+          codes(await request.json());
+          return HttpResponse.json(
+            {
+              expires_at: "2026-12-16T10:10:00Z",
+              step_up_verified_at: "2026-12-16T10:00:00Z",
+            },
+            { status: result }
+          );
+        }),
+        http.post(`${BASE}/basic-pay`, () => {
+          asked();
+          return HttpResponse.json(
+            { code: "step_up_required", detail: "Confirm", errors: [] },
+            { status: 403 }
+          );
+        })
+      );
+      codes.mockClear();
+      result = 200;
+    });
+
+    it("asks for it in the form", async () => {
+      const state = await recordBasicPayAction(SETUP_FORM_IDLE, fields(BASIC));
+      expect(state).toMatchObject({ code: true, status: "error" });
+      expect(codes).not.toHaveBeenCalled();
+    });
+
+    it("checks a typed code before it saves", async () => {
+      await recordBasicPayAction(
+        SETUP_FORM_IDLE,
+        fields({ ...BASIC, step_up_code: "123 456" })
+      );
+      expect(codes).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "123456" })
+      );
+      expect(asked).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["12", 200],
+      ["123456", 403],
+    ])("does not save with the code %s (%i)", async (code, answer) => {
+      result = answer;
+      const state = await recordBasicPayAction(
+        SETUP_FORM_IDLE,
+        fields({ ...BASIC, step_up_code: code })
+      );
+      expect(state).toMatchObject({ code: true, status: "error" });
+      expect(asked).not.toHaveBeenCalled();
+    });
   });
 });

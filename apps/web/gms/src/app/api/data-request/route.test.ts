@@ -42,6 +42,7 @@ const valid = {
   dataFormat: "csv",
   intendedUse: "academic",
   consent: true,
+  account: "ada",
 };
 
 function request(body: unknown) {
@@ -141,6 +142,15 @@ describe("POST /api/data-request", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
       error: expect.stringContaining("Nothing was sent"),
+    });
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
+  });
+
+  it("answers 409 for a page that does not say whose form it is", async () => {
+    const response = await POST(request({ ...valid, account: undefined }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: expect.stringContaining("opened before an update"),
     });
     expect(contactSendMyDataRequest).not.toHaveBeenCalled();
   });

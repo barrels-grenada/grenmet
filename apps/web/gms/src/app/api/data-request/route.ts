@@ -60,6 +60,10 @@ async function readSignedIn(): Promise<{
   }
 }
 
+/** A page from before the form named its account: nobody can say whose text it holds. */
+const OLD_PAGE =
+  "Nothing was sent: this page was opened before an update. Copy what you want to keep, then reload the page.";
+
 /** The account the form was drawn for; null for a page from before it was sent along. */
 function accountOfForm(body: unknown): string | null {
   const account =
@@ -70,7 +74,7 @@ function accountOfForm(body: unknown): string | null {
 /**
  * Climate data request endpoint. Needs a Barrels account (#4067): the name and
  * email come from the account on the server, not from the form. The form only says
- * which account it showed: 409 when another one is signed in now. Validates the
+ * which account it showed: 409 when it names none or another one is signed in now. Validates the
  * body and forwards it to FastAPI's `me`-zone route, which stores it,
  * rate-limits, emails the GMS inbox and confirms to the requester.
  */
@@ -101,18 +105,18 @@ export async function POST(request: Request) {
     return read.response;
   }
   const body = read.body;
-  const shown = accountOfForm(body);
-  if (shown && shown !== signedIn.account) {
-    return NextResponse.json(
-      { ok: false, error: OTHER_ACCOUNT },
-      { status: 409 }
-    );
-  }
   const parsed = dataRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input." },
       { status: 400 }
+    );
+  }
+  const shown = accountOfForm(body);
+  if (shown !== signedIn.account) {
+    return NextResponse.json(
+      { ok: false, error: shown ? OTHER_ACCOUNT : OLD_PAGE },
+      { status: 409 }
     );
   }
   const data = parsed.data;

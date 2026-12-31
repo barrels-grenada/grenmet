@@ -253,6 +253,7 @@ function DataRequestFields({
 }) {
   const hydrated = useHydrated();
   const [state, setState] = useState<FormState>({ status: "idle" });
+  const [signedOut, setSignedOut] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   function fail(message: string) {
@@ -264,6 +265,7 @@ function DataRequestFields({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    setSignedOut(false);
     const parsed = dataRequestSchema.safeParse(readForm(form));
     if (!parsed.success) {
       fail(parsed.error.issues[0]?.message ?? "Please check the form.");
@@ -277,8 +279,12 @@ function DataRequestFields({
         body: JSON.stringify({ ...parsed.data, account: account.id }),
       });
       if (res.status === 401) {
-        // The session ended while the form was open: back to the sign-in step.
-        window.location.assign("/auth/start?returnTo=/climate/data-request");
+        // Leaving the page would lose what they wrote, so the sign-in opens beside it.
+        // The server refuses the request when another account comes back.
+        setSignedOut(true);
+        fail(
+          "Nothing was sent, because you are signed out. What you wrote is still here. Sign in with the same account in a new tab, then come back to this tab and send again."
+        );
         return;
       }
       if (!res.ok) {
@@ -478,6 +484,17 @@ function DataRequestFields({
           {state.message}
         </p>
       )}
+      {signedOut ? (
+        <Button asChild variant="outline">
+          <a
+            href="/auth/start?returnTo=/climate/data-request"
+            rel="noopener"
+            target="_blank"
+          >
+            Sign in (opens a new tab)
+          </a>
+        </Button>
+      ) : null}
     </form>
   );
 }

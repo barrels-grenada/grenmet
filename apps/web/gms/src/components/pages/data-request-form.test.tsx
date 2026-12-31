@@ -223,6 +223,33 @@ describe("DataRequestForm", () => {
     );
   });
 
+  it("keeps what was written when the person is signed out meanwhile", async () => {
+    const other = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ signInRequired: true }, { status: 401 })
+      )
+      .mockResolvedValueOnce(Response.json({ ok: true }, { status: 202 }));
+    await renderSignedIn(other);
+    const user = userEvent.setup();
+    await fillValidForm(user);
+    await user.click(screen.getByLabelText(CONSENT_LABEL));
+    const send = screen.getByRole("button", { name: "Send request" });
+    await user.click(send);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nothing was sent, because you are signed out"
+    );
+    expect(
+      screen.getByRole("link", { name: "Sign in (opens a new tab)" })
+    ).toHaveAttribute("target", "_blank");
+    expect(screen.getByLabelText("Purpose of the request")).toHaveValue(
+      "Rainfall trends for a flood study."
+    );
+
+    await user.click(send);
+    expect(await screen.findByRole("status")).toHaveTextContent("Thank you");
+  });
+
   it("shows the server's message when sending fails", async () => {
     const other = vi
       .fn()

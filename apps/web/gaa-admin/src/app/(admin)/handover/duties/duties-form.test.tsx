@@ -127,7 +127,8 @@ it("lets the browser ask before a changed list is lost, until it is saved", asyn
   expect(document.querySelector("[data-unsent]")).not.toBeNull();
   press("Save");
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
-  expect(asks()).toBe(false);
+  // The hook drops its listener in an effect, which can run after the text.
+  await waitFor(() => expect(asks()).toBe(false));
 });
 
 it("tells the others what each shift owes", () => {

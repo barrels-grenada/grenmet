@@ -1,15 +1,21 @@
 import re
 from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import urlsplit
 
 from app.items import ImageItem
-from app.spiders.base import WeatherSpider
+from app.spiders.base import OWN_PLACE_ONLY, WeatherSpider
+
+HOST = "cdn.star.nesdis.noaa.gov"
 
 
 class Goes19Spider(WeatherSpider):
     name = "goes19"
-    allowed_domains = ["cdn.star.nesdis.noaa.gov"]
-    custom_settings = {
+    allowed_domains = [HOST]
+    custom_settings: dict[str, Any] = {
         "ROBOTSTXT_OBEY": False,
+        "DOWNLOAD_MAXSIZE": 40 * 1024 * 1024,
+        **OWN_PLACE_ONLY,
     }
     start_urls = [
         "https://cdn.star.nesdis.noaa.gov/GOES19/GLM/SECTOR/taw/EXTENT3/",
@@ -102,6 +108,10 @@ class Goes19Spider(WeatherSpider):
 
         href, filename, date_str, size_str = latest_match
         image_url = response.urljoin(href)
+        parts = urlsplit(image_url)
+        if parts.scheme != "https" or parts.hostname != HOST:
+            self.logger.warning("Picture in %s is not on %s", response.url, HOST)
+            return
 
         # Extract observation time from GOES filename
         observation_time = self._extract_observation_time(filename)
@@ -128,7 +138,7 @@ class Goes19Spider(WeatherSpider):
             method="HEAD",
             callback=self.parse_headers,
             errback=self.handle_error,
-            meta={"item": item},
-            dont_filter=True,
+            # An answer that sends us to another place is not the picture we asked for.
+            meta={"item": item, "dont_redirect": True},
         )
         yield request

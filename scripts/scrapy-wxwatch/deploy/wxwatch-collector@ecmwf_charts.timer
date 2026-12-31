@@ -1,0 +1,11 @@
+[Unit]
+Description=Wind and wave maps, every hour
+
+[Timer]
+# The maps are for three hours at a time. The same map again is stored once.
+OnCalendar=*:20
+AccuracySec=30s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

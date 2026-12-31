@@ -5,6 +5,7 @@
 
 
 import hashlib
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
@@ -13,6 +14,17 @@ from urllib.parse import unquote, urlparse
 from itemadapter import ItemAdapter
 from scrapy.pipelines.images import ImagesPipeline
 from scrapy.utils.defer import ensure_awaitable
+
+#: Waits before another try to close a run. An open one blocks its source for 45 minutes.
+FINISH_RETRY_SECONDS = (2, 5, 15)
+#: Set when the archive could not be told how a run ended.
+FINISH_FAILED_STAT = "wxwatch/finish_failed"
+#: One run stores at most this much. The maps of one run are about 3 MB.
+RUN_MAX_BYTES = 250 * 1024 * 1024
+
+
+class RunTooLargeError(RuntimeError):
+    """The source sends far more than it should: the rest of the run is not stored."""
 
 
 class ConcurrentCrawlError(RuntimeError):
@@ -34,11 +46,11 @@ def parse_iso_datetime(value):
     if not value:
         return None
     try:
-        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(value)
         if dt.tzinfo is None:
             return dt.replace(tzinfo=UTC)
         return dt.astimezone(UTC)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 
@@ -62,6 +74,9 @@ class MinutePathImagesPipeline(ImagesPipeline):
     - cimss, sfcana: uses source_modified from directory listing
     - trackthetropics: uses source_modified from HTTP Last-Modified header
     """
+
+    #: Bytes that this run has stored so far (one pipeline object serves one run).
+    stored_bytes = 0
 
     def file_path(self, request, response=None, info=None, *, item=None):
         """Return a deterministic, portable object key for a weather image."""
@@ -108,6 +123,8 @@ class MinutePathImagesPipeline(ImagesPipeline):
         image.verify()
         buffer.seek(0)
         image = self._Image.open(buffer)
+        # verify() accepts a JPEG that was cut off. Decoding it does not.
+        image.load()
         yield (
             self.file_path(request, response=response, info=info, item=item),
             image,
@@ -119,6 +136,12 @@ class MinutePathImagesPipeline(ImagesPipeline):
         checksum = None
         content_type = "image/jpeg"
 
+        size = len(response.body)
+        if self.stored_bytes + size > RUN_MAX_BYTES:
+            raise RunTooLargeError(
+                f"This run has stored {self.stored_bytes} bytes; {size} more are too many"
+            )
+        self.stored_bytes += size
         for path, image, buffer in self.get_images(response, request, info, item=item):
             if checksum is None:
                 checksum = hashlib.md5(
@@ -169,11 +192,16 @@ class FastApiPipeline:
         from run_crawlers import CrawlOutcome
 
         from app.api import ArchiveClient
+        from app.config import require_reachable_store
 
         self.crawler = crawler
         self.client = ArchiveClient()
+        require_reachable_store(
+            crawler.settings.get("IMAGES_STORE") or "", self.client.base_url
+        )
         self.outcome = CrawlOutcome()
         self.run_id: str | None = None
+        self.verify_first_run = os.environ.get("WXWATCH_VERIFY_FIRST_RUN") == "1"
 
     @classmethod
     def from_crawler(cls, crawler):
@@ -206,19 +234,48 @@ class FastApiPipeline:
         images = adapter.get("images", [])
         if not images or not images[0].get("path"):
             return item
-        await asyncio.to_thread(
-            self.client.post, "/ingest", image_payload(adapter, self.run_id)
-        )
+        payload = image_payload(adapter, self.run_id)
+        result = await asyncio.to_thread(self.client.post, "/ingest", payload)
+        if self.crawler.spider.name == "ecmwf_charts" and self.verify_first_run:
+            if not result["created"]:
+                raise RuntimeError(
+                    "Chart is already in the archive. Wait for the next pair."
+                )
+            await asyncio.to_thread(
+                self.client.verify_public_image,
+                result["id"],
+                payload["file_size_bytes"],
+                payload["checksum"],
+            )
         self.outcome.record_item(adapter, None, self.crawler.spider)
         return item
 
     async def spider_closed(self, spider, reason):
+        if self.run_id is None:
+            return
+        self.outcome.record_closed(spider, reason)
+        try:
+            await self._finish("failed" if self.outcome.failed else "finished")
+        except Exception:
+            self.crawler.stats.set_value(FINISH_FAILED_STAT, True)
+            raise
+
+    async def _finish(self, status):
         import asyncio
 
-        if self.run_id is not None:
-            self.outcome.record_closed(spider, reason)
-            await asyncio.to_thread(
-                self.client.post,
-                f"/runs/{self.run_id}/finish",
-                {"status": "failed" if self.outcome.failed else "finished"},
-            )
+        from app.api import ArchiveApiError
+
+        for attempt, wait in enumerate((*FINISH_RETRY_SECONDS, None)):
+            try:
+                await asyncio.to_thread(
+                    self.client.post, f"/runs/{self.run_id}/finish", {"status": status}
+                )
+                return
+            except (ArchiveApiError, OSError) as error:
+                code = error.status if isinstance(error, ArchiveApiError) else None
+                # The try before this one arrived and only its answer was lost.
+                if attempt and code == 409:
+                    return
+                if wait is None or (code is not None and code < 500):
+                    raise
+            await asyncio.sleep(wait)

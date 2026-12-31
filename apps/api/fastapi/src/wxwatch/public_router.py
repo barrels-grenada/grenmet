@@ -7,6 +7,7 @@ Bytes are never served from a raw bucket URL: a local archive file, or a
 """
 
 import re
+from collections import Counter
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
@@ -47,6 +48,8 @@ SOURCES = {
 LATEST_CACHE = "public, max-age=60, stale-while-revalidate=60, stale-if-error=86400"
 IMAGE_CACHE = "public, max-age=60, stale-if-error=86400"
 MAX_PRODUCTS = 20
+# Places each source keeps, however many newer pictures another one has.
+KEPT_PER_SOURCE = 2
 _PREFIX = re.compile(r"^\d+_")
 _SAFE_PATH = re.compile(
     r"[A-Za-z0-9_./() +%-]+\.(?:png|jpg|jpeg|gif|webp)", re.IGNORECASE
@@ -83,6 +86,23 @@ def _image(row: Any) -> PublicSatelliteImage:
     )
 
 
+def _within_limit(images: list[PublicSatelliteImage]) -> list[PublicSatelliteImage]:
+    """The newest ``MAX_PRODUCTS``, with ``KEPT_PER_SOURCE`` of every source among them.
+
+    ``images`` is newest first, and so is the answer."""
+    seen: Counter[str] = Counter()
+    kept: set[int] = set()
+    for image in images:
+        if seen[image.source] < KEPT_PER_SOURCE:
+            kept.add(image.id)
+        seen[image.source] += 1
+    for image in images:
+        if len(kept) >= MAX_PRODUCTS:
+            break
+        kept.add(image.id)
+    return [image for image in images if image.id in kept]
+
+
 @router.get(
     "/latest",
     response_model=PublicSatelliteLatest,
@@ -113,7 +133,11 @@ async def latest(
                   AND storage_path IS NOT NULL
                   AND (CAST(:product AS text) IS NULL
                        OR product_key = :product OR product_key = ANY(:qualified))
-                ORDER BY coalesce(product_key, name), observation_time DESC, id DESC"""),
+                ORDER BY coalesce(product_key, name), observation_time DESC,
+                    CASE WHEN spider_name = 'ecmwf_charts'
+                        AND raw_metadata->>'base_time' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+                    THEN raw_metadata->>'base_time' END COLLATE "C" DESC NULLS LAST,
+                    id DESC"""),
                 {
                     "sources": list(SOURCES),
                     "product": product,
@@ -128,8 +152,8 @@ async def latest(
         (_image(row) for row in rows if _SAFE_PATH.fullmatch(row["storage_path"])),
         key=lambda image: image.observed_at,
         reverse=True,
-    )[:MAX_PRODUCTS]
-    return PublicSatelliteLatest(images=images)
+    )
+    return PublicSatelliteLatest(images=_within_limit(images))
 
 
 @router.get(

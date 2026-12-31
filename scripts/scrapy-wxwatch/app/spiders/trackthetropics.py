@@ -173,3 +173,14 @@ class TrackTheTropicsSpider(WeatherSpider):
         if stats is None:
             raise RuntimeError("Scrapy stats collector is unavailable")
         stats.set_value("wxwatch/expected_images", expected_images)
+
+    def handle_error(self, failure):
+        """Count pictures the source no longer has.
+
+        The page keeps linking maps of storm areas after NOAA removes them.
+        """
+        response = getattr(failure.value, "response", None)
+        stats = self.crawler.stats
+        if response is not None and response.status in (404, 410) and stats:
+            stats.inc_value("wxwatch/gone_images")
+        yield from super().handle_error(failure)

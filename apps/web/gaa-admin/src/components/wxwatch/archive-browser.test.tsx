@@ -1,5 +1,6 @@
 import type { ArchiveEdition } from "@barrelsgd/api-client";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ArchiveBrowser } from "./archive-browser";
+import { RETRY_DELAYS_MS } from "./retrying-image";
+
+const UNAVAILABLE = "Image unavailable. Its archive record is retained.";
 
 afterEach(cleanup);
 function item(id: string): ArchiveEdition {
@@ -158,8 +162,22 @@ it("displays NHC assets without legacy paths and opens originals at full size", 
   expect(
     screen.getByRole("link", { name: "Open full-size image" })
   ).toHaveAttribute("href", "/_backend/wxwatch/assets/asset-1");
-  fireEvent.error(screen.getByRole("img", { name: "Chart image-1" }));
-  expect(
-    screen.getByText("Image unavailable. Its archive record is retained.")
-  ).toBeInTheDocument();
+  vi.useFakeTimers();
+  try {
+    for (const delay of RETRY_DELAYS_MS) {
+      fireEvent.error(screen.getByRole("img", { name: "Chart image-1" }));
+      // A refused picture is only waiting: it must not read as unavailable.
+      expect(screen.getByText("Loading…")).toBeInTheDocument();
+      expect(screen.queryByText(UNAVAILABLE)).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(delay));
+    }
+    fireEvent.error(screen.getByRole("img", { name: "Chart image-1" }));
+    expect(screen.getByText(UNAVAILABLE)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      screen.getByRole("img", { name: "Chart image-1" })
+    ).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -366,3 +366,11 @@ def test_the_longest_identifier_stays_above_the_edge_of_the_page(parts) -> None:
     assert max(b.position_y + b.height for b in boxes) <= (297 - 7) * 96 / 25.4
     # Nothing of it is lost: the page has it whole once.
     assert identifier in "".join(b.text for b in boxes)
+
+
+def test_valid_starts_when_the_warning_takes_effect() -> None:
+    """The hazard can be expected later; "Period" says when."""
+    part = replace(RAIN, effective=datetime(2027, 1, 1, 12, tzinfo=UTC))
+    text, _ = drawn(replace(WARNING, parts=(part,)))
+    assert "8:00 a.m., Friday 1 January to 6:00 a.m., Saturday 2 January" in text
+    assert "From 3:00 p.m., Fri 1 Jan until 6:00 a.m., Sat 2 Jan" in text

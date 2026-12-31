@@ -486,6 +486,7 @@ def _pdf_part(
         urgency=info.urgency.value,
         certainty=info.certainty.value,
         language=info.language,
+        effective=_aware(info.effective) if info.effective else None,
         starts=_aware(block.starts) if block.starts else None,
         ends=_aware(block.expires) if block.expires else None,
         areas=tuple(area.area_desc for area in block.areas),

@@ -46,6 +46,8 @@ class WarningPart:
     urgency: str = ""
     certainty: str = ""
     language: str = "en"
+    # When the warning takes effect, and when the hazard is expected to start.
+    effective: datetime | None = None
     starts: datetime | None = None
     ends: datetime | None = None
     areas: tuple[str, ...] = ()

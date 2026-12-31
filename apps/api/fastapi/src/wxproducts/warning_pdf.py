@@ -160,7 +160,7 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
     facts = [
         ("Issued by", issuer.name if issuer else ""),
         ("Where", "; ".join(part.areas) or "Not given"),
-        ("Was valid" if cancelled else "Period", _period(part)),
+        ("Period", _period(part)),
         ("Severity", "" if plain else part.severity),
         ("Urgency", "" if plain else part.urgency),
         ("Certainty", "" if plain else part.certainty),
@@ -198,10 +198,10 @@ def _title(warning: PublishedWarning) -> str:
 
 
 def _valid(warning: PublishedWarning) -> str:
-    """The whole span of all parts."""
+    """From when the first part takes effect until the last one ends."""
     if not warning.parts:
         return "—"
-    starts = [_local(p.starts or warning.sent) for p in warning.parts]
+    starts = [_local(p.effective or warning.sent) for p in warning.parts]
     ends = [_local(p.ends) for p in warning.parts]
     first = min(s for s in starts if s)
     last = None if None in ends else max(e for e in ends if e)

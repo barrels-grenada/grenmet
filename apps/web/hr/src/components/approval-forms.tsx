@@ -18,11 +18,13 @@ export interface RequestRef {
   instanceId: string;
   /** What the request is, for the names of the buttons. */
   label: string;
+  /** When it was sent, as shown: one that was changed and sent again is refused. */
+  sentAt: string;
   stepId: string;
 }
 
-function requestFields({ instanceId, stepId }: RequestRef) {
-  return { instance_id: instanceId, step_id: stepId };
+function requestFields({ instanceId, sentAt, stepId }: RequestRef) {
+  return { instance_id: instanceId, sent_at: sentAt, step_id: stepId };
 }
 
 /** Approve and Decline. Only the request is named; its step is read again on the server. */

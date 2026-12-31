@@ -4,6 +4,7 @@ import { stepUpPublicSchema } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import { isUuid } from "@/lib/page-query";
 import { reportError } from "@/lib/report-error";
 
 /**
@@ -23,7 +24,10 @@ export type StepUpResult =
 
 /** The payroll screens that read amounts and so can ask for a step-up. */
 export const STEP_UP_SECTIONS = ["rates", "tables"] as const;
-export type StepUpSection = (typeof STEP_UP_SECTIONS)[number];
+/** One of them, or the pay of one period (`<period id>/pay`). */
+export type StepUpSection = (typeof STEP_UP_SECTIONS)[number] | `${string}/pay`;
+
+const PERIOD_PAY = "/pay";
 
 const SIX_DIGITS = /^\d{6}$/u;
 const WHITESPACE = /\s/gu;
@@ -56,7 +60,10 @@ export function stepUpNotice(
 }
 
 export function isStepUpSection(value: string): value is StepUpSection {
-  return (STEP_UP_SECTIONS as readonly string[]).includes(value);
+  return (
+    (STEP_UP_SECTIONS as readonly string[]).includes(value) ||
+    (value.endsWith(PERIOD_PAY) && isUuid(value.slice(0, -PERIOD_PAY.length)))
+  );
 }
 
 export function isOrganisationSlug(value: string): boolean {

@@ -25,7 +25,7 @@ export function gradeOptions(
 
 /**
  * Who can be the supervisor, as the API asks: somebody else of the same department,
- * with an account that works and complete HR details. The present one stays in the list,
+ * at work now, with an account that works and complete HR details. The present one stays in the list,
  * so that saving something else does not take them away.
  */
 export function supervisorChoices(
@@ -39,6 +39,7 @@ export function supervisorChoices(
         person.department_id === member.department_id &&
         person.employment_ready &&
         person.account_active &&
+        person.employment_status === "ACTIVE" &&
         person.status !== "inactive"
     )
     .map((person) => ({ id: person.user_id, name: person.name }))

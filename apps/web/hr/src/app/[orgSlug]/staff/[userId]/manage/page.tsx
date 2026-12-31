@@ -5,6 +5,7 @@ import { OrganisationPage } from "@/components/organisation-page";
 import { BackLink } from "@/components/setup-screen";
 import {
   ApproveForm,
+  ChoicesProblem,
   EndAccessForm,
   SupervisorForm,
 } from "@/components/staff-manage-forms";
@@ -60,11 +61,7 @@ export default async function ManageStaffPage({ params }: ManageStaffProps) {
         </BackLink>
       </MyScreenHeader>
       {member ? (
-        <ManageStaff
-          accessToken={accessToken}
-          member={member}
-          organisation={organisation}
-        />
+        await manageStaff({ accessToken, member, organisation })
       ) : (
         <StaffRecordProblem
           orgSlug={organisation.slug}
@@ -76,7 +73,7 @@ export default async function ManageStaffPage({ params }: ManageStaffProps) {
 }
 
 /** The forms of one person: to let them in, for their supervisor, and to end their access. */
-async function ManageStaff({
+async function manageStaff({
   accessToken,
   member,
   organisation,
@@ -91,31 +88,45 @@ async function ManageStaff({
     loadOrganisationStaff(accessToken, organisation.id),
   ]);
   const ended = member.status === "inactive";
+  let approve = <ChoicesProblem what="the departments and grades" />;
+  if (!member.registration_pending || (grades.ok && departments.ok)) {
+    // Also when nobody waits any more: it then keeps the answer to the approval.
+    approve = (
+      <ApproveForm
+        grades={gradeOptions(
+          grades.ok ? grades.grades : [],
+          departments.ok ? departments.departments : []
+        )}
+        member={member}
+        orgSlug={organisation.slug}
+      />
+    );
+  }
+  const supervisor = staff.ok ? (
+    <SupervisorForm
+      choices={supervisorChoices(member, staff.staff)}
+      member={member}
+      orgSlug={organisation.slug}
+    />
+  ) : (
+    <ChoicesProblem what="the staff list" />
+  );
   return (
     <>
-      {ended ? null : (
-        <ApproveForm
-          grades={gradeOptions(
-            grades.ok ? grades.grades : [],
-            departments.ok ? departments.departments : []
-          )}
-          member={member}
+      {ended ? null : approve}
+      {ended || member.registration_pending ? null : supervisor}
+      {member.number ? (
+        <EndAccessForm
+          ended={ended}
+          name={member.name}
           orgSlug={organisation.slug}
+          userId={member.user_id}
         />
+      ) : (
+        <p className="text-muted-foreground">
+          {member.name} has no staff access yet.
+        </p>
       )}
-      {ended || member.registration_pending ? null : (
-        <SupervisorForm
-          choices={supervisorChoices(member, staff.ok ? staff.staff : [])}
-          member={member}
-          orgSlug={organisation.slug}
-        />
-      )}
-      <EndAccessForm
-        ended={ended}
-        name={member.name}
-        orgSlug={organisation.slug}
-        userId={member.user_id}
-      />
     </>
   );
 }

@@ -85,6 +85,7 @@ beforeEach(() => {
     staff: [
       {
         account_active: true,
+        employment_status: "ACTIVE",
         department_id: "ops",
         employment_ready: true,
         name: "Boss",

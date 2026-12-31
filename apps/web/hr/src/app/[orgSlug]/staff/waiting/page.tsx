@@ -4,7 +4,10 @@ import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { BackLink } from "@/components/setup-screen";
 import type { GradeOption } from "@/components/staff-manage-forms";
-import { AddWaitingForm } from "@/components/staff-manage-forms";
+import {
+  AddWaitingForm,
+  ChoicesProblem,
+} from "@/components/staff-manage-forms";
 import type { HrLoad } from "@/lib/hr-load";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades } from "@/lib/hr-staff";
@@ -45,10 +48,11 @@ export default async function WaitingAccountsPage({ params }: WaitingProps) {
         <BackLink href={`/${organisation.slug}/staff`}>Back to staff</BackLink>
       </MyScreenHeader>
       <Waiting
-        grades={gradeOptions(
-          grades.ok ? grades.grades : [],
-          departments.ok ? departments.departments : []
-        )}
+        grades={
+          grades.ok && departments.ok
+            ? gradeOptions(grades.grades, departments.departments)
+            : null
+        }
         load={waiting}
         orgSlug={organisation.slug}
       />
@@ -61,7 +65,8 @@ function Waiting({
   load,
   orgSlug,
 }: {
-  grades: readonly GradeOption[];
+  /** Null when they did not load. */
+  grades: readonly GradeOption[] | null;
   load: HrLoad<StaffSetup[]>;
   orgSlug: string;
 }) {
@@ -86,6 +91,7 @@ function Waiting({
         somebody is before you add them here. They get ordinary staff access and
         an email.
       </p>
+      {grades ? null : <ChoicesProblem what="the departments and grades" />}
       <ul className="divide-border divide-y">
         {load.value.map((account) => (
           <li className="space-y-3 py-4" key={account.user_id}>
@@ -98,15 +104,17 @@ function Waiting({
                   : "email not confirmed"}
               </p>
             </div>
-            <AddWaitingForm
-              account={{
-                id: account.user_id,
-                name: account.name,
-                version: account.version ?? "",
-              }}
-              grades={grades}
-              orgSlug={orgSlug}
-            />
+            {grades ? (
+              <AddWaitingForm
+                account={{
+                  id: account.user_id,
+                  name: account.name,
+                  version: account.version ?? "",
+                }}
+                grades={grades}
+                orgSlug={orgSlug}
+              />
+            ) : null}
           </li>
         ))}
       </ul>

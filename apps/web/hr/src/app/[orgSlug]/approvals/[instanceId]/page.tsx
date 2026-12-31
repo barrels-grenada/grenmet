@@ -61,6 +61,7 @@ export default async function RequestPage({
   const request = shown && {
     instanceId: shown.instance_id,
     label: describeRequest(shown),
+    sentAt: shown.submitted_at ?? "",
     stepId: shown.step_id ?? "",
   };
   return (

@@ -7,6 +7,7 @@ import smtplib
 import sys
 from collections.abc import (
     AsyncGenerator,
+    AsyncIterator,
     Awaitable,
     Callable,
     Generator,
@@ -141,6 +142,7 @@ _test_database_bootstrapped = False
 
 import httpx
 import pytest
+import pytest_asyncio
 import resend
 from sqlalchemy import text
 from sqlalchemy.dialects import postgresql
@@ -161,6 +163,8 @@ from src.database import (
     init_db_async,
 )
 from src.email_config import email_settings
+from src.feature_flags.models import FeatureFlag
+from src.feature_flags.releases import ACCOUNT_RESTORE
 from src.main import app
 from src.orm import Base
 from src.rate_limit import limiter
@@ -1129,3 +1133,13 @@ async def normal_user_token_headers_async(
         expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest_asyncio.fixture
+async def deletes_at_once(db_async: AsyncSession) -> AsyncIterator[None]:
+    """Turn `account-restore` off: "Delete my account" wipes at once, as on live now."""
+    db_async.add(FeatureFlag(key=ACCOUNT_RESTORE.key, enabled=False))
+    await db_async.flush()
+    feature_flag_service.clear_cache()
+    yield
+    feature_flag_service.clear_cache()

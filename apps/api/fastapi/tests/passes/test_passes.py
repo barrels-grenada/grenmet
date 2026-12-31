@@ -738,6 +738,62 @@ async def test_cancelling_a_same_day_replacement_frees_the_original_pass(
     await w.issue("P4", first=28, last=60, action="renewal", previous_id=old)
 
 
+@pytest.mark.parametrize(
+    ("action", "third_start"),
+    [("renewal", None), ("replacement", None), ("replacement", 3), ("replacement", 6)],
+)
+async def test_revocation_follows_this_pass_through_issued_and_replaced_cards(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+    third_start: int | None,
+) -> None:
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1", last=2 if action == "renewal" else 27)
+    middle = await w.issue("P2", first=3, action=action, previous_id=old.split("/")[-1])
+    expected = {"P1": "revoked", "P2": "revoked"}
+    if third_start is not None:
+        await w.issue(
+            "P3",
+            first=third_start,
+            action="replacement",
+            previous_id=middle.split("/")[-1],
+        )
+        expected["P3"] = "revoked"
+        if third_start == 3:
+            expected["P2"] = "replaced"
+    separate = await w.submit()
+    await w.approve(separate, allow_second=True)
+    await w.post(w.desk, separate + "/issue", _issue("P4"))
+    await w.post(w.manager, old + "/revoke", REASON)
+
+    listed = await w.post(w.manager, "/search", {"to_collect": True})
+    assert {c["number"]: c["status"] for c in listed["data"]} == expected
+    revoked = [c for c in listed["data"] if c["status"] == "revoked"]
+    for card in revoked:
+        assert card["reason"] == REASON["reason"]
+        assert card["version"] == 4
+        assert (card["cancelled_before_use_at"] is None) == (card["number"] == "P1")
+    alerts = await db_async.scalars(
+        select(outbox.Outbox).where(
+            outbox.Outbox.organisation_id == w.org,
+            outbox.Outbox.topic == "opslog.entry_post",
+        )
+    )
+    assert sorted(a.payload["record"]["id"] for a in alerts) == sorted(
+        c["id"] for c in revoked
+    )
+    for offset in (0, 3, 6):
+        midnight = local_to_utc(
+            local_today() + timedelta(days=offset), time.min, GRENADA
+        )
+        monkeypatch.setattr(service, "utc_now", lambda now=midnight: now)
+        for number, reason in expected.items():
+            assert await w.check(number) == (False, reason)
+        assert await w.check("P4") == (True, None)
+
+
 @pytest.mark.parametrize("blocker", ["revoked", "expired", "started"])
 async def test_ending_a_replacement_keeps_the_cut_after_expiry_revocation_or_start(
     async_client: httpx.AsyncClient,
@@ -762,7 +818,10 @@ async def test_ending_a_replacement_keeps_the_cut_after_expiry_revocation_or_sta
     else:
         monkeypatch.setattr(service, "local_today", lambda: start)
         monkeypatch.setattr(service, "utc_now", lambda: midnight)
-    await w.post(w.desk, new + "/lost", REASON)
+    if blocker == "revoked":
+        assert await w.check("P2") == (False, "revoked")
+    else:
+        await w.post(w.desk, new + "/lost", REASON)
     answer = await w.post(w.desk, "/check", {"number": "P1"})
     assert answer["valid_to"] == cut
     assert not answer["valid"]

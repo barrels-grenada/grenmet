@@ -496,7 +496,7 @@ async def end(
     reason: str | None = None,
 ) -> AccessPass:
     """A card is lost, revoked or handed back."""
-    # As in issue, lock the account, then the current card, then its predecessor.
+    # As in issue, lock the account, then the current card, then related cards.
     found = await get_pass(session, org.organisation_id, pass_id)
     assert found.applicant_id is not None
     await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
@@ -512,6 +512,8 @@ async def end(
     was_issued = row.status == PassStatus.ISSUED
     move_pass(row, target)
     row.reason = reason
+    if target == PassStatus.REVOKED:
+        await _revoke_successors(session, row)
     if was_issued:
         # The search for other issued cards must not find this one.
         await session.flush()
@@ -523,6 +525,37 @@ async def end(
     await session.flush()
     _log_move(org)
     return row
+
+
+async def _revoke_successors(session: AsyncSession, row: AccessPass) -> None:
+    """Follow issued cards through any intermediate status, including replaced."""
+    cards = select(AccessPass.id).where(
+        AccessPass.organisation_id == row.organisation_id,
+        AccessPass.applicant_id == row.applicant_id,
+        AccessPass.issued_at.is_not(None),
+    )
+    chain = cards.where(AccessPass.previous_id == row.id).cte(recursive=True)
+    chain = chain.union(cards.where(AccessPass.previous_id == chain.c.id))
+    successors = await session.scalars(
+        _active(row.organisation_id)
+        .where(
+            AccessPass.applicant_id == row.applicant_id,
+            AccessPass.id.in_(select(chain.c.id)),
+            AccessPass.status == PassStatus.ISSUED,
+        )
+        .order_by(AccessPass.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    today = local_today()
+    for card in successors:
+        move_pass(card, PassStatus.REVOKED)
+        card.reason = row.reason
+        # Only the selected card can restore days to its predecessor.
+        card.previous_valid_to = None
+        if card.valid_from is not None and card.valid_from > today:
+            card.cancelled_before_use_at = utc_now()
+        await post_alert(session, card)
 
 
 async def _restore_previous(session: AsyncSession, row: AccessPass) -> None:
@@ -548,7 +581,10 @@ async def _restore_previous(session: AsyncSession, row: AccessPass) -> None:
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if previous is None or previous.status == PassStatus.EXPIRED:
+        if previous is None or previous.status in (
+            PassStatus.EXPIRED,
+            PassStatus.REVOKED,
+        ):
             return
         if previous.status == PassStatus.ISSUED:
             if last_day is not None:

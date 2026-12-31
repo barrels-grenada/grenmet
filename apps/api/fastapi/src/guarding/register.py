@@ -24,6 +24,10 @@ DOMAIN = Domain(
     schemas=("guarding",),
     model_modules=("src.guarding.models",),
     registrations=("src.guarding.audit",),
+    account_closure=(
+        "src.guarding.account_deletion:pause",
+        "src.guarding.account_deletion:resume",
+    ),
     account_deletion=("src.guarding.account_deletion:on_account_deleted",),
     permissions=(
         _key(

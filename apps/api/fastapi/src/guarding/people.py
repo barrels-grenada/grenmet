@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
 from src.auth.models import User
+from src.exceptions import AuthorizationError
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 
@@ -24,6 +25,8 @@ async def hold(session: AsyncSession, org: OrgContext, *others: uuid.UUID) -> No
     records, so this does too; an account that is deleted meanwhile writes nothing."""
     await grants.hold_accounts(session, org.user.id, *others)
     await grants.refuse_deleted_account(session, org.user.id)
+    if not await active(session, [org.user.id]):
+        raise AuthorizationError("An active account is required")
 
 
 async def active(session: AsyncSession, ids: Collection[uuid.UUID]) -> set[uuid.UUID]:

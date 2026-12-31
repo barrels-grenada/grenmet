@@ -288,6 +288,12 @@ async function firstPage(
             newest={newest}
           />
         ) : null}
+        {page.can_write || page.can_accept ? null : (
+          <p className="text-muted-foreground text-sm">
+            You can read handovers here. Signing one needs the role “Met shift
+            staff”, also for an administrator.
+          </p>
+        )}
         {hours || form || !page.can_write ? null : (
           <PanelUnavailable
             message={`No handover can be written now. ${catalogue.ok ? NO_SHIFT_HOURS : catalogue.message}`}

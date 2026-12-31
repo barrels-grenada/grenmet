@@ -91,6 +91,7 @@ const REMOVED_BY =
 const ANOTHER = /^Night shift/u;
 const CANNOT_UNDO = /cannot be undone/u;
 const REMARK = /^What you agreed/u;
+const NO_ROLE = /Signing one needs the role/u;
 const NOT_COMPARED = /not compared with the records again/u;
 const WEATHER = /^Weather: your note/u;
 
@@ -356,6 +357,20 @@ it("asks before a remark is lost, and is empty again once it is signed", async (
   fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
   await waitFor(() => expect(remark.value).toBe(""));
   expect(asks()).toBe(false);
+});
+
+it("tells a reader without the shift role that they cannot sign", async () => {
+  await open();
+  expect(screen.queryByText(NO_ROLE)).toBeNull();
+  cleanup();
+  mocks.handovers.mockResolvedValue({
+    data: { ...pageOf([NEWEST]).data, can_accept: false, can_write: false },
+    ok: true,
+  });
+  await open();
+  expect(screen.getByText(NO_ROLE)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: ACCEPT })).toBeNull();
+  expect(screen.queryByLabelText(WEATHER)).toBeNull();
 });
 
 it("says that the filled-in lines were not compared again", async () => {

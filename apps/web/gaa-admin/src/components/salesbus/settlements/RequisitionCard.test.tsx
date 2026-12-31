@@ -185,6 +185,47 @@ describe("RequisitionCard", () => {
     });
   });
 
+  it("keeps the delivery key on retry and renews it when reopened", async () => {
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post(
+        `${BASE}/api/v1/stores/requisitions/${REQUISITION_ID}/deliver`,
+        ({ request }) => {
+          keys.push(request.headers.get("Idempotency-Key"));
+          return HttpResponse.json({ detail: "Try again" }, { status: 503 });
+        }
+      )
+    );
+    renderCard(
+      requisition({
+        status: "APPROVED",
+        can_deliver: true,
+        lines: [line({ approved_quantity: 10 })],
+      })
+    );
+
+    const open = async () =>
+      fireEvent.click(await screen.findByRole("button", { name: "Deliver" }));
+    const book = async (count: number) => {
+      fireEvent.click(screen.getByRole("button", { name: "Record delivery" }));
+      await waitFor(() => {
+        expect(keys).toHaveLength(count);
+        expect(screen.getByRole("alert")).toHaveTextContent("Try again");
+      });
+    };
+    await open();
+    await book(1);
+    await book(2);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await open();
+    await book(3);
+
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).toBeTruthy();
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
   it("links a draft to its editor and calls cancelling a draft discarding", () => {
     renderCard(
       requisition({ status: "DRAFT", can_edit: true, can_cancel: true })

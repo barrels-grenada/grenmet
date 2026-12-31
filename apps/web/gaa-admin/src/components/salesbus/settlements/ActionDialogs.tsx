@@ -234,6 +234,7 @@ export function DeliverDialog({
   requisition,
 }: DialogProps & { locations: LocationPublic[] }) {
   const id = useId();
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const active = locations.filter((location) => location.is_active);
   const outstanding = (line: RequisitionPublic["lines"][number]) =>
     (line.approved_quantity ?? 0) - line.delivered_quantity;
@@ -258,16 +259,20 @@ export function DeliverDialog({
           event.preventDefault();
           // submit() shows its own errors in the dialog.
           void submit(() =>
-            deliverRequisition(requisition.id, {
-              location_id: locationId,
-              lines: requisition.lines
-                .filter((line) => Number(quantities[line.id]) > 0)
-                .map((line) => ({
-                  line_id: line.id,
-                  quantity: Number(quantities[line.id]),
-                })),
-              note: note.trim() || null,
-            })
+            deliverRequisition(
+              requisition.id,
+              {
+                location_id: locationId,
+                lines: requisition.lines
+                  .filter((line) => Number(quantities[line.id]) > 0)
+                  .map((line) => ({
+                    line_id: line.id,
+                    quantity: Number(quantities[line.id]),
+                  })),
+                note: note.trim() || null,
+              },
+              idempotencyKey
+            )
           );
         }}
       >

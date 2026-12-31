@@ -178,6 +178,7 @@ export function StockDialog({
   onClose: () => void;
 }) {
   const id = useId();
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const active = locations.filter((location) => location.is_active);
   const [form, setForm] = useState({
     kind: "RECEIPT" as (typeof MOVEMENTS)[number]["value"],
@@ -205,13 +206,16 @@ export function StockDialog({
             event.preventDefault();
             // save() shows its own errors in the dialog.
             void save(() =>
-              recordStockMovement({
-                item_id: item.id,
-                kind: form.kind,
-                location_id: form.location_id,
-                quantity: Number(form.quantity),
-                reason: form.reason.trim() || null,
-              })
+              recordStockMovement(
+                {
+                  item_id: item.id,
+                  kind: form.kind,
+                  location_id: form.location_id,
+                  quantity: Number(form.quantity),
+                  reason: form.reason.trim() || null,
+                },
+                idempotencyKey
+              )
             );
           }}
         >

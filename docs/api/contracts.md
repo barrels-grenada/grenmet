@@ -3648,6 +3648,12 @@ record; a client never supplies an organisation or department.
 | `POST …/{id}/approve`, `POST …/{id}/reject`                                                           | `stores.approve` for the requisition's department | Never the requester (403); approval may lower line quantities; rejection needs a note                                                                                                     |
 | `POST …/{id}/deliver`                                                                                 | `stores.manage` for the requisition's department  | Partial delivery allowed; stock is decremented in the same transaction; shortfall 409, over-delivery 422                                                                                  |
 
+Stock movements and deliveries accept an optional `Idempotency-Key`. For 24 hours,
+the same caller, key and body (and requisition for a delivery) replay the original
+answer with `Idempotency-Replayed: true` after the current access check. Reusing
+the key for a different request in the same organisation and route scope returns
+409. A refused booking leaves the key available for a corrected request.
+
 ### Stores budget requests
 
 A department asks to spend from its budget on one item (#1894, API only). Same

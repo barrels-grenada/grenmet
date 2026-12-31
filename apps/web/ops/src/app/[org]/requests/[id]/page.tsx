@@ -57,7 +57,7 @@ export default async function RequestPage({
             <p className="text-muted-foreground">
               {request.reference}, received {when(request.created_at)}
             </p>
-            <p>
+            <p className="wrap-anywhere">
               {request.assignee_user_id
                 ? `Assigned to ${request.assignee_name ?? "a colleague without a name"}`
                 : "Not assigned to a person"}

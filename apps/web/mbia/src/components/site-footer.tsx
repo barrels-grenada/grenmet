@@ -3,7 +3,7 @@ import { NavLink } from "@/components/nav-link";
 import { FOOTER_LINKS } from "@/lib/nav";
 
 const LINK =
-  "inline-flex min-h-[2.875rem] items-center font-bold underline underline-offset-[5px] hover:text-gaa-yellow";
+  "inline-flex min-h-[2.875rem] min-w-11 items-center font-bold underline underline-offset-[5px] hover:text-gaa-yellow";
 
 export function SiteFooter() {
   return (

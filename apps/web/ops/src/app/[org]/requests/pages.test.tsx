@@ -37,6 +37,7 @@ const NOT_ON = /or public requests is not switched on/u;
 const PHONE = /Say how to answer, for example with a phone number/u;
 const NOTHING_MAILED = /so nothing is mailed and this text is not kept/u;
 const FILTERED = /No request here is "Done" with this filter/u;
+const LONG_TEAM = "A".repeat(80);
 
 /** `ReportFrame` is async, which the test renderer cannot wait for. */
 async function show(page: Promise<React.ReactElement>) {
@@ -69,6 +70,16 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe("the inbox", () => {
+  it("wraps a long team name in the inbox", async () => {
+    loads.loadInbox.mockResolvedValue(
+      ok({ count: 1, data: [summary({ team: LONG_TEAM })] })
+    );
+    await list();
+    expect(screen.getByText(LONG_TEAM).parentElement).toHaveClass(
+      "wrap-anywhere"
+    );
+  });
+
   it("opens on what is new and says what nobody has yet", async () => {
     loads.loadInbox.mockResolvedValue(ok({ count: 1, data: [summary()] }));
     await list();
@@ -122,6 +133,13 @@ describe("the inbox", () => {
 });
 
 describe("one request", () => {
+  it("wraps a long team name in the request header", async () => {
+    await one(detail({ team: LONG_TEAM }));
+    expect(
+      screen.getByText(`Not assigned to a person, team ${LONG_TEAM}`)
+    ).toHaveClass("wrap-anywhere");
+  });
+
   it("shows the answers, the sender and what became of each mail", async () => {
     await one(
       detail({

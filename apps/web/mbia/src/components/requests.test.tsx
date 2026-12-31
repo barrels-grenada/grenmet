@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as requestField from "@/components/request-field";
 import { RequestForm } from "@/components/request-form";
 import { RequestList } from "@/components/request-list";
 import { RequestStatus } from "@/components/request-status";
@@ -37,6 +38,9 @@ const NO_HEALTH = /do not describe a health condition/u;
 const REFERENCE = "REQ-2222-2222-2222";
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const UNDER_WORK = /We are working on your request/u;
+const DIRECTION = "Is the flight arriving or departing?";
+const HELP_NOTE = /Anything else about the help/u;
+const CLEAR = "Clear the form";
 
 function open(kinds: string[], airports: string[] = []) {
   api.loadRequestForms.mockResolvedValue({
@@ -44,6 +48,22 @@ function open(kinds: string[], airports: string[] = []) {
     airports,
     retention_days: 180,
   });
+}
+
+function warnsBeforeLeaving() {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+async function clearOnReturn(
+  slug: string,
+  view: ReturnType<typeof render>,
+  user: ReturnType<typeof userEvent.setup>
+) {
+  view.unmount();
+  render(<RequestForm slug={slug} />);
+  await user.click(await screen.findByRole("button", { name: CLEAR }));
 }
 
 beforeEach(() => {
@@ -118,7 +138,7 @@ describe("RequestForm", () => {
       data: { reference: REFERENCE },
     });
     const user = userEvent.setup();
-    render(<RequestForm slug="feedback" />);
+    const view = render(<RequestForm slug="feedback" />);
     await user.selectOptions(
       await screen.findByLabelText("What would you like to send?"),
       "compliment"
@@ -147,6 +167,126 @@ describe("RequestForm", () => {
       },
       turnstile_token: "tok-1",
     });
+    expect(warnsBeforeLeaving()).toBe(false);
+    view.unmount();
+    render(<RequestForm slug="feedback" />);
+    expect(await screen.findByLabelText("Your name")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: CLEAR })).toBeNull();
+  });
+
+  it("restores answers only on their own form and keeps them in memory", async () => {
+    open(["assistance", "feedback"]);
+    const storage = vi.spyOn(Storage.prototype, "setItem");
+    const localEntries = Object.entries(localStorage);
+    const sessionEntries = Object.entries(sessionStorage);
+    const user = userEvent.setup();
+    const slug = "passenger-assistance";
+    try {
+      const view = render(<RequestForm slug={slug} />);
+      await user.click(await screen.findByLabelText("Wheelchair"));
+      await user.click(screen.getByLabelText("A person to guide the way"));
+      await user.selectOptions(screen.getByLabelText(DIRECTION), "departing");
+      await user.type(screen.getByLabelText("Day of travel"), "2027-02-10");
+      await user.type(screen.getByLabelText(HELP_NOTE), "Meet at the gate.");
+      await user.type(screen.getByLabelText("Your name"), "Robin Vale");
+      view.unmount();
+
+      const other = render(<RequestForm slug="feedback" />);
+      expect(await screen.findByLabelText("Your name")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: CLEAR })).toBeNull();
+      other.unmount();
+
+      const returned = render(<RequestForm slug={slug} />);
+      expect(await screen.findByLabelText("Wheelchair")).toBeChecked();
+      expect(screen.getByLabelText("A person to guide the way")).toBeChecked();
+      expect(screen.getByLabelText("Other help")).not.toBeChecked();
+      expect(screen.getByLabelText(DIRECTION)).toHaveValue("departing");
+      expect(screen.getByLabelText("Day of travel")).toHaveValue("2027-02-10");
+      expect(screen.getByLabelText(HELP_NOTE)).toHaveValue("Meet at the gate.");
+      expect(screen.getByLabelText("Your name")).toHaveValue("Robin Vale");
+      expect(screen.getByText("Your answers were kept.")).toBeVisible();
+      const clear = screen.getByRole("button", { name: CLEAR });
+      expect(clear).toHaveClass("min-h-11");
+      await user.click(clear);
+      expect(screen.getByLabelText("Wheelchair")).toHaveFocus();
+      expect(screen.getByLabelText("Wheelchair")).not.toBeChecked();
+      expect(screen.getByLabelText(DIRECTION)).toHaveValue("");
+      expect(screen.getByLabelText("Day of travel")).toHaveValue("");
+      expect(screen.getByLabelText(HELP_NOTE)).toHaveValue("");
+      expect(screen.getByLabelText("Your name")).toHaveValue("");
+      expect(warnsBeforeLeaving()).toBe(false);
+      returned.unmount();
+      render(<RequestForm slug={slug} />);
+      expect(await screen.findByLabelText("Your name")).toHaveValue("");
+      expect(screen.queryByRole("button", { name: CLEAR })).toBeNull();
+      expect(storage).not.toHaveBeenCalled();
+      expect(Object.entries(localStorage)).toEqual(localEntries);
+      expect(Object.entries(sessionStorage)).toEqual(sessionEntries);
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
+  it("restores the selected radio option", async () => {
+    open(["assistance"]);
+    const slug = "passenger-assistance";
+    const user = userEvent.setup();
+    const original = requestField.RequestFieldInput;
+    const field = vi
+      .spyOn(requestField, "RequestFieldInput")
+      .mockImplementation((props) =>
+        props.field.name === "direction" ? (
+          <>
+            <label>
+              <input name="direction" type="radio" value="arriving" /> Arriving
+            </label>
+            <label>
+              <input name="direction" type="radio" value="departing" />{" "}
+              Departing
+            </label>
+          </>
+        ) : (
+          original(props)
+        )
+      );
+    try {
+      const view = render(<RequestForm slug={slug} />);
+      await user.click(await screen.findByRole("radio", { name: "Departing" }));
+      view.unmount();
+      render(<RequestForm slug={slug} />);
+      expect(
+        await screen.findByRole("radio", { name: "Departing" })
+      ).toBeChecked();
+      expect(screen.getByRole("radio", { name: "Arriving" })).not.toBeChecked();
+      await user.click(screen.getByRole("button", { name: CLEAR }));
+    } finally {
+      field.mockRestore();
+    }
+  });
+
+  it("warns before leaving while there are unsent answers", async () => {
+    open(["feedback"]);
+    const user = userEvent.setup();
+    const slug = "feedback";
+    const view = render(<RequestForm slug={slug} />);
+    const name = await screen.findByLabelText("Your name");
+    expect(warnsBeforeLeaving()).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Solve check" }));
+    expect(warnsBeforeLeaving()).toBe(false);
+    await user.type(name, "Robin Vale");
+    expect(warnsBeforeLeaving()).toBe(true);
+    await user.clear(name);
+    expect(warnsBeforeLeaving()).toBe(false);
+    view.unmount();
+    expect(warnsBeforeLeaving()).toBe(false);
+
+    const next = render(<RequestForm slug={slug} />);
+    await user.type(await screen.findByLabelText("Your name"), "Robin Vale");
+    next.unmount();
+    expect(warnsBeforeLeaving()).toBe(true);
+    render(<RequestForm slug={slug} />);
+    await user.click(await screen.findByRole("button", { name: CLEAR }));
+    expect(warnsBeforeLeaving()).toBe(false);
   });
 
   it("marks each wrong answer, goes to the first and sends nothing", async () => {
@@ -176,7 +316,7 @@ describe("RequestForm", () => {
       })
     );
     const user = userEvent.setup();
-    render(<RequestForm slug="feedback" />);
+    const view = render(<RequestForm slug="feedback" />);
     await user.selectOptions(
       await screen.findByLabelText("What would you like to send?"),
       "feedback"
@@ -192,6 +332,7 @@ describe("RequestForm", () => {
     expect(await screen.findByText("Verification failed.")).toBeInTheDocument();
     expect(email).toBeEnabled();
     expect(email).toHaveValue("jane@example.test");
+    await clearOnReturn("feedback", view, user);
   });
 
   it("keeps the answers after a refusal or a lost connection", async () => {
@@ -201,7 +342,7 @@ describe("RequestForm", () => {
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValue({ ok: false, message: "Too slow." });
     const user = userEvent.setup();
-    render(<RequestForm slug="feedback" />);
+    const view = render(<RequestForm slug="feedback" />);
     await user.selectOptions(
       await screen.findByLabelText("What would you like to send?"),
       "feedback"
@@ -230,6 +371,22 @@ describe("RequestForm", () => {
     expect(new Set(keys.slice(0, 3)).size).toBe(1);
     expect(keys[3]).not.toBe(keys[0]);
     expect(keys[4]).toBe(keys[0]);
+
+    await user.click(screen.getByRole("button", { name: "Solve check" }));
+    view.unmount();
+    api.sendRequest.mockResolvedValue({
+      ok: true,
+      data: { reference: REFERENCE },
+    });
+    render(<RequestForm slug="feedback" />);
+    await user.click(
+      await screen.findByRole("button", { name: "Send request" })
+    );
+    expect(await screen.findByText(REFERENCE)).toBeVisible();
+    expect(api.sendRequest.mock.lastCall?.[1]).toMatchObject({
+      request_key: keys[0],
+      turnstile_token: undefined,
+    });
   });
 
   it("sends the same answers again after midnight, but no new ones", async () => {
@@ -241,7 +398,7 @@ describe("RequestForm", () => {
     });
     try {
       const user = userEvent.setup();
-      render(<RequestForm slug="late-opening" />);
+      const view = render(<RequestForm slug="late-opening" />);
       await user.type(
         await screen.findByLabelText("Airline or operator"),
         "Example Air"
@@ -268,6 +425,7 @@ describe("RequestForm", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(
         "Please correct the marked answers."
       );
+      await clearOnReturn("late-opening", view, user);
     } finally {
       vi.useRealTimers();
     }

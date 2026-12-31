@@ -43,7 +43,7 @@ async def test_an_owner_who_is_switched_off_does_not_keep_it_open(
     other.is_active = False
     db_async.add(
         Membership(
-            id=uuid.uuid4(),
+            id=f"mem_{uuid.uuid4().hex[:16]}",
             organisation_id=studio.org_id,
             user_id=other.id,
             role=MembershipRole.OWNER.value,

@@ -36,7 +36,7 @@ from src.cap.images import (
     render_area_map,
     render_social_image,
 )
-from src.cap.leading import strongest_first
+from src.cap.leading import is_all_clear, strongest_first
 from src.cap.levels import matrix_place, read_level
 from src.cap.mapping import _as_name_values
 from src.cap.models import (
@@ -529,7 +529,8 @@ async def publish_pdf(
 
     infos = await _infos_in_order(session, alert_id)
     sources = [] if infos else await cancelled_warnings(session, alert)
-    ended = await withdrawn_by(session, alert) if infos else []
+    withdrawn = await withdrawn_by(session, alert)
+    ended = withdrawn if infos else []
     for source in sources:
         # A Cancel without a text tells what it ended, never the advice.
         infos += await _infos_in_order(session, source.id)
@@ -552,6 +553,8 @@ async def publish_pdf(
         reason=(alert.note or "") if alert.msg_type in _NOTE_IS_PUBLIC else "",
         ended=tuple(one.hazard for one in ended),
         borrowed=bool(sources),
+        withdraws_all_clear=bool(withdrawn)
+        and all(is_all_clear(one.info) for one in withdrawn),
         parts=tuple(
             _pdf_part(
                 info,

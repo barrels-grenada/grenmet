@@ -315,3 +315,21 @@ async def test_cancelling_an_imported_warning_keeps_its_sender(
     assert printed[0].issuer is not None
     assert printed[0].issuer.name == "Another Met Service"
     assert printed[0].parts[0].contact == "+1 868 555 0100"
+
+
+@pytest.mark.parametrize("own_text", [False, True])
+async def test_withdrawing_an_all_clear_says_so(
+    db_async: AsyncSession, printed: list[PublishedWarning], own_text: bool
+) -> None:
+    clear = await _add_published_alert(db_async)
+    clear.lifecycle_state = CapLifecycleState.CANCELLED
+    info = await db_async.scalar(select(CapInfo).where(CapInfo.alert_id == clear.id))
+    assert info is not None
+    info.response_types = ["AllClear"]
+    cancel = await cancel_of(db_async, clear)
+    if own_text:
+        await add_part(db_async, cancel)
+    await publish(db_async, cancel)
+    assert printed[0].withdraws_all_clear
+    if own_text:
+        assert printed[0].ended == ("All Clear withdrawn: Heavy rain for Grenada",)

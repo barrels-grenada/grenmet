@@ -94,7 +94,8 @@ class Withdrawn:
     @property
     def hazard(self) -> str:
         areas = _area_names(self.info)
-        return f"{self.info.event} for {areas}" if areas else self.info.event
+        named = f"{self.info.event} for {areas}" if areas else self.info.event
+        return f"All Clear withdrawn: {named}" if is_all_clear(self.info) else named
 
 
 def format_time(value: datetime | None) -> str | None:

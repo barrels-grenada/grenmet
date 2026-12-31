@@ -409,3 +409,39 @@ def test_the_title_of_an_all_clear(message: str, borrowed: bool, title: str) -> 
     part = replace(RAIN, all_clear=True)
     warning = replace(WARNING, message=message, borrowed=borrowed, parts=(part,))
     assert warning_context(warning)["title"].upper() == title
+
+
+@pytest.mark.parametrize(
+    ("borrowed", "all_clear", "withdraws", "title"),
+    [
+        # A warning cancelled by a text marked AllClear, and by one without a text.
+        (False, True, False, "Weather Warning Cancelled"),
+        (True, False, False, "Weather Warning Cancelled"),
+        # An All Clear withdrawn without a text, and by "Flooding continues".
+        (True, True, True, "All Clear Withdrawn"),
+        (False, False, True, "All Clear Withdrawn"),
+    ],
+)
+def test_what_a_cancellation_says_of_what_it_ended(
+    borrowed: bool, all_clear: bool, withdraws: bool, title: str
+) -> None:
+    words = "The flood danger has passed." if borrowed else "Flooding continues."
+    part = replace(RAIN, all_clear=all_clear, headline=words, description=words)
+    warning = replace(
+        WARNING,
+        message="Cancel",
+        borrowed=borrowed,
+        withdraws_all_clear=withdraws,
+        parts=(part,),
+    )
+    assert warning_context(warning)["title"] == title
+    text, _ = drawn(warning)
+    if withdraws:
+        assert "ALL CLEAR WITHDRAWN: HEAVY RAIN" in text.upper()
+        assert "Check the warnings now in force" in text
+        assert "No longer in force" not in text
+        assert "danger has passed" not in text
+        assert ("Flooding continues." in text) is not borrowed
+    else:
+        assert "No longer in force" in text
+        assert "All Clear withdrawn" not in text

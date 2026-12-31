@@ -78,6 +78,8 @@ class PublishedWarning:
     ended: tuple[str, ...] = ()
     # The parts are those of what a Cancel ended, because it has no text of its own.
     borrowed: bool = False
+    # What a Cancel ended was an All Clear, so nothing says the danger is over.
+    withdraws_all_clear: bool = False
     parts: tuple[WarningPart, ...] = field(default_factory=tuple)
     # Only for an imported warning; ours carries our own name and contacts.
     issuer: Issuer | None = None

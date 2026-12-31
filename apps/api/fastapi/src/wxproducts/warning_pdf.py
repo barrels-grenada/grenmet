@@ -34,6 +34,7 @@ SYMBOLS = (
 # Characters of an identifier that fit in its place in the foot, and in the one line of
 # the bar below it.
 IDENTIFIER_ROOM, BAR_ROOM = 60, 48
+CHECK = "Check the warnings now in force"
 # Messages between systems, which warn of nothing.
 TRAFFIC = {"Ack": "Acknowledgement", "Error": "Error report"}
 PRACTICE = {
@@ -124,7 +125,7 @@ def _whole_reference(warning: PublishedWarning) -> str:
 
 
 def _advice_title(warning: PublishedWarning) -> str:
-    if warning.message in TRAFFIC or warning.ended:
+    if warning.message in TRAFFIC or warning.ended or warning.withdraws_all_clear:
         return "What this message says"
     if warning.message == "Cancel":
         return "What the warning said"
@@ -145,7 +146,9 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
         "impact": part.impact,
     }
     weather_sheet.name_alerts([item])
-    if cancelled:
+    if warning.withdraws_all_clear:
+        item |= {"card": f"All Clear withdrawn: {part.event}", "action": CHECK}
+    elif cancelled:
         item |= {"card": f"Cancelled: {part.event}", "action": "No longer in force"}
     elif traffic:
         item |= {"card": f"{traffic}: {part.event}", "action": "Not a warning"}
@@ -170,6 +173,9 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
     ]
     headline = part.headline.strip()
     description = part.description.strip()
+    if warning.withdraws_all_clear and warning.borrowed:
+        # The All Clear's own words say that the danger has passed.
+        headline, description = f"The All Clear is withdrawn. {CHECK}.", ""
     text = headline + description + part.instruction
     return {
         "alert": item,
@@ -232,6 +238,7 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
     message = {"Update": "Update of an earlier warning", "Cancel": "Cancellation"}
     contact = forecast_pdf.CONTACT
     issuer = warning.issuer
+    ended_how = "Withdrawn" if warning.withdraws_all_clear else "Cancelled"
     # Questions about a warning of another service go to that service.
     reach = (
         ()
@@ -246,10 +253,12 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
     return {
         "page": "warning.html.j2",
         "plans": [weather_sheet.Plan(0, count)],
-        "title": _title(warning) + (" Cancelled" if cancelled else ""),
+        "title": "All Clear Withdrawn"
+        if warning.withdraws_all_clear
+        else _title(warning) + (" Cancelled" if cancelled else ""),
         "subtitle": "Update" if warning.message == "Update" else "",
         "issued": issued,
-        "valid": f"Cancelled at {moment(sent)}" if cancelled else _valid(warning),
+        "valid": f"{ended_how} at {moment(sent)}" if cancelled else _valid(warning),
         "status": PRACTICE.get(
             warning.status, "" if warning.status == "Actual" else warning.status
         ),
@@ -259,7 +268,7 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
         "row_height": 10.5,
         "parts": [_part(warning, part) for part in warning.parts],
         "reason": warning.reason.strip(),
-        "reason_title": "Why it was cancelled" if cancelled else "Note",
+        "reason_title": f"Why it was {ended_how.lower()}" if cancelled else "Note",
         "ended": warning.ended,
         "advice_title": _advice_title(warning),
         "whole_reference": _whole_reference(warning),

@@ -285,6 +285,28 @@ describe("phone menu", () => {
   });
 });
 
+describe("phone menu links", () => {
+  it("close it, also when a page with unsaved text takes the press", async () => {
+    window.innerWidth = 390;
+    renderShell();
+    const take = (event: Event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "More" }));
+      const sheet = await screen.findByRole("dialog", { name: "Sidebar" });
+      window.addEventListener("click", take, true);
+      fireEvent.click(within(sheet).getByRole("link", { name: "Reports" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull()
+      );
+    } finally {
+      window.removeEventListener("click", take, true);
+    }
+  });
+});
+
 describe("detail pages", () => {
   it("keeps the owning item current in the sidebar", () => {
     navigationState.pathname = "/agenda/bookings/9";

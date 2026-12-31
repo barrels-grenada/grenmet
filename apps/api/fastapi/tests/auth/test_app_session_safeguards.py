@@ -751,7 +751,7 @@ async def test_a_printix_member_without_an_authenticator_cannot_sign_in(
     assert refused.status_code == 403
     assert refused.json()["code"] == SIGN_IN_REFUSAL
     assert refused.json()["detail"] == (
-        "Add an authenticator at account.barrels.gd/security to sign in to Printix."
+        "Add an authenticator at account.barrels.gd/security to sign in to Scanner."
     )
     assert (
         await db_async.scalars(

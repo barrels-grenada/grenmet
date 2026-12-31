@@ -48,7 +48,9 @@ shop.app.
    - **Shop-style consumer:** playful and colourful, like shop.app. Motion is
      user-driven: it answers a tap, swipe, scroll or hover; **nothing moves on
      its own** (no auto-advancing carousels or looping animation), and
-     `prefers-reduced-motion` is respected. Used by the barrels.gd homepage
+     `prefers-reduced-motion` is respected. (Owner decision,
+     30 Dec 2026: the homepage backdrop may play once on load, within five
+     seconds, and never loops.) Used by the barrels.gd homepage
      body, Bookings public pages, the Events buyer pages and Rewards.
    - **Pro dashboard:** the admin-kit shell, like the GMS admin. Used by the
      admin console, Bookings Studio, HR and the other staff tools.

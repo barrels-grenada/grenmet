@@ -5,22 +5,27 @@
  */
 export const HR_BODY_LIMIT_BYTES = 2 * 1024 * 1024;
 
-/** Largest file HR may put out to read and sign, 8 MiB. */
-export const READ_SIGN_FILE_LIMIT_BYTES = 8 * 1024 * 1024;
+/** Largest file of an upload page, 8 MiB. */
+export const UPLOAD_FILE_LIMIT_BYTES = 8 * 1024 * 1024;
 
 /**
- * The body limit of the two read-and-sign upload pages: the file and its form
- * fields. Below the 10 MB Next.js keeps of a body that passes `proxy.ts`, so a
- * file is refused, never cut short. `next.config.ts` holds the same number for
- * server actions; a test keeps them equal.
+ * The body limit of the upload pages: the file and its form fields. Below the
+ * 10 MB Next.js keeps of a body that passes `proxy.ts`, so a file is refused,
+ * never cut short. `next.config.ts` holds the same number for server actions; a
+ * test keeps them equal.
  */
-export const READ_SIGN_BODY_LIMIT_BYTES = 9 * 1024 * 1024;
+export const UPLOAD_BODY_LIMIT_BYTES = 9 * 1024 * 1024;
 
-const READ_SIGN_UPLOAD = /^\/[^/]+\/read-and-sign\/[^/]+\/?$/u;
+/** A document to read and sign, an own document, a document of somebody else. */
+const UPLOAD_PAGES = [
+  /^\/[^/]+\/read-and-sign\/[^/]+\/?$/u,
+  /^\/[^/]+\/me\/documents\/new\/?$/u,
+  /^\/[^/]+\/documents\/[^/]+\/new\/?$/u,
+];
 
 /** The cap for one address: larger only where a document is uploaded. */
 export function bodyLimitFor(pathname: string): number {
-  return READ_SIGN_UPLOAD.test(pathname)
-    ? READ_SIGN_BODY_LIMIT_BYTES
+  return UPLOAD_PAGES.some((page) => page.test(pathname))
+    ? UPLOAD_BODY_LIMIT_BYTES
     : HR_BODY_LIMIT_BYTES;
 }

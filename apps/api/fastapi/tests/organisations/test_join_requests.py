@@ -1,5 +1,6 @@
 """Ask to join: a person names an organisation, an administrator answers."""
 
+import asyncio
 from datetime import timedelta
 from functools import partial
 
@@ -109,6 +110,8 @@ async def test_ask_and_accept_makes_a_plain_member(
     (mail,) = await _mails(db_async, owner)
     assert mail.subject == "Somebody asks to join Spice Isle Bakery"
     assert mail.organisation_id == org.id
+    assert f"{auth_settings.ACCOUNT_APP_URL}/organisations" in str(mail.props)
+    assert "because you manage Spice Isle Bakery" in str(mail.props)
 
     listed = await async_client.get(_to(org.id), headers=headers_for(owner, org.id))
     (row,) = listed.json()
@@ -375,6 +378,22 @@ async def test_many_accounts_cannot_flood_one_organisation(
     assert len(await _mails(db_async, owner)) == 3
 
 
+async def test_requests_at_the_same_moment_keep_to_the_limit(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(join_requests, "MAX_MAILS_A_DAY", 2)
+    owner = await make_user(db_async)
+    await make_org(db_async, "Rush Co", members=((owner, MembershipRole.OWNER),))
+    guests = [await make_user(db_async) for _ in range(8)]
+    answers = await asyncio.gather(
+        *(_ask(async_client, guest, "Rush Co") for guest in guests)
+    )
+    assert [answer.status_code for answer in answers] == [200] * 8
+    assert len(await _mails(db_async, owner)) == 2
+
+
 async def test_one_person_cannot_use_up_the_emails_of_a_day(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
@@ -572,7 +591,13 @@ async def test_barrels_answers_where_nobody_else_can(
     org = await make_org(db_async, "Headless Authority")
     asked = (await _ask(async_client, guest, "Headless Authority", "bus")).json()["id"]
     lost = (await _ask(async_client, guest, "Nobody Knows It")).json()["id"]
-    assert "asks to join" in (await _mails(db_async, admin))[-1].subject
+    mail = (await _mails(db_async, admin))[-1]
+    assert "asks to join" in mail.subject
+    # They are not members, so the account app would show them nothing.
+    assert f"{auth_settings.BARRELS_ADMIN_APP_URL}/organisations" in str(mail.props)
+    assert auth_settings.ACCOUNT_APP_URL not in str(mail.props)
+    assert "you manage" not in str(mail.props)
+    assert "has no active owner or administrator" in str(mail.props)
 
     refused = await async_client.get(ADMIN, headers=headers_for(guest))
     assert refused.status_code == 403

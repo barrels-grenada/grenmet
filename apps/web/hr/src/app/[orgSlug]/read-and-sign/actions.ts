@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { READ_SIGN_FILE_LIMIT_BYTES } from "@/lib/body-limit";
+import { UPLOAD_FILE_LIMIT_BYTES } from "@/lib/body-limit";
 import { formText } from "@/lib/form-text";
 import {
   loadReadSignDocument,
@@ -83,7 +83,7 @@ function problemWith(
   if (!(file instanceof File) || file.size === 0) {
     return "Choose the file, a PDF or a picture.";
   }
-  if (file.size > READ_SIGN_FILE_LIMIT_BYTES) {
+  if (file.size > UPLOAD_FILE_LIMIT_BYTES) {
     return "The file is larger than 8 MB. Choose a smaller one.";
   }
   if (!DATE.test(values.dueOn)) {

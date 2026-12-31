@@ -10,7 +10,10 @@ import {
   it,
   vi,
 } from "vitest";
-import { submitLeaveRequest } from "@/lib/hr-leave-request";
+import {
+  resubmitLeaveRequest,
+  submitLeaveRequest,
+} from "@/lib/hr-leave-request";
 import { reportError } from "@/lib/report-error";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -208,5 +211,64 @@ describe("submitLeaveRequest", () => {
     expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain(
       "Private note"
     );
+  });
+});
+
+describe("resubmitLeaveRequest", () => {
+  const RETURNED = {
+    ...CREATED,
+    acting_officer_id: "77777777-7777-4777-8777-777777777777",
+    contact_phone: "4735550100",
+    days_requested: "4.00",
+    days_with_pay: "4.00",
+    end_date: "2026-12-24",
+    expected_return_date: "2026-12-28",
+    status: "RETURNED",
+  } as never;
+
+  it("changes the request, keeps what the form does not ask, then sends it", async () => {
+    const calls: [string, unknown][] = [];
+    const answer = async ({ request }: { request: Request }) => {
+      calls.push([
+        `${request.method} ${new URL(request.url).pathname}`,
+        await request.json(),
+      ]);
+      return HttpResponse.json(CREATED);
+    };
+    server.use(
+      http.patch(`${URL_CREATE}/:id`, answer),
+      http.post(`${URL_CREATE}/:id/submit`, answer)
+    );
+    expect((await resubmitLeaveRequest("tok-1", RETURNED, FIELDS)).ok).toBe(
+      true
+    );
+    const path = `/api/v1/hr/leave-requests/${CREATED.id}`;
+    expect(calls.map(([call]) => call)).toEqual([
+      `PATCH ${path}`,
+      `POST ${path}/submit`,
+    ]);
+    expect(calls[0]?.[1]).toMatchObject({
+      contact_phone: "4735550100",
+      days_with_pay: "4.00",
+      expected_return_date: "2026-12-28",
+    });
+    expect(calls[1]?.[1]).toEqual({
+      co_approver_user_ids: FIELDS.coApproverUserIds,
+      signature_version: VERSION,
+    });
+    expect(created).toHaveLength(0);
+
+    // Other days and another last day: the old split and return date no longer fit.
+    await resubmitLeaveRequest("tok-1", RETURNED, {
+      ...FIELDS,
+      daysRequested: 3,
+      endDate: "2026-12-23",
+    });
+    expect(calls[2]?.[1]).toMatchObject({
+      contact_phone: "4735550100",
+      days_requested: "3",
+      days_with_pay: "0.0",
+    });
+    expect(calls[2]?.[1]).not.toHaveProperty("expected_return_date");
   });
 });

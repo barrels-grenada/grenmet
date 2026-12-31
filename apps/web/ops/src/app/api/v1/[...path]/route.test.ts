@@ -86,6 +86,32 @@ it("counts a read by the clock as no activity", async () => {
   expect(session.exchange).toHaveBeenCalledWith("secret", true);
 });
 
+it.each([
+  ["/api/v1/stores/stock-movements", "booking-1"],
+  ["/api/v1/stores/requisitions/req-1/deliver", "booking-1"],
+  ["/api/v1/stores/requisitions", null],
+])("sends the key of a booking on, and no other: %s", async (path, key) => {
+  api.mockResolvedValue(
+    Response.json({}, { headers: { "Idempotency-Replayed": "true" } })
+  );
+  const response = await POST(
+    call(
+      "POST",
+      path,
+      {
+        "content-type": "application/json",
+        "idempotency-key": "booking-1",
+        origin: ORIGIN,
+        "x-page-account": "ada",
+      },
+      "{}"
+    )
+  );
+  const [, init] = api.mock.calls[0] ?? [];
+  expect(new Headers(init.headers).get("idempotency-key")).toBe(key);
+  expect(response.headers.get("idempotency-replayed")).toBe("true");
+});
+
 it("sends a save of the person who opened the page", async () => {
   await POST(write());
   const [, init] = api.mock.calls[0] ?? [];

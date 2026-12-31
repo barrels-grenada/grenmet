@@ -17847,6 +17847,8 @@ export {
 export {
   storesCreateStockMovementBodySchema,
   storesCreateStockMovementErrorSchema,
+  storesCreateStockMovementHeaderIdempotencyKeySchema,
+  storesCreateStockMovementHeadersSchema,
   storesCreateStockMovementResponseSchema,
   storesCreateStockMovementStatus201Schema,
   storesCreateStockMovementStatus400Schema,
@@ -17859,6 +17861,8 @@ export {
 export {
   storesDeliverRequisitionBodySchema,
   storesDeliverRequisitionErrorSchema,
+  storesDeliverRequisitionHeaderIdempotencyKeySchema,
+  storesDeliverRequisitionHeadersSchema,
   storesDeliverRequisitionPathRequisitionIdSchema,
   storesDeliverRequisitionPathSchema,
   storesDeliverRequisitionResponseSchema,
@@ -20156,6 +20160,8 @@ export { workflowActionRequestSchema } from "./workflowActionRequestSchema.js";
 export { workflowActionSchema } from "./workflowActionSchema.js";
 export { workflowConfigurationInputSchema } from "./workflowConfigurationInputSchema.js";
 export { workflowConfigurationPublicSchema } from "./workflowConfigurationPublicSchema.js";
+export { workflowInboxFactPropertiesKindEnumSchema } from "./workflowInboxFactPropertiesKindEnumSchema.js";
+export { workflowInboxFactSchema } from "./workflowInboxFactSchema.js";
 export { workflowInboxItemSchema } from "./workflowInboxItemSchema.js";
 export { workflowInboxListSchema } from "./workflowInboxListSchema.js";
 export { workflowInstanceCreateSchema } from "./workflowInstanceCreateSchema.js";

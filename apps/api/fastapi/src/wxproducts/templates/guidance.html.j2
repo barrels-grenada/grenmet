@@ -1,7 +1,7 @@
 {% if guidance %}
 {% if guidance.local_assessment %}<section class="prose"><h2>GMS assessment</h2><p>{{ guidance.local_assessment }}</p></section>{% endif %}
 {% for graphic in guidance.graphics %}
-<figure class="prose"><img style="max-width:100%;height:auto" src="{{ graphic_images.get(graphic.asset_id|string, '') }}" alt="{{ graphic.caption }}"><figcaption>{{ graphic.caption }} · National Hurricane Center{% for source in guidance.sources %}{% if source.edition_id == graphic.edition_id %} · {{ source.title }} · {{ source.issued_at or "Issue time unknown" }}{% endif %}{% endfor %}</figcaption></figure>
+<figure class="prose"><img src="{{ graphic_images.get(graphic.asset_id|string, '') }}" alt="{{ graphic.caption or 'National Hurricane Center graphic' }}"><figcaption>{{ graphic.caption }} · National Hurricane Center{% for source in guidance.sources %}{% if source.edition_id == graphic.edition_id %} · {{ source.title }} · {{ source.issued_at or "Issue time unknown" }}{% endif %}{% endfor %}</figcaption></figure>
 {% endfor %}
 {% for fact in guidance.facts %}{% if fact.sample %}
 <section class="prose"><h2>Source grid sample · {{ fact.key | replace("_", " ") }}</h2>

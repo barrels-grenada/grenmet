@@ -52,34 +52,43 @@ white mark inside the maskable safe zone. **Open:** the mark still needs a
 careful final redraw and a check that no similar mark is in use in Grenada or
 the region; treat the current files as working drafts until then.
 
-**Home page (owner decision, 27 Dec 2026).** The three bars of the mark open as
-three bands, and the apps that are not open yet are circles you can push. It
+**Home page (owner decisions, 27 and 30 Dec 2026).** The bars of the mark open as
+four bands, and the apps that are not open yet are circles you can push. It
 replaces the store layout of #2701 (featured strip, shelves, listing by category
 and store nav), and with it the rule that an empty category still shows. In
 order:
 
-- **Name and search:** "Apps made in Grenada" and one search field. Results show
+- **Name and search:** "Apps for Grenada" and one search field, over a
+  backdrop of app icons in the band colours (decoration, hidden from screen
+  readers). Some pass behind the name (at 40%) and behind the search field
+  (frosted, 84% of the ground colour), never in front of them, so the text keeps
+  at least 4.5:1. Results show
   under the field while typing, from every tile and every coming-soon app.
 - **Weather warnings:** only while GMS has a warning in force, above the apps,
   with a link to the Alert hub.
-- **Bands:** "For everyone" (yellow), "At the airport" (blue) and "For your
-  business" (coral). One is open at a time and the first starts open. A band is
+- **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
+  "Everyday life" (coral), "Travel" (blue) and "For your business" (light blue).
+  Staff and internal apps are never tiles. One is open at a time and the first starts open. A band is
   a native `<details>`, so it works without scripts. Closed bands are narrower
   than the open one, as in the mark. Each size has its own layout: on a phone the
   picture tile is on top with two tiles a row below it; on an upright tablet it
   stands beside two columns of tiles, as tall as all of them; from 64 rem
-  (a tablet on its side, and desktop) beside three, or two at the airport. A last
+  (a tablet on its side, and desktop) beside two wider ones. A last
   row is always full. The first tile of a band is large and has
   a picture; the other tiles have an icon built from rounded bars and dots. The
   whole tile is the link. A tile can also be one page of an app ("Run an event").
-- **The airport band** says that the services belong to the Grenada Airports
+- **The travel band** says that the services belong to the Grenada Airports
   Authority and that Barrels makes the software (ADR-0033), and uses no Authority
-  or GMS logo. It has one "Airport staff" link for everybody, because the page
-  does not know who is staff.
+  or GMS logo. Under its tiles are two small links: the Authority's own website,
+  and "Airport staff" for everybody, because the page does not know who is staff.
 - **Coming soon:** the apps are a plain list with Notify me. The script draws them
-  as dashed circles beside the chosen app's entry; "Show as a list" brings the
-  list back. Four to six circles is the aim, more than nine is a list.
-- **Newsletter**, the page's own links in columns, then the shared footer.
+  as dashed circles beside the chosen app's entry. Three to six circles is the aim, more than nine is a list.
+- **Newsletter**, then the shared footer.
+
+The header has the brand, the app grid and Sign in. Links to pages (Work with us,
+Services, Contact) are in the footer, once (owner decision, 30 Dec 2026). The
+footer is the brand beside three lists: Company, More, and Legal and privacy; on
+a phone the lists sit in two columns.
 
 **What shows is decided by the catalogue.** `AREAS` in
 `apps/web/barrels/store.build.mjs` names the apps the page shows, with a line, an
@@ -103,8 +112,9 @@ is never shown as calm.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a
-circle is dragged and the others make room. Nothing moves on its own and nothing
-loops. With `prefers-reduced-motion` there are no transitions and the circles
+circle is dragged and the others make room. The one exception is the home page's
+backdrop (owner decision, 30 Dec 2026): its icons pop in and bob, all of it over
+within five seconds, then drift only as the page scrolls. Nothing loops. With `prefers-reduced-motion` there are no transitions and the circles
 jump to their place.
 
 Forms use plain fields with visible labels, inline messages tied
@@ -117,8 +127,16 @@ then one row of two equal buttons at least 44 px tall. The page keeps room
 beneath its content while the card is open, sized for the card with that note,
 so nothing stays hidden behind it; Read more opens inside the card, which
 scrolls if it is taller than the screen (#2636). Browser opt-out disables
-analytics without counting as an explicit saved choice. The footer keeps the
-author's personal site link.
+analytics without counting as an explicit saved choice.
+
+**Work with us and Services.** Both use blocks in the home page's colours
+(`.offer` with a tone class). Services has four: our own apps first, then apps
+and websites, IT support, and data, AI and training. Every service is named once,
+there. Both open with the home page's moving pictures (the same backdrop and
+rules). Work with us has our own apps, then bubbles to tap for what we can build,
+each opening its group on Services or the contact form. It lists no clients: the
+apps speak for themselves (owner decision, 30 Dec 2026). The bubbles grow as they
+scroll into view, and stay still with `prefers-reduced-motion`.
 
 **Notify me (#2495).** Each coming-soon entry's "Notify me" link opens an inline
 form in the entry: a visible "Email address" label, the Turnstile check (it
@@ -143,16 +161,10 @@ Source: `apps/web/barrels/` (`brand.css` for tokens, `home.css` for the home pag
 GMS palette or assets. Mobile hides the secondary geographic label; keyboard
 focus stays visible in the focus blue. Copy is draft until the owner edits it.
 
-**Phone header (#2695).** Below 36rem (576 px) the header is two tight rows of
-44 px targets: the lockup with Sign in at the top right, then Search apps, Work
-with us and Contact. A conscious choice: Sign in is drawn at the top right but
-stays last in the list and in the tab order, after the three links. The lockup
-keeps room for it (4.25rem), and with enlarged text the word drops under the
-mark instead of running under Sign in. Below 22.5rem (360 px) the second row
-uses the 14 px body size so its three links share one row. From 36rem the
-header is the usual single row. Below 640 px the page starts 16 px under the
-header (the desktop top padding is three heading lines) and the hero's eyebrow,
-heading and lead sit 12 px apart.
+**Phone header (#2695).** Below 36rem (576 px) the header is one row of 44 px
+targets: the lockup, the app grid and Sign in. Below 640 px the page starts 16 px
+under the header (the desktop top padding is three heading lines) and the hero's
+eyebrow, heading and lead sit 12 px apart.
 
 **Barrels Games** (`apps/web/games`, `games.barrels.gd`) uses this lane: the
 shared header, shared semantic tokens and Barrels blue for the one main action,

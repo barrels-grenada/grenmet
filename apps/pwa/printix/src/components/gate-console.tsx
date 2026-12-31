@@ -3,6 +3,7 @@ import type { SoundPlayer } from "@barrelsgd/pwa-kit/lib/feedback";
 import { createSoundPlayer, vibrate } from "@barrelsgd/pwa-kit/lib/feedback";
 import { holdScreenAwake } from "@barrelsgd/pwa-kit/lib/wake-lock";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { APP_NAME } from "@/app-name";
 import { CountBar } from "@/components/count-bar";
 import { OfflineStatus } from "@/components/offline-status";
 import { ResultOverlay } from "@/components/result-overlay";
@@ -198,7 +199,7 @@ export function GateConsole({
           Paired
         </p>
         <h1 className="truncate text-xl font-semibold">
-          {summary?.event.name ?? offline.eventName ?? "Printix Scanner"}
+          {summary?.event.name ?? offline.eventName ?? APP_NAME}
         </h1>
         {summary?.event.status === "closed" ? (
           <p className="text-px-paper text-sm font-semibold">

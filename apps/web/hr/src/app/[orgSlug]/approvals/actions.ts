@@ -1,5 +1,6 @@
 "use server";
 
+import type { WorkflowInboxItem } from "@barrelsgd/api-client";
 import type { Route } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -14,6 +15,9 @@ const NO_ACCESS = "You cannot decide requests in this organisation.";
 const UNAVAILABLE = "We could not check this just now. Try again.";
 const NOT_FOUND =
   "This request is no longer waiting for you. Refresh the page to see what is.";
+
+const CHANGED =
+  "This request was changed and sent again after you opened it. Refresh the page and read it once more.";
 
 const DONE: Record<Decision, string> = {
   APPROVE: "approved",
@@ -32,6 +36,20 @@ function noteProblem(decision: Decision, note: string) {
   }
   if (note.length > NOTE_MAX) {
     return `Keep it to ${NOTE_MAX} characters.`;
+  }
+  return null;
+}
+
+/** Why this decision can't be taken on this request as it is now, or null. */
+function whyNot(item: WorkflowInboxItem, decision: Decision, sentAt: string) {
+  if (sentAt !== (item.submitted_at ?? "")) {
+    return CHANGED;
+  }
+  if (isPayroll(item)) {
+    return "Payroll is decided on the payroll page.";
+  }
+  if (decision !== "APPROVE" && !canDecline(item)) {
+    return "This step can only be marked as done.";
   }
   return null;
 }
@@ -84,11 +102,9 @@ export async function decideRequestAction(
   if (!item) {
     return fail(NOT_FOUND);
   }
-  if (isPayroll(item)) {
-    return fail("Payroll is decided on the payroll page.");
-  }
-  if (decision !== "APPROVE" && !canDecline(item)) {
-    return fail("This step can only be marked as done.");
+  const reasonNot = whyNot(item, decision, formText(data, "sent_at"));
+  if (reasonNot) {
+    return fail(reasonNot);
   }
   const outcome = await decide(accessToken, item, {
     action: decision,

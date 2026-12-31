@@ -58,6 +58,36 @@ beforeEach(() => {
 });
 
 describe("decideRequestAction", () => {
+  it("refuses a request that was changed and sent again since the page", async () => {
+    vi.mocked(loadApprovals).mockResolvedValue({
+      ok: true,
+      value: [
+        {
+          instance_id: INSTANCE,
+          step_id: STEP,
+          submitted_at: "2026-12-30T14:00:00Z",
+        } as never,
+      ],
+    });
+    const decision = { decision: "APPROVE", instance_id: INSTANCE };
+    for (const sent_at of ["2026-12-30T09:00:00Z", ""]) {
+      const state = await decideRequestAction(
+        "gaa",
+        IDLE,
+        form({ ...decision, sent_at })
+      );
+      expect(state.message).toContain("changed and sent again");
+    }
+    expect(decide).not.toHaveBeenCalled();
+    await expect(
+      decideRequestAction(
+        "gaa",
+        IDLE,
+        form({ ...decision, sent_at: "2026-12-30T14:00:00Z" })
+      )
+    ).rejects.toThrow("done=approved");
+  });
+
   it("approves with the step read from the inbox, not the form", async () => {
     await expect(
       decideRequestAction(

@@ -180,6 +180,7 @@ function Decide({
         request={{
           instanceId: item.instance_id,
           label,
+          sentAt: item.submitted_at ?? "",
           stepId: item.step_id ?? "",
         }}
       />

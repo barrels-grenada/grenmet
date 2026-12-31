@@ -290,8 +290,11 @@ const ANSWERS_CHANGED = "The answers are not the ones that were seen";
 const STILL_NEEDED = "Still needed";
 export const FINISH_CONFLICT =
   "An answer was added or changed since you opened this page. Read it again before you sign.";
+export const FAULT_WAITS =
+  "Nothing was signed: a fault was reported at a point that has another answer, and nobody has decided about it. Look at both and answer that point again.";
+const WAITS = "(decision)";
 const NEEDS_MORE =
-  "Some points still need an answer, a note, a photo or a decision about a fault. Read this page again to see which.";
+  "Some points still need an answer, a note or a photo. Read this page again to see which.";
 
 export function finishInspection(
   token: string,
@@ -312,7 +315,8 @@ export function finishInspection(
         return { kind: "conflict", message: FINISH_CONFLICT };
       }
       if (said.startsWith(STILL_NEEDED)) {
-        return { kind: "conflict", message: NEEDS_MORE };
+        const message = said.includes(WAITS) ? FAULT_WAITS : NEEDS_MORE;
+        return { kind: "conflict", message };
       }
       throw error;
     }

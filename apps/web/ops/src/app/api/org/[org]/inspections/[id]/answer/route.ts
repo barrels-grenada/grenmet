@@ -1,7 +1,7 @@
 import { handleAction } from "@/lib/action-route";
 import { answerSchema } from "@/lib/inspections/answer";
 import { NOT_YOURS_PLAIN, recordAnswer } from "@/lib/inspections/data";
-import { RESULT_WORDS } from "@/lib/inspections/words";
+import { RESULT_WORDS, SEVERITY_WORDS } from "@/lib/inspections/words";
 import { keptTextPage } from "@/lib/kept-text";
 import { wantsJson } from "@/lib/request-guards";
 
@@ -11,6 +11,7 @@ const LABELS = new Map([
   ["answer", "What you chose"],
   ["value", "Answer"],
   ["note", "Note"],
+  ["severity", "How serious"],
   ["severity_reason", "Why it is lower than the checklist says"],
   ["location", "Where"],
   ["immediate_action", "What you did at once"],
@@ -19,7 +20,9 @@ const LABELS = new Map([
 const CHOICE = "choice:";
 const PRESSED = new Map<unknown, string>(Object.entries(RESULT_WORDS));
 
-/** The form with its pressed button in words. A typed value has its own field. */
+const LEVELS = new Map<unknown, string>(Object.entries(SEVERITY_WORDS));
+
+/** The form with its pressed button and its level in words. A typed value has its own field. */
 function inWords(raw: unknown) {
   const form = (raw ?? {}) as Record<string, unknown>;
   const { answer } = form;
@@ -27,7 +30,7 @@ function inWords(raw: unknown) {
     typeof answer === "string" && answer.startsWith(CHOICE)
       ? answer.slice(CHOICE.length)
       : PRESSED.get(answer);
-  return { ...form, answer: chosen };
+  return { ...form, answer: chosen, severity: LEVELS.get(form.severity) };
 }
 
 /** Save one answer. FastAPI checks `inspections.inspections.write`. */

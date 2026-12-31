@@ -6,8 +6,8 @@ import type {
 } from "@barrelsgd/api-client";
 import { CircleCheck, CircleX, Minus } from "lucide-react";
 import { Photos } from "@/components/photo-field";
-import type { Shown, Viewer } from "@/lib/inspections/answer";
-import { mayDecide } from "@/lib/inspections/answer";
+import type { Settled, Shown, Viewer } from "@/lib/inspections/answer";
+import { mayDecide, settled } from "@/lib/inspections/answer";
 import {
   answerWords,
   SEVERITY_WORDS,
@@ -96,6 +96,88 @@ export function Undecided({
   );
 }
 
+/** The place and the level of a fault, as far as they were given. */
+const whereAndHow = (fault: AnswerPublic) =>
+  [fault.severity ? SEVERITY_WORDS[fault.severity] : null, fault.location]
+    .filter(Boolean)
+    .join(", ");
+
+const byWhom = (answer: AnswerPublic) =>
+  answer.answered_by_name ? ` by ${answer.answered_by_name}` : "";
+
+/** What became of one fault. When it was decided is the server's own time. */
+function SettledFault({
+  criterion,
+  item: { by, fault },
+  photos,
+}: Readonly<{ criterion: Criterion; item: Settled; photos: string }>) {
+  const where = whereAndHow(fault);
+  return (
+    <div className="space-y-1">
+      <p>
+        A fault was reported here, {when(fault.client_time)}
+        {byWhom(fault)}:
+      </p>
+      <Answered answer={fault} criterion={criterion} photos={photos} />
+      {where ? <p className="break-words">{where}</p> : null}
+      {by ? (
+        <>
+          <p>
+            {by.result === "fail" ? "Answered again" : "Decided otherwise"},{" "}
+            {when(by.received_at)}
+            {byWhom(by)}: {answerWords(criterion, by)}
+          </p>
+          {by.note ? (
+            <p className="break-words whitespace-pre-wrap">{by.note}</p>
+          ) : null}
+        </>
+      ) : (
+        <p>Another answer counted. Nobody decided about this fault.</p>
+      )}
+    </div>
+  );
+}
+
+/** The faults that do not count any more stay on the record, with who decided. */
+export function SettledFaults({
+  criterion,
+  inspection,
+  photos,
+  withheld,
+}: Readonly<{
+  criterion: Criterion;
+  inspection: InspectionDetail;
+  photos: string;
+  /** Only that a fault was reported and decided is for this person to see. */
+  withheld: boolean;
+}>) {
+  const faults = settled(inspection, criterion.key);
+  if (faults.length === 0) return null;
+  return (
+    <section
+      aria-label={`Reported before: ${criterion.label}`}
+      className="space-y-3 border-l-2 pl-3"
+    >
+      {withheld ? (
+        <p>
+          {faults.every(({ by }) => by)
+            ? "A fault was reported here, and somebody decided about it."
+            : "A fault was reported here, and another answer counted."}
+        </p>
+      ) : (
+        faults.map((item) => (
+          <SettledFault
+            criterion={criterion}
+            item={item}
+            key={item.fault.client_key}
+            photos={photos}
+          />
+        ))
+      )}
+    </section>
+  );
+}
+
 function Finding({ finding }: { finding: FindingPublic }) {
   const solved = finding.status === "solved" || finding.status === "accepted";
   return (
@@ -162,6 +244,11 @@ export function Outcome({ inspection }: { inspection: InspectionDetail }) {
     pass: "Everything checked is in order",
   };
   const { result } = inspection;
+  const otherwise = inspection.sections
+    .flatMap((section) => section.criteria)
+    .filter(({ key }) =>
+      settled(inspection, key).some(({ by }) => by?.result !== "fail")
+    ).length;
   return (
     <section
       aria-label="Result"
@@ -171,6 +258,13 @@ export function Outcome({ inspection }: { inspection: InspectionDetail }) {
         {verdict[result === "pass" || result === "fail" ? result : "none"]}
       </p>
       {left.length > 0 ? <p>Points {left.join(", ")}.</p> : null}
+      {otherwise > 0 ? (
+        <p>
+          A fault was also reported at {otherwise}{" "}
+          {otherwise === 1 ? "point" : "points"}, and another answer counts
+          there. See below.
+        </p>
+      ) : null}
       <p>
         Signed {inspection.signature_name}
         {inspection.finished_at ? `, ${when(inspection.finished_at)}` : ""}

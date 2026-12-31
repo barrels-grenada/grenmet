@@ -8,8 +8,9 @@ const loads = vi.hoisted(() => ({
   loadToday: vi.fn(),
 }));
 
+const cookie = vi.hoisted(() => vi.fn());
 vi.mock("next/headers", () => ({
-  cookies: () => Promise.resolve({ get: vi.fn() }),
+  cookies: () => Promise.resolve({ get: cookie }),
 }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/components/shell", () => ({
@@ -28,7 +29,8 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/inspections/data", () => ({
   ...loads,
   CORRECTION_CONFLICT: "",
-  FINISH_CONFLICT: "",
+  FAULT_WAITS: "A fault waits",
+  FINISH_CONFLICT: "Something changed",
   PAUSE_CONFLICT: "",
   START_CONFLICT: "",
 }));
@@ -50,6 +52,11 @@ const SAME = /^The same person did the repair/u;
 const NO_PLACE = /Your role does not show its place/u;
 const NOT_SHOWN = /you sign without seeing them/u;
 const BY_CY = /^Reported too, .* by Cy: Fault$/u;
+const REPORTED = /^A fault was reported here, .* by Cy:$/u;
+const DECIDED = /^Decided otherwise, .* by Bo: In order$/u;
+const AGAIN = /^Answered again, .* by Bo: Fault$/u;
+const NOBODY = /Nobody decided about this fault/u;
+const ALSO = /^A fault was also reported at 1 point,/u;
 const NO_ACCESS = /or Inspections is not/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -321,6 +328,7 @@ describe("a fault behind another answer", () => {
     note: null,
     number: null,
     photo_ids: [],
+    received_at: DUE,
     result,
     text: null,
     ...extra,
@@ -329,7 +337,7 @@ describe("a fault behind another answer", () => {
     ...inspection,
     answers: [said("k-ann", "pass", {})],
     replaced_answers: [
-      said("k-old", "fail", { note: "Answered before" }),
+      said("k-old", "pass", { note: "Answered before" }),
       said("k-cy", "fail", {
         answered_by_name: "Cy",
         needs_decision: true,
@@ -376,6 +384,98 @@ describe("a fault behind another answer", () => {
     );
     await show(InspectionPage({ params }));
     expect(screen.queryByRole("region", { name })).toBeNull();
+    // Only an inspection from before anybody had to decide can end like this.
+    expect(screen.getByText(NOBODY)).toBeVisible();
+  });
+
+  const signed = async (by: object, extra: object = {}, persons = true) => {
+    const cy = { answered_by: "u-cy", answered_by_name: "Cy" };
+    const bo = { answered_by: "u-bo", answered_by_name: "Bo" };
+    loads.loadInspection.mockResolvedValue(
+      ok({
+        inspection: {
+          ...both,
+          answers: [said("k-end", "pass", { ...bo, note: "Lit", ...by })],
+          finished_at: DUE,
+          replaced_answers: [
+            said("k-cy", "fail", {
+              ...cy,
+              location: "Light 14",
+              note: "Two lights out",
+              severity: "high",
+            }),
+          ],
+          result: "pass",
+          signature_name: "Bo",
+          status: "finished",
+          ...extra,
+        },
+        may: { ...ALL, persons },
+      })
+    );
+    await show(InspectionPage({ params }));
+  };
+  const before = () => {
+    const name = "Reported before: Edge lights";
+    return within(screen.getByRole("region", { name }));
+  };
+
+  it.each([
+    ["counted", { seen_key: "k-cy" }],
+    ["lay behind another answer", { seen_faults: ["k-cy"], seen_key: "k-x" }],
+  ])("stays on the signed record when it %s", async (_, by) => {
+    await signed(by);
+    expect(screen.getByText(ALSO)).toBeVisible();
+    expect(before().getByText(REPORTED)).toBeVisible();
+    expect(before().getByText("Two lights out")).toBeVisible();
+    expect(before().getByText("High, Light 14")).toBeVisible();
+    expect(before().getByText(DECIDED)).toBeVisible();
+    expect(before().getByText("Lit")).toBeVisible();
+  });
+
+  it("is told apart from a fault that somebody else found too", async () => {
+    await signed({ result: "fail", seen_key: "k-cy" }, { result: "fail" });
+    expect(before().getByText(AGAIN)).toBeVisible();
+    expect(screen.queryByText(ALSO)).toBeNull();
+    cleanup();
+    // Whoever only adds a note to their own fault leaves one fault.
+    const own = { answered_by: "u-cy", result: "fail", seen_key: "k-cy" };
+    await signed(own, { result: "fail" });
+    expect(screen.queryByText(REPORTED)).toBeNull();
+  });
+
+  it("says no more than that to who may not read about a person's work", async () => {
+    const subject = { kind: "person_work", name: null, reference: null };
+    await signed(
+      { seen_key: "k-cy" },
+      { started_by: "u-other", subject },
+      false
+    );
+    expect(
+      before().getByText(
+        "A fault was reported here, and somebody decided about it."
+      )
+    ).toBeVisible();
+    for (const hidden of [
+      "Two lights out",
+      "High, Light 14",
+      REPORTED,
+      DECIDED,
+    ]) {
+      expect(screen.queryByText(hidden)).toBeNull();
+    }
+  });
+
+  it("has its own words on the page before signing, without scripts", async () => {
+    cookie.mockReturnValue({ value: "conflict.inspection-finish" });
+    loads.loadInspection.mockResolvedValue(ok({ inspection: both, may: ALL }));
+    await show(FinishPage({ params }));
+    expect(screen.getByText("A fault waits")).toBeVisible();
+    cleanup();
+    loads.loadInspection.mockResolvedValue(ok({ inspection, may: ALL }));
+    await show(FinishPage({ params }));
+    expect(screen.getByText("Something changed")).toBeVisible();
+    cookie.mockReset();
   });
 });
 

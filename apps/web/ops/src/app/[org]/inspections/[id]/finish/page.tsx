@@ -9,7 +9,11 @@ import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import type { Needs, Viewer } from "@/lib/inspections/answer";
 import { mayDecide, stillNeeded, undecided } from "@/lib/inspections/answer";
-import { FINISH_CONFLICT, loadInspection } from "@/lib/inspections/data";
+import {
+  FAULT_WAITS,
+  FINISH_CONFLICT,
+  loadInspection,
+} from "@/lib/inspections/data";
 import {
   answerWords,
   isWithheld,
@@ -310,7 +314,13 @@ export default async function FinishInspectionPage({
       path={path}
       title="inspection"
       what="The inspection"
-      words={{ "inspection-finish": { conflict: FINISH_CONFLICT } }}
+      words={({ inspection }) => ({
+        "inspection-finish": {
+          conflict: inspection.replaced_answers.some((a) => a.needs_decision)
+            ? FAULT_WAITS
+            : FINISH_CONFLICT,
+        },
+      })}
     >
       {({ inspection, may }) => {
         const withheld = isWithheld(inspection, userId, may.persons);

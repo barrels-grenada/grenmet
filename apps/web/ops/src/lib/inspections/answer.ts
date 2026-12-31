@@ -195,6 +195,41 @@ export function undecided(
   );
 }
 
+/** A fault that another answer replaced, and the answer of who saw it and decided. */
+export interface Settled {
+  /** Missing in an inspection from before anybody had to decide. */
+  by: AnswerPublic | undefined;
+  fault: AnswerPublic;
+}
+
+/**
+ * What became of each fault that no longer counts at a point, for the record. A
+ * person who only changed their own report is left out: the newer one says it.
+ */
+export function settled(
+  inspection: Pick<InspectionDetail, "answers" | "replaced_answers" | "status">,
+  criterion: string
+): Settled[] {
+  const said = [...inspection.answers, ...inspection.replaced_answers]
+    .filter((one) => one.criterion_key === criterion)
+    .sort((a, b) => a.received_at.localeCompare(b.received_at));
+  return inspection.replaced_answers
+    .filter((one) => one.criterion_key === criterion && one.result === "fail")
+    .map((fault) => ({
+      by: said.find(
+        (one) =>
+          one.seen_key === fault.client_key ||
+          one.seen_faults?.includes(fault.client_key)
+      ),
+      fault,
+    }))
+    .filter(({ by, fault }) =>
+      by
+        ? by.result !== "fail" || by.answered_by !== fault.answered_by
+        : inspection.status === "finished"
+    );
+}
+
 /** Who looks at the page, and whether what others reported is hidden from them. */
 export interface Viewer {
   id: string | undefined;

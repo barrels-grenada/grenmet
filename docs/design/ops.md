@@ -178,6 +178,10 @@ it waits for text that is not saved yet.
    - *Two people at one point:* each answer names the one its page showed. When another
      counts by then, also after only a note or photo was changed, nothing is saved: the
      page shows that answer, keeps what was typed below it, and a second save replaces it.
+   - *A fault behind another answer:* it stands beside the answer that counts until
+     somebody who may read it answers the point again, and nobody can sign before that.
+     The record keeps it after signing: who reported it, and who decided otherwise and
+     when. Who may not read about a person's work sees only that this happened.
    - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser
      (1600 px, 2 MB at most), and the answer carries its id. One that did not go out stays
      on the page to be sent again; until it is sent or left out, the answer cannot be

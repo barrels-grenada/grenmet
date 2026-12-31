@@ -36,6 +36,7 @@ import { answerSchema } from "@/lib/inspections/answer";
 import {
   addCorrection,
   CORRECTION_SAVED_ALREADY,
+  FAULT_WAITS,
   FINISH_CONFLICT,
   finishInspection,
   loadToday,
@@ -333,6 +334,7 @@ describe("finishing an inspection", () => {
 
   it.each([
     ["The answers are not the ones that were seen", FINISH_CONFLICT],
+    ["Still needed: lights (photo), lights (decision)", FAULT_WAITS],
     ["Still needed: lights (photo)", expect.stringContaining("still need")],
   ])("says in words why not: %s", async (detail, message) => {
     request.mockRejectedValue(new OpsApiError(409, detail));

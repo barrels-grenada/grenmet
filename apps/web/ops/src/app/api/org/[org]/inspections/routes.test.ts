@@ -82,6 +82,17 @@ describe("a refused answer", () => {
     );
   });
 
+  it("shows how serious the fault was said to be", async () => {
+    const fault = { ...FIELDS, answer: "fail", severity: "high" };
+    const page = await (await send(false, fault)).text();
+    expect(page).toContain(
+      'How serious<textarea readonly rows="4">\nHigh</textarea>'
+    );
+    // Without scripts the empty choice goes along with every answer.
+    const none = await send(false, { ...FIELDS, severity: "" });
+    expect(await none.text()).not.toContain("How serious");
+  });
+
   it("gives a script the other answer to show in place", async () => {
     const response = await send(true);
     expect(response.status).toBe(409);

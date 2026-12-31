@@ -39,7 +39,8 @@ export async function ReportFrame<T>({
   title: string;
   /** What could not be read, for example "The actions". */
   what: string;
-  words?: NoticeWords;
+  /** The page's words for the notice, which can depend on what it read. */
+  words?: NoticeWords | ((data: T) => NoticeWords);
 }) {
   const flash = flashOn(await cookies(), path);
   const session = await requireSession(path);
@@ -50,6 +51,8 @@ export async function ReportFrame<T>({
     redirect(`/signin?returnTo=${encodeURIComponent(path)}`);
   }
   if (result.kind === "not-found") notFound();
+  const read = result.kind === "ok" ? result.data : undefined;
+  const said = typeof words === "function" ? read && words(read) : words;
   return (
     <Shell
       account={session.userId}
@@ -61,7 +64,7 @@ export async function ReportFrame<T>({
         result.kind === "ok" ? `${result.organisationName}, ${title}` : title
       }
     >
-      <FlashNotice notice={noticeFromFlash(flash, words)} />
+      <FlashNotice notice={noticeFromFlash(flash, said)} />
       {result.kind === "ok" ? (
         <WriterProvider id={session.userId}>
           {children(result.data, result.organisationName)}

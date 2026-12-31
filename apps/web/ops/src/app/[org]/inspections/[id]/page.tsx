@@ -11,6 +11,7 @@ import {
   Answered,
   Findings,
   Outcome,
+  SettledFaults,
   Undecided,
 } from "@/components/inspections/record";
 import { KeptForm } from "@/components/kept-form";
@@ -78,6 +79,12 @@ function Points({
                       viewer={viewer}
                     />
                   )}
+                  <SettledFaults
+                    criterion={criterion}
+                    inspection={inspection}
+                    photos={photosAt(org)}
+                    withheld={viewer.withheld}
+                  />
                   <CorrectedNote shown={corrected.has(criterion.key)} />
                 </div>
               </div>

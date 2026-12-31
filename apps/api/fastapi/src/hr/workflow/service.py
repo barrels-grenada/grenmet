@@ -606,6 +606,15 @@ async def apply_workflow_action(
         workflow_instance_id=workflow_instance_id,
         current_user=current_user if require_actor_permission else None,
     )
+    if require_actor_permission:
+        from src.hr.workflow.finalize import REQUEST_MODELS
+
+        model = REQUEST_MODELS.get(workflow_instance.entity_type)
+        if model is not None:
+            # Internal callers may still have unflushed form edits.
+            await session.get(
+                model, workflow_instance.entity_id, populate_existing=True
+            )
     if require_actor_permission and workflow_instance.entity_type == "pay_period":
         # Payroll approval needs hr.payroll.approve and a two-step-verified
         # session; only the payroll routes check both, so act there.

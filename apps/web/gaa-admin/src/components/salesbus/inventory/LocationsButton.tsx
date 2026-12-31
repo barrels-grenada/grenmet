@@ -10,7 +10,7 @@ export function LocationsButton() {
   return (
     <>
       <Button
-        className="bg-gm-blue-ink hover:bg-gm-navy flex items-center gap-2 whitespace-nowrap"
+        className="bg-gm-blue-ink hover:bg-gm-navy flex items-center gap-2 whitespace-nowrap any-pointer-coarse:min-h-11"
         onClick={() => setOpen(true)}
       >
         <Plus className="h-5 w-5" />

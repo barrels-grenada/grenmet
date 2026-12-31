@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import { StockDialog } from "./StockDialogs";
+import { AddItemDialog, AddLocationDialog, StockDialog } from "./StockDialogs";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -170,5 +170,45 @@ it("says when a pasted reason does not fit", () => {
   paste("a".repeat(501));
   expect(screen.getByRole("status")).toHaveTextContent(
     "Only the first 500 characters fit"
+  );
+  fireEvent.input(reason, { target: { value: "a".repeat(499) } });
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  fireEvent.input(reason, { target: { value: "Delivery note 4411" } });
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["Name", 200],
+  ["SKU", 60],
+  ["Unit", 30],
+  ["Category", 100],
+])("says when a pasted %s of an item does not fit", (label, limit) => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AddItemDialog categories={[]} defaultCategory="" onClose={vi.fn()} />
+    </QueryClientProvider>
+  );
+  fireEvent.paste(screen.getByLabelText(label), {
+    clipboardData: { getData: () => "a".repeat(limit + 1) },
+  });
+  expect(screen.getByRole("status")).toHaveTextContent(
+    `Only the first ${limit} characters fit`
+  );
+});
+
+it.each([
+  ["Name", 150],
+  ["Code", 40],
+])("says when a pasted %s of a location does not fit", (label, limit) => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AddLocationDialog onClose={vi.fn()} />
+    </QueryClientProvider>
+  );
+  fireEvent.paste(screen.getByLabelText(label), {
+    clipboardData: { getData: () => "a".repeat(limit + 1) },
+  });
+  expect(screen.getByRole("status")).toHaveTextContent(
+    `Only the first ${limit} characters fit`
   );
 });

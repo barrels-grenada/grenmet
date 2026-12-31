@@ -51,7 +51,7 @@ function Shell({
       }}
       open
     >
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere sm:max-w-lg pointer-coarse:[&_:is(button,input,select)]:min-h-11 pointer-coarse:[&_button]:min-w-11">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto wrap-anywhere sm:max-w-lg pointer-coarse:[&_:is(button,input,select)]:min-h-11 pointer-coarse:[&_button]:min-w-11">
         <DialogHeader className="pr-10">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -157,6 +157,7 @@ export function ApproveDialog({ onClose, requisition }: DialogProps) {
             id={`${id}-note`}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
+            onInput={cut.onInput}
             onPaste={cut.onPaste}
             rows={2}
             value={note}
@@ -204,6 +205,7 @@ export function RejectDialog({ onClose, requisition }: DialogProps) {
             id={`${id}-note`}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
+            onInput={cut.onInput}
             onPaste={cut.onPaste}
             required
             rows={3}
@@ -323,6 +325,7 @@ export function DeliverDialog({
             id={`${id}-note`}
             maxLength={400}
             onChange={(e) => setNote(e.target.value)}
+            onInput={cut.onInput}
             onPaste={cut.onPaste}
             value={note}
           />

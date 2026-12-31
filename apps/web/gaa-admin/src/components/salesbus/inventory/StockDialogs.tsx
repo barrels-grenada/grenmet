@@ -16,6 +16,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
+import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { createItem, createLocation, recordStockMovement } from "../api";
 import { useCutNotice, useSave } from "../use-save";
@@ -28,6 +29,45 @@ function FormError({ message }: { message: string }) {
   ) : null;
 }
 
+/** A required text of one line that says so when a pasted text does not fit. */
+function TextField({
+  children,
+  className,
+  label,
+  limit,
+  list,
+  onChange,
+  value,
+}: {
+  children?: ReactNode;
+  className?: string;
+  label: string;
+  limit: number;
+  list?: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  const id = useId();
+  const cut = useCutNotice(limit);
+  return (
+    <Field className={className}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        list={list}
+        maxLength={limit}
+        onChange={(e) => onChange(e.target.value)}
+        onInput={cut.onInput}
+        onPaste={cut.onPaste}
+        required
+        value={value}
+      />
+      {cut.notice}
+      {children}
+    </Field>
+  );
+}
+
 export function AddItemDialog({
   categories,
   defaultCategory,
@@ -37,7 +77,7 @@ export function AddItemDialog({
   defaultCategory: string;
   onClose: () => void;
 }) {
-  const id = useId();
+  const categoriesId = useId();
   const [form, setForm] = useState({
     sku: "",
     name: "",
@@ -73,54 +113,41 @@ export function AddItemDialog({
               New items start with no stock; record a receipt to add some.
             </DialogDescription>
           </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-            <Input
-              id={`${id}-name`}
-              maxLength={200}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-              value={form.name}
-            />
-          </Field>
+          <TextField
+            label="Name"
+            limit={200}
+            onChange={(name) => setForm({ ...form, name })}
+            value={form.name}
+          />
           <div className="flex flex-wrap gap-3">
-            <Field className="w-40">
-              <FieldLabel htmlFor={`${id}-sku`}>SKU</FieldLabel>
-              <Input
-                id={`${id}-sku`}
-                maxLength={60}
-                onChange={(e) => setForm({ ...form, sku: e.target.value })}
-                required
-                value={form.sku}
-              />
-            </Field>
-            <Field className="w-32">
-              <FieldLabel htmlFor={`${id}-unit`}>Unit</FieldLabel>
-              <Input
-                id={`${id}-unit`}
-                maxLength={30}
-                onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                required
-                value={form.unit}
-              />
-            </Field>
-          </div>
-          <Field>
-            <FieldLabel htmlFor={`${id}-category`}>Category</FieldLabel>
-            <Input
-              id={`${id}-category`}
-              list={`${id}-categories`}
-              maxLength={100}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              required
-              value={form.category}
+            <TextField
+              className="w-40"
+              label="SKU"
+              limit={60}
+              onChange={(sku) => setForm({ ...form, sku })}
+              value={form.sku}
             />
-            <datalist id={`${id}-categories`}>
+            <TextField
+              className="w-32"
+              label="Unit"
+              limit={30}
+              onChange={(unit) => setForm({ ...form, unit })}
+              value={form.unit}
+            />
+          </div>
+          <TextField
+            label="Category"
+            limit={100}
+            list={categoriesId}
+            onChange={(category) => setForm({ ...form, category })}
+            value={form.category}
+          >
+            <datalist id={categoriesId}>
               {categories.map((category) => (
                 <option key={category} value={category} />
               ))}
             </datalist>
-          </Field>
+          </TextField>
           <FormError message={error} />
           <DialogFooter>
             <Button onClick={close} type="button" variant="outline">
@@ -137,7 +164,7 @@ export function AddItemDialog({
 }
 
 const STOCK_DIALOG =
-  "max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere [&_[data-slot=dialog-header]]:pr-10 pointer-coarse:[&_:is(button,input,select)]:min-h-11 pointer-coarse:[&_button]:min-w-11";
+  "grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere [&_[data-slot=dialog-header]]:pr-10 pointer-coarse:[&_:is(button,input,select)]:min-h-11 pointer-coarse:[&_button]:min-w-11";
 
 const MOVEMENTS = [
   { value: "RECEIPT", label: "Receive stock" },
@@ -275,6 +302,7 @@ export function StockDialog({
                   id={`${id}-reason`}
                   maxLength={500}
                   onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                  onInput={reason.onInput}
                   onPaste={reason.onPaste}
                   placeholder="e.g. Delivery note 4411, annual stock count"
                   required={form.kind !== "RECEIPT"}
@@ -300,7 +328,6 @@ export function StockDialog({
 }
 
 export function AddLocationDialog({ onClose }: { onClose: () => void }) {
-  const id = useId();
   const [form, setForm] = useState({ code: "", name: "" });
   const { close, error, pending, save } = useSave({
     check: "the locations",
@@ -331,26 +358,19 @@ export function AddLocationDialog({ onClose }: { onClose: () => void }) {
               A store room that holds stock, such as the main store.
             </DialogDescription>
           </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-            <Input
-              id={`${id}-name`}
-              maxLength={150}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-              value={form.name}
-            />
-          </Field>
-          <Field className="w-40">
-            <FieldLabel htmlFor={`${id}-code`}>Code</FieldLabel>
-            <Input
-              id={`${id}-code`}
-              maxLength={40}
-              onChange={(e) => setForm({ ...form, code: e.target.value })}
-              required
-              value={form.code}
-            />
-          </Field>
+          <TextField
+            label="Name"
+            limit={150}
+            onChange={(name) => setForm({ ...form, name })}
+            value={form.name}
+          />
+          <TextField
+            className="w-40"
+            label="Code"
+            limit={40}
+            onChange={(code) => setForm({ ...form, code })}
+            value={form.code}
+          />
           <FormError message={error} />
           <DialogFooter>
             <Button onClick={close} type="button" variant="outline">

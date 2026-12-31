@@ -126,6 +126,12 @@ function SignedInLine({
       if (!res.ok) {
         throw new Error(`Sign-out answered ${res.status}`);
       }
+      // This site had no sign-in left to end: auth's page says whether Barrels has one.
+      const { check } = (await res.json()) as { check?: string };
+      if (check) {
+        window.location.assign(check);
+        return;
+      }
       onSignedOut();
     } catch (error) {
       reportError(error, "gms-data-request-sign-out");

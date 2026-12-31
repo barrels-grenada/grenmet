@@ -98,6 +98,18 @@ describe("DataRequestForm", () => {
     expect(screen.queryByLabelText("Name")).toBeNull();
   });
 
+  it("opens auth's page when this site had no sign-in left to end", async () => {
+    const user = userEvent.setup();
+    const check = "https://auth.test/signed-out?app=weather";
+    await stubSignOut(Response.json({ check, ok: true }));
+    const assign = vi.fn();
+    const { location } = window;
+    vi.stubGlobal("location", { ...location, assign });
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(check));
+    vi.stubGlobal("location", location);
+  });
+
   it("keeps a draft unless the person confirms signing out", async () => {
     const user = userEvent.setup();
     const other = await stubSignOut(Response.json({ ok: true }));

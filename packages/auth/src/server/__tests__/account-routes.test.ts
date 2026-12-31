@@ -175,6 +175,16 @@ describe("signOutResponse", () => {
     }
   });
 
+  it("names auth's page when this app had no sign-in left to end", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const response = await signOutResponse(config, press());
+    expect(await response.json()).toEqual({
+      check: "https://auth.barrels.test/signed-out?app=weather",
+      ok: true,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("ends the sign-in of this browser and clears its cookie", async () => {
     jar.set("weather_session", "secret");
     const fetchMock = vi

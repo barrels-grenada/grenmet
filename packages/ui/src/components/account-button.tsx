@@ -49,7 +49,9 @@ export function AccountButton({
       redirect: "error",
     }).catch(() => null);
     if (response?.ok) {
-      window.location.assign("/");
+      // `check`: nothing was left to end here; that page says what is still signed in.
+      const { check } = (await response.json()) as { check?: string };
+      window.location.assign(check ?? "/");
       return;
     }
     setFailure(

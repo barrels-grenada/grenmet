@@ -105,10 +105,18 @@ export async function browserSignOutResponse(
   return response;
 }
 
+function signedOutPage(config: AuthConfig): string {
+  const page = new URL("/signed-out", config.authAppUrl);
+  page.searchParams.set("app", config.appName);
+  return page.toString();
+}
+
 /**
  * `POST /auth/logout` for a page that calls it with fetch: signs out of this browser,
  * every app included. 409 when the page was opened for another account than the one
  * signed in now; 502, with the cookie kept for another try, when nobody confirmed it.
+ * `check` when this app had no session left to end: the caller opens that page, which
+ * says whether the browser is still signed in to Barrels.
  */
 export async function signOutResponse(
   config: AuthConfig,
@@ -120,11 +128,12 @@ export async function signOutResponse(
   const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
-  if (sessionToken) {
-    const signOut = await signOutOfBrowser(config, sessionToken);
-    if (!signOut.ended) {
-      return NextResponse.json({ error: "Not signed out" }, { status: 502 });
-    }
+  if (!sessionToken) {
+    return NextResponse.json({ check: signedOutPage(config), ok: true });
+  }
+  const signOut = await signOutOfBrowser(config, sessionToken);
+  if (!signOut.ended) {
+    return NextResponse.json({ error: "Not signed out" }, { status: 502 });
   }
   const response = NextResponse.json({ ok: true });
   clearSessionCookieOnResponse(config, response);

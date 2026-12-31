@@ -9,12 +9,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const goTo = vi.hoisted(() => vi.fn());
 const leaveFor = vi.hoisted(() => vi.fn());
+const readAgain = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/next-page", async () => ({
   ...(await vi.importActual<typeof import("@/lib/next-page")>(
     "@/lib/next-page"
   )),
   goTo,
   leaveFor,
+  readAgain,
 }));
 
 import { dropAllWords } from "@/lib/kept-words";
@@ -531,6 +533,25 @@ describe("a form that comes back", () => {
     expect(["1", "2"]).not.toContain(request);
     cleanup();
     expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("leaves nothing for the browser to show again once it is sent", async () => {
+    const what = open("ana", "1");
+    fill(what);
+    expect(what.form).toHaveAttribute("autocomplete", "off");
+    const shown = () =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true })
+      );
+    shown();
+    expect(readAgain).not.toHaveBeenCalled();
+    answer(201, { kind: "ok", message: "Done." });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalled());
+    expect(what).toHaveValue("");
+    expect(screen.getByLabelText("Other")).not.toBeChecked();
+    shown();
+    expect(readAgain).toHaveBeenCalledOnce();
   });
 
   it("keeps the words of a refused form", async () => {

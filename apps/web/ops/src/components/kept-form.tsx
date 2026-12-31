@@ -11,7 +11,7 @@ import {
   dropWords,
   keepWords,
 } from "@/lib/kept-words";
-import { goTo, leaveFor, nextPage } from "@/lib/next-page";
+import { goTo, leaveFor, nextPage, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
 
@@ -226,6 +226,8 @@ export function KeptForm({
   const [done, setDone] = useState(false);
   // State arrives one render late; the ref stops a second press at once.
   const sending = useRef(false);
+  /** It went in and the page was left. */
+  const sent = useRef(false);
   const own = useRef<HTMLFormElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const [request, setRequest] = useState(once);
@@ -246,6 +248,15 @@ export function KeptForm({
     };
   }, []);
 
+  // The browser can bring back the whole page as it was left, with a form that was sent.
+  useEffect(() => {
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted && sent.current) readAgain();
+    };
+    window.addEventListener("pageshow", show);
+    return () => window.removeEventListener("pageshow", show);
+  }, []);
+
   function savedHere(form: HTMLFormElement, data: FormData, same: boolean) {
     const text = stay?.saved(data) ?? "";
     if (same) unsaved.delete(form);
@@ -255,6 +266,11 @@ export function KeptForm({
   function wentIn(form: HTMLFormElement, to: string | undefined) {
     unsaved.delete(form);
     if (unsaved.size === 0) {
+      // Back must not show again what went out.
+      if (comesBack) {
+        form.reset();
+        sent.current = true;
+      }
       goTo(nextPage(to, window.location.href));
       return;
     }
@@ -330,7 +346,7 @@ export function KeptForm({
     const { submitter } = event.nativeEvent;
     const typed = () => JSON.stringify([...new FormData(form, submitter)]);
     const data = new FormData(form, submitter);
-    const sent = typed();
+    const before = typed();
     stay?.prepare(data);
     try {
       const { answer, status } = await ask(
@@ -341,7 +357,7 @@ export function KeptForm({
         last
       );
       if (leftFor(answer)) return;
-      const same = typed() === sent;
+      const same = typed() === before;
       if (answer?.kind === "ok" && same && !stay) {
         wentIn(form, answer.to);
         return;
@@ -376,6 +392,9 @@ export function KeptForm({
     <form
       action={action}
       aria-busy={busy}
+      // These words come back by `kept-words`, which knows whose they are. The browser
+      // would fill them in for anybody, and also after they were sent.
+      autoComplete={comesBack ? "off" : undefined}
       className={className ?? "space-y-3"}
       method="post"
       onInput={(event) => {

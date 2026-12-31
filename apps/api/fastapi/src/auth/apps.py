@@ -396,7 +396,7 @@ def _apps() -> dict[str, AppDefinition]:
     # admin gives the ticketing-member role.
     ticketing = AppDefinition(
         key="ticketing",
-        label=f"{SCANNER_APP_NAME}",
+        label=SCANNER_APP_NAME,
         url=auth_settings.TICKETING_APP_URL.rstrip("/"),
         self_signup=False,
         default_role="ticketing-member",

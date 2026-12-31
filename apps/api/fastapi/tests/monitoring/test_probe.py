@@ -88,7 +88,7 @@ async def test_stale_feed_answers_503_and_names_the_check(
     assert body["failing_checks"] == ["feed:cap_feeds"]
 
 
-async def test_dead_email_rows_answer_503_and_name_the_check(
+async def test_a_lost_warning_email_answers_503_and_name_the_check(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
@@ -97,7 +97,12 @@ async def test_dead_email_rows_answer_503_and_name_the_check(
     monkeypatch.setattr(
         operational_metrics, "feed_successes", _all_fresh_telemetry(now)
     )
-    await outbox.enqueue(db_async, topic="email.send", payload={}, dedupe_key="dead")
+    await outbox.enqueue(
+        db_async,
+        topic="email.send",
+        payload={"template": "cap-alert"},
+        dedupe_key="dead",
+    )
     await db_async.execute(
         update(Outbox)
         .where(Outbox.dedupe_key == "dead")
@@ -108,7 +113,7 @@ async def test_dead_email_rows_answer_503_and_name_the_check(
     response = await async_client.get(ENDPOINT, headers=_auth())
 
     assert response.status_code == 503
-    assert response.json()["failing_checks"] == ["email_outbox.dead_last_window"]
+    assert response.json()["failing_checks"] == ["email_outbox.lost_warnings"]
 
 
 @pytest.mark.usefixtures("db_async")

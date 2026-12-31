@@ -40,6 +40,18 @@ export async function signedInPerson(): Promise<SignedInPerson | null> {
   }
 }
 
+/**
+ * Whether a form drawn for `account` may act now. False when another account is
+ * signed in, or when the auth service can't say. Nobody signed in is true: the
+ * next page then asks the visitor to sign in.
+ */
+export async function formIsForThisPerson(
+  account: FormDataEntryValue | null
+): Promise<boolean> {
+  const person = await signedInPerson().catch(() => undefined);
+  return person === null || (person !== undefined && person.id === account);
+}
+
 /** The sign-in page asking "Continue as <name>" instead of going on by itself. */
 export function whoIsSigningInPath(returnTo: string | null): Route {
   return signInPath("/", { ask: true, returnTo });
@@ -47,7 +59,8 @@ export function whoIsSigningInPath(returnTo: string | null): Route {
 
 /**
  * For the sign-in actions of the front page, which itself sends a signed-in
- * visitor on. When a session already exists, the same address goes on without a
+ * visitor on; called right before a code is sent or anything is verified. When a
+ * session already exists, the same address goes on without a
  * question; any other address, or none (a passkey), is asked who is signing in.
  * Returns true when nobody is signed in, and false when the auth service can't
  * say: the caller then stops, before it changes anything.
@@ -68,7 +81,7 @@ export async function askWhenSomeoneIsSignedIn({
   }
   if (!person) return true;
   if (email && email.toLowerCase() === person.email.trim().toLowerCase()) {
-    redirect(signInPath("/", { returnTo }));
+    redirect(signInPath("/", { account: person.id, returnTo }));
   }
   redirect(whoIsSigningInPath(returnTo));
 }

@@ -37,6 +37,17 @@ export const NO_ADMIN_PERMISSIONS: DeskPermissions = {
   webhooksManage: false,
 };
 
+/** The account of `staffGate()`, and of the page in the tests. */
+export const STAFF_ID = "11111111-1111-4111-8111-111111111111";
+
+/** The same person without access to the desk. */
+export const REFUSED_GATE: Extract<DeskGate, { status: "refused" }> = {
+  email: "forecaster@example.test",
+  name: "Forecaster",
+  status: "refused",
+  userId: STAFF_ID,
+};
+
 /** A signed-in staff gate. Pass overrides to remove a permission. */
 export function staffGate(
   permissions: Partial<DeskPermissions> = {}
@@ -47,6 +58,6 @@ export function staffGate(
     name: "Forecaster",
     permissions: { ...ALL_PERMISSIONS, ...permissions },
     status: "staff",
-    userId: "11111111-1111-4111-8111-111111111111",
+    userId: STAFF_ID,
   };
 }

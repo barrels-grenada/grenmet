@@ -8,6 +8,7 @@ Rate limiting for auth and sensitive endpoints.
 
 import asyncio
 import functools
+import hashlib
 import hmac
 import inspect
 import ipaddress
@@ -148,10 +149,15 @@ def connecting_address(request: Request) -> str:
 
 
 def request_ip(request: Request) -> str | None:
-    """The address to record on a sign-in session, or None without a client.
+    """The address to record on a sign-in session, or None when none is known.
 
-    Behind Cloudflare's proxy ``request.client`` is a Cloudflare edge; this is
-    the visitor (``connecting_ip``, unmasked)."""
+    The visitor that a trusted web host names, unmasked: a web app on Cloudflare
+    Workers connects from an address of Cloudflare, on every sign-in and token
+    exchange. Without a valid pair, ``connecting_ip``. For the record and the
+    new sign-in alert only: no limit, lock or access decision reads it."""
+    ip = _trusted_visitor_ip(request, allow_auth=True)
+    if ip is not None:
+        return str(ip)
     return connecting_ip(request) if request.client else None
 
 
@@ -619,6 +625,23 @@ def account_address(request: Request) -> str:
     """
     account = getattr(request.state, "limit_account", None)
     return f"account:{account}" if account else visitor_address(request)
+
+
+def remember_session(request: Request, session_token: str) -> None:
+    """Name the session whose requests a route's limit counts, by a hash that is not the
+    stored one: the limiter writes its key to its store and to a warning. Called from a
+    dependency, as ``remember_account`` is."""
+    digest = hashlib.sha256(b"rate-limit-session:" + session_token.encode()).hexdigest()
+    request.state.limit_session = digest[:24]
+
+
+def session_address(request: Request) -> str:
+    """The rate-limit key for a route that takes a session secret: one bucket per session.
+
+    A staff app asks from its own server, so its address is shared by everybody at work.
+    Falls back to ``visitor_address`` when no session was remembered."""
+    remembered = getattr(request.state, "limit_session", None)
+    return f"session:{remembered}" if remembered else visitor_address(request)
 
 
 def sign_in_address(request: Request) -> str:

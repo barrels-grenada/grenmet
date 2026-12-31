@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   allSidebarItems,
   HIDDEN_SIDEBAR_ITEM_IDS,
+  MENU_SWITCHES,
   NO_MENU_RIGHTS,
   offNavSearchEntries,
   sidebarFor,
   sidebarItems,
   visibleSidebarGroups,
 } from "./sidebar-items";
+
+const NONE: ReadonlySet<string> = new Set();
 
 const ids = (groups: typeof sidebarItems) =>
   groups.flatMap((group) => group.items.map((item) => item.id));
@@ -48,18 +51,20 @@ describe("sidebar visibility", () => {
         .find((item) => item.id === "janitor")
         ?.subItems?.map((item) => item.title);
 
-    expect(janitorOf(sidebarFor(NO_MENU_RIGHTS))).toBeUndefined();
+    expect(janitorOf(sidebarFor(NO_MENU_RIGHTS, NONE))).toBeUndefined();
     expect(
-      janitorOf(sidebarFor({ janitor: true, janitorProblems: true }))
+      janitorOf(sidebarFor({ janitor: true, janitorProblems: true }, NONE))
     ).toEqual(["Today", "Problems", "Areas", "Shifts", "Staff", "Setup"]);
     // Reports are for supervisors; a viewer gets no way into a closed page.
     expect(
-      janitorOf(sidebarFor({ janitor: true, janitorProblems: false }))
+      janitorOf(sidebarFor({ janitor: true, janitorProblems: false }, NONE))
     ).toEqual(["Today", "Areas", "Shifts", "Staff", "Setup"]);
   });
 
   it("brings back nothing else with it", () => {
-    const shown = ids(sidebarFor({ janitor: true, janitorProblems: true }));
+    const shown = ids(
+      sidebarFor({ janitor: true, janitorProblems: true }, NONE)
+    );
     expect(shown.filter((id) => !ids(sidebarItems).includes(id))).toEqual([
       "janitor",
     ]);
@@ -90,9 +95,17 @@ describe("sidebar visibility", () => {
     });
   });
 
-  it("starts with the daily three, and reaches staff accounts by search", () => {
-    expect(sidebarItems[0]?.items.map((item) => item.title)).toEqual([
+  it("leaves the shift handover out while its switch is off", () => {
+    expect(ids(sidebarFor(NO_MENU_RIGHTS, NONE))).not.toContain(
+      "shift-handover"
+    );
+  });
+
+  it("starts with the daily pages, and reaches staff accounts by search", () => {
+    const all = sidebarFor(NO_MENU_RIGHTS, new Set(MENU_SWITCHES));
+    expect(all[0]?.items.map((item) => item.title)).toEqual([
       "Home",
+      "Shift handover",
       "Human Resources",
       "Calendar",
     ]);

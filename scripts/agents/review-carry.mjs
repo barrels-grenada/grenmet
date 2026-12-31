@@ -11,7 +11,7 @@
 // Every git error fails closed with a reason. Nothing here writes anything.
 
 import { spawnSync } from "node:child_process";
-import { cleanVerdict, parseRecord } from "./review-gate.mjs";
+import { cleanVerdict, recordsIn, saidAt } from "./review-gate.mjs";
 
 const FULL_SHA = /^[0-9a-f]{40}$/u;
 const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
@@ -180,7 +180,6 @@ export function verifyCarry(git, { from, to, base = "origin/dev" }) {
   return { ok: true, merges, patchId: after.id };
 }
 
-const at = (c) => String(c.created_at ?? c.submitted_at ?? "");
 const isBot = (user) =>
   user?.type === "Bot" || BOT_LOGIN.test(user?.login ?? "");
 
@@ -193,12 +192,11 @@ export function cleanRecordsFor(sources, from, reviewer, between = []) {
   const latest = new Map();
   const sorted = [...sources]
     .filter((c) => TRUSTED.has(c?.author_association) && !isBot(c?.user))
-    .sort((a, b) => at(a).localeCompare(at(b)));
-  for (const source of sorted) {
-    const parsed = parseRecord(source.body);
-    if (parsed?.reviewer && heads.has(parsed.head))
-      latest.set(`${parsed.head}:${parsed.kind}:${parsed.reviewer}`, parsed);
-  }
+    .sort((a, b) => saidAt(a).localeCompare(saidAt(b)));
+  for (const source of sorted)
+    for (const record of recordsIn(source.body))
+      if (record.reviewer && heads.has(record.head))
+        latest.set(`${record.head}:${record.kind}:${record.reviewer}`, record);
   const all = [...latest.values()];
   const blocking = all.filter((r) => !cleanVerdict(r.verdict, r.head));
   if (blocking.length > 0)

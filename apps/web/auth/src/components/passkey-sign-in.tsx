@@ -12,6 +12,7 @@ import {
 } from "@/components/form-styles";
 import { captureClientException } from "@/lib/client-error-monitor";
 import {
+  endsAutofillQuietly,
   isCancelledCeremony,
   loadWebAuthn,
   requestOptions,
@@ -32,7 +33,8 @@ interface PasskeySignInProps {
  *
  * Where the browser supports it, the email box also offers the passkey in its
  * autofill list (conditional UI, `autocomplete="username webauthn"` on the
- * email input). A cancelled or timed-out ceremony ends quietly; any other
+ * email input). A cancelled or timed-out ceremony ends quietly, and so does an
+ * autofill offer the browser refuses, because nobody asked for it; any other
  * failure says so in plain words and the email code stays the way in.
  */
 export function PasskeySignIn({
@@ -48,6 +50,15 @@ export function PasskeySignIn({
   // Both ceremonies share one server-side token, so only the newest may finish.
   // The button clears this before it starts its own ceremony (#3360).
   const conditionalCurrent = useRef(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // The button sits behind "More ways to sign in", but the email box can start a
+  // passkey while that is closed: open it, so the answer is not said out of sight.
+  useEffect(() => {
+    if (!(notice || needsCode)) return;
+    const closed = rootRef.current?.closest("details:not([open])");
+    closed?.setAttribute("open", "");
+  }, [notice, needsCode]);
 
   useEffect(() => {
     let active = true;
@@ -74,7 +85,7 @@ export function PasskeySignIn({
         if (
           active &&
           conditionalCurrent.current &&
-          !isCancelledCeremony(error)
+          !endsAutofillQuietly(error)
         ) {
           captureClientException(error);
           setNotice(PASSKEY_SIGN_IN_FAILED);
@@ -138,7 +149,7 @@ export function PasskeySignIn({
   if (!ready) return null;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" ref={rootRef}>
       {needsCode ? (
         <div className="space-y-2">
           <label className={labelClass} htmlFor="passkey-totp-code">

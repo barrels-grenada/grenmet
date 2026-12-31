@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { imageRepositories } from "./promote-images.mjs";
+import { pagesSites } from "./release-scope.mjs";
 import {
   ACCEPTANCE_PHASE,
   acceptedRelease,
@@ -461,6 +462,28 @@ test("release digests are the images tagged with the release, and the API is req
   assert.ok(!digests.includes(secondWeb.repo));
   assert.throws(() => releaseDigests("v1.15.0", context), NO_API_IMAGE);
   assert.throws(() => releaseDigests("staging", context), NOT_A_TAG);
+});
+
+// A release that ran the containers of Docs, Signal and MBIA refuses to deploy unless
+// their digests are in the list (core.sh, "Artifact digest is not the promoted one").
+test("release digests include sites that have left the server since that release", () => {
+  assert.deepEqual(
+    pagesSites.map((site) => site.app),
+    ["docs", "signal", "mbia"]
+  );
+  const docker = (args) => {
+    if (args[3].endsWith(":v1.16.0")) return `${digest(3)}\n`;
+    throw new Error("not found");
+  };
+  const digests = releaseDigests("v1.16.0", {
+    owner: "Marcus100",
+    repository: "Marcus100/grenmet",
+    docker,
+  }).split(" ");
+  for (const site of pagesSites)
+    assert.ok(
+      digests.includes(`ghcr.io/marcus100/barrelsgd-${site.image}@${digest(3)}`)
+    );
 });
 
 test("a previous release without the stale-rollback guard is not rolled back to", () => {

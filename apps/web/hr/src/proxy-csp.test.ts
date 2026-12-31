@@ -77,6 +77,11 @@ describe("hr proxy content security policy (nonce, enforced, #2348)", () => {
   it("marks page responses no-transform and forwards the policy to Next", () => {
     const response = call("/acme", { cookie: "hr_session=abc" });
     expect(response.headers.get("cache-control")).toContain("no-transform");
+    expect(
+      call("/auth/not-done", { cookie: "hr_session=abc" }).headers.get(
+        "cache-control"
+      )
+    ).toContain("no-transform");
     expect(response.headers.get(`x-middleware-request-${POLICY_HEADER}`)).toBe(
       response.headers.get(POLICY_HEADER)
     );

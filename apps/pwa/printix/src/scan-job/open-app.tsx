@@ -1,4 +1,5 @@
 import type { ScanJobOpened } from "@barrelsgd/api-client";
+import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
 import { startSignIn } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { problemMessage } from "@/organiser/errors";
@@ -228,7 +229,7 @@ function ConnectedOpen({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 

@@ -1,4 +1,6 @@
 export const MIN_PASSWORD_LENGTH = 12;
+/** What we ask of a first password that signs in by itself (NIST SP 800-63B-4). */
+export const STANDALONE_PASSWORD_LENGTH = 15;
 
 export type StrengthLabel = "Too short" | "Weak" | "Fair" | "Good" | "Strong";
 
@@ -19,8 +21,11 @@ const LABELS: readonly StrengthLabel[] = [
 ];
 
 // A guide for people, not a gate: the API enforces the 12-character minimum.
-export function scorePassword(password: string): PasswordStrength {
-  if (password.length < MIN_PASSWORD_LENGTH) {
+export function scorePassword(
+  password: string,
+  minimum = MIN_PASSWORD_LENGTH
+): PasswordStrength {
+  if (password.length < minimum) {
     return { label: "Too short", score: 0 };
   }
   const variety = CHARACTER_CLASSES.filter((pattern) =>

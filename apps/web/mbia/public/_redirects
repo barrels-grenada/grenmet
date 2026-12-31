@@ -1,0 +1,8 @@
+# Lauriston Airport is Herbert A. Blaize Airport since 11 June 2026 (AGENTS.md).
+# Pages reads this file, and scripts/serve-out.mjs does the same in the container.
+/airports/lauriston /airports/herbert-a-blaize 301
+/airports/lauriston.html /airports/herbert-a-blaize 301
+/corporate/lauriston-airport-history /corporate/herbert-a-blaize-airport-history 301
+/corporate/lauriston-airport-history.html /corporate/herbert-a-blaize-airport-history 301
+/development/lauriston-airport-development /development/herbert-a-blaize-airport-development 301
+/development/lauriston-airport-development.html /development/herbert-a-blaize-airport-development 301

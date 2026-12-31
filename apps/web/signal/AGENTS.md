@@ -2,7 +2,7 @@
 
 Last verified against the code: 2026-12-09.
 
-Port **3004** (`docs/ports.md`), served by the DigitalOcean stack at `signal.barrels.gd` (staging `signal.staging.barrels.gd`); health `/api/health`. Grenada Signal is a free English-language, Grenada-rooted news
+Port **3004** (`docs/ports.md`), a static export on Cloudflare Pages at `signal.barrels.gd` (staging `signal.staging.barrels.gd`); health `/api/health`. Grenada Signal is a free English-language, Grenada-rooted news
 and entertainment publication for a broad local, diaspora, Caribbean and
 international audience. Light mode; readers subscribe to the newsletter (no sign-in).
 
@@ -33,7 +33,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 ## Static export (Cloudflare Pages)
 
-`output: "export"` writes `out/` (`docs/deployment.md`, "Signal static export"). No route handlers except the prerendered `llms.txt`, no server actions, no cookies, no sign-in. `/runtime-env.js` is a static file: `serve-out.mjs` writes it from the container environment at start-up (`scripts/runtime-env.mjs`, same keys as `packages/ui` `public-env.ts`), the Pages build writes it from build variables, and `src/lib/env.ts` prefers it over the inlined build-time value. Headers live in `public/_headers`; `scripts/pages-headers.mjs` adds the Sentry report endpoint after the build and `scripts/verify-static-export.mjs` fails the build if `out/` is incomplete. The API origin is chosen in `scripts/static-export.mjs` (`CF_PAGES_BRANCH=main` is production, every other build staging, `NEXT_PUBLIC_API_URL` overrides). `NEXT_PUBLIC_*` values are read when the site is built (`src/lib/env.ts`). `/subscribe/status` reads `?result=` in the browser inside Suspense. Do not add a session or `/auth/*` routes (owner decision, 30 Nov 2026).
+`output: "export"` writes `out/` (`docs/deployment.md`, "Signal static export"). No route handlers except the prerendered `llms.txt`, no server actions, no cookies, no sign-in. `/runtime-env.js` is a static file: `serve-out.mjs` (`pnpm start`, local checks only) writes it from its own environment at start-up (`scripts/runtime-env.mjs`, same keys as `packages/ui` `public-env.ts`), the Pages build writes it from build variables, and `src/lib/env.ts` prefers it over the inlined build-time value. Headers live in `public/_headers`; `scripts/pages-headers.mjs` adds the Sentry report endpoint after the build and `scripts/verify-static-export.mjs` fails the build if `out/` is incomplete. The API origin is chosen in `scripts/static-export.mjs` (`CF_PAGES_BRANCH=main` is production, every other build staging, `NEXT_PUBLIC_API_URL` overrides). `NEXT_PUBLIC_*` values are read when the site is built (`src/lib/env.ts`). `/subscribe/status` reads `?result=` in the browser inside Suspense. Do not add a session or `/auth/*` routes (owner decision, 30 Nov 2026).
 
 ## Newsletter
 

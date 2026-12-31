@@ -312,15 +312,15 @@ async def transition(
             "Another observation now holds this hour; correct that one instead", 409
         ) from exc
     await register.commit()
-    if restored is not None:
-        # The reading the rejected correction replaced stands again, so release its
-        # file. Without a restore the original stays superseded and its file stays held.
+    if action == "reject":
+        # Stop the rejected observation's emails even when no original was restored.
         await sends.release_held_wis2(
             app_session,
             station_id=str(row["station_id"]),
             observed_at=row["observed_at"],
-            original_id=UUID(str(row["supersedes_id"])),
+            original_id=UUID(str(row["supersedes_id"])) if restored else None,
             register=register,
+            rejected_id=observation_id,
         )
     await _audit(
         app_session,
@@ -474,7 +474,7 @@ async def _set_state(
             "state": target,
             "notes": clean_reason,
             "by": str(user.id),
-            "at": utc_now(),
+            "at": datetime.now(UTC),
             "id": str(observation_id),
             "clear": action == "reopen",
         },
@@ -527,7 +527,7 @@ async def review(
             "outcome": outcome,
             "note": clean,
             "by": str(user.id),
-            "at": utc_now(),
+            "at": datetime.now(UTC),
             "id": str(observation_id),
         },
     )
@@ -636,7 +636,7 @@ async def review_day(
                 "outcome": outcome,
                 "note": clean,
                 "by": str(user.id),
-                "at": utc_now(),
+                "at": datetime.now(UTC),
             },
         )
     await register.commit()

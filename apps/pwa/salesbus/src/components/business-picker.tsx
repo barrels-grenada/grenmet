@@ -1,5 +1,8 @@
 "use client";
 
+import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
+import { NoConnection } from "@barrelsgd/pwa-kit/components/no-connection";
+import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
 import type { BusinessChoice } from "@/lib/van-api";
@@ -7,6 +10,8 @@ import type { BusinessChoice } from "@/lib/van-api";
 interface BusinessPickerProps {
   /** null while the list is loading. */
   readonly businesses: BusinessChoice[] | null;
+  /** Something this person had not finished is kept on this phone. */
+  readonly kept: boolean;
   readonly onPick: (business: BusinessChoice) => void;
   readonly onRetry: () => void;
   readonly problem: Problem | null;
@@ -21,10 +26,14 @@ const ROLE_WORDS: Record<BusinessChoice["role"], string> = {
 /** The businesses this person may use Salesbus for. Each one is picked here. */
 export function BusinessPicker({
   businesses,
+  kept,
   onPick,
   onRetry,
   problem,
 }: BusinessPickerProps) {
+  if (problem?.kind === "no-signal") {
+    return <NoConnection app="Salesbus" kept={kept} onRetry={onRetry} />;
+  }
   if (problem) {
     return (
       <section className="flex flex-col gap-4">
@@ -53,10 +62,13 @@ export function BusinessPicker({
   }
   if (businesses.length === 0) {
     return (
-      <p className="bg-pwa-surface rounded-lg p-3 text-base" role="status">
-        Your account has no business set up for Salesbus yet. Ask the business
-        owner to add you.
-      </p>
+      <section className="flex flex-col gap-4">
+        <p className="bg-pwa-surface rounded-lg p-3 text-base" role="status">
+          Your account has no business set up for Salesbus yet. Ask to join, and
+          the business owner decides.
+        </p>
+        <AskToJoin app="salesbus" authUrl={env.AUTH_URL} />
+      </section>
     );
   }
   return (

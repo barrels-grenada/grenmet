@@ -63,7 +63,10 @@ _PERIOD = re.compile(r"^(\d{2})(\d{2})/(\d{2})(\d{2})$")
 _FM = re.compile(r"^FM(\d{2})(\d{2})(\d{2})$")
 _PROB = re.compile(r"^PROB(30|40)$")
 _TEMP = re.compile(r"^(TX|TN)(M?\d{2})/(\d{2})(\d{2})Z$")
-_WIND = re.compile(r"^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$")
+#: ``P99``: 100 kt or more.
+_WIND = re.compile(r"^(VRB|\d{3})(P99|\d{2,3})(?:G(P99|\d{2,3}))?KT$")
+_OVER_99 = "P99"
+_OVER_99_KT = 100
 _VISIBILITY = re.compile(r"^\d{4}$")
 _CLOUD = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$")
 _VERTICAL = re.compile(r"^VV(\d{3})$")
@@ -83,6 +86,9 @@ class Forecast:
     wind_variable: bool = False
     wind_knots: int | None = None
     gust_knots: int | None = None
+    #: Written P99: more than 99 kt. The speed is then the least it can be.
+    wind_over_99: bool = False
+    gust_over_99: bool = False
     visibility_m: int | None = None
     weather: list[str] = field(default_factory=list)
     no_significant_weather: bool = False
@@ -233,8 +239,10 @@ def _scan_conditions(
             direction, speed, gust = wind.groups()
             forecast.wind_variable = direction == "VRB"
             forecast.wind_direction = None if forecast.wind_variable else int(direction)
-            forecast.wind_knots = int(speed)
-            forecast.gust_knots = int(gust) if gust else None
+            forecast.wind_knots = _knots(speed)
+            forecast.gust_knots = _knots(gust) if gust else None
+            forecast.wind_over_99 = speed == _OVER_99
+            forecast.gust_over_99 = gust == _OVER_99
         elif _VISIBILITY.match(token):
             _once(forecast.visibility_m is not None, "visibility")
             forecast.visibility_m = int(token)
@@ -250,6 +258,10 @@ def _scan_conditions(
             raise TafParseError(f"{_show(token)} is not a group this encoder can read")
     _consistent(forecast)
     return i
+
+
+def _knots(speed: str) -> int:
+    return _OVER_99_KT if speed == _OVER_99 else int(speed)
 
 
 def _once(already: bool, name: str) -> None:
@@ -464,13 +476,16 @@ def _wind(parent: ET.Element, forecast: Forecast) -> None:
             str(forecast.wind_direction),
             uom="deg",
         )
-    document.child(
-        wind, IWXXM_NAMESPACE, "meanWindSpeed", str(forecast.wind_knots), uom=KNOTS
-    )
+    _wind_speed(wind, "meanWindSpeed", forecast.wind_knots, forecast.wind_over_99)
     if forecast.gust_knots is not None:
-        document.child(
-            wind, IWXXM_NAMESPACE, "windGustSpeed", str(forecast.gust_knots), uom=KNOTS
-        )
+        _wind_speed(wind, "windGustSpeed", forecast.gust_knots, forecast.gust_over_99)
+
+
+def _wind_speed(wind: ET.Element, name: str, knots: int, over_99: bool) -> None:
+    speed = str(_OVER_99_KT - 1 if over_99 else knots)
+    document.child(wind, IWXXM_NAMESPACE, name, speed, uom=KNOTS)
+    if over_99:
+        document.child(wind, IWXXM_NAMESPACE, f"{name}Operator", "ABOVE")
 
 
 def _missing(parent: ET.Element, name: str) -> None:

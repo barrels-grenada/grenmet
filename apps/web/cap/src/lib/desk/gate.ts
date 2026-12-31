@@ -22,7 +22,7 @@ import { deskPermissions } from "./permissions";
  */
 export type DeskGate =
   | { status: "signed-out" }
-  | { status: "refused"; email: string }
+  | { status: "refused"; email: string; name: string; userId: string }
   | {
       status: "staff";
       accessToken: string;
@@ -43,14 +43,15 @@ export const getDeskGate = cache(async (): Promise<DeskGate> => {
     );
     const access = await getEffectiveAccess(config, access_token);
     const permissions = deskPermissions(access);
+    const name = user.full_name || user.email;
     if (!(user.is_active && permissions.read)) {
-      return { status: "refused", email: user.email };
+      return { status: "refused", email: user.email, name, userId: user.id };
     }
     return {
       status: "staff",
       accessToken: access_token,
       email: user.email,
-      name: user.full_name || user.email,
+      name,
       permissions,
       userId: user.id,
     };

@@ -156,14 +156,14 @@ function ActivationDetails({
               ))}
               {app.blockers.includes("staff_approval") ? (
                 <p className="text-sm">
-                  Next step: in HR Setup, open the Staff baseline tab for their
-                  organisation and approve them as staff.{" "}
                   <Link
                     className="text-primary underline underline-offset-3"
-                    href="/hr-setup"
+                    href={`/users?approve=${encodeURIComponent(user.id)}`}
                   >
-                    Open HR Setup
-                  </Link>
+                    Open Users
+                  </Link>{" "}
+                  to approve this account and choose its department, grade and
+                  roles.
                 </p>
               ) : null}
             </div>

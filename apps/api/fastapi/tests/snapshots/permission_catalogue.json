@@ -40,6 +40,14 @@
       "audit_reads": false,
       "description": "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key"
     },
+    "app.bookings.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to Barrels Bookings"
+    },
     "app.bus.access": {
       "binding": "global",
       "entitlement": "app",
@@ -48,13 +56,13 @@
       "audit_reads": false,
       "description": "Sign in to the Bus app"
     },
-    "app.bookings.access": {
+    "app.carpark.access": {
       "binding": "global",
       "entitlement": "app",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Barrels Bookings"
+      "description": "Sign in to the Barrels Parking app"
     },
     "app.docs.access": {
       "binding": "global",
@@ -296,13 +304,53 @@
       "audit_reads": false,
       "description": "Aviation met: record an aviation briefing"
     },
+    "aviationmet.handovers.accept": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: take over a Met Office shift by accepting its handover"
+    },
+    "aviationmet.handovers.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read the Met Office shift handovers"
+    },
+    "aviationmet.handovers.remove": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: remove a person's details from a Met Office shift handover"
+    },
+    "aviationmet.handovers.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: write and correct a Met Office shift handover"
+    },
+    "aviationmet.sent_reports.record": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: record that a METAR, SPECI or TAF was sent"
+    },
     "aviationmet.settings.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: turn the organisation's second-person check and issue rule on or off"
+      "description": "Aviation met: change the second-person rule, when routine TAFs go out and what each shift owes"
     },
     "aviationmet.sigmet_log.read": {
       "binding": "organisation",
@@ -1007,6 +1055,46 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Register, change and disable CAP webhooks"
+    },
+    "carpark.car_parks.create": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: add a car park"
+    },
+    "carpark.car_parks.read": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: see the car parks and how full they are"
+    },
+    "carpark.car_parks.update": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: change a car park or show it to the public"
+    },
+    "carpark.fullness.record": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: record how full a car park is"
+    },
+    "carpark.team.manage": {
+      "binding": "organisation",
+      "entitlement": "carpark",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Barrels Parking: give members parking roles you hold yourself"
     },
     "cms.access.assign": {
       "binding": "global",
@@ -2072,6 +2160,38 @@
       "audit_reads": false,
       "description": "Read training history within assigned departments"
     },
+    "hr.training_course.remove": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "End a lesson or a path of a department"
+    },
+    "hr.training_course.set": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set the lessons of a department and the paths of people through them"
+    },
+    "hr.training_levels.record": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record how far somebody came in a lesson, and who may teach it"
+    },
+    "hr.training_levels.withdraw": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Withdraw a wrongly recorded lesson level"
+    },
     "hr.training_requirements.remove": {
       "binding": "global",
       "entitlement": "hr",
@@ -2663,6 +2783,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Revoke an organisation's API key in the admin console; needs two-step sign-in"
+    },
+    "organisations.join_requests.decide": {
+      "binding": "global",
+      "entitlement": "organisations",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Answer any person's request to join an organisation in the admin console; needs two-step sign-in and a fresh step-up"
     },
     "organisations.people_report.read": {
       "binding": "global",
@@ -4614,6 +4742,12 @@
         "app.bookings.access"
       ]
     },
+    "bus-member": {
+      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
+      "keys": [
+        "app.bus.access"
+      ]
+    },
     "cap-admin": {
       "description": "CAP administrator: full alert lifecycle + settings",
       "keys": [
@@ -4691,6 +4825,12 @@
         "cap.postevent.record"
       ]
     },
+    "carpark-member": {
+      "description": "Barrels Parking: sign in to the app; organisation roles are separate",
+      "keys": [
+        "app.carpark.access"
+      ]
+    },
     "console-admin": {
       "description": "Barrels admin console: organisations, API keys, audit log and billing",
       "keys": [
@@ -4760,6 +4900,10 @@
         "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_course.remove",
+        "hr.training_course.set",
+        "hr.training_levels.record",
+        "hr.training_levels.withdraw",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -4813,6 +4957,10 @@
         "hr.read_sign.remind",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_course.remove",
+        "hr.training_course.set",
+        "hr.training_levels.record",
+        "hr.training_levels.withdraw",
         "leave.request.action",
         "leave.request.create.self",
         "parking.permit.create",
@@ -5033,6 +5181,10 @@
         "hr.staff.read",
         "hr.training.manage",
         "hr.training.read.department",
+        "hr.training_course.remove",
+        "hr.training_course.set",
+        "hr.training_levels.record",
+        "hr.training_levels.withdraw",
         "hr.training_requirements.remove",
         "hr.training_requirements.set",
         "leave.request.action",
@@ -5101,12 +5253,6 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
-      ]
-    },
-    "bus-member": {
-      "description": "Bus app member: sign in to the Bus app; transport roles are separate",
-      "keys": [
-        "app.bus.access"
       ]
     },
     "janitor-member": {
@@ -5456,6 +5602,10 @@
     "attendance.terminals.manage",
     "roster.import",
     "hr.training.manage",
+    "hr.training_course.set",
+    "hr.training_course.remove",
+    "hr.training_levels.record",
+    "hr.training_levels.withdraw",
     "hr.read_sign.remind"
   ]
 }

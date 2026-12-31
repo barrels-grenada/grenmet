@@ -6,7 +6,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
       name="viewport"
     >
-    <title>Barrels: apps made in Grenada</title>
+    <title>Barrels: apps for Grenada</title>
     <meta
       content="Barrels apps for Grenada: weather and warnings, bookings, events and tickets, news and more, made by Barrels Grenada. Open one or see what is coming."
       name="description"
@@ -23,7 +23,7 @@
       name="theme-color"
     >
     <link href="https://barrels.gd/" rel="canonical">
-    <meta content="Barrels: apps made in Grenada" property="og:title">
+    <meta content="Barrels: apps for Grenada" property="og:title">
     <meta
       content="Weather, bookings, events, news and more: the Barrels apps for Grenada."
       property="og:description"
@@ -32,7 +32,7 @@
     <meta content="Barrels Grenada" property="og:site_name">
     <meta content="website" property="og:type">
     <meta content="summary" name="twitter:card">
-    <meta content="Barrels: apps made in Grenada" name="twitter:title">
+    <meta content="Barrels: apps for Grenada" name="twitter:title">
     <meta
       content="The Barrels apps for Grenada, open now and coming soon."
       name="twitter:description"
@@ -59,29 +59,34 @@
     >
     <link href="/tokens.css" rel="stylesheet">
     <link href="/style.css" rel="stylesheet">
+    <link href="/home.css" rel="stylesheet">
   </head>
   <body>
     <!-- @include site-header -->
-    <main class="store-page" id="main">
-      <!-- The store sections are built from packages/ui/src/lib/app-catalogue.ts by store.build.mjs. -->
-      <section class="hero">
-        <p class="eyebrow">Barrels apps</p>
-        <h1>Apps made in Grenada</h1>
-        <p class="lead">
-          Open what you need today, and see what Barrels Grenada is building
-          next.
-        </p>
+    <main class="home" id="main">
+      <!-- The apps come from packages/ui/src/lib/app-catalogue.ts through store.build.mjs. -->
+      <section class="home-hero">
+        <!-- @backdrop -->
+        <div class="home-title">
+          <!-- @title-backdrop -->
+          <h1>Apps for Grenada</h1>
+        </div>
         <search class="store-search" id="search">
-          <label for="store-search-input">Search apps</label>
+          <!-- @search-backdrop -->
+          <label class="visually-hidden" for="store-search-input"
+            >Search apps</label
+          >
           <input
             aria-describedby="store-search-status"
             autocomplete="off"
             id="store-search-input"
+            placeholder="Search apps"
             type="search"
           >
+          <div class="search-results" data-search-results hidden></div>
           <p
             aria-live="polite"
-            class="form-note"
+            class="visually-hidden"
             id="store-search-status"
             role="status"
           ></p>
@@ -93,69 +98,35 @@
         </search>
       </section>
 
-      <section
-        aria-labelledby="gms-forecast-title"
-        class="section gms-forecast"
-        id="gms-forecast"
-      >
-        <h2 id="gms-forecast-title">Weather in Grenada</h2>
-        <p class="gms-forecast-source">
-          Forecast by the Grenada Meteorological Service.
-          <a href="https://weather.barrels.gd">
-            Official forecast and warnings on the GMS site
-          </a>
-        </p>
-        <p aria-live="polite" data-forecast-alerts-status role="status"></p>
-        <ul class="gms-forecast-alerts" data-forecast-alerts></ul>
-        <p aria-live="polite" data-forecast-status role="status"></p>
-        <ol class="gms-forecast-days" data-forecast-days hidden></ol>
-        <noscript>
-          <p class="form-note">
-            The forecast needs JavaScript here. Open the GMS site above for the
-            official forecast and warnings.
-          </p>
-        </noscript>
-      </section>
+      <!-- Filled by forecast.mjs only while GMS has a warning in force. -->
+      <div role="status">
+        <section
+          aria-labelledby="gms-alerts-title"
+          class="gms-alerts"
+          data-forecast-alerts-card
+          hidden
+        >
+          <h2 id="gms-alerts-title">Weather warnings in force</h2>
+          <ul data-forecast-alerts></ul>
+          <a href="https://cap.barrels.gd">See the warnings on the Alert hub</a>
+        </section>
+      </div>
 
       <!-- @store -->
 
-      <section aria-labelledby="business-title" class="section business">
-        <h2 id="business-title">Put your business on Barrels</h2>
-        <p>
-          You can start taking bookings yourself: set up your business and open
-          your booking page today. Need tickets or software built for you? Work
-          with us.
-        </p>
-        <p class="actions">
-          <a
-            class="button-link"
-            href="https://bookings.barrels.gd/studio/signup"
-            >Start taking bookings</a
-          >
-          <a class="button-link button-link-quiet" href="/work-with-us/"
-            >Work with us</a
-          >
-        </p>
-      </section>
-
       <section
         aria-labelledby="newsletter-title"
-        class="section"
+        class="newsletter"
         id="newsletter"
       >
-        <h2 id="newsletter-title">Newsletter</h2>
-        <p>
-          Occasional news from Barrels Grenada, including each new app as it
-          opens. We send a confirmation link to every address before anything
-          else, so you only hear from us once you have confirmed.
-        </p>
-        <form
-          aria-describedby="newsletter-note"
-          class="form"
-          id="newsletter-form"
-          method="post"
-          novalidate
-        >
+        <div>
+          <h2 id="newsletter-title">Every new app, by email</h2>
+          <p>
+            News from Barrels and every app that opens. We’ll send a link to
+            confirm. Unsubscribe any time.
+          </p>
+        </div>
+        <form class="form" id="newsletter-form" method="post" novalidate>
           <div aria-hidden="true" class="hp" inert>
             <label
               >Leave this field empty
@@ -180,9 +151,6 @@
             >
             <p class="error" hidden id="newsletter-email-error"></p>
           </div>
-          <p class="form-note" id="newsletter-note">
-            You can unsubscribe at any time from the link in our emails.
-          </p>
           <div class="form-actions">
             <button type="submit">Subscribe</button>
           </div>

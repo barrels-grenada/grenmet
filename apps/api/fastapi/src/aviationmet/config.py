@@ -24,5 +24,9 @@ class AviationmetConfig(BaseSettings):
     # Hard ceiling on billed calls per UTC day; past it the summary is null.
     AVIATIONMET_SUMMARY_DAILY_CALL_CAP: int = Field(default=200, ge=0, le=10_000)
 
+    # Look our METARs, SPECIs and TAFs up at aviationweather.gov every ten minutes
+    # (``report_lookup.py``): two requests, no key, nothing about us but the aerodrome.
+    AVIATIONMET_REPORT_LOOKUP_ENABLED: bool = True
+
 
 aviationmet_settings = AviationmetConfig()

@@ -20,7 +20,8 @@ import {
 import type { ProductKind } from "@barrelsgd/gms/products";
 import { cache } from "react";
 import { env } from "@/lib/env";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
+import { sharedRead } from "@/lib/shared-read";
 
 export type ProductsResult =
   | { status: "ok"; products: PublicPublishedProduct[] }
@@ -39,27 +40,30 @@ const requestOptions = () => ({
   signal: AbortSignal.timeout(5000),
 });
 
-export const fetchPublishedProducts = cache(
-  async function fetchPublishedProducts(
-    kind?: ProductKind
-  ): Promise<ProductsResult> {
-    try {
-      const url = endpoint("products");
-      if (kind) url.searchParams.set("kind", kind);
-      const response = await fetch(url, requestOptions());
-      if (!response.ok) return { status: "unavailable", products: [] };
-      const parsed = publishedProductsSchema.safeParse(await response.json());
-      if (!parsed.success) {
-        reportError(parsed.error, "gms-products-contract");
-        return { status: "unavailable", products: [] };
-      }
-      return { status: "ok", products: parsed.data.products };
-    } catch (error) {
-      reportError(error, "gms-products");
+const isRead = (value: unknown) => value !== null;
+
+/** Not shared between visitors: a bulletin that was withdrawn must go at once. */
+export const fetchPublishedProducts = cache(readPublishedProducts);
+
+async function readPublishedProducts(
+  kind?: ProductKind
+): Promise<ProductsResult> {
+  try {
+    const url = endpoint("products");
+    if (kind) url.searchParams.set("kind", kind);
+    const response = await fetch(url, requestOptions());
+    if (!response.ok) return { status: "unavailable", products: [] };
+    const parsed = publishedProductsSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      reportReadError(parsed.error, "gms-products-contract");
       return { status: "unavailable", products: [] };
     }
+    return { status: "ok", products: parsed.data.products };
+  } catch (error) {
+    reportReadError(error, "gms-products");
+    return { status: "unavailable", products: [] };
   }
-);
+}
 
 export type ProductResult =
   | { status: "ok"; product: PublicProductDetail }
@@ -85,33 +89,34 @@ export const fetchPublishedProduct = cache(async function fetchPublishedProduct(
     if (!response.ok) return { status: "unavailable" };
     const parsed = publicProductDetailSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-product-contract");
+      reportReadError(parsed.error, "gms-product-contract");
       return { status: "unavailable" };
     }
     return { status: "ok", product: parsed.data };
   } catch (error) {
-    reportError(error, "gms-product");
+    reportReadError(error, "gms-product");
     return { status: "unavailable" };
   }
 });
 
-export const fetchPublicForecast = cache(
-  async function fetchPublicForecast(): Promise<PublicForecast | null> {
-    try {
-      const response = await fetch(endpoint("forecast"), requestOptions());
-      if (!response.ok) return null;
-      const parsed = publicForecastSchema.safeParse(await response.json());
-      if (!parsed.success) {
-        reportError(parsed.error, "gms-forecast-contract");
-        return null;
-      }
-      return parsed.data;
-    } catch (error) {
-      reportError(error, "gms-forecast");
+/** Not shared between visitors: the forecaster's own words can name a warning. */
+export const fetchPublicForecast = cache(readPublicForecast);
+
+async function readPublicForecast(): Promise<PublicForecast | null> {
+  try {
+    const response = await fetch(endpoint("forecast"), requestOptions());
+    if (!response.ok) return null;
+    const parsed = publicForecastSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      reportReadError(parsed.error, "gms-forecast-contract");
       return null;
     }
+    return parsed.data;
+  } catch (error) {
+    reportReadError(error, "gms-forecast");
+    return null;
   }
-);
+}
 
 /** How many days ahead the sector card ("What it means for you") looks. */
 export const SECTOR_OUTLOOK_DAYS = 7;
@@ -119,53 +124,64 @@ export const SECTOR_OUTLOOK_DAYS = 7;
 /**
  * Alerts and warnings for the coming week, tagged by sector. Null on any
  * failure: callers must say the outlook is unavailable, never show an all-clear.
+ * Not shared between visitors: the masthead takes the alerts in effect from it.
  */
-export const fetchSectorOutlook = cache(
-  async function fetchSectorOutlook(): Promise<SectorOutlook | null> {
-    try {
-      const url = endpoint("sector-outlook");
-      url.searchParams.set("days", String(SECTOR_OUTLOOK_DAYS));
-      const response = await fetch(url, requestOptions());
-      if (!response.ok) return null;
-      const parsed = sectorOutlookSchema.safeParse(await response.json());
-      if (!parsed.success) {
-        reportError(parsed.error, "gms-sector-outlook-contract");
-        return null;
-      }
-      return parsed.data;
-    } catch (error) {
-      reportError(error, "gms-sector-outlook");
+export const fetchSectorOutlook = cache(readSectorOutlook);
+
+async function readSectorOutlook(): Promise<SectorOutlook | null> {
+  try {
+    const url = endpoint("sector-outlook");
+    url.searchParams.set("days", String(SECTOR_OUTLOOK_DAYS));
+    const response = await fetch(url, requestOptions());
+    if (!response.ok) return null;
+    const parsed = sectorOutlookSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      reportReadError(parsed.error, "gms-sector-outlook-contract");
       return null;
     }
+    return parsed.data;
+  } catch (error) {
+    reportReadError(error, "gms-sector-outlook");
+    return null;
   }
-);
+}
 
 /** Latest MBIA reading from the observation register; null on any failure. */
 export const fetchCurrentConditions = cache(
-  async function fetchCurrentConditions(): Promise<PublicCurrentConditions | null> {
-    try {
-      const response = await fetch(
-        endpoint("current", "eregister"),
-        requestOptions()
-      );
-      if (!response.ok) return null;
-      const parsed = publicCurrentConditionsSchema.safeParse(
-        await response.json()
-      );
-      if (!parsed.success) {
-        reportError(parsed.error, "gms-current-contract");
-        return null;
-      }
-      return parsed.data;
-    } catch (error) {
-      reportError(error, "gms-current");
-      return null;
-    }
-  }
+  (): Promise<PublicCurrentConditions | null> =>
+    sharedRead("current", readCurrentConditions, { isGood: isRead })
 );
 
+async function readCurrentConditions(): Promise<PublicCurrentConditions | null> {
+  try {
+    const response = await fetch(
+      endpoint("current", "eregister"),
+      requestOptions()
+    );
+    if (!response.ok) return null;
+    const parsed = publicCurrentConditionsSchema.safeParse(
+      await response.json()
+    );
+    if (!parsed.success) {
+      reportReadError(parsed.error, "gms-current-contract");
+      return null;
+    }
+    return parsed.data;
+  } catch (error) {
+    reportReadError(error, "gms-current");
+    return null;
+  }
+}
+
 /** MBIA month-to-date summary; null when there are no readings or on any failure. */
-export const fetchMonthSummary = cache(async function fetchMonthSummary(
+export const fetchMonthSummary = cache(
+  (month?: string): Promise<PublicMonthSummary | null> =>
+    sharedRead(`month:${month ?? ""}`, () => readMonthSummary(month), {
+      isGood: isRead,
+    })
+);
+
+async function readMonthSummary(
   month?: string
 ): Promise<PublicMonthSummary | null> {
   try {
@@ -177,15 +193,15 @@ export const fetchMonthSummary = cache(async function fetchMonthSummary(
       await response.json()
     );
     if (!parsed.success) {
-      reportError(parsed.error, "gms-month-summary-contract");
+      reportReadError(parsed.error, "gms-month-summary-contract");
       return null;
     }
     return parsed.data.summary ?? null;
   } catch (error) {
-    reportError(error, "gms-month-summary");
+    reportReadError(error, "gms-month-summary");
     return null;
   }
-});
+}
 
 export type IssuedResult =
   | { status: "ok"; products: IssuedProducts["products"] }
@@ -200,12 +216,12 @@ export async function fetchIssuedProducts(limit = 20): Promise<IssuedResult> {
     if (!response.ok) return { status: "unavailable" };
     const parsed = issuedProductsSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-issued-contract");
+      reportReadError(parsed.error, "gms-issued-contract");
       return { status: "unavailable" };
     }
     return { status: "ok", products: parsed.data.products };
   } catch (error) {
-    reportError(error, "gms-issued");
+    reportReadError(error, "gms-issued");
     return { status: "unavailable" };
   }
 }
@@ -237,7 +253,7 @@ export async function proxyProductPdf(id: string): Promise<Response> {
     }
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch (error) {
-    reportError(error, "gms-product-pdf");
+    reportReadError(error, "gms-product-pdf");
     return new Response("Product PDF unavailable", {
       status: 503,
       headers: { "Cache-Control": "no-store" },

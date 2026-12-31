@@ -18,6 +18,10 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/app/passkey-step-up-actions", () => ({
   redeemPasskeyStepUpAction: vi.fn(async () => "idle"),
 }));
+const watch = vi.hoisted(() => vi.fn(() => null));
+vi.mock("@barrelsgd/admin-kit/components/sign-in-watch", () => ({
+  SignInWatch: watch,
+}));
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
 }));
@@ -57,6 +61,24 @@ describe("organisation picker (/)", () => {
     expect(within(list).getByText("Own record only")).toBeInTheDocument();
   });
 
+  it("watches the sign-in, and covers the page for anybody else", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({
+      ok: true,
+      organisations: [GAA],
+    });
+    render(await OrganisationPickerPage());
+    const account = "22222222-2222-4222-8222-222222222222";
+    expect(watch).toHaveBeenCalledWith(
+      {
+        account,
+        coverOthers: true,
+        name: "staff@example.com",
+        signOut: { action: "/auth/logout", fields: { account } },
+      },
+      undefined
+    );
+  });
+
   it("shows the no-access state when the list is empty", async () => {
     vi.mocked(loadMyOrganisations).mockResolvedValue({
       ok: true,
@@ -65,6 +87,12 @@ describe("organisation picker (/)", () => {
     render(await OrganisationPickerPage());
 
     expect(screen.getByText("No HR access yet")).toBeInTheDocument();
+    // The sign-out is for the person this page was read for, and for nobody else.
+    expect(
+      screen
+        .getByRole("button", { name: "Sign out on this browser" })
+        .closest("form")
+    ).toHaveFormValues({ account: "22222222-2222-4222-8222-222222222222" });
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 

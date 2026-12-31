@@ -1,5 +1,6 @@
 "use server";
 
+import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import {
   messageSchema,
   sessionLoginResponseSchema,
@@ -13,6 +14,7 @@ import { clearCodeBrowser, startCodeBrowser } from "@/lib/code-link-cookies";
 import { EMAIL_CODE_RESEND_SECONDS } from "@/lib/email-code";
 import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
+import { returnForAccount } from "@/lib/return-for-account";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
 import { askWhenSomeoneIsSignedIn } from "@/lib/signed-in-person";
@@ -34,16 +36,12 @@ async function sendCode(
   email: string,
   turnstileToken: string,
   previous: EmailCodeState,
-  options: { newsletter: boolean; returnTo: string | null }
+  returnTo: string | null
 ): Promise<EmailCodeState> {
   try {
     const versions = await currentTermsVersions();
     // The Continue link in the email signs in this browser only (#3976).
-    const browserNonce = await startCodeBrowser(options.returnTo);
-    const extra = {
-      browser_nonce: browserNonce,
-      ...(options.newsletter ? { newsletter_opt_in: true } : {}),
-    };
+    const extra = { browser_nonce: await startCodeBrowser(returnTo) };
     await authApiFetch(
       getAuthConfig(),
       "/auth/email-code/start",
@@ -68,7 +66,6 @@ async function sendCode(
           ? "We couldn't confirm this request came from a person. Try again."
           : null,
         needsCheck: true,
-        ...(options.newsletter ? { newsletter: true } : {}),
         step: previous.step,
       };
     }
@@ -83,7 +80,6 @@ async function sendCode(
     email,
     error: null,
     ...(previous.needsCheck ? { needsCheck: true } : {}),
-    ...(options.newsletter ? { newsletter: true } : {}),
     resendAfterSeconds: EMAIL_CODE_RESEND_SECONDS,
     step: "code",
   };
@@ -102,23 +98,30 @@ export async function emailCodeAction(
     return { email, error: "Enter your email address.", step: "email" };
   }
 
-  if (!code) {
-    // Asked before the code is sent, so none goes out for nothing.
-    if (
-      read(formData, ASK_WHEN_SIGNED_IN) &&
-      !(await askWhenSomeoneIsSignedIn({ email, returnTo }))
-    ) {
-      return { email, error: UNAVAILABLE, step: previous.step };
-    }
-    return await sendCode(email, read(formData, "turnstile_token"), previous, {
-      newsletter: read(formData, "newsletter") === "on",
-      returnTo,
-    });
+  // Asked before a code is sent, and again before one is used.
+  if (
+    read(formData, ASK_WHEN_SIGNED_IN) &&
+    !(await askWhenSomeoneIsSignedIn({ email, returnTo }))
+  ) {
+    return {
+      email,
+      error: UNAVAILABLE,
+      step: previous.step,
+    };
   }
 
-  let accessToken: string | null = null;
+  if (!code) {
+    return await sendCode(
+      email,
+      read(formData, "turnstile_token"),
+      previous,
+      returnTo
+    );
+  }
+
+  let session: SessionLoginResponse;
   try {
-    const session = await authApiFetch(
+    session = await authApiFetch(
       getAuthConfig(),
       "/auth/email-code/verify",
       sessionLoginResponseSchema,
@@ -129,7 +132,6 @@ export async function emailCodeAction(
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
     await clearCodeBrowser();
-    accessToken = session.access_token;
   } catch (error) {
     if (isAuthApiError(error) && error.detail === MFA_REQUIRED) {
       return {
@@ -149,8 +151,10 @@ export async function emailCodeAction(
     };
   }
   // Once per browser, and only to an account with no passkey (ADR-0082).
-  const upgrade = accessToken
-    ? await passkeyUpgradeDestination(accessToken, returnTo)
-    : null;
-  redirect(upgrade ?? returnTo ?? "/");
+  const destination = returnForAccount(returnTo, session.user.id);
+  const upgrade = await passkeyUpgradeDestination(
+    session.access_token,
+    destination
+  );
+  redirect(upgrade ?? destination ?? "/");
 }

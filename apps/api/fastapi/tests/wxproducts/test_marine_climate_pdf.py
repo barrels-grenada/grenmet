@@ -349,11 +349,7 @@ def test_land_sheet_without_a_snapshot_is_not_a_false_negative():
         context = forecast_pdf.forecast_context(
             "morning", values, status="", revision="r1"
         )
-        return (
-            forecast_pdf._environment()
-            .get_template("forecast.html.j2")
-            .render(**context)
-        )
+        return forecast_pdf.weather_html(context)
 
     assert "Alerts were not captured for this revision." in html({})
     captured = html(
@@ -367,7 +363,7 @@ def test_land_sheet_without_a_snapshot_is_not_a_false_negative():
             )
         }
     )
-    assert "No warning in force" in captured
+    assert "No alert in force" in captured
 
 
 def test_a_cap_text_containing_example_does_not_block_publishing():

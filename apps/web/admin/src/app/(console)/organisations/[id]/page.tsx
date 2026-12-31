@@ -12,6 +12,7 @@ import {
   OrganisationActions,
 } from "@/components/organisation-actions";
 import { HistoryPanel, MembersPanel } from "@/components/organisation-panels";
+import { ParkingAccessSection } from "@/components/parking-section";
 import { PrintixAccessSection } from "@/components/printix-section";
 import { SitesLoading } from "@/components/site-panels";
 import { SitesSection } from "@/components/sites-section";
@@ -44,9 +45,10 @@ export default async function OrganisationPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const { notice: rawNotice } = await searchParams;
+  const { notice: rawNotice, parking_page: parkingPage } = await searchParams;
   const gate = await requireGate(`/organisations/${encodeURIComponent(id)}`);
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   let organisation: Awaited<ReturnType<typeof getOrganisation>>;
   try {
@@ -162,6 +164,13 @@ export default async function OrganisationPage({
         apps={organisation.apps}
         noticeCode={noticeCode}
         organisationId={id}
+      />
+      <ParkingAccessSection
+        accessToken={gate.accessToken}
+        apps={organisation.apps}
+        noticeCode={noticeCode}
+        organisationId={id}
+        rawPage={parkingPage}
       />
       <HistoryPanel count={history.count} rows={history.data} />
     </>

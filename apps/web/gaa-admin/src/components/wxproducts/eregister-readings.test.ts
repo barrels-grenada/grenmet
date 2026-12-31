@@ -24,7 +24,10 @@ const read = (key: string, values = row) => READINGS[key]?.(values);
 
 it("calculates the plain readings from the paper register codes", () => {
   expect(read("visibility")).toBe("18");
-  expect(read("wind_dir")).toBe("070");
+  expect(read("wind_dir")).toBe("ENE");
+  expect(read("wind_dir", { wind_dir: "09" })).toBe("E");
+  expect(read("wind_dir", { wind_dir: "36" })).toBe("N");
+  expect(read("wind_dir", { wind_dir: "00" })).toBe("Calm");
   expect(read("air_temp")).toBe("28.0");
   expect(read("dew_point")).toBe("21.3");
   // Vapour pressure above the RH cell, from the dew point of 21.3 °C.
@@ -140,4 +143,31 @@ it("takes vapour pressure from the wet bulb when it is keyed", () => {
   const wet = { ...row, wet_bulb: "0240" };
   // Dry 28.0, wet 24.0 at 1015.3 hPa: about 27.0 hPa.
   expect(Number(read("relative_humidity", wet))).toBeCloseTo(27, 0);
+});
+
+it("distinguishes unavailable precipitation from zero", () => {
+  expect(
+    read("precip_amount", { air_temp: "0280", precip_indicator: "4" })
+  ).toBe("Unavailable");
+  expect(
+    read("precip_amount", {
+      air_temp: "0280",
+      precip_amount: "///",
+      precip_indicator: "4",
+    })
+  ).toBe("Unavailable");
+  expect(
+    read("precip_amount", { air_temp: "0280", precip_indicator: "3" })
+  ).toBe("Nil");
+});
+it("uses table 0700 for regional cloud movement", () => {
+  for (const key of [
+    "s3_cloud_dir_low",
+    "s3_cloud_dir_mid",
+    "s3_cloud_dir_high",
+  ]) {
+    expect(read(key, { [key]: "0" })).toBe("Still/none");
+    expect(read(key, { [key]: "9" })).toBe("Unknown/hidden");
+    expect(read(key, { [key]: "8" })).toBe("N");
+  }
 });

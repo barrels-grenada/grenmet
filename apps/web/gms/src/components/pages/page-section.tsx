@@ -8,7 +8,7 @@ export function PageSection({
   id,
 }: {
   children: React.ReactNode;
-  heading?: string;
+  heading?: React.ReactNode;
   /** For links straight to this section. */
   id?: string;
 }) {

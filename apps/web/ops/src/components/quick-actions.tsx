@@ -1,7 +1,9 @@
 "use client";
 
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { FormEvent } from "react";
 import { useState } from "react";
+import { WriterField } from "@/components/writer";
 
 interface Choice {
   id: string;
@@ -63,7 +65,9 @@ export function QuickActions({
         method: "POST",
       });
       if (response.status === 401) {
-        window.location.assign("/signin");
+        // The page's own watch covers it, and what was typed stays.
+        if (!checkSignIn()) window.location.assign("/signin");
+        setStatus({ good: false, text: "Not saved yet. Send it again." });
         return;
       }
       const result = (await response.json()) as { message?: string };
@@ -104,6 +108,7 @@ export function QuickActions({
           method="post"
           onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
         >
+          <WriterField />
           <h2 className="font-semibold">Add a log entry</h2>
           {logs.length > 1 ? (
             <label className="block text-sm">
@@ -141,6 +146,7 @@ export function QuickActions({
           method="post"
           onSubmit={(e) => submit(e, "incident", "Incident opened.")}
         >
+          <WriterField />
           <h2 className="font-semibold">Open an incident</h2>
           <label className="block text-sm">
             Title

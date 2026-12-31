@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus, setMyUsername } from "@/lib/account-username-api";
+import { setNewsletter } from "@/lib/newsletter-api";
+import { ACCOUNT_FIELD, accountRefusal } from "@/lib/page-account";
 import type {
   AddressFormState,
   DateOfBirthFormState,
@@ -31,6 +33,7 @@ import {
   TOO_MANY_CHANGES,
 } from "@/lib/profile-form";
 import { reportError } from "@/lib/report-error";
+import type { AccountSession } from "@/lib/session";
 import { requireSession } from "@/lib/session";
 
 const NAME_LIMIT = 100;
@@ -43,6 +46,14 @@ function revalidateProfilePages(): void {
   revalidatePath("/profile");
 }
 
+/** The page was opened for another account than the one this session is of. */
+function pageRefusal(
+  formData: FormData,
+  session: AccountSession
+): string | null {
+  return accountRefusal(formData.get(ACCOUNT_FIELD), session.userId);
+}
+
 /** A one-word name is allowed: only the first name is required. */
 function nameProblem(value: string, which: "first" | "last"): string | null {
   if (!value && which === "first") return "Enter your first name.";
@@ -50,6 +61,24 @@ function nameProblem(value: string, which: "first" | "last"): string | null {
     return `Use ${NAME_LIMIT} characters or fewer.`;
   }
   return null;
+}
+
+/**
+ * The newsletter box of the first-sign-in flow. An unticked box changes nothing (a
+ * person may be on the list already), and a failure never keeps a name from being
+ * saved: the switch is on the account home too.
+ */
+async function joinNewsletterIfAsked(
+  accessToken: string,
+  formData: FormData
+): Promise<void> {
+  if (!readField(formData, "onboarding")) return;
+  if (readField(formData, "newsletter") !== "on") return;
+  try {
+    await setNewsletter(accessToken, true);
+  } catch (error) {
+    reportError(error, "account-newsletter");
+  }
 }
 
 /**
@@ -79,6 +108,8 @@ export async function saveNameAction(
   }
 
   const session = await requireSession("/profile/name");
+  const wrongAccount = pageRefusal(formData, session);
+  if (wrongAccount) return { fieldErrors: {}, formError: wrongAccount, values };
   try {
     await updateMyProfile(session.accessToken, values);
   } catch (error) {
@@ -99,6 +130,7 @@ export async function saveNameAction(
       values,
     };
   }
+  await joinNewsletterIfAsked(session.accessToken, formData);
   revalidateProfilePages();
   // Inside the first-sign-in flow (#3427) go on to the next step; the target is fixed.
   redirect(
@@ -127,6 +159,8 @@ export async function savePreferredNameAction(
   }
 
   const session = await requireSession("/welcome?step=preferred");
+  const wrongAccount = pageRefusal(formData, session);
+  if (wrongAccount) return { fieldErrors: {}, formError: wrongAccount, values };
   try {
     await updateMyProfile(session.accessToken, {
       preferred_name: values.preferred_name || null,
@@ -171,6 +205,8 @@ export async function savePhoneAction(
   }
 
   const session = await requireSession("/profile/phone");
+  const wrongAccount = pageRefusal(formData, session);
+  if (wrongAccount) return { fieldErrors: {}, formError: wrongAccount, values };
   try {
     await updateMyProfile(session.accessToken, {
       phone: values.phone || null,
@@ -248,6 +284,8 @@ export async function saveAddressAction(
     (option) => option.value === values.parish
   )?.value;
   const session = await requireSession("/profile/address");
+  const wrongAccount = pageRefusal(formData, session);
+  if (wrongAccount) return { fieldErrors: {}, formError: wrongAccount, values };
   try {
     await updateMyProfile(session.accessToken, {
       address:
@@ -309,6 +347,8 @@ export async function saveDateOfBirthAction(
   }
 
   const session = await requireSession("/profile/date-of-birth");
+  const wrongAccount = pageRefusal(formData, session);
+  if (wrongAccount) return { fieldErrors: {}, formError: wrongAccount, values };
   try {
     await updateMyProfile(session.accessToken, {
       date_of_birth: removing ? null : values.date_of_birth,
@@ -375,6 +415,8 @@ export async function saveUsernameAction(
   }
 
   const session = await requireSession("/profile/username");
+  const wrongAccount = pageRefusal(formData, session);
+  if (wrongAccount) return { fieldErrors: {}, formError: wrongAccount, values };
   try {
     await setMyUsername(session.accessToken, { username: values.username });
   } catch (error) {

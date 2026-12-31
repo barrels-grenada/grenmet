@@ -55,7 +55,7 @@ Where a secret lives, by place:
 | Object storage, other | `MONITORING_SPACES_KEY_ID`, `MONITORING_SPACES_*`, `WIS2BOX_S3_ACCESS_KEY_ID`, `WIS2BOX_S3_SECRET_ACCESS_KEY`, `MINIO_BACKUP_ACCESS_KEY_ID`, `MINIO_BACKUP_SECRET_ACCESS_KEY` | `*-monitoring` environments; `staging`/`production` | Monitoring collector; WIS2 publishing; weather backup | Monitoring panel or weather backup goes stale |
 | Registry and deploy tokens | `GITHUB_TOKEN` (automatic), `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `GHCR_MIRROR_TOKEN`, `PROMOTE_STAGING_TOKEN` | Repository secret (Docker Hub); `base-mirror`, `staging-promotion` environments | `deploy.yml` (image pull), CI builds, `mirror-base-images.yml`, `promote-staging.yml` | Nothing for users. Builds, the mirror or the daily staging promotion fail |
 | Cloudflare tokens | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_DRIFT_TOKEN`, `CLOUDFLARE_DRIFT_ZONE_ID`, `CLOUDFLARE_ORIGIN_SECRET`, `CLOUDFLARE_ORIGIN_SECRET_PREVIOUS` | `staging`/`production` environments; `cloudflare-drift`, `cloudflare-preview` environments | Workers deploy workflows, the drift check, Pages preview, Traefik origin gate | API token: Worker deploys fail. Origin secret wrong: every site answers 403 |
-| Trusted-web shared secret | `TRUSTED_WEB_SECRET` | GitHub environment secret and a Worker secret on each Workers app | API; the Docker web hosts that forward the visitor address (`web-gms`, `web-mbia`, `web-events`, `web-bookings`, `docker-compose.deploy.yml`) and the Workers apps | Rate limits key on the connecting address (shared Cloudflare addresses) until both sides match |
+| Trusted-web shared secret | `TRUSTED_WEB_SECRET` | GitHub environment secret and a Worker secret on each Workers app | API; the Docker web hosts that forward the visitor address (`web-gms`, `web-events`, `web-bookings`, `docker-compose.deploy.yml`) and the Workers apps | Rate limits key on the connecting address (shared Cloudflare addresses) until both sides match |
 | Turnstile keys | `TURNSTILE_SECRET_KEY`, `AUTH_TURNSTILE_SECRET_KEY` (public site keys are variables, not secrets) | GitHub environment secret; Cloudflare Turnstile widget | API | Forms and the emailed sign-in code are refused (HTTP 400, or 503 on a fail-closed path) while the keys differ |
 | Web-push keys | `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY`, `WEBPUSH_CONTACT` | GitHub environment | API, worker | A new pair drops existing browser alert subscriptions |
 | Email provider key | `RESEND_API_KEY` | GitHub environment secret; Resend dashboard; also a Worker secret on gaa-admin | API, worker, CMS, gaa-admin Worker | No sign-in codes or alert emails |
@@ -322,8 +322,9 @@ Skipping the overlap makes every site answer 403.
 It is a shared header secret (at least 32 characters) that web hosts send with
 `X-Visitor-IP` and `X-Visitor-Secret`, so rate limits count the real visitor and not a
 shared Cloudflare address (`docs/env.md`). Wrong or missing, the API ignores the headers
-and keys on the connecting address; nothing breaks, limits just get coarser. It must
-differ from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`.
+and keys on the connecting address; nothing breaks, limits just get coarser and session
+records of a Worker app name an address of Cloudflare. It must differ from `SECRET_KEY`
+and every `*_SSO_CLIENT_SECRET`.
 
 It lives in **two places**: the GitHub environment secret (the API and the Docker web
 hosts, which a deploy updates together) and a **Worker secret on
@@ -341,7 +342,8 @@ Worker secrets, so you must check distinctness by hand
    match (see "Not verified").
 
 **Go back:** put the old value back on both sides. A window where the two sides differ
-is safe (coarser limits only).
+is safe: limits are coarser, and session records of a Worker app name an address of
+Cloudflare until the next token exchange.
 
 ## 7. Turnstile keys
 

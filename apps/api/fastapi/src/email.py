@@ -5,7 +5,7 @@ import threading
 import time
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -688,6 +688,15 @@ def is_rate_limited(error: BaseException) -> bool:
     )
 
 
+def is_provider_failure(error: BaseException) -> bool:
+    """The provider did not take this mail for a reason that will meet the next one too:
+    it is down, asks us to slow down, or refuses our setup."""
+    return (
+        isinstance(error, ResendError)
+        and classify_send_failure(error) is not SendFailure.PERMANENT
+    )
+
+
 def is_short_rate_limit(error: BaseException) -> bool:
     """Too many requests a second: it clears by itself. A used-up daily or monthly
     quota does not, so it is not one of these."""
@@ -760,7 +769,13 @@ def _slots() -> anyio.CapacityLimiter:
 send_counts: Counter[str] = Counter()
 
 
-async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
+async def run_send(
+    send: Callable[..., None],
+    /,
+    *,
+    before_send: Callable[[], Awaitable[bool]] | None = None,
+    **kwargs: Any,
+) -> None:
     """Run the blocking ``send`` (normally :func:`send_email`) on a worker thread.
 
     At most ``MAX_CONCURRENT_SENDS`` run at once, so a slow or hung provider cannot
@@ -768,6 +783,7 @@ async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
     loop, not on a thread, for at most ``SEND_SLOT_WAIT_SECONDS``, then gets
     EmailBusyError and nothing is sent. Callers pass their own ``send`` name so
     tests can replace it per module.
+    ``before_send`` can stop a send after the wait for a slot.
     """
     slots = _slots()
     borrower = object()
@@ -777,6 +793,8 @@ async def run_send(send: Callable[..., None], /, **kwargs: Any) -> None:
     except TimeoutError as exc:
         raise EmailBusyError("Every email send slot is busy") from exc
     try:
+        if before_send is not None and not await before_send():
+            return
         await anyio.to_thread.run_sync(partial(send, **kwargs))
         send_counts["accepted"] += 1
     finally:

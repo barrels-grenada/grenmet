@@ -6,6 +6,7 @@ import {
   alertsSummary,
   exerciseStatuses,
   onlyGroups,
+  warningVersion,
 } from "@/lib/cap-alerts";
 
 const NONE: AlertsResult = { status: "ok", activeCount: 0, groups: [] };
@@ -154,4 +155,23 @@ describe("a warning that starts later", () => {
     expect(exerciseStatuses(drill)).toEqual(["Exercise"]);
     expect(exerciseStatuses(onlyGroups(drill, ["Tsunami"]))).toEqual([]);
   });
+});
+
+describe("warningVersion", () => {
+  it.each([
+    ["words", { headline: "Storm tonight" }],
+    ["event", { event: "Storm Warning" }],
+    ["areas", { areas: ["South", "Carriacou"] }],
+    ["level", { severity: "Severe" }],
+    ["start", { starts: "2026-10-18T23:00:00Z" }],
+    ["end", { expires: "2026-10-19T05:00:00Z" }],
+    ["message", { identifier: "GD-UPDATE" }],
+    ["status", { status: "Exercise" }],
+  ] satisfies [string, Partial<LaterWarning>][])(
+    "changes when a warning goes on with another %s",
+    (_, change) => {
+      const next = { ...NONE, later: [{ ...LATER, ...change }] };
+      expect(warningVersion(next)).not.toBe(warningVersion(COMING));
+    }
+  );
 });

@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { StrictMode } from "react";
+import { StrictMode, useRef } from "react";
 import { toast } from "sonner";
 import {
   afterAll,
@@ -41,19 +41,21 @@ function Host({
   onCancel?: () => void;
   retry?: () => unknown;
 }) {
-  const { ask, prompt } = useStepUpRetry();
+  const section = useRef<HTMLElement>(null);
+  const { ask, prompt } = useStepUpRetry(section);
   return (
-    <>
+    <section aria-label="Change" ref={section} tabIndex={-1}>
       <button onClick={() => ask(retry, options)} type="button">
         Save
       </button>
+      <button type="button">Elsewhere</button>
       {prompt}
-    </>
+    </section>
   );
 }
 
 function AskAgain({ delayed, run }: { delayed: boolean; run: () => void }) {
-  const { ask, prompt } = useStepUpRetry();
+  const { ask, prompt } = useStepUpRetry(useRef(null));
   function retry() {
     if (delayed) setTimeout(() => ask(run), 0);
     else ask(run);
@@ -86,6 +88,23 @@ afterEach(() => {
 });
 
 describe("useStepUpRetry prompt", () => {
+  it("puts the keyboard in the code field, and back near the change afterwards", () => {
+    render(<Host />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByLabelText("Authenticator code")).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+    expect(screen.getByRole("region", { name: "Change" })).toHaveFocus();
+  });
+
+  it("leaves the keyboard where the person has moved it meanwhile", () => {
+    render(<Host />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
+    expect(elsewhere).toHaveFocus();
+  });
+
   it.each([false, true])(
     "asks for a new code after another refusal and runs once (delayed: %s)",
     async (delayed) => {
@@ -185,7 +204,7 @@ describe("useStepUpRetry prompt", () => {
     let late: ReturnType<typeof useStepUpRetry> | undefined;
     const retry = vi.fn();
     function Late() {
-      late = useStepUpRetry();
+      late = useStepUpRetry(useRef(null));
       return late.prompt;
     }
     const { unmount } = render(<Late />);

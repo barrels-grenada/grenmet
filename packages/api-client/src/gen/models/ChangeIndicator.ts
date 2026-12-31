@@ -9,6 +9,8 @@ export const changeIndicator = {
   FM: "FM",
   PROB30: "PROB30",
   PROB40: "PROB40",
+  "PROB30 TEMPO": "PROB30 TEMPO",
+  "PROB40 TEMPO": "PROB40 TEMPO",
 } as const;
 
 export type ChangeIndicator =

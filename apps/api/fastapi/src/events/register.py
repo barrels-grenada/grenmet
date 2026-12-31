@@ -29,7 +29,12 @@ DOMAIN = Domain(
     # social rows go, shared messages keep a placeholder (#1318).
     account_deletion=("src.events.account_deletion:on_account_deleted",),
     # Outbox handlers (events.notify, order paid, refunded, refund requested).
-    worker_modules=("src.events.outbox", "src.events.payment_handlers"),
+    worker_modules=(
+        "src.events.outbox",
+        "src.events.payment_handlers",
+        # The check of a waiting reminder right before it is sent.
+        "src.events.reminders",
+    ),
     jobs=(
         # Event reminders (events starting in 23-24 hours), hourly; one per member
         # and event start time.

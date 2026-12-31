@@ -11,6 +11,7 @@ import {
 } from "@/components/training-requirement-forms";
 import { TrainingTabs } from "@/components/training-tabs";
 import { loadTrainingRequirements } from "@/lib/hr-training";
+import { lessonsOn } from "@/lib/lessons-switch";
 import { periodWords } from "@/lib/training-status";
 
 export const metadata: Metadata = {
@@ -65,7 +66,7 @@ export default async function RequirementsPage({ params }: RequirementsProps) {
   const load = await loadTrainingRequirements(accessToken, organisation.id);
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
@@ -76,7 +77,11 @@ export default async function RequirementsPage({ params }: RequirementsProps) {
           counts.
         </p>
       </MyScreenHeader>
-      <TrainingTabs current="requirements" orgSlug={organisation.slug} />
+      <TrainingTabs
+        current="requirements"
+        lessons={await lessonsOn()}
+        orgSlug={organisation.slug}
+      />
       {load.ok ? (
         <Departments list={load.value} orgSlug={organisation.slug} />
       ) : (

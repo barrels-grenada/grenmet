@@ -152,7 +152,7 @@ function Results({
           >
             {day.key === today ? "Today" : formatDayKey(day.key)}
           </h2>
-          <div className="grid gap-6">
+          <div className="grid min-w-0 gap-6">
             {day.events.map((event) => (
               <EventCard
                 event={event}

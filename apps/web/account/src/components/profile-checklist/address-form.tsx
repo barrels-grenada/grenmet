@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { saveAddressAction } from "@/app/profile/actions";
+import { PageAccountField } from "@/components/page-account";
 import type { AddressFormState } from "@/lib/profile-form";
 import { ADDRESS_PURPOSE, PARISH_OPTIONS } from "@/lib/profile-form";
 
@@ -77,6 +78,7 @@ export function AddressForm({ address, onboarding }: AddressFormProps) {
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      <PageAccountField />
       {onboarding ? <input name="onboarding" type="hidden" value="1" /> : null}
       <p className="text-muted-foreground text-sm" id={`${id}-purpose`}>
         {ADDRESS_PURPOSE}

@@ -131,7 +131,7 @@ export function RequestStatus() {
         siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
       />
       <Button
-        className="bg-gaa-navy hover:bg-gaa-navy-deep h-11 px-6 text-base text-white"
+        className="bg-gaa-green hover:bg-gaa-deep min-h-13 px-6 pt-0.5 text-[17px] font-extrabold text-white"
         disabled={busy || !ready}
         type="submit"
       >
@@ -143,7 +143,10 @@ export function RequestStatus() {
         </p>
       ) : null}
       {found ? (
-        <p className="bg-gaa-mist text-gaa-ink rounded-xl p-4" role="status">
+        <p
+          className="bg-gaa-mist text-gaa-ink rounded-[10px] p-4"
+          role="status"
+        >
           <span className="font-semibold">
             {found.decision
               ? DECISION_TEXT[found.decision]

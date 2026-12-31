@@ -9,7 +9,7 @@ import { currentConditions, localTime } from "@/lib/current-conditions";
 import type { Condition, ForecastDayData } from "@/lib/forecast-data";
 import { UNAVAILABLE_SOURCE } from "@/lib/forecast-selection";
 import { isStale } from "@/lib/freshness";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 import { isAllClear } from "@/lib/sector-outlook";
 import { bothUnits } from "@/lib/units";
 
@@ -279,7 +279,7 @@ export function importedWatch(
   try {
     parsed = JSON.parse(raw);
   } catch (error) {
-    reportError(error, "weather-synopsis");
+    reportReadError(error, "weather-synopsis");
     return null;
   }
   const items =

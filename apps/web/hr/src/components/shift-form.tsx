@@ -5,6 +5,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { saveShiftAction } from "@/app/[orgSlug]/setup/shifts/actions";
+import { AccountForm } from "@/components/account-form";
 import {
   CheckboxField,
   SELECT_CLASS,
@@ -39,7 +40,7 @@ export function ShiftForm({
   );
   const submitLabel = shift ? "Save shift type" : "Add shift type";
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       <label htmlFor={`${id}-code`}>
         Code (up to 10 capital letters or numbers)
         <Input
@@ -132,6 +133,6 @@ export function ShiftForm({
         </Button>
       </div>
       <SetupMessage state={state} />
-    </form>
+    </AccountForm>
   );
 }

@@ -79,6 +79,7 @@ def test_rain_chance_shows_the_word_or_an_older_percentage():
     assert ("umbrella", "Medium", "Chance of rain") in word
     older = presentation.conditions({"rainChance": "40"})
     assert ("umbrella", "40%", "Chance of rain") in older
+    assert presentation.conditions({"rainChance": "Not given"}) == []
 
 
 def test_conditions_fall_back_to_legacy_free_text():
@@ -99,7 +100,7 @@ def test_advisory_validity_is_shown_in_grenada_time():
     assert forecast_pdf.warning_period("", "") == "Until further notice"
 
 
-@pytest.mark.parametrize(("kind", "pages"), [("morning", 1), ("evening", 1)])
+@pytest.mark.parametrize(("kind", "pages"), [("morning", 1), ("evening", 2)])
 def test_renders_forecast_sheet(kind, pages):
     values = validation.normalize(
         kind,
@@ -162,9 +163,7 @@ def test_context_escapes_and_marks_matrix():
     assert context["complete"] is False
     medium_row = context["matrix"][1]  # rows run from High down to Very low
     assert medium_row[1]["marks"] == [1]
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
+    html = forecast_pdf.weather_html(context)
     assert "&lt;b&gt;not markup&lt;/b&gt;" in html
 
 
@@ -201,10 +200,8 @@ def test_all_clear_is_an_information_line_not_an_advisory():
         mark for row in context["matrix"] for cell in row for mark in cell["marks"]
     ]
     assert marks == [1]
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
-    assert html.count('<article class="hazard-item">') == 1
+    html = forecast_pdf.weather_html(context)
+    assert html.count("<h3>") == 1
     assert (
         "All clear (information): Marine bulletin, From 7:00 a.m., Thu 24 Sep" in html
     )
@@ -227,9 +224,7 @@ def test_all_clear_without_validity_reads_until_further_notice():
     assert [entry["period"] for entry in context["all_clear"]] == [
         "Until further notice"
     ]
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
+    html = forecast_pdf.weather_html(context)
     assert "All clear (information): Marine bulletin, Until further notice" in html
 
 
@@ -247,11 +242,9 @@ def test_only_all_clear_reads_as_nothing_in_force():
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
     )
     assert context["advisories"] == []
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
-    assert html.count("No warning in force") == 1
-    assert "hazard-item" not in html
+    html = forecast_pdf.weather_html(context)
+    assert html.count("No alert in force at") == 1
+    assert "<h3>" not in html
     assert "All clear (information): Marine bulletin" in html
 
 
@@ -436,7 +429,5 @@ def test_word_of_the_day_prints_only_with_both_parts(word, definition, printed):
         "definition": definition,
     }
     context = forecast_pdf.forecast_context("morning", values, status="", revision="r1")
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
+    html = forecast_pdf.weather_html(context)
     assert ("Word of the day" in html) is printed

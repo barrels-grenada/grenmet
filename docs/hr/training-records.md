@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-30
 
 Record a course name and provider, training end date, result,
 optional certificate expiry and notes against an employee. HR adds records;
@@ -38,7 +38,9 @@ A daily notification sweep (`sweep_training_expiry` in `hr/notifications.py`) re
 the employee, their working supervisor and the HR roles before training ends, at the
 lead times set for the `training.expiring` event (60, 30 and 7 days by default). Each
 reminder goes out once per record, end date and lead time, also when the job runs twice
-or missed a day. People who left, and people whose first day is still to come, get none.
+or missed a day. People who left, and people whose first day is still to come, get none,
+also as a supervisor or with an HR role. A holder of an HR role without an employment
+record still gets them.
 
 ## Required training and the matrix (#1890)
 
@@ -73,6 +75,107 @@ The **matrix** compares everybody employed today with what they need:
 
 The matrix does not certify competency and does not stop anybody from being rostered.
 Training sessions (date, place, seats, attendance) are not built yet.
+
+## Lessons and paths (#1890)
+
+A department's own course on its daily work, taught by one colleague to the next. It is
+separate from training records: a certificate is completed or not and may end, a lesson
+is learned in steps and does not end.
+
+It is on for staging and off on the live site, until the release switch
+`hr-training-course` is on there
+([how that works](../agents/landing-switched-off.md)). Off, its addresses answer
+"not found", its screens are hidden, and the employee search leaves out people found
+only through lesson levels or check results.
+
+- A **lesson** has a number, a title, the minutes it takes, a text, a link to a recording
+  and a link to more. Everybody in the department can read it. Whoever sets the lessons
+  writes the text in the app, with simple marks for headings, lists, bold and italics. A
+  recording is only a link: keep the file where only colleagues can open it. Name no
+  colleagues in a text, because it is not cleared when somebody leaves. A **path** is a list of lessons in order, for everybody in the department or for
+  chosen people. HR or the manager sets both. If somebody else saves first, the page
+  keeps what you typed and asks you to refresh before trying again.
+- Nobody gives a new **title** to a lesson in which they have a level themselves, in the app
+  or with a file: a lesson record names a lesson as it is called now. A withdrawn level does
+  not count. Somebody else who sets the lessons can do it.
+- The **number** of a lesson never changes, and an ended lesson keeps it: a course file
+  finds a lesson by its number. When the file has another title for that number, nothing
+  is loaded until somebody ticks that new titles are allowed: it can be another lesson.
+- **Check questions** belong to a lesson. Somebody of the department answers all of them
+  and then sees the right answers with the reason. Only how many were right is kept, for
+  the person, the trainers of the lesson and whoever may read the training. A result
+  never gives a level: a trainer decides. The page shows the mark for the answers it just
+  saved. Changing a choice clears its mark and reason until you check again. A result is marked "before the questions
+  changed" when the questions, their options or the right answers are no longer the ones
+  that were answered. The old questions are not kept: keep the course files.
+- Lessons and questions can be **loaded from a file** (JSON, below). The page first shows
+  what would change. Load is offered after a good check. Use the same file and title
+  choice. With scripts off, choose the same file again to load it. Check again if the
+  file, the title choice or any of the department's lessons changed since the check,
+  including an ended lesson.
+- Four **levels**: seen, done with help, done alone, can teach. The one with the
+  latest day counts, so a level can also go down; a day before it is refused. A lesson is done from "done alone".
+- **Who records a level:** HR and managers in their scope, and anybody who can teach the
+  lesson, for colleagues in the same department. Nobody records their own. Only HR or a
+  manager makes somebody a trainer ("can teach") or changes the level of a trainer.
+  The app checks the lesson, employment and right to record again once it is the
+  recorder's turn. Sending the same recording twice with the same submission ID keeps
+  one entry, also if a later level counts or the entry was withdrawn.
+- Each entry keeps the day, who taught and who recorded it. A wrong one is withdrawn
+  with a reason and kept, never by the person it is about. A withdrawn entry stops
+  counting. If there is no earlier entry that still counts, no level is shown.
+- The change history names who was put on or taken off a path, and who did it. It keeps
+  that a level was withdrawn, not the reason. It also keeps every time somebody answered
+  the questions of a lesson. The levels and the number of right answers are masked for
+  readers without `audit.view_sensitive`.
+- **Who sees it:** everybody their own lessons; a trainer the colleagues who need the
+  lessons they teach; HR, managers and supervisors the whole department, furthest behind
+  first. My training also links to lessons in the person's department that are outside
+  their paths. Those links are for reading.
+- **Lesson record:** one person's lessons to print or save as PDF for an audit: every
+  level with the day, who taught and who signed it off (recorded it with their own
+  account), withdrawn ones marked, ended lessons too, and the newest quick check. For the
+  person, and for whoever may read the training of the lesson's department (supervisors,
+  managers, HR), not for trainers. It names the departments it covers. It also opens for
+  somebody who moved or left, from Training, Records. My training keeps the print link
+  when there are no active lessons on the person's paths. A copy on paper or as a file is
+  outside the app: keep and destroy it like the rest of the personnel file.
+- Somebody who works for another organisation now may still read their own record in the
+  old one from the API. The HR site lists only organisations somebody works for or has a
+  role in, so they ask HR there for the page.
+- Somebody who changes department keeps their levels. A chosen path of the old
+  department no longer applies to them.
+- No period is set for keeping levels and results, as for training records.
+- It shows that somebody can use a system or do a task. It does not certify competency.
+
+A course file. Lessons are matched by `number`. Only `number` and `title` are needed; what
+is left out stays as it is, and `null` clears it. A number of a lesson that has ended is a
+problem: take that lesson out of the file, or give a new lesson a new number. A lesson with `"draft": true` is left out
+with its questions. A lesson number may appear only once, and each question must name a
+lesson in the file. The questions of a lesson replace the ones it had; a lesson without
+questions in the file keeps them. `correct_index` counts from 0. Other keys are ignored.
+Keep the file of a real course out of this repository.
+
+The migrations for lessons, lesson text and checks refuse to roll back while they
+hold data that would be lost. The refusal lists what it found and how many.
+
+```json
+{
+  "lessons": [
+    { "number": 1, "title": "Made-up lesson", "minutes": 5, "body": "## Steps\n1. Open it." }
+  ],
+  "questions": [
+    {
+      "id": "L01-Q1",
+      "lesson": 1,
+      "question": "Is this made up?",
+      "options": ["No", "Yes"],
+      "correct_index": 1,
+      "why": "Every name in it is invented."
+    }
+  ]
+}
+```
 
 ## Read and sign (#1890)
 
@@ -125,11 +228,12 @@ follow up on the whole audience of every version.
   store for signed forms). No period is set for keeping confirmations and no job removes
   them.
 
-No course catalogue or competency assessment is included. Certificate files remain
+No competency assessment is included. Certificate files remain
 separately managed in Employee Documents.
 
 Backend integration tests live in `tests/hr/test_training.py`,
-`tests/hr/test_training_matrix.py` and `tests/hr/test_read_sign.py`, covering scope,
+`tests/hr/test_training_matrix.py`, `tests/hr/test_training_lessons.py` and
+`tests/hr/test_read_sign.py`, covering scope,
 validation, history, transfers, pagination and concurrent archival. They require a
 disposable PostgreSQL service with database-creation privileges. The application's
 restricted database role must not be elevated for tests. Run the repository's

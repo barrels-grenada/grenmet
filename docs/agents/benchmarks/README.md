@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-24
 
 Twenty-five fixed tasks that let Claude Code and Codex be compared on the same work.
 Specs live in [tasks.json](tasks.json); results are recorded with
@@ -129,10 +129,23 @@ node scripts/agents/replay-eval.mjs report ~/.cache/grenmet-bench/results.json -
 node scripts/agents/replay-eval.mjs candidates --limit 20    # merged pull requests that look replayable
 ```
 
+Add `--product` to `candidates` to find pull requests with API or web tests; without it the
+command lists script tests only. `rp-21` to `rp-24` are product tasks (the METAR suggestion, the
+message queue, tracing headers, sign-in). Their solution is one commit and `base` its parent,
+because the pull requests they came in also hold other work. The API tasks need uv, Redis and a
+test database: run `scripts/agents/test-db.sh up` first.
+
+A task joins the set only when all three hold:
+
+1. its tests fail on `base` and pass on the solution (run both, not only `selfcheck`);
+2. the tests check the result through an interface that existed at `base` or that the prompt
+   names, never a helper the fix happened to add, so a correct fix written another way passes;
+3. the prompt states every exact text or value the tests compare.
+
 A `--tasks` file is trusted code: its `grading` checks run as shell commands on your machine, so
 only pass files from this repository. Hidden tests are written without following symlinks.
 
 The report gives pass rate, tokens and wall minutes per label (replay tasks only). CI calls no
-model: it only validates the set (`scripts/agents/replay.test.mjs`). The set has all 20
+model: it only validates the set (`scripts/agents/replay.test.mjs`). The set has 24
 tasks; add more from `candidates`, reading each issue for the prompt. Routing is not fed from
 it yet: `routing.json` still comes from the 25-task benchmark until the set is complete.

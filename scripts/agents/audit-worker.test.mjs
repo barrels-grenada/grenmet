@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -21,7 +22,12 @@ import {
 import { aggregateReceipt, DAILY_SOURCES, daily } from "./audit-daily.mjs";
 import { testEnvironment } from "./audit-process.mjs";
 import { groupKey } from "./audit-security.mjs";
-import { cleanCheckout, executePlan, SCHEDULES } from "./audit-worker.mjs";
+import {
+  audit,
+  cleanCheckout,
+  executePlan,
+  SCHEDULES,
+} from "./audit-worker.mjs";
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
@@ -40,6 +46,7 @@ const DAILY_ENDPOINT_LEAK_PATTERN =
 const CERTIFICATE_REMAINING_PATTERN = /12 more days/u;
 const CHECKOUT_EXISTS_PATTERN = /already exists/u;
 const CHECKOUT_PINNED_PATTERN = /not clean and pinned/u;
+const SANDBOX_STOPPED_PATTERN = /sandbox stopped/u;
 const UTC_SUFFIX_PATTERN = /UTC$/u;
 const tempDirectory = (t, prefix) => {
   const root = mkdtempSync(join(tmpdir(), prefix));
@@ -363,6 +370,39 @@ test("daily flags near-expiry certificates while an accepted HTTPS response can 
     results.find((item) => item.key === "certificate:staging:0").summary,
     CERTIFICATE_REMAINING_PATTERN
   );
+});
+
+test("the daily audit removes what it installed even when a source fails", async (t) => {
+  const state = join(tempDirectory(t, "audit-daily-"), "state");
+  // The sandbox needs a `uv` on the path. It is never run.
+  const bin = tempDirectory(t, "audit-bin-");
+  writeFileSync(join(bin, "uv"), "", { mode: 0o755 });
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  t.after(() => {
+    process.env.PATH = path;
+  });
+  const runFolder = () =>
+    join(state, "runs", readdirSync(join(state, "runs"))[0]);
+  let installed = false;
+  const execute = (argv) => {
+    if (argv[0] !== "systemd-run") return { code: 0, stdout: sha, stderr: "" };
+    mkdirSync(join(runFolder(), ".venv", "lib"), { recursive: true });
+    installed = readdirSync(runFolder()).includes("home");
+    throw new Error("sandbox stopped");
+  };
+  await assert.rejects(
+    audit({
+      mode: "daily",
+      root: state,
+      state,
+      config: { operationsConfig: "/tmp/operations.json" },
+      execute,
+    }),
+    SANDBOX_STOPPED_PATTERN
+  );
+  assert.equal(installed, true);
+  assert.deepEqual(readdirSync(runFolder()), ["owned-run.json"]);
 });
 
 test("runner-owned daily sources are left to the droplet workflow", async () => {

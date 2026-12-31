@@ -1,4 +1,7 @@
+import { SignInWatch } from "@barrelsgd/admin-kit/components/sign-in-watch";
+import { signOutOf } from "@barrelsgd/admin-kit/lib/sign-out";
 import type { Metadata } from "next";
+import { PerAccount } from "@/components/account-changed/per-account";
 import { DocsShell } from "@/components/docs/docs-shell";
 import { admitStaff } from "@/lib/admit-staff";
 import { docsCollections } from "@/lib/docs/chapters";
@@ -19,9 +22,14 @@ export default function DocsLayout({
   // The page list and the search text are handed to the browser only here,
   // behind the gate. They must never be imported by a client component: that
   // would put them in a script anyone can download.
-  return admitStaff(() => (
+  return admitStaff(({ user }) => (
     <DocsShell collections={docsCollections()} searchIndex={docsSearchIndex()}>
-      {children}
+      <SignInWatch
+        account={user.id}
+        name={user.full_name ?? user.email}
+        signOut={signOutOf(user.id, { action: "/auth/logout" })}
+      />
+      <PerAccount>{children}</PerAccount>
     </DocsShell>
   ));
 }

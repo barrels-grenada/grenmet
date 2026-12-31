@@ -1,5 +1,9 @@
 "use server";
 import { confirmActivation } from "@/lib/modern-auth";
+import {
+  MIN_PASSWORD_LENGTH,
+  SETUP_PASSWORD_LENGTH,
+} from "@/lib/password-strength";
 import { reportError } from "@/lib/report-error";
 import { isAuthApiError } from "@/lib/session";
 
@@ -9,9 +13,13 @@ export async function activateAccount(
 ) {
   const token = String(form.get("token") ?? "");
   const password = String(form.get("password") ?? "");
-  if (!token || password.length < 12 || password.length > 128)
+  const minimum =
+    form.get("purpose") === "sign-in-setup"
+      ? SETUP_PASSWORD_LENGTH
+      : MIN_PASSWORD_LENGTH;
+  if (!token || password.length < minimum || password.length > 128)
     return {
-      message: "Use your activation link and a password of 12–128 characters.",
+      message: `Use a password of ${minimum} to 128 characters.`,
       done: false,
     };
   try {

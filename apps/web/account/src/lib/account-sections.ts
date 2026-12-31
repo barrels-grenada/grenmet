@@ -109,11 +109,10 @@ export const LEGACY_HOME_ANCHORS: Readonly<Record<string, string>> = {
   [PROFILE_PHOTO_ANCHOR]: PROFILE_PHOTO_HREF,
 };
 
-/** Where the footer links go. The pages live on the Barrels company site. */
-export const FOOTER_LINKS = [
+/** The legal pages in the footer. They live on the Barrels company site. */
+export const LEGAL_LINKS = [
   { href: "https://barrels.gd/privacy", label: "Privacy" },
   { href: "https://barrels.gd/terms", label: "Terms" },
-  { href: "mailto:support@barrels.gd", label: "Help" },
 ] as const;
 
 export const PRIVACY_NOTE =

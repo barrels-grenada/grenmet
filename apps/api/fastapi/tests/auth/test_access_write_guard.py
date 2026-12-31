@@ -6,8 +6,8 @@ at what a route does instead, in every module. A write route counts when
 
 * it names an account-administration key or a key that needs two-step sign-in, or
 * its handler reaches code that writes one of ``GRANT``: a role assignment, a membership
-  or its role, a membership or scan grant, an invitation, an app switched on, a
-  product's access policy, an API key, a scanner's pass or pairing, a role's
+  or its role, a grant (any class named ``...Grant``), an invitation, an app switched on,
+  a product's access policy, an API key, a scanner's pass or pairing, a role's
   permissions, superuser status or an approved registration.
 
 Each one it finds is gated (ADR-0070 section 3), listed as ungated in
@@ -15,8 +15,8 @@ Each one it finds is gated (ADR-0070 section 3), listed as ungated in
 
 A pass is not proof that no other write gives access. The test does not see
 
-* a grant whose class or field is not in ``GRANT``, which is a fixed list of names: a
-  module's own grant class counts only once it is added there;
+* a grant whose class or field is not in ``GRANT``: besides classes named ``...Grant``
+  that is a fixed list of names, so another class counts only once it is added there;
 * a key named inside ``service.function()`` or read as ``module.CONSTANT``: keys are
   looked for in the handler, its dependencies and the helpers they call by bare name,
   three calls deep;
@@ -51,9 +51,9 @@ from tests.test_permission_matrix import _callables, _keys_named
 CONSOLE_SIGN_IN_KEY = "app.barrels-admin.access"
 ACCESS_KEYS = {*USER_ADMIN_KEYS, *TWO_STEP_PERMISSION_KEYS} - {CONSOLE_SIGN_IN_KEY}
 GRANT = re.compile(
-    r"\b(?:UserRoleAssignment|UserRoleLink|RolePermissionLink|Membership|MembershipGrant"
+    r"\b(?:UserRoleAssignment|UserRoleLink|RolePermissionLink|Membership|\w+Grant"
     r"|Invitation|SuperuserInvitation|OrganisationApp|ProductAccessPolicy|ApiKey"
-    r"|TicketingPairing|ScanGrant|ScanVolunteerInvite)\("
+    r"|TicketingPairing|ScanVolunteerInvite)\("
     r"|\b(?:membership|existing)\.role\s*=[^=]|\brole\.permissions\s*=[^=]"
     r"|\.is_superuser\s*=\s*True|\.registration_pending\s*=\s*False"
 )
@@ -96,10 +96,6 @@ UNGATED_ACCESS_WRITES: dict[tuple[str, str], str] = {
         "POST",
         "/api/v1/auth/superuser-invitations/accept",
     ): "the invited person accepts for themself; sending the invitation is gated",
-    (
-        "POST",
-        "/api/v1/models/access-requests/{}/decision",
-    ): "staff answer an organisation's own request for one app; it has no screen yet",
     ("POST", "/api/v1/bookings/me/organisations"): NEW_ORGANISATION,
     ("POST", "/api/v1/events/manage/organiser"): NEW_ORGANISATION,
     ("POST", "/api/v1/auth/account/apps/{}/join"): OWN_SIGN_IN,
@@ -128,6 +124,7 @@ UNGATED_ACCESS_WRITES: dict[tuple[str, str], str] = {
             ("POST", "organisations/org/grants/{}/revoke"),
             ("POST", "organisations/org/members/{}/grants"),
             ("POST", "organisations/{}/invitations"),
+            ("POST", "organisations/{}/join-requests/{}/decision"),
             ("PATCH", "organisations/{}/members/{}"),
             ("POST", "ticketing/org/events/{}/pairings"),
         )
@@ -207,6 +204,7 @@ def test_every_write_that_can_give_access_is_gated_or_listed_with_a_reason() -> 
         ("POST", "/api/v1/auth/onboarding/{}/sign-in-setup"),
         ("POST", "/api/v1/bookings/me/organisations"),
         ("POST", "/api/v1/organisations/{}/invitations"),
+        ("POST", "/api/v1/janitorial/grants"),
     } <= found
     gated = _gated_routes()
     listed = UNGATED_SUPERUSER_WRITES | set(WIDENED_UNGATED_WRITES)

@@ -19,6 +19,10 @@ vi.mock("@/app/profile/actions", () => ({
   saveNameAction: vi.fn(),
   savePreferredNameAction: vi.fn(),
 }));
+const loadSecurity = vi.hoisted(() => vi.fn());
+const getNewsletter = vi.hoisted(() => vi.fn());
+vi.mock("@/app/security/actions", () => ({ loadSecurity }));
+vi.mock("@/lib/newsletter-api", () => ({ getNewsletter }));
 vi.mock("./actions", () => ({ finishOnboardingAction: vi.fn() }));
 vi.mock("@/components/profile-photo/profile-photo-panel", () => ({
   ProfilePhotoPanel: () => <p>photo panel</p>,
@@ -72,6 +76,8 @@ beforeEach(() => {
   getMyProfile.mockResolvedValue(NEW);
   getMyProfilePhotoOnce.mockResolvedValue(null);
   getMyUsernameStatus.mockResolvedValue({ state: "fix" });
+  loadSecurity.mockResolvedValue({ email_verified: true });
+  getNewsletter.mockResolvedValue({ status: "none" });
 });
 afterEach(cleanup);
 
@@ -89,6 +95,30 @@ describe("WelcomePage", () => {
     expect(screen.getByText("Profile 33% complete")).toBeInTheDocument();
     expect(screen.getByText("Step 1 of 7")).toBeInTheDocument();
     expect(screen.getByText(PURPOSE)).toBeInTheDocument();
+  });
+
+  it("asks for the newsletter with the name, unticked", async () => {
+    render(await open());
+    expect(
+      screen.getByRole("checkbox", { name: "Send me the Barrels newsletter" })
+    ).not.toBeChecked();
+  });
+
+  it.each([
+    ["the address is not proven", { email_verified: false }, "none"],
+    ["the person is on it already", { email_verified: true }, "confirmed"],
+  ])("does not ask for the newsletter when %s", async (_, security, status) => {
+    loadSecurity.mockResolvedValue(security);
+    getNewsletter.mockResolvedValue({ status });
+    render(await open());
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("keeps the name step when the newsletter cannot be read", async () => {
+    getNewsletter.mockRejectedValue(new Error("down"));
+    render(await open());
+    expect(screen.getByLabelText("First name")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("skips a step with a plain link to the next one", async () => {

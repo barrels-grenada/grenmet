@@ -1,23 +1,31 @@
 // Shared by every auth form so fields, labels and buttons read as one system.
-// Barrels platform look: navy `primary` for the one main action, `ring` for focus.
+// Barrels "Plain" look: blue `primary` for the one main action, `ring` for focus.
 
 // 16px on phones: iOS Safari zooms the page on focus for smaller text.
 export const inputClass =
-  "w-full rounded-lg border border-input bg-background px-4 py-3 text-body-base text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-4 focus:ring-ring/25 md:text-body";
+  "min-h-13 w-full rounded-xl border border-input bg-background px-4 py-3 text-body-base text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring";
 
-export const labelClass = "block font-medium text-body-sm text-foreground";
+export const labelClass = "block font-bold text-body text-foreground";
 
 export const primaryButtonClass =
-  "w-full rounded-lg bg-primary px-5 py-3 text-center font-medium text-primary-foreground text-sm transition hover:bg-primary/90 disabled:opacity-60";
+  "flex min-h-13 w-full items-center justify-center rounded-xl bg-primary px-5 py-3 text-center font-bold text-body-base text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60";
 
 export const secondaryButtonClass =
-  "block w-full rounded-lg border border-border px-5 py-3 text-center font-medium text-foreground text-sm transition hover:bg-muted";
+  "flex min-h-13 w-full items-center justify-center gap-2.5 rounded-xl border border-input px-5 py-3 text-center font-bold text-body-base text-foreground transition hover:bg-muted disabled:opacity-60";
 
 // Deliberately no colour class: text links keep the surrounding text colour, as
 // they always have. A colour class here would now apply and recolour them.
-// The min height keeps the tap target at 44px on phones; desktop keeps the line.
+// The min height keeps the tap target at 44px on touch screens; a mouse keeps the line.
 export const textLinkClass =
-  "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline md:min-h-0";
+  "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline pointer-fine:min-h-0";
+
+// A link inside a sentence. The padding widens the tap target and, on an inline
+// link, leaves the lines of the sentence where they are.
+export const inlineLinkClass = "py-3 font-medium underline underline-offset-4";
+
+// A second choice beside the one main button: a blue link with a full tap target.
+export const quietActionClass =
+  "inline-flex min-h-11 items-center justify-center px-2 text-center font-bold text-body text-info underline-offset-4 hover:underline disabled:text-muted-foreground disabled:no-underline";
 
 export const errorBoxClass =
   "rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-destructive text-sm";

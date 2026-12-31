@@ -10,6 +10,7 @@ import pytest
 
 from src.almanac import astro
 from src.almanac.locations import LOCATIONS
+from src.models_guidance.config import DEFAULT_POINTS
 
 GRENADA = ZoneInfo("America/Grenada")
 
@@ -143,6 +144,13 @@ def test_locations_are_the_documented_grenada_points() -> None:
     assert set(LOCATIONS) == {"mbia", "lauriston"}
     assert LOCATIONS["mbia"].latitude == pytest.approx(12.0042, abs=1e-4)
     assert LOCATIONS["lauriston"].longitude == pytest.approx(-61.472, abs=1e-3)
+
+
+def test_the_key_lauriston_shows_the_new_name_of_the_airport() -> None:
+    guidance = {point.key: point.name for point in DEFAULT_POINTS}
+    name = "Herbert A. Blaize Airport (Carriacou)"
+    assert LOCATIONS["lauriston"].name == name
+    assert guidance["lauriston"] == name
 
 
 #: Reference values from an independent ephemeris (Skyfield with JPL DE421, upper

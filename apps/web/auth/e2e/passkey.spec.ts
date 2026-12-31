@@ -6,6 +6,7 @@ import {
   expect,
   test,
 } from "../../../../tests/kit";
+import { ACCOUNT_HOME, ACCOUNT_STUB } from "./account-stub";
 import { authJourney } from "./env";
 import { requireJourneyApi } from "./journey-guard";
 
@@ -20,7 +21,6 @@ import { requireJourneyApi } from "./journey-guard";
 // first journey slow, so it is not tagged @smoke.
 
 const { accountOrigin: ACCOUNT_APP, authOrigin: AUTH_ORIGIN } = authJourney;
-const ACCOUNT_STUB = "http://account.e2e.test/";
 const PASSKEY_PROMPT = `${AUTH_ORIGIN}/passkeys/new`;
 
 const CONTINUE = /^continue$/iu;
@@ -31,6 +31,7 @@ const USE_DEVICE = /^use face id or fingerprint$/iu;
 const NOT_NOW = /^not now$/iu;
 const SAVED_CODES = /^i have saved them$/iu;
 const SIGN_IN_WITH_PASSKEY = /^sign in with a passkey$/iu;
+const WAITING_FOR_PASSKEY = /^waiting for your passkey/iu;
 const RENAME = /^rename passkey/iu;
 const REMOVE = /^remove passkey/iu;
 const SAVE_NAME = /^save name$/iu;
@@ -61,11 +62,13 @@ async function requestCode(
   const requestedAt = Date.now();
   await page.goto("/");
   await page.getByLabel("Email address").fill(email);
+  await requireJourneyApi();
   await page.getByRole("button", { name: CONTINUE }).click();
   await expect(page.getByLabel("Email code")).toBeVisible();
   if (again) {
     const resend = page.getByRole("button", { name: RESEND });
     await expect(resend).toBeEnabled({ timeout: COOLDOWN_WAIT_MS });
+    await requireJourneyApi();
     await resend.click();
     await expect(page.getByText(NEW_CODE_SENT)).toBeVisible();
   }
@@ -84,6 +87,7 @@ async function signInWithCode(
   again = false
 ) {
   const code = await requestCode(page, mailbox, email, again);
+  await requireJourneyApi();
   await page.getByLabel("Email code").fill(code);
 }
 
@@ -112,18 +116,33 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     const saved = page.getByRole("button", { name: SAVED_CODES });
     await expect
       .poll(
-        async () => page.url() === ACCOUNT_STUB || (await saved.isVisible())
+        async () => ACCOUNT_HOME.test(page.url()) || (await saved.isVisible())
       )
       .toBe(true);
     if (await saved.isVisible()) await saved.click();
-    await expect(page).toHaveURL(ACCOUNT_STUB);
+    await expect(page).toHaveURL(ACCOUNT_HOME);
     expect(await authenticator.credentials()).toHaveLength(1);
 
-    // 2. Sign out and sign in again with the passkey from the email box.
+    // 2. Sign out and sign in again with the passkey: first from the email box,
+    // where the device answers the autofill offer as the page loads.
     await context.clearCookies();
+    await requireJourneyApi();
     await page.goto("/");
+    await expect(page).toHaveURL(ACCOUNT_HOME);
+
+    // Then with the button. The device waits until it is pressed: answering the
+    // autofill offer signs in first, and the button then asks who is signing in.
+    await context.clearCookies();
+    await authenticator.answers(false);
+    await page.goto("/");
+    await page.getByText("More ways to sign in").click();
     await page.getByRole("button", { name: SIGN_IN_WITH_PASSKEY }).click();
-    await expect(page).toHaveURL(ACCOUNT_STUB);
+    await expect(
+      page.getByRole("button", { name: WAITING_FOR_PASSKEY })
+    ).toBeVisible();
+    await requireJourneyApi();
+    await authenticator.answers(true);
+    await expect(page).toHaveURL(ACCOUNT_HOME);
 
     // 3. Security in the account app: rename the passkey.
     await page.goto(`${ACCOUNT_APP}/security`);
@@ -148,7 +167,7 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     // prompt shows again; "Not now" goes on to the account home.
     await expect(page).toHaveURL(PASSKEY_PROMPT);
     await page.getByRole("button", { name: NOT_NOW }).click();
-    await expect(page).toHaveURL(ACCOUNT_STUB);
+    await expect(page).toHaveURL(ACCOUNT_HOME);
   } finally {
     await authenticator.remove();
   }

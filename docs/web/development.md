@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-27
 
 For infrastructure commands (Postgres, FastAPI, Docker): see the
 [root README](../../README.md). This document covers the web apps only.
@@ -58,6 +58,8 @@ The token and key are the owner's; never commit them or put them in an env file.
 | commit | `pnpm dev:web:commit` | 3019 | No | Static engineering blog |
 | ops | `pnpm --filter @barrelsgd/web-ops dev` (no root script) | 3044 | Yes | Operations Center; deployed on Cloudflare Workers, no public address yet |
 | games | `pnpm --filter @barrelsgd/web-games dev` (no root script) | 3045 | No | Static export; Barrels Bingo |
+| learn | `pnpm --filter @barrelsgd/web-learn dev` (no root script) | 3046 | No | Static export; free short courses |
+| gaa | `pnpm dev:web:gaa` | 3060 | No | Static GAA corporate site |
 
 The phone apps in `apps/pwa` (printix, shopkeeper, salesbus, janitor) and the static
 `apps/web/barrels` homepage have their own commands; see each folder's `AGENTS.md`.
@@ -89,8 +91,11 @@ variables only through the app's typed `src/env.ts`. The full reference is
   `array[i]` and `record[key]` can be `undefined`. Narrow with a guard or a
   fallback, never `!`. Tests that need the first item can use `nth()` from
   `apps/web/gaa-admin/src/test/nth.ts`. See `docs/adr/0019-workspace-toolchain-baseline.md`.
-- **Sentry** is wired through `instrumentation.ts` / `instrumentation-client.ts`
-  in every Next.js app except the static `babydoll` and `commit` sites. Do not remove these files.
+- **Sentry** is wired through `src/instrumentation.ts` and, at the app root,
+  `instrumentation-client.ts` in every Next.js app except `ops` and the static
+  `babydoll`, `barrels`, `commit`, `gaa`, `games` and `learn` sites. The static
+  `docs`, `mbia` and `signal` have only the browser file. Do not remove these files.
+  The server file must sit next to `src/app`, or the deployed server never starts Sentry.
   In auth the browser SDK loads after the page is usable (#2718): browser code
   calls `captureClientException` from `src/lib/client-error-monitor.ts` (built
   on `@barrelsgd/ui/lib/deferred-error-monitor`), never `@sentry/nextjs`, and
@@ -179,6 +184,9 @@ in production mode (`next start`) and runs its Playwright suite:
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
+| gaa-admin | `e2e/eregister-shared-computer.signed-in.spec.ts` | `@smoke`. Two people on one computer, sending off: the page an observer left open saves nothing while the next person is signed in and says who that is; the next person gets an empty form and saves under their own name; back again, the observer is asked before the hour of the other is replaced. The session cookie is exchanged, the sign-in page is not walked. |
+| gaa-admin | `e2e/eregister-phone.signed-in.spec.ts` | `@smoke`. An observer keys, saves and approves an hour by touch on a screen of 375 by 667, sending off: each box takes its own value, the page never scrolls sideways, and the register holds what was keyed. An emulated phone in Chromium, not a real one. |
+| gaa-admin | `e2e/eregister-old-hours.signed-in.spec.ts` | An observer uploads a sheet of old hours and types one; a second person approves both. They become archive records without a send, and no waiting hour is in the register. |
 | cap | `e2e/desk-a11y.spec.ts` | `@smoke`. Checks 12 signed-in desk pages for serious or critical axe violations (WCAG 2.1 A/AA) on pull requests that affect CAP (#3190, #4750). The read-only checks sign in once per worker. |
 | cap | `e2e/cap-forecaster-cycle.signed-in.spec.ts` | `@smoke`. A forecaster who is not a superuser and holds only `cap-author`, `cap-approver` and `cap-publisher` (seeded by `scripts/seed_e2e_cap.py`) drafts, requests review, approves, publishes and cancels an Exercise warning on the desk (#4566). The superuser journey (`cap-publish`) cannot catch a missing role key. Local privileged two-step checks are off, so staging covers that. |
 | gaa-admin | `e2e/a11y.signed-in.spec.ts` | The same axe check on signed-in GMS portal pages (dashboard, users, roles, weather products, quality limits, HR) in light and dark (#3190). Shared helper: `tests/kit/axe.ts`. |
@@ -269,7 +277,9 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   `playwright/.auth/` (gitignored). A project that needs a session lists
   `dependencies: ["setup"]` and its specs import `test` from the kit, which opens
   the page already signed in. No journey signs in through the page except the
-  dedicated sign-in and two-step specs.
+  dedicated sign-in and two-step specs. The API takes ten sign-ins a minute from
+  one address and CI runs the suites one after another, so a sign-in that gets
+  429 waits for the next minute (`wait-out-limit.ts`); do not raise the limit.
 - **One account per worker.** `accountPool(env)` reads `E2E_ACCOUNTS` (a JSON array
   of `{ email, password, totpSecret? }`), else the `STAGING_E2E_*` variables, else
   the seeded first superuser (only while `E2E_API_URL` is loopback; otherwise it throws). Worker `parallelIndex` gets entry `parallelIndex`; a
@@ -281,6 +291,9 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   account in the pool has a `totpSecret`.
 - **Unique data.** The `data` fixture (`createDataFactory`) makes names, emails and
   slugs that carry a run id, so reruns never collide.
+- **Passkeys.** `addVirtualAuthenticator` stands in for Face ID. It answers every
+  request at once, also the autofill offer a sign-in page makes as it loads: call
+  `answers(false)` first to test the passkey button on its own.
 
 The kit's pure helpers are unit-tested by `scripts/guardrails/e2e-kit.test.mjs`
 (`pnpm test:guardrails`). - **Emailed codes.** The `mailbox` fixture (`createMailbox`) reads the mail catcher's

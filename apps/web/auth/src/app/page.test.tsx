@@ -16,8 +16,8 @@ const redirect = vi.hoisted(() =>
   })
 );
 vi.mock("next/navigation", () => ({ redirect }));
-vi.mock("@/components/SignInForm", () => ({
-  SignInForm: ({
+vi.mock("@/components/password-sign-in", () => ({
+  PasswordSignIn: ({
     appName,
     askWhenSignedIn,
     codeHref,
@@ -40,18 +40,35 @@ vi.mock("@/components/SignInForm", () => ({
 }));
 vi.mock("@/components/EmailCodeForm", () => ({
   EmailCodeForm: ({
+    after,
     askWhenSignedIn,
+    identity,
+    intro,
+    options,
+    passwordHref,
     returnTo,
   }: {
+    after?: React.ReactNode;
     askWhenSignedIn?: boolean;
+    identity?: React.ReactNode;
+    intro?: React.ReactNode;
+    options?: React.ReactNode;
+    passwordHref?: string;
     returnTo: string | null;
   }) => (
-    <div
-      data-ask={String(askWhenSignedIn ?? false)}
-      data-testid="code-first-sign-in"
-    >
-      {returnTo}
-    </div>
+    <>
+      {identity}
+      {intro}
+      <div
+        data-ask={String(askWhenSignedIn ?? false)}
+        data-password-href={passwordHref ?? ""}
+        data-testid="code-first-sign-in"
+      >
+        {returnTo}
+      </div>
+      {options}
+      {after}
+    </>
   ),
 }));
 vi.mock("@/app/who-is-signing-in/actions", () => ({
@@ -70,7 +87,8 @@ vi.mock("@/lib/handoff", () => ({
     const query = new URLSearchParams(returnTo.slice("/continue?".length));
     const app = query.get("app");
     const state = query.get("state") ?? "";
-    return app && state.length >= 16 ? { app, state } : null;
+    const codeChallenge = query.get("code_challenge") ?? undefined;
+    return app && state.length >= 16 ? { app, codeChallenge, state } : null;
   },
 }));
 vi.mock("@/components/app-directory", () => ({
@@ -82,13 +100,19 @@ vi.mock("@/components/auth-shell", () => ({
   ),
   AuthHeading: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
+vi.mock("@/components/passkey-sign-in", () => ({ PasskeySignIn: () => null }));
 const accountUrl = vi.hoisted(() =>
   vi.fn((path: string): string | null => `https://account.barrels.gd${path}`)
 );
 vi.mock("@/lib/app-links", () => ({
   getAppHrefs: () => ({ weather: "https://weather.example.test" }),
 }));
-vi.mock("@/lib/account-links", () => ({ accountPageUrl: accountUrl }));
+vi.mock("@/lib/account-links", () => ({
+  accountPageUrlFor: (account: string, path: string) => {
+    const url = accountUrl(path);
+    return url && `${url}?for=${account}`;
+  },
+}));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 const agreeDestination = vi.hoisted(() =>
   vi.fn((): Promise<string | null> => Promise.resolve(null))
@@ -115,7 +139,9 @@ it("shows a fresh sign-in despite an existing session when MFA reauthentication 
     })
   );
   expect(session).not.toHaveBeenCalled();
-  expect(screen.getByTestId("fresh-sign-in")).toHaveTextContent(returnTo);
+  // The same order as every other sign-in: the emailed code, not the password.
+  expect(screen.getByTestId("code-first-sign-in")).toHaveTextContent(returnTo);
+  expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
   expect(
     screen.getByRole("heading", { name: "Sign in to GMS Admin" })
   ).toBeInTheDocument();
@@ -258,7 +284,11 @@ it("offers the emailed-code option on a reauthentication step (#3080)", async ()
   const returnTo = "/continue?app=gaa-admin&state=s";
   render(
     await Home({
-      searchParams: Promise.resolve({ reauth: "1", returnTo }),
+      searchParams: Promise.resolve({
+        method: "password",
+        reauth: "1",
+        returnTo,
+      }),
     })
   );
   const href = screen
@@ -267,20 +297,28 @@ it("offers the emailed-code option on a reauthentication step (#3080)", async ()
   const link = new URL(href ?? "", "https://auth.test");
   expect(link.pathname).toBe("/");
   expect(link.searchParams.get("reauth")).toBe("1");
-  expect(link.searchParams.get("method")).toBe("code");
+  expect(link.searchParams.get("method")).toBeNull();
   expect(link.searchParams.get("returnTo")).toBe(returnTo);
 });
 
-it("shows the code form on a reauthentication step when the code is chosen, and keeps the way back to the password", async () => {
+it("shows the code form on a reauthentication step first, and keeps the way back to the password", async () => {
   const returnTo = "/continue?app=gaa-admin&state=s";
   render(
     await Home({
-      searchParams: Promise.resolve({ reauth: "1", method: "code", returnTo }),
+      searchParams: Promise.resolve({ reauth: "1", returnTo }),
     })
   );
   expect(session).not.toHaveBeenCalled();
   expect(screen.getByTestId("code-first-sign-in")).toHaveTextContent(returnTo);
-  const back = screen.getByRole("link", { name: "Sign in with a password" });
+  const back = screen.getByRole("link", {
+    hidden: true,
+    name: "Sign in with a password",
+  });
+  // The code step offers the same address.
+  expect(screen.getByTestId("code-first-sign-in")).toHaveAttribute(
+    "data-password-href",
+    back.getAttribute("href")
+  );
   const link = new URL(back.getAttribute("href") ?? "", "https://auth.test");
   expect(link.searchParams.get("reauth")).toBe("1");
   expect(link.searchParams.get("method")).toBe("password");
@@ -355,7 +393,7 @@ it("falls back to the plain heading when the registry is slow or down", async ()
 
 it.each([
   ["password", { method: "password" }],
-  ["reauthentication", { reauth: "1" }],
+  ["reauthentication password", { method: "password", reauth: "1" }],
 ])(
   "names the app from returnTo, not ?app=, on the %s screen too",
   async (_name, mode) => {
@@ -431,17 +469,48 @@ describe("signed-in visitors", () => {
   }
 
   it("are sent to the account home, not shown a profile here", async () => {
-    expect(await attempt({})).toBe("REDIRECT:https://account.barrels.gd/");
+    expect(await attempt({})).toBe(
+      `REDIRECT:https://account.barrels.gd/?for=${user.id}`
+    );
   });
 
   it("still go to the return target when one is given", async () => {
     const returnTo = "/continue?app=gaa-admin&state=verified-handoff-state";
-    expect(await attempt({ returnTo })).toBe(`REDIRECT:${returnTo}`);
+    expect(await attempt({ returnTo })).toBe(
+      `REDIRECT:${returnTo}&account=${user.id}`
+    );
   });
 
   it("see the sign-in form on a MFA reauthentication step", async () => {
     expect(await attempt({ reauth: "1" })).toBe("rendered");
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("are asked who is signing in when this step was for another account", async () => {
+    render(
+      await Home({
+        searchParams: Promise.resolve({
+          account: "another-account",
+          returnTo: "/continue?app=gmsdash&state=verified-handoff-state",
+        }),
+      })
+    );
+    expect(
+      screen.getByRole("button", { name: "Continue as P Person" })
+    ).toBeInTheDocument();
+  });
+
+  it("are sent on with their id when this step was for them", async () => {
+    await expect(
+      Home({
+        searchParams: Promise.resolve({
+          account: user.id,
+          returnTo: "/continue?app=gmsdash&state=verified-handoff-state",
+        }),
+      })
+    ).rejects.toThrow(
+      `/continue?app=gmsdash&state=verified-handoff-state&account=${user.id}`
+    );
   });
 
   it("are asked who is signing in, and not sent on, when the page is told to ask", async () => {
@@ -508,7 +577,7 @@ describe("signed-in visitors", () => {
 });
 
 it("sends a signed-in visitor to the Agree screen first when the Terms changed (#3419)", async () => {
-  exchange.mockResolvedValue({ access_token: "token" });
+  exchange.mockResolvedValue({ access_token: "token", user: { id: "ann" } });
   agreeDestination.mockResolvedValueOnce("/agree?returnTo=%2Fcontinue");
   await expect(
     Home({
@@ -519,6 +588,47 @@ it("sends a signed-in visitor to the Agree screen first when the Terms changed (
     "token",
     "/continue?app=events"
   );
+});
+
+describe("the return address of the Agree screen", () => {
+  const STATE = "verified-handoff-state";
+  const NEXT = "REDIRECT:/agree";
+
+  async function handedOver(params: Record<string, string>) {
+    exchange.mockResolvedValue({ access_token: "token", user: { id: "ann" } });
+    agreeDestination.mockClear();
+    agreeDestination.mockResolvedValueOnce("/agree");
+    await expect(
+      Home({ searchParams: Promise.resolve(params) })
+    ).rejects.toThrow(NEXT);
+    return agreeDestination.mock.calls.at(0);
+  }
+
+  it("names the account that a step before this one confirmed", async () => {
+    const returnTo = `/continue?app=salesbus&state=${STATE}&code_challenge=c`;
+    expect(await handedOver({ account: "ann", returnTo })).toEqual([
+      "token",
+      `${returnTo}&account=ann`,
+    ]);
+  });
+
+  it("names the account for an app that opens without asking", async () => {
+    const returnTo = `/continue?app=gmsdash&state=${STATE}`;
+    expect(await handedOver({ returnTo })).toEqual([
+      "token",
+      `${returnTo}&account=ann`,
+    ]);
+  });
+
+  it("keeps the id of the account that the address was made for", async () => {
+    const returnTo = `/continue?app=gmsdash&state=${STATE}&account=ben`;
+    expect(await handedOver({ returnTo })).toEqual(["token", returnTo]);
+  });
+
+  it("names nobody for an app that still has to ask", async () => {
+    const returnTo = `/continue?app=salesbus&state=${STATE}&code_challenge=c`;
+    expect(await handedOver({ returnTo })).toEqual(["token", returnTo]);
+  });
 });
 
 it("shows the app's icon and a row of the other Barrels apps for a Barrels app (#3754)", async () => {

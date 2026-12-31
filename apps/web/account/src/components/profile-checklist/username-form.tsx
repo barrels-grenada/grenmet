@@ -10,6 +10,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { saveUsernameAction } from "@/app/profile/actions";
+import { PageAccountField } from "@/components/page-account";
 import type { UsernameFormState } from "@/lib/profile-form";
 import { USERNAME_RULES, USERNAME_WARNING } from "@/lib/profile-form";
 
@@ -48,6 +49,7 @@ export function UsernameForm({
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      <PageAccountField />
       <p
         className="border-border bg-muted rounded-md border p-3 text-sm"
         role="note"

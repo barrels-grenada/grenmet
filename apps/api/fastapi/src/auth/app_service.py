@@ -101,8 +101,8 @@ from src.auth.modern_schemas import (
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
 from src.auth.second_factor import passkey_counts
-from src.auth.session_policy import SessionLifetimeError, absolute_end
-from src.auth.sessions import revoke_user_app_sessions
+from src.auth.session_policy import SessionLifetimeError, absolute_end, session_policy
+from src.auth.sessions import last_work, revoke_user_app_sessions
 from src.auth.utils import get_password_hash_async
 from src.email import run_send, send_email
 from src.email_config import email_settings
@@ -1208,20 +1208,31 @@ def _pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-def _require_fresh_login(
-    app: AppDefinition, source: LoginSession, *, slack: timedelta = timedelta(0)
+async def _require_fresh_login(
+    session: AsyncSession,
+    app: AppDefinition,
+    source: LoginSession,
+    *,
+    slack: timedelta = timedelta(0),
 ) -> None:
     """Step-up (ADR-0086 amendment, item 2): the privileged app checks ``auth_time`` itself.
 
     ``auth_time`` is when the account session's credential was presented
     (``signed_in_at``; a refresh carries it, a fresh sign-in makes a new session). It
-    is read here, on the server, never from anything the app or browser sends."""
+    is read here, on the server, never from anything the app or browser sends. A staff
+    app also refuses a sign-in that nobody worked with for the idle timeout: an
+    ordinary account session lives for days, and must not open what is locked."""
     max_age = app.fresh_login_seconds
     if max_age is None:
         return
+    now = utc_now() - slack
     auth_time = source.signed_in_at or source.created_at
-    if utc_now() > auth_time + timedelta(seconds=max_age) + slack:
+    if now > auth_time + timedelta(seconds=max_age):
         raise fresh_login_required_error(app)
+    if app.scope == "staff":
+        used = await last_work(session=session, db_session=source)
+        if now > used + session_policy(app.key).idle:
+            raise fresh_login_required_error(app)
 
 
 async def _require_current_terms(
@@ -1251,7 +1262,7 @@ async def handoff_start(
     if app.public_client:
         pkce = _public_client_binding(app, body)
     account, user = await _account_session_user(session, body.session_token)
-    _require_fresh_login(app, account)
+    await _require_fresh_login(session, app, account)
     await _require_current_terms(session, app, user)
     # Asked before anything is granted, so a refused or unanswered screen joins nothing.
     consent = await _consent_answer(session, app, user, body)
@@ -1459,7 +1470,9 @@ async def _redeem_handoff(
     # handoff never restarts the cap (ADR-0061).
     original_sign_in = source.signed_in_at or source.created_at
     # Checked again at redeem: the code lives a minute, so allow for that.
-    _require_fresh_login(app, source, slack=timedelta(minutes=HANDOFF_TTL_MINUTES))
+    await _require_fresh_login(
+        session, app, source, slack=timedelta(minutes=HANDOFF_TTL_MINUTES)
+    )
     if app.authenticator_required_of(user) and source.mfa_verified_at is None:
         raise authenticator_required_error(app, verify_again=True)
     # The app's absolute lifetime counts from the account sign-in (#2915). Past it the
@@ -1864,6 +1877,7 @@ async def list_account_apps(
             AccountAppPublic(
                 key=app.key,
                 label=app.label,
+                url=app.url,
                 joined=joined,
                 can_join=_can_join(app),
                 pending=pending,

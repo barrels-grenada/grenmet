@@ -6,7 +6,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { isCmsMediaUrl } from "@/lib/cms-images";
 import { env } from "@/lib/env";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 /** Editorial only; reports and datasets are FastAPI products. */
 export const CONTENT_COLLECTIONS = [
@@ -129,12 +129,12 @@ async function getContent(params: {
       .object({ articles: z.array(contentSchema) })
       .safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-cms-contract");
+      reportReadError(parsed.error, "gms-cms-contract");
       return { status: "unavailable", articles: [] };
     }
     return { status: "ok", articles: parsed.data.articles };
   } catch (error) {
-    reportError(error, "gms-cms");
+    reportReadError(error, "gms-cms");
     return { status: "unavailable", articles: [] };
   }
 }
@@ -217,12 +217,12 @@ export const fetchQuestions = cache(async function fetchQuestions(
       .object({ questions: z.array(questionSchema) })
       .safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-cms-questions-contract");
+      reportReadError(parsed.error, "gms-cms-questions-contract");
       return unavailable;
     }
     return { status: "ok", questions: parsed.data.questions };
   } catch (error) {
-    reportError(error, "gms-cms-questions");
+    reportReadError(error, "gms-cms-questions");
     return unavailable;
   }
 });
@@ -321,12 +321,12 @@ export const fetchQuizzes = cache(async function fetchQuizzes(
       .object({ quizzes: z.array(quizSchema) })
       .safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-cms-quizzes-contract");
+      reportReadError(parsed.error, "gms-cms-quizzes-contract");
       return unavailable;
     }
     return { status: "ok", quizzes: parsed.data.quizzes };
   } catch (error) {
-    reportError(error, "gms-cms-quizzes");
+    reportReadError(error, "gms-cms-quizzes");
     return unavailable;
   }
 });
@@ -451,61 +451,65 @@ const ALL_DISCOVER_CARDS = ["sky", "on-this-day", "quiz", "fact"];
 /**
  * Everything the homepage reads from the CMS, in one request. Each section
  * keeps its own state, so one failing part never hides the others.
+ * Not shared between visitors: the forecaster's note or a live post can name a warning,
+ * and must go when it ends.
  */
 export const fetchHomeContent = cache(
-  async function fetchHomeContent(): Promise<HomeContent> {
-    const down: HomeContent = {
-      deskUpdates: UNAVAILABLE,
-      stories: UNAVAILABLE,
-      questions: { status: "unavailable", questions: [] },
-      weatherNow: null,
-      discover: null,
-      reportNotes: UNAVAILABLE,
-      livePosts: { status: "unavailable", posts: [] },
-      settings: {
-        discoverCards: ALL_DISCOVER_CARDS,
-        hiddenSections: [],
-        sectionCopy: {},
-        exploreReading: {},
-      },
-    };
-    if (!env.CMS_API_URL) return down;
-    try {
-      const response = await fetch(
-        cmsUrl("/api/public/home"),
-        requestOptions()
-      );
-      if (!response.ok) return down;
-      const parsed = homeSchema.safeParse(await response.json());
-      if (!parsed.success) {
-        reportError(parsed.error, "gms-cms-home-contract");
-        return down;
-      }
-      const { data } = parsed;
-      return {
-        deskUpdates: toResult(data.deskUpdates),
-        stories: toResult(data.stories),
-        questions:
-          data.questions.status === "ok"
-            ? { status: "ok", questions: data.questions.items }
-            : { status: "unavailable", questions: [] },
-        weatherNow:
-          data.weatherNow.status === "ok" ? data.weatherNow.items : null,
-        discover: data.discover.status === "ok" ? data.discover.items : null,
-        reportNotes: toResult(data.reportNotes),
-        livePosts:
-          data.livePosts.status === "ok"
-            ? { status: "ok", posts: data.livePosts.items }
-            : { status: "unavailable", posts: [] },
-        settings: data.settings,
-        cardPictures: data.cardPictures,
-      };
-    } catch (error) {
-      reportError(error, "gms-cms-home");
-      return down;
-    }
-  }
+  async (): Promise<HomeContent> =>
+    (await readHomeContent()) ?? HOME_UNAVAILABLE
 );
+
+const HOME_UNAVAILABLE: HomeContent = {
+  deskUpdates: UNAVAILABLE,
+  stories: UNAVAILABLE,
+  questions: { status: "unavailable", questions: [] },
+  weatherNow: null,
+  discover: null,
+  reportNotes: UNAVAILABLE,
+  livePosts: { status: "unavailable", posts: [] },
+  settings: {
+    discoverCards: ALL_DISCOVER_CARDS,
+    hiddenSections: [],
+    sectionCopy: {},
+    exploreReading: {},
+  },
+};
+
+/** Null when the CMS cannot be read. */
+async function readHomeContent(): Promise<HomeContent | null> {
+  if (!env.CMS_API_URL) return null;
+  try {
+    const response = await fetch(cmsUrl("/api/public/home"), requestOptions());
+    if (!response.ok) return null;
+    const parsed = homeSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      reportReadError(parsed.error, "gms-cms-home-contract");
+      return null;
+    }
+    const { data } = parsed;
+    return {
+      deskUpdates: toResult(data.deskUpdates),
+      stories: toResult(data.stories),
+      questions:
+        data.questions.status === "ok"
+          ? { status: "ok", questions: data.questions.items }
+          : { status: "unavailable", questions: [] },
+      weatherNow:
+        data.weatherNow.status === "ok" ? data.weatherNow.items : null,
+      discover: data.discover.status === "ok" ? data.discover.items : null,
+      reportNotes: toResult(data.reportNotes),
+      livePosts:
+        data.livePosts.status === "ok"
+          ? { status: "ok", posts: data.livePosts.items }
+          : { status: "unavailable", posts: [] },
+      settings: data.settings,
+      cardPictures: data.cardPictures,
+    };
+  } catch (error) {
+    reportReadError(error, "gms-cms-home");
+    return null;
+  }
+}
 
 /** Whether editors have hidden a homepage section in the CMS. */
 export async function isSectionHidden(key: HomeSectionKey): Promise<boolean> {

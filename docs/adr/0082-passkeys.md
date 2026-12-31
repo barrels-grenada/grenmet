@@ -64,7 +64,8 @@ only signs for the real website address.
   match, and the list is never widened. Other apps never
   ask for a passkey themselves; they send the person to the auth site, as they
   do for every sign-in today. The account site's "Add a passkey" link goes to
-  `auth.barrels.gd/passkeys/new` and returns.
+  `auth.barrels.gd/passkeys/new` and returns. (Amended 27 Dec 2026, ADR-0086: the
+  unlock of a locked staff app runs on that app's own page, for that session only.)
 - Hosts not on `barrels.gd` (`weather.gd`, `gaa.gd` and any future
   organisation domain): **no Related Origin Requests.** These hosts have no
   sign-in of their own; a person who needs to sign in is redirected to

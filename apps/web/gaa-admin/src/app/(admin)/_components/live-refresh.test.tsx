@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRefresh } from "./live-refresh";
 
+const WAITS = /Waits while a form is half filled in/u;
 const refresh = vi.fn();
 // One stable router object, as the real useRouter returns — a fresh object per
 // render would restart the interval on every state update.
@@ -53,6 +54,22 @@ describe("LiveRefresh", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh now" }));
     expect(refresh).toHaveBeenCalledTimes(1);
     hidden.mockRestore();
+  });
+
+  it("holds typed work before the account guard has answered", () => {
+    const { rerender } = render(
+      <>
+        <LiveRefresh intervalMs={1000} />
+        <form data-unsent="" />
+      </>
+    );
+    advance(3100);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByText(WAITS)).toBeInTheDocument();
+    rerender(<LiveRefresh intervalMs={1000} />);
+    advance(1000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(WAITS)).toBeNull();
   });
 
   it("reports the age of the data it is showing", () => {

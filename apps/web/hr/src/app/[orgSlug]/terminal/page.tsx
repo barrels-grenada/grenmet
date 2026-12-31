@@ -86,7 +86,7 @@ export default async function TerminalPage({
   const departments = await loadRosterDepartments(accessToken, organisation.id);
   if (!departments.ok) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p
           className="text-muted-foreground"
@@ -103,7 +103,7 @@ export default async function TerminalPage({
   const department = list.find((d) => d.id === query.department) ?? list.at(0);
   if (!department) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p className="text-muted-foreground">
           No departments yet. Add one in HR setup first.
@@ -121,7 +121,7 @@ export default async function TerminalPage({
   const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/terminal");
   const slug = organisation.slug;
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       {header}
       <form
         action={`/${slug}/terminal`}

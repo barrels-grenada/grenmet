@@ -45,7 +45,7 @@ export default async function SetupPage({ params }: SetupProps) {
 
   if (!departments.ok && departments.reason === "not-found") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         <NotGrantedOrganisation count={organisations.length} />
       </OrganisationPage>
     );
@@ -53,7 +53,7 @@ export default async function SetupPage({ params }: SetupProps) {
 
   if (!departments.ok && departments.reason === "not-admin") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         <MyScreenHeader
           count={organisations.length}
           organisationName={organisation.name}
@@ -84,7 +84,7 @@ export default async function SetupPage({ params }: SetupProps) {
   };
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

@@ -15,6 +15,7 @@ from src.audit.models import AuditEntry
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.auth.models import Session as LoginSession
+from src.eregister import observation_date
 from src.eregister.dependencies import get_session
 from src.eregister.models import ERegisterSend
 from src.main import app
@@ -359,21 +360,44 @@ async def test_it_stops_before_an_approval_when_sending_comes_on(
 @pytest.mark.parametrize(
     ("now", "refusal"),
     [
-        ("2026-12-30T00:29:59+00:00", "counts from 00:30 UTC"),
-        ("2026-12-30T00:30:00+00:00", None),
-        ("2026-12-29T23:59:59+00:00", "has not ended in UTC"),
-        ("2027-01-28T12:00:00+00:00", None),  # 30 days later
-        ("2027-01-29T12:00:00+00:00", "is too old"),
+        ("2027-12-30T00:29:59+00:00", "counts from 00:30 UTC"),
+        ("2027-12-30T00:30:00+00:00", None),
+        ("2027-12-29T23:59:59+00:00", "has not ended in UTC"),
+        ("2028-01-28T12:00:00+00:00", None),  # 30 days later
+        ("2028-01-29T12:00:00+00:00", "is too old"),
     ],
 )
 def test_the_day_must_be_over_and_at_most_thirty_days_old(
     now: str, refusal: str | None
 ) -> None:
-    chosen, moment = date(2026, 12, 29), datetime.fromisoformat(now)
+    chosen, moment = date(2027, 12, 29), datetime.fromisoformat(now)
     if refusal is None:
         rehearsal.check_day(chosen, moment)
         return
     with pytest.raises(rehearsal.Refused, match=refusal):
+        rehearsal.check_day(chosen, moment)
+
+
+@pytest.mark.real_daily_start
+@pytest.mark.parametrize(
+    ("chosen", "now"),
+    [
+        (date(2026, 12, 24), "2026-12-30T12:00:00+00:00"),
+        (date(2026, 12, 24), "2026-12-30T23:59:59+00:00"),
+        (date(2026, 12, 24), "2026-12-31T00:00:00+00:00"),
+        (date(2026, 12, 31), "2027-01-20T12:00:00+00:00"),
+        (date(2027, 1, 1), "2027-01-20T12:00:00+00:00"),
+    ],
+)
+def test_it_refuses_a_day_whose_hours_the_register_would_refuse(
+    chosen: date, now: str
+) -> None:
+    moment = datetime.fromisoformat(now)
+    # The first hour is the oldest one of the day.
+    if observation_date.before_daily(rehearsal.start_of(chosen), now=moment):
+        with pytest.raises(rehearsal.Refused, match="only while they are less than 7"):
+            rehearsal.check_day(chosen, moment)
+    else:
         rehearsal.check_day(chosen, moment)
 
 

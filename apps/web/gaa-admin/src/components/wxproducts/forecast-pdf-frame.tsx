@@ -1,5 +1,6 @@
 "use client";
 
+import type { SessionUserPublic } from "@barrelsgd/auth";
 import type { ProductContent } from "@barrelsgd/gms/products";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useId, useRef, useState } from "react";
@@ -10,6 +11,8 @@ export interface PdfPreviewRequest {
   content: ProductContent;
   expectedRevision: number;
   requestId: number;
+  /** The account of the page. */
+  user: SessionUserPublic;
 }
 
 /** Render only explicit snapshots, retaining the last PDF while editing or retrying. */
@@ -53,6 +56,7 @@ export function ForecastPdfFrame({
             expectedRevision: request.expectedRevision,
             changeSummary: "",
           },
+          request.user,
           controller.signal
         );
         if (controller.signal.aborted) return;

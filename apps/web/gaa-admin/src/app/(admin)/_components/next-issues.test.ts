@@ -35,7 +35,7 @@ describe("upcomingDeadlines", () => {
       "07:00 AST Morning Forecast",
       "16:00Z TAF TGPY 1918/2018",
       "12:00 AST Midday Forecast",
-      "22:00Z TAF TGPY 2000/2100",
+      "22:00Z TAF TGPY 2000/2024",
     ]);
     expect(list.filter((d) => d.dueSoon).map((d) => d.title)).toEqual([
       "METAR TGPY",
@@ -75,16 +75,35 @@ describe("upcomingDeadlines across day boundaries", () => {
 
   it("issues the 00Z-validity TAF at 22Z and moves on to the 04Z issue after it", () => {
     const list = titles("2026-12-19T17:00:00Z", 3);
-    expect(list).toContain("22:00Z TAF TGPY 2000/2100");
+    expect(list).toContain("22:00Z TAF TGPY 2000/2024");
     const after = titles("2026-12-19T22:30:00Z", 12);
-    expect(after).not.toContain("22:00Z TAF TGPY 2000/2100");
+    expect(after).not.toContain("22:00Z TAF TGPY 2000/2024");
     expect(after).toContain("04:00Z TAF TGPY 2006/2106");
   });
 
   it("numbers TAF validity across a month end", () => {
     const list = titles("2026-12-31T20:00:00Z");
-    expect(list).toContain("22:00Z TAF TGPY 0100/0200");
+    expect(list).toContain("22:00Z TAF TGPY 0100/0124");
     expect(list).toContain("04:00Z TAF TGPY 0106/0206");
+  });
+
+  it("ends a month at hour 24 of its last day", () => {
+    expect(titles("2027-01-30T20:00:00Z")).toContain(
+      "22:00Z TAF TGPY 3100/3124"
+    );
+  });
+
+  it("leaves away a TAF that is out, and only that one", () => {
+    const now = new Date("2026-12-19T21:00:00Z");
+    const list = upcomingDeadlines(
+      now,
+      12,
+      "undecided",
+      null,
+      (validFrom) => validFrom.getTime() === Date.parse("2026-12-20T00:00:00Z")
+    ).map((d) => d.title);
+    expect(list).not.toContain("TAF TGPY 2000/2024");
+    expect(list).toContain("TAF TGPY 2006/2106");
   });
 
   it("lists the next day's first METAR at midnight Zulu", () => {

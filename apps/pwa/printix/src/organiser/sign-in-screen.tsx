@@ -1,7 +1,15 @@
+import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
 import { useState } from "react";
+import { env } from "@/env";
 import type { Problem } from "@/organiser/errors";
 import { problemMessage } from "@/organiser/errors";
-import { ALERT, BUTTON_PRIMARY, NOTE, PAGE } from "@/organiser/styles";
+import {
+  ALERT,
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  NOTE,
+  PAGE,
+} from "@/organiser/styles";
 
 interface SignInScreenProps {
   /** A line explaining why the person is here, for example a session that ended. */
@@ -56,6 +64,14 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
             ? problemMessage(problem)
             : "This browser cannot start the sign-in. Update it and try again."}
         </p>
+      ) : null}
+
+      {problem?.kind === "not-set-up" ? (
+        <AskToJoin
+          app="ticketing"
+          authUrl={env.VITE_AUTH_URL}
+          className={`${BUTTON_SECONDARY} flex items-center justify-center`}
+        />
       ) : null}
 
       <button

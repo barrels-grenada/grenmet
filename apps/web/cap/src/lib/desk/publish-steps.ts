@@ -8,7 +8,7 @@ import {
 import { compareContent } from "@/lib/desk/alert-content";
 import { can } from "@/lib/desk/allowed-actions";
 import type { DeskError } from "@/lib/desk/errors";
-import { CHANGED, describeDeskError } from "@/lib/desk/errors";
+import { CHANGED, describeDeskError, mustKeepPage } from "@/lib/desk/errors";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 
 /**
@@ -234,12 +234,21 @@ async function readBeforeFirst(
   alert: CapAlertPublic,
   steps: readonly PublishStep[]
 ): Promise<
-  StepFailure | { readonly ok: true; readonly version: string | null }
+  | StepFailure
+  | {
+      readonly ok: true;
+      readonly state: CapLifecycleState;
+      readonly version: string | null;
+    }
 > {
   try {
     const saved = await capGetAlert({ path: { alert_id: alert.id } }).unwrap();
     return (
-      stopFor(alert, saved, 0, steps) ?? { ok: true, version: versionOf(saved) }
+      stopFor(alert, saved, 0, steps) ?? {
+        ok: true,
+        state: saved.lifecycle_state,
+        version: versionOf(saved),
+      }
     );
   } catch (caught) {
     const error = describeDeskError(caught);
@@ -262,6 +271,22 @@ async function readState(alertId: string): Promise<CapLifecycleState | null> {
     // The failed step is what gets reported; the notice says the state is unknown.
     return null;
   }
+}
+
+/** Why a step was not done and where the warning stands; `known` is the last answer. */
+async function whyStopped(
+  caught: unknown,
+  alertId: string,
+  known: CapLifecycleState
+): Promise<Pick<StepFailure, "error" | "state">> {
+  const error = describeDeskError(caught);
+  // The read would be refused too, and a step refused for that changed nothing.
+  if (mustKeepPage(error)) return { error, state: known };
+  const state = await readState(alertId);
+  // The state was just read back, so the notice does not call it unknown.
+  return state && error.kind === "unavailable"
+    ? { error: { ...error, title: NO_ANSWER }, state }
+    : { error, state };
 }
 
 /**
@@ -290,7 +315,7 @@ export async function takeSteps({
   onStep(0);
   const start = await readBeforeFirst(alert, steps);
   if (!start.ok) return start;
-  let { version } = start;
+  let { state: known, version } = start;
 
   for (const [index, step] of steps.entries()) {
     onStep(index);
@@ -313,23 +338,17 @@ export async function takeSteps({
         body: { expected_content_version: version, note: stepNote },
         path,
       }).unwrap();
+      known = saved.lifecycle_state;
       if (index + 1 < steps.length) {
         const changed = stopFor(alert, saved, index + 1, steps);
         if (changed) return changed;
         version = versionOf(saved);
       }
     } catch (caught) {
-      const state = await readState(alert.id);
-      const error = describeDeskError(caught);
       return {
-        // The state was just read back, so the notice does not call it unknown.
-        error:
-          state && error.kind === "unavailable"
-            ? { ...error, title: NO_ANSWER }
-            : error,
+        ...(await whyStopped(caught, alert.id, known)),
         failedAt: index,
         ok: false,
-        state,
         steps,
       };
     }

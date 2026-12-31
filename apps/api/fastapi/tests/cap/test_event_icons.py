@@ -71,7 +71,7 @@ async def test_flag_off_serves_nothing(
     assert body["items"] == []
     assert body["fallback"] is None
     assert body["credit"] == "Source: OCHA"
-    assert "s-maxage" in response.headers["cache-control"]
+    assert "stale-if-error=86400" in response.headers["cache-control"]
 
 
 async def test_flag_on_serves_each_mapped_event_with_its_icon(

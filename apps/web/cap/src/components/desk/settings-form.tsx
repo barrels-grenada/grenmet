@@ -21,6 +21,7 @@ import { useId, useState, useTransition } from "react";
 import { saveCapSettings } from "@/app/desk/settings/actions";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 /** Text fields in the order they appear on the form. */
 const TEXT_FIELDS = [
@@ -79,7 +80,7 @@ export function SettingsForm({ initial }: { initial: CapSettingsPublic }) {
     setMessage("");
     setError(null);
     startTransition(async () => {
-      const result = await saveCapSettings(body);
+      const result = await saveCapSettings(body, pageAccount());
       if (result.ok) {
         setMessage("CAP settings saved.");
         router.refresh();
@@ -103,7 +104,12 @@ export function SettingsForm({ initial }: { initial: CapSettingsPublic }) {
         These details appear on every warning issued from now on. Review them
         before saving; you will be asked to confirm.
       </p>
-      <fieldset className="grid gap-4 sm:grid-cols-2" disabled={pending}>
+      {/* New fields for new values, so the line below about the save stays. */}
+      <fieldset
+        className="grid gap-4 sm:grid-cols-2"
+        disabled={pending}
+        key={initial.updated_at}
+      >
         {TEXT_FIELDS.map((field) => (
           <div className="space-y-2" key={field.name}>
             <Label htmlFor={`${idPrefix}-${field.name}`}>{field.label}</Label>

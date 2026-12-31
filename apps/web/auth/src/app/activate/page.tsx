@@ -3,13 +3,13 @@ import { AuthShell } from "@/components/auth-shell";
 import { ActivationForm } from "./activation-form";
 
 export const metadata: Metadata = {
-  title: "Activate your staff account",
+  title: "Choose your password",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
 export default function Page() {
   return (
-    <AuthShell>
+    <AuthShell columns>
       <ActivationForm />
     </AuthShell>
   );

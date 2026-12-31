@@ -55,6 +55,8 @@ export const BRAND_MARK_BARS = [
 export const SIGN_IN_LABEL = "Sign in";
 
 export interface SharedHeaderAppLink {
+  /** The app's picture, already HTML and decorative: the name says it all. */
+  readonly iconHtml: string;
   readonly name: string;
   readonly url: string;
 }
@@ -82,6 +84,8 @@ function markSvg(): string {
 }
 
 export interface SharedHeaderHtmlOptions {
+  /** The account app, for the menu once someone is signed in. */
+  readonly accountHref: string;
   /** Where the app grid links go (live apps with an address). */
   readonly apps: readonly SharedHeaderAppLink[];
   readonly brand: SharedHeaderBrand;
@@ -93,8 +97,9 @@ export interface SharedHeaderHtmlOptions {
 
 /**
  * The same header as plain HTML for static sites (barrels.gd). The grid is a
- * native `<details>`, so it opens and closes with no script. The signed-out
- * state only: a static page cannot know who is signed in.
+ * native `<details>`, so it opens and closes with no script. It is drawn signed
+ * out; the page's script (`shared-header.mjs`) asks the sign-in site who is here
+ * (`./header-person`) and puts the picture and menu in place of Sign in.
  */
 export function renderSharedHeaderHtml(
   options: SharedHeaderHtmlOptions
@@ -105,12 +110,12 @@ export function renderSharedHeaderHtml(
     : "";
   const word = text.showLockup ? '<span class="wordmark">Barrels</span>' : "";
   const caption = text.caption
-    ? `<span class="shared-header-caption">${escapeHtml(text.caption)}</span>`
+    ? ` <span class="shared-header-caption">${escapeHtml(text.caption)}</span>`
     : "";
   const links = options.apps
     .map(
-      ({ name: appName, url }) =>
-        `<li><a href="${escapeHtml(url)}">${escapeHtml(appName)}</a></li>`
+      ({ iconHtml, name: appName, url }) =>
+        `<li><a href="${escapeHtml(url)}">${iconHtml}<span>${escapeHtml(appName)}</span></a></li>`
     )
     .join("");
   return `<header class="site-header shared-header">
@@ -121,7 +126,7 @@ ${options.navHtml ?? ""}
 <summary aria-label="Barrels apps" title="Barrels apps">${GRID_ICON}</summary>
 <ul class="shared-header-grid-list">${links}</ul>
 </details>
-<a class="shared-header-signin" href="${escapeHtml(options.signInHref)}">${SIGN_IN_LABEL}</a>
+<a class="shared-header-signin" data-account="${escapeHtml(options.accountHref)}" href="${escapeHtml(options.signInHref)}">${SIGN_IN_LABEL}</a>
 </div>
 </header>`;
 }

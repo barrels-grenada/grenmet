@@ -499,6 +499,19 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
             {"requests.people.export", "requests.people.erase"}
         ),
         "requests-team": frozenset({"requests.team.manage"}),
+        # Barrels Parking: who walks the car parks, and who looks after the list.
+        "carpark-attendant": frozenset(
+            {"carpark.car_parks.read", "carpark.fullness.record"}
+        ),
+        "carpark-manager": frozenset(
+            {
+                "carpark.car_parks.read",
+                "carpark.car_parks.create",
+                "carpark.car_parks.update",
+                "carpark.fullness.record",
+            }
+        ),
+        "carpark-team": frozenset({"carpark.team.manage"}),
         # Aviation met (ADR-0079). Forecasters draft, issue, cancel and amend; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
@@ -527,6 +540,16 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "aviationmet.tafs.check",
                 "aviationmet.briefings.read",
                 "aviationmet.sigmet_log.read",
+            }
+        ),
+        # Given to everybody who works a Met Office shift, beside any other role: the
+        # handover and nothing else.
+        "aviationmet-shift": frozenset(
+            {
+                "aviationmet.handovers.read",
+                "aviationmet.handovers.write",
+                "aviationmet.handovers.accept",
+                "aviationmet.sent_reports.record",
             }
         ),
         # Ops picture (ADR-0079). Readers see the organisation's current picture.
@@ -998,6 +1021,19 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Requests team manager",
             "Give members requests roles they hold themselves.",
         ),
+        "carpark-attendant": (
+            "Car park attendant",
+            "See the car parks and record how full each one is.",
+        ),
+        "carpark-manager": (
+            "Car park manager",
+            "Do what an attendant does, add and change car parks and choose which ones the "
+            "public sees.",
+        ),
+        "carpark-team": (
+            "Parking team manager",
+            "Give members parking roles they hold themselves.",
+        ),
         "aviationmet-forecaster": (
             "Met forecaster",
             "Draft, edit, issue and cancel aerodrome and wind-shear warnings, and draft, issue, amend and cancel TAFs.",
@@ -1005,6 +1041,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "aviationmet-checker": (
             "Met checker",
             "Read warnings and TAFs and give the second-person check on another person's draft.",
+        ),
+        "aviationmet-shift": (
+            "Met shift staff",
+            "Read, write and accept the Met Office shift handover.",
         ),
         "opspicture-reader": (
             "Ops picture reader",

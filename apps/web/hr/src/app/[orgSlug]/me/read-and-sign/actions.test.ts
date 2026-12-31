@@ -11,7 +11,10 @@ const ORG = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "tok-1" })),
+  getSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    userId: "signed-in",
+  })),
 }));
 vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(async () => ({
@@ -27,6 +30,7 @@ const IDLE = { status: "idle" as const, message: "" };
 
 function ticked() {
   const data = new FormData();
+  data.set("page_account", "signed-in");
   data.set("understood", "on");
   return data;
 }
@@ -37,6 +41,7 @@ const sendConfirmReadSign = (
   previous: Parameters<typeof confirmReadSignAction>[0],
   data = new FormData()
 ) => {
+  data.set("page_account", "signed-in");
   data.set("org_slug", org);
   data.set("version_id", id ?? "");
   return confirmReadSignAction(previous, data);

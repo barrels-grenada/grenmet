@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
@@ -209,6 +215,36 @@ describe("PasskeySignIn", () => {
     });
   });
 
+  it("stays quiet when the browser refuses the autofill offer nobody asked for", async () => {
+    supportedBrowser({ autofill: true });
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("not here"), { name: "NotSupportedError" })
+    );
+    render(<PasskeySignIn returnTo={null} />);
+    await screen.findByRole("button", BUTTON);
+    await waitFor(() =>
+      expect(webauthn.startAuthentication).toHaveBeenCalledTimes(1)
+    );
+    await act(async () => undefined);
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(captureClientException).not.toHaveBeenCalled();
+  });
+
+  it("says so when the browser refuses the ceremony of the button", async () => {
+    supportedBrowser({ autofill: false });
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("not here"), { name: "NotSupportedError" })
+    );
+    render(<PasskeySignIn returnTo={null} />);
+
+    fireEvent.click(await screen.findByRole("button", BUTTON));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      PASSKEY_SIGN_IN_FAILED
+    );
+  });
+
   it("ends quietly when the person cancels the passkey sheet", async () => {
     supportedBrowser({ autofill: false });
     webauthn.startAuthentication.mockRejectedValue(
@@ -241,6 +277,24 @@ describe("PasskeySignIn", () => {
         "We couldn’t sign you in with a passkey. Use an email code instead."
       )
     ).toBeInTheDocument();
+  });
+
+  it("opens a closed 'More ways to sign in' when the email box started a passkey that needs an answer", async () => {
+    supportedBrowser({ autofill: true });
+    webauthn.startAuthentication.mockResolvedValue(CREDENTIAL);
+    actions.finishPasskeySignIn.mockResolvedValue({
+      ok: false,
+      error: PASSKEY_CODE_NEEDED,
+      needsCode: true,
+    });
+    const { container } = render(
+      <details>
+        <summary>More ways to sign in</summary>
+        <PasskeySignIn returnTo={null} />
+      </details>
+    );
+    await screen.findByLabelText(CODE_LABEL);
+    expect(container.querySelector("details")).toHaveAttribute("open");
   });
 
   it("reports an unexpected browser error and still shows the fallback", async () => {

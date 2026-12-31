@@ -29,6 +29,9 @@ A membership is created ACTIVE by the insert (not a move). INVITED is a declared
 status that no code path writes today; it is kept in ``reactivate`` because the code
 has always reactivated any row that is not ACTIVE. Every later write to
 ``Membership.status`` goes through ``move_membership``.
+
+A request to join (``JoinRequest.status``) is answered once: accept, decline or
+withdraw, from PENDING only (``move_join_request``). Asking again is a new row.
 """
 
 from datetime import datetime
@@ -37,6 +40,8 @@ from typing import Literal, NamedTuple
 from src.exceptions import AppException
 
 from .models import (
+    JoinRequest,
+    JoinRequestStatus,
     Membership,
     MembershipStatus,
     PlatformOrganisation,
@@ -137,3 +142,21 @@ def move_membership(membership: Membership, move: MembershipMove) -> None:
     if not can_move_membership(state, move):
         raise AppException(f"A membership cannot {move} from status {state.value}", 409)
     membership.status = MEMBERSHIP_TRANSITIONS[move].target.value
+
+
+# --- Requests to join --------------------------------------------------------
+
+JoinRequestMove = Literal["accept", "decline", "withdraw"]
+
+JOIN_REQUEST_TARGETS: dict[JoinRequestMove, JoinRequestStatus] = {
+    "accept": JoinRequestStatus.ACCEPTED,
+    "decline": JoinRequestStatus.DECLINED,
+    "withdraw": JoinRequestStatus.WITHDRAWN,
+}
+
+
+def move_join_request(request: JoinRequest, move: JoinRequestMove) -> None:
+    """Answer a request that is still open; 409 when it was already answered."""
+    if request.status != JoinRequestStatus.PENDING.value:
+        raise AppException("This request was already answered", 409)
+    request.status = JOIN_REQUEST_TARGETS[move].value

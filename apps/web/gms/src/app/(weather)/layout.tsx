@@ -1,4 +1,4 @@
-import { ForecastRefresh } from "@/components/forecast-refresh";
+import { ReadOften } from "@/components/keep-current";
 
 /**
  * The dated weather surface — `/`, `/weather`, `/weather/YYYY/MM/DD` and the
@@ -13,7 +13,7 @@ export default function WeatherLayout({
 }) {
   return (
     <>
-      <ForecastRefresh />
+      <ReadOften />
       {children}
     </>
   );

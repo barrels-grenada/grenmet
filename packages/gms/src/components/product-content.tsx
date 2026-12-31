@@ -1,5 +1,6 @@
 import type { ProductContent, ProductField } from "../products";
 import {
+  isRainChanceNotGiven,
   LEGACY_CLIMATE_FIELDS,
   presentationFields,
   productTitle,
@@ -29,7 +30,8 @@ function rangeValue(low: string, high: string, upTo: boolean) {
 function rowsOf(fields: ProductField[], values: Record<string, string>) {
   const rows: ProductRow[] = [];
   const merged = new Set<string>();
-  const textOf = (key: string) => values[key]?.trim() ?? "";
+  const textOf = (key: string) =>
+    isRainChanceNotGiven(key, values[key]) ? "" : (values[key]?.trim() ?? "");
   for (const f of fields) {
     if (merged.has(f.key)) continue;
     const base = RANGE_FROM.exec(f.label)?.[1];

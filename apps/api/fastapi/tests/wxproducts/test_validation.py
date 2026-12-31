@@ -76,6 +76,19 @@ def test_drafts_can_be_incomplete_but_not_invalid() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("value", "kept"),
+    [("50", True), ("-10", True), ("50.1", False), ("-11", False), ("2600", False)],
+)
+def test_a_published_temperature_is_within_the_range(value: str, kept: bool) -> None:
+    values = complete("evening") | {"day2Max": "", "day2Min": value}
+    found = validation.validate(body("evening", values=values), now=NOW)
+    refused = "Day 2: Minimum temperature (°C): enter -10 to 50"
+    assert (refused in found) is not kept
+    draft = body("evening", action="draft", values={"day2Min": value})
+    assert validation.validate(draft, now=NOW) == []
+
+
 @pytest.mark.parametrize("kind", ["morning", "midday"])
 def test_day_forecasts_need_todays_maximum(kind: ProductKind) -> None:
     # The GMS sheet prints "Today's Max | Tonight's Min" for both issues.
@@ -321,3 +334,15 @@ def test_climate_bulletin_month_is_required_to_publish() -> None:
     values["month"] = ""
     errors = validation.validate(body("climate-bulletin", values=values), now=NOW)
     assert any("Month reviewed" in e and "required" in e for e in errors)
+
+
+@pytest.mark.parametrize("kind", ["morning", "midday", "evening"])
+@pytest.mark.parametrize("chance", ["", "Not given", "Low"])
+def test_a_forecast_publishes_with_or_without_a_chance_of_rain(
+    kind: ProductKind, chance: str
+) -> None:
+    values = complete(kind)
+    keys = [f.key for f in validation.FIELDS[kind] if f.label == "Chance of rain"]
+    assert len(keys) == (5 if kind == "evening" else 1)
+    values.update(dict.fromkeys(keys, chance))
+    assert validation.validate(body(kind, values=values), now=NOW) == []

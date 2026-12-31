@@ -7,6 +7,7 @@ import type { DownloadReason } from "@/lib/download-reason";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { isUuid } from "@/lib/page-query";
 import { reportError } from "@/lib/report-error";
+import type { HrSession } from "@/lib/session";
 import { getSession } from "@/lib/session";
 
 /** A stalled API must not hold a Worker request open. */
@@ -27,14 +28,25 @@ export async function storageLinkResponse({
   backTo?: string;
 }): Promise<NextResponse> {
   const response = await openStorageLink(link);
-  if (!backTo || response.status === 307) {
+  if (!backTo || response.headers.has("location")) {
     return response;
   }
+  return backWithReason(
+    backTo,
+    DOWNLOAD_REASONS[response.status] ?? "unavailable"
+  );
+}
+
+/** Back to the page that offers the file, which says why it did not open. */
+export function backWithReason(
+  backTo: string,
+  reason: DownloadReason
+): NextResponse {
   return new NextResponse(null, {
     status: 303,
     headers: {
       "Cache-Control": "no-store",
-      Location: `${backTo}?download=${DOWNLOAD_REASONS[response.status] ?? "unavailable"}`,
+      Location: `${backTo}?download=${reason}`,
     },
   });
 }
@@ -51,6 +63,8 @@ interface StorageLink {
   id: string;
   orgSlug: string;
   scope: string;
+  /** The session that the caller has read already; without it, it is read here. */
+  session?: HrSession | null;
 }
 
 /** The prefix written into every generated operation. */
@@ -100,8 +114,9 @@ async function openStorageLink({
   id,
   orgSlug,
   scope,
+  session: known,
 }: StorageLink): Promise<NextResponse> {
-  const session = await getSession();
+  const session = known === undefined ? await getSession() : known;
   if (!session) {
     return NextResponse.json({ detail: "Not signed in" }, { status: 401 });
   }
@@ -128,7 +143,8 @@ async function openStorageLink({
 
   const target = storageUrl(response.headers.get("location"));
   if (response.status === 307 && target) {
-    const redirect = NextResponse.redirect(target, 307);
+    // 303: also after a form, the file is asked for with a GET.
+    const redirect = NextResponse.redirect(target, 303);
     redirect.headers.set("Cache-Control", "private, no-store");
     return redirect;
   }

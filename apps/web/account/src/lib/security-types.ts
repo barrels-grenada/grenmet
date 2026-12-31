@@ -23,4 +23,9 @@ export const initialEmailChangeState: EmailChangeState = {
 export type GuardedResult<T> =
   | { readonly status: "ok"; readonly value: T }
   | { readonly status: "confirm"; readonly message: string }
-  | { readonly status: "error"; readonly message: string };
+  | {
+      readonly status: "error";
+      readonly message: string;
+      /** The API was never asked, so nothing can have changed. */
+      readonly unchanged?: true;
+    };

@@ -32,6 +32,7 @@ vi.mock("@/app/delete-account/actions", () => ({ confirmItsYouAction }));
 vi.mock("./actions", () => ({ exportProofAction }));
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
+import { ANN, onAnnsPage } from "@/test/on-page";
 import { ExportForm } from "./export-form";
 
 // Node has no page to resolve a bare path against; the browser uses its own origin.
@@ -112,20 +113,27 @@ function json(): Response {
 
 describe("ExportForm downloads", () => {
   it("asks the same-origin proxy for the page with no token of its own, and saves it", async () => {
-    const seen: { body: unknown; auth: string | null }[] = [];
+    const seen: {
+      account: string | null;
+      auth: string | null;
+      body: unknown;
+    }[] = [];
     server.use(
       http.post(EXPORT, async ({ request }) => {
         seen.push({
+          account: request.headers.get("x-page-account"),
           body: await request.json(),
           auth: request.headers.get("authorization"),
         });
         return html();
       })
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: HTML_BUTTON }));
     await screen.findByText(SAVED);
-    expect(seen).toEqual([{ auth: null, body: { format: "html" } }]);
+    expect(seen).toEqual([
+      { account: ANN, auth: null, body: { format: "html" } },
+    ]);
     expect(saved).toHaveLength(1);
     expect(firstSaved().name).toBe("barrels-your-data.html");
     expect(firstSaved().type).toMatch(HTML_TYPE);
@@ -133,7 +141,7 @@ describe("ExportForm downloads", () => {
 
   it("makes the JSON file for another service, with the name and type the API gives", async () => {
     server.use(http.post(EXPORT, () => json()));
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     await screen.findByText(SAVED);
     expect(firstSaved().name).toBe("barrels-your-data.json");
@@ -159,7 +167,7 @@ describe("ExportForm downloads", () => {
     );
     exportProofAction.mockResolvedValue({ hasPassword: true, twoStep: false });
     confirmItsYouAction.mockResolvedValue({ ok: true });
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     expect(
       await screen.findByRole("heading", { name: "Confirm it's you" })
@@ -184,7 +192,7 @@ describe("ExportForm refusals", () => {
         )
       )
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: HTML_BUTTON }));
     expect(await screen.findByText(LIMIT_TEXT)).toBeInTheDocument();
     expect(saved).toEqual([]);
@@ -199,7 +207,7 @@ describe("ExportForm refusals", () => {
         )
       )
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "We could not make your file. Try again in a moment."
@@ -221,7 +229,7 @@ describe("ExportForm refusals", () => {
         )
       )
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: HTML_BUTTON }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your sign-in has ended. Sign in again, then download your data."
@@ -241,7 +249,7 @@ describe("ExportForm for a staff account without two-step sign-in", () => {
     server.use(
       http.post(EXPORT, () => HttpResponse.json({ detail }, { status: 403 }))
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     const box = await screen.findByRole("alert");
     expect(box).toHaveTextContent(STAFF_ACCOUNT);
@@ -304,7 +312,7 @@ describe("ExportForm for a staff account without two-step sign-in", () => {
     "does not speak of two-step for another refusal: %s",
     async (_what, answer) => {
       server.use(http.post(EXPORT, answer));
-      render(<ExportForm />);
+      render(<ExportForm />, onAnnsPage);
       fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "We could not make your file. Try again in a moment."
@@ -326,7 +334,7 @@ describe("ExportForm answers that are not the file", () => {
           })
       )
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "We could not make your file. Try again in a moment."
@@ -357,7 +365,7 @@ describe("ExportForm sign-in ended during the confirm step", () => {
       )
     );
     exportProofAction.mockResolvedValue(lookup);
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     expect((await screen.findByRole("alert")).textContent).toBe(message);
     expect(
@@ -379,7 +387,7 @@ describe("ExportForm sign-in ended during the confirm step", () => {
       message: "Your sign-in has ended. Sign in again to continue.",
       ok: false,
     });
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     await screen.findByRole("heading", { name: "Confirm it's you" });
     fireEvent.change(screen.getByLabelText("Account password"), {
@@ -408,7 +416,7 @@ describe("ExportForm while the file is made", () => {
         return html();
       })
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     const pressed = screen.getByRole("button", { name: HTML_BUTTON });
     pressed.focus();
     fireEvent.click(pressed);
@@ -452,7 +460,7 @@ describe("ExportForm while the identity check is open", () => {
         answer = resolve;
       })
     );
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
     await screen.findByRole("heading", { name: "Confirm it's you" });
     fireEvent.change(screen.getByLabelText("Account password"), {
@@ -495,7 +503,7 @@ describe("ExportForm while the identity check is open", () => {
       message: "That password is not right.",
       ok: false,
     });
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     fireEvent.click(screen.getByRole("button", { name: HTML_BUTTON }));
     await screen.findByRole("heading", { name: "Confirm it's you" });
     fireEvent.change(screen.getByLabelText("Account password"), {
@@ -515,7 +523,7 @@ describe("ExportForm while the identity check is open", () => {
 
 describe("ExportForm names", () => {
   it("gives each button its name for a screen reader", () => {
-    render(<ExportForm />);
+    render(<ExportForm />, onAnnsPage);
     expect(
       screen.getByRole("button", { name: HTML_BUTTON })
     ).toBeInTheDocument();
@@ -523,4 +531,52 @@ describe("ExportForm names", () => {
       screen.getByRole("button", { name: JSON_BUTTON })
     ).toBeInTheDocument();
   });
+});
+
+it("says so and saves nothing when another account is signed in now", async () => {
+  const detail = "Nothing was downloaded: another account is signed in now.";
+  server.use(
+    http.post(EXPORT, () =>
+      HttpResponse.json({ code: "account_changed", detail }, { status: 412 })
+    )
+  );
+  render(<ExportForm />, onAnnsPage);
+  fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+  expect(saved).toEqual([]);
+  expect(reportError).not.toHaveBeenCalled();
+});
+
+it("shows no confirmation when another account signs in before it is asked", async () => {
+  server.use(
+    http.post(EXPORT, () =>
+      HttpResponse.json({ code: "recent_sign_in_required" }, { status: 403 })
+    )
+  );
+  exportProofAction.mockResolvedValue({ refused: "Nothing was downloaded." });
+  render(<ExportForm />, onAnnsPage);
+  fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Nothing was downloaded."
+  );
+  expect(exportProofAction).toHaveBeenCalledWith(ANN);
+  expect(screen.queryByRole("region")).toBeNull();
+});
+
+it("names the account of the page when it asks to sign in again", async () => {
+  server.use(
+    http.post(EXPORT, () =>
+      HttpResponse.json(
+        { detail: "Sign in again with your authenticator to go on." },
+        { status: 403 }
+      )
+    )
+  );
+  render(<ExportForm />, onAnnsPage);
+  fireEvent.click(screen.getByRole("button", { name: JSON_BUTTON }));
+  const button = await screen.findByRole("button", {
+    name: "Sign in again with your code",
+  });
+  const form = button.closest("form");
+  expect(new FormData(form ?? undefined).get("account")).toBe(ANN);
 });

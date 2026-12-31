@@ -4,12 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 
 const readSessionCookie = vi.hoisted(() => vi.fn());
 const logoutSession = vi.hoisted(() => vi.fn());
+const refuseSignOutOfOther = vi.hoisted(() => vi.fn());
+vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
+  refuseSignOutOfOther,
+}));
 vi.mock("@/lib/server-session", () => ({
   readSessionCookie,
   logoutSession,
   clearSessionCookieOnResponse: vi.fn(),
 }));
 vi.mock("@/lib/auth-config", () => ({
+  getAuthConfig: () => ({}),
   getSignedOutUrl: () => "https://auth.barrels.test/signed-out?app=gaa-admin",
 }));
 
@@ -36,6 +42,15 @@ describe("logout", () => {
     expect(response.headers.get("location")).toBe(
       "https://auth.barrels.test/signed-out?app=gaa-admin"
     );
+  });
+
+  it("ends nothing for a page that was opened for another account", async () => {
+    refuseSignOutOfOther.mockResolvedValueOnce(
+      new Response("Nobody was signed out", { status: 409 })
+    );
+    const response = await post("text/html");
+    expect(response.status).toBe(409);
+    expect(logoutSession).not.toHaveBeenCalled();
   });
 
   it("ends only this app's session", async () => {

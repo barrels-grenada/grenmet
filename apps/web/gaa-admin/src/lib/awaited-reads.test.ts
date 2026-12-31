@@ -13,6 +13,10 @@ const KNOWN: Record<string, { reads: number; why: string }> = {
     reads: 2,
     why: "after the write; nothing is sent after it",
   },
+  "components/wxproducts/old-hours-approval.tsx": {
+    reads: 1,
+    why: "after the approval; it holds the button until the list is fresh, nothing is sent after it",
+  },
 };
 
 const src = path.resolve(import.meta.dirname, "..");

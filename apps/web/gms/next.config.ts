@@ -5,7 +5,7 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { plannedRewrites } from "./src/lib/planned-routes";
 import { routeMoveRedirects } from "./src/lib/route-moves";
-import { STORM_CACHE_CONTROL } from "./src/lib/storm-cache";
+import { WARNING_PAGE_CACHE_CONTROL } from "./src/lib/storm-cache";
 
 // CSP is enforced, with a Report-Only copy (ENFORCED_APPS, docs/security.md). Outside
 // production the helper returns no headers, so the rule is left out.
@@ -31,14 +31,14 @@ const nextConfig: NextConfig = {
   // Planned placeholder pages live under an internal prefix so unknown URLs
   // match no page and get the server-rendered 404 (src/lib/planned-routes.ts).
   rewrites: async () => plannedRewrites(),
-  // Storm mode: alert pages are cacheable so the CDN can serve the last good copy.
+  // Storm mode: no kept copy of a warning page, not even in the browser.
   headers: async () => [
     // Traefik adds these four on Docker; a Worker has no Traefik (#3366, #3370).
     // Static assets get them from public/_headers instead.
     { source: "/:path*", headers: baselineSecurityHeaders() },
     {
       source: "/alerts/:path*",
-      headers: [{ key: "Cache-Control", value: STORM_CACHE_CONTROL }],
+      headers: [{ key: "Cache-Control", value: WARNING_PAGE_CACHE_CONTROL }],
     },
     // Only the email result is private. The sign-up page stays in search.
     {

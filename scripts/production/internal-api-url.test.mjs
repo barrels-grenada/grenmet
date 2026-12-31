@@ -60,7 +60,7 @@ test("deploy compose web services call FastAPI on the internal network", () => {
     configured.push(name);
     assert.equal(value, INTERNAL_API_URL, `${name} AUTH_API_URL`);
   }
-  for (const name of ["web-auth", "web-docs", "web-gms", "web-cms"]) {
+  for (const name of ["web-auth", "web-gms", "web-cms"]) {
     assert.ok(configured.includes(name), `${name} sets AUTH_API_URL`);
   }
 });

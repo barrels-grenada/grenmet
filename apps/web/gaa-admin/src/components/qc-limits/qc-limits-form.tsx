@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useEregisterCan } from "@/components/wxproducts/eregister-access";
+import { useAccountClient } from "@/lib/page-account-client";
 import type { FieldKey, FormTexts } from "@/lib/qc-limits/form";
 import { EMPTY_FORM, formFromRow, parseForm } from "@/lib/qc-limits/form";
 
@@ -59,6 +60,7 @@ const MESSAGES: Record<Exclude<Status, "saving" | null>, string> = {
 export function QcLimitsForm({ limits }: { limits: QcLimitsRead[] }) {
   const can = useEregisterCan();
   const router = useRouter();
+  const client = useAccountClient();
   const [form, setForm] = useState<FormTexts>(EMPTY_FORM);
   const [status, setStatus] = useState<Status>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -78,6 +80,7 @@ export function QcLimitsForm({ limits }: { limits: QcLimitsRead[] }) {
     try {
       const result = await eregisterPutQcLimits({
         body: parsed.body,
+        client,
         path: { element: parsed.element },
         throwOnError: false,
       });

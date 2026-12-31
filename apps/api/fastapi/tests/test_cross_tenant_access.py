@@ -39,6 +39,7 @@ from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, User, UserImage
 from src.auth.models import Session as LoginSession
 from src.auth.utils import create_access_token
+from src.aviationmet import taf_schedule
 from src.bookings import external_calendar
 from src.bookings.models import (
     AvailabilityException,
@@ -136,6 +137,7 @@ APPS = (
     "passes",
     "requests",
     "safety",
+    "carpark",
     "aviationmet",
 )
 #: Domains with ``me``/``org`` routes the matrix does not walk, and why. Empty since
@@ -161,6 +163,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "tenancies": _tables("tenancies"),
     "passes": _tables("passes"),
     "requests": _tables("requests"),
+    "carpark": _tables("carpark"),
     "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
@@ -253,6 +256,17 @@ ALLOWED: dict[tuple[str, str], str] = {
     "organisations (the key is global, no OrgContext); the parameter is an element "
     "name, not a record, and the write is gated by eregister.qc_limits.set alone "
     "(tests/test_eregister_qc_limits.py::test_each_action_needs_its_own_key)",
+    **dict.fromkeys(
+        (
+            ("POST", "/eregister/org/old-hours/{old_hour_id}/refuse"),
+            ("POST", "/eregister/org/old-hours/{old_hour_id}/take-back"),
+        ),
+        "the eRegister is one GMS register in a separate database with no "
+        "organisations (the keys are global, no OrgContext); refusing needs "
+        "eregister.observations.reject, and a person takes back only their own "
+        "(tests/test_eregister_old_hours.py::"
+        "test_an_hour_is_taken_back_by_its_person_or_refused_with_the_key)",
+    ),
     (
         "POST",
         "/janitorial/me/visits/{visit_id}/complete",
@@ -875,6 +889,16 @@ async def organisations_membership(w: World) -> Params:
     return {"membership_id": await _org_member(w)}
 
 
+async def organisations_join_request(w: World) -> Params:
+    response = await w.client.post(
+        f"{API}/organisations/me/join-requests",
+        headers=_headers(w.a, "account"),
+        json={"organisation": "Matrix Club"},
+    )
+    assert response.status_code == 200, response.text
+    return {"request_id": response.json()["id"]}
+
+
 async def organisations_grant(w: World) -> Params:
     membership_id = await _org_member(w)
     response = await w.client.post(
@@ -1305,6 +1329,26 @@ async def aviationmet_coordination(w: World) -> Params:
     return {"coordination_id": made["id"]}
 
 
+async def aviationmet_handover(w: World) -> Params:
+    """A shift handover of A, written by somebody else than the owner who acts on it."""
+    writer = await _member_with(w, w.a, "aviationmet-shift")
+    start = datetime.now(UTC) - timedelta(hours=8)
+    made = await _made(
+        w,
+        "/aviationmet/org/handovers",
+        {
+            "previous_id": None,
+            "shift_code": "M",
+            "shift_title": "Morning shift",
+            "period_from": start.isoformat(),
+            "period_to": (start + timedelta(hours=8)).isoformat(),
+            "notes": [{"heading": "other", "text": "Morning shift was quiet"}],
+        },
+        by=writer,
+    )
+    return {"handover_id": made["id"]}
+
+
 async def aviationmet_owned_draft(w: World) -> Params:
     """A draft warning of A drafted by A's owner, who alone may edit it."""
     warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
@@ -1343,12 +1387,25 @@ def _taf_body() -> dict[str, Any]:
         "aerodrome": "TGPY",
         "valid_from": start.isoformat(),
         "valid_to": (start + timedelta(hours=24)).isoformat(),
-        "forecast": {"base": {"wind_speed_kt": 10, "visibility_m": 9999}},
+        "forecast": {
+            "base": {
+                "wind_direction_deg": 90,
+                "wind_speed_kt": 10,
+                "visibility_m": 9999,
+                "clouds": [{"amount": "FEW", "height_ft": 2000}],
+            }
+        },
     }
 
 
 async def taf_draft(w: World) -> Params:
     """A draft TAF of A, drafted by a forecaster (not the owner who acts on it)."""
+    # Whether it is refused must not depend on the hour at which the test runs.
+    w.monkeypatch.setitem(
+        taf_schedule._LEADS,
+        taf_schedule.TafIssueTime.UNDECIDED,
+        (timedelta(hours=24), timedelta(hours=1)),
+    )
     forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
     taf = await _made(w, "/aviationmet/org/tafs", _taf_body(), by=forecaster)
     return {"taf_id": taf["id"]}
@@ -1437,6 +1494,14 @@ def work_at(*actions: str) -> Factory:
         return params
 
     return make
+
+
+CARPARK = "/carpark/org/car-parks"
+CARPARK_INPUT = {"name": "Main", "place": "By the terminal"}
+
+
+async def car_park(w: World) -> Params:
+    return {"car_park_id": (await _made(w, CARPARK, CARPARK_INPUT))["id"]}
 
 
 PROPERTY = "/tenancies/org"
@@ -2403,6 +2468,12 @@ CASES: list[Case] = [
         {"role_key": "events-door"},
     ),
     Case(
+        "DELETE",
+        "/organisations/me/join-requests/{request_id}",
+        organisations_join_request,
+        auth="account",
+    ),
+    Case(
         "GET",
         "/organisations/org/members/{membership_id}/issued-grants",
         organisations_membership,
@@ -2520,6 +2591,19 @@ CASES: list[Case] = [
         "/aviationmet/org/sigmet-coordination/{coordination_id}",
         aviationmet_coordination,
     ),
+    Case("GET", "/aviationmet/org/handovers/{handover_id}", aviationmet_handover),
+    Case(
+        "POST",
+        "/aviationmet/org/handovers/{handover_id}/accept",
+        aviationmet_handover,
+        {"seen_removals": 0},
+    ),
+    Case(
+        "POST",
+        "/aviationmet/org/handovers/{handover_id}/removals",
+        aviationmet_handover,
+        {"words": "Morning", "reason": "mistake"},
+    ),
     # work orders
     Case("GET", "/workorders/org/assets/{asset_id}", maintenance),
     Case("GET", "/workorders/org/assets/by-code/{code}", maintenance),
@@ -2558,6 +2642,19 @@ CASES: list[Case] = [
         {"version": 4, "reason": "Loose"},
     ),
     Case("POST", f"{WO}/reopen", work_at("start", "complete", "close"), {"version": 5}),
+    # carpark
+    Case(
+        "PUT",
+        CARPARK + "/{car_park_id}",
+        car_park,
+        {**CARPARK_INPUT, "in_use": True, "is_public": True, "revision": 1},
+    ),
+    Case(
+        "POST",
+        CARPARK + "/{car_park_id}/fullness",
+        car_park,
+        {"level": "full", "revision": 1},
+    ),
     # tenancies
     Case(
         "PUT",

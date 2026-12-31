@@ -14,6 +14,9 @@ import {
   saveSupervisorAction,
 } from "./actions";
 
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "next-action": "a" }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
   getSession: vi.fn(async () => ({
@@ -43,9 +46,11 @@ const RECORD = {
   registration_pending: true,
   status: "active",
   user_id: "u-1",
+  version: "v7",
 };
 const SAVED = { ok: true as const, value: { message: "Saved." } };
 const CONSOLE = /Barrels admin console/u;
+const CHANGED = /changed since the page was opened/u;
 const TICK = /Tick the box/u;
 const WRITES = [addStaffMember, saveSupervisor, endStaffAccess];
 
@@ -124,7 +129,7 @@ it("approves nobody twice, and in no retired or foreign grade", async () => {
       "gaa",
       "u-1",
       SETUP_FORM_IDLE,
-      form({ grade })
+      form({ grade, version: "v7" })
     );
     expect(state.status).toBe("error");
   }
@@ -136,7 +141,7 @@ it("approves nobody twice, and in no retired or foreign grade", async () => {
     "gaa",
     "u-1",
     SETUP_FORM_IDLE,
-    form({ grade: "g-1" })
+    form({ grade: "g-1", version: "v7" })
   );
   expect(again.status).toBe("error");
   expect(addStaffMember).not.toHaveBeenCalled();
@@ -154,20 +159,40 @@ it("saves a supervisor from the list, or none, with the version of the page", as
     supervisorId: "boss",
     version: "v7",
   });
-  await saveSupervisorAction("gaa", "u-1", SETUP_FORM_IDLE, form({}));
+  await saveSupervisorAction(
+    "gaa",
+    "u-1",
+    SETUP_FORM_IDLE,
+    form({ version: "v7" })
+  );
   expect(saveSupervisor).toHaveBeenLastCalledWith("tok-1", "org-1", RECORD, {
     mailboxReady: false,
     supervisorId: "",
-    version: "",
+    version: "v7",
   });
   const far = await saveSupervisorAction(
     "gaa",
     "u-1",
     SETUP_FORM_IDLE,
-    form({ supervisor: "far" })
+    form({ supervisor: "far", version: "v7" })
   );
   expect(far.status).toBe("error");
   expect(saveSupervisor).toHaveBeenCalledTimes(2);
+});
+
+it("changes nothing from a page that is older than the record, or that names no version", async () => {
+  for (const version of ["v6", ""]) {
+    for (const action of [approveStaffAction, saveSupervisorAction]) {
+      const state = await action(
+        "gaa",
+        "u-1",
+        SETUP_FORM_IDLE,
+        form({ grade: "g-1", supervisor: "boss", version })
+      );
+      expect(state.message).toMatch(CHANGED);
+    }
+  }
+  for (const write of WRITES) expect(write).not.toHaveBeenCalled();
 });
 
 it("ends access only after the box is ticked", async () => {
@@ -208,6 +233,12 @@ it("writes nothing for a foreign organisation, a foreign person or another accou
       expect(state.status).toBe("error");
     }
   };
+  await all(() => {
+    const data = good();
+    data.set("page_account", "somebody-else");
+    return data;
+  });
+  expect(loadStaffRecord).not.toHaveBeenCalled();
   vi.mocked(loadStaffRecord).mockResolvedValue({
     ok: false,
     reason: "not-found",

@@ -55,7 +55,7 @@ export function AddStaff({
       </summary>
       <AccountForm
         action={action}
-        className="border-border grid max-w-md gap-3 rounded-lg border p-4 max-md:[&_button]:min-h-11 max-md:[&_input]:min-h-11"
+        className="border-border grid max-w-md gap-3 rounded-lg border p-4 [&_button]:min-h-11 [&_input]:min-h-11"
         state={state}
       >
         <label htmlFor={`${id}-email`}>

@@ -1149,13 +1149,14 @@ async def list_actionable_instances(
 async def inbox_context(
     *, session: AsyncSession, instances: list[WorkflowInstance]
 ) -> dict[uuid.UUID, dict[str, Any]]:
-    """Organisation, department name and leave details for inbox rows.
+    """Organisation, department name, leave details and form facts for inbox rows.
 
-    Two set-based queries for the whole page, whatever its size. Only rows the
+    Set-based queries only, their number does not grow with the page. Only rows the
     inbox already returned are described, and the leave fields are what the
     approver sees on opening the request.
     """
     from src.hr.leave.models import LeaveRequest
+    from src.hr.workflow.inbox_facts import inbox_facts
     from src.staff.models import Department
 
     if not instances:
@@ -1181,12 +1182,14 @@ async def inbox_context(
             )
         )
         leave_by_entity = {leave.id: leave for leave in leave_rows.scalars().all()}
+    facts = await inbox_facts(session, instances)
     context: dict[uuid.UUID, dict[str, Any]] = {}
     for instance in instances:
         organisation_id, name = departments.get(instance.department_id, (None, None))
         values: dict[str, Any] = {
             "organisation_id": organisation_id,
             "department_name": name,
+            "facts": facts.get(instance.id, []),
         }
         leave = leave_by_entity.get(instance.entity_id)
         if leave is not None and leave.workflow_instance_id == instance.id:

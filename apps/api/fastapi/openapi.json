@@ -173341,6 +173341,17 @@
             ],
             "title": "Review Note"
           },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
           "employee_name": {
             "type": "string",
             "title": "Employee Name"
@@ -255928,6 +255939,28 @@
         ],
         "title": "WorkflowConfigurationPublic"
       },
+      "WorkflowInboxFact": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WorkflowInboxFactPropertiesKindEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "WorkflowInboxFact",
+        "description": "One line of a form, for the approver. ``code`` is a stored code, ``date`` ISO."
+      },
       "WorkflowInboxItem": {
         "properties": {
           "instance_id": {
@@ -256081,6 +256114,13 @@
               }
             ],
             "title": "Days"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowInboxFact"
+            },
+            "type": "array",
+            "title": "Facts"
           }
         },
         "type": "object",
@@ -258173,6 +258213,15 @@
           "owner",
           "admin"
         ]
+      },
+      "WorkflowInboxFactPropertiesKindEnum": {
+        "type": "string",
+        "enum": [
+          "text",
+          "date",
+          "code"
+        ],
+        "default": "text"
       },
       "WorkflowStepInstancePublicPropertiesPurposeEnum": {
         "type": "string",

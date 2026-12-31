@@ -72,5 +72,9 @@ it("has the page read again when it is out of date or nobody knows what was save
       ok: false,
       reason: "unavailable",
     }))
-  ).resolves.toMatchObject({ ok: false, stale: true });
+  ).resolves.toMatchObject({
+    message: expect.stringContaining("could not tell whether"),
+    ok: false,
+    stale: true,
+  });
 });

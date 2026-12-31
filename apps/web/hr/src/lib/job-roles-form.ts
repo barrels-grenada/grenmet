@@ -1,4 +1,5 @@
 import type {
+  JobImportJob,
   JobRole,
   JobRolesConfirm,
   JobRolesInput,
@@ -25,6 +26,29 @@ function one(data: FormData, key: string): string {
 /** The chosen jobs of the import form. */
 export function parseCodes(data: FormData): string[] {
   return all(data, "job");
+}
+
+/** A job to add and the jobs here that may be the same one, as one value of a form. */
+export function askedValue(job: JobImportJob): string {
+  return JSON.stringify([
+    job.code,
+    ...job.maybe_same.map((item) => item.code).sort(),
+  ]);
+}
+
+/**
+ * Whether the page asked about every job that may be the same as a ticked one. A job
+ * added under another code since then would otherwise be added a second time.
+ */
+export function askedAll(
+  data: FormData,
+  codes: string[],
+  missing: JobImportJob[]
+): boolean {
+  const asked = new Set(all(data, "asked"));
+  return missing.every(
+    (job) => !codes.includes(job.code) || asked.has(askedValue(job))
+  );
 }
 
 /** One job's list as the form shows it. */

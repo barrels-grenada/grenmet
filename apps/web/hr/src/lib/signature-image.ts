@@ -1,5 +1,5 @@
 /** The largest picture the API takes, in bytes. */
-export const SIGNATURE_MAX_BYTES = 250_000;
+export const SIGNATURE_MAX_BYTES = 256_000;
 const PREFIX = "data:image/png;base64,";
 
 /** What is wrong with a picture before it is sent, or null. The API checks the picture itself. */

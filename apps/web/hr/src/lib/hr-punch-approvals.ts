@@ -11,7 +11,6 @@ import {
 } from "@barrelsgd/api-client";
 import type { HrLoad } from "@/lib/hr-load";
 import { loadHr } from "@/lib/hr-load";
-import { loadRosterDepartments } from "@/lib/hr-roster";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { sendHr } from "@/lib/hr-setup-write";
 
@@ -19,23 +18,24 @@ import { sendHr } from "@/lib/hr-setup-write";
 const PAGE = 200;
 
 export interface WaitingPunches {
-  /** Punches that are not in a department of this organisation that the person can see. */
+  /** Punches of another organisation. */
   elsewhere: number;
   punches: ClockPunchPendingPublic[];
 }
 
 /**
  * Phone punches the person may decide (`GET /hr/attendance/clock-punches/pending`),
- * oldest first as the API gives them. The list spans every organisation and names only
- * the department, so it is narrowed to the departments of this one; the rest is counted,
- * never named.
+ * oldest first as the API gives them. The list spans every organisation, so it is
+ * narrowed to this one; the rest is counted, never named.
  */
 export async function loadWaitingPunches(
   accessToken: string,
   organisationId: string
 ): Promise<HrLoad<WaitingPunches>> {
-  const [pending, departments] = await Promise.all([
-    loadHr("hr-punch-approvals", accessToken, async (client) => {
+  const pending = await loadHr(
+    "hr-punch-approvals",
+    accessToken,
+    async (client) => {
       const punches: ClockPunchPendingPublic[] = [];
       while (true) {
         const page = hrListPendingClockPunchesStatus200Schema.parse(
@@ -49,20 +49,13 @@ export async function loadWaitingPunches(
           return punches;
         }
       }
-    }),
-    loadRosterDepartments(accessToken, organisationId),
-  ]);
+    }
+  );
   if (!pending.ok) {
     return pending;
   }
-  if (!departments.ok && departments.reason === "unavailable") {
-    return { ok: false, reason: "unavailable" };
-  }
-  const own = new Set(
-    (departments.ok ? departments.value : []).map(({ id }) => id)
-  );
-  const punches = pending.value.filter(({ department_id }) =>
-    own.has(department_id)
+  const punches = pending.value.filter(
+    ({ organisation_id }) => organisation_id === organisationId
   );
   return {
     ok: true,

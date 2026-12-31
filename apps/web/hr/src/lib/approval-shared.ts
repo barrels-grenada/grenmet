@@ -42,6 +42,34 @@ export function canDecline(item: StepFields): boolean {
   return item.purpose !== "RECORDING" && item.is_required !== false;
 }
 
+const REVIEW_KEYS = {
+  APPROVE: "timesheet.approve",
+  REJECT: "timesheet.review.reject",
+  RETURN: "timesheet.review.return",
+};
+const HOURS = new Set(["attendance", "attendance_correction", "timesheet"]);
+
+/**
+ * Whether a button for this decision is worth showing: hours have a key of their own
+ * for each one, unless the person is named on the step. A hint only, the API decides.
+ */
+export function offersDecision(
+  item: StepFields & Pick<WorkflowInboxItem, "entity_type" | "step_is_named">,
+  decision: keyof typeof REVIEW_KEYS,
+  keys: ReadonlySet<string>
+): boolean {
+  if (decision !== "APPROVE" && !canDecline(item)) {
+    return false;
+  }
+  const needsKey =
+    decision === "APPROVE"
+      ? item.entity_type === "timesheet" &&
+        item.is_required !== false &&
+        (item.purpose ?? "APPROVAL") === "APPROVAL"
+      : HOURS.has(item.entity_type);
+  return item.step_is_named || !needsKey || keys.has(REVIEW_KEYS[decision]);
+}
+
 /** The wording of the approve button on this step. */
 export function approveLabel(item: StepFields): string {
   if (item.purpose === "RECORDING") {

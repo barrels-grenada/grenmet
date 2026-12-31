@@ -13,7 +13,7 @@ import {
 } from "@/lib/hr-attendance";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { formText, openAction, refused } from "@/lib/organisation-action";
-import { ruleReasonProblem } from "@/lib/rule-write";
+import { keepRules, ruleReasonProblem } from "@/lib/rule-write";
 
 const NO_ACCESS = "You cannot record attendance in this organisation.";
 const UNAVAILABLE = "We could not check this just now. Try again.";
@@ -112,6 +112,14 @@ export async function recordAttendanceAction(
   previous: RuleState,
   data: FormData
 ): Promise<RuleState> {
+  return keepRules(previous, await recordAttendance(orgSlug, previous, data));
+}
+
+async function recordAttendance(
+  orgSlug: string,
+  previous: RuleState,
+  data: FormData
+): Promise<RuleState> {
   const opened = await openShift(orgSlug, data);
   if (!opened.ok) {
     return opened.state;
@@ -180,6 +188,14 @@ export async function recordAttendanceAction(
 
 /** Ask the supervisor to change the times of a shift that was sent already. */
 export async function correctAttendanceAction(
+  orgSlug: string,
+  previous: RuleState,
+  data: FormData
+): Promise<RuleState> {
+  return keepRules(previous, await correctAttendance(orgSlug, previous, data));
+}
+
+async function correctAttendance(
   orgSlug: string,
   previous: RuleState,
   data: FormData

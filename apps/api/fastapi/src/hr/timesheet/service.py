@@ -271,7 +271,11 @@ async def submit_timesheet(
     rule_override_reason: str | None = None,
 ) -> Timesheet:
     await session.execute(
-        select(Timesheet).where(Timesheet.id == timesheet_id).with_for_update()
+        select(Timesheet)
+        .where(Timesheet.id == timesheet_id)
+        .with_for_update()
+        # The route loaded it before this waited: it may have been submitted since.
+        .execution_options(populate_existing=True)
     )
     timesheet = await get_timesheet_or_404(session=session, timesheet_id=timesheet_id)
     if timesheet.status not in {TimesheetStatus.DRAFT, TimesheetStatus.RETURNED}:

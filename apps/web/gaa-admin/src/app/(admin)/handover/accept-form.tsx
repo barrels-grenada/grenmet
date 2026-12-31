@@ -9,6 +9,7 @@ import {
 } from "@barrelsgd/ui/components/ui/field";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useId, useState, useTransition } from "react";
+import { useLeaveQuestion } from "@/lib/leave-question";
 import { useNamedAction } from "@/lib/page-account-client";
 import { acceptHandover } from "./actions";
 import { NO_ANSWER } from "./no-answer";
@@ -26,9 +27,14 @@ export function AcceptForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const named = useNamedAction();
+  const typed = remark.trim() !== "";
+
+  useLeaveQuestion(typed);
+
   return (
     <form
       className="space-y-3 border-t pt-4"
+      data-unsent={typed ? "" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
         setError(null);
@@ -37,6 +43,8 @@ export function AcceptForm({
             acceptHandover(account, handoverId, remark, seenRemovals)
           ).catch(() => NO_ANSWER);
           if ("error" in outcome) setError(outcome.error);
+          // Saved, also when the page could not be read again and still shows this form.
+          else setRemark("");
         });
       }}
     >

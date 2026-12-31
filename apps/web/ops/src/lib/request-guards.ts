@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { inspectionFormPage } from "@/lib/inspections/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { reportFormPage } from "@/lib/report-pages";
+import { requestFormPage } from "@/lib/requests/pages";
 import { workFormPage } from "@/lib/work/pages";
 
 /** The page that is asked for, set by `proxy.ts`: a layout does not know its address. */
@@ -61,6 +62,7 @@ function formPage(pathname: string): string {
     reportFormPage(org, route) ??
     inspectionFormPage(org, route) ??
     workFormPage(org, route) ??
+    requestFormPage(org, route) ??
     "/"
   );
 }

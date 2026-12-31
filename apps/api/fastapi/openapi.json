@@ -145854,7 +145854,7 @@
           "requests"
         ],
         "summary": "Save the request settings",
-        "description": "Replaces every setting. A form is public once its kind is open.",
+        "description": "Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.",
         "operationId": "requestsSaveRequestSettings",
         "security": [
           {
@@ -145934,6 +145934,16 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -146271,6 +146281,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenForm",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -147645,7 +147665,7 @@
           "requests"
         ],
         "summary": "Record a found item",
-        "description": "Answers the reference to write on the item's label.",
+        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.",
         "operationId": "requestsCreateFoundItem",
         "security": [
           {
@@ -147670,6 +147690,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -147725,6 +147764,26 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -147848,7 +147907,7 @@
           "requests"
         ],
         "summary": "Edit a found item",
-        "description": "Only while the item is still held.",
+        "description": "Only while the item is still held. With `seen`, only while those fields are still as they were shown.",
         "operationId": "requestsUpdateFoundItem",
         "security": [
           {
@@ -148104,7 +148163,7 @@
           "requests"
         ],
         "summary": "Undo a match",
-        "description": "The item goes back to storage.",
+        "description": "The item goes back to storage. With `matched_request_id`, only while it is still matched to that request.",
         "operationId": "requestsUnmatchFoundItem",
         "security": [
           {
@@ -148142,6 +148201,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundItemUnmatch",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -148222,7 +148291,7 @@
           "requests"
         ],
         "summary": "Hand a found item over",
-        "description": "Records who collected it, after their identity was checked. Final.",
+        "description": "Records who collected it, after their identity was checked. Final. Send the match that was shown as `matched_request_id`: another one now is a 409.",
         "operationId": "requestsHandOverFoundItem",
         "security": [
           {
@@ -183063,6 +183132,18 @@
       },
       "FoundItemHandOver": {
         "properties": {
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          },
           "handed_over_to": {
             "type": "string",
             "maxLength": 120,
@@ -183109,12 +183190,17 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "can_add": {
+            "type": "boolean",
+            "title": "Can Add"
           }
         },
         "type": "object",
         "required": [
           "data",
-          "count"
+          "count",
+          "can_add"
         ],
         "title": "FoundItemPage"
       },
@@ -183222,6 +183308,13 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FoundItemStep"
+            },
+            "type": "array",
+            "title": "Steps"
           }
         },
         "type": "object",
@@ -183240,9 +183333,54 @@
           "identity_checked",
           "disposal_note",
           "released_at",
-          "created_at"
+          "created_at",
+          "steps"
         ],
         "title": "FoundItemPublic"
+      },
+      "FoundItemSeen": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "place_found": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Found"
+          },
+          "storage_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Place"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FoundItemSeen",
+        "description": "What the page showed of the fields that are changed."
       },
       "FoundItemState": {
         "type": "string",
@@ -183254,8 +183392,48 @@
         ],
         "title": "FoundItemState"
       },
+      "FoundItemStep": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "match",
+          "unmatch",
+          "hand_over",
+          "dispose"
+        ],
+        "title": "FoundItemStep"
+      },
+      "FoundItemUnmatch": {
+        "properties": {
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FoundItemUnmatch"
+      },
       "FoundItemUpdate": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoundItemSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "type": "string",
             "maxLength": 500,
@@ -221898,6 +222076,16 @@
       },
       "RequestAnswer": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "anyOf": [
               {
@@ -221919,6 +222107,16 @@
       },
       "RequestAnswerRequired": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answer": {
             "type": "string",
             "maxLength": 1000,
@@ -221968,16 +222166,34 @@
             },
             "type": "array",
             "title": "Data"
+          },
+          "teams": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Teams"
           }
         },
         "type": "object",
         "required": [
-          "data"
+          "data",
+          "teams"
         ],
         "title": "RequestAssignees"
       },
       "RequestAssignment": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "assignee_user_id": {
             "anyOf": [
               {
@@ -222065,6 +222281,17 @@
             ],
             "title": "Actor User Id"
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
           "text": {
             "anyOf": [
               {
@@ -222080,6 +222307,16 @@
             "type": "boolean",
             "title": "Sent To Sender"
           },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestMailState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -222090,8 +222327,10 @@
         "required": [
           "action",
           "actor_user_id",
+          "actor_name",
           "text",
           "sent_to_sender",
+          "mail",
           "created_at"
         ],
         "title": "RequestHistoryEntry"
@@ -222107,6 +222346,16 @@
           "cold_storage"
         ],
         "title": "RequestKind"
+      },
+      "RequestMailState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "sent",
+          "not_sent"
+        ],
+        "title": "RequestMailState",
+        "description": "What became of the mail one step sent."
       },
       "RequestNoteCreate": {
         "properties": {
@@ -222332,6 +222581,16 @@
       },
       "RequestReopen": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "maxLength": 1000,
@@ -222345,6 +222604,42 @@
           "reason"
         ],
         "title": "RequestReopen"
+      },
+      "RequestSeen": {
+        "properties": {
+          "history": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "History"
+          },
+          "found_item_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Collected Item Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "history",
+          "found_item_ids",
+          "collected_item_ids"
+        ],
+        "title": "RequestSeen",
+        "description": "What the page showed when the person decided."
       },
       "RequestSettingsPublic": {
         "properties": {
@@ -222372,6 +222667,10 @@
           "retention_days": {
             "type": "integer",
             "title": "Retention Days"
+          },
+          "can_change": {
+            "type": "boolean",
+            "title": "Can Change"
           }
         },
         "type": "object",
@@ -222379,11 +222678,69 @@
           "open_kinds",
           "airports",
           "teams",
-          "retention_days"
+          "retention_days",
+          "can_change"
         ],
         "title": "RequestSettingsPublic"
       },
       "RequestSettingsUpdate": {
+        "properties": {
+          "open_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/RequestKind"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Open Kinds"
+          },
+          "airports": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Airports"
+          },
+          "teams": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Teams"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 730.0,
+            "minimum": 90.0,
+            "title": "Retention Days"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSettingsValues"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open_kinds",
+          "airports",
+          "teams",
+          "retention_days"
+        ],
+        "title": "RequestSettingsUpdate"
+      },
+      "RequestSettingsValues": {
         "properties": {
           "open_kinds": {
             "items": {
@@ -222428,7 +222785,7 @@
           "teams",
           "retention_days"
         ],
-        "title": "RequestSettingsUpdate"
+        "title": "RequestSettingsValues"
       },
       "RequestState": {
         "type": "string",
@@ -222517,6 +222874,22 @@
         ],
         "title": "RequestStatusPublic",
         "description": "The state, the decision and the date, and nothing else about the request."
+      },
+      "RequestStep": {
+        "type": "string",
+        "enum": [
+          "start",
+          "wait",
+          "assign",
+          "note",
+          "complete",
+          "decline",
+          "approve",
+          "reject",
+          "reopen",
+          "match"
+        ],
+        "title": "RequestStep"
       },
       "RequisitionApprove": {
         "properties": {
@@ -224673,6 +225046,10 @@
           "grantable": {
             "type": "boolean",
             "title": "Grantable"
+          },
+          "needs_two_step": {
+            "type": "boolean",
+            "title": "Needs Two Step"
           }
         },
         "type": "object",
@@ -224682,7 +225059,8 @@
           "description",
           "product",
           "permissions",
-          "grantable"
+          "grantable",
+          "needs_two_step"
         ],
         "title": "RoleBundlePublic",
         "description": "A role bundle an organisation may hand out (entitled products only)."
@@ -229222,6 +229600,23 @@
         ],
         "title": "SecuritySessionPublic"
       },
+      "SeenForm": {
+        "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestSeen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SeenForm"
+      },
       "SendObservationBody": {
         "anyOf": [
           {
@@ -229409,6 +229804,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -229524,12 +229930,30 @@
             "type": "array",
             "title": "History"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RequestStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
           "found_item_ids": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Found Item Ids"
+          },
+          "collected_item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collected Item Ids"
+          },
+          "can_open_found_items": {
+            "type": "boolean",
+            "title": "Can Open Found Items"
           }
         },
         "type": "object",
@@ -229542,6 +229966,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at",
@@ -229551,7 +229976,10 @@
           "closed_at",
           "contact_removed_at",
           "history",
-          "found_item_ids"
+          "steps",
+          "found_item_ids",
+          "collected_item_ids",
+          "can_open_found_items"
         ],
         "title": "SenderRequestDetail"
       },
@@ -229657,6 +230085,17 @@
             ],
             "title": "Assignee User Id"
           },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
+          },
           "team": {
             "anyOf": [
               {
@@ -229689,6 +230128,7 @@
           "airport",
           "sender_name",
           "assignee_user_id",
+          "assignee_name",
           "team",
           "created_at",
           "state_changed_at"

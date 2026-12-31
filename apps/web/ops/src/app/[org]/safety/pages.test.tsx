@@ -32,9 +32,13 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
 }));
 vi.mock("@/components/shell", () => ({
-  Shell: ({ children, safety }: { children: ReactNode; safety?: boolean }) => (
-    <main data-safety={String(Boolean(safety))}>{children}</main>
-  ),
+  Shell: ({
+    children,
+    menu,
+  }: {
+    children: ReactNode;
+    menu?: { safety: boolean };
+  }) => <main data-safety={String(Boolean(menu?.safety))}>{children}</main>,
 }));
 vi.mock("@/lib/session", () => ({
   requireSession: () =>

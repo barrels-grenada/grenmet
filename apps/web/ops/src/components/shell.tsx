@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Gauge,
+  Inbox,
   ShieldCheck,
   Siren,
   Wrench,
@@ -20,14 +21,18 @@ import type { ServiceId } from "@/components/services/navigation";
 import { ServicesShell } from "@/components/services/services-shell";
 import type { FieldMenu } from "@/lib/field-menu";
 import { fieldMenuSoon, NO_FIELD_WORK } from "@/lib/field-menu";
+import type { OpsMenu } from "@/lib/menu";
+
+const NO_MENU: OpsMenu = { requests: false, safety: false };
 
 /**
  * The Ops navigation (docs/design/ops.md). `requires` is the hint
  * `filterNavigation` reads: "org" items need an organisation in the address,
  * "home" items are the organisation list. FastAPI still decides access on every
- * call, so no item is hidden for a permission the page itself checks. Safety and
- * the field work are the exceptions: most people have no access to them, so they
- * show only when FastAPI let this person read them (`hasSafety`, `fieldMenu`).
+ * call, so no item is hidden for a permission the page itself checks. Safety,
+ * Requests and the field work are the exceptions: most people have no access to
+ * them, so they show only when FastAPI let this person read them (`menuFor`,
+ * `fieldMenu`).
  */
 const NAVIGATION: AdminNavGroup[] = [
   {
@@ -48,7 +53,7 @@ const NAVIGATION: AdminNavGroup[] = [
 
 function orgNavigation(
   org: string,
-  safety: boolean,
+  menu: OpsMenu,
   field: FieldMenu
 ): AdminNavGroup[] {
   const base = `/${encodeURIComponent(org)}`;
@@ -82,6 +87,17 @@ function orgNavigation(
           tab: true,
         },
         ...reportNavigation(base),
+        ...(menu.requests
+          ? [
+              {
+                id: "requests",
+                title: "Requests",
+                url: `${base}/requests`,
+                icon: <Inbox />,
+                requires: "org",
+              },
+            ]
+          : []),
         ...(field.inspections
           ? [
               {
@@ -106,7 +122,7 @@ function orgNavigation(
               },
             ]
           : []),
-        ...(safety
+        ...(menu.safety
           ? [
               {
                 id: "safety",
@@ -126,12 +142,12 @@ function orgNavigation(
 /** The sidebar for the page: the organisation's views, or the home list. */
 export function opsNavigation(
   org?: string,
-  safety = false,
+  menu: OpsMenu = NO_MENU,
   field: FieldMenu = NO_FIELD_WORK
 ): AdminNavGroup[] {
   const groups = [
     ...NAVIGATION,
-    ...(org ? orgNavigation(org, safety, field) : []),
+    ...(org ? orgNavigation(org, menu, field) : []),
   ];
   const has = org ? "org" : "home";
   return filterNavigation(groups, (item) => item.requires === has);
@@ -163,7 +179,7 @@ export async function Shell({
   email,
   name,
   org,
-  safety = false,
+  menu,
   service,
   title,
   wall = false,
@@ -174,8 +190,8 @@ export async function Shell({
   email: string;
   name?: string;
   org?: string;
-  /** Show Safety in the menu (`hasSafety`). */
-  safety?: boolean;
+  /** What this person may open besides the plain views (`menuFor`). */
+  menu?: OpsMenu;
   /** The airport service whose page this is (`ServiceFrame`). */
   service?: ServiceId;
   title: string;
@@ -218,7 +234,7 @@ export async function Shell({
         <span className="text-muted-foreground text-sm">{title}</span>
       }
       layoutControls={false}
-      navigation={opsNavigation(org, safety, field)}
+      navigation={opsNavigation(org, menu, field)}
       service={service}
       staffSignIn={{
         account,

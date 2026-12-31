@@ -10,9 +10,9 @@ import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { shortDay } from "@/lib/report-format";
-import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -208,9 +208,9 @@ export default async function HandoverPage({
   const here = `/${org}/log/handovers/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadHandover(session.accessToken, org, id);
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -231,9 +231,9 @@ export default async function HandoverPage({
       <Shell
         account={session.userId}
         email={session.email}
+        menu={menu}
         name={session.name}
         org={org}
-        safety={safety}
         title="Shift handover"
       >
         <FlashNotice notice={notice} />
@@ -251,9 +251,9 @@ export default async function HandoverPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={`${result.organisationName}, shift handover`}
     >
       <div className="flex flex-wrap gap-2">

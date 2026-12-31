@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-import src.database  # noqa: F401 - installs the sheet of the warnings
 from src import warning_sheets
 from src.cap.images import AreaShapes, InfoBlock, warning_map
 from src.cap.levels import level_parameters, matrix_place
@@ -13,8 +12,14 @@ from src.cap.pdf import render_warning_pdf
 from src.cap.schemas import CapNameValue
 from src.hazard_library.levels import GmsColour, GmsProduct
 from src.warning_sheets import PublishedWarning, WarningPart
-from src.wxproducts import forecast_pdf
+from src.wxproducts import forecast_pdf, warning_source
 from src.wxproducts.warning_pdf import warning_context
+
+
+@pytest.fixture(autouse=True)
+def installed_sheet() -> None:
+    """The app installs it while `src.database` loads; a run of this file may not."""
+    warning_source.register()
 
 
 def test_render_alert_pdf_returns_pdf_bytes() -> None:

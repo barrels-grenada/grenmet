@@ -111,20 +111,23 @@ async def test_something_else_goes_to_the_duty_manager_on_shift(
     "shift",
     [
         None,
-        {"status": RosterPeriodStatus.DRAFT},
-        {"category": ShiftCategory.OFF},
-        {"days_ago": 1},
+        (RosterPeriodStatus.DRAFT, ShiftCategory.WORK, 0),
+        (RosterPeriodStatus.PUBLISHED, ShiftCategory.OFF, 0),
+        (RosterPeriodStatus.PUBLISHED, ShiftCategory.WORK, 1),
     ],
 )
 async def test_with_nobody_known_on_shift_every_duty_manager_hears(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
-    shift: dict[str, object] | None,
+    shift: tuple[RosterPeriodStatus, ShiftCategory, int] | None,
 ) -> None:
     one, two = await staff(db_async, DUTY), await staff(db_async, DUTY)
     if shift is not None:
-        await rostered(db_async, one, **shift)  # type: ignore[arg-type]
+        status, category, days_ago = shift
+        await rostered(
+            db_async, one, status=status, category=category, days_ago=days_ago
+        )
 
     async def these(*_args: object) -> set[uuid.UUID]:
         return {one.id, two.id}

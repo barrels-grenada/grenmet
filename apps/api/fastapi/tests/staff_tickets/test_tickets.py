@@ -1,6 +1,7 @@
 """Tickets: who sees what, the steps, and what a repeated or late form does."""
 
 import uuid
+from collections.abc import AsyncIterator
 from datetime import timedelta
 
 import httpx
@@ -11,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import RoleAssignmentScope
 from src.feature_flags import service as flags
 from src.staff.models import EmploymentRecord, EmploymentStatus, Organisation
-from src.staff_tickets import service
+from src.staff_tickets import access
 from src.staff_tickets.models import Ticket, TicketEvent
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -331,7 +332,7 @@ async def test_nobody_in_the_team_refuses_instead_of_losing_it(
     async def nobody(*_args: object) -> set[uuid.UUID]:
         return set()
 
-    monkeypatch.setattr(service.access, "team_of", nobody)
+    monkeypatch.setattr(access, "team_of", nobody)
     reporter = await staff(db_async)
     options = await async_client.get(f"{API}/options", headers=auth(reporter))
     assert options.json()["kinds"] == [
@@ -405,7 +406,7 @@ async def test_old_closed_tickets_go_with_their_history(
     from src.staff_tickets.jobs import remove_old_staff_tickets
 
     @asynccontextmanager
-    async def this_session():  # type: ignore[no-untyped-def]
+    async def this_session() -> AsyncIterator[AsyncSession]:
         yield db_async
 
     monkeypatch.setattr("src.database.async_session_factory", this_session)

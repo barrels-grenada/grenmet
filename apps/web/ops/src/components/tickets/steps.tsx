@@ -266,6 +266,7 @@ export function Write({ ticket }: { ticket: TicketDetailPublic }) {
       className="space-y-4"
       once={randomUUID()}
     >
+      <input name="kind" type="hidden" value={ticket.kind} />
       <Words
         hint={
           ticket.is_mine

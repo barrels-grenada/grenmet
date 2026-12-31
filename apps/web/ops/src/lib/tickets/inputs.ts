@@ -6,11 +6,17 @@ import { STALE_FORM } from "@/lib/once";
 export const WHAT_MAX = 2000;
 export const PLACE_MAX = 200;
 
-/** Browsers post a line break as two characters; the API counts one. */
+/**
+ * Browsers post a line break as two characters; the API counts one. Pasted text can
+ * hold an invisible NUL, which cannot be stored.
+ */
+const clean = (typed: string) =>
+  typed.replaceAll("\0", "").replace(/\r\n?/gu, "\n").trim();
+
 const text = (ask: string) =>
   z
     .string(ask)
-    .transform((v) => v.replace(/\r\n?/gu, "\n").trim())
+    .transform(clean)
     .pipe(
       z
         .string()
@@ -26,9 +32,13 @@ export const reportSchema = z.object({
   kind,
   place: z
     .string("Say where it is.")
-    .trim()
-    .min(2, "Say where it is.")
-    .max(PLACE_MAX, "The place is too long: use up to 200 characters."),
+    .transform(clean)
+    .pipe(
+      z
+        .string()
+        .min(2, "Say where it is.")
+        .max(PLACE_MAX, "The place is too long: use up to 200 characters.")
+    ),
   request,
   what: text("Say in a few words what is wrong."),
 });
@@ -43,7 +53,7 @@ export const passOnSchema = z.object({
   text: z
     .string()
     .optional()
-    .transform((v) => v?.replace(/\r\n?/gu, "\n").trim() || undefined)
+    .transform((v) => (v && clean(v)) || undefined)
     .pipe(
       z
         .string()
@@ -67,6 +77,8 @@ export const reopenSchema = z.object({
 export const withdrawSchema = z.object({ version });
 
 export const writeSchema = z.object({
+  /** The team that the page named: no other one gets the message. */
+  kind: z.enum(ticketKind, STALE_FORM),
   request,
   text: text("Write a message."),
 });

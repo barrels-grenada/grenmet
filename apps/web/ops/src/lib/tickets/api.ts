@@ -139,7 +139,7 @@ export function withdraw(token: string, id: string, body: { version: number }) {
 export function write(
   token: string,
   id: string,
-  body: { once: string; text: string }
+  body: { kind: TicketKind; once: string; text: string }
 ) {
   return call(token, ticketDetailPublicSchema, (client) =>
     staffTicketsWrite({ client, path: at(id), body }).unwrap()

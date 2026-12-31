@@ -263,7 +263,11 @@ describe("one ticket", () => {
       .map(({ textContent }) => textContent);
 
   it("lets the reporter write or close it, and nothing else", async () => {
-    await show(aTicket({ can: { withdraw: true, write: true } }));
+    const { container } = await show(
+      aTicket({ can: { withdraw: true, write: true } })
+    );
+    // The message names the team it is for.
+    expect(container.querySelector("[name=kind]")).toHaveValue("computers");
     expect(
       screen.getByRole("heading", { level: 1, name: "Ticket T-12" })
     ).toBeInTheDocument();

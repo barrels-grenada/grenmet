@@ -148,13 +148,26 @@ describe("the steps of a ticket", () => {
   });
 
   it("sends a message once", async () => {
-    await take("write", { request: REQUEST, text: "Any news?" });
+    await take("write", {
+      kind: "computers",
+      request: REQUEST,
+      text: "Any\0 news?",
+    });
     expect(writes).toEqual([
       {
-        body: { once: REQUEST, text: "Any news?" },
+        body: { kind: "computers", once: REQUEST, text: "Any news?" },
         call: `POST /staff-tickets/${TICKET}/messages`,
       },
     ]);
+  });
+
+  it("sends no message to another team than the page named", async () => {
+    refuse(409, "The ticket went to another team");
+    const form = { kind: "computers", request: REQUEST, text: "Any news?" };
+    expect(await (await take("write", form)).json()).toMatchObject({
+      kind: "conflict",
+      message: expect.stringContaining("your message was not sent"),
+    });
   });
 
   it("goes to the lists when the ticket is with the other team", async () => {

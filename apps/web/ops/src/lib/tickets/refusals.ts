@@ -11,9 +11,11 @@ export const TICKET_UNSURE =
 const REASONS: Record<string, string> = {
   "This form was already sent with other words": SAVED_ALREADY,
   "Nobody handles this kind of ticket yet":
-    "Nobody looks after that kind of ticket at the moment, so nothing was sent. Your text is still here: choose another kind, or tell the person directly.",
+    "Nobody looks after that kind of ticket at the moment, so nothing was sent. Your text is still here: report it as another kind, or tell somebody directly.",
   "That person is not in the team of this ticket":
     "That person is no longer in the team, so nothing was saved. Choose somebody else.",
+  "The ticket went to another team":
+    "The ticket went to another team after you opened it, so your message was not sent. Look at the ticket as it is now, then write to that team.",
   "The ticket is closed":
     "The ticket was closed after you opened it, so your message was not sent.",
   "Closed more than 30 days ago. Report it as a new ticket.":

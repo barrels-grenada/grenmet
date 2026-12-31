@@ -69,8 +69,8 @@ export const STEPS = {
   "pass-on": step("ticket-pass-on", passOnSchema, api.passOn),
   reopen: step("ticket-reopen", reopenSchema, api.reopen),
   withdraw: step("ticket-withdraw", withdrawSchema, api.withdraw),
-  write: step("ticket-write", writeSchema, (token, id, { request, text }) =>
-    api.write(token, id, { once: request, text })
+  write: step("ticket-write", writeSchema, (token, id, { request, ...body }) =>
+    api.write(token, id, { ...body, once: request })
   ),
 } as const;
 

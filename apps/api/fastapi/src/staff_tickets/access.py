@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.access import load_effective_roles
 from src.auth.models import Permission, Role, RolePermissionLink, User
 from src.auth.organisation_scope import holds_organisation_wide
 from src.auth.policy import has_permission
@@ -59,7 +60,9 @@ async def require_unchanged(session: AsyncSession, ctx: Context) -> None:
     job or a role to end. Read from the database, not from what this request holds."""
     if not await employed_among(session, ctx.organisation_id, {ctx.user.id}):
         raise NotStaffError
-    await session.refresh(ctx.user, ["roles"])
+    await session.refresh(ctx.user, ["is_superuser"])
+    # As at sign-in: a role given in an organisation is not in ``user.roles`` itself.
+    await load_effective_roles(session, ctx.user)
     if await _teams_of(session, ctx.user, ctx.organisation_id) != ctx.teams:
         raise NotYourTicketError("Your role changed. Read the ticket again.")
 

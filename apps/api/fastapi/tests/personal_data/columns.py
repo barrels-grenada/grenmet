@@ -33,6 +33,8 @@ FREE = re.compile(
     r"|^what$",
     re.I,
 )
+#: Free text whose name says nothing: as a pattern it would match many tables.
+NAMED = frozenset({"staff_tickets.ticket.place"})
 #: Columns of these types hold a value; a UUID or integer link does not.
 VALUE_TYPES = (String, Text, JSON, LargeBinary, Date, INET)
 
@@ -55,7 +57,11 @@ def person_columns() -> dict[str, list[str]]:
         for column in table.columns:
             if column.foreign_keys or not _carries_value(column):
                 continue
-            if PERSON.search(column.name) or FREE.search(column.name):
+            if (
+                PERSON.search(column.name)
+                or FREE.search(column.name)
+                or f"{table.fullname}.{column.name}" in NAMED
+            ):
                 found[table.fullname].append(column.name)
     return dict(found)
 

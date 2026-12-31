@@ -37,7 +37,7 @@ is closed: sending one answers 409.
 | `POST /{id}/messages` | Reporter, team | Both sides read it. 60 an hour. `kind` is the one the page showed: 409 when the ticket went to another team since |
 
 Every step carries the `version` the page showed and answers 409 when the ticket changed
-since. One person can take 120 steps an hour. Somebody else's ticket is 404 everywhere.
+since. One person can take 120 steps an hour; a refused one does not count. A write waits 5 seconds for another one, then answers 409: try again. Somebody else's ticket is 404 everywhere.
 
 States: `received`, `in_progress`, `done`, `withdrawn` (`transitions.py`).
 

@@ -33,6 +33,7 @@ import {
   deductionWords,
   enrolmentWords,
   schemeWords,
+  takesOwnAmount,
   taxWords,
 } from "@/lib/pay-table-words";
 
@@ -186,6 +187,7 @@ export default async function PayTablesPage({
             deductions={tables.data.deduction_types
               .filter((type) => type.is_active)
               .map((type) => ({
+                fixed: takesOwnAmount(type.kind),
                 label: `${type.name}, ${datesWords(type.effective_from, type.effective_to)}`,
                 value: type.id,
               }))}
@@ -275,6 +277,20 @@ function Confirm({
   );
 }
 
+function EnrolmentLine({
+  row,
+  type,
+}: {
+  row: EmployeeDeductionPublic;
+  type?: DeductionTypePublic;
+}) {
+  return (
+    <p>
+      {type?.name ?? "Deduction"}. {enrolmentWords(row, type?.kind)}
+    </p>
+  );
+}
+
 function Enrolments({
   people,
   rows,
@@ -298,11 +314,10 @@ function Enrolments({
           <p className="font-medium">
             {people.get(row.user_id) ?? "Staff member"}
           </p>
-          <p>
-            {types.find((type) => type.id === row.deduction_type_id)?.name ??
-              "Deduction"}
-            . {enrolmentWords(row)}
-          </p>
+          <EnrolmentLine
+            row={row}
+            type={types.find((type) => type.id === row.deduction_type_id)}
+          />
           <p className="text-muted-foreground">
             {row.authorised_at
               ? `Authorised ${row.authorisation_reference ?? ""}`.trim()

@@ -8,6 +8,7 @@ import {
 import { OrganisationPage } from "@/components/organisation-page";
 import {
   DeductionTypeForm,
+  EnrolForm,
   TableStateForm,
   TaxTableForm,
 } from "@/components/pay-table-forms";
@@ -57,10 +58,32 @@ describe("the payroll set-up forms", () => {
     expect(screen.queryByLabelText("Employee pays (%)")).toBeNull();
     fireEvent.submit(screen.getByRole("form", { hidden: true }));
     await screen.findByText("Saved.");
-    expect(screen.getByLabelText("How it is worked out")).toHaveValue(
-      "PERCENT_OF_BASIC"
+    // The form is emptied just after the message shows.
+    await waitFor(() =>
+      expect(screen.getByLabelText("How it is worked out")).toHaveValue(
+        "PERCENT_OF_BASIC"
+      )
     );
     expect(screen.getByLabelText("Employee pays (%)")).toBeInTheDocument();
+  });
+
+  it("asks for an own amount only for a fixed deduction", () => {
+    show(
+      <EnrolForm
+        deductions={[
+          { fixed: false, label: "Pension", value: "d1" },
+          { fixed: true, label: "Union dues", value: "d2" },
+        ]}
+        orgSlug="gaa"
+        people={[]}
+      />
+    );
+    const own = "Own amount (XCD, empty for the usual one)";
+    expect(screen.queryByLabelText(own)).toBeNull();
+    type("Deduction", "d1");
+    expect(screen.queryByLabelText(own)).toBeNull();
+    type("Deduction", "d2");
+    expect(screen.getByLabelText(own)).toBeInTheDocument();
   });
 
   it("offers only the states that a table does not have", () => {

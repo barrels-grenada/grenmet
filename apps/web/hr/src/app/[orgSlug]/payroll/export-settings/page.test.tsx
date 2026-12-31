@@ -86,6 +86,30 @@ describe("export settings (/<orgSlug>/payroll/export-settings)", () => {
     expect(screen.getByLabelText("Net pay payable")).toHaveValue("2100");
   });
 
+  it("keeps the order of the bank file when something else is saved", async () => {
+    holds("hr.payroll.rates.manage");
+    vi.mocked(loadExportSettings).mockResolvedValue({
+      ok: true,
+      data: {
+        organisation_id: "gaa-id",
+        bank_columns: ["reference", "employee_name"],
+        gl_accounts: {},
+        available_bank_columns: ["employee_name", "currency", "reference"],
+      },
+    });
+    render(await ExportSettingsPage(params("gaa")));
+    // The form sends the ticked boxes from the top down.
+    expect(
+      screen
+        .getAllByRole<HTMLInputElement>("checkbox")
+        .map((box) => [box.value, box.checked])
+    ).toEqual([
+      ["reference", true],
+      ["employee_name", true],
+      ["currency", false],
+    ]);
+  });
+
   it("explains a refusal without an alert", async () => {
     vi.mocked(loadExportSettings).mockResolvedValue({
       ok: false,

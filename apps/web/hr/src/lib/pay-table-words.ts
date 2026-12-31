@@ -2,6 +2,7 @@ import type {
   DeductionKind,
   DeductionTypePublic,
   EmployeeDeductionPublic,
+  PayItemPublic,
   SocialInsuranceSchemePublic,
   TaxTablePublic,
 } from "@barrelsgd/api-client";
@@ -96,12 +97,35 @@ export function deductionWords(type: DeductionTypePublic): string {
   return `${DEDUCTION_KIND[type.kind] ?? type.kind}: ${shareWords(type)}. ${authorised} ${datesWords(type.effective_from, type.effective_to)}.`;
 }
 
-/** When a deduction of one person is taken, and how much when it is their own amount. */
-export function enrolmentWords(row: EmployeeDeductionPublic): string {
-  const own =
-    row.employee_amount_minor === null ||
-    row.employee_amount_minor === undefined
-      ? ""
-      : `${money(row.employee_amount_minor)}. `;
-  return `${own}${datesWords(row.effective_from, row.effective_to)}.`;
+/** The basic salary is paid from somebody's basic pay; a rate for it would never count. */
+export function takesItemRate({ method }: Pick<PayItemPublic, "method">) {
+  return method !== "BASIC_SALARY";
+}
+
+/** The API takes somebody's own amount for a fixed deduction only. */
+export function takesOwnAmount(kind: DeductionKind | undefined): boolean {
+  return kind === "FIXED";
+}
+
+function ownWords(
+  { employee_amount_minor: amount }: EmployeeDeductionPublic,
+  kind: DeductionKind | undefined
+): string {
+  if (amount === null || amount === undefined) {
+    return "";
+  }
+  return kind && !takesOwnAmount(kind)
+    ? `Own amount ${money(amount)}, not used for this kind of deduction. `
+    : `${money(amount)}. `;
+}
+
+/**
+ * When a deduction of one person is taken, and how much when it is their own amount.
+ * `kind` is how the deduction is worked out, when it is known.
+ */
+export function enrolmentWords(
+  row: EmployeeDeductionPublic,
+  kind?: DeductionKind
+): string {
+  return `${ownWords(row, kind)}${datesWords(row.effective_from, row.effective_to)}.`;
 }

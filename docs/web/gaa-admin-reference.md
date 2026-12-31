@@ -144,6 +144,9 @@ the form asks the user to close it and check the stock first.
 The HR document editor checks the file extension and size before upload and
 focuses the error message after a failed submission. The API checks the content.
 
+Stores shows the full item name above its balance, and its dialogs and buttons
+are large enough for touch.
+
 The duty roster prints the whole month. The week picker is hidden in print.
 
 ## Module notes

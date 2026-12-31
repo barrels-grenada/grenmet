@@ -140,7 +140,7 @@ export function RequisitionCard({
       ) : null}
 
       {hasActions ? (
-        <footer className="mt-3 flex flex-wrap justify-end gap-2">
+        <footer className="mt-3 flex flex-wrap justify-end gap-2 pointer-coarse:*:min-h-11 pointer-coarse:*:min-w-11">
           {requisition.can_edit ? (
             <Button asChild size="sm" variant="outline">
               <Link href={`/salesbus/sales/drafts/${requisition.id}` as Route}>

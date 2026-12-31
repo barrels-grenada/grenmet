@@ -172,7 +172,7 @@ test("CMS sign-in follows the local SSO start route to the matching auth environ
   });
   assert.deepEqual(
     requests.map(({ redirect }) => redirect),
-    ["follow", "manual", "follow"]
+    ["manual", "manual", "follow"]
   );
   assert.equal(
     requests[1].url,
@@ -180,6 +180,32 @@ test("CMS sign-in follows the local SSO start route to the matching auth environ
   );
 });
 
+test("CMS sign-in may send people straight on, but only to its own start route", async () => {
+  const domain = "staging.example.test";
+  const sendingOn = (location, status = 307) => {
+    const fetcher = cmsFetcher(domain);
+    return (url, options) =>
+      new URL(url).pathname === "/signin"
+        ? Promise.resolve(new Response(null, { status, headers: { location } }))
+        : fetcher(url, options);
+  };
+  await checkCmsSignIn(domain, sendingOn("/auth/start?returnTo=%2Fadmin"));
+  for (const location of [
+    "/auth/start?returnTo=%2F",
+    "/auth/start?returnTo=https%3A%2F%2Fother.example.test",
+    "https://cms.example.test/auth/start?returnTo=%2Fadmin",
+    "http://cms.staging.example.test/auth/start?returnTo=%2Fadmin",
+    "/unauthorized",
+  ])
+    await assert.rejects(
+      checkCmsSignIn(domain, sendingOn(location)),
+      cmsFailure
+    );
+  await assert.rejects(
+    checkCmsSignIn(domain, sendingOn("/auth/start?returnTo=%2Fadmin", 500)),
+    cmsFailure
+  );
+});
 test("CMS sign-in rejects obsolete links, unsafe return paths and render failures", async () => {
   const domain = "staging.example.test";
   for (const body of [

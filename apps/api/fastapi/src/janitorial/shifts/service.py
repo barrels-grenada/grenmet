@@ -432,7 +432,7 @@ async def update_assignment(
     ):
         raise JanitorialConflict(WORK_BEGUN)
     if payload.zoneId != row.zone_id:
-        # Also for a cancelled shift, which skips the check below.
+        # Both zones belong to the planner.
         await access.require_zone(session, user, payload.zoneId)
     if payload.status == "scheduled":
         await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)

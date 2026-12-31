@@ -1634,11 +1634,6 @@ UNCLASSIFIED: dict[Call, str] = {
     ): GUARD,
     (
         "src/janitorial/staff_scope.py",
-        "may_roster",
-        "janitorial.shifts.manage",
-    ): GUARD,
-    (
-        "src/janitorial/staff_scope.py",
         "sees_everybody",
         "janitorial.staff.manage",
     ): READ_ONLY,

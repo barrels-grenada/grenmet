@@ -147,7 +147,7 @@ async def staff_list(
     users = await auth_service.get_users_by_ids(
         session=main, user_ids=[member.user_id for member in members]
     )
-    allowed = await staff_scope.rosterable(session, user)
+    allowed = await staff_scope.list_rosterable(session, user)
     free = {member.id for member in members}
     if allowed is not None:
         free = set(await session.scalars(select(Staff.id).where(allowed)))

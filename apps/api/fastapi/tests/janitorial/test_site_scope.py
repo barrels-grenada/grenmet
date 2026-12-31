@@ -234,7 +234,7 @@ async def test_only_people_of_the_site_are_rostered(api: Api, made: Made) -> Non
     assert [answer.status_code for answer in answers] == [404, 201]
 
 
-async def test_a_cancelled_shift_does_not_move_to_another_building(
+async def test_a_shift_stays_within_the_buildings_of_the_planner(
     api: Api, made: Made
 ) -> None:
     async with api(*SUPERVISOR, user_id=made.sam) as client:

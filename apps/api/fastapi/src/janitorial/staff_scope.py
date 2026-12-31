@@ -70,7 +70,9 @@ async def visible(session: AsyncSession, user: User) -> ColumnElement[bool] | No
     return _rostered_in(buildings)
 
 
-async def rosterable(session: AsyncSession, user: User) -> ColumnElement[bool] | None:
+async def list_rosterable(
+    session: AsyncSession, user: User
+) -> ColumnElement[bool] | None:
     """Who this planner may give a new shift; ``None`` means everybody.
 
     Narrower than ``visible``: an old shift keeps a name on the board, no more.
@@ -84,7 +86,7 @@ async def rosterable(session: AsyncSession, user: User) -> ColumnElement[bool] |
 
 
 async def may_roster(session: AsyncSession, user: User, member: Staff) -> bool:
-    condition = await rosterable(session, user)
+    condition = await list_rosterable(session, user)
     if condition is None:
         return True
     return bool(

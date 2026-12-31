@@ -20,6 +20,7 @@ vi.mock("@/lib/env", () => ({
   env: { AUTH_APP_URL: "https://auth.barrels.gd", NODE_ENV: "production" },
 }));
 
+import { markOfSession } from "@/lib/session-mark";
 import SignOutPage from "./page";
 
 const SIGN_OUT_CHOICES =
@@ -50,12 +51,14 @@ it("asks first, for the named account only", async () => {
     Object.fromEntries(signOutThisDeviceAction.mock.calls[0]?.[0])
   ).toEqual({
     account: "account-id",
+    session: markOfSession("account-session"),
   });
   expect(signOutAction).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
   expect(Object.fromEntries(signOutAction.mock.calls[0]?.[0])).toEqual({
     account: "account-id",
     returnTo: "/signed-out?all=1",
+    session: markOfSession("account-session"),
   });
   expect(
     screen.getByRole("link", { name: "Stay signed in" }).getAttribute("href")
@@ -83,6 +86,9 @@ it("still signs this browser out while the sign-in service is down", async () =>
     screen.getByRole("button", { name: "Sign out on this browser" })
   ).toBeTruthy();
   expect(container.querySelector('input[name="account"]')).toBeNull();
+  expect(container.querySelector('input[name="session"]')).toHaveValue(
+    markOfSession("account-session")
+  );
   expect(reportError).toHaveBeenCalledWith(outage, "auth-session");
 });
 
@@ -97,4 +103,7 @@ it("offers to end a locked sign-in, which answers like nobody", async () => {
     screen.queryByRole("button", { name: "Sign out everywhere" })
   ).toBeNull();
   expect(container.querySelector('input[name="account"]')).toBeNull();
+  expect(container.querySelector('input[name="session"]')).toHaveValue(
+    markOfSession("account-session")
+  );
 });

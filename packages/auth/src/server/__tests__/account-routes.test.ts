@@ -398,11 +398,10 @@ describe("signOutOfAllAppsResponse", () => {
   });
 
   it.each([
-    ["the API can't say who is signed in", 503, 200, ["logout"]],
     ["the session has ended", 401, 200, ["logout"]],
     ["the cookie holds no session", 422, 200, ["logout"]],
     ["this sign-in may not use the app", 403, 200, ["logout"]],
-    ["ending every session fails", ANN, 503, ["logout-all", "logout"]],
+    ["the session ends meanwhile", ANN, 401, ["logout-all", "logout"]],
   ])(
     "signs out here only, and says so, when %s",
     async (_, signedIn, logoutAllStatus, expected) => {
@@ -417,13 +416,31 @@ describe("signOutOfAllAppsResponse", () => {
     }
   );
 
+  it.each([
+    ["the API can't say who is signed in", 503, 200, []],
+    ["ending every session fails", ANN, 503, ["logout-all"]],
+  ])(
+    "ends nothing smaller and offers the same again when %s",
+    async (_, signedIn, logoutAllStatus, expected) => {
+      jar.set("weather_session", "secret");
+      const calls = api(signedIn, logoutAllStatus);
+      const response = await press(drawnFor(ANN));
+      expect(calls).toEqual(expected);
+      expect(response.headers.get("location")).toBe(
+        `https://auth.barrels.test/signed-out?done=not-ended&account=${ANN}&try=all`
+      );
+      expect(response.headers.has("set-cookie")).toBe(false);
+    }
+  );
+
   it("says so when the API confirmed nothing at all", async () => {
     jar.set("weather_session", "secret");
-    api(ANN, 503, null, 503);
+    api(401, 200, null, 503);
     const response = await press(drawnFor(ANN));
     expect(response.headers.get("location")).toBe(
       `https://auth.barrels.test/signed-out?done=not-ended&account=${ANN}&try=all`
     );
+    expect(response.headers.has("set-cookie")).toBe(false);
   });
 
   it("does not claim every session ended without a cookie", async () => {

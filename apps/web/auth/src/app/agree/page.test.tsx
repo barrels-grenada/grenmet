@@ -38,6 +38,7 @@ vi.mock("@/components/auth-shell", () => ({
   AuthHeading: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
 
+import { markOfSession } from "@/lib/session-mark";
 import AgreePage from "./page";
 
 afterEach(() => vi.resetAllMocks());
@@ -126,6 +127,9 @@ describe("/agree", () => {
       await AgreePage({ searchParams: Promise.resolve({}) })
     );
     expect(container.querySelector('input[name="account"]')).toHaveValue("");
+    expect(container.querySelector('input[name="session"]')).toHaveValue(
+      markOfSession("session")
+    );
     // No link to a deletion page whose account nobody could name.
     expect(
       screen.queryByRole("link", { name: "delete your account" })

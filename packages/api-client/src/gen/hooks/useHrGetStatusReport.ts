@@ -67,7 +67,7 @@ export function hrGetStatusReportQueryOptions(
 
 /**
  * `GET /api/v1/hr/status-reports/{report_id}`
- * @description Return a status report with its personnel entries. Requires status.report.read permission.
+ * @description Return a status report with its personnel entries. Requires status.report.read permission; the author may read it with status.report.create.
  * @summary Get status report details
  */
 export function useHrGetStatusReport<

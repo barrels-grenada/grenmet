@@ -9870,6 +9870,7 @@ export {
 export {
   hrGetAbsenteeReportsErrorSchema,
   hrGetAbsenteeReportsQueryDepartmentIdSchema,
+  hrGetAbsenteeReportsQueryOrganisationIdSchema,
   hrGetAbsenteeReportsQueryPageSchema,
   hrGetAbsenteeReportsQuerySchema,
   hrGetAbsenteeReportsQuerySizeSchema,
@@ -10477,6 +10478,7 @@ export {
 export {
   hrGetStatusReportsErrorSchema,
   hrGetStatusReportsQueryDepartmentIdSchema,
+  hrGetStatusReportsQueryOrganisationIdSchema,
   hrGetStatusReportsQueryPageSchema,
   hrGetStatusReportsQuerySchema,
   hrGetStatusReportsQuerySizeSchema,
@@ -10891,6 +10893,7 @@ export {
 } from "./hrListMyPayslipsSchema.js";
 export {
   hrListMyShiftSwapsErrorSchema,
+  hrListMyShiftSwapsQueryOrganisationIdSchema,
   hrListMyShiftSwapsQueryPageSchema,
   hrListMyShiftSwapsQuerySchema,
   hrListMyShiftSwapsQuerySizeSchema,

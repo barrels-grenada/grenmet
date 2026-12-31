@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { HubLinks } from "@/components/hub-links";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { FORM_LINKS } from "@/lib/hr-screens";
+import { FILED_LINKS, FORM_LINKS } from "@/lib/hr-screens";
 
 export const metadata: Metadata = {
   title: "Forms",
@@ -44,6 +44,16 @@ export default async function FormsPage({ params }: Props) {
         links={FORM_LINKS}
         orgSlug={organisation.slug}
       />
+      <section aria-labelledby="filed" className="space-y-4 border-t pt-6">
+        <h2 className="text-lg font-semibold" id="filed">
+          Drafts and forms you sent
+        </h2>
+        <HubLinks
+          label="Drafts and forms you sent"
+          links={FILED_LINKS}
+          orgSlug={organisation.slug}
+        />
+      </section>
     </OrganisationPage>
   );
 }

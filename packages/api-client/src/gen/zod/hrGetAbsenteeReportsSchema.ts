@@ -16,6 +16,14 @@ export const hrGetAbsenteeReportsQueryDepartmentIdSchema = z
   .optional();
 
 /**
+ * Organisation Id
+ * Only forms filed in this organisation's departments
+ */
+export const hrGetAbsenteeReportsQueryOrganisationIdSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -73,6 +81,7 @@ export const hrGetAbsenteeReportsErrorSchema = z.union([
 
 export const hrGetAbsenteeReportsQuerySchema = z.object({
   department_id: hrGetAbsenteeReportsQueryDepartmentIdSchema,
+  organisation_id: hrGetAbsenteeReportsQueryOrganisationIdSchema,
   page: hrGetAbsenteeReportsQueryPageSchema,
   size: hrGetAbsenteeReportsQuerySizeSchema,
 });

@@ -63,7 +63,7 @@ export function hrCreateSocialInsuranceSchemeMutationOptions<
 
 /**
  * `POST /api/v1/hr/payroll/social-insurance-schemes`
- * @description Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
+ * @description Employee and employer rates with monthly and weekly insurable ceilings. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).
  * @summary Add a dated social insurance scheme
  */
 export function useHrCreateSocialInsuranceScheme<TContext>(

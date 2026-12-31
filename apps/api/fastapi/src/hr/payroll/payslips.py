@@ -439,6 +439,7 @@ async def save_settings(
         session, actor, organisation_id, access.RATES_MANAGE
     )
     await access.require_mfa(session, actor, token)
+    await access.require_step_up(session, actor, token)
     unknown = [c for c in bank_columns if c not in BANK_COLUMNS] + [
         k for k in gl_accounts if k not in GL_KEYS
     ]

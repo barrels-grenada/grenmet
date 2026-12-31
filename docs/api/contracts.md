@@ -202,6 +202,9 @@ tax, NIS or bank field exists in any request, response or export.
 `periods/{id}/payslips` and another person's `payslips/{id}/pdf` answer 403 `code="step_up_required"`
 to a holder of the key without a fresh step-up (checked after the permission, so a person without
 the key is refused as before). Own payslips and `me/deductions` need two-step sign-in only.
+Changing pay asks for the same (`view_pay`) step-up: `POST rates`, `basic-pay`, `tax-tables`,
+`social-insurance-schemes`, `deduction-types`, `employee-deductions`, `periods/{id}/issue-approval` and
+`periods/{id}/table-state-refresh`, and `PUT statutory-tables/{kind}/{id}/state` and `export-settings`.
 
 ### Payroll payslips and files (slice 4)
 
@@ -2049,6 +2052,12 @@ by permission keys from `src/auth/permissions.py` (`tests/auth/test_permission_r
 fails if a key used in code is missing from the catalog). Routers:
 `profile`, `rosters`, `calendar`, `timesheets`, `attendance`, `leave-requests`, `shift-swaps`,
 `absentee-reports`, `status-reports`, `parking-permits`, `documents`, `workflows`.
+
+`GET /absentee-reports`, `GET /shift-swaps/me` and `GET /status-reports` take
+`organisation_id` and then hold only the forms filed in that organisation's departments;
+it never adds rows. `GET /status-reports` and `GET /status-reports/{id}` need
+`status.report.read`; somebody with only `status.report.create` gets the reports they
+wrote themselves, in organisations they work for.
 
 ### Roster periods and their actions
 

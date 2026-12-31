@@ -1,31 +1,41 @@
 import type {
   DeductionTypePublic,
   EmployeeDeductionPublic,
-  SocialInsuranceSchemePublic,
-  TaxTablePublic,
 } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { PayStepUpForm } from "@/components/pay-step-up-form";
+import {
+  DeductionTypeForm,
+  EnrolForm,
+  SchemeForm,
+  TableStateForm,
+  TaxTableForm,
+} from "@/components/pay-table-forms";
 import {
   PayrollList,
   PayrollNav,
   PayrollReadProblem,
   PayrollSection,
-  PortalNote,
   ROW_CLASS,
   RuleStateBadge,
 } from "@/components/payroll-config";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
+import { loadMyPermissionKeys, mayDoForOthers } from "@/lib/hr-access";
 import { loadPayTables } from "@/lib/hr-payroll-config";
 import { stepUpNotice } from "@/lib/hr-step-up";
+import { formatRecordDate } from "@/lib/my-record-format";
+import { personChoice } from "@/lib/pay-people";
+import type { TableKind } from "@/lib/pay-table-words";
 import {
-  codeLabel,
-  formatMinorAmount,
-  formatRecordDate,
-} from "@/lib/my-record-format";
+  datesWords,
+  deductionWords,
+  enrolmentWords,
+  schemeWords,
+  takesOwnAmount,
+  taxWords,
+} from "@/lib/pay-table-words";
 
 export const metadata: Metadata = {
   title: "Pay tables",
@@ -38,18 +48,14 @@ interface TablesProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const TRAILING_ZEROS = /\.?0+$/u;
-
-function percent(rate: string): string {
-  return `${(Number(rate) * 100).toFixed(2).replace(TRAILING_ZEROS, "")}%`;
-}
-
 interface Provenance {
+  confirmation_note?: string | null;
   confirmed_at?: string | null;
   confirmed_by_name?: string | null;
   confirmed_by_user_id?: string | null;
   created_by_name?: string | null;
   created_by_user_id?: string | null;
+  source_note?: string | null;
 }
 
 function who(name?: string | null, userId?: string | null): string {
@@ -70,28 +76,10 @@ function provenance(row: Provenance): string {
   return `${created}, confirmed by ${who(row.confirmed_by_name, row.confirmed_by_user_id)}${on}`;
 }
 
-function taxText(table: TaxTablePublic): string {
-  const bands = [...(table.bands ?? [])]
-    .sort((a, b) => a.sort_order - b.sort_order)
-    .map((band) => percent(band.rate));
-  return `Annual allowance ${formatMinorAmount(table.annual_allowance_minor, "XCD")}. Bands: ${bands.join(", ") || "none"}. From ${formatRecordDate(table.effective_from)}.`;
-}
-
-function schemeText(scheme: SocialInsuranceSchemePublic): string {
-  return `Employee ${percent(scheme.employee_rate)}, employer ${percent(scheme.employer_rate)}. Ceilings ${formatMinorAmount(scheme.monthly_ceiling_minor, "XCD")} a month, ${formatMinorAmount(scheme.weekly_ceiling_minor, "XCD")} a week. From ${formatRecordDate(scheme.effective_from)}.`;
-}
-
-function typeText(type: DeductionTypePublic): string {
-  const authorised = type.requires_authorisation
-    ? "Needs the employee's authorisation first."
-    : "No authorisation needed.";
-  return `${codeLabel(type.kind)}. ${authorised} From ${formatRecordDate(type.effective_from)}.`;
-}
-
 /**
- * Pay tables at `/<orgSlug>/payroll/tables`, read only: income tax, social
- * insurance, deduction types and who is enrolled. FastAPI decides who may read
- * them. Creating and confirming tables stay in the staff portal.
+ * Pay tables at `/<orgSlug>/payroll/tables`: income tax, social insurance,
+ * deduction types and whose pay they are taken from, with the forms that add one and
+ * confirm a table. FastAPI decides who may read, add and confirm them.
  */
 export default async function PayTablesPage({
   params,
@@ -104,10 +92,14 @@ export default async function PayTablesPage({
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const { tables, enrolments, profiles } = await loadPayTables(
-    accessToken,
-    organisation.id
-  );
+  const [{ tables, enrolments, profiles }, access] = await Promise.all([
+    loadPayTables(accessToken, organisation.id),
+    loadMyPermissionKeys(accessToken),
+  ]);
+  const canManage = mayDoForOthers(access, "hr.payroll.rates.manage");
+  const confirmer = mayDoForOthers(access, "hr.payroll.tables.confirm")
+    ? { orgSlug: organisation.slug, userId: gate.account }
+    : null;
   const people = new Map<string, string>(
     profiles.ok
       ? profiles.data.data.map((person) => [
@@ -142,23 +134,37 @@ export default async function PayTablesPage({
       {tables.ok ? (
         <>
           <Group
-            describe={taxText}
+            confirmer={confirmer}
+            describe={taxWords}
             id="tax-heading"
+            kind="tax"
             rows={tables.data.tax_tables}
             title="Income tax tables"
-          />
+          >
+            {canManage ? <TaxTableForm orgSlug={organisation.slug} /> : null}
+          </Group>
           <Group
-            describe={schemeText}
+            confirmer={confirmer}
+            describe={schemeWords}
             id="insurance-heading"
+            kind="social-insurance"
             rows={tables.data.social_insurance}
             title="Social insurance"
-          />
+          >
+            {canManage ? <SchemeForm orgSlug={organisation.slug} /> : null}
+          </Group>
           <Group
-            describe={typeText}
+            confirmer={confirmer}
+            describe={deductionWords}
             id="types-heading"
+            kind="deduction"
             rows={tables.data.deduction_types}
             title="Deduction types"
-          />
+          >
+            {canManage ? (
+              <DeductionTypeForm orgSlug={organisation.slug} />
+            ) : null}
+          </Group>
         </>
       ) : (
         <PayrollReadProblem reason={tables.reason} what="Pay tables" />
@@ -176,10 +182,20 @@ export default async function PayTablesPage({
             what="Employee deductions"
           />
         )}
+        {canManage && tables.ok && enrolments.ok && profiles.ok ? (
+          <EnrolForm
+            deductions={tables.data.deduction_types
+              .filter((type) => type.is_active)
+              .map((type) => ({
+                fixed: takesOwnAmount(type.kind),
+                label: `${type.name}, ${datesWords(type.effective_from, type.effective_to)}`,
+                value: type.id,
+              }))}
+            orgSlug={organisation.slug}
+            people={profiles.data.data.map(personChoice)}
+          />
+        ) : null}
       </PayrollSection>
-      <PortalNote
-        href={portalHref(env.GAA_ADMIN_APP_URL, "/hr/payroll/tables")}
-      />
     </OrganisationPage>
   );
 }
@@ -187,13 +203,20 @@ export default async function PayTablesPage({
 function Group<
   T extends Provenance & { id: string; name: string; rule_state: string },
 >({
+  children,
+  confirmer,
   describe,
   id,
+  kind,
   rows,
   title,
 }: {
+  children: ReactNode;
+  /** Who may confirm a table here, or null. */
+  confirmer: { orgSlug: string; userId: string } | null;
   describe: (row: T) => string;
   id: string;
+  kind: TableKind;
   rows: T[];
   title: string;
 }) {
@@ -210,12 +233,61 @@ function Group<
                 <RuleStateBadge state={row.rule_state} />
               </div>
               <p>{describe(row)}</p>
+              {row.source_note ? <p>Source: {row.source_note}</p> : null}
               <p className="text-muted-foreground">{provenance(row)}</p>
+              {row.confirmation_note ? (
+                <p className="text-muted-foreground">
+                  Note: {row.confirmation_note}
+                </p>
+              ) : null}
+              {confirmer ? (
+                <Confirm confirmer={confirmer} kind={kind} row={row} />
+              ) : null}
             </li>
           ))}
         </PayrollList>
       )}
+      {children}
     </PayrollSection>
+  );
+}
+
+/** The API refuses whoever made the table, so that person is told and not asked. */
+function Confirm({
+  confirmer,
+  kind,
+  row,
+}: {
+  confirmer: { orgSlug: string; userId: string };
+  kind: TableKind;
+  row: Provenance & { id: string; name: string; rule_state: string };
+}) {
+  return row.created_by_user_id === confirmer.userId ? (
+    <p className="text-muted-foreground">
+      You made this table, so somebody else confirms it.
+    </p>
+  ) : (
+    <TableStateForm
+      kind={kind}
+      name={row.name}
+      orgSlug={confirmer.orgSlug}
+      state={row.rule_state}
+      tableId={row.id}
+    />
+  );
+}
+
+function EnrolmentLine({
+  row,
+  type,
+}: {
+  row: EmployeeDeductionPublic;
+  type?: DeductionTypePublic;
+}) {
+  return (
+    <p>
+      {type?.name ?? "Deduction"}. {enrolmentWords(row, type?.kind)}
+    </p>
   );
 }
 
@@ -242,10 +314,10 @@ function Enrolments({
           <p className="font-medium">
             {people.get(row.user_id) ?? "Staff member"}
           </p>
-          <p>
-            {types.find((type) => type.id === row.deduction_type_id)?.name ??
-              "Deduction"}
-          </p>
+          <EnrolmentLine
+            row={row}
+            type={types.find((type) => type.id === row.deduction_type_id)}
+          />
           <p className="text-muted-foreground">
             {row.authorised_at
               ? `Authorised ${row.authorisation_reference ?? ""}`.trim()

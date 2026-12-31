@@ -103,9 +103,31 @@ it("goes back to the usual list only when it was changed", async () => {
   cleanup();
   form();
   press("Go back to the usual list");
+  // It takes the place of the saved list for everybody, so it asks first.
+  expect(screen.getByRole("alert").textContent).toContain("for everybody");
+  press("No, keep this list");
+  expect(screen.queryByRole("alert")).toBeNull();
+  press("Go back to the usual list");
+  expect(mocks.save).not.toHaveBeenCalled();
+  press("Yes, use the usual list");
   expect(mocks.save).toHaveBeenCalledWith("account-ann", null, [DUTY]);
   await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
   expect(screen.getAllByLabelText("Due at")).toHaveLength(8);
+});
+
+it("lets the browser ask before a changed list is lost, until it is saved", async () => {
+  form();
+  const asks = () =>
+    !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  expect(asks()).toBe(false);
+  fireEvent.change(screen.getByLabelText("Late after (minutes)"), {
+    target: { value: "25" },
+  });
+  expect(asks()).toBe(true);
+  expect(document.querySelector("[data-unsent]")).not.toBeNull();
+  press("Save");
+  await waitFor(() => expect(screen.getByText("Saved.")).toBeTruthy());
+  expect(asks()).toBe(false);
 });
 
 it("tells the others what each shift owes", () => {

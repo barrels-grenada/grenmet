@@ -302,6 +302,8 @@ async def email_confirm(
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await peek(session, body.token, "email")
     await breached_passwords.refuse_if_breached(body.new_password, session=session)
+    from src.auth import app_service
+
     challenge = await consume(session, body.token, "email")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):
@@ -309,7 +311,7 @@ async def email_confirm(
     first_password = user.password_setup_pending
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
-    user.email_verified_at = utc_now()
+    await app_service.mailbox_proved(session, user)
     user.password_setup_pending = False
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
     session.add(user)

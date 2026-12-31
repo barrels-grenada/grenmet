@@ -652,7 +652,7 @@ async def update_user_me(
     await _lock_for_edit(session, current_user)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
     # Lazy import: email_change imports app_service, which imports this module.
-    from src.auth import email_change
+    from src.auth import app_service, email_change
 
     if changes_email:
         await ensure_email_change_allowed(session=session, user=current_user)
@@ -682,7 +682,7 @@ async def update_user_me(
     old_email = current_user.email
     if changes_email:
         # The code sent to the new address proved the mailbox.
-        current_user.email_verified_at = utc_now()
+        await app_service.mailbox_proved(session, current_user)
         current_user.email_verification_required = True
         await _unlink_business_contacts(session, current_user.id)
         ended = delete(AuthSession).where(AuthSession.user_id == current_user.id)

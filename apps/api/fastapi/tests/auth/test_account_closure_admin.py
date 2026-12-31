@@ -1,6 +1,7 @@
 """An administrator brings a closed account back (#5140)."""
 
 import uuid
+from datetime import timedelta
 
 import httpx
 import pyotp
@@ -11,17 +12,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import app_service, closures, modern_service, totp
+from src.auth import app_service, closures, modern_service, service, totp
 from src.auth.account_security import recovery_hash
+from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.modern_models import ExternalIdentity
 from src.auth.permissions import seed_permissions_and_roles_async
+from src.auth.schemas import UserUpdateMe
+from src.config import settings
 from src.notifications.models import OutboundEmail
 from src.organisations import grants
 from src.utils.datetime import utc_now
 from tests.auth.closure_support import (
     AUTH,
+    CLOSED,
     CODE,
     close,
     closure_of,
@@ -30,6 +35,13 @@ from tests.auth.closure_support import (
     sign_in,
 )
 from tests.auth.test_step_up import make_admin
+from tests.auth.test_superuser_invitation import BASE as INVITATIONS
+from tests.auth.test_superuser_invitation import (
+    invite,
+    mailed_token,
+    superuser_headers,
+)
+from tests.email_change_proof import code_for
 from tests.factories import make_user
 
 OFF_SUBJECT = "Two-step verification was turned off"
@@ -373,11 +385,29 @@ async def test_the_same_address_in_other_capitals_keeps_its_proof(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user, secret = await _closed(async_client, db_async)
-    typed = user.email.replace("@example", "@Example").capitalize()
+    typed = user.email.upper()
+    assert typed != user.email
     answer, _ = await _restored(async_client, db_async, user, email=typed)
     assert answer.status_code == 200, answer.text
     assert user.email_verified_at is not None
     await _still_asked(async_client, db_async, user, secret)
+
+
+@pytest.mark.usefixtures("deletes_at_once")
+async def test_an_open_account_keeps_the_proof_of_an_address_in_other_capitals(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    """Not behind the switch. Another address still has to be proved."""
+    user = await make_user(db_async)
+    proved = user.email_verified_at
+    typed = user.email.upper()
+    assert typed != user.email
+    answer, _ = await _change(async_client, db_async, user, email=typed)
+    assert answer.status_code == 200, answer.text
+    assert proved is not None
+    assert user.email_verified_at == proved
+    await _change(async_client, db_async, user, email=new_address)
+    assert user.email_verified_at is None
 
 
 async def test_a_google_sign_in_that_is_refused_leaves_it_protected(
@@ -557,3 +587,117 @@ async def test_a_form_of_another_closing_restores_nothing(
         )
         assert answer.status_code == 409, answer.text
     assert (await closure_of(db_async, user)).ended_at is None
+
+
+async def _kept_at(
+    client: httpx.AsyncClient, db: AsyncSession, address: str
+) -> tuple[User, str]:
+    """An account restored at an address that nobody proved, with the mark open."""
+    user, secret = await _closed(client, db)
+    answer, _ = await _restored(client, db, user, email=address)
+    assert answer.status_code == 200, answer.text
+    assert (await closure_of(db, user)).kept_authenticator is not None
+    return user, secret
+
+
+async def test_a_superuser_invitation_asks_for_the_kept_authenticator(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    new_address: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "FRONTEND_HOST", "https://auth.example.test")
+    user, secret = await _kept_at(async_client, db_async, new_address)
+    key = "a-remembered-device"
+    user.known_device_keys = [key]
+    await db_async.commit()
+    _, headers = await superuser_headers(db_async)
+    invited = await invite(async_client, headers, new_address)
+    assert invited.status_code == 201, invited.text
+    body = {"token": await mailed_token(db_async, new_address), "code": CODE}
+    await async_client.post(f"{INVITATIONS}/code", json={"token": body["token"]})
+
+    for wrong in ({}, {"totp_code": "abcd-efgh-ijkl"}):
+        refused = await async_client.post(
+            f"{INVITATIONS}/accept", json={**body, **wrong}
+        )
+        assert refused.status_code == 400, refused.text
+        await db_async.refresh(user)
+        # Nothing was granted, and nothing cleared.
+        assert (user.is_superuser, user.totp_enabled) == (False, True)
+        assert user.email_verified_at is None
+        assert user.known_device_keys == [key]
+        assert (await closure_of(db_async, user)).kept_authenticator is not None
+
+    accepted = await async_client.post(
+        f"{INVITATIONS}/accept",
+        json={**body, "totp_code": pyotp.TOTP(secret).now()},
+    )
+    assert accepted.status_code == 200, accepted.text
+    await db_async.refresh(user)
+    assert (user.is_superuser, user.totp_enabled) == (True, True)
+    assert user.email_verified_at is not None
+    assert key not in user.known_device_keys
+    assert (await closure_of(db_async, user)).kept_authenticator is None
+
+
+async def test_the_password_link_ends_the_protection(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, secret = await _kept_at(async_client, db_async, new_address)
+    token = await modern_service.issue(
+        db_async, "email", user_id=user.id, data={"email": user.email}
+    )
+    await db_async.commit()
+    answer = await async_client.post(
+        f"{AUTH}/password/setup/confirm",
+        json={"token": token, "new_password": "Verified-password-123!"},
+    )
+    assert answer.status_code == 200, answer.text
+    assert (await closure_of(db_async, user)).kept_authenticator is None
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_the_owners_own_new_address_ends_the_protection(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, new_address: str
+) -> None:
+    user, _ = await _kept_at(async_client, db_async, new_address)
+    own = f"own-{new_address}"
+    code = await code_for(db_async, user.id, own)
+    await service.update_user_me(
+        session=db_async,
+        current_user=user,
+        user_in=UserUpdateMe(email=own, email_code=code),
+    )
+    assert user.email_verified_at is not None
+    assert (await closure_of(db_async, user)).kept_authenticator is None
+
+
+async def test_the_owners_restore_ends_marks_of_earlier_closings(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, secret = await _kept_at(async_client, db_async, new_address)
+    earlier = await closure_of(db_async, user)
+    db_async.add(
+        AccountClosure(
+            user_id=user.id,
+            closed_at=utc_now(),
+            wipe_at=utc_now() + timedelta(days=30),
+            erase_business_contacts=False,
+            paused={},
+        )
+    )
+    user.is_active = False
+    await db_async.commit()
+
+    checked = await prove(async_client, new_address, totp_code=pyotp.TOTP(secret).now())
+    assert checked.status_code == 200, checked.text
+    restored = await async_client.post(
+        f"{CLOSED}/restore", json={"proof": checked.json()["proof"]}
+    )
+
+    assert restored.status_code == 200, restored.text
+    await db_async.refresh(user)
+    await db_async.refresh(earlier)
+    assert user.totp_enabled
+    assert earlier.kept_authenticator is None

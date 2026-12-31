@@ -279,7 +279,8 @@ async def restore(
             session, user, actor_id=actor_id, addresses=addresses
         )
     if actor_id is None:
-        closure.kept_authenticator = None  # the code that led here was the first one
+        # The code that led here proved the address: marks of earlier closings end too.
+        await forget_kept_authenticator(session, user_id)
     elif len(addresses) > 1:
         await _keep_authenticator_at(session, closure, user, addresses[-1])
     steps = account_closure_steps()

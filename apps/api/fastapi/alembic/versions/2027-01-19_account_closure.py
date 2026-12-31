@@ -4,7 +4,7 @@ Additive: one new table. Nothing is written to it while the ``account-restore``
 switch is off.
 
 Revision ID: accountclosure20270119
-Revises: orgjoinrequest20270116
+Revises: woannounced20270115
 """
 
 import sqlalchemy as sa

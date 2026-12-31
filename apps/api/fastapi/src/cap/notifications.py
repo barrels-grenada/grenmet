@@ -144,12 +144,14 @@ async def notify_warning_changed(
 async def notify_review_requested(
     *, session: AsyncSession, alert: CapAlert, actor: User
 ) -> int:
-    """A warning was submitted: approvers on duty (else every approver) can review."""
+    """Ask other approvers on duty to review, falling back to all other approvers."""
     if alert.status != CapStatus.ACTUAL:
         return 0
     # Approvers, not cap.alert.review holders: this asks the people who can approve
     # (split of review from approve, #3424, keeps today's recipients).
-    reviewers = await gms.duty_or_holders(session, ("cap.alert.approve",))
+    reviewers = await gms.duty_or_holders(
+        session, ("cap.alert.approve",), exclude=(actor.id,)
+    )
     return await gms.tell(
         session,
         gms.REVIEW_REQUESTED,
